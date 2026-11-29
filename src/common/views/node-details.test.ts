@@ -518,7 +518,7 @@ describe("the facts of each kind (P17)", () => {
       text: "v1.37.0",
     });
     expect(factOf(details, "Versions")).toBeUndefined();
-    expect(details.facts.some((fact) => fact.deprecated === true)).toBe(false);
+    expect(details.facts.some((fact) => "deprecated" in fact && fact.deprecated === true)).toBe(false);
   });
 
   it("of a control plane of a provider that writes status.versions: each version with its count in replicas, oldest first, under the name of that field and with no label (SPEC-0028, P11)", () => {
