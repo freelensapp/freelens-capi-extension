@@ -2640,6 +2640,19 @@ describe("the fixture sets of the repository", () => {
     },
   );
 
+  it("names one run in the README of every Kamaji set, since one dispatch of the workflow captures them all (SPEC-0028, P7)", () => {
+    const runs = KAMAJI_STATES.map(
+      (state) =>
+        /Captured by the run (\S+) of the workflow/.exec(
+          readFileSync(join(setsFolder, state.name, "README.md"), "utf8").replace(/\n(?!\n|- )/g, " "),
+        )?.[1],
+    );
+
+    expect(runs).toHaveLength(9);
+    expect(runs.every((run) => run !== undefined)).toBe(true);
+    expect(new Set(runs).size).toBe(1);
+  });
+
   it("holds each file of a Kamaji set as the SHA-256 that its README gives it (SPEC-0028, P8)", () => {
     const found: string[] = [];
 
