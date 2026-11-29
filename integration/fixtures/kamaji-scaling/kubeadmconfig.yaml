@@ -1,0 +1,73 @@
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KubeadmConfig
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: KubeadmConfigTemplate.bootstrap.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: freelens-capi-kamaji-scaling-md-0
+  creationTimestamp: "2025-12-31T23:59:07Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-kamaji-scaling
+    cluster.x-k8s.io/deployment-name: freelens-capi-kamaji-scaling-md-0
+    cluster.x-k8s.io/set-name: freelens-capi-kamaji-scaling-md-0-4lkln
+    machine-template-hash: 2676942178-4lkln
+  name: freelens-capi-kamaji-scaling-md-0-4lkln-5pwrp
+  namespace: freelens-capi-kamaji-scaling
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-kamaji-scaling-md-0-4lkln-5pwrp
+spec:
+  joinConfiguration:
+    discovery:
+      bootstrapToken:
+        apiServerEndpoint: 172.18.255.200:6443
+        caCertHashes:
+        - sha256:5c09053b6ec40f3ce1a2fcd8aa220e0bb5d1800ec538a4c11c947bfbe6dca840
+    nodeRegistration:
+      kubeletExtraArgs:
+      - name: eviction-hard
+        value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:59:23Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:59:10Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: CertificatesAvailable
+  - lastTransitionTime: "2025-12-31T23:59:23Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: DataSecretAvailable
+  - lastTransitionTime: "2025-12-31T23:59:09Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  dataSecretName: freelens-capi-kamaji-scaling-md-0-4lkln-5pwrp
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:10Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:59:10Z"
+        status: "True"
+        type: CertificatesAvailable
+      - lastTransitionTime: "2025-12-31T23:59:23Z"
+        status: "True"
+        type: DataSecretAvailable
+  initialization:
+    dataSecretCreated: true
+  observedGeneration: 1

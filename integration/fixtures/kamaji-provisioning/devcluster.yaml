@@ -1,0 +1,52 @@
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevCluster
+metadata:
+  creationTimestamp: "2025-12-31T23:59:49Z"
+  finalizers:
+  - dockercluster.infrastructure.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-kamaji-provisioning
+  name: freelens-capi-kamaji-provisioning
+  namespace: freelens-capi-kamaji-provisioning
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-kamaji-provisioning
+spec:
+  backend:
+    docker:
+      loadBalancer: {}
+  controlPlaneEndpoint:
+    host: 172.18.0.4
+    port: 6443
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:59:54Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:59:54Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: LoadBalancerAvailable
+  - lastTransitionTime: "2025-12-31T23:59:52Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
+        status: "True"
+        type: LoadBalancerAvailable
+  initialization:
+    provisioned: true

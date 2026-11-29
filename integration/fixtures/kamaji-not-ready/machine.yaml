@@ -1,0 +1,139 @@
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Machine
+metadata:
+  creationTimestamp: "2025-12-31T23:53:48Z"
+  finalizers:
+  - machine.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-kamaji-not-ready
+    cluster.x-k8s.io/deployment-name: freelens-capi-kamaji-not-ready-md-0
+    cluster.x-k8s.io/set-name: freelens-capi-kamaji-not-ready-md-0-jnlth
+    machine-template-hash: 1054168376-jnlth
+  name: freelens-capi-kamaji-not-ready-md-0-jnlth-gchz6
+  namespace: freelens-capi-kamaji-not-ready
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: MachineSet
+    name: freelens-capi-kamaji-not-ready-md-0-jnlth
+spec:
+  bootstrap:
+    configRef:
+      apiGroup: bootstrap.cluster.x-k8s.io
+      kind: KubeadmConfig
+      name: freelens-capi-kamaji-not-ready-md-0-jnlth-gchz6
+    dataSecretName: freelens-capi-kamaji-not-ready-md-0-jnlth-gchz6
+  clusterName: freelens-capi-kamaji-not-ready
+  deletion:
+    nodeDeletionTimeoutSeconds: 10
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: DevMachine
+    name: freelens-capi-kamaji-not-ready-md-0-jnlth-gchz6
+  providerID: docker:////freelens-capi-kamaji-not-ready-md-0-jnlth-gchz6
+  version: v1.36.4
+status:
+  addresses:
+  - address: freelens-capi-kamaji-not-ready-md-0-jnlth-gchz6
+    type: Hostname
+  - address: 172.18.0.4
+    type: InternalIP
+  - address: 172.18.0.4
+    type: ExternalIP
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:59:54Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:59:54Z"
+    message: "* NodeHealthy: Last successful probe at 2025-12-31T23:54:33Z"
+    observedGeneration: 1
+    reason: ReadyUnknown
+    status: Unknown
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:53:49Z"
+    message: ""
+    observedGeneration: 1
+    reason: UpToDate
+    status: "True"
+    type: UpToDate
+  - lastTransitionTime: "2025-12-31T23:54:04Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: BootstrapConfigReady
+  - lastTransitionTime: "2025-12-31T23:54:16Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: InfrastructureReady
+  - lastTransitionTime: "2025-12-31T23:59:54Z"
+    message: Last successful probe at 2025-12-31T23:54:33Z
+    observedGeneration: 1
+    reason: ConnectionDown
+    status: Unknown
+    type: NodeHealthy
+  - lastTransitionTime: "2025-12-31T23:59:54Z"
+    message: Last successful probe at 2025-12-31T23:54:33Z
+    observedGeneration: 1
+    reason: ConnectionDown
+    status: Unknown
+    type: NodeReady
+  - lastTransitionTime: "2025-12-31T23:53:49Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotUpdating
+    status: "False"
+    type: Updating
+  - lastTransitionTime: "2025-12-31T23:53:48Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:53:49Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:53:52Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:53:51Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:54:17Z"
+        reason: Ready
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:54:32Z"
+        status: "True"
+        type: NodeHealthy
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: true
+  lastUpdated: "2025-12-31T23:54:17Z"
+  nodeInfo:
+    architecture: amd64
+    bootID: 00000000-0000-4000-8000-000000000000
+    containerRuntimeVersion: containerd://2.3.4
+    kernelVersion: 6.12.0-test-environment
+    kubeProxyVersion: ""
+    kubeletVersion: v1.36.4
+    machineID: ff875d7ef99d409787df271f3bd3e127
+    operatingSystem: linux
+    osImage: Debian GNU/Linux 13 (trixie)
+    systemUUID: 2bd71384-4e04-40a9-96df-1e3c706faa7d
+  nodeRef:
+    name: freelens-capi-kamaji-not-ready-md-0-jnlth-gchz6
+  observedGeneration: 1
+  phase: Running

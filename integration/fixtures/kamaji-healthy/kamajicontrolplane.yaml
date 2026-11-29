@@ -1,0 +1,97 @@
+apiVersion: controlplane.cluster.x-k8s.io/v1alpha2
+kind: KamajiControlPlane
+metadata:
+  creationTimestamp: "2025-12-31T23:58:41Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-kamaji-healthy
+  name: freelens-capi-kamaji-healthy
+  namespace: freelens-capi-kamaji-healthy
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-kamaji-healthy
+spec:
+  addons:
+    coreDNS:
+      dnsServiceIPs:
+      - 10.128.0.10
+    kubeProxy: {}
+  apiServer:
+    resources: {}
+  controlPlaneEndpoint:
+    host: 172.18.255.200
+    port: 6443
+  controllerManager:
+    resources: {}
+  dataStoreName: default
+  deployment:
+    additionalMetadata: {}
+    podAdditionalMetadata: {}
+    strategy: {}
+  kine:
+    resources: {}
+  kubelet:
+    cgroupfs: systemd
+    preferredAddressTypes:
+    - InternalIP
+  network:
+    serviceType: LoadBalancer
+  registry: registry.k8s.io
+  replicas: 1
+  scheduler:
+    resources: {}
+  version: v1.36.4
+status:
+  availableReplicas: 1
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:58:43Z"
+    message: ""
+    observedGeneration: 1
+    reason: Succeeded
+    status: "True"
+    type: TenantControlPlaneCreated
+  - lastTransitionTime: "2025-12-31T23:58:43Z"
+    message: ""
+    observedGeneration: 1
+    reason: Succeeded
+    status: "True"
+    type: TenantControlPlaneAddressReady
+  - lastTransitionTime: "2025-12-31T23:58:43Z"
+    message: ""
+    observedGeneration: 1
+    reason: Succeeded
+    status: "True"
+    type: ControlPlaneEndpointPatched
+  - lastTransitionTime: "2025-12-31T23:58:56Z"
+    message: ""
+    observedGeneration: 1
+    reason: Succeeded
+    status: "True"
+    type: KamajiControlPlaneIsInitialized
+  - lastTransitionTime: "2025-12-31T23:58:56Z"
+    message: ""
+    observedGeneration: 1
+    reason: Succeeded
+    status: "True"
+    type: KubeadmResourcesCreated
+  - lastTransitionTime: "2025-12-31T23:58:56Z"
+    message: ""
+    observedGeneration: 1
+    reason: Succeeded
+    status: "True"
+    type: KamajiControlPlaneIsReady
+  - lastTransitionTime: "2025-12-31T23:58:56Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: Available
+  externalManagedControlPlane: true
+  initialization:
+    controlPlaneInitialized: true
+  ready: true
+  readyReplicas: 1
+  replicas: 1
+  selector: kamaji.clastix.io/name=freelens-capi-kamaji-healthy
+  upToDateReplicas: 1
+  version: v1.36.4

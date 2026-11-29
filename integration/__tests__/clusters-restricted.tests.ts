@@ -48,8 +48,8 @@ import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { openDefinitions } from "../../e2e/scripts/commands.mts";
 import { FIXTURES_FOLDER, readFixtureSet } from "../../e2e/scripts/fixtures.mts";
+import { statesOf } from "../../e2e/scripts/sets.mts";
 import { isInside } from "../../e2e/scripts/state.mts";
-import { statesOf } from "../../e2e/scripts/states.mts";
 import { refusalsNotSeen } from "./expected-refusals";
 import {
   appReady,

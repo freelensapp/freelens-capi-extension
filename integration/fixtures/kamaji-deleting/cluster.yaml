@@ -1,0 +1,162 @@
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Cluster
+metadata:
+  creationTimestamp: "2025-12-31T23:58:42Z"
+  deletionTimestamp: "2025-12-31T23:59:48Z"
+  finalizers:
+  - cluster.cluster.x-k8s.io
+  generation: 2
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-kamaji-deleting
+    cni: kindnet
+  name: freelens-capi-kamaji-deleting
+  namespace: freelens-capi-kamaji-deleting
+spec:
+  clusterNetwork:
+    pods:
+      cidrBlocks:
+      - 192.168.0.0/16
+    serviceDomain: cluster.local
+    services:
+      cidrBlocks:
+      - 10.128.0.0/12
+  controlPlaneEndpoint:
+    host: 172.18.255.200
+    port: 6443
+  controlPlaneRef:
+    apiGroup: controlplane.cluster.x-k8s.io
+    kind: KamajiControlPlane
+    name: freelens-capi-kamaji-deleting
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: DevCluster
+    name: freelens-capi-kamaji-deleting
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:59:49Z"
+    message: "* Deleting: Waiting for KamajiControlPlane to be deleted"
+    observedGeneration: 2
+    reason: NotAvailable
+    status: "False"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:59:19Z"
+    message: ""
+    observedGeneration: 2
+    reason: ProbeSucceeded
+    status: "True"
+    type: RemoteConnectionProbe
+  - lastTransitionTime: "2025-12-31T23:58:46Z"
+    message: ""
+    observedGeneration: 2
+    reason: Ready
+    status: "True"
+    type: InfrastructureReady
+  - lastTransitionTime: "2025-12-31T23:58:56Z"
+    message: ""
+    observedGeneration: 1
+    reason: Initialized
+    status: "True"
+    type: ControlPlaneInitialized
+  - lastTransitionTime: "2025-12-31T23:58:56Z"
+    message: ""
+    observedGeneration: 2
+    reason: Available
+    status: "True"
+    type: ControlPlaneAvailable
+  - lastTransitionTime: "2025-12-31T23:59:58Z"
+    message: ""
+    observedGeneration: 2
+    reason: NoWorkers
+    status: "True"
+    type: WorkersAvailable
+  - lastTransitionTime: "2025-12-31T23:58:45Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotRollingOut
+    status: "False"
+    type: RollingOut
+  - lastTransitionTime: "2025-12-31T23:58:44Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotRemediating
+    status: "False"
+    type: Remediating
+  - lastTransitionTime: "2025-12-31T23:59:58Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotScalingDown
+    status: "False"
+    type: ScalingDown
+  - lastTransitionTime: "2025-12-31T23:59:04Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotScalingUp
+    status: "False"
+    type: ScalingUp
+  - lastTransitionTime: "2025-12-31T23:58:44Z"
+    message: ""
+    observedGeneration: 2
+    reason: NoReplicas
+    status: "True"
+    type: ControlPlaneMachinesReady
+  - lastTransitionTime: "2025-12-31T23:59:56Z"
+    message: ""
+    observedGeneration: 2
+    reason: NoReplicas
+    status: "True"
+    type: WorkerMachinesReady
+  - lastTransitionTime: "2025-12-31T23:58:44Z"
+    message: ""
+    observedGeneration: 2
+    reason: NoReplicas
+    status: "True"
+    type: ControlPlaneMachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:58:44Z"
+    message: ""
+    observedGeneration: 2
+    reason: NoReplicas
+    status: "True"
+    type: WorkerMachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:58:43Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:59:49Z"
+    message: Waiting for KamajiControlPlane to be deleted
+    observedGeneration: 2
+    reason: WaitingForControlPlaneDeletion
+    status: "True"
+    type: Deleting
+  controlPlane:
+    availableReplicas: 1
+    desiredReplicas: 1
+    readyReplicas: 1
+    replicas: 1
+    upToDateReplicas: 1
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:49Z"
+        reason: Deleting
+        severity: Info
+        status: "False"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:58:56Z"
+        status: "True"
+        type: ControlPlaneInitialized
+      - lastTransitionTime: "2025-12-31T23:59:49Z"
+        reason: Deleting
+        severity: Info
+        status: "False"
+        type: ControlPlaneReady
+      - lastTransitionTime: "2025-12-31T23:58:47Z"
+        status: "True"
+        type: InfrastructureReady
+  initialization:
+    controlPlaneInitialized: true
+    infrastructureProvisioned: true
+  observedGeneration: 2
+  phase: Deleting
+  workers: {}

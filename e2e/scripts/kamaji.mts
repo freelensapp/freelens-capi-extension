@@ -6,8 +6,8 @@
 // The captures of a Cluster with a KamajiControlPlane (SPEC-0028, P1 to P7): the nine states that the probes of the
 // provider reached and that the views tell apart, each captured from the provider on the cluster of the captures, a kind
 // cluster of its own, one at a time, how each one is reached, held and waited for, and what the README of its set says.
-// The commands that run them are `up-kamaji` and `capture-kamaji` of commands.mts; until the sets are in the repository,
-// no other command knows these states.
+// The commands that capture them are `up-kamaji` and `capture-kamaji` of commands.mts; since their sets are in the
+// repository, the commands of the fixtures and the sessions take them with the others (`sets.mts`; P7).
 
 import { assertDigest, ensure, sha256 } from "./checks.mts";
 import { CAPTURE_TIME, FIXTURE_FINALIZER, FIXTURES_FOLDER, PROBE_TIME_WORDS } from "./fixtures.mts";

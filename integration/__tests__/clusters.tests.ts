@@ -26,7 +26,7 @@
 import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { FIXTURE_RESOURCES, FIXTURES_FOLDER, readFixtureSet } from "../../e2e/scripts/fixtures.mts";
-import { statesOf } from "../../e2e/scripts/states.mts";
+import { statesOf } from "../../e2e/scripts/sets.mts";
 import {
   appReady,
   connectApp,

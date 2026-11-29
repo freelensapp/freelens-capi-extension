@@ -1,0 +1,139 @@
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Machine
+metadata:
+  creationTimestamp: "2025-12-31T23:59:06Z"
+  finalizers:
+  - machine.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-kamaji-upgrading
+    cluster.x-k8s.io/deployment-name: freelens-capi-kamaji-upgrading-md-0
+    cluster.x-k8s.io/set-name: freelens-capi-kamaji-upgrading-md-0-s75j7
+    machine-template-hash: 806683940-s75j7
+  name: freelens-capi-kamaji-upgrading-md-0-s75j7-bv944
+  namespace: freelens-capi-kamaji-upgrading
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: MachineSet
+    name: freelens-capi-kamaji-upgrading-md-0-s75j7
+spec:
+  bootstrap:
+    configRef:
+      apiGroup: bootstrap.cluster.x-k8s.io
+      kind: KubeadmConfig
+      name: freelens-capi-kamaji-upgrading-md-0-s75j7-bv944
+    dataSecretName: freelens-capi-kamaji-upgrading-md-0-s75j7-bv944
+  clusterName: freelens-capi-kamaji-upgrading
+  deletion:
+    nodeDeletionTimeoutSeconds: 10
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: DevMachine
+    name: freelens-capi-kamaji-upgrading-md-0-s75j7-bv944
+  providerID: docker:////freelens-capi-kamaji-upgrading-md-0-s75j7-bv944
+  version: v1.36.4
+status:
+  addresses:
+  - address: freelens-capi-kamaji-upgrading-md-0-s75j7-bv944
+    type: Hostname
+  - address: 172.18.0.4
+    type: InternalIP
+  - address: 172.18.0.4
+    type: ExternalIP
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:59:49Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:59:49Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:59:07Z"
+    message: ""
+    observedGeneration: 1
+    reason: UpToDate
+    status: "True"
+    type: UpToDate
+  - lastTransitionTime: "2025-12-31T23:59:21Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: BootstrapConfigReady
+  - lastTransitionTime: "2025-12-31T23:59:34Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: InfrastructureReady
+  - lastTransitionTime: "2025-12-31T23:59:49Z"
+    message: ""
+    observedGeneration: 1
+    reason: NodeHealthy
+    status: "True"
+    type: NodeHealthy
+  - lastTransitionTime: "2025-12-31T23:59:49Z"
+    message: ""
+    observedGeneration: 1
+    reason: NodeReady
+    status: "True"
+    type: NodeReady
+  - lastTransitionTime: "2025-12-31T23:59:07Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotUpdating
+    status: "False"
+    type: Updating
+  - lastTransitionTime: "2025-12-31T23:59:06Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:59:07Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:10Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:59:09Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:59:34Z"
+        reason: Ready
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:59:49Z"
+        status: "True"
+        type: NodeHealthy
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: true
+  lastUpdated: "2025-12-31T23:59:34Z"
+  nodeInfo:
+    architecture: amd64
+    bootID: 00000000-0000-4000-8000-000000000000
+    containerRuntimeVersion: containerd://2.3.4
+    kernelVersion: 6.12.0-test-environment
+    kubeProxyVersion: ""
+    kubeletVersion: v1.36.4
+    machineID: 12aa7e8d8dca4e6090973bc76a9ecd71
+    operatingSystem: linux
+    osImage: Debian GNU/Linux 13 (trixie)
+    systemUUID: 7f085a84-fe6f-4148-9012-27ae8d579ca6
+  nodeRef:
+    name: freelens-capi-kamaji-upgrading-md-0-s75j7-bv944
+  observedGeneration: 1
+  phase: Running

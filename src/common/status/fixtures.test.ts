@@ -172,6 +172,16 @@ const STATES = [
   "machine-pool-without-machines",
   "remediation",
   "no-status",
+  // The Kamaji sets of SPEC-0028, captured from the provider (P1).
+  "kamaji-provisioning",
+  "kamaji-healthy",
+  "kamaji-scaling",
+  "kamaji-upgrading",
+  "kamaji-version-refused",
+  "kamaji-sleeping",
+  "kamaji-not-ready",
+  "kamaji-paused",
+  "kamaji-deleting",
 ];
 
 describe("the fixture sets", () => {

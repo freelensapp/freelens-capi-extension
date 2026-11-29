@@ -17,7 +17,7 @@
 
 import { IDENTITY_NAMESPACE } from "../../e2e/scripts/commands.mts";
 import { printedObjects } from "../../e2e/scripts/fixtures.mts";
-import { statesOf } from "../../e2e/scripts/states.mts";
+import { statesOf } from "../../e2e/scripts/sets.mts";
 
 // The objects of the identity on the cluster of the definitions, the name of its kubeconfig file, and the label of
 // every object that the session makes, by which it finds them again, also those that a run that was killed left.

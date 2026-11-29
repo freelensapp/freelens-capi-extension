@@ -1,0 +1,97 @@
+apiVersion: controlplane.cluster.x-k8s.io/v1alpha2
+kind: KamajiControlPlane
+metadata:
+  creationTimestamp: "2025-12-31T23:53:27Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-kamaji-not-ready
+  name: freelens-capi-kamaji-not-ready
+  namespace: freelens-capi-kamaji-not-ready
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-kamaji-not-ready
+spec:
+  addons:
+    coreDNS:
+      dnsServiceIPs:
+      - 10.128.0.10
+    kubeProxy: {}
+  apiServer:
+    resources: {}
+  controlPlaneEndpoint:
+    host: 172.18.255.200
+    port: 6443
+  controllerManager:
+    resources: {}
+  dataStoreName: default
+  deployment:
+    additionalMetadata: {}
+    podAdditionalMetadata: {}
+    strategy: {}
+  kine:
+    resources: {}
+  kubelet:
+    cgroupfs: systemd
+    preferredAddressTypes:
+    - InternalIP
+  network:
+    serviceType: LoadBalancer
+  registry: registry.k8s.io
+  replicas: 1
+  scheduler:
+    resources: {}
+  version: v1.36.4
+status:
+  availableReplicas: 0
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:53:29Z"
+    message: ""
+    observedGeneration: 1
+    reason: Succeeded
+    status: "True"
+    type: TenantControlPlaneCreated
+  - lastTransitionTime: "2025-12-31T23:53:29Z"
+    message: ""
+    observedGeneration: 1
+    reason: Succeeded
+    status: "True"
+    type: TenantControlPlaneAddressReady
+  - lastTransitionTime: "2025-12-31T23:53:29Z"
+    message: ""
+    observedGeneration: 1
+    reason: Succeeded
+    status: "True"
+    type: ControlPlaneEndpointPatched
+  - lastTransitionTime: "2025-12-31T23:53:41Z"
+    message: ""
+    observedGeneration: 1
+    reason: Succeeded
+    status: "True"
+    type: KamajiControlPlaneIsInitialized
+  - lastTransitionTime: "2025-12-31T23:53:41Z"
+    message: ""
+    observedGeneration: 1
+    reason: Succeeded
+    status: "True"
+    type: KubeadmResourcesCreated
+  - lastTransitionTime: "2025-12-31T23:54:37Z"
+    message: TenantControlPlane in NotReady status, enqueue back
+    observedGeneration: 1
+    reason: Failed
+    status: "False"
+    type: KamajiControlPlaneIsReady
+  - lastTransitionTime: "2025-12-31T23:54:37Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotAvailable
+    status: "False"
+    type: Available
+  externalManagedControlPlane: true
+  initialization:
+    controlPlaneInitialized: true
+  ready: false
+  readyReplicas: 0
+  replicas: 0
+  selector: kamaji.clastix.io/name=freelens-capi-kamaji-not-ready
+  upToDateReplicas: 0
+  version: v1.36.4

@@ -42,6 +42,7 @@ import {
   IDENTITY_NAMESPACE,
   KAMAJI_WORKLOADS,
   kamajiProvidersAgainstPins,
+  namespaceReader,
   onceItSucceeds,
   ownNamespaceProblem,
   parseCommand,
@@ -50,6 +51,7 @@ import {
   removeCapture,
   removeObjects,
   TIER_RESOURCES,
+  TIERS,
   takeDown,
 } from "../e2e/scripts/commands.mts";
 import {
@@ -130,6 +132,7 @@ import {
   s7ClusterWithNoReference,
 } from "../e2e/scripts/manifests.mts";
 import { kubernetesMinor, PINS_FILE, parsePins, parseWorkflowPins, readPins } from "../e2e/scripts/pins.mts";
+import { isKamajiState, SET_STATES, statesOf } from "../e2e/scripts/sets.mts";
 import {
   changedFiles,
   fingerprints,
@@ -144,9 +147,9 @@ import {
   fixtureReadme,
   HAND_WRITTEN_STATE,
   healthChecksPending,
+  MINUTES_TO_HEALTHY,
   notHealthy,
   selects,
-  statesOf,
 } from "../e2e/scripts/states.mts";
 import { parseDocuments, plainAllowed, stringifyDocuments } from "../e2e/scripts/yaml.mts";
 
@@ -1341,8 +1344,8 @@ describe("the command line", () => {
       "paused",
       "deleting",
     ]);
-    expect(parseCommand(["fixtures-check"]).states).toEqual(FIXTURE_STATES);
-    expect(parseCommand(["fixtures-down", "all"]).states).toEqual(FIXTURE_STATES);
+    expect(parseCommand(["fixtures-check"]).states).toEqual(SET_STATES);
+    expect(parseCommand(["fixtures-down", "all"]).states).toEqual(SET_STATES);
     expect(parseCommand(["capture", "all"]).states).toEqual(FIXTURE_STATES.filter((state) => state.capture));
     expect(parseCommand(["up"]).states).toEqual([]);
   });
@@ -2461,7 +2464,7 @@ describe("the states of the fixtures", () => {
 describe("the objects that a session applies to a namespace of its own", () => {
   it("go to a namespace of the scripts that is no namespace of a state of the fixtures, whose objects they would replace, nor that of the restricted identity", () => {
     expect(ownNamespaceProblem("freelens-capi-tree-large")).toBeUndefined();
-    for (const state of FIXTURE_STATES) {
+    for (const state of SET_STATES) {
       expect(ownNamespaceProblem(state.namespace)).toBe(
         `${state.namespace} is the namespace of the fixtures of ${state.name}`,
       );
@@ -2552,7 +2555,7 @@ describe("the objects that a session applies to a namespace of its own", () => {
 describe("the fixture sets of the repository", () => {
   const setsFolder = join(root, FIXTURES_FOLDER);
 
-  it.each(FIXTURE_STATES.map((state) => [state.name, state]))(
+  it.each(SET_STATES.map((state) => [state.name, state]))(
     "%s is written as the scripts write it, in its namespace, with every owner and nothing that a capture leaves out",
     (_name, state) => {
       const folder = join(setsFolder, state.name);
@@ -2603,6 +2606,81 @@ describe("the fixture sets of the repository", () => {
     },
   );
 
+  it.each(KAMAJI_STATES.map((state) => [state.name, state]))(
+    "%s has the README that the scripts write for a Kamaji set, with the run and the row of clusterctl that it records (SPEC-0028, P6)",
+    (_name, state) => {
+      const folder = join(setsFolder, state.name);
+      const readme = readFileSync(join(folder, "README.md"), "utf8");
+      const { pins } = readPins(root);
+      const objects = readFixtureSet(folder);
+      const leftOut = [
+        ...(/What SPEC-0001 A3 forbids showing is left out:([^]*?)\n\n/.exec(readme)?.[1] ?? "").matchAll(/`([^`]+)`/g),
+      ].map((match) => match[1]);
+      // The run and the row are records of the capture, which the README alone holds.
+      const run = /Captured by the run (\S+) of the workflow/.exec(readme.replace(/\n(?!\n|- )/g, " "))?.[1];
+
+      expect(run).toMatch(
+        /^https:\/\/github\.com\/freelensapp\/freelens-capi-extension\/actions\/runs\/\d+\/attempts\/\d+$/,
+      );
+      expect(readme).toBe(
+        kamajiReadme(state, objects, leftOut, {
+          versions: {
+            clusterApi: pins.clusterApi.version,
+            provider: pins.kamajiProvider.version,
+            kamaji: pins.kamaji.version,
+            tenant: pins.clusterApi.workloadKubernetesUpgradeFrom,
+            upgradeTo: pins.clusterApi.workloadKubernetesVersion,
+            refused: nextMinor(pins.clusterApi.workloadKubernetesVersion),
+          },
+          run,
+          row: readmeRecords(readme).row,
+          files: fixtureFiles(objects),
+        }),
+      );
+    },
+  );
+
+  it("holds each file of a Kamaji set as the SHA-256 that its README gives it (SPEC-0028, P8)", () => {
+    const found: string[] = [];
+
+    for (const state of KAMAJI_STATES) {
+      const folder = join(setsFolder, state.name);
+      const { digests } = readmeRecords(readFileSync(join(folder, "README.md"), "utf8"));
+      const files = readdirSync(folder).filter((file) => file.endsWith(".yaml"));
+
+      expect([...digests.keys()].sort(), state.name).toEqual([...files].sort());
+      for (const file of files) {
+        const digest = sha256(readFileSync(join(folder, file)));
+
+        if (digest !== digests.get(file))
+          found.push(`${state.name}/${file}: ${digest}, its README ${digests.get(file)}`);
+      }
+    }
+    expect(found).toEqual([]);
+  });
+
+  it("holds no checksum in a Kamaji set but the fixed value of the cleaning (SPEC-0028, P6)", () => {
+    const checksums: string[] = [];
+    // The path and the value of every checksum of a value, a string that is not empty under a key named checksum.
+    const walk = (value: unknown, path: string): void => {
+      if (Array.isArray(value)) value.forEach((item, index) => walk(item, `${path}[${index}]`));
+      else if (typeof value === "object" && value !== null) {
+        for (const [key, item] of Object.entries(value)) {
+          if (key === "checksum" && typeof item === "string" && item !== "") checksums.push(`${path}.${key} ${item}`);
+          else walk(item, `${path}.${key}`);
+        }
+      }
+    };
+
+    for (const state of KAMAJI_STATES) {
+      for (const object of readFixtureSet(join(setsFolder, state.name))) {
+        walk(object, `${state.name}: ${object.kind} ${object.metadata.name} `);
+      }
+    }
+    expect(checksums.length).toBeGreaterThan(0);
+    expect(checksums.filter((checksum) => !checksum.endsWith(` ${FIXTURE_CHECKSUM}`))).toEqual([]);
+  });
+
   it("holds no capacity but the one of the fixtures, in any object of any set", () => {
     // The paths of every capacity of a value that is not the one of the fixtures, wherever it is.
     const otherCapacities = (value: unknown, path: string): string[] => {
@@ -2614,7 +2692,7 @@ describe("the fixture sets of the repository", () => {
           : otherCapacities(item, `${path}.${key}`),
       );
     };
-    const found = FIXTURE_STATES.flatMap((state) =>
+    const found = SET_STATES.flatMap((state) =>
       readFixtureSet(join(setsFolder, state.name)).flatMap((object) =>
         otherCapacities(object, `${state.name}: ${object.kind} ${object.metadata.name} `),
       ),
@@ -2628,7 +2706,7 @@ describe("the fixture sets of the repository", () => {
       readdirSync(setsFolder)
         .filter((entry) => !entry.startsWith("."))
         .sort(),
-    ).toEqual(FIXTURE_STATES.map((state) => state.name).sort());
+    ).toEqual(SET_STATES.map((state) => state.name).sort());
   });
 });
 
@@ -2982,12 +3060,16 @@ describe("nf_conntrack_max of the host of the cluster of the captures", () => {
     );
     expect(refused.record()).toBe("262144\n");
 
-    const broken = host(524_288, { record: "NaN\n" });
+    // A record that holds no value, empty too, which a number would read as 0.
+    for (const record of ["NaN\n", "", "\n"]) {
+      const broken = host(524_288, { record });
 
-    expect(() => restoreConntrackMax(broken.operations)).toThrow(
-      `${RECORD} does not hold a value of net.netfilter.nf_conntrack_max`,
-    );
-    expect(broken.done).toEqual([]);
+      expect(() => restoreConntrackMax(broken.operations), JSON.stringify(record)).toThrow(
+        `${RECORD} does not hold a value of net.netfilter.nf_conntrack_max`,
+      );
+      expect(broken.done).toEqual([]);
+      expect(broken.record()).toBe(record);
+    }
   });
 });
 
@@ -3141,26 +3223,38 @@ describe("the command line of the captures of Kamaji", () => {
     );
   });
 
-  it("leaves the Kamaji states out of capture all, and of every state of the fixtures, and says so (SPEC-0028, P7)", () => {
+  it("leaves the Kamaji states out of capture all, which says so, and gives them to every other command of the fixtures, since their sets are in the repository (SPEC-0028, P7)", () => {
     const kamaji = KAMAJI_STATES.map((state) => state.name);
+    const named = (argv: string[]) =>
+      parseCommand(argv)
+        .states.map((state) => state.name)
+        .filter((name) => kamaji.includes(name));
 
-    expect(parseCommand(["capture", "all"]).states.map((state) => state.name)).not.toEqual(
-      expect.arrayContaining([kamaji[0]]),
-    );
-    for (const argv of [["capture", "all"], ["fixtures-check"], ["fixtures-down", "all"]]) {
-      expect(parseCommand(argv).states.filter((state) => kamaji.includes(state.name))).toEqual([]);
-    }
-    expect(statesOf(["all"]).filter((state) => kamaji.includes(state.name))).toEqual([]);
+    expect(named(["capture", "all"])).toEqual([]);
     for (const name of kamaji) expect(CAPTURE_LEAVES_OUT).toContain(name);
     expect(CAPTURE_LEAVES_OUT).toContain("pnpm e2e:fixtures:capture:kamaji");
     expect(() => parseCommand(["capture", "kamaji-healthy"])).toThrow(
-      /kamaji-healthy is a state of the captures of Kamaji, which pnpm e2e:fixtures:capture:kamaji alone takes/,
+      /^kamaji-healthy is a state of the captures of Kamaji, which pnpm e2e:fixtures:capture:kamaji alone captures$/,
     );
-    expect(() => parseCommand(["fixtures-up", "kamaji-healthy"])).toThrow(/is a state of the captures of Kamaji/);
+    for (const argv of [["fixtures-up", "all"], ["fixtures-check"], ["fixtures-down", "all"]]) {
+      expect(named(argv)).toEqual(kamaji);
+    }
+    expect(parseCommand(["fixtures-up", "kamaji-healthy", "healthy"]).states.map((state) => state.name)).toEqual([
+      "kamaji-healthy",
+      "healthy",
+    ]);
+    expect(statesOf(["all"]).filter(isKamajiState)).toEqual(KAMAJI_STATES);
+    expect(SET_STATES).toEqual([...FIXTURE_STATES, ...KAMAJI_STATES]);
+    expect(new Set(SET_STATES.map((state) => state.namespace)).size).toBe(SET_STATES.length);
   });
 });
 
 describe("the kinds that the scripts read in a namespace", () => {
+  it("are those that a capture reads each kind cluster of the scripts with, never those of another one (SPEC-0028, P6)", () => {
+    expect(TIERS.map((tier) => tier.name)).toEqual(Object.keys(TIER_RESOURCES));
+    for (const tier of TIERS) expect(namespaceReader(tier).resources, tier.name).toEqual(TIER_RESOURCES[tier.name]);
+  });
+
   it("are those of the cluster that a command reads, each kind cluster of the scripts with its own (SPEC-0028, P6)", () => {
     expect(TIER_RESOURCES).toEqual({
       "freelens-capi-definitions": [...FIXTURE_RESOURCES, ...KAMAJI_RESOURCES],
@@ -4810,6 +4904,38 @@ describe("the waits of the captures of Kamaji", () => {
     expect(third.requests.filter((request) => request[0] === "describe")).toHaveLength(2);
   });
 
+  it("stop at the deadline of the state when clusterctl keeps failing, a pause after each of its runs (SPEC-0028, P6)", async () => {
+    const state = kamajiState("kamaji-healthy");
+    const read = READ_STATES["kamaji-healthy"](state.namespace, "1");
+    const { project } = capturesProject({ [state.namespace]: [read] });
+    const steps: string[] = [];
+
+    project.describe = () => {
+      steps.push("describe");
+      throw new Error("clusterctl describe failed with 1");
+    };
+    // Each pause moves the clock on by a minute, so that the deadline comes; a capture that pauses a thousand times
+    // has none.
+    project.pause = () => {
+      steps.push("pause");
+      if (steps.filter((step) => step === "pause").length > 1000) throw new Error("no deadline after 1000 pauses");
+      vi.setSystemTime(Date.now() + 60_000);
+      return new Promise((resolve) => setImmediate(resolve));
+    };
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      await expect(state.capture(project, state.namespace)).rejects.toThrow(
+        `${state.namespace}: every condition to be at its normal value did not happen within ${MINUTES_TO_HEALTHY} minutes: clusterctl did not describe the Cluster, or the objects could not be read after it: clusterctl describe failed with 1`,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(steps.filter((step) => step === "describe").length).toBeGreaterThan(1);
+    // No run of clusterctl right after another one.
+    expect(steps.join(" ")).not.toContain("describe describe");
+    expect(steps.at(-1)).toBe("describe");
+  });
+
   it("change a state that starts from kamaji-healthy only once kamaji-healthy holds, its counters copied (SPEC-0028, P5)", async () => {
     const state = kamajiState("kamaji-scaling");
     const notCopied = READ_STATES["kamaji-healthy"](state.namespace, "1");
@@ -4920,10 +5046,14 @@ function captureWorkflowProblems(text: string): string[] {
   const jobs = workflowKeys(jobsAt < 0 ? [] : lines.slice(jobsAt + 1, jobsEnd < 0 ? undefined : jobsEnd));
 
   if (!jobs.size) problems.push("it has no jobs");
-  // Never on main, which the form of a dispatch preselects: every job skipped there.
+  // On a branch made for it alone: never on main, which the form of a dispatch preselects, and never on a tag, which
+  // names a commit of main; every job skipped there.
   for (const [name, job] of jobs) {
-    if (workflowKeys(job.block).get("if")?.value !== "github.ref != 'refs/heads/main'") {
-      problems.push(`the job ${name} runs on main`);
+    if (
+      workflowKeys(job.block).get("if")?.value !==
+      "startsWith(github.ref, 'refs/heads/') && github.ref != 'refs/heads/main'"
+    ) {
+      problems.push(`the job ${name} runs on main or on a tag`);
     }
   }
 
@@ -5020,11 +5150,15 @@ function workflowSteps(lines: readonly string[]): Map<string, WorkflowKey>[] {
   return steps;
 }
 
+// The condition of the job of the captures, which runs it on a branch alone, and never on main.
+const BRANCH_CONDITION = "if: startsWith(github.ref, 'refs/heads/') && github.ref != 'refs/heads/main'";
+
 describe("the workflow of the captures of Kamaji", () => {
   const workflow = readFileSync(join(root, ".github/workflows/kamaji-capture.yaml"), "utf8");
 
-  it("runs when it is dispatched alone, never on main, and uploads the folders of the Kamaji sets alone (SPEC-0028, P7)", () => {
+  it("runs when it is dispatched alone, on a branch and never on main, and uploads the folders of the Kamaji sets alone (SPEC-0028, P7)", () => {
     expect(captureWorkflowProblems(workflow)).toEqual([]);
+    expect(workflow).toContain(`\n    ${BRANCH_CONDITION}\n`);
     expect(workflow).toContain("pnpm e2e:cluster:up:kamaji");
     expect(workflow).toContain("pnpm e2e:fixtures:capture:kamaji all");
     // The digest of every file of the sets, their READMEs among them, from outside the scripts.
@@ -5108,13 +5242,18 @@ describe("the workflow of the captures of Kamaji", () => {
     ],
     [
       "a run on main",
-      (text: string) => text.replace("    if: github.ref != 'refs/heads/main'\n", ""),
-      /the job capture runs on main/,
+      (text: string) => text.replace(`    ${BRANCH_CONDITION}\n`, ""),
+      /the job capture runs on main or on a tag/,
     ],
     [
       "a condition that lets main through",
-      (text: string) => text.replace("    if: github.ref != 'refs/heads/main'\n", "    if: always()\n"),
-      /the job capture runs on main/,
+      (text: string) => text.replace(`    ${BRANCH_CONDITION}\n`, "    if: always()\n"),
+      /the job capture runs on main or on a tag/,
+    ],
+    [
+      "a condition that lets a tag through",
+      (text: string) => text.replace(`    ${BRANCH_CONDITION}\n`, "    if: github.ref != 'refs/heads/main'\n"),
+      /the job capture runs on main or on a tag/,
     ],
     [
       "a step that it cannot read",
