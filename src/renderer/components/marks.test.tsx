@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { MarkSpinner, MarkView } from "./marks";
+import { MarkLine, MarkSpinner, MarkView } from "./marks";
 import styles from "./marks.module.scss";
 
 import type { Tone } from "../../common/views/cluster-cells";
@@ -100,5 +100,18 @@ describe("a mark of state (P21)", () => {
 
     expect(screen.getByTestId("mark").textContent).toBe("Rolling out Blocked 2025-12-31T23:50:00Z");
     expect(screen.getByTestId("host-duration").textContent).toBe("2025-12-31T23:50:00Z");
+  });
+
+  it("says in its line of a tooltip why an activity is Unknown, after its word, and nothing more for a mark with no why (SPEC-0028, P9)", () => {
+    const why =
+      "Its control plane, KamajiControlPlane freelens-capi-kamaji-healthy, has none of the conditions RollingOut, ScalingUp and ScalingDown, so whether it rolls out or scales cannot be read.";
+    const { container } = render(
+      <>
+        <MarkLine mark={{ word: "Unknown", tone: "vague", why }} />
+        <MarkLine mark={{ word: "Unknown", tone: "vague" }} />
+      </>,
+    );
+
+    expect([...container.children].map((line) => line.textContent)).toEqual([`Unknown: ${why}`, "Unknown"]);
   });
 });

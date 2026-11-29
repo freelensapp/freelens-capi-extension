@@ -694,10 +694,28 @@ describe("the activity of a control plane that writes none of the conditions of 
   });
 
   it("says why on the control plane itself, and nothing for any other Unknown", () => {
-    const row = rowOf("kamaji-provisioning");
-    const unknown = rowCells(row).activity.marks.find((mark) => mark.word === "Unknown");
+    // The row of the control plane, as the tree draws it from the result of the KamajiControlPlane in the parts of its
+    // Cluster, says it of itself, next to an activity that holds too; the row of its Cluster names it.
+    const controlPlaneOf = (state: string) => {
+      const part = rowOf(state).controlPlane;
 
-    expect(unknown?.why).toBe(`Its control plane, KamajiControlPlane freelens-capi-kamaji-provisioning, ${WORDS}`);
+      if (part === undefined || typeof part === "string") throw new Error(`No control plane read in ${state}`);
+      expect(part.object.kind).toBe("KamajiControlPlane");
+      return activityCell(part.status).marks;
+    };
+
+    expect(controlPlaneOf("kamaji-healthy")).toEqual([
+      { word: "Unknown", tone: "vague", why: `This control plane ${WORDS}` },
+    ]);
+    expect(controlPlaneOf("kamaji-provisioning").find((mark) => mark.word === "Unknown")?.why).toBe(
+      `This control plane ${WORDS}`,
+    );
+
+    const row = rowOf("kamaji-provisioning");
+
+    expect(rowCells(row).activity.marks.find((mark) => mark.word === "Unknown")?.why).toBe(
+      `Its control plane, KamajiControlPlane freelens-capi-kamaji-provisioning, ${WORDS}`,
+    );
     expect(rowCells(rowOf("no-status")).activity.marks.every((mark) => mark.why === undefined)).toBe(true);
     expect(rowCells(rowOf("kamaji-deleting")).activity.marks).toEqual([expect.objectContaining({ word: "Deleting" })]);
   });

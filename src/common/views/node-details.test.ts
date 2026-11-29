@@ -500,6 +500,10 @@ describe("the facts of each kind (P17)", () => {
     });
     expect(factOf(details, "Version of its Machines")).toBeUndefined();
     expect(factOf(details, "Templates")).toBeUndefined();
+    // Its notes say why its activity is Unknown, in the words of P9 (SPEC-0028).
+    expect(details.status?.notes).toContain(
+      "This control plane has none of the conditions RollingOut, ScalingUp and ScalingDown, so whether it rolls out or scales cannot be read.",
+    );
   });
 
   it("of the KamajiControlPlane of kamaji-upgrading and of kamaji-provisioning: the version that it asks for and the one that it reports, none while it reports an empty one", () => {

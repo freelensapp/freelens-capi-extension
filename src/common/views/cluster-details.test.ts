@@ -84,6 +84,19 @@ describe("the notes of the model, in words (SPEC-0003, What it takes and returns
       "ProviderUpgraded records a past failure: no issue, and at rest.",
     ],
     [{ code: "machines-differ-from-spec" }, "Its Machines differ from its spec while nothing rolls them out."],
+    // The words of SPEC-0028, P9, on the control plane itself, and on its Cluster, which names it.
+    [
+      { code: "activities-not-written", types: ["RollingOut", "ScalingUp", "ScalingDown"] },
+      "This control plane has none of the conditions RollingOut, ScalingUp and ScalingDown, so whether it rolls out or scales cannot be read.",
+    ],
+    [
+      {
+        code: "activities-not-written",
+        types: ["RollingOut", "ScalingUp", "ScalingDown"],
+        controlPlane: { kind: "KamajiControlPlane", name: "freelens-capi-kamaji-healthy" },
+      },
+      "Its control plane, KamajiControlPlane freelens-capi-kamaji-healthy, has none of the conditions RollingOut, ScalingUp and ScalingDown, so whether it rolls out or scales cannot be read.",
+    ],
     // Shown in rows of their own, and next to the health.
     [{ code: "deprecated-failure", reason: "a", message: "b" }, undefined],
     [{ code: "machine-pools-unknown", count: 1 }, undefined],
@@ -432,6 +445,12 @@ describe("the section Control plane of a Cluster of Kamaji (SPEC-0028, P10 to P1
       });
     },
   );
+
+  it("kamaji-healthy: its notes say, in the words of P9, why the activity of its Cluster is Unknown, naming its control plane", () => {
+    expect(detailsOf(["kamaji-healthy"]).status.notes).toContain(
+      "Its control plane, KamajiControlPlane freelens-capi-kamaji-healthy, has none of the conditions RollingOut, ScalingUp and ScalingDown, so whether it rolls out or scales cannot be read.",
+    );
+  });
 
   it("kamaji-provisioning: no row Versions, its status.version empty", () => {
     expect(detailsOf(["kamaji-provisioning"]).controlPlane).toMatchObject({
