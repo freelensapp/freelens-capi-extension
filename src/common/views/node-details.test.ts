@@ -521,6 +521,28 @@ describe("the facts of each kind (P17)", () => {
     expect(details.facts.some((fact) => fact.deprecated === true)).toBe(false);
   });
 
+  it("of a control plane of a provider that writes status.versions: each version with its count in replicas, oldest first, under the name of that field and with no label (SPEC-0028, P11)", () => {
+    // kamaji-healthy, its KamajiControlPlane given by the case the status.versions that the contract names, which no
+    // captured KamajiControlPlane writes, beside its status.version.
+    const objects = setOf("kamaji-healthy");
+
+    named(objects, "KamajiControlPlane").status.versions = [
+      { version: "v1.37.0", replicas: 2 },
+      { version: "v1.36.4", replicas: 1 },
+    ];
+
+    const details = detailsOf(
+      viewOf(objects, TREE_CLUSTERS["kamaji-healthy"]),
+      "controlplane.cluster.x-k8s.io/KamajiControlPlane/freelens-capi-kamaji-healthy",
+    );
+
+    expect(factOf(details, "Versions")).toEqual({
+      name: "Versions",
+      form: "text",
+      text: "v1.36.4: 1 replica, v1.37.0: 2 replicas (status.versions)",
+    });
+  });
+
   it("of the KamajiControlPlane of kamaji-upgrading and of kamaji-provisioning: the version that it asks for and the one that it reports, none while it reports an empty one", () => {
     const upgrading = detailsOf(
       stateView("kamaji-upgrading"),
