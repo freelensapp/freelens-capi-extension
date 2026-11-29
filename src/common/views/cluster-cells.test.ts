@@ -7,6 +7,7 @@ import {
   classCell,
   compareVersions,
   countersCell,
+  hasMachineTemplate,
   headlineOf,
   healthCell,
   rowCells,
@@ -556,6 +557,39 @@ describe("the counters of a control plane, in the unit of what it counts (SPEC-0
     );
 
     expect(rowCells(row).controlPlane.tooltip).toContain("Desired: 1 Machine");
+  });
+
+  it("read spec.machineTemplate for its presence alone, as an object, and nothing under it (SPEC-0028, P10)", () => {
+    // A template whose every field throws when it is read: its presence is enough, and nothing under it is read.
+    const unreadable = new Proxy(
+      {},
+      {
+        get: () => {
+          throw new Error("a field under spec.machineTemplate was read");
+        },
+        has: () => {
+          throw new Error("a field under spec.machineTemplate was asked for");
+        },
+        ownKeys: () => {
+          throw new Error("the fields under spec.machineTemplate were listed");
+        },
+        getOwnPropertyDescriptor: () => {
+          throw new Error("a field under spec.machineTemplate was described");
+        },
+      },
+    );
+    const controlPlane = (machineTemplate: unknown) => ({
+      apiVersion: "controlplane.cluster.x-k8s.io/v1alpha2",
+      kind: "KamajiControlPlane",
+      metadata: { name: "freelens-capi-kamaji-healthy", namespace: "freelens-capi-kamaji-healthy" },
+      spec: machineTemplate === undefined ? {} : { machineTemplate },
+    });
+
+    expect(hasMachineTemplate(controlPlane(unreadable))).toBe(true);
+    expect(hasMachineTemplate(controlPlane({}))).toBe(true);
+    for (const value of [undefined, null, [], "template", 1]) {
+      expect(hasMachineTemplate(controlPlane(value)), String(value)).toBe(false);
+    }
   });
 
   it("count a version in the same unit: replicas for a control plane of another kind, as the case writes its versions", () => {

@@ -149,8 +149,12 @@ describe("the context of each Cluster of the fixtures (SPEC-0003, What it takes 
     ["kamaji-provisioning", "Unknown"],
     ["kamaji-healthy", "Healthy"],
     ["kamaji-scaling", "Unhealthy"],
+    ["kamaji-upgrading", "Healthy"],
     ["kamaji-version-refused", "Degraded"],
+    ["kamaji-sleeping", "Unhealthy"],
+    ["kamaji-not-ready", "Unhealthy"],
     ["kamaji-paused", "Healthy"],
+    ["kamaji-deleting", undefined],
   ])(
     "gives the KamajiControlPlane of %s to its Cluster in parts, with the role control plane and the contract of its definition (SPEC-0028, P10)",
     (state, health) => {
@@ -162,11 +166,23 @@ describe("the context of each Cluster of the fixtures (SPEC-0003, What it takes 
 
       if (typeof controlPlane !== "object") throw new Error(`no control plane given: ${controlPlane}`);
       expect(controlPlane.object.kind).toBe("KamajiControlPlane");
-      expect(controlPlane.status.health).toMatchObject({ health });
-      // The rule of a control plane of a provider, by its role: never the kind that the model does not know, and the
-      // note that only that role gives.
+      if (health === undefined) {
+        // Deleting, it has no health, and no activity but Deleting, so no note on the conditions of its activities.
+        const { activities } = controlPlane.status;
+
+        if (activities.state === "none") throw new Error("no activities read");
+        expect(activities.activities.map((activity) => activity.name)).toEqual(["Deleting"]);
+        expect(activities.unknown).toBe(false);
+      } else {
+        expect(controlPlane.status.health).toMatchObject({ health });
+        // The note that only the role of a control plane of a provider gives.
+        expect(controlPlane.status.notes.map((note) => note.code)).toContain("activities-not-written");
+      }
+      // The rule of a control plane of a provider, by its role: never the kind that the model does not know.
       expect(controlPlane.status.notes.map((note) => note.code)).not.toContain("kind-unknown");
-      expect(controlPlane.status.notes.map((note) => note.code)).toContain("activities-not-written");
+      // The contract of its definition, v1beta2 by the label of the release (P8): the rules that read a field by the
+      // contract read it, where a context without one notes that it was not given.
+      expect(controlPlane.status.notes).not.toContainEqual({ code: "input-not-given", input: "contract" });
       // The row of the Cluster holds the same object, from which the list reads its unit and its version (P10, P11).
       expect(typeof parts.row.controlPlane === "object" && parts.row.controlPlane?.object).toBe(controlPlane.object);
     },
