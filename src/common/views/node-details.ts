@@ -26,7 +26,7 @@
 // from `variableNamesOf`, never their values (P20).
 
 import { annotationsOf } from "./annotations";
-import { activityCell, compareVersions, countIn, healthCell } from "./cluster-cells";
+import { activityCell, countIn, healthCell, reportedVersionsOf } from "./cluster-cells";
 import {
   conditionViews,
   messageLines,
@@ -386,22 +386,16 @@ function countersOf(node: ObjectNode, unit: CountedUnit): Counter[] {
   }));
 }
 
-// The versions that a control plane of a provider reports (SPEC-0028, P11): its `status.versions`, each with its count
-// in the unit of what it counts, else its `status.version` when it is not empty, a field that the contract deprecates,
-// each followed by the name of its field.
+// The versions that a control plane of a provider reports (SPEC-0028, P11), read as the list and the details of a
+// Cluster read them (`reportedVersionsOf`): its `status.versions`, each with its count in the unit of what it counts,
+// else its `status.version` when it is not empty, a field that the contract deprecates, each followed by the name of its
+// field.
 function reportedVersions(node: ObjectNode, unit: CountedUnit): Fact[] {
-  const status = fieldsOf(node.object.status);
-  const versions = listOf(status?.versions)
-    .flatMap((entry) => {
-      const version = textOf(fieldsOf(entry)?.version);
-      const replicas = countOf(fieldsOf(entry)?.replicas);
+  const reported = reportedVersionsOf(node.object);
 
-      return version === undefined ? [] : [{ version, replicas }];
-    })
-    .sort((one, other) => compareVersions(one.version, other.version));
-
-  if (versions.length > 0) {
-    const listed = versions
+  if (reported === undefined) return [];
+  if (reported.from === "status.versions") {
+    const listed = reported.versions
       .map((entry) =>
         entry.replicas === undefined ? entry.version : `${entry.version}: ${countIn(entry.replicas, unit)}`,
       )
@@ -410,11 +404,9 @@ function reportedVersions(node: ObjectNode, unit: CountedUnit): Fact[] {
     return [{ name: "Versions", form: "text", text: `${listed} (status.versions)` }];
   }
 
-  const version = textOf(status?.version);
+  const [{ version }] = reported.versions;
 
-  return version === undefined || version === ""
-    ? []
-    : [{ name: "Versions", form: "text", text: `${version} (status.version)`, deprecated: true }];
+  return [{ name: "Versions", form: "text", text: `${version} (status.version)`, deprecated: true }];
 }
 
 // The nodes of the tree that a node names in its references, by the field of each, and those that name it.

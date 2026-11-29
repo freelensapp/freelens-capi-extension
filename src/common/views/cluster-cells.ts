@@ -183,25 +183,39 @@ export type ControlPlaneVersions =
   | { readonly state: "pending" | "not-read" | "not-written" };
 
 export function controlPlaneVersionsOf(cluster: ClusterObject, controlPlane: ControlPlaneOfRow): ControlPlaneVersions {
-  const sorted = (versions: VersionCount[]) =>
-    versions.sort((one, other) => compareVersions(one.version, other.version));
   const copied = versionsOf(cluster, "controlPlane");
 
-  if (copied.length > 0) return { state: "written", from: "cluster", versions: sorted(copied) };
+  if (copied.length > 0) return { state: "written", from: "cluster", versions: byVersion(copied) };
   if (controlPlane === "pending") return { state: "pending" };
   if (controlPlane === "held" || controlPlane === "not-read") return { state: "not-read" };
   if (controlPlane === undefined || typeof controlPlane === "string") return { state: "not-written" };
 
-  const status = fieldsOf(controlPlane.object.status);
+  const reported = reportedVersionsOf(controlPlane.object);
+
+  return reported === undefined ? { state: "not-written" } : { state: "written", ...reported };
+}
+
+function byVersion(versions: VersionCount[]): VersionCount[] {
+  return versions.sort((one, other) => compareVersions(one.version, other.version));
+}
+
+// The versions that the object of a control plane reports (SPEC-0028, P11), the one reading of the cell of the list,
+// of the row Versions of the details of a Cluster and of the details of the node of a control plane of a provider: its
+// `status.versions`, which the contract names, each with its count, else its `status.version` when it is not empty, a
+// field that the contract deprecates, with no count; undefined when it reports none. Oldest first.
+export function reportedVersionsOf(
+  object: KubeObjectData,
+): { readonly from: "status.versions" | "status.version"; readonly versions: readonly VersionCount[] } | undefined {
+  const status = fieldsOf(object.status);
   const reported = entriesOf(status?.versions);
 
-  if (reported.length > 0) return { state: "written", from: "status.versions", versions: sorted(reported) };
+  if (reported.length > 0) return { from: "status.versions", versions: byVersion(reported) };
 
   const version = textOf(status?.version);
 
   return version === undefined || version === ""
-    ? { state: "not-written" }
-    : { state: "written", from: "status.version", versions: [{ version, replicas: undefined }] };
+    ? undefined
+    : { from: "status.version", versions: [{ version, replicas: undefined }] };
 }
 
 // Versions in the order of the parser of SPEC-0003, oldest first, one that it does not know last (P28).
