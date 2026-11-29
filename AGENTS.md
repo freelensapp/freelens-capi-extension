@@ -283,6 +283,8 @@ test/host-stores.ts              # Stores and APIs of the host on the stub, for 
 test/status-views.ts             # The model read with the context that a view builds from a set of objects
 test/tree-sources.ts             # The reads of the tree of a Cluster over a set of objects, for the tests of the tree
 test/environment.test.ts         # Unit tests of the scripts of the test environment
+test/kamaji-describe.test.ts     # The row of `clusterctl describe cluster` of each Kamaji set against the details
+                                 #   (SPEC-0028, P6)
 test/restricted-access.test.ts   # Unit tests of the second identity of the restricted session (SPEC-0004, P23)
 test/expected-refusals.test.ts   # Unit tests of the refusals that a session expects and leaves out of its errors
 test/real-project-checks.test.ts # Unit tests of what the sessions of the real tier compare
@@ -1198,14 +1200,18 @@ logged by either process:
   in the "Extensions" tab group shows the title and the checkbox label of its
   `appPreferences` entry. It needs no cluster.
 - `fixtures.tests.ts` opens the kind cluster with the definitions of Cluster
-  API and the fixtures of one state, `healthy` unless `TEST_FIXTURE_STATE`
-  names another, and checks that the host imports the renderer of the
-  extension in the frame of the cluster, which it shows by linking the
+  API and the fixtures of the states that `TEST_FIXTURE_STATE` names,
+  separated by commas, `healthy` and `kamaji-healthy` in the workflow and
+  `healthy` when it names none, and checks that the host imports the renderer
+  of the extension in the frame of the cluster, which it shows by linking the
   stylesheet of the extension there before it activates it, with no error in
   either process, an error of the activation failing the teardown, and that
-  the host lists every object of the fixtures, by the cell of its name, in the
-  list of the host for its kind, which it opens by its address with its
-  namespace filter on the namespace of the state. The first check needs the
+  the host lists every object of the fixtures of each state, by the cell of its
+  name, in the list of the host for its kind, which it opens by its address
+  with its namespace filter on the namespace of the state, each kind found
+  through the kinds that the scripts read on the cluster of the definitions,
+  the KamajiControlPlanes and the TenantControlPlanes among them (SPEC-0028,
+  P6). The first check needs the
   extension to ship `dist/renderer.css`, and fails at once, saying so, when
   the build has none. It reads the fixtures with
   the modules of the scripts of the test environment, and changes nothing on
@@ -1226,8 +1232,13 @@ logged by either process:
   note of the MachinePools of unknown health, and the whole message of the
   status; that a title of the head that its column does not hold is cut by its
   badge, with an ellipsis, and whole in its tooltip; and that the note of a
-  cell stands at the middle of its line, as its marks do. It checks that the
-  list has no checkbox and no menu of the host, its rows an empty cell of the
+  cell stands at the middle of its line, as its marks do. On the Clusters of
+  the Kamaji sets it checks the words of the note of their activity Unknown in
+  the tooltip of its cell, their counters in replicas, the version that their
+  control plane reports, with its field, and, in the details of three of them,
+  the counters headed Replicas, the row Versions with the label and the link to
+  the details of the host of the KamajiControlPlane (SPEC-0028, P9 to P12).
+  It checks that the list has no checkbox and no menu of the host, its rows an empty cell of the
   menu that lines them up with the header (SPEC-0001, A7), and that a click on
   a row opens the details of the extension, never those of the host, with the
   address of the Cluster in the parameter `details` of the page: a click on
@@ -1286,7 +1297,10 @@ logged by either process:
   with a merge patch found by a search that showed no row before; and S2
   last, with the definitions refused: the infrastructure cluster a link when
   the identity may get its definition by its name, and text with its reason
-  and the permission when it may not. A step that refuses a kind in a
+  and the permission when it may not, and the control plane of the Cluster of
+  `kamaji-healthy`, a KamajiControlPlane, a link at the version of the contract
+  label of its definition, which the identity may get by its name (SPEC-0028,
+  "Tests"). A step that refuses a kind in a
   namespace that the frame read before, and S2, whose definitions the host
   lists as the frame starts, load the frame again, so that no API of the host
   keeps a version from which a watch would start and be refused, and then open
@@ -1317,7 +1331,9 @@ logged by either process:
   "Tests", "In Freelens, on the definitions and the fixtures"), at 1280 by 900
   CSS pixels: the tree of the Cluster of every state, opened by its address,
   every node expanded, against the expected trees of `tree-expectations.ts` and
-  the marks of SPEC-0003, with the parts of each cell of marks, its marks, its
+  the marks of SPEC-0003, the replicas and the version of the node of the
+  KamajiControlPlane of `kamaji-healthy` among them (SPEC-0028, P10, P11),
+  with the parts of each cell of marks, its marks, its
   notes and its spinners, at least 2 px apart, read from the boxes of their
   elements, and, 1024 px wide, the rows of `rolling-out` on one line, read from
   the lines that the browser gives each text of their cells and not from the
@@ -1520,7 +1536,7 @@ turbo otherwise groups the output of a task until it ends, and the persistent
 
 The workflow applies the fixtures of every state, each in a namespace of its
 own, so that the sessions of the views read several states at once on the one
-cluster and the one app; the session of the fixtures opens the state that
+cluster and the one app; the session of the fixtures opens the states that
 `TEST_FIXTURE_STATE` names. Vitest runs the files
 one at a time (`fileParallelism: false`), in no set order, and none depends on
 another having run. The session of the fixtures changes nothing on the
@@ -1564,7 +1580,7 @@ endpoint (`http://127.0.0.1:9223` by default), `FREELENS_MAIN_LOG` the main
 log, `TEST_KIND_CLUSTER_NAME` names the kind cluster (`kind` by default,
 `freelens-capi-definitions` in the workflow, which gives kubectl the
 kubeconfig of the scripts through `KUBECONFIG`), `TEST_FIXTURE_STATE` the
-state of the fixtures of the session of the fixtures, and
+states of the fixtures of the session of the fixtures, separated by commas, and
 `TEST_RESTRICTED_KUBECONFIG_FOLDER` the folder of the restricted session, which
 the profile syncs; every kubectl call names its context, `kind-<name>`, so a run
 never acts on the current context, and the sessions that write to a cluster
@@ -1594,10 +1610,13 @@ of its state, and the sessions of the Clusters and of the tree those of every
 state, `pnpm e2e:cluster:up:definitions` and `pnpm e2e:fixtures:up all`, and the
 kubeconfig of the scripts in "Kubeconfig Syncs" and in `KUBECONFIG`; each skips
 with a warning when the namespace of the fixtures is not there. The times of
-the fixtures move to the moment of their apply, and the marks of step 1 of the
-sessions of the Clusters and of the tree hold for 25 minutes after it: each fails
-at its start, saying so, when the Clusters of the fixtures were created longer
-ago, and a local run applies them again first, `pnpm e2e:fixtures:up all`. The
+the fixtures move to the moment of their apply, which the API server writes as
+the time of creation, and of deletion, of every object of the fixtures, and the
+marks of step 1 of the sessions of the Clusters and of the tree hold for 25
+minutes after it, which the unit cases of their expectations read as such
+(SPEC-0028, "Notes and deviations"): each fails at its start, saying so, when the
+Clusters of the fixtures were created longer ago, and a local run applies them
+again first, `pnpm e2e:fixtures:up all`. The
 session of the tree writes to `healthy` and undoes it, and makes and deletes the
 large Cluster in `freelens-capi-tree-large`, through the scripts. The
 restricted session needs a folder outside every repository, readable by you

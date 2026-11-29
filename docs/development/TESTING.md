@@ -31,12 +31,16 @@ of the trial of S7 ("Tests of the real tier"), and the captures of Kamaji: the
 cluster of the captures, its pins and its providers, the commands, the nine
 states and how each is held and read, each wait of each state on readings that
 miss it alone, the cleaning and the README of their
-sets, the definitions of Kamaji on the first tier and the workflow of the
-captures ("The captures of Kamaji"). SPEC-0002 lists its cases, SPEC-0003 those
-of the trial of S7 ("Tests", "With the real project: S7"), and SPEC-0028 those
-of the captures of Kamaji ("Tests", "Unit"). The
+sets, the Kamaji sets of the repository, each file against the SHA-256 that its
+README holds and no checksum but the fixed value of the cleaning, the
+definitions of Kamaji on the first tier and the workflow of the captures ("The
+captures of Kamaji"). SPEC-0002 lists its cases, SPEC-0003 those of the trial of
+S7 ("Tests", "With the real project: S7"), and SPEC-0028 those of the captures
+of Kamaji ("Tests", "Unit"). `test/kamaji-describe.test.ts` compares the row of
+`clusterctl describe cluster` that the README of each Kamaji set keeps with the
+details that the extension gives the set (SPEC-0028, P6). The
 status model is read on the fixtures by `src/common/status/fixtures.test.ts`
-(SPEC-0003, "Tests"). `pnpm test:integration` runs the integration tests,
+(SPEC-0003, "Tests"), the Kamaji sets among them (SPEC-0028, "Tests"). `pnpm test:integration` runs the integration tests,
 described in `AGENTS.md`: the session of the template, which installs the
 extension, the session of the fixtures, the sessions of the Clusters of
 SPEC-0004, that of the fixtures of every state and the restricted one, which
@@ -209,8 +213,10 @@ need of the system and give the commands they run, `manifests.mts` what they
 give kind, kubectl and clusterctl, `states.mts` the states of the fixtures and
 how each one is captured, `kamaji.mts` the states of the captures of Kamaji,
 how each one is held and read, the row of `clusterctl describe cluster` and the
-README of their sets, `fixtures.mts` what a capture and an apply do to an
-object, and `yaml.mts` the YAML of the fixtures.
+README of their sets, `sets.mts` the states whose sets are in the repository,
+those of both, which the commands of the fixtures and the sessions take,
+`fixtures.mts` what a capture and an apply do to an object, and `yaml.mts` the
+YAML of the fixtures.
 
 ## The fixtures
 
@@ -238,6 +244,10 @@ state, so that the fixtures of every state can be on the first tier at once.
 | `machine-pool-without-machines` | `freelens-capi-pool-without-machines` | Written by hand, from SPEC-0001 R2.66 to R2.69: a MachinePool whose provider keeps no Machines, which the development provider cannot show            |
 | `remediation`                   | `freelens-capi-remediation`           | Both workers marked for remediation with `maxInFlight` 1: one remediated, its deletion held by a hook of the scripts, the other deferred              |
 | `no-status`                     | `freelens-capi-no-status`             | One or two objects of each kind but the Docker kinds, as a user writes them, in a server-side dry run of their creation, the claim naming its Cluster |
+
+The nine states of a Cluster with a KamajiControlPlane are states of the
+fixtures as these are, captured from the provider on a cluster of their own
+("The captures of Kamaji").
 
 The files are YAML as kubectl writes it, with the keys in order and the
 sequences unindented under their key, quotes only where a value needs them, as
@@ -374,12 +384,15 @@ The fixtures of a Cluster with a KamajiControlPlane are nine states, captured
 from the provider on the cluster of the captures ("The cluster of the captures
 of Kamaji") by `pnpm e2e:fixtures:capture:kamaji <state>...`, or `all`, one at a
 time, since the pool of MetalLB has one address (SPEC-0028, P1 to P6). Their
-sets are not in the repository yet: a run of the workflow of the captures
-dispatched on a branch made for it captures them, and a pull request commits
-them after a review of their diff ("Continuous integration"). Until then the
-capture command alone knows these states: `pnpm e2e:fixtures:capture all`
-leaves them out, and says so, and every other command refuses them, naming the
-command that takes them (SPEC-0028, P7).
+sets are in the repository, captured by run 46302626049 of the workflow of the
+captures, dispatched on a branch made for it, and committed after a review of
+their diff, each file checked against the digest that the log of the run
+printed and against the one that its README holds ("Continuous integration").
+They join the states that the commands of the fixtures and the sessions take,
+`statesOf(["all"])` of `sets.mts`, and are applied, removed and checked with
+the others: `pnpm e2e:fixtures:capture all` alone leaves them out, and says
+so, and refuses one named, naming the command that captures it (SPEC-0028,
+P7).
 
 | State                    | Namespace                              | How the provider is brought into it, and held there                                                                                      |
 | ------------------------ | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -599,9 +612,12 @@ extension that the profile of Freelens dev has, and leaves none.
   deviations"). The session of the
   fixtures, `integration/__tests__/fixtures.tests.ts`, opens that cluster and
   checks that the host imports the extension in the frame of the cluster with
-  no error in either process, and that it lists every object of the set of
-  `healthy`, in the list of its kind, by the cell of its name;
-  `TEST_FIXTURE_STATE` names another state. The session of the Clusters,
+  no error in either process, and that it lists every object of the sets of
+  the states that `TEST_FIXTURE_STATE` names, separated by commas, `healthy`
+  and `kamaji-healthy` in the workflow, `healthy` when it names none, each in
+  the list of its kind, by the cell of its name, each kind found through the
+  kinds that the scripts read on that cluster, the two of Kamaji among them
+  (SPEC-0028, "Tests"). The session of the Clusters,
   `integration/__tests__/clusters.tests.ts`, reads the fixtures of every state
   at once in the page of the extension, its details and the panel in the
   details of the host; it writes a label on three Clusters of the fixtures and
@@ -681,7 +697,7 @@ extension that the profile of Freelens dev has, and leaves none.
   the scripts is left. GitHub dispatches a workflow only once its file is on the
   default branch, and the run takes the workflow and the scripts of the branch
   that the dispatch names; the form of a dispatch names `main` first, and a run
-  dispatched there skips the job. The pull request that commits the sets
+  dispatched there, or on a tag, which names a commit of `main`, skips the job. The pull request that commits the sets
   compares the digests of each README with those of its log, the one record that
   tells a file changed with its digest from the file captured. The job has 60
   minutes, about twice what it takes from the times of the probes of SPEC-0028

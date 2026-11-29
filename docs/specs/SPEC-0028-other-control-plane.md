@@ -3230,6 +3230,99 @@ item above, and these were decided while implementing it:
   sets stay out of the repository: those to commit come from a run of the
   workflow of the captures (P7).
 
+The second pull request, the sets and the corrections of the views, implements
+the list of its item above, and these were decided while implementing it:
+
+- Decided while implementing: the sets are those of run 46302626049 of the
+  workflow of the captures, dispatched on a branch made for it at `f7586ed`,
+  committed as the run wrote them, each of their 111 files equal to the digest
+  that the log of the run printed, and each of their 102 YAML files to the one
+  that its README holds; each holds what P1, P5 and P6 say of its state.
+- Decided while implementing: the states whose sets are in the repository are
+  those of `e2e/scripts/sets.mts`, which `statesOf` reads, the states of
+  SPEC-0002 and the Kamaji states one after the other, since `kamaji.mts`
+  imports `states.mts`, which then cannot import it; the commands of the
+  fixtures and the sessions take them from there, `capture` refuses a Kamaji
+  state, naming `pnpm e2e:fixtures:capture:kamaji`, and a session may not fill
+  the namespace of a Kamaji state with objects of its own.
+- Decided while implementing: the cases of the sets of the repository read the
+  Kamaji sets as the others, each written as the scripts write it, and its README
+  as `kamajiReadme` writes it, with the run and the six cells read back from it,
+  which are records of the capture; the two cases of P8 come beside them. The
+  case of the row of `clusterctl describe cluster` computes the details of each
+  set with the sources of the unit tests of the details, and sums their counters
+  as the session of the real tier does.
+- Decided while implementing: the five minor findings of the last review of the
+  first pull request: a case where clusterctl always fails, each pause moving
+  the clock on by a minute, expecting the message of the deadline; an empty
+  record of `nf_conntrack_max`, `""` and `"\n"`, refused beside `NaN`;
+  `namespaceReader` exported, with the kind clusters of the scripts, `TIERS`, and
+  a case that compares its kinds with `TIER_RESOURCES` for each; the job of the
+  workflow of the captures run on a branch alone, a tag refused too, with its
+  static case; and the two comments of `commands.mts` on the check of Docker,
+  which `down` makes itself.
+- Decided while implementing: the note of P9 on a Cluster names the kind and the
+  name that the reference of the Cluster gives its control plane, in the words
+  "Its control plane, `<kind>` `<name>`, has none of the conditions RollingOut,
+  ScalingUp and ScalingDown, so whether it rolls out or scales cannot be read.",
+  and the Cluster has it only when the result of its control plane in its parts
+  has it; the tooltip of the cell of the activity writes the words after the
+  word Unknown, on its line, the one mark that carries them.
+- Decided while implementing: for P10, a KubeadmControlPlane is known by the
+  group and the kind that the reference of its Cluster names; a control plane
+  whose read is held back counts in replicas, as one that is not read; the
+  presence of `spec.machineTemplate` is that of an object under that key; the
+  details of the node of a control plane of a provider head its counters Replicas
+  with their labels alone, and keep, for a control plane of Machines, the heading
+  Machines and the labels that name them.
+- Decided while implementing: for P11, the tooltip of the cell says of versions
+  read from `status.versions` of the control plane "as the control plane reports
+  them in status.versions", and of one that cannot be read "N/A, the control
+  plane was not read"; the row Versions follows the versions read from the object
+  of the control plane with the name of their field, the label "deprecated" after
+  `status.version` alone, and shows the spinner while that object loads with no
+  version copied into the Cluster; the details of the node of a control plane of
+  a provider show the versions that it reports as the row Versions does, and those
+  of a KubeadmControlPlane keep the version of its Machines; the node of the
+  Cluster in the tree reads the version of its control plane from the node that
+  its reference names, which the tree shows once its first loads have ended, so
+  that it never shows a spinner there.
+- Decided while implementing: the unit cases of the expectations of the session
+  of the tree read the fixtures with every object created, and deleted for those
+  that are, at the moment to which the apply moves the other times, since the API
+  server writes those two times in a session; read at the times of the capture,
+  the Provisioning of the workers of `kamaji-sleeping` and `kamaji-not-ready`,
+  whose Cluster was made some six minutes before their capture, would end 23.5
+  minutes after it, within the window of the session, which it does not reach
+  from the apply. The expectations of the other states hold either way. The word
+  stale is compared as a cell shows it, after the word of a health: the
+  KamajiControlPlane of `kamaji-deleting`, which has no health, shows its mark
+  Older generation in its details alone.
+- Decided while implementing: in the session of the Clusters, the details of
+  `kamaji-sleeping` show each counter 0; the mark of SPEC-0003, P25 of its
+  control plane is not in the details of the Cluster, whose row of the control
+  plane shows its health alone, and the session of the tree checks it on the node
+  of the control plane, the word stale of its cell. The link of the control plane
+  of `kamaji-healthy` is checked by its address, `href`, at `v1alpha2`, in the
+  session of the Clusters and in case 3 of the restricted session, whose two
+  accesses grant the definition of the KamajiControlPlane by its name; the
+  restricted identity is granted the KamajiControlPlanes beside the kinds of the
+  development provider, and the page of the Clusters reads them, and their
+  definition, among its own.
+- Decided while implementing: the integration workflow names `healthy` and
+  `kamaji-healthy` in `TEST_FIXTURE_STATE`, separated by a comma, and the session
+  of the fixtures finds each kind through `fixtureResourcesOn("definitions")`.
+- Decided while implementing: the two cases of the read-only check of "Safety",
+  on the API of Secrets and on the four names under `externalClusterReference`,
+  go with the third pull request, with the reads of the tenant and the field
+  that P14 reads, which the paragraph of the second does not list.
+- Seen while implementing, on a machine at hand with Linux on amd64, with the
+  scripts of this pull request: `pnpm e2e:cluster:up:definitions`, then
+  `pnpm e2e:fixtures:up all`, which applied the 24 states, the nine Kamaji sets
+  among them, and `pnpm e2e:fixtures:check`, which read back every object of the
+  24 sets as its file, then `pnpm e2e:cluster:down`, which left no kind cluster
+  and no container of the scripts.
+
 The first revision of this draft took the facts of the first probe of the
 provider, L1 to L20, and of the probe of the host, H1 to H11, and the two
 reviews of the first draft, of 14 findings and of 25; the second took the facts
