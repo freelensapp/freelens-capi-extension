@@ -1018,7 +1018,9 @@ describe("the references that the read of the tree follows, those by which the t
       expect(rows.filter((row) => !row.endsWith("not-found: not-found"))).toEqual([]);
       // The control plane of a Kamaji state resolves through its definition, with both labels of P8 (SPEC-0028).
       if (state.startsWith("kamaji-")) {
-        expect(read.objects().controlPlanes.get("controlplane.cluster.x-k8s.io/KamajiControlPlane")?.resolution).toEqual(
+        expect(
+          read.objects().controlPlanes.get("controlplane.cluster.x-k8s.io/KamajiControlPlane")?.resolution,
+        ).toEqual(
           expect.objectContaining({
             state: "resolved",
             apiVersion: "controlplane.cluster.x-k8s.io/v1alpha2",
