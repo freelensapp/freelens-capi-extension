@@ -386,3 +386,88 @@ describe("the sections of the details", () => {
     expect(readFailuresOf(reads, [descriptorOf("machines")], "freelens-capi-paused")).toEqual([]);
   });
 });
+
+// The section Control plane of the Kamaji Clusters (SPEC-0028, P10 to P12): its counters in the unit of what it counts,
+// or the spinner while its object loads, its versions from its object, with the field and the label, Initialized and
+// the endpoint, as the details show them for any Cluster.
+describe("the section Control plane of a Cluster of Kamaji (SPEC-0028, P10 to P12)", () => {
+  const COUNTERS = ["desired", "current", "ready", "available", "up to date"];
+
+  it.each([
+    ["kamaji-healthy", [1, 1, 1, 1, 1]],
+    ["kamaji-scaling", [3, 1, 1, 1, 1]],
+    ["kamaji-sleeping", [0, 0, 0, 0, 0]],
+    ["kamaji-not-ready", [1, 0, 0, 0, 0]],
+    ["kamaji-provisioning", [1, undefined, undefined, undefined, undefined]],
+  ] as const)("%s: its counters in replicas, each as the Cluster copies it", (state, counts) => {
+    const section = detailsOf([state]).controlPlane;
+
+    expect(section?.unit).toBe("replicas");
+    expect(section?.counters).toEqual(COUNTERS.map((label, index) => ({ label, count: counts[index] })));
+  });
+
+  it("show the spinner in the place of the unit while the KamajiControlPlane loads, and replicas when it is not read", () => {
+    expect(detailsOf(["kamaji-healthy"], undefined, { pending: ["kamajiControlPlanes"] }).controlPlane?.unit).toBe(
+      "pending",
+    );
+    expect(
+      detailsOf(["kamaji-healthy"], undefined, { failures: { kamajiControlPlanes: [{ refused: true, message: "x" }] } })
+        .controlPlane?.unit,
+    ).toBe("replicas");
+    expect(detailsOf(["healthy"]).controlPlane?.unit).toBe("Machines");
+    expect(detailsOf(["healthy"], undefined, { pending: ["kubeadmControlPlanes"] }).controlPlane?.unit).toBe(
+      "Machines",
+    );
+  });
+
+  it.each(["kamaji-healthy", "kamaji-upgrading", "kamaji-version-refused", "kamaji-deleting"])(
+    "%s: its versions from the status.version of the KamajiControlPlane, which the row names, deprecated",
+    (state) => {
+      const section = detailsOf([state]).controlPlane;
+
+      expect(section).toMatchObject({
+        versions: [{ version: "v1.36.4", replicas: undefined }],
+        versionsFrom: "status.version",
+        versionsPending: false,
+      });
+    },
+  );
+
+  it("kamaji-provisioning: no row Versions, its status.version empty", () => {
+    expect(detailsOf(["kamaji-provisioning"]).controlPlane).toMatchObject({
+      versions: [],
+      versionsFrom: undefined,
+      versionsPending: false,
+    });
+  });
+
+  it("wait for the KamajiControlPlane before its versions, and take those that the Cluster copies first", () => {
+    expect(
+      detailsOf(["kamaji-healthy"], undefined, { pending: ["kamajiControlPlanes"] }).controlPlane?.versionsPending,
+    ).toBe(true);
+    expect(
+      detailsOf(
+        ["kamaji-healthy"],
+        (cluster) => {
+          cluster.status.controlPlane.versions = [{ version: "v1.35.0", replicas: 1 }];
+        },
+        { pending: ["kamajiControlPlanes"] },
+      ).controlPlane,
+    ).toMatchObject({
+      versions: [{ version: "v1.35.0", replicas: 1 }],
+      versionsFrom: undefined,
+      versionsPending: false,
+    });
+  });
+
+  it("say Initialized from the ControlPlaneInitialized of the Cluster, and the endpoint of its tenant", () => {
+    expect(detailsOf(["kamaji-healthy"]).controlPlane).toMatchObject({
+      initialized: { answer: "Yes" },
+      endpoint: "172.18.255.200:6443",
+    });
+    expect(detailsOf(["kamaji-provisioning"]).controlPlane).toMatchObject({
+      initialized: { answer: "No", reason: "NotInitialized" },
+      endpoint: "172.18.0.4:6443",
+    });
+  });
+});

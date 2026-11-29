@@ -118,6 +118,25 @@ class CountedReads<K, V> extends Map<K, V> {
   }
 }
 
+describe("the control plane of a Cluster of Kamaji (SPEC-0028, P13)", () => {
+  it.each(STATES.filter((state) => state.startsWith("kamaji-")))(
+    "%s: the KamajiControlPlane a leaf, with no template, none not found, and no node of its tenant",
+    (state) => {
+      const tree = stateTree(state);
+      const id = `controlplane.cluster.x-k8s.io/KamajiControlPlane/${state.replace("kamaji-", "freelens-capi-kamaji-")}`;
+      const node = nodeOf<ObjectNode>(tree, id);
+
+      expect(node.form).toBe("object");
+      expect(tree.parents.get(id)).toBe(tree.root.id);
+      expect([...tree.parents.entries()].filter(([, parent]) => parent === id)).toEqual([]);
+      expect(
+        [...tree.nodes.values()].filter((each) => each.form === "reference" && each.read.state !== "pending"),
+      ).toEqual([]);
+      expect([...tree.nodes.keys()].filter((key) => key.includes("TenantControlPlane"))).toEqual([]);
+    },
+  );
+});
+
 describe("the tree of the Cluster of each state (P7, P8)", () => {
   it("covers every state of the fixtures", () => {
     expect(Object.keys(EXPECTED_TREES).sort()).toEqual([...STATES].sort());

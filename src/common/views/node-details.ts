@@ -26,7 +26,7 @@
 // from `variableNamesOf`, never their values (P20).
 
 import { annotationsOf } from "./annotations";
-import { activityCell, healthCell } from "./cluster-cells";
+import { activityCell, compareVersions, countIn, healthCell } from "./cluster-cells";
 import {
   conditionViews,
   messageLines,
@@ -40,14 +40,21 @@ import { pausedByAnnotation, unreadWords } from "./cluster-tree";
 import { countOf, fieldsOf, listOf, metadataOf, namespaceOf, ownersOf, textOf } from "./objects";
 import { contractReferenceOf, isClusterApiKind, objectReferenceOf } from "./references";
 import { addressOf } from "./tree-address";
-import { nameText, objectText, placeReasonWords, replicaCounters, treeCellsOf } from "./tree-cells";
+import {
+  controlPlaneNodeUnit,
+  nameText,
+  objectText,
+  placeReasonWords,
+  replicaCounters,
+  treeCellsOf,
+} from "./tree-cells";
 import { VIRTUAL_NAMES } from "./tree-rows";
 import { variableNamesOf } from "./variable-names";
 import { ROLE_WORDS } from "./words";
 
 import type { ClusterObject, ConditionsResult, Issue, KubeObjectData, ObjectStatus } from "../status/index";
 import type { ShownAnnotations } from "./annotations";
-import type { ActivityCell, HealthCell, Mark, Time } from "./cluster-cells";
+import type { ActivityCell, CountedUnit, HealthCell, Mark, Time } from "./cluster-cells";
 import type { Answer, ConditionView, Counter, MessageLineView, ToneSource } from "./cluster-details";
 import type { ClusterTree, NodeStatus, ObjectNode, Placement, ReferenceNode, TreeNode } from "./cluster-tree";
 import type { WordsCell } from "./tree-cells";
@@ -140,7 +147,14 @@ export interface NodeStatusSection {
 
 // A fact of the kind of a node (P17).
 export type Fact =
-  | { readonly name: string; readonly form: "text"; readonly text: string; readonly tooltip?: string }
+  // A deprecated field with its label (kit, "Status"; SPEC-0028, P11).
+  | {
+      readonly name: string;
+      readonly form: "text";
+      readonly text: string;
+      readonly tooltip?: string;
+      readonly deprecated?: boolean;
+    }
   // Nodes of the tree, as links, each with the field that names it, when one does; and the objects that the fact names
   // and that the tree does not hold, as text, each with why.
   | {
@@ -153,7 +167,13 @@ export type Fact =
   | { readonly name: string; readonly form: "answer"; readonly answer: Answer; readonly field: string }
   // The link to the details of the host of an object of a provider, at the version of its contract (SPEC-0001, A6).
   | { readonly name: string; readonly form: "host"; readonly text: string; readonly selfLink: string }
-  | { readonly name: string; readonly form: "counters"; readonly counters: readonly Counter[] }
+  // The counters, in the unit of what they count (SPEC-0028, P10).
+  | {
+      readonly name: string;
+      readonly form: "counters";
+      readonly counters: readonly Counter[];
+      readonly unit: CountedUnit;
+    }
   // Words, each on its line.
   | { readonly name: string; readonly form: "list"; readonly items: readonly string[] };
 
@@ -356,12 +376,45 @@ function fieldAt(object: KubeObjectData, path: string): unknown {
   return path.split(".").reduce<unknown>((value, key) => fieldsOf(value)?.[key], object);
 }
 
-// The counters, as the cell Replicas counts them, by the contract of a control plane of a provider (P9).
-function countersOf(node: ObjectNode): Counter[] {
+// The counters, as the cell Replicas counts them, by the contract of a control plane of a provider (P9): each label with
+// its unit for Machines, and the labels alone under the heading Replicas for a control plane that counts no Machines
+// (SPEC-0028, P10).
+function countersOf(node: ObjectNode, unit: CountedUnit): Counter[] {
   return replicaCounters(node.object, node.resolution?.contract).map(({ label, count }) => ({
-    label: `${label} Machines`,
+    label: unit === "Machines" ? `${label} Machines` : label,
     count,
   }));
+}
+
+// The versions that a control plane of a provider reports (SPEC-0028, P11): its `status.versions`, each with its count
+// in the unit of what it counts, else its `status.version` when it is not empty, a field that the contract deprecates,
+// each followed by the name of its field.
+function reportedVersions(node: ObjectNode, unit: CountedUnit): Fact[] {
+  const status = fieldsOf(node.object.status);
+  const versions = listOf(status?.versions)
+    .flatMap((entry) => {
+      const version = textOf(fieldsOf(entry)?.version);
+      const replicas = countOf(fieldsOf(entry)?.replicas);
+
+      return version === undefined ? [] : [{ version, replicas }];
+    })
+    .sort((one, other) => compareVersions(one.version, other.version));
+
+  if (versions.length > 0) {
+    const listed = versions
+      .map((entry) =>
+        entry.replicas === undefined ? entry.version : `${entry.version}: ${countIn(entry.replicas, unit)}`,
+      )
+      .join(", ");
+
+    return [{ name: "Versions", form: "text", text: `${listed} (status.versions)` }];
+  }
+
+  const version = textOf(status?.version);
+
+  return version === undefined || version === ""
+    ? []
+    : [{ name: "Versions", form: "text", text: `${version} (status.version)`, deprecated: true }];
 }
 
 // The nodes of the tree that a node names in its references, by the field of each, and those that name it.
@@ -460,10 +513,24 @@ function factsOf(tree: ClusterTree, node: ObjectNode, status: ObjectStatus | und
     node.role === "control-plane";
 
   if (controlPlane || (isCore && ["MachineDeployment", "MachineSet", "MachinePool"].includes(node.kind))) {
-    facts.push({ name: "Machines", form: "counters", counters: countersOf(node) });
+    const kubeadm = node.group === "controlplane.cluster.x-k8s.io" && node.kind === "KubeadmControlPlane";
+    const unit = controlPlane ? controlPlaneNodeUnit(node) : "Machines";
+
+    facts.push({
+      name: unit === "Machines" ? "Machines" : "Replicas",
+      form: "counters",
+      counters: countersOf(node, unit),
+      unit,
+    });
     facts.push(
       ...text("Version", textOf(fieldAt(object, controlPlane ? "spec.version" : "spec.template.spec.version"))),
-      ...(controlPlane ? text("Version of its Machines", textOf(fieldAt(object, "status.version"))) : []),
+      // The version of the Machines of a KubeadmControlPlane, and the versions that a control plane of a provider
+      // reports, by its contract (SPEC-0028, P11).
+      ...(!controlPlane
+        ? []
+        : kubeadm
+          ? text("Version of its Machines", textOf(fieldAt(object, "status.version")))
+          : reportedVersions(node, unit)),
     );
 
     const templates = namedLinks(tree, node).filter((link) => isTemplate(tree, link.node));

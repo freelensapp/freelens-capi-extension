@@ -622,7 +622,8 @@ describe("the role of an object of a provider (P9)", () => {
       apiVersion: "controlplane.example.test/v1beta2",
       kind: "ExampleControlPlane",
       metadata: { name: "example", namespace: HEALTHY, labels: { "cluster.x-k8s.io/cluster-name": HEALTHY } },
-      spec: { replicas: 3, version: "v1.37.0" },
+      // A control plane of Machines, which has `spec.machineTemplate` (SPEC-0028, P10).
+      spec: { replicas: 3, version: "v1.37.0", machineTemplate: {} },
       status,
     };
     const config: Writable = {
@@ -693,6 +694,30 @@ describe("the role of an object of a provider (P9)", () => {
 
     expect(unwritten.replicas.text).toBe("N/A/3");
     expect(tooltipOf(unwritten.replicas.tooltip)).toContain("Available: N/A, not written yet");
+  });
+});
+
+describe("the cell Replicas of a control plane that counts no Machines (SPEC-0028, P10)", () => {
+  it.each([
+    ["kamaji-healthy", "1/1", "Desired: 1 replica"],
+    ["kamaji-scaling", "1/3", "Desired: 3 replicas"],
+    ["kamaji-sleeping", "0/0", "Desired: 0 replicas"],
+    ["kamaji-provisioning", "N/A/1", "Current: N/A, not written yet"],
+  ])("%s: %s, its counters in replicas in the tooltip", (state, text, line) => {
+    const cells = cellsOf(stateView(state), `KamajiControlPlane ${TREE_CLUSTERS[state]} (control plane)`);
+
+    expect(cells.replicas.text).toBe(text);
+    expect(tooltipOf(cells.replicas.tooltip)).toContain(line);
+    expect(tooltipOf(cells.replicas.tooltip).join(" ")).not.toMatch(/Machine/);
+  });
+
+  it("the Cluster of kamaji-healthy: its version from the status.version of its control plane, with the field in the tooltip (SPEC-0028, P11)", () => {
+    const cells = cellsOf(stateView("kamaji-healthy"), "Cluster freelens-capi-kamaji-healthy");
+
+    expect(cells.version.text).toBe("v1.36.4");
+    expect(tooltipOf(cells.version.tooltip)).toContain(
+      "Control plane: v1.36.4, as the control plane reports it in status.version, a field that the contract deprecates",
+    );
   });
 });
 

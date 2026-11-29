@@ -19,6 +19,7 @@ import { clusterRowOf, indexContext, StatusMemo } from "./context";
 import { NO_READS, reduceReads } from "./read-state";
 import { ACTIVITY_ORDER } from "./words";
 
+import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { Activity, ClusterObject, ObjectStatus } from "../status/index";
 import type { ClusterRow } from "./context";
 import type { ReadEvent } from "./read-state";
@@ -29,19 +30,33 @@ import type { ReadEvent } from "./read-state";
 const KINDS = ["Machine", "MachineSet", "MachineDeployment", "MachinePool", "MachineHealthCheck", "ClusterClass"];
 
 // The row of the Cluster of a state of the fixtures, with every kind of its context read, and the Cluster as a case
-// changes it.
+// changes it; the kind of its control plane, a KubeadmControlPlane or a KamajiControlPlane, read, still loading, or
+// refused, as the case asks (SPEC-0028, P10, P11), and its objects as the case changes them.
 function rowOf(
   state: string,
   now = CAPTURE,
   change: (cluster: ClusterObject) => ClusterObject = (cluster) => cluster,
+  controlPlaneRead: "read" | "loading" | "refused" = "read",
+  changeObject: (object: KubeObject) => KubeObject = (object) => object,
 ): ClusterRow {
-  const objects = fixtureSet(state);
+  const objects = fixtureSet(state).map(changeObject);
   const namespaces = [...new Set(objects.map((object) => object.metadata.namespace ?? ""))];
-  const keys = [...KINDS, "KubeadmControlPlane"];
+  const keys = [...KINDS, "KubeadmControlPlane", "KamajiControlPlane"];
   const events: ReadEvent[] = [{ type: "filter-changed", namespaces, selectedAll: false }];
 
   keys.forEach((key, index) => {
+    const controlPlane = key === "KubeadmControlPlane" || key === "KamajiControlPlane";
+
     events.push({ type: "load-started", kind: key, id: index, namespaces });
+    if (controlPlane && controlPlaneRead === "loading") return;
+    if (controlPlane && controlPlaneRead === "refused") {
+      events.push({
+        type: "load-failed",
+        kind: key,
+        id: index,
+        failure: { refused: true, message: "forbidden" },
+      });
+    }
     events.push({ type: "load-ended", kind: key, id: index, overWholeCluster: false, followed: true, at: CAPTURE });
   });
 
@@ -69,6 +84,21 @@ function rowOf(
             plural: "kubeadmcontrolplanes",
             contract: "v1beta2",
             provider: "control-plane-kubeadm",
+          },
+        },
+      ],
+      [
+        "controlplane.cluster.x-k8s.io/KamajiControlPlane",
+        {
+          key: "KamajiControlPlane",
+          items: items("KamajiControlPlane"),
+          resolution: {
+            state: "resolved",
+            reference: { apiGroup: "controlplane.cluster.x-k8s.io", kind: "KamajiControlPlane", name: "" },
+            apiVersion: "controlplane.cluster.x-k8s.io/v1alpha2",
+            plural: "kamajicontrolplanes",
+            contract: "v1beta2",
+            provider: "control-plane-kamaji",
           },
         },
       ],
@@ -425,5 +455,250 @@ describe("the search (P14)", () => {
     expect(
       searchWords({ health: undefined, activity: undefined, version: cells.version, clusterClass: cells.clusterClass }),
     ).toEqual(["v1.37.0", "quick-start"]);
+  });
+});
+
+// The cells of the Kamaji Clusters (SPEC-0028, P9 to P11), from the sets of SPEC-0028, written from them.
+describe("the counters of a control plane, in the unit of what it counts (SPEC-0028, P10)", () => {
+  it.each([
+    [
+      "kamaji-healthy",
+      "1/1",
+      ["Desired: 1 replica", "Current: 1 replica", "Ready: 1 replica", "Available: 1 replica", "Up to date: 1 replica"],
+    ],
+    [
+      "kamaji-scaling",
+      "1/3",
+      [
+        "Desired: 3 replicas",
+        "Current: 1 replica",
+        "Ready: 1 replica",
+        "Available: 1 replica",
+        "Up to date: 1 replica",
+      ],
+    ],
+    [
+      "kamaji-sleeping",
+      "0/0",
+      [
+        "Desired: 0 replicas",
+        "Current: 0 replicas",
+        "Ready: 0 replicas",
+        "Available: 0 replicas",
+        "Up to date: 0 replicas",
+      ],
+    ],
+    [
+      "kamaji-not-ready",
+      "0/1",
+      [
+        "Desired: 1 replica",
+        "Current: 0 replicas",
+        "Ready: 0 replicas",
+        "Available: 0 replicas",
+        "Up to date: 0 replicas",
+      ],
+    ],
+    [
+      "kamaji-provisioning",
+      "N/A/1",
+      [
+        "Desired: 1 replica",
+        "Current: N/A, not written yet",
+        "Ready: N/A, not written yet",
+        "Available: N/A, not written yet",
+        "Up to date: N/A, not written yet",
+      ],
+    ],
+  ] as const)("%s: %s, every counter in replicas in the tooltip", (state, text, tooltip) => {
+    const cell = rowCells(rowOf(state)).controlPlane;
+
+    expect(cell).toMatchObject({ text, tooltip, pending: false });
+  });
+
+  it("are in replicas for a KamajiControlPlane that is not read, and the spinner while it loads", () => {
+    expect(rowCells(rowOf("kamaji-healthy", CAPTURE, undefined, "refused")).controlPlane).toMatchObject({
+      text: "1/1",
+      pending: false,
+      tooltip: expect.arrayContaining(["Desired: 1 replica"]),
+    });
+    expect(rowCells(rowOf("kamaji-healthy", CAPTURE, undefined, "loading")).controlPlane).toMatchObject({
+      text: "1/1",
+      pending: true,
+      tooltip: [],
+    });
+  });
+
+  it("are in Machines for a KubeadmControlPlane, read, loading or not read, with no spinner", () => {
+    for (const read of ["read", "loading", "refused"] as const) {
+      expect(rowCells(rowOf("healthy", CAPTURE, undefined, read)).controlPlane, read).toMatchObject({
+        pending: false,
+        tooltip: expect.arrayContaining(["Desired: 1 Machine"]),
+      });
+    }
+  });
+
+  it("are in Machines for the control plane Machines of a Cluster with no reference", () => {
+    const row = rowOf("without-topology", CAPTURE, (cluster) => ({
+      ...cluster,
+      spec: { ...cluster.spec, controlPlaneRef: undefined },
+      status: { ...cluster.status, controlPlane: { desiredReplicas: 1, availableReplicas: 1 } },
+    }));
+
+    expect(rowCells(row).controlPlane).toMatchObject({ text: "1/1", pending: false });
+    expect(rowCells(row).controlPlane.tooltip).toContain("Desired: 1 Machine");
+  });
+
+  it("are in Machines for a control plane of a provider whose object has spec.machineTemplate, written by the case", () => {
+    // The KamajiControlPlane of kamaji-healthy with `spec.machineTemplate`, which a control plane of Machines has.
+    const row = rowOf("kamaji-healthy", CAPTURE, undefined, "read", (object) =>
+      object.kind === "KamajiControlPlane" ? { ...object, spec: { ...object.spec, machineTemplate: {} } } : object,
+    );
+
+    expect(rowCells(row).controlPlane.tooltip).toContain("Desired: 1 Machine");
+  });
+
+  it("count a version in the same unit: replicas for a control plane of another kind, as the case writes its versions", () => {
+    // The Cluster of kamaji-healthy with the versions of its control plane copied, which no Kamaji Cluster holds.
+    const row = rowOf("kamaji-healthy", CAPTURE, (cluster) =>
+      withStatus(cluster, {
+        controlPlane: {
+          ...((cluster.status as Record<string, unknown> | undefined)?.controlPlane as object),
+          versions: [{ version: "v1.36.4", replicas: 1 }],
+        },
+      }),
+    );
+
+    expect(rowCells(row).version.tooltip).toContain("Control plane: v1.36.4: 1 replica");
+  });
+});
+
+describe("the version of a Cluster whose control plane reports it (SPEC-0028, P11)", () => {
+  it.each([
+    "kamaji-healthy",
+    "kamaji-scaling",
+    "kamaji-upgrading",
+    "kamaji-version-refused",
+    "kamaji-sleeping",
+    "kamaji-not-ready",
+    "kamaji-paused",
+    "kamaji-deleting",
+  ])("%s: v1.36.4, from the status.version of its control plane, which the tooltip names, deprecated", (state) => {
+    const cell = rowCells(rowOf(state)).version;
+
+    expect(cell).toMatchObject({ text: "v1.36.4", first: "v1.36.4", pending: false });
+    expect(cell.tooltip).toContain(
+      "Control plane: v1.36.4, as the control plane reports it in status.version, a field that the contract deprecates",
+    );
+    expect(cell.text).not.toMatch(/deprecated/);
+  });
+
+  it("is N/A, not written yet, for the empty status.version of kamaji-provisioning", () => {
+    const cell = rowCells(rowOf("kamaji-provisioning")).version;
+
+    expect(cell).toMatchObject({ text: "N/A", first: undefined, pending: false });
+    expect(cell.tooltip).toContain("Control plane: N/A, not written yet");
+  });
+
+  it("is the status.versions of the control plane when the case writes them, oldest first", () => {
+    // The KamajiControlPlane of kamaji-healthy with the versions of the contract, which the provider does not write.
+    const row = rowOf("kamaji-healthy", CAPTURE, undefined, "read", (object) =>
+      object.kind === "KamajiControlPlane"
+        ? {
+            ...object,
+            status: {
+              ...object.status,
+              versions: [
+                { version: "v1.37.0", replicas: 1 },
+                { version: "v1.36.4", replicas: 2 },
+              ],
+            },
+          }
+        : object,
+    );
+
+    expect(rowCells(row).version).toMatchObject({ text: "v1.36.4, v1.37.0", first: "v1.36.4" });
+    expect(rowCells(row).version.tooltip).toContain(
+      "Control plane: v1.36.4: 2 replicas, v1.37.0: 1 replica, as the control plane reports them in status.versions",
+    );
+  });
+
+  it("is the versions of the Cluster before those of its control plane, and the version of its topology before all, with no spinner", () => {
+    const copied = rowOf("kamaji-healthy", CAPTURE, (cluster) =>
+      withStatus(cluster, { controlPlane: { versions: [{ version: "v1.35.0" }] } }),
+    );
+    const topology = rowOf(
+      "kamaji-healthy",
+      CAPTURE,
+      // The Cluster of kamaji-healthy with a managed topology, which no Kamaji Cluster has, its class named by the case.
+      (cluster) => ({
+        ...cluster,
+        spec: { ...cluster.spec, topology: { classRef: { name: "kamaji" }, version: "v1.34.0" } },
+      }),
+      "loading",
+    );
+
+    // The same Cluster with its KamajiControlPlane read, which reports `v1.36.4`.
+    const topologyRead = rowOf("kamaji-healthy", CAPTURE, (cluster) => ({
+      ...cluster,
+      spec: { ...cluster.spec, topology: { classRef: { name: "kamaji" }, version: "v1.34.0" } },
+    }));
+
+    expect(rowCells(copied).version).toMatchObject({ text: "v1.35.0", pending: false });
+    expect(rowCells(topology).version).toMatchObject({ text: "v1.34.0", pending: false });
+    expect(rowCells(topologyRead).version).toMatchObject({ text: "v1.34.0", first: "v1.34.0", pending: false });
+    expect(
+      rowCells(
+        rowOf(
+          "kamaji-healthy",
+          CAPTURE,
+          (cluster) => withStatus(cluster, { controlPlane: { versions: [{ version: "v1.35.0" }] } }),
+          "loading",
+        ),
+      ).version,
+    ).toMatchObject({ text: "v1.35.0", pending: false });
+  });
+
+  it("is the spinner while the object of the control plane loads and nothing else gives one, and N/A when it is not read", () => {
+    expect(rowCells(rowOf("kamaji-healthy", CAPTURE, undefined, "loading")).version).toMatchObject({ pending: true });
+
+    const refused = rowCells(rowOf("kamaji-healthy", CAPTURE, undefined, "refused")).version;
+
+    expect(refused).toMatchObject({ text: "N/A", pending: false });
+    expect(refused.tooltip).toContain("Control plane: N/A, the control plane was not read");
+  });
+
+  it("sorts on the version shown", () => {
+    const ranks = versionRanks(
+      ["kamaji-healthy", "kamaji-provisioning", "healthy"].map((state) => rowCells(rowOf(state)).version.first),
+    );
+
+    expect([ranks.get("v1.36.4"), ranks.get("v1.37.0")]).toEqual([0, 1]);
+  });
+});
+
+describe("the activity of a control plane that writes none of the conditions of its activities (SPEC-0028, P9)", () => {
+  const WORDS =
+    "has none of the conditions RollingOut, ScalingUp and ScalingDown, so whether it rolls out or scales cannot be read.";
+
+  it("says why next to Unknown in the tooltip of the cell of the Cluster, naming its control plane", () => {
+    const marks = rowCells(rowOf("kamaji-healthy")).activity.marks;
+
+    expect(marks).toEqual([
+      {
+        word: "Unknown",
+        tone: "vague",
+        why: `Its control plane, KamajiControlPlane freelens-capi-kamaji-healthy, ${WORDS}`,
+      },
+    ]);
+  });
+
+  it("says why on the control plane itself, and nothing for any other Unknown", () => {
+    const row = rowOf("kamaji-provisioning");
+    const unknown = rowCells(row).activity.marks.find((mark) => mark.word === "Unknown");
+
+    expect(unknown?.why).toBe(`Its control plane, KamajiControlPlane freelens-capi-kamaji-provisioning, ${WORDS}`);
+    expect(rowCells(rowOf("no-status")).activity.marks.every((mark) => mark.why === undefined)).toBe(true);
+    expect(rowCells(rowOf("kamaji-deleting")).activity.marks).toEqual([expect.objectContaining({ word: "Deleting" })]);
   });
 });

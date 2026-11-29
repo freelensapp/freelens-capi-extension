@@ -352,7 +352,10 @@ function replaceCount(info: HeaderInfo, count: ReactNode): HeaderInfo {
   return <>{count}</>;
 }
 
+// The counters, with every counter in its unit in the tooltip, or the spinner while the unit of the counters of a
+// control plane is not known (SPEC-0028, P10).
 function CountersView({ cell, testId }: { cell: RowCells["controlPlane"]; testId: string }) {
+  if (cell.pending) return <Spinner />;
   return (
     <WithTooltip
       tooltip={<div className={styles.tooltip}>{cell.tooltip.join("\n")}</div>}
@@ -639,7 +642,9 @@ const ClustersList = observer(({ clusterStore, details, extension }: ClustersLis
             <NamespaceSelectBadge namespace={cluster.getNs() ?? ""} />,
             cells === undefined ? null : <CountersView cell={cells.controlPlane} testId="capi-cluster-control-plane" />,
             cells === undefined ? null : <CountersView cell={cells.workers} testId="capi-cluster-workers" />,
-            cells === undefined ? null : (
+            cells === undefined ? null : cells.version.pending ? (
+              <Spinner />
+            ) : (
               <WithTooltip
                 tooltip={<div className={styles.tooltip}>{cells.version.tooltip.join("\n")}</div>}
                 expandable={false}

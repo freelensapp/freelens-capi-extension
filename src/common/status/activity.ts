@@ -147,6 +147,9 @@ const IN_PROGRESS: readonly ActivityName[] = [
 ];
 
 // The conditions of an activity and the activities they give (H2, P1).
+// The conditions of the activities of a control plane of a provider, of which it may write none (P1; SPEC-0028, P9).
+const ACTIVITY_CONDITIONS = ["RollingOut", "ScalingUp", "ScalingDown"] as const;
+
 const ACTIVITY_OF: Readonly<Record<string, ActivityName>> = {
   RollingOut: "Rolling out",
   ScalingUp: "Scaling up",
@@ -1286,6 +1289,30 @@ function readClusterParts(reading: Reading): void {
   const parts = clusterPartsOf(context);
 
   if (parts.rolling.some(partUnread)) reading.unknown = true;
+
+  // A control plane that writes none of the conditions of its activities leaves those of its Cluster unread too, which
+  // the Cluster says, with the kind and the name that its reference gives that control plane (SPEC-0028, P9).
+  const controlPlane: unknown = context.parts?.controlPlane;
+  const activities = isFields(controlPlane) ? controlPlane.activities : undefined;
+
+  if (
+    isFields(activities) &&
+    Array.isArray(activities.notes) &&
+    activities.notes.some((note) => isFields(note) && note.code === "activities-not-written")
+  ) {
+    const reference = readFields(fieldOf(reading.spec, "controlPlaneRef"));
+    const text = (key: string) => {
+      const value = fieldOf(reference === UNREADABLE ? undefined : reference, key);
+
+      return typeof value === "string" ? value : undefined;
+    };
+
+    reading.notes.push({
+      code: "activities-not-written",
+      types: ACTIVITY_CONDITIONS,
+      controlPlane: { kind: text("kind"), name: text("name") },
+    });
+  }
 }
 
 // The inputs that the rule of a kind always needs, noted with or without a status (D3).
@@ -1308,10 +1335,14 @@ function readKind(reading: Reading): void {
   if (rule.role !== undefined) {
     if (rule.role !== "ipam-pool" && rule.role !== "remediation-request") readContractProvisioning(reading);
     if (rule.role === "control-plane") {
-      const written = ["RollingOut", "ScalingUp", "ScalingDown"].some((type) => conditionOf(reading.conditions, type));
+      const written = ACTIVITY_CONDITIONS.some((type) => conditionOf(reading.conditions, type));
 
-      // A control plane of a provider that writes none of them leaves its activity unread (P1).
-      if (!written) reading.unknown = true;
+      // A control plane of a provider that writes none of them leaves its activity unread (P1), and says why
+      // (SPEC-0028, P9).
+      if (!written) {
+        reading.unknown = true;
+        reading.notes.push({ code: "activities-not-written", types: ACTIVITY_CONDITIONS });
+      }
       readControlPlaneUpgrade(reading);
     }
     return;

@@ -75,12 +75,14 @@ export function MarkView({ mark, tooltip, "data-testid": testId }: MarkViewProps
   );
 }
 
-// A mark in the words of a tooltip: its word, its state, and since when, for how long.
+// A mark in the words of a tooltip: its word, its state, since when, for how long, and why an activity is Unknown when
+// the model says it (SPEC-0028, P9).
 export function MarkLine({ mark }: { mark: Mark }) {
   return (
     <div>
       {mark.word}
       {mark.state === undefined ? null : ` ${mark.state}`}
+      {mark.why === undefined ? null : `: ${mark.why}`}
       {mark.since === undefined ? null : (
         <>
           {", for "}

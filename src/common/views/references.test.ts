@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fixtureSet } from "../../../test/fixture-sets";
+import { fixtureSet, STATES } from "../../../test/fixture-sets";
 import {
   classReferenceOf,
   clusterNamesOf,
@@ -64,6 +64,17 @@ const DEV_CLUSTERS = definitionOf(
   }),
 ) as DefinitionData;
 
+// The definition of the KamajiControlPlane on the first tier: the contract label of the release, and the label of the
+// provider that clusterctl gives its components (SPEC-0028, K2, P8).
+const KAMAJI_CONTROL_PLANES = definitionOf(
+  definition(
+    "kamajicontrolplanes.controlplane.cluster.x-k8s.io",
+    "controlplane.cluster.x-k8s.io",
+    "KamajiControlPlane",
+    { "cluster.x-k8s.io/v1beta2": "v1alpha2", "cluster.x-k8s.io/provider": "control-plane-kamaji" },
+  ),
+) as DefinitionData;
+
 const controlPlaneRef = { apiGroup: "controlplane.cluster.x-k8s.io", kind: "KubeadmControlPlane", name: "md-abcde" };
 const infrastructureRef = { apiGroup: "infrastructure.cluster.x-k8s.io", kind: "DevCluster", name: "md-fghij" };
 
@@ -78,6 +89,29 @@ describe("a reference of the contract (P3)", () => {
       provider: "control-plane-kubeadm",
     });
   });
+
+  it.each(STATES.filter((state) => state.startsWith("kamaji-")))(
+    "resolves the KamajiControlPlane of %s to v1alpha2, the version that the contract label of its definition gives (SPEC-0028, K2)",
+    (state) => {
+      const cluster = fixtureSet(state).find((object) => object.kind === "Cluster") as unknown as ClusterObject;
+      const reference = (cluster.spec as { controlPlaneRef: { apiGroup: string; kind: string; name: string } })
+        .controlPlaneRef;
+
+      expect(reference).toEqual({
+        apiGroup: "controlplane.cluster.x-k8s.io",
+        kind: "KamajiControlPlane",
+        name: state.replace("kamaji-", "freelens-capi-kamaji-"),
+      });
+      expect(resolveReference(reference, { state: "read", definition: KAMAJI_CONTROL_PLANES })).toEqual({
+        state: "resolved",
+        reference,
+        apiVersion: "controlplane.cluster.x-k8s.io/v1alpha2",
+        plural: "kamajicontrolplanes",
+        contract: "v1beta2",
+        provider: "control-plane-kamaji",
+      });
+    },
+  );
 
   it("resolves the infrastructure cluster of the development provider to the version its labels give", () => {
     expect(resolveReference(infrastructureRef, { state: "read", definition: DEV_CLUSTERS })).toMatchObject({
@@ -270,6 +304,10 @@ describe("the kinds of Cluster API (SPEC-0005, P5)", () => {
   it.each([
     ["bootstrap.cluster.x-k8s.io", "ExampleConfig"],
     ["controlplane.cluster.x-k8s.io", "ExampleControlPlane"],
+    // The kinds of the Kamaji sets of SPEC-0028: the control plane of a provider in the group of the control planes of
+    // the project, and the tenant of another project.
+    ["controlplane.cluster.x-k8s.io", "KamajiControlPlane"],
+    ["kamaji.clastix.io", "TenantControlPlane"],
     ["ipam.cluster.x-k8s.io", "InClusterIPPool"],
     ["infrastructure.cluster.x-k8s.io", "DevCluster"],
     ["infrastructure.cluster.x-k8s.io", "DevMachineTemplate"],

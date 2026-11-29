@@ -20,6 +20,7 @@ const KEYS = {
   healthChecks: "/apis/cluster.x-k8s.io/v1beta2/machinehealthchecks",
   clusterClasses: "/apis/cluster.x-k8s.io/v1beta2/clusterclasses",
   kubeadmControlPlanes: "/apis/controlplane.cluster.x-k8s.io/v1beta2/kubeadmcontrolplanes",
+  kamajiControlPlanes: "/apis/controlplane.cluster.x-k8s.io/v1alpha2/kamajicontrolplanes",
   coreProviders: "/apis/operator.cluster.x-k8s.io/v1alpha2/coreproviders",
   infrastructureProviders: "/apis/operator.cluster.x-k8s.io/v1alpha2/infrastructureproviders",
 } as const;
@@ -33,6 +34,19 @@ const KCP_RESOLVED: ResolvedReference = {
   plural: "kubeadmcontrolplanes",
   contract: "v1beta2",
   provider: "control-plane-kubeadm",
+};
+
+const KAMAJI = "controlplane.cluster.x-k8s.io/KamajiControlPlane";
+
+// The reference to a KamajiControlPlane, resolved from the labels of its definition on the first tier (SPEC-0028, K2,
+// P8).
+const KAMAJI_RESOLVED: ResolvedReference = {
+  state: "resolved",
+  reference: { apiGroup: "controlplane.cluster.x-k8s.io", kind: "KamajiControlPlane", name: "" },
+  apiVersion: "controlplane.cluster.x-k8s.io/v1alpha2",
+  plural: "kamajicontrolplanes",
+  contract: "v1beta2",
+  provider: "control-plane-kamaji",
 };
 
 const NAMES_LABEL = "cluster.x-k8s.io/cluster-name";
@@ -86,6 +100,7 @@ function objectsOf(objects: readonly KubeObjectData[], reads: ReadsState, operat
       : [{ key: undefined, items: [] }],
     controlPlanes: new Map([
       [KCP, { key: KEYS.kubeadmControlPlanes, items: items("KubeadmControlPlane"), resolution: KCP_RESOLVED }],
+      [KAMAJI, { key: KEYS.kamajiControlPlanes, items: items("KamajiControlPlane"), resolution: KAMAJI_RESOLVED }],
     ]),
   };
 }
@@ -129,6 +144,33 @@ describe("the context of each Cluster of the fixtures (SPEC-0003, What it takes 
       expect(Object.values(inputs).every((input) => input === "given")).toBe(true);
     }
   });
+
+  it.each([
+    ["kamaji-provisioning", "Unknown"],
+    ["kamaji-healthy", "Healthy"],
+    ["kamaji-scaling", "Unhealthy"],
+    ["kamaji-version-refused", "Degraded"],
+    ["kamaji-paused", "Healthy"],
+  ])(
+    "gives the KamajiControlPlane of %s to its Cluster in parts, with the role control plane and the contract of its definition (SPEC-0028, P10)",
+    (state, health) => {
+      const objects = fixtureSet(state);
+      const index = indexContext(objectsOf(objects, readsOf(namespacesOf(objects))));
+      const [cluster] = ofKind<ClusterObject>(objects, "Cluster");
+      const parts = clusterPartsOf(index, cluster, CAPTURE, new StatusMemo());
+      const controlPlane = parts.controlPlane;
+
+      if (typeof controlPlane !== "object") throw new Error(`no control plane given: ${controlPlane}`);
+      expect(controlPlane.object.kind).toBe("KamajiControlPlane");
+      expect(controlPlane.status.health).toMatchObject({ health });
+      // The rule of a control plane of a provider, by its role: never the kind that the model does not know, and the
+      // note that only that role gives.
+      expect(controlPlane.status.notes.map((note) => note.code)).not.toContain("kind-unknown");
+      expect(controlPlane.status.notes.map((note) => note.code)).toContain("activities-not-written");
+      // The row of the Cluster holds the same object, from which the list reads its unit and its version (P10, P11).
+      expect(typeof parts.row.controlPlane === "object" && parts.row.controlPlane?.object).toBe(controlPlane.object);
+    },
+  );
 
   it("gives the Cluster of machine-pools Degraded, with its Available True, from the health of its MachinePool (H1)", () => {
     const objects = fixtureSet("machine-pools");

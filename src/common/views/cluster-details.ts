@@ -25,7 +25,14 @@
 // the host when the view read the object, and otherwise text that says why.
 
 import { PENDING_HOOKS_ANNOTATION, parseListAnnotation } from "../parsers/list-annotation";
-import { activityCell, compareVersions, healthCell } from "./cluster-cells";
+import {
+  activityCell,
+  compareVersions,
+  controlPlaneUnitOf,
+  controlPlaneVersionsOf,
+  healthCell,
+  notWrittenWords,
+} from "./cluster-cells";
 import { holdsOf } from "./cluster-view";
 import { countOf, fieldsOf, listOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
 import { namespaceRead } from "./read-state";
@@ -45,7 +52,7 @@ import type {
   ObjectStatus,
   WeightedCondition,
 } from "../status/index";
-import type { ActivityCell, HealthCell, Mark, Time, Tone } from "./cluster-cells";
+import type { ActivityCell, CountedUnit, HealthCell, Mark, Time, Tone, VersionCount } from "./cluster-cells";
 import type { Holds } from "./cluster-view";
 import type { ClusterParts, ContextIndex, InputState, MachinePart, Part, ProviderKindObjects } from "./context";
 import type { KindDescriptor, ReadsState } from "./read-state";
@@ -302,6 +309,8 @@ export function noteWords(note: Note): string | undefined {
       return `${note.type} records a past failure: no issue, and at rest.`;
     case "machines-differ-from-spec":
       return "Its Machines differ from its spec while nothing rolls them out.";
+    case "activities-not-written":
+      return notWrittenWords(note);
     case "deprecated-failure":
     case "machine-pools-unknown":
       return undefined;
@@ -554,10 +563,7 @@ function countersOf(cluster: ClusterObject, part: "controlPlane" | "workers"): C
   return COUNTERS.map(([field, label]) => ({ label, count: countOf(counters[field]) }));
 }
 
-export interface VersionCount {
-  readonly version: string;
-  readonly replicas: number | undefined;
-}
+export type { VersionCount };
 
 function versionsOf(cluster: ClusterObject, part: "controlPlane" | "workers"): VersionCount[] {
   return listOf(fieldsOf(fieldsOf(cluster.status)?.[part])?.versions)
@@ -607,7 +613,14 @@ export interface ControlPlaneSection {
   // With no reference, the control plane Machines of its own (SPEC-0001, R3.7).
   readonly machines: Rows | undefined;
   readonly counters: readonly Counter[] | undefined;
+  // What its counters, and the counts of its versions, count, or "pending" while its object, which says it, loads
+  // (SPEC-0028, P10).
+  readonly unit: CountedUnit | "pending";
   readonly versions: readonly VersionCount[];
+  // Where its versions come from when the Cluster does not copy them, from the object of the control plane, the second
+  // with the label "deprecated"; and whether they wait for that object (SPEC-0028, P11).
+  readonly versionsFrom: "status.versions" | "status.version" | undefined;
+  readonly versionsPending: boolean;
   readonly initialized: Answer;
   readonly initializedCondition: WeightedCondition | undefined;
   readonly endpoint: string | undefined;
@@ -697,7 +710,8 @@ function controlPlaneSection(
   const machines =
     parts.controlPlaneMachines === undefined ? undefined : rowsOf(parts.controlPlaneMachines, machineRow);
   const counters = countersOf(cluster, "controlPlane");
-  const versions = versionsOf(cluster, "controlPlane");
+  const own = controlPlaneVersionsOf(cluster, parts.controlPlane);
+  const versions = own.state === "written" ? own.versions : [];
   const initialized = initializedOf(conditions);
   const endpoint = fieldsOf(fieldsOf(cluster.spec)?.controlPlaneEndpoint);
   const host = textOf(endpoint?.host);
@@ -706,7 +720,10 @@ function controlPlaneSection(
     reference,
     machines,
     counters,
+    unit: controlPlaneUnitOf(cluster, parts.controlPlane),
     versions,
+    versionsFrom: own.state === "written" && own.from !== "cluster" ? own.from : undefined,
+    versionsPending: own.state === "pending",
     initialized: initialized.answer,
     initializedCondition: initialized.condition,
     endpoint: host === undefined || host === "" ? undefined : port === undefined ? host : `${host}:${port}`,

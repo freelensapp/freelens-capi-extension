@@ -14,7 +14,16 @@
 // words of the cells Version and Status of this module (`searchWordsOf`).
 
 import { parseTime } from "../parsers/time";
-import { activityCell, compareVersions, countersCell, headlineOf, healthCell, versionCell } from "./cluster-cells";
+import {
+  activityCell,
+  compareVersions,
+  countersCell,
+  countIn,
+  hasMachineTemplate,
+  headlineOf,
+  healthCell,
+  versionCell,
+} from "./cluster-cells";
 import { noteWords } from "./cluster-details";
 import { kindWords, unreadWords } from "./cluster-tree";
 import { countOf, fieldsOf, listOf, textOf } from "./objects";
@@ -23,7 +32,7 @@ import { ROLE_WORDS } from "./words";
 
 import type { MessageLine } from "../parsers/condition-message";
 import type { ClusterObject, ConditionsResult, KubeObjectData, Note, WeightedCondition } from "../status/index";
-import type { ActivityCell, HealthCell, Time } from "./cluster-cells";
+import type { ActivityCell, ControlPlaneOfRow, CountedUnit, HealthCell, Time } from "./cluster-cells";
 import type {
   ClusterTree,
   EntryNode,
@@ -233,9 +242,9 @@ export function replicaCounters(object: KubeObjectData, contract?: string): Repl
   ];
 }
 
-// The available Machines of the desired, as `2/3`, with every counter in the tooltip; a counter that is not written is
-// N/A.
-function replicasOf(object: KubeObjectData, contract?: string): WordsCell {
+// The available of the desired, as `2/3`, with every counter in the tooltip in the unit of what it counts (SPEC-0028,
+// P10); a counter that is not written is N/A.
+function replicasOf(object: KubeObjectData, contract?: string, unit: CountedUnit = "Machines"): WordsCell {
   const counters = replicaCounters(object, contract);
   const available = counters[3].count;
   const desired = counters[0].count;
@@ -244,12 +253,33 @@ function replicasOf(object: KubeObjectData, contract?: string): WordsCell {
     text: available === undefined && desired === undefined ? "N/A" : `${available ?? "N/A"}/${desired ?? "N/A"}`,
     tooltip: counters.map(({ label, count, unavailable }) =>
       line(
-        `${label[0].toUpperCase()}${label.slice(1)}: ${count === undefined ? "N/A, not written yet" : machines(count)}${
+        `${label[0].toUpperCase()}${label.slice(1)}: ${count === undefined ? "N/A, not written yet" : countIn(count, unit)}${
           unavailable === undefined ? "" : `, the desired less ${unavailable} unavailable`
         }`,
       ),
     ),
   };
+}
+
+// What the counters of the node of a control plane count (SPEC-0028, P10): Machines for a KubeadmControlPlane and for
+// an object with `spec.machineTemplate`, replicas otherwise, the tree having read the object.
+export function controlPlaneNodeUnit(node: ObjectNode): CountedUnit {
+  return (node.group === "controlplane.cluster.x-k8s.io" && node.kind === "KubeadmControlPlane") ||
+    hasMachineTemplate(node.object)
+    ? "Machines"
+    : "replicas";
+}
+
+// The control plane that the Cluster of the tree names, as the tree read it: its object, its read still loading, or
+// not read or not found; undefined when no node is named by its reference (SPEC-0028, P11).
+export function controlPlaneOfTree(tree: ClusterTree): ControlPlaneOfRow {
+  for (const node of tree.nodes.values()) {
+    if (node.form !== "object" && node.form !== "reference") continue;
+    if (!node.namedBy.some((named) => named.id === tree.root.id && named.field === "spec.controlPlaneRef")) continue;
+    if (node.form === "object") return { object: node.object };
+    return node.read.state === "pending" ? "pending" : "not-read";
+  }
+  return undefined;
 }
 
 // A Machine counts as one desired, available when its `Available` is `True`, as the project counts a stand-alone
@@ -295,7 +325,7 @@ function replicasCell(
   switch (node.form) {
     case "object":
       // By the contract of a control plane of a provider (P9).
-      if (isControlPlane(node)) return replicasOf(node.object, node.resolution?.contract);
+      if (isControlPlane(node)) return replicasOf(node.object, node.resolution?.contract, controlPlaneNodeUnit(node));
       if (node.group === CORE && ["MachineDeployment", "MachineSet", "MachinePool"].includes(node.kind)) {
         return replicasOf(node.object);
       }
@@ -350,9 +380,11 @@ function versionCellOf(tree: ClusterTree, node: TreeNode): WordsCell {
   switch (node.form) {
     case "object": {
       if (node === tree.root) {
-        const cell = versionCell(cluster);
+        const cell = versionCell(cluster, controlPlaneOfTree(tree));
 
-        return { text: cell.text, tooltip: cell.tooltip.map(line) };
+        // The tree shows its rows once its first loads have ended (SPEC-0005, P13): a control plane still read is one
+        // named by a reference that it reads still, as the cell of that reference says.
+        return cell.pending ? notApplicable("Still being read.") : { text: cell.text, tooltip: cell.tooltip.map(line) };
       }
       if (isControlPlane(node)) return specVersion(node.object, "spec.version");
       if (node.group === CORE && ["MachineDeployment", "MachineSet", "MachinePool"].includes(node.kind)) {

@@ -38,6 +38,14 @@ export const KINDS = {
     "controlplane.cluster.x-k8s.io",
     "parts",
   ],
+  // The control plane of the Kamaji sets, a kind of a provider at `v1alpha2` (SPEC-0028, K1, K2).
+  kamajiControlPlanes: [
+    "KamajiControlPlane",
+    "KamajiControlPlanes",
+    "kamajicontrolplanes",
+    "controlplane.cluster.x-k8s.io",
+    "parts",
+  ],
   devClusters: ["DevCluster", "DevCluster objects", "devclusters", "infrastructure.cluster.x-k8s.io", "infrastructure"],
 } as const satisfies Record<string, readonly [string, string, string, string, KindFeeds]>;
 
@@ -46,7 +54,7 @@ export type KindName = keyof typeof KINDS;
 export function keyOf(name: KindName): string {
   const [, , resource, group] = KINDS[name];
 
-  return `/apis/${group}/v1beta2/${resource}`;
+  return `/apis/${group}/${name === "kamajiControlPlanes" ? "v1alpha2" : "v1beta2"}/${resource}`;
 }
 
 export function descriptorOf(name: KindName): KindDescriptor & { readonly key: string } {
@@ -55,9 +63,13 @@ export function descriptorOf(name: KindName): KindDescriptor & { readonly key: s
   return { key: keyOf(name), kind, noun, resource, group, feeds };
 }
 
+// The kinds of a provider that a reference of the fixtures names.
+type ProviderKindName = "kubeadmControlPlanes" | "kamajiControlPlanes" | "devClusters";
+
 // The resolution of the references to a KubeadmControlPlane and to a DevCluster, from the labels of their definitions
-// in the release (controlplane/kubeadm/config/crd/kustomization.yaml:1-6; test/infrastructure/docker/config/crd/kustomization.yaml:1-6).
-export const RESOLVED: Record<"kubeadmControlPlanes" | "devClusters", ResolvedReference> = {
+// in the release (controlplane/kubeadm/config/crd/kustomization.yaml:1-6; test/infrastructure/docker/config/crd/kustomization.yaml:1-6),
+// and to a KamajiControlPlane, from the labels of its definitions on the first tier (SPEC-0028, K2, P8).
+export const RESOLVED: Record<ProviderKindName, ResolvedReference> = {
   kubeadmControlPlanes: {
     state: "resolved",
     reference: { apiGroup: "controlplane.cluster.x-k8s.io", kind: "KubeadmControlPlane", name: "" },
@@ -65,6 +77,14 @@ export const RESOLVED: Record<"kubeadmControlPlanes" | "devClusters", ResolvedRe
     plural: "kubeadmcontrolplanes",
     contract: "v1beta2",
     provider: "control-plane-kubeadm",
+  },
+  kamajiControlPlanes: {
+    state: "resolved",
+    reference: { apiGroup: "controlplane.cluster.x-k8s.io", kind: "KamajiControlPlane", name: "" },
+    apiVersion: "controlplane.cluster.x-k8s.io/v1alpha2",
+    plural: "kamajicontrolplanes",
+    contract: "v1beta2",
+    provider: "control-plane-kamaji",
   },
   devClusters: {
     state: "resolved",
@@ -88,7 +108,7 @@ export interface SourceOptions {
   // A refresh of a kind that failed after its load, with its failure.
   readonly refreshes?: Partial<Record<KindName, ReadFailure>>;
   // The resolution of the references to a kind of a provider, resolved by default.
-  readonly resolutions?: Partial<Record<"kubeadmControlPlanes" | "devClusters", ResolvedReference>>;
+  readonly resolutions?: Partial<Record<ProviderKindName, ResolvedReference>>;
 }
 
 // The objects of fixture sets as the stores of the host hold them, with a self link of their own.
@@ -135,7 +155,7 @@ function kindObjects(objects: readonly HostObject[], name: KindName): KindObject
 // A source of the reads of a view, from host objects.
 export function sourceOf(objects: readonly HostObject[], options: SourceOptions = {}): ClusterSource {
   const reads = readsOf(objects, options);
-  const provider = (name: "kubeadmControlPlanes" | "devClusters"): [string, ProviderKindObjects] => {
+  const provider = (name: ProviderKindName): [string, ProviderKindObjects] => {
     const [kind, , , group] = KINDS[name];
 
     return [
@@ -152,7 +172,7 @@ export function sourceOf(objects: readonly HostObject[], options: SourceOptions 
     healthChecks: kindObjects(objects, "healthChecks"),
     clusterClasses: kindObjects(objects, "clusterClasses"),
     operator: [],
-    controlPlanes: new Map([provider("kubeadmControlPlanes")]),
+    controlPlanes: new Map([provider("kubeadmControlPlanes"), provider("kamajiControlPlanes")]),
     infrastructures: new Map([provider("devClusters")]),
   };
   const index = indexContext(contextObjects);

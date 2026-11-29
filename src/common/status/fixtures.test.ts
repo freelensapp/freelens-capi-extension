@@ -27,6 +27,7 @@ import {
   CORE,
   conditionOf,
   issuesOf,
+  KAMAJI,
   nameOf as name,
   ObjectSet,
   offsetFrom,
@@ -112,7 +113,7 @@ function readSet(state: string): KubeObject[] {
 function fixture(state: string): ObjectSet {
   const objects = readSet(state);
 
-  return new ObjectSet(state, state === "provisioning" ? objects : settled(objects));
+  return new ObjectSet(state, state === "provisioning" || state === "kamaji-provisioning" ? objects : settled(objects));
 }
 
 // The fixture holds a condition of the row: its status, and its reason when the row names one.
@@ -1637,4 +1638,256 @@ describe("Objects with no status", () => {
       });
     }
   });
+});
+
+// The Kamaji sets of SPEC-0028 (P1): the Cluster of each state, its KamajiControlPlane, read with the role control
+// plane that the reference of its Cluster gives it, the contract `v1beta2` of its definition and the provider
+// `control-plane-kamaji` available, the label of its definitions on the first tier (K2; P8), its DevCluster, and the
+// objects of its worker, at the capture and past the thresholds, as the other rows; the Cluster of
+// `kamaji-provisioning` read as captured, within its first provisioning, as that of `provisioning`. The
+// TenantControlPlane is evaluated by no rule: no view shows its status (P13). Each row is `health | tone | activities |
+// marks | notes | issues`, written from the set; each state first asserts on the set the conditions that its rows rest
+// on.
+describe("The Kamaji sets (SPEC-0028, P1, P9)", () => {
+  const DEV = "infrastructure.cluster.x-k8s.io/v1beta2";
+  const KINDS: Readonly<Record<string, string>> = {
+    Cluster: CORE,
+    KamajiControlPlane: KAMAJI,
+    DevCluster: DEV,
+    MachineDeployment: CORE,
+    MachineSet: CORE,
+    Machine: CORE,
+    DevMachine: DEV,
+    KubeadmConfig: BOOTSTRAP,
+    ClusterResourceSet: ADDONS,
+  };
+  const NOT_WRITTEN = "activities-not-written";
+  const HEALTHY = "Healthy | health | Idle |  |  | ";
+  const PAUSED = "Healthy | health | Paused Progressing since -2s | Paused since -2s |  | ";
+  const worker = (row: string): Record<string, readonly [string, string]> =>
+    Object.fromEntries(
+      ["MachineDeployment", "MachineSet", "Machine", "DevMachine", "KubeadmConfig"].map((kind) => [kind, [row, row]]),
+    );
+  const same = (row: string) => [row, row] as const;
+  // What each state holds on its set, and the rows of its objects, at the capture and past the thresholds.
+  const STATES_OF_KAMAJI: Readonly<
+    Record<string, { has: (set: ObjectSet) => void; rows: Readonly<Record<string, readonly [string, string]>> }>
+  > = {
+    "kamaji-provisioning": {
+      has: (set) => {
+        const controlPlane = only(set, "KamajiControlPlane", KAMAJI);
+
+        expectCondition(controlPlane, "TenantControlPlaneAddressReady", "False", "Pending");
+        expectNoCondition(controlPlane, "Available");
+        expect(path(controlPlane, "status", "version")).toBe("");
+        expectCondition(only(set, "Cluster"), "ControlPlaneInitialized", "False");
+        expect(set.ofKind("Machine")).toEqual([]);
+      },
+      rows: {
+        Cluster: [
+          `Unhealthy | progress by Provisioning until 1789s | Provisioning Progressing since -11s; Unknown |  | ${NOT_WRITTEN} | ControlPlaneInitialized`,
+          `Unhealthy | warning by Provisioning | Provisioning Progressing since -11s; Unknown |  | ${NOT_WRITTEN} | ControlPlaneInitialized`,
+        ],
+        KamajiControlPlane: same(
+          `Unknown | health | Provisioning Progressing since -11s; Unknown |  | ${NOT_WRITTEN} | TenantControlPlaneAddressReady`,
+        ),
+        DevCluster: same(HEALTHY),
+      },
+    },
+    "kamaji-healthy": {
+      has: (set) => {
+        expectCondition(only(set, "KamajiControlPlane", KAMAJI), "Available", "True");
+        expectCondition(only(set, "Cluster"), "Available", "True");
+        expectReachable(only(set, "Cluster"));
+      },
+      rows: {
+        Cluster: same(`Healthy | health | Unknown |  | ${NOT_WRITTEN} | `),
+        KamajiControlPlane: same(`Healthy | health | Unknown |  | ${NOT_WRITTEN} | `),
+        DevCluster: same(HEALTHY),
+        ...worker(HEALTHY),
+        ClusterResourceSet: same(HEALTHY),
+      },
+    },
+    "kamaji-scaling": {
+      has: (set) => {
+        const controlPlane = only(set, "KamajiControlPlane", KAMAJI);
+
+        expect([path(controlPlane, "spec", "replicas"), path(controlPlane, "status", "replicas")]).toEqual([3, 1]);
+        expectCondition(controlPlane, "KamajiControlPlaneIsReady", "False", "Failed");
+        expectCondition(controlPlane, "Available", "False", "NotAvailable");
+        expectReachable(only(set, "Cluster"));
+      },
+      rows: {
+        Cluster: same(`Unhealthy | health | Unknown |  | ${NOT_WRITTEN} | `),
+        KamajiControlPlane: same(`Unhealthy | health | Unknown |  | ${NOT_WRITTEN} | KamajiControlPlaneIsReady`),
+        DevCluster: same(HEALTHY),
+        ...worker(HEALTHY),
+        ClusterResourceSet: same(HEALTHY),
+      },
+    },
+    "kamaji-upgrading": {
+      has: (set) => {
+        const controlPlane = only(set, "KamajiControlPlane", KAMAJI);
+
+        expect([path(controlPlane, "spec", "version"), path(controlPlane, "status", "version")]).toEqual([
+          "v1.37.0",
+          "v1.36.4",
+        ]);
+        expectCondition(controlPlane, "Available", "True");
+        expectReachable(only(set, "Cluster"));
+      },
+      rows: {
+        Cluster: same(`Healthy | health | Unknown |  | ${NOT_WRITTEN} | `),
+        KamajiControlPlane: same(`Healthy | health | Upgrading Progressing; Unknown |  | ${NOT_WRITTEN} | `),
+        DevCluster: same(HEALTHY),
+        ...worker(HEALTHY),
+        ClusterResourceSet: same(HEALTHY),
+      },
+    },
+    "kamaji-version-refused": {
+      has: (set) => {
+        const controlPlane = only(set, "KamajiControlPlane", KAMAJI);
+
+        expect([path(controlPlane, "spec", "version"), path(controlPlane, "status", "version")]).toEqual([
+          "v1.38.0",
+          "v1.36.4",
+        ]);
+        expectCondition(controlPlane, "TenantControlPlaneCreated", "False", "Pending");
+        expectCondition(controlPlane, "Available", "True");
+        expect([controlPlane.metadata.generation, conditionOf(controlPlane, "Available")]).toMatchObject([
+          2,
+          { observedGeneration: 1 },
+        ]);
+      },
+      rows: {
+        Cluster: same(`Healthy | health | Unknown |  | ${NOT_WRITTEN} | `),
+        KamajiControlPlane: same(
+          `Degraded | warning by Upgrading | Upgrading Progressing; Unknown | Older generation | ${NOT_WRITTEN} | TenantControlPlaneCreated`,
+        ),
+        DevCluster: same(HEALTHY),
+        ...worker(HEALTHY),
+        ClusterResourceSet: same(HEALTHY),
+      },
+    },
+    ...Object.fromEntries(
+      (["kamaji-sleeping", "kamaji-not-ready"] as const).map((state) => [
+        state,
+        {
+          has: (set: ObjectSet) => {
+            const controlPlane = only(set, "KamajiControlPlane", KAMAJI);
+            const machine = only(set, "Machine");
+
+            expectCondition(controlPlane, "KamajiControlPlaneIsReady", "False", "Failed");
+            expect(conditionOf(controlPlane, "KamajiControlPlaneIsReady")?.message).toContain(
+              state === "kamaji-sleeping" ? "Sleeping" : "NotReady",
+            );
+            expectCondition(only(set, "Cluster"), "RemoteConnectionProbe", "False", "ProbeFailed");
+            for (const type of ["NodeReady", "NodeHealthy"])
+              expectCondition(machine, type, "Unknown", "ConnectionDown");
+          },
+          rows: {
+            Cluster: [
+              `Unhealthy | progress by Provisioning until 228s | Provisioning Progressing since -372s; Unknown |  | ${NOT_WRITTEN} | `,
+              `Unhealthy | health | Unknown |  | ${NOT_WRITTEN} | `,
+            ],
+            KamajiControlPlane: same(
+              `Unhealthy | health | Unknown | Workload cluster unreachable | ${NOT_WRITTEN} | KamajiControlPlaneIsReady`,
+            ),
+            DevCluster: same(HEALTHY),
+            MachineDeployment: [
+              "Unhealthy | progress by Provisioning until 228s | Provisioning Progressing since -372s | Workload cluster unreachable |  | ",
+              "Unhealthy | health | Idle | Workload cluster unreachable |  | ",
+            ],
+            MachineSet: [
+              "Unhealthy | progress by Provisioning until 228s | Provisioning Progressing since -372s | Workload cluster unreachable |  | ",
+              "Unhealthy | health | Idle | Workload cluster unreachable |  | ",
+            ],
+            Machine: [
+              "Unknown | health | Provisioning Progressing since -372s | Workload cluster unreachable |  | Available",
+              "Unknown | health | Idle | Workload cluster unreachable |  | Available",
+            ],
+            DevMachine: same(HEALTHY),
+            KubeadmConfig: same(HEALTHY),
+            ClusterResourceSet: same("Unhealthy | health | Idle |  |  | "),
+          },
+        },
+      ]),
+    ),
+    "kamaji-paused": {
+      has: (set) => {
+        const controlPlane = only(set, "KamajiControlPlane", KAMAJI);
+
+        expect(path(only(set, "Cluster"), "spec", "paused")).toBe(true);
+        expectCondition(only(set, "Cluster"), "Paused", "True");
+        expectNoCondition(controlPlane, "Paused");
+      },
+      rows: {
+        Cluster: same(
+          `Healthy | health | Paused Progressing since -2s; Unknown | Paused since -2s | ${NOT_WRITTEN} | `,
+        ),
+        KamajiControlPlane: same(`Healthy | health | Paused Progressing; Unknown | Paused | ${NOT_WRITTEN} | `),
+        DevCluster: same(PAUSED),
+        ...worker(PAUSED),
+        ClusterResourceSet: same(HEALTHY),
+      },
+    },
+    "kamaji-deleting": {
+      has: (set) => {
+        const controlPlane = only(set, "KamajiControlPlane", KAMAJI);
+
+        expect(controlPlane.metadata.deletionTimestamp).toBeDefined();
+        expectCondition(controlPlane, "Available", "True");
+        expect([controlPlane.metadata.generation, conditionOf(controlPlane, "Available")]).toMatchObject([
+          2,
+          { observedGeneration: 1 },
+        ]);
+        expectCondition(only(set, "Cluster"), "Deleting", "True", "WaitingForControlPlaneDeletion");
+        expect(set.ofKind("Machine")).toEqual([]);
+      },
+      rows: {
+        Cluster: same("none: deleting | health | Deleting Progressing since -12s |  |  | "),
+        KamajiControlPlane: same("none: deleting | health | Deleting Progressing since -2s | Older generation |  | "),
+        DevCluster: same(HEALTHY),
+        ClusterResourceSet: same(HEALTHY),
+      },
+    },
+  };
+
+  // A reading in the form of the rows.
+  function rowOf(status: ObjectStatus): string {
+    const reading = read(status);
+
+    return [
+      reading.health,
+      reading.tone,
+      reading.activities.join("; "),
+      reading.marks.join(", "),
+      reading.notes.join(", "),
+      reading.issues.join(", "),
+    ].join(" | ");
+  }
+
+  it("cover every Kamaji set, every Cluster, KamajiControlPlane, DevCluster and object of its worker, each once", () => {
+    expect(Object.keys(STATES_OF_KAMAJI)).toEqual(STATES.filter((state) => state.startsWith("kamaji-")));
+    for (const [state, { rows }] of Object.entries(STATES_OF_KAMAJI)) {
+      expect(Object.keys(rows).sort(), state).toEqual(
+        Object.keys(KINDS)
+          .filter((kind) => fixture(state).ofKind(kind, KINDS[kind]).length > 0)
+          .sort(),
+      );
+    }
+  });
+
+  for (const [state, { has, rows }] of Object.entries(STATES_OF_KAMAJI)) {
+    for (const [kind, [atCapture, past]] of Object.entries(rows)) {
+      it(`${state}: its ${kind}, at the capture and past the thresholds`, () => {
+        const set = fixture(state);
+        const object = only(set, kind, KINDS[kind]);
+
+        has(set);
+        expect(rowOf(set.statusOf(object, CAPTURE)), "at the capture").toBe(atCapture);
+        expect(rowOf(set.statusOf(object, PAST)), "past the thresholds").toBe(past);
+      });
+    }
+  }
 });

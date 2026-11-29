@@ -54,6 +54,13 @@ export function treeKeyOf(kind: string): string {
   return `/apis/${group}/v1beta2/${plural}`;
 }
 
+// The kinds of a provider whose definitions serve another version than `v1beta2`: the KamajiControlPlane of the sets of
+// SPEC-0028, at the version that the contract label of its definition gives, with the label of its provider on the
+// first tier (K2, P8).
+const OTHER_VERSIONS: Readonly<Record<string, { readonly version: string; readonly provider: string }>> = {
+  "controlplane.cluster.x-k8s.io/KamajiControlPlane": { version: "v1alpha2", provider: "control-plane-kamaji" },
+};
+
 // A kind of a provider resolved as its definition in the release, its contract `v1beta2`.
 export function resolved(kind: string, provider = "infrastructure-docker"): ResolvedReference {
   const slash = kind.lastIndexOf("/");
@@ -63,7 +70,7 @@ export function resolved(kind: string, provider = "infrastructure-docker"): Reso
   return {
     state: "resolved",
     reference: { apiGroup: group, kind: name, name: "" },
-    apiVersion: `${group}/v1beta2`,
+    apiVersion: `${group}/${OTHER_VERSIONS[kind]?.version ?? "v1beta2"}`,
     plural: MODELS[kind] ?? `${name.toLowerCase()}s`,
     contract: "v1beta2",
     provider,
@@ -194,7 +201,10 @@ export function treeSourceOf(objects: readonly KubeObjectData[], options: TreeSo
   const provider = (kind: string): [string, ProviderKindObjects] => {
     const resolution =
       options.resolutions?.[kind] ??
-      resolved(kind, kind.startsWith("controlplane.") ? "control-plane-kubeadm" : undefined);
+      resolved(
+        kind,
+        OTHER_VERSIONS[kind]?.provider ?? (kind.startsWith("controlplane.") ? "control-plane-kubeadm" : undefined),
+      );
     const unread = resolution.state !== "resolved";
 
     return [kind, { ...(unread ? { key: undefined, items: [] } : of(kind)), resolution }];
