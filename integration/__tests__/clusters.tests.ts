@@ -25,7 +25,14 @@
 
 import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { FIXTURE_RESOURCES, FIXTURES_FOLDER, readFixtureSet } from "../../e2e/scripts/fixtures.mts";
+import {
+  CAPTURE_TIME,
+  FIXTURE_RESOURCES,
+  FIXTURES_FOLDER,
+  readFixtureSet,
+  secondsBetween,
+  shiftTimes,
+} from "../../e2e/scripts/fixtures.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
 import {
   appReady,
@@ -364,6 +371,34 @@ function cellsOf(cluster: KubeObject, objects: readonly KubeObject[] = []) {
           : classRef.name,
     status: available === undefined ? "N/A" : headline || String(available.reason),
   };
+}
+
+// The Cluster of a state as the apply wrote it: every time of its file moved to the moment of the apply of its state,
+// with the time of the last probe that succeeded inside a message of core, as the apply moves them (SPEC-0028, P6). The
+// moment is the one to which the apply moved every time of the set, read from the time of a condition of the Cluster
+// as the cluster holds it against its file; a Cluster with no time in its status has nothing that moves.
+async function appliedCluster({ namespace, name, cluster }: FixtureCluster): Promise<KubeObject> {
+  const written = ((fields(cluster.status)?.conditions as Fields[] | undefined) ?? []).find(
+    (condition) => typeof condition.lastTransitionTime === "string",
+  );
+
+  if (written === undefined) return cluster;
+
+  const held = (
+    JSON.parse(
+      await kubectl(["get", "clusters.v1beta2.cluster.x-k8s.io", name, "--namespace", namespace, "--output", "json"]),
+    ) as { status?: { conditions?: Fields[] } }
+  ).status?.conditions?.find((condition) => condition.type === written.type)?.lastTransitionTime;
+
+  if (typeof held !== "string") {
+    throw new Error(`The Cluster ${namespace}/${name} has no time for its condition ${String(written.type)}`);
+  }
+
+  const appliedAt = new Date(
+    Date.parse(CAPTURE_TIME) + (Date.parse(held) - Date.parse(String(written.lastTransitionTime))),
+  ).toISOString();
+
+  return shiftTimes(cluster, secondsBetween(CAPTURE_TIME, appliedAt));
 }
 
 // A condition of a Cluster of the fixtures, by its type.
@@ -906,7 +941,8 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
     const page = await openPage();
 
     for (const expected of EXPECTED) {
-      const { name, cluster, objects } = clusterOf(expected.state);
+      const fixture = clusterOf(expected.state);
+      const { name, objects } = fixture;
       const row = await rowOf(page, name);
       const health = row.getByTestId("capi-cluster-health");
       const activities = await row.getByTestId("capi-cluster-activity").evaluateAll((marks) =>
@@ -916,7 +952,8 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
           tone: mark.getAttribute("data-tone"),
         })),
       );
-      const cells = cellsOf(cluster, objects);
+      // The status holds the message of the Cluster as the apply wrote it, with the time of a probe moved.
+      const cells = cellsOf(await appliedCluster(fixture), objects);
 
       expect((await health.textContent())?.trim(), expected.state).toBe(expected.health);
       if (expected.tones.length) {
@@ -980,7 +1017,7 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
 
     // The whole message of Available, each line as the cluster wrote it, nested.
     const message = (
-      clusterOf("upgrading").cluster.status as { conditions: { type: string; message?: string }[] }
+      (await appliedCluster(clusterOf("upgrading"))).status as { conditions: { type: string; message?: string }[] }
     ).conditions.find((condition) => condition.type === "Available")?.message;
 
     expect(await linesOf((await rowOf(page, clusterOf("upgrading").name)).getByTestId("capi-cluster-status"))).toEqual(
