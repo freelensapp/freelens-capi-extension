@@ -412,6 +412,7 @@ describe("the section Control plane of a Cluster of Kamaji (SPEC-0028, P10 to P1
     ["kamaji-sleeping", [0, 0, 0, 0, 0]],
     ["kamaji-not-ready", [1, 0, 0, 0, 0]],
     ["kamaji-provisioning", [1, undefined, undefined, undefined, undefined]],
+    ["kamaji-paused", [1, 1, 1, 1, 1]],
   ] as const)("%s: its counters in replicas, each as the Cluster copies it", (state, counts) => {
     const section = detailsOf([state]).controlPlane;
 
@@ -433,7 +434,7 @@ describe("the section Control plane of a Cluster of Kamaji (SPEC-0028, P10 to P1
     );
   });
 
-  it.each(["kamaji-healthy", "kamaji-upgrading", "kamaji-version-refused", "kamaji-deleting"])(
+  it.each(["kamaji-healthy", "kamaji-upgrading", "kamaji-version-refused", "kamaji-paused", "kamaji-deleting"])(
     "%s: its versions from the status.version of the KamajiControlPlane, which the row names, deprecated",
     (state) => {
       const section = detailsOf([state]).controlPlane;
