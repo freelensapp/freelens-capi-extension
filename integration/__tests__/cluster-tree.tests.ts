@@ -530,6 +530,8 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
           if ((await clusterVersion.textContent())?.trim() !== "v1.36.4") {
             problems.push("kamaji-healthy: the version of its Cluster is not v1.36.4");
           }
+          // The pointer off the tooltip, before the tree of the next state.
+          await session.window.mouse.move(5, 5);
         }
       }
       expect(problems).toEqual([]);
