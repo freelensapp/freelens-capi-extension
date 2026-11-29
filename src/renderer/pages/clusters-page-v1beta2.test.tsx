@@ -6,7 +6,16 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { CAPTURE, fixtureSet, ofKind } from "../../../test/fixture-sets";
 import { host, Renderer } from "../../../test/freelens-extensions";
-import { APIS, DEFINITIONS, definition, FakeStore, hostObject, serve } from "../../../test/host-stores";
+import {
+  APIS,
+  DEFINITIONS,
+  definition,
+  FakeStore,
+  hostObject,
+  KAMAJI_CONTROL_PLANES,
+  serve,
+  TREE_APIS,
+} from "../../../test/host-stores";
 import { indexContext } from "../../common/views/context";
 import markStyles from "../components/marks.module.scss";
 import { ClustersPage, COLUMNS, TABLE_ID } from "./clusters-page-v1beta2";
@@ -309,6 +318,48 @@ describe("the rows of the list (P7 to P12)", () => {
     expect(within(rows[1]).getByTestId("capi-cluster-health").getAttribute("data-tone")).toBe("info");
     expect(within(rows[0]).getByTestId("capi-cluster-control-plane").textContent).toBe("1/1");
     expect(within(rows[0]).getByTestId("capi-cluster-status").textContent).toBe("Available");
+  });
+
+  it("show the spinner in the place of the counters and of the version of a Kamaji Cluster while its KamajiControlPlane loads, and the replicas and its version once it is read (SPEC-0028, P10, P11)", async () => {
+    const stores = serve(undefined, [...DEFINITIONS, KAMAJI_CONTROL_PLANES]);
+    const controlPlanes = new FakeStore(TREE_APIS.kamajiControlPlanes);
+
+    host.registerApi(TREE_APIS.kamajiControlPlanes, controlPlanes);
+    controlPlanes.set(
+      ofKind<KubeObject>(fixtureSet("kamaji-healthy"), "KamajiControlPlane").map((object) =>
+        hostObject(object as unknown as Record<string, unknown>),
+      ),
+    );
+    hold(stores, ["kamaji-healthy"]);
+    select(["freelens-capi-kamaji-healthy"]);
+    render(pageOf());
+    // The page reads the kind of a control plane that the Clusters that it read name, once their load has ended.
+    await loadEvery(["freelens-capi-kamaji-healthy"], ["Cluster"]);
+
+    const kinds = adaptersOf(lastLayout()).map((adapter) => adapter.api.kind);
+
+    expect(kinds).toContain("KamajiControlPlane");
+    await loadEvery(
+      ["freelens-capi-kamaji-healthy"],
+      kinds.filter((kind) => kind !== "KamajiControlPlane"),
+    );
+
+    const [loading] = screen.getAllByTestId("host-row");
+
+    // The counters of the control plane and the version are spinners, the marks too, whose input is that object; the
+    // counters of the workers do not wait for it.
+    expect(within(loading).queryByTestId("capi-cluster-control-plane")).toBeNull();
+    expect(within(loading).queryByTestId("capi-cluster-version")).toBeNull();
+    expect(within(loading).getByTestId("capi-cluster-workers")).toBeDefined();
+    expect(within(loading).getAllByTestId("host-cell-spinner").length).toBeGreaterThanOrEqual(2);
+
+    await loadEvery(["freelens-capi-kamaji-healthy"], ["KamajiControlPlane"]);
+
+    const [read] = screen.getAllByTestId("host-row");
+
+    expect(within(read).queryAllByTestId("host-cell-spinner")).toHaveLength(0);
+    expect(within(read).getByTestId("capi-cluster-control-plane").textContent).toBe("1/1");
+    expect(within(read).getByTestId("capi-cluster-version").textContent).toBe("v1.36.4");
   });
 
   it("show the spinner in the place of the marks whose inputs are still loading, never a mark computed without them", async () => {
