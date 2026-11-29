@@ -3247,8 +3247,11 @@ the list of its item above, and these were decided while implementing it:
   the namespace of a Kamaji state with objects of its own.
 - Decided while implementing: the cases of the sets of the repository read the
   Kamaji sets as the others, each written as the scripts write it, and its README
-  as `kamajiReadme` writes it, with the run and the six cells read back from it,
-  which are records of the capture; the two cases of P8 come beside them. The
+  as `kamajiReadme` writes it, with the run, the fields of SPEC-0001, A3 that its
+  sentence of A3 names and the six cells read back from it, which are records of
+  the capture, as the case of the sets of SPEC-0002 reads back that sentence; a
+  case checks that the nine READMEs name one run, which P7 gives them, since one
+  dispatch captures them all; the two cases of P8 come beside them. The
   case of the row of `clusterctl describe cluster` computes the details of each
   set with the sources of the unit tests of the details, and sums their counters
   as the session of the real tier does.
@@ -3316,6 +3319,47 @@ the list of its item above, and these were decided while implementing it:
   on the API of Secrets and on the four names under `externalClusterReference`,
   go with the third pull request, with the reads of the tenant and the field
   that P14 reads, which the paragraph of the second does not list.
+- Decided while fixing the findings of its CI: the session of the Clusters
+  expects the cells of the status of each Cluster from its file with every time
+  moved as the apply moves it, the time of the last probe that succeeded inside a
+  message of core included (P6), by the seconds from `CAPTURE_TIME` to the moment
+  of the apply of its state, which it reads from the time of a condition of the
+  Cluster as the cluster holds it against its file, every time of a set moving
+  from that one moment; the time stays in the comparison. The other places that
+  compare such a message are none: the other sessions compare no message of a
+  condition, and the unit cases read the files at the capture.
+- Decided while fixing the findings of its CI: in the step of the Kamaji
+  Clusters, the details opened by their address leave the focus in the search
+  of the page, which the step filled, and the search of the host clears itself
+  on Escape and stops the key there, before the listener of the drawer on the
+  window; the step takes the focus out of the search before its Escape, as the
+  click in the details of step 2 does.
+- Decided while fixing the findings of its CI: the session of the fixtures reads
+  the definition of a kind through the kubectl of the sessions, whose buffer of
+  64 MiB holds that of the TenantControlPlane, some 1.1 MB as kubectl prints it,
+  more than the default of 1 MiB; every other read of a whole definition by the
+  sessions or the scripts already had such a buffer.
+- Decided while fixing the findings of its review: `kamajiReadme` keeps the
+  sentence on the checksums of the TenantControlPlane for every set that holds
+  one, though that of `kamaji-provisioning` has no status and so no checksum:
+  writing it only when the status holds a checksum would change the README of
+  that set, which the run wrote. For the next capture.
+- Decided while fixing the findings of its review: the expectations of the Kamaji
+  states (the rows of `fixtures.test.ts`, the expected trees and `EXPECTED_MARKS`
+  of `tree-expectations.ts`, the rows of the sessions) were first written from a
+  reading of the code that computes them, which "Tests" forbids; each was then
+  derived again by hand, from the files of the sets and the rules of SPEC-0003,
+  SPEC-0005 and this spec alone, without running that code. No value differed.
+  One reading differed from what the specs say: the unit rows read the Cluster of
+  `kamaji-provisioning` at the capture, as SPEC-0003 reads that of
+  `provisioning`, where its "Tests" exempt `provisioning` alone from the move of
+  30 minutes back; a first provisioning, it keeps that reading, recorded here.
+- Decided while fixing the findings of its review: the mark of SPEC-0003, P25 of
+  the KamajiControlPlane of `kamaji-sleeping` is checked in the session of the
+  tree as the word stale of its cell, and its cause by the row of the set in
+  `fixtures.test.ts`; the list, the details of a Cluster and the details of the
+  node of a control plane of a provider read the versions that a control plane
+  reports through one function, `reportedVersionsOf`.
 - Seen while implementing, on a machine at hand with Linux on amd64, with the
   scripts of this pull request: `pnpm e2e:cluster:up:definitions`, then
   `pnpm e2e:fixtures:up all`, which applied the 24 states, the nine Kamaji sets
