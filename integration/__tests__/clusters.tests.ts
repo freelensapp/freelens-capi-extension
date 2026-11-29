@@ -1088,6 +1088,13 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
             `/apis/controlplane.cluster.x-k8s.io/v1alpha2/namespaces/${fixture.namespace}/kamajicontrolplanes/${fixture.name}`,
           );
         }
+        // The details opened by their address leave the focus where it was, in the search, which `rowOf` filled; the
+        // search of the host clears itself on Escape and stops the key there
+        // (freelens:packages/core/src/renderer/components/input/search-input.tsx:67-70), so the listener of the drawer
+        // on the window never sees it. The focus leaves the search first, as the click in the details of step 2 takes
+        // it out of the search before its Escape.
+        await page.locator('input[placeholder^="Search"]').blur();
+        expect(await cluster.evaluate(() => document.activeElement instanceof HTMLInputElement), state).toBe(false);
         await cluster.page().keyboard.press("Escape");
         await closed();
       }
