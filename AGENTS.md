@@ -1199,174 +1199,168 @@ logged by either process:
   its preferences page, without changing the preference: the extension's tab
   in the "Extensions" tab group shows the title and the checkbox label of its
   `appPreferences` entry. It needs no cluster.
-- `fixtures.tests.ts` opens the kind cluster with the definitions of Cluster
-  API and the fixtures of the states that `TEST_FIXTURE_STATE` names,
-  separated by commas, `healthy` and `kamaji-healthy` in the workflow and
-  `healthy` when it names none, and checks that the host imports the renderer
-  of the extension in the frame of the cluster, which it shows by linking the
-  stylesheet of the extension there before it activates it, with no error in
-  either process, an error of the activation failing the teardown, and that
-  the host lists every object of the fixtures of each state, by the cell of its
-  name, in the list of the host for its kind, which it opens by its address
-  with its namespace filter on the namespace of the state, each kind found
-  through the kinds that the scripts read on the cluster of the definitions,
-  the KamajiControlPlanes and the TenantControlPlanes among them (SPEC-0028,
-  P6). The first check needs the
-  extension to ship `dist/renderer.css`, and fails at once, saying so, when
-  the build has none. It reads the fixtures with
-  the modules of the scripts of the test environment, and changes nothing on
-  the cluster. It keeps an in-place installation of this checkout that is
-  enabled, and installs it otherwise.
+- `fixtures.tests.ts` opens the kind cluster with the definitions of Cluster API
+  and the fixtures of the states that `TEST_FIXTURE_STATE` names, separated by
+  commas, `healthy` and `kamaji-healthy` in the workflow and `healthy` when it
+  names none, and checks that the host imports the renderer of the extension in
+  the frame of the cluster, which it shows by linking the stylesheet of the
+  extension there before it activates it, with no error in either process, an
+  error of the activation failing the teardown, and that the host lists every
+  object of the fixtures of each state, by the cell of its name, in the list of
+  the host for its kind, which it opens by its address with its namespace filter
+  on the namespace of the state, each kind found through the kinds that the
+  scripts read on the cluster of the definitions, the KamajiControlPlanes and
+  the TenantControlPlanes among them (SPEC-0028, P6). The first check needs the
+  extension to ship `dist/renderer.css`, and fails at once, saying so, when the
+  build has none. It reads the fixtures with the modules of the scripts of the
+  test environment, and changes nothing on the cluster. It keeps an in-place
+  installation of this checkout that is enabled, and installs it otherwise.
 - `clusters.tests.ts` opens the page of the Clusters of the extension on the
-  same cluster, with the namespaces of every state selected, and checks the
-  row of the Cluster of each state against what the status model gives its
-  fixtures (SPEC-0003, "The fixtures of SPEC-0002 give these results";
-  SPEC-0004, "Notes and deviations"): the word and the tone of its health, the
-  word, the state and the tone of each activity, the word stale, its counters,
-  its version, its class and its status. It finds a row by a search of its
-  name once the list shows only the rows that the search keeps: the search of
-  the host filters 250 ms after its input changes, and until then a hover or a
-  click lands where the whole list has the row. It checks that a hover of a
-  cell of each kind shows its tooltip with every line of it: each activity
-  with its duration and its start, the health with stale and its cause, the
-  note of the MachinePools of unknown health, and the whole message of the
-  status; that a title of the head that its column does not hold is cut by its
-  badge, with an ellipsis, and whole in its tooltip; and that the note of a
-  cell stands at the middle of its line, as its marks do. On the Clusters of
-  the Kamaji sets it checks the words of the note of their activity Unknown in
-  the tooltip of its cell, their counters in replicas, the version that their
-  control plane reports, with its field, and, in the details of three of them,
-  the counters headed Replicas, the row Versions with the label and the link to
-  the details of the host of the KamajiControlPlane (SPEC-0028, P9 to P12).
-  It checks that the list has no checkbox and no menu of the host, its rows an empty cell of the
-  menu that lines them up with the header (SPEC-0001, A7), and that a click on
-  a row opens the details of the extension, never those of the host, with the
-  address of the Cluster in the parameter `details` of the page: a click on
-  another row shows that Cluster, a click on the title of the page and Escape
-  close them with the focus back on the name, and Tab and Enter open them from
-  a name (SPEC-0004, P6, P13, P15). It checks that no remove button shows on
-  its page while a Cluster is selected in the list of the host, before and
-  after a click on its row (the half of S5 that concerns the page); that the
-  details of the host of a Cluster show the panel of the extension after their
-  metadata and before their custom resource section and their events, and that
-  the annotation `cluster.x-k8s.io/paused`, which it sets with kubectl, reaches
-  the panel with no reload while the host keeps the Cluster as it first read it
-  (P16, P31); that the infrastructure cluster opens the details of the host of
-  its object over those of the extension, which the close icon of the host shows
-  again and one Escape closes with them, while the control plane, the parts of
-  the workers, the class and the names of a message that name the
-  MachineDeployment are each one button, never a link, of which the control
-  plane opens the page of the tree of the Cluster at its node, as the address
-  says, after which the session opens the details again, and the namespace
-  is the badge of the host, which selects it alone in the filter (P18, P32;
-  SPEC-0005, P3, P5); that the details of the states that have sections of their
-  own show them, the row Tree among them; that a label which it sets with
-  kubectl reaches the search of the list and the details of a Cluster whose
-  namespace the page does not read, with no reload, also in a namespace that the
-  filter adds; and that the Custom Resources tree of the host has no entry for
-  the Clusters. It records the
-  requests of the renderer, and fails when one to the groups that the view
-  reads is not a GET, or when an object of the fixtures has another version
-  after the session than before, or than the one that the answer to the last
-  write of the session gave it. It writes its labels and its annotation with a
-  merge patch, whose answer is the object that the write made, since
-  `kubectl label` and `kubectl annotate` print the object as it was before the
-  write, and fails at once when the version that it records is the one before
-  the write. With `TEST_PLANT_WRITE` set it patches a label from the frame of
-  the cluster, and both checks fail. The step of the annotation removes it at
-  its end, also when a check failed; the end of the session removes its labels,
-  and the annotation when that removal failed, disconnects the cluster and
-  closes the connection whatever failed before, and then throws one error that
-  lists every check that failed, so that a planted write shows both.
+  same cluster, with the namespaces of every state selected, and checks the row
+  of the Cluster of each state against what the status model gives its fixtures
+  (SPEC-0003, "The fixtures of SPEC-0002 give these results"; SPEC-0004, "Notes
+  and deviations"): the word and the tone of its health, the word, the state and
+  the tone of each activity, the word stale, its counters, its version, its
+  class and its status. It finds a row by a search of its name once the list
+  shows only the rows that the search keeps: the search of the host filters 250
+  ms after its input changes, and until then a hover or a click lands where the
+  whole list has the row. It checks that a hover of a cell of each kind shows
+  its tooltip with every line of it: each activity with its duration and its
+  start, the health with stale and its cause, the note of the MachinePools of
+  unknown health, and the whole message of the status; that a title of the head
+  that its column does not hold is cut by its badge, with an ellipsis, and whole
+  in its tooltip; and that the note of a cell stands at the middle of its line,
+  as its marks do. On the Clusters of the Kamaji sets it checks the words of the
+  note of their activity Unknown in the tooltip of its cell, their counters in
+  replicas, the version that their control plane reports, with its field, and,
+  in the details of three of them, the counters headed Replicas, the row
+  Versions with the label and the link to the details of the host of the
+  KamajiControlPlane (SPEC-0028, P9 to P12). It checks that the list has no
+  checkbox and no menu of the host, its rows an empty cell of the menu that
+  lines them up with the header (SPEC-0001, A7), and that a click on a row opens
+  the details of the extension, never those of the host, with the address of the
+  Cluster in the parameter `details` of the page: a click on another row shows
+  that Cluster, a click on the title of the page and Escape close them with the
+  focus back on the name, and Tab and Enter open them from a name (SPEC-0004,
+  P6, P13, P15). It checks that no remove button shows on its page while a
+  Cluster is selected in the list of the host, before and after a click on its
+  row (the half of S5 that concerns the page); that the details of the host of a
+  Cluster show the panel of the extension after their metadata and before their
+  custom resource section and their events, and that the annotation
+  `cluster.x-k8s.io/paused`, which it sets with kubectl, reaches the panel with
+  no reload while the host keeps the Cluster as it first read it (P16, P31);
+  that the infrastructure cluster opens the details of the host of its object
+  over those of the extension, which the close icon of the host shows again and
+  one Escape closes with them, while the control plane, the parts of the
+  workers, the class and the names of a message that name the MachineDeployment
+  are each one button, never a link, of which the control plane opens the page
+  of the tree of the Cluster at its node, as the address says, after which the
+  session opens the details again, and the namespace is the badge of the host,
+  which selects it alone in the filter (P18, P32; SPEC-0005, P3, P5); that the
+  details of the states that have sections of their own show them, the row Tree
+  among them; that a label which it sets with kubectl reaches the search of the
+  list and the details of a Cluster whose namespace the page does not read, with
+  no reload, also in a namespace that the filter adds; and that the Custom
+  Resources tree of the host has no entry for the Clusters. It records the
+  requests of the renderer, and fails when one to the groups that the view reads
+  is not a GET, or when an object of the fixtures has another version after the
+  session than before, or than the one that the answer to the last write of the
+  session gave it. It writes its labels and its annotation with a merge patch,
+  whose answer is the object that the write made, since `kubectl label` and
+  `kubectl annotate` print the object as it was before the write, and fails at
+  once when the version that it records is the one before the write. With
+  `TEST_PLANT_WRITE` set it patches a label from the frame of the cluster, and
+  both checks fail. The step of the annotation removes it at its end, also when
+  a check failed; the end of the session removes its labels, and the annotation
+  when that removal failed, disconnects the cluster and closes the connection
+  whatever failed before, and then throws one error that lists every check that
+  failed, so that a planted write shows both.
 - `clusters-restricted.tests.ts` opens the same page as a second identity, a
   ServiceAccount in a namespace of its own on the cluster of the definitions,
   which it makes through the scripts of the test environment, with
   `openDefinitions`, with a token from a TokenRequest in a kubeconfig file of
   the folder that `TEST_RESTRICTED_KUBECONFIG_FOLDER` names, which the profile
   syncs (SPEC-0004, P23; docs/development/TESTING.md, "Safety"). Each step of a
-  case grants the identity what it allows, through ClusterRoles that read
-  alone and their bindings, and waits until the cluster answers so, in one
-  batch of SubjectAccessReviews: the Clusters refused in the namespace of
-  `paused`, Partial, with the mark of the host for the failure of its load,
-  over the whole cluster and in both namespaces Restricted, with "not counted"
-  next to that mark; the Machines refused, the Clusters listed with activities
-  that read Unknown, never Idle, and the read that failed in their details;
-  every kind of the page over the whole cluster with no watch of every
-  resource of the core group, the notice of a list that the host reads once
-  and does not follow, and with one namespace none, and a label that it sets
-  with a merge patch found by a search that showed no row before; and S2
-  last, with the definitions refused: the infrastructure cluster a link when
-  the identity may get its definition by its name, and text with its reason
-  and the permission when it may not, and the control plane of the Cluster of
-  `kamaji-healthy`, a KamajiControlPlane, a link at the version of the contract
-  label of its definition, which the identity may get by its name (SPEC-0028,
-  "Tests"). A step that refuses a kind in a
-  namespace that the frame read before, and S2, whose definitions the host
-  lists as the frame starts, load the frame again, so that no API of the host
-  keeps a version from which a watch would start and be refused, and then open
-  the page, since a frame that starts may show the start page of the host.
-  Each notice is checked against the message that the cluster gives the
-  identity for the same request, read with an impersonation. A refusal that a
-  case expects is left out of the errors when it arrives, a 403 of an address
-  to which the renderer sent GETs alone, never a watch, by its address, the
-  frame of that cluster that sent it and the page that this frame shows, any
-  page for the list of the definitions that the frame sends as it starts
-  (`expectRefusals` of the session of the app, `isExpectedRefusal` of
-  `expected-refusals.ts`); any other refusal, and any other error, fails the
-  session, and each case checks that the refusals that it expects arrived
-  (`refusalsLeftOut`). It waits in its hooks with `vi.waitFor`, since Vitest
-  refuses `expect.poll` outside a test. Its end, also when a case failed,
-  disconnects that cluster, deletes the file, every object that it made and
-  the namespace, and checks that they are gone. The token is never logged.
-  The cases of the tree of a Cluster (SPEC-0005, "With a restricted identity")
-  open the page of the tree of the Cluster of `healthy`, each in a frame loaded
-  again: the Clusters refused in its namespace, Restricted in the place of the
-  tree; the KubeadmConfigs, the Machines and the ClusterResourceSetBindings
-  refused there, Partial, with the notice of each kind and the tree that
-  `tree-expectations.ts` writes for it, every node expanded; and, after S2, in
-  its frame, the definition of the DevMachines refused, their nodes not read
-  and the node of their kind, then given, their rows. The refusals of these
-  cases are left out on the page of the tree alone.
+  case grants the identity what it allows, through ClusterRoles that read alone
+  and their bindings, and waits until the cluster answers so, in one batch of
+  SubjectAccessReviews: the Clusters refused in the namespace of `paused`,
+  Partial, with the mark of the host for the failure of its load, over the whole
+  cluster and in both namespaces Restricted, with "not counted" next to that
+  mark; the Machines refused, the Clusters listed with activities that read
+  Unknown, never Idle, and the read that failed in their details; every kind of
+  the page over the whole cluster with no watch of every resource of the core
+  group, the notice of a list that the host reads once and does not follow, and
+  with one namespace none, and a label that it sets with a merge patch found by
+  a search that showed no row before; and S2 last, with the definitions refused:
+  the infrastructure cluster a link when the identity may get its definition by
+  its name, and text with its reason and the permission when it may not, and the
+  control plane of the Cluster of `kamaji-healthy`, a KamajiControlPlane, a link
+  at the version of the contract label of its definition, which the identity may
+  get by its name (SPEC-0028, "Tests"). A step that refuses a kind in a
+  namespace that the frame read before, and S2, whose definitions the host lists
+  as the frame starts, load the frame again, so that no API of the host keeps a
+  version from which a watch would start and be refused, and then open the page,
+  since a frame that starts may show the start page of the host. Each notice is
+  checked against the message that the cluster gives the identity for the same
+  request, read with an impersonation. A refusal that a case expects is left out
+  of the errors when it arrives, a 403 of an address to which the renderer sent
+  GETs alone, never a watch, by its address, the frame of that cluster that sent
+  it and the page that this frame shows, any page for the list of the
+  definitions that the frame sends as it starts (`expectRefusals` of the session
+  of the app, `isExpectedRefusal` of `expected-refusals.ts`); any other refusal,
+  and any other error, fails the session, and each case checks that the refusals
+  that it expects arrived (`refusalsLeftOut`). It waits in its hooks with
+  `vi.waitFor`, since Vitest refuses `expect.poll` outside a test. Its end, also
+  when a case failed, disconnects that cluster, deletes the file, every object
+  that it made and the namespace, and checks that they are gone. The token is
+  never logged. The cases of the tree of a Cluster (SPEC-0005, "With a
+  restricted identity") open the page of the tree of the Cluster of `healthy`,
+  each in a frame loaded again: the Clusters refused in its namespace,
+  Restricted in the place of the tree; the KubeadmConfigs, the Machines and the
+  ClusterResourceSetBindings refused there, Partial, with the notice of each
+  kind and the tree that `tree-expectations.ts` writes for it, every node
+  expanded; and, after S2, in its frame, the definition of the DevMachines
+  refused, their nodes not read and the node of their kind, then given, their
+  rows. The refusals of these cases are left out on the page of the tree alone.
 - `cluster-tree.tests.ts` is the session of the tree of a Cluster (SPEC-0005,
   "Tests", "In Freelens, on the definitions and the fixtures"), at 1280 by 900
   CSS pixels: the tree of the Cluster of every state, opened by its address,
   every node expanded, against the expected trees of `tree-expectations.ts` and
   the marks of SPEC-0003, the replicas and the version of the node of the
-  KamajiControlPlane of `kamaji-healthy` among them (SPEC-0028, P10, P11),
-  with the parts of each cell of marks, its marks, its
-  notes and its spinners, at least 2 px apart, read from the boxes of their
-  elements, and, 1024 px wide, the rows of `rolling-out` on one line, read from
-  the lines that the browser gives each text of their cells and not from the
-  scroll height of a cell, which a mark of state exceeds on one line, with their
-  names whole or cut with an ellipsis and whole in their tooltip; the expansion
-  at first and the counts of `healthy`, `rolling-out` and `deleting`, with the
-  first rows drawn, which an observer of the DOM records in the frame, once the
-  answers to the lists of the page have arrived, read from the resource timing
-  of the frame; the ways in from the details of a Cluster
-  and from the panel in the details of the host, and one Back, with the address
-  of the frame before the click, after it and after the Back logged; the details
-  of a node over the page, Escape and their icon with the focus on the tree, and
-  the details of the host of a DevMachine over them; the states that are not the
-  happy one; Tab and the keys of P18 on `healthy`, each move whole in view at
-  the first frame that names its row, the roles in the DOM and in the tree of
-  accessibility of Chromium, read through CDP (`Accessibility.getFullAXTree`,
-  never the snapshot of Playwright); the tree live, an annotation, a Machine
-  created above the rows in view, collapsed as a node that a watch adds, then
-  expanded, and deleted with its rows above the view and the list short of its
-  end, the rows in view keeping their place, a status that changes the counts,
-  and a refresh that keeps every row drawn; the search; the check of "Safety";
-  and a large Cluster of 300 Machines that it makes and deletes
-  (docs/development/TESTING.md, "The large Cluster of the session of the tree"),
-  where the element of the tree keeps the focus while the wheel unmounts rows.
-  It writes through the scripts alone, with `openDefinitions`, records the
-  version that the answer to each write gives, and undoes each write at the end
-  of its part, also when a check failed. Its planted runs are TEST_PLANT_WRITE,
-  a write of the frame, which fails the check of "Safety";
-  TEST_PLANT_COMPENSATION, an own `scrollTop` of the list that drops what the
-  page sets; TEST_PLANT_FOCUS, a press of the mouse that focuses a name and a
-  click that gives the element no focus; and TEST_PLANT_KEYS, keys whose default
-  is not prevented, which it records. Two more plant the page itself on the
-  branch of the screenshots.
+  KamajiControlPlane of `kamaji-healthy` among them (SPEC-0028, P10, P11), with
+  the parts of each cell of marks, its marks, its notes and its spinners, at
+  least 2 px apart, read from the boxes of their elements, and, 1024 px wide,
+  the rows of `rolling-out` on one line, read from the lines that the browser
+  gives each text of their cells and not from the scroll height of a cell, which
+  a mark of state exceeds on one line, with their names whole or cut with an
+  ellipsis and whole in their tooltip; the expansion at first and the counts of
+  `healthy`, `rolling-out` and `deleting`, with the first rows drawn, which an
+  observer of the DOM records in the frame, once the answers to the lists of the
+  page have arrived, read from the resource timing of the frame; the ways in
+  from the details of a Cluster and from the panel in the details of the host,
+  and one Back, with the address of the frame before the click, after it and
+  after the Back logged; the details of a node over the page, Escape and their
+  icon with the focus on the tree, and the details of the host of a DevMachine
+  over them; the states that are not the happy one; Tab and the keys of P18 on
+  `healthy`, each move whole in view at the first frame that names its row, the
+  roles in the DOM and in the tree of accessibility of Chromium, read through
+  CDP (`Accessibility.getFullAXTree`, never the snapshot of Playwright); the
+  tree live, an annotation, a Machine created above the rows in view, collapsed
+  as a node that a watch adds, then expanded, and deleted with its rows above
+  the view and the list short of its end, the rows in view keeping their place,
+  a status that changes the counts, and a refresh that keeps every row drawn;
+  the search; the check of "Safety"; and a large Cluster of 300 Machines that it
+  makes and deletes (docs/development/TESTING.md, "The large Cluster of the
+  session of the tree"), where the element of the tree keeps the focus while the
+  wheel unmounts rows. It writes through the scripts alone, with
+  `openDefinitions`, records the version that the answer to each write gives,
+  and undoes each write at the end of its part, also when a check failed. Its
+  planted runs are TEST_PLANT_WRITE, a write of the frame, which fails the check
+  of "Safety"; TEST_PLANT_COMPENSATION, an own `scrollTop` of the list that
+  drops what the page sets; TEST_PLANT_FOCUS, a press of the mouse that focuses
+  a name and a click that gives the element no focus; and TEST_PLANT_KEYS, keys
+  whose default is not prevented, which it records. Two more plant the page
+  itself on the branch of the screenshots.
 
 The sessions of the real tier, `clusters-real.tests.ts`,
 `clusters-sveltos.tests.ts` and `cluster-tree-real.tests.ts`, open the cluster
@@ -1537,25 +1531,24 @@ turbo otherwise groups the output of a task until it ends, and the persistent
 The workflow applies the fixtures of every state, each in a namespace of its
 own, so that the sessions of the views read several states at once on the one
 cluster and the one app; the session of the fixtures opens the states that
-`TEST_FIXTURE_STATE` names. Vitest runs the files
-one at a time (`fileParallelism: false`), in no set order, and none depends on
-another having run. The session of the fixtures changes nothing on the
-cluster: it checks that the namespace of its state is there, connects the
-cluster, and opens the list of the host for each kind of the set by its
-address, `/crd/<group>/<plural>`, in the cluster frame. It selects the
-namespace of the state in the namespace filter of the list, unless the filter
-already shows it: a new cluster shows only `default`, and the app keeps the
-selection for every namespaced list of the cluster. Without it the list shows
-nothing, and every check fails on its timeout. It opens no other page of the
-host, whose requests can log errors of their own: the Pods page asks for pod
-metrics, and kind has no metrics server. A session's teardown stops collecting
-the errors first, then disconnects the cluster, and then checks the errors.
-The app refreshes the cluster's permissions while it disconnects it, and when
-the refresh loses the race, its requests fail on its own proxy
-(`[AUTHORIZATION-REVIEW]`, `[AUTHORIZATION-NAMESPACE-REVIEW]`,
-`[FREELENS-PROXY]` with `Cluster <id> is not connected` or `The client is
-destroyed`); those errors come and go with the timing of a run and say
-nothing about the extension, and the session no longer collects them.
+`TEST_FIXTURE_STATE` names. Vitest runs the files one at a time
+(`fileParallelism: false`), in no set order, and none depends on another having
+run. The session of the fixtures changes nothing on the cluster: it checks that
+the namespace of its state is there, connects the cluster, and opens the list of
+the host for each kind of the set by its address, `/crd/<group>/<plural>`, in
+the cluster frame. It selects the namespace of the state in the namespace filter
+of the list, unless the filter already shows it: a new cluster shows only
+`default`, and the app keeps the selection for every namespaced list of the
+cluster. Without it the list shows nothing, and every check fails on its
+timeout. It opens no other page of the host, whose requests can log errors of
+their own: the Pods page asks for pod metrics, and kind has no metrics server. A
+session's teardown stops collecting the errors first, then disconnects the
+cluster, and then checks the errors. The app refreshes the cluster's permissions
+while it disconnects it, and when the refresh loses the race, its requests fail
+on its own proxy (`[AUTHORIZATION-REVIEW]`, `[AUTHORIZATION-NAMESPACE-REVIEW]`,
+`[FREELENS-PROXY]` with `Cluster <id> is not connected` or
+`The client is destroyed`); those errors come and go with the timing of a run
+and say nothing about the extension, and the session no longer collects them.
 
 The code the sessions share is in `integration/__tests__/extension-helpers.ts`:
 connecting to the app with the error collector, installing the extension,
@@ -1575,60 +1568,57 @@ because the callbacks of `page.evaluate` run in the page, and with the types
 of `@freelensapp/extensions`, which declare `globalThis.FreelensExtensionApi`
 for them.
 
-Five variables configure the sessions. `FREELENS_CDP_URL` is the CDP
-endpoint (`http://127.0.0.1:9223` by default), `FREELENS_MAIN_LOG` the main
-log, `TEST_KIND_CLUSTER_NAME` names the kind cluster (`kind` by default,
-`freelens-capi-definitions` in the workflow, which gives kubectl the
-kubeconfig of the scripts through `KUBECONFIG`), `TEST_FIXTURE_STATE` the
-states of the fixtures of the session of the fixtures, separated by commas, and
+Five variables configure the sessions. `FREELENS_CDP_URL` is the CDP endpoint
+(`http://127.0.0.1:9223` by default), `FREELENS_MAIN_LOG` the main log,
+`TEST_KIND_CLUSTER_NAME` names the kind cluster (`kind` by default,
+`freelens-capi-definitions` in the workflow, which gives kubectl the kubeconfig
+of the scripts through `KUBECONFIG`), `TEST_FIXTURE_STATE` the states of the
+fixtures of the session of the fixtures, separated by commas, and
 `TEST_RESTRICTED_KUBECONFIG_FOLDER` the folder of the restricted session, which
 the profile syncs; every kubectl call names its context, `kind-<name>`, so a run
 never acts on the current context, and the sessions that write to a cluster
 other than with a label reach it through the scripts, which check the target
-before every request. The
-checkout to install is found from the location of the helpers, and the
-fixtures from that of the session. Outside CI a session skips with a warning
-when Freelens dev does not answer or the cluster is not reachable; in CI (`CI`
-set) the run fails instead, so that a mistake in the workflow does not turn
-into a silent skip. Beside them, `TEST_SCREENSHOTS_DIR` names a folder where
-the session of the tree and the restricted session take the screenshots of the
-check of the themes, `TEST_THEME` and `TEST_THEME_VARIANT` the theme and the
-variant that the profile of the run names, which the session of the tree
-checks, and the variables of its planted runs plant them; a variable counts
-only when it holds a value.
+before every request. The checkout to install is found from the location of the
+helpers, and the fixtures from that of the session. Outside CI a session skips
+with a warning when Freelens dev does not answer or the cluster is not
+reachable; in CI (`CI` set) the run fails instead, so that a mistake in the
+workflow does not turn into a silent skip. Beside them, `TEST_SCREENSHOTS_DIR`
+names a folder where the session of the tree and the restricted session take the
+screenshots of the check of the themes, `TEST_THEME` and `TEST_THEME_VARIANT`
+the theme and the variant that the profile of the run names, which the session
+of the tree checks, and the variables of its planted runs plant them; a variable
+counts only when it holds a value.
 
-Run locally, the tests act on the profile of Freelens dev, `FreelensDev`,
-which is apart from that of an installed Freelens: they navigate its window,
-leave this checkout installed in place, uninstalling another installation of
-the extension, and leave the kind cluster disconnected, with the namespace
-filter set to namespaces of the fixtures. They touch no other cluster of
-the catalog. The profile lists the kind cluster only once its kubeconfig is in
-"Kubeconfig Syncs" (see "Checking the Extension in Freelens Dev"); without
-it the cluster sessions fail on the timeout of finding the cluster. The
-session of the fixtures needs the cluster of the definitions with the fixtures
-of its state, and the sessions of the Clusters and of the tree those of every
-state, `pnpm e2e:cluster:up:definitions` and `pnpm e2e:fixtures:up all`, and the
+Run locally, the tests act on the profile of Freelens dev, `FreelensDev`, which
+is apart from that of an installed Freelens: they navigate its window, leave
+this checkout installed in place, uninstalling another installation of the
+extension, and leave the kind cluster disconnected, with the namespace filter
+set to namespaces of the fixtures. They touch no other cluster of the catalog.
+The profile lists the kind cluster only once its kubeconfig is in "Kubeconfig
+Syncs" (see "Checking the Extension in Freelens Dev"); without it the cluster
+sessions fail on the timeout of finding the cluster. The session of the fixtures
+needs the cluster of the definitions with the fixtures of its state, and the
+sessions of the Clusters and of the tree those of every state,
+`pnpm e2e:cluster:up:definitions` and `pnpm e2e:fixtures:up all`, and the
 kubeconfig of the scripts in "Kubeconfig Syncs" and in `KUBECONFIG`; each skips
-with a warning when the namespace of the fixtures is not there. The times of
-the fixtures move to the moment of their apply, which the API server writes as
-the time of creation, and of deletion, of every object of the fixtures, and the
+with a warning when the namespace of the fixtures is not there. The times of the
+fixtures move to the moment of their apply, which the API server writes as the
+time of creation, and of deletion, of every object of the fixtures, and the
 marks of step 1 of the sessions of the Clusters and of the tree hold for 25
 minutes after it, which the unit cases of their expectations read as such
-(SPEC-0028, "Notes and deviations"): each fails at its start, saying so, when the
-Clusters of the fixtures were created longer ago, and a local run applies them
-again first, `pnpm e2e:fixtures:up all`. The
-session of the tree writes to `healthy` and undoes it, and makes and deletes the
-large Cluster in `freelens-capi-tree-large`, through the scripts. The
-restricted session needs a folder outside every repository, readable by you
-alone, added once in "Kubeconfig Syncs" and named in
-`TEST_RESTRICTED_KUBECONFIG_FOLDER`, and skips with a warning without it; the
-profile keeps the namespaces of the filter of the cluster of the identity,
-which a run that was killed can leave on refused ones
-(docs/development/TESTING.md, "Safety"). The sessions of the real tier need
-the real project, `pnpm e2e:cluster:up`, and its kubeconfig in "Kubeconfig
-Syncs", with `TEST_KIND_CLUSTER_NAME` set to `freelens-capi-management`; S6
-uninstalls any installation of the Sveltos extension that the profile has, and
-leaves none.
+(SPEC-0028, "Notes and deviations"): each fails at its start, saying so, when
+the Clusters of the fixtures were created longer ago, and a local run applies
+them again first, `pnpm e2e:fixtures:up all`. The session of the tree writes to
+`healthy` and undoes it, and makes and deletes the large Cluster in
+`freelens-capi-tree-large`, through the scripts. The restricted session needs a
+folder outside every repository, readable by you alone, added once in
+"Kubeconfig Syncs" and named in `TEST_RESTRICTED_KUBECONFIG_FOLDER`, and skips
+with a warning without it; the profile keeps the namespaces of the filter of the
+cluster of the identity, which a run that was killed can leave on refused ones
+(docs/development/TESTING.md, "Safety"). The sessions of the real tier need the
+real project, `pnpm e2e:cluster:up`, and its kubeconfig in "Kubeconfig Syncs",
+with `TEST_KIND_CLUSTER_NAME` set to `freelens-capi-management`; S6 uninstalls
+any installation of the Sveltos extension that the profile has, and leaves none.
 
 ## Checking the Extension in Freelens Dev
 

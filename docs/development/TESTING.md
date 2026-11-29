@@ -18,44 +18,43 @@ API behind it in [SPEC-0001](../specs/SPEC-0001-reconnaissance.md).
 
 `pnpm test:unit` runs the unit tests: the files `src/**/*.test.{ts,tsx}` and
 `test/**/*.test.ts`. `test/environment.test.ts` tests the scripts of the test
-environment without a cluster and without the network: the pins and the
-workflow that pins kind, the check of a local API server and of the node that
-publishes it, the local Docker, the check of a digest and the cache of the
-downloads, the state folder, its lock and the kubeconfig of the user, the
-environment of a command, the containers that `down` deletes and what it
-decides, the providers of the real project against the pins, the command line,
-the limits of inotify, what the scripts take from the files of a release, the
-fixtures: the shift of their times, the cleaning of a captured object, their
-apply, their YAML, their states and the sets of the repository, the objects
-of the trial of S7 ("Tests of the real tier"), and the captures of Kamaji: the
-cluster of the captures, its pins and its providers, the commands, the nine
-states and how each is held and read, each wait of each state on readings that
-miss it alone, the cleaning and the README of their
-sets, the Kamaji sets of the repository, each file against the SHA-256 that its
-README holds and no checksum but the fixed value of the cleaning, the
-definitions of Kamaji on the first tier and the workflow of the captures ("The
-captures of Kamaji"). SPEC-0002 lists its cases, SPEC-0003 those of the trial of
-S7 ("Tests", "With the real project: S7"), and SPEC-0028 those of the captures
-of Kamaji ("Tests", "Unit"). `test/kamaji-describe.test.ts` compares the row of
-`clusterctl describe cluster` that the README of each Kamaji set keeps with the
-details that the extension gives the set (SPEC-0028, P6). The
+environment without a cluster and without the network: the pins and the workflow
+that pins kind, the check of a local API server and of the node that publishes
+it, the local Docker, the check of a digest and the cache of the downloads, the
+state folder, its lock and the kubeconfig of the user, the environment of a
+command, the containers that `down` deletes and what it decides, the providers
+of the real project against the pins, the command line, the limits of inotify,
+what the scripts take from the files of a release, the fixtures: the shift of
+their times, the cleaning of a captured object, their apply, their YAML, their
+states and the sets of the repository, the objects of the trial of S7 ("Tests of
+the real tier"), and the captures of Kamaji: the cluster of the captures, its
+pins and its providers, the commands, the nine states and how each is held and
+read, each wait of each state on readings that miss it alone, the cleaning and
+the README of their sets, the Kamaji sets of the repository, each file against
+the SHA-256 that its README holds and no checksum but the fixed value of the
+cleaning, the definitions of Kamaji on the first tier and the workflow of the
+captures ("The captures of Kamaji"). SPEC-0002 lists its cases, SPEC-0003 those
+of the trial of S7 ("Tests", "With the real project: S7"), and SPEC-0028 those
+of the captures of Kamaji ("Tests", "Unit"). `test/kamaji-describe.test.ts`
+compares the row of `clusterctl describe cluster` that the README of each Kamaji
+set keeps with the details that the extension gives the set (SPEC-0028, P6). The
 status model is read on the fixtures by `src/common/status/fixtures.test.ts`
-(SPEC-0003, "Tests"), the Kamaji sets among them (SPEC-0028, "Tests"). `pnpm test:integration` runs the integration tests,
-described in `AGENTS.md`: the session of the template, which installs the
-extension, the session of the fixtures, the sessions of the Clusters of
-SPEC-0004, that of the fixtures of every state and the restricted one, which
-opens the page as a second identity, and the session of the tree of a Cluster
-of SPEC-0005, on the fixtures of every state and on a large Cluster that it
-makes, with the cases of the tree in the restricted session ("Continuous
-integration", "Safety"). What the sessions of the tree read and decide, and
-the expectations that they read, are tested with no app by
-`test/tree-outline.test.ts`, `test/tree-checks.test.ts` and
+(SPEC-0003, "Tests"), the Kamaji sets among them (SPEC-0028, "Tests").
+`pnpm test:integration` runs the integration tests, described in `AGENTS.md`:
+the session of the template, which installs the extension, the session of the
+fixtures, the sessions of the Clusters of SPEC-0004, that of the fixtures of
+every state and the restricted one, which opens the page as a second identity,
+and the session of the tree of a Cluster of SPEC-0005, on the fixtures of every
+state and on a large Cluster that it makes, with the cases of the tree in the
+restricted session ("Continuous integration", "Safety"). What the sessions of
+the tree read and decide, and the expectations that they read, are tested with
+no app by `test/tree-outline.test.ts`, `test/tree-checks.test.ts` and
 `test/tree-expectations.test.ts`, the large Cluster by
 `test/large-cluster.test.ts`, the second identity by
-`test/restricted-access.test.ts`, and what the sessions of the real tier
-compare by `test/real-project-checks.test.ts`. `pnpm test:real-project` runs
-the tests of the real tier, and `pnpm test:integration:real-project` the
-sessions of the real tier in Freelens dev ("Tests of the real tier").
+`test/restricted-access.test.ts`, and what the sessions of the real tier compare
+by `test/real-project-checks.test.ts`. `pnpm test:real-project` runs the tests
+of the real tier, and `pnpm test:integration:real-project` the sessions of the
+real tier in Freelens dev ("Tests of the real tier").
 
 ## The test environment
 
@@ -203,20 +202,19 @@ at their releases, and nothing else.
 The three kind clusters have different names and can be up at the same time.
 The demo is the cluster of the real project.
 
-The scripts are `e2e/scripts/*.mts`, run by Node as they are.
-`environment.mts` is the entry that the scripts of `package.json` run, and
-`commands.mts` has the commands; the others are what the commands use, and
-what the unit tests check: `pins.mts` reads the pins, `checks.mts` has the
-checks, `downloads.mts` the pinned files and their cache, `state.mts` the state
-folder, its lock and the kubeconfig of the user, `host.mts` what the scripts
-need of the system and give the commands they run, `manifests.mts` what they
-give kind, kubectl and clusterctl, `states.mts` the states of the fixtures and
-how each one is captured, `kamaji.mts` the states of the captures of Kamaji,
-how each one is held and read, the row of `clusterctl describe cluster` and the
-README of their sets, `sets.mts` the states whose sets are in the repository,
-those of both, which the commands of the fixtures and the sessions take,
-`fixtures.mts` what a capture and an apply do to an object, and `yaml.mts` the
-YAML of the fixtures.
+The scripts are `e2e/scripts/*.mts`, run by Node as they are. `environment.mts`
+is the entry that the scripts of `package.json` run, and `commands.mts` has the
+commands; the others are what the commands use, and what the unit tests check:
+`pins.mts` reads the pins, `checks.mts` has the checks, `downloads.mts` the
+pinned files and their cache, `state.mts` the state folder, its lock and the
+kubeconfig of the user, `host.mts` what the scripts need of the system and give
+the commands they run, `manifests.mts` what they give kind, kubectl and
+clusterctl, `states.mts` the states of the fixtures and how each one is
+captured, `kamaji.mts` the states of the captures of Kamaji, how each one is
+held and read, the row of `clusterctl describe cluster` and the README of their
+sets, `sets.mts` the states whose sets are in the repository, those of both,
+which the commands of the fixtures and the sessions take, `fixtures.mts` what a
+capture and an apply do to an object, and `yaml.mts` the YAML of the fixtures.
 
 ## The fixtures
 
@@ -386,13 +384,12 @@ of Kamaji") by `pnpm e2e:fixtures:capture:kamaji <state>...`, or `all`, one at a
 time, since the pool of MetalLB has one address (SPEC-0028, P1 to P6). Their
 sets are in the repository, captured by run 46302626049 of the workflow of the
 captures, dispatched on a branch made for it, and committed after a review of
-their diff, each file checked against the digest that the log of the run
-printed and against the one that its README holds ("Continuous integration").
-They join the states that the commands of the fixtures and the sessions take,
-`statesOf(["all"])` of `sets.mts`, and are applied, removed and checked with
-the others: `pnpm e2e:fixtures:capture all` alone leaves them out, and says
-so, and refuses one named, naming the command that captures it (SPEC-0028,
-P7).
+their diff, each file checked against the digest that the log of the run printed
+and against the one that its README holds ("Continuous integration"). They join
+the states that the commands of the fixtures and the sessions take,
+`statesOf(["all"])` of `sets.mts`, and are applied, removed and checked with the
+others: `pnpm e2e:fixtures:capture all` alone leaves them out, and says so, and
+refuses one named, naming the command that captures it (SPEC-0028, P7).
 
 | State                    | Namespace                              | How the provider is brought into it, and held there                                                                                      |
 | ------------------------ | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -604,51 +601,50 @@ extension that the profile of Freelens dev has, and leaves none.
   with a profile that syncs two entries, the kubeconfig of the scripts, which
   holds that cluster alone, and the folder of the restricted session, empty,
   readable by the runner user alone, in `RUNNER_TEMP`, which
-  `TEST_RESTRICTED_KUBECONFIG_FOLDER` names; and to which
-  it applies the fixtures of every state, `pnpm e2e:fixtures:up all`, each in
-  the namespace of its state, once Freelens dev answers, as its last step
-  before the tests: the session of the Clusters checks the marks that the
-  fixtures give within 25 minutes of their apply (SPEC-0004, P33, "Notes and
-  deviations"). The session of the
-  fixtures, `integration/__tests__/fixtures.tests.ts`, opens that cluster and
-  checks that the host imports the extension in the frame of the cluster with
-  no error in either process, and that it lists every object of the sets of
-  the states that `TEST_FIXTURE_STATE` names, separated by commas, `healthy`
-  and `kamaji-healthy` in the workflow, `healthy` when it names none, each in
-  the list of its kind, by the cell of its name, each kind found through the
-  kinds that the scripts read on that cluster, the two of Kamaji among them
+  `TEST_RESTRICTED_KUBECONFIG_FOLDER` names; and to which it applies the
+  fixtures of every state, `pnpm e2e:fixtures:up all`, each in the namespace of
+  its state, once Freelens dev answers, as its last step before the tests: the
+  session of the Clusters checks the marks that the fixtures give within 25
+  minutes of their apply (SPEC-0004, P33, "Notes and deviations"). The session
+  of the fixtures, `integration/__tests__/fixtures.tests.ts`, opens that cluster
+  and checks that the host imports the extension in the frame of the cluster
+  with no error in either process, and that it lists every object of the sets of
+  the states that `TEST_FIXTURE_STATE` names, separated by commas, `healthy` and
+  `kamaji-healthy` in the workflow, `healthy` when it names none, each in the
+  list of its kind, by the cell of its name, each kind found through the kinds
+  that the scripts read on that cluster, the two of Kamaji among them
   (SPEC-0028, "Tests"). The session of the Clusters,
   `integration/__tests__/clusters.tests.ts`, reads the fixtures of every state
-  at once in the page of the extension, its details and the panel in the
-  details of the host; it writes a label on three Clusters of the fixtures and
-  the annotation `cluster.x-k8s.io/paused` on one, and removes them, also when
-  a check failed (`AGENTS.md`). The restricted session,
-  `integration/__tests__/clusters-restricted.tests.ts`, opens the same page as
-  a second identity that it makes on that cluster, which may read part of it,
-  and the page of the tree of the Cluster of `healthy`, and deletes it at its
-  end ("Safety"). The session of the tree, `integration/__tests__/cluster-tree.tests.ts`,
-  opens the tree of the Cluster of every state, with its expansion, its
-  details, its keys, its states that are not the happy one and its search,
-  reads it in the tree of accessibility of Chromium, follows it live through
-  writes of its own on `healthy`, which it undoes, and tries the large Cluster
-  ("The large Cluster of the session of the tree", "Safety"). The job has an
-  hour, and its step of the tests 25 minutes, the window of the marks of the
-  fixtures, limits set from the durations of the runs: in CI the job took 5
-  minutes, and its step of the tests 3.3, with a case that waited its 60
-  seconds, before the session of the tree; with it, the first run of its pull
-  request took 10 minutes, and the step of the tests 7.8, three cases failing,
-  one after its wait of 60 seconds (SPEC-0005, P22). A step that
+  at once in the page of the extension, its details and the panel in the details
+  of the host; it writes a label on three Clusters of the fixtures and the
+  annotation `cluster.x-k8s.io/paused` on one, and removes them, also when a
+  check failed (`AGENTS.md`). The restricted session,
+  `integration/__tests__/clusters-restricted.tests.ts`, opens the same page as a
+  second identity that it makes on that cluster, which may read part of it, and
+  the page of the tree of the Cluster of `healthy`, and deletes it at its end
+  ("Safety"). The session of the tree,
+  `integration/__tests__/cluster-tree.tests.ts`, opens the tree of the Cluster
+  of every state, with its expansion, its details, its keys, its states that are
+  not the happy one and its search, reads it in the tree of accessibility of
+  Chromium, follows it live through writes of its own on `healthy`, which it
+  undoes, and tries the large Cluster ("The large Cluster of the session of the
+  tree", "Safety"). The job has an hour, and its step of the tests 25 minutes,
+  the window of the marks of the fixtures, limits set from the durations of the
+  runs: in CI the job took 5 minutes, and its step of the tests 3.3, with a case
+  that waited its 60 seconds, before the session of the tree; with it, the first
+  run of its pull request took 10 minutes, and the step of the tests 7.8, three
+  cases failing, one after its wait of 60 seconds (SPEC-0005, P22). A step that
   reaches its limit fails, as a case that reaches its own does, and loses the
-  report of the sessions after it, which a run of one file gives again.
-  The list of the host keys its columns by the names of the printer columns,
-  and the definitions of MachineDeployment and KubeadmControlPlane at
-  `v1beta2` name two columns `Available`, so React logs a repeated key in
-  Freelens dev. The session decides each such error as it arrives, on the
-  address that the frame that logged it had then: it leaves it out only when
-  that address is the list of the host for a custom resource, with no details
-  panel open, and the key is a column that the list repeats, as the host makes
-  its columns from the definition; any other repeated key counts (`AGENTS.md`).
-  The session of the template installs the extension, as before.
+  report of the sessions after it, which a run of one file gives again. The list
+  of the host keys its columns by the names of the printer columns, and the
+  definitions of MachineDeployment and KubeadmControlPlane at `v1beta2` name two
+  columns `Available`, so React logs a repeated key in Freelens dev. The session
+  decides each such error as it arrives, on the address that the frame that
+  logged it had then: it leaves it out only when that address is the list of the
+  host for a custom resource, with no details panel open, and the key is a
+  column that the list repeats, as the host makes its columns from the
+  definition; any other repeated key counts (`AGENTS.md`). The session of the
+  template installs the extension, as before.
 - `test-environment.yaml`, when the scripts, the pins, the fixtures, the
   toolchain, the main process and the shared modules, `src/main/` and
   `src/common/`, which the tests and the sessions of the real tier load, the
@@ -697,14 +693,15 @@ extension that the profile of Freelens dev has, and leaves none.
   the scripts is left. GitHub dispatches a workflow only once its file is on the
   default branch, and the run takes the workflow and the scripts of the branch
   that the dispatch names; the form of a dispatch names `main` first, and a run
-  dispatched there, or on a tag, which names a commit of `main`, skips the job. The pull request that commits the sets
-  compares the digests of each README with those of its log, the one record that
-  tells a file changed with its digest from the file captured. The job has 60
-  minutes, about twice what it takes from the times of the probes of SPEC-0028
-  on a machine at hand, a limit revised from the durations of its runs. The
-  images of the provider, of Kamaji, of `clastix/kubectl` and of kindnet come
-  from Docker Hub, which limits the pulls with no login: a pull that it refuses
-  fails the job, which is dispatched again once the limit has reset.
+  dispatched there, or on a tag, which names a commit of `main`, skips the job.
+  The pull request that commits the sets compares the digests of each README
+  with those of its log, the one record that tells a file changed with its
+  digest from the file captured. The job has 60 minutes, about twice what it
+  takes from the times of the probes of SPEC-0028 on a machine at hand, a limit
+  revised from the durations of its runs. The images of the provider, of Kamaji,
+  of `clastix/kubectl` and of kindnet come from Docker Hub, which limits the
+  pulls with no login: a pull that it refuses fails the job, which is dispatched
+  again once the limit has reset.
 
 No workflow uploads the state folder of the scripts, a kubeconfig or a Secret,
 and none uploads any other file of a cluster but the workflow of the captures of
