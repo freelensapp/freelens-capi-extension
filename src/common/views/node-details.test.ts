@@ -506,6 +506,21 @@ describe("the facts of each kind (P17)", () => {
     );
   });
 
+  it("of the KubeadmControlPlane of healthy: the version of its Machines from its status.version, and no row Versions (SPEC-0028, P11)", () => {
+    const details = detailsOf(
+      stateView("healthy"),
+      "controlplane.cluster.x-k8s.io/KubeadmControlPlane/freelens-capi-healthy-d2lgq",
+    );
+
+    expect(factOf(details, "Version of its Machines")).toEqual({
+      name: "Version of its Machines",
+      form: "text",
+      text: "v1.37.0",
+    });
+    expect(factOf(details, "Versions")).toBeUndefined();
+    expect(details.facts.some((fact) => fact.deprecated === true)).toBe(false);
+  });
+
   it("of the KamajiControlPlane of kamaji-upgrading and of kamaji-provisioning: the version that it asks for and the one that it reports, none while it reports an empty one", () => {
     const upgrading = detailsOf(
       stateView("kamaji-upgrading"),
