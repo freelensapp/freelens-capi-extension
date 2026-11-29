@@ -14,6 +14,7 @@ import {
   DEV_DEFINITIONS,
   definition,
   hostObject,
+  KAMAJI_CONTROL_PLANES,
   serve,
   TREE_APIS,
 } from "../../../test/host-stores";
@@ -416,9 +417,9 @@ describe("the reads of one Cluster, as a source of the view", () => {
 // that the class reference of its Cluster names; a refresh reads every store again.
 
 // The host of a cluster that serves the kinds of the tree too, with the definitions of the kinds of the development
-// provider that the fixtures name.
+// provider and of the KamajiControlPlane that the fixtures name (SPEC-0028, P8).
 function serveTree(objects: readonly HostObject[], failures: Partial<Record<string, unknown[]>> = {}) {
-  const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS, ...DEV_DEFINITIONS]);
+  const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS, ...DEV_DEFINITIONS, KAMAJI_CONTROL_PLANES]);
 
   for (const api of Object.values(TREE_APIS)) host.registerApi(api);
   serveOwn(objects, failures);

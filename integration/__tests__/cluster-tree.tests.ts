@@ -119,6 +119,7 @@ import {
   recordDrawn,
   recordFirstDraw,
   rendered,
+  rowInView,
   rowOf,
   scrollListTo,
   settledRows,
@@ -509,6 +510,26 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
         if (["rolling-out", "deleting", "no-status"].includes(state.name)) {
           await scrollListTo(tree, 0);
           await shot(`${state.name}-expanded`);
+        }
+        if (state.name === "kamaji-healthy") {
+          // The node of the KamajiControlPlane: its replicas, in the unit of what it counts, and its version; and the
+          // version of its Cluster, which it reports (SPEC-0028, P10, P11, P13).
+          const controlPlane = await rowInView(tree, `controlplane.cluster.x-k8s.io/KamajiControlPlane/${name}`);
+          const replicas = controlPlane.getByTestId("capi-tree-replicas");
+          const replicasLines = await tooltipLines(frame, session.window, replicas);
+          const clusterVersion = (await rowInView(tree, `cluster.x-k8s.io/Cluster/${name}`)).getByTestId(
+            "capi-tree-version",
+          );
+
+          if ((await replicas.textContent())?.trim() !== "1/1" || !replicasLines.includes("Desired: 1 replica")) {
+            problems.push(`kamaji-healthy: the replicas of its control plane are ${replicasLines.join(", ")}`);
+          }
+          if ((await controlPlane.getByTestId("capi-tree-version").textContent())?.trim() !== "v1.36.4") {
+            problems.push("kamaji-healthy: the version of its control plane is not v1.36.4");
+          }
+          if ((await clusterVersion.textContent())?.trim() !== "v1.36.4") {
+            problems.push("kamaji-healthy: the version of its Cluster is not v1.36.4");
+          }
         }
       }
       expect(problems).toEqual([]);

@@ -86,14 +86,24 @@ const DEVELOPMENT = "infrastructure.cluster.x-k8s.io";
 // details read for the references of the Clusters at the version of its contract label (P3; SPEC-0001, R1.19).
 export const INFRASTRUCTURE: Kind = { group: DEVELOPMENT, version: "v1beta2", plural: "devclusters" };
 
+// The control plane of the Kamaji Clusters of the fixtures, which the page, the details and the tree read for the
+// references of those Clusters at the version of its contract label, `v1alpha2` (SPEC-0028, K1, K2, P8).
+export const KAMAJI_CONTROL_PLANE: Kind = {
+  group: "controlplane.cluster.x-k8s.io",
+  version: "v1alpha2",
+  plural: "kamajicontrolplanes",
+};
+
 // The kinds of the providers of the fixtures that the tree reads, through the references of the objects of a Cluster,
 // at the version of their contract label: its infrastructure cluster, and the infrastructure machines, their templates
-// and the infrastructure machine pools of the development provider (SPEC-0005, P6).
+// and the infrastructure machine pools of the development provider (SPEC-0005, P6), and the control plane of the
+// Kamaji Clusters (SPEC-0028, "Tests").
 export const PROVIDER_KINDS: readonly Kind[] = [
   INFRASTRUCTURE,
   { group: DEVELOPMENT, version: "v1beta2", plural: "devmachines" },
   { group: DEVELOPMENT, version: "v1beta2", plural: "devmachinetemplates" },
   { group: DEVELOPMENT, version: "v1beta2", plural: "devmachinepools" },
+  KAMAJI_CONTROL_PLANE,
 ];
 
 // Every kind that an access grants or refuses.
@@ -110,25 +120,32 @@ export const START_PAGE_RULES = [
 ] as const;
 
 // The definitions that a view reads by their names when the host may not list them (P3): those of the kinds that a
-// Cluster of the fixtures names, its control plane and its infrastructure cluster; and those that the tree of the
-// Cluster of `healthy` reads beside them, of its infrastructure machines and of their templates (SPEC-0005, P6).
+// Cluster of the fixtures names, its control plane, a KubeadmControlPlane or a KamajiControlPlane (SPEC-0028, "Tests"),
+// and its infrastructure cluster; and those that the tree of the Cluster of `healthy` reads beside them, of its
+// infrastructure machines and of their templates (SPEC-0005, P6).
 export const CONTROL_PLANE_DEFINITION = "kubeadmcontrolplanes.controlplane.cluster.x-k8s.io";
+export const KAMAJI_CONTROL_PLANE_DEFINITION = "kamajicontrolplanes.controlplane.cluster.x-k8s.io";
 export const INFRASTRUCTURE_DEFINITION = "devclusters.infrastructure.cluster.x-k8s.io";
 export const MACHINE_DEFINITION = "devmachines.infrastructure.cluster.x-k8s.io";
 export const MACHINE_TEMPLATE_DEFINITION = "devmachinetemplates.infrastructure.cluster.x-k8s.io";
 export const NAMED_DEFINITIONS = [
   CONTROL_PLANE_DEFINITION,
+  KAMAJI_CONTROL_PLANE_DEFINITION,
   INFRASTRUCTURE_DEFINITION,
   MACHINE_DEFINITION,
   MACHINE_TEMPLATE_DEFINITION,
 ] as const;
 
-// What the page of the Clusters reads, that of SPEC-0004 alone: its kinds and the infrastructure cluster of the
-// fixtures, and the definitions of the control plane and of the infrastructure cluster by their names. Its cases leave
-// out the refusals of these alone, so that a read of a kind or of a definition of the tree of a Cluster, which that page
-// never makes, is never a refusal that one of them leaves out.
-export const CLUSTERS_PAGE_KINDS: readonly Kind[] = [...PAGE_KINDS, INFRASTRUCTURE];
-export const CLUSTERS_PAGE_DEFINITIONS: readonly string[] = [CONTROL_PLANE_DEFINITION, INFRASTRUCTURE_DEFINITION];
+// What the page of the Clusters reads, that of SPEC-0004 alone: its kinds, the infrastructure cluster and the
+// KamajiControlPlane of the fixtures, and the definitions of the control planes and of the infrastructure cluster by
+// their names. Its cases leave out the refusals of these alone, so that a read of a kind or of a definition of the tree
+// of a Cluster, which that page never makes, is never a refusal that one of them leaves out.
+export const CLUSTERS_PAGE_KINDS: readonly Kind[] = [...PAGE_KINDS, INFRASTRUCTURE, KAMAJI_CONTROL_PLANE];
+export const CLUSTERS_PAGE_DEFINITIONS: readonly string[] = [
+  CONTROL_PLANE_DEFINITION,
+  KAMAJI_CONTROL_PLANE_DEFINITION,
+  INFRASTRUCTURE_DEFINITION,
+];
 
 // The path of the list of the definitions, which the host makes as the frame of a cluster starts.
 export const DEFINITIONS_PATH = "/apis/apiextensions.k8s.io/v1/customresourcedefinitions";

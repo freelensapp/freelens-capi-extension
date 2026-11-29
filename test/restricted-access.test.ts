@@ -18,6 +18,8 @@ import {
   INFRASTRUCTURE,
   INFRASTRUCTURE_DEFINITION,
   identityObjects,
+  KAMAJI_CONTROL_PLANE,
+  KAMAJI_CONTROL_PLANE_DEFINITION,
   keyOf,
   kubeconfigOf,
   MACHINE_DEFINITION,
@@ -118,22 +120,30 @@ describe("the identity of the restricted session (P23)", () => {
   it("is granted the kinds that the tree of a Cluster reads: those of the models of the tree, and those of the providers of the fixtures that the tree reads, each under its group (SPEC-0005, P19)", () => {
     expect(TREE_KINDS).toEqual(TREE_MODELS.map(kindOfModel));
     // The kinds of the development provider, whose definitions in the release name the contract v1beta2 alone, at that
-    // version, and with the plurals of their definitions, the kind in lower case and an s.
+    // version, and the KamajiControlPlane, whose definition names it at v1alpha2 (SPEC-0028, K2), with the plurals of
+    // their definitions, the kind in lower case and an s.
     expect(PROVIDER_KINDS.map((kind) => `${kind.group}/${kind.version}/${kind.plural}`).sort()).toEqual(
       providerKindsOfTheFixtures()
         .map((kind) => {
           const [group, name] = kind.split("/");
 
-          return `${group}/v1beta2/${name.toLowerCase()}s`;
+          return `${group}/${name === "KamajiControlPlane" ? "v1alpha2" : "v1beta2"}/${name.toLowerCase()}s`;
         })
         .sort(),
     );
     expect(providerKindsOfTheFixtures()).toEqual([
+      "controlplane.cluster.x-k8s.io/KamajiControlPlane",
       "infrastructure.cluster.x-k8s.io/DevCluster",
       "infrastructure.cluster.x-k8s.io/DevMachine",
       "infrastructure.cluster.x-k8s.io/DevMachinePool",
       "infrastructure.cluster.x-k8s.io/DevMachineTemplate",
     ]);
+    // The KamajiControlPlanes granted in the namespace of each Kamaji state, in every access (SPEC-0028, "Tests").
+    for (const access of ACCESSES) {
+      for (const state of STATES.filter((each) => each.startsWith("kamaji-"))) {
+        expect(allows(access, KAMAJI_CONTROL_PLANE, `freelens-capi-${state}`), `${state}`).toBe(true);
+      }
+    }
     // Each kind once, under its group.
     expect(new Set(READ_KINDS.map((kind) => `${kind.plural}.${kind.group}`)).size).toBe(READ_KINDS.length);
   });
@@ -141,10 +151,12 @@ describe("the identity of the restricted session (P23)", () => {
   it("may get by their names the definitions that the tree of healthy reads, beside those of the references of a Cluster", () => {
     expect(NAMED_DEFINITIONS).toEqual([
       CONTROL_PLANE_DEFINITION,
+      KAMAJI_CONTROL_PLANE_DEFINITION,
       INFRASTRUCTURE_DEFINITION,
       MACHINE_DEFINITION,
       MACHINE_TEMPLATE_DEFINITION,
     ]);
+    expect(KAMAJI_CONTROL_PLANE_DEFINITION).toBe(`${KAMAJI_CONTROL_PLANE.plural}.${KAMAJI_CONTROL_PLANE.group}`);
     for (const name of [INFRASTRUCTURE_DEFINITION, MACHINE_DEFINITION, MACHINE_TEMPLATE_DEFINITION]) {
       const [plural, ...group] = name.split(".");
 
@@ -348,6 +360,7 @@ describe("the identity of the restricted session (P23)", () => {
     expect(refusedDefinitions(CLUSTERS_IN_PAUSED)).toEqual([]);
     expect(refusedDefinitions(BY_NAME)).toEqual([
       "/apis/apiextensions.k8s.io/v1/customresourcedefinitions",
+      `/apis/apiextensions.k8s.io/v1/customresourcedefinitions/${KAMAJI_CONTROL_PLANE_DEFINITION}`,
       `/apis/apiextensions.k8s.io/v1/customresourcedefinitions/${INFRASTRUCTURE_DEFINITION}`,
       `/apis/apiextensions.k8s.io/v1/customresourcedefinitions/${MACHINE_DEFINITION}`,
       `/apis/apiextensions.k8s.io/v1/customresourcedefinitions/${MACHINE_TEMPLATE_DEFINITION}`,
@@ -357,18 +370,28 @@ describe("the identity of the restricted session (P23)", () => {
   // The cases of the page of the Clusters leave out the refusals of what that page reads alone, so that the page of the
   // Clusters reading a kind or a definition of the tree, which it never reads, is a refusal that no case expects.
   it("expects in the cases of the page of the Clusters the refusals of the kinds and of the definitions that that page reads alone", () => {
-    expect(CLUSTERS_PAGE_KINDS).toEqual([...PAGE_KINDS, INFRASTRUCTURE]);
-    expect(CLUSTERS_PAGE_DEFINITIONS).toEqual([CONTROL_PLANE_DEFINITION, INFRASTRUCTURE_DEFINITION]);
+    expect(CLUSTERS_PAGE_KINDS).toEqual([...PAGE_KINDS, INFRASTRUCTURE, KAMAJI_CONTROL_PLANE]);
+    expect(CLUSTERS_PAGE_DEFINITIONS).toEqual([
+      CONTROL_PLANE_DEFINITION,
+      KAMAJI_CONTROL_PLANE_DEFINITION,
+      INFRASTRUCTURE_DEFINITION,
+    ]);
     expect(refusedLists(CLUSTERS_IN_PAUSED, "every", CLUSTERS_PAGE_KINDS)).toEqual(
-      [...PAGE_KINDS, INFRASTRUCTURE].map((each) => `/apis/${each.group}/${each.version}/${each.plural}`),
+      [...PAGE_KINDS, INFRASTRUCTURE, KAMAJI_CONTROL_PLANE].map(
+        (each) => `/apis/${each.group}/${each.version}/${each.plural}`,
+      ),
     );
-    for (const each of [...TREE_KINDS, ...PROVIDER_KINDS.filter((provider) => provider !== INFRASTRUCTURE)]) {
+    for (const each of [
+      ...TREE_KINDS,
+      ...PROVIDER_KINDS.filter((provider) => provider !== INFRASTRUCTURE && provider !== KAMAJI_CONTROL_PLANE),
+    ]) {
       expect(refusedLists(CLUSTERS_IN_PAUSED, "every", CLUSTERS_PAGE_KINDS)).not.toContain(
         `/apis/${each.group}/${each.version}/${each.plural}`,
       );
     }
     expect(refusedDefinitions(BY_NAME, CLUSTERS_PAGE_DEFINITIONS)).toEqual([
       "/apis/apiextensions.k8s.io/v1/customresourcedefinitions",
+      `/apis/apiextensions.k8s.io/v1/customresourcedefinitions/${KAMAJI_CONTROL_PLANE_DEFINITION}`,
       `/apis/apiextensions.k8s.io/v1/customresourcedefinitions/${INFRASTRUCTURE_DEFINITION}`,
     ]);
   });

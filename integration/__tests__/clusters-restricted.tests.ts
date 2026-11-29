@@ -21,7 +21,9 @@
 //    refused there, Partial, the notice of each kind and the tree that `tree-expectations.ts` writes for it, with the
 //    words of P12 in the cells of the nodes that cannot be read;
 // 3. S2, with an identity that may not list the definitions: a link to the infrastructure cluster when it may get its
-//    definition by its name, else text with the reason and the permission (P3);
+//    definition by its name, else text with the reason and the permission (P3); and the control plane of the Cluster of
+//    `kamaji-healthy`, a KamajiControlPlane, a link to the details of the host at the version that the contract label of
+//    its definition, read by its name, gives (SPEC-0028, "Tests");
 // 9. in the frame of case 3, the tree of `healthy` with the definition of the DevMachines refused: their nodes not read,
 //    with the reason and the permission, and the node of their kind; and with that definition, their rows.
 //
@@ -76,6 +78,7 @@ import {
   IDENTITY_USER,
   INFRASTRUCTURE_DEFINITION,
   identityObjects,
+  KAMAJI_CONTROL_PLANE_DEFINITION,
   kubeconfigOf,
   listPath,
   MACHINE_DEFINITION,
@@ -116,11 +119,14 @@ function clusterOf(state: string): string {
   return cluster.metadata.name;
 }
 
-const [healthyState, pausedState] = statesOf(["healthy", "paused"]);
+const [healthyState, pausedState, kamajiState] = statesOf(["healthy", "paused", "kamaji-healthy"]);
 const HEALTHY = healthyState.namespace;
 const PAUSED = pausedState.namespace;
 const HEALTHY_CLUSTER = clusterOf("healthy");
 const PAUSED_CLUSTER = clusterOf("paused");
+// The Cluster of a second provider in the role of control plane, a KamajiControlPlane (SPEC-0028, "Tests").
+const KAMAJI = kamajiState.namespace;
+const KAMAJI_CLUSTER = clusterOf("kamaji-healthy");
 const FIXTURE_CLUSTERS = statesOf(["all"])
   .map((state) => clusterOf(state.name))
   .sort();
@@ -159,12 +165,12 @@ const OVER_THE_CLUSTER: Access = { scope: "cluster" };
 const DEFINITIONS_BY_NAME: Access = {
   scope: "namespaces",
   refused: [],
-  definitions: [CONTROL_PLANE_DEFINITION, INFRASTRUCTURE_DEFINITION],
+  definitions: [CONTROL_PLANE_DEFINITION, KAMAJI_CONTROL_PLANE_DEFINITION, INFRASTRUCTURE_DEFINITION],
 };
 const INFRASTRUCTURE_DEFINITION_REFUSED: Access = {
   scope: "namespaces",
   refused: [],
-  definitions: [CONTROL_PLANE_DEFINITION],
+  definitions: [CONTROL_PLANE_DEFINITION, KAMAJI_CONTROL_PLANE_DEFINITION],
 };
 
 // The accesses of the cases of the tree of a Cluster (SPEC-0005, "With a restricted identity").
@@ -1028,6 +1034,19 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await navigateCluster(frame, `${PAGE}?details=${encodeURIComponent(address)}`);
         await reference.locator("a").waitFor(viewTimeout);
         expect((await reference.textContent())?.trim()).toMatch(/^DevCluster \S+$/);
+        await closeDetails(details);
+
+        // The details of the Cluster of kamaji-healthy: its control plane, the one reference of a second provider in the
+        // role of control plane, a link to the details of the host for its KamajiControlPlane at v1alpha2, from the
+        // contract label of its definition read by its name (SPEC-0028, "Tests", In Freelens, 3).
+        const controlPlane = details.getByTestId("capi-details-control-plane-reference");
+
+        await navigateCluster(frame, `${PAGE}?details=${encodeURIComponent(`${KAMAJI}/${KAMAJI_CLUSTER}`)}`);
+        await controlPlane.locator("a").waitFor(viewTimeout);
+        expect((await controlPlane.textContent())?.trim()).toBe(`KamajiControlPlane ${KAMAJI_CLUSTER}`);
+        expect(decodeURIComponent((await controlPlane.locator("a").getAttribute("href")) ?? "")).toContain(
+          `/apis/controlplane.cluster.x-k8s.io/v1alpha2/namespaces/${KAMAJI}/kamajicontrolplanes/${KAMAJI_CLUSTER}`,
+        );
         await closeDetails(details);
 
         // The definition of the infrastructure cluster refused: text, with the reason, the permission and the message
