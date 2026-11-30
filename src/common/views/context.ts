@@ -378,12 +378,11 @@ export function contextVersions(objects: ContextObjects): string {
     ([id, kind]) => `${id}=${JSON.stringify(kind.resolution)}`,
   );
 
-  // The TenantControlPlanes, with the gate of their read, which the details read from the objects of the index.
+  // The TenantControlPlanes: the gate of their read and the key of their store, which a view reads from the objects
+  // of the index, and not their objects, which no index holds. A view that shows a row Tenant reads the items of their
+  // store while it renders, and follows them there; a change of a TenantControlPlane builds no index again.
   const { tenants } = objects;
-  const tenant =
-    tenants === undefined
-      ? []
-      : [`tenants=${tenants.gate}:${tenants.key ?? "-"}:${tenants.items.map(versionOf).join(",")}`];
+  const tenant = tenants === undefined ? [] : [`tenants=${tenants.gate}:${tenants.key ?? "-"}`];
 
   return [
     ...kinds.map((kind) => `${kind.key ?? "-"}:${kind.items.map(versionOf).join(",")}`),

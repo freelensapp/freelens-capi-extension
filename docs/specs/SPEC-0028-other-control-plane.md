@@ -3377,8 +3377,11 @@ these were decided while implementing it:
   gate of their read, the key of their store and its items. No index of the
   context holds them and no rule of the model takes them, and `indexTree` does
   not count their kind, so the tree makes no node of them, read, refused or held
-  back (P13); `contextVersions` holds them, with their gate, so that a view
-  reads them again when the Kamaji extension is enabled or disabled.
+  back (P13). `contextVersions` holds their gate and the key of their store, so
+  that a view reads them again when the Kamaji extension is enabled or
+  disabled, and not their objects: a view that shows the row reads the items of
+  their store while it renders, and follows them there, so that a
+  TenantControlPlane that changes builds no index and no tree again.
 - Decided while implementing: the gate of the read has five values, in the
   order of the table of P17: the Kamaji extension not enabled; the definitions
   of the cluster still loading; the definitions, read, serving no

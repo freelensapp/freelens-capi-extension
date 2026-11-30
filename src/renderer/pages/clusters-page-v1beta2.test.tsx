@@ -13,7 +13,10 @@ import {
   FakeStore,
   hostObject,
   KAMAJI_CONTROL_PLANES,
+  KAMAJI_EXTENSION_NAME,
   serve,
+  TENANT_API,
+  TENANT_CONTROL_PLANES,
   TREE_APIS,
 } from "../../../test/host-stores";
 import { indexContext } from "../../common/views/context";
@@ -362,6 +365,93 @@ describe("the rows of the list (P7 to P12)", () => {
     expect(within(read).queryAllByTestId("host-cell-spinner")).toHaveLength(0);
     expect(within(read).getByTestId("capi-cluster-control-plane").textContent).toBe("1/1");
     expect(within(read).getByTestId("capi-cluster-version").textContent).toBe("v1.36.4");
+  });
+
+  it("read the TenantControlPlanes through the store of the host, a dependent store of the list, only while the Kamaji extension is enabled, and link the tenant in the details over the list (SPEC-0028, P16, P17)", async () => {
+    const NAME = "freelens-capi-kamaji-healthy";
+    const objects = fixtureSet("kamaji-healthy");
+    const stores = serve(undefined, [...DEFINITIONS, KAMAJI_CONTROL_PLANES, TENANT_CONTROL_PLANES]);
+    const controlPlanes = new FakeStore(TREE_APIS.kamajiControlPlanes);
+    const tenants = new FakeStore(TENANT_API);
+    const held = (kind: string) =>
+      ofKind<KubeObject>(objects, kind).map((object) => hostObject(object as unknown as Record<string, unknown>));
+    const kinds = () => adaptersOf(lastLayout()).map((adapter) => adapter.api.kind);
+    const tenant = () => screen.getByTestId("capi-details-tenant");
+    const param = detailsParam(`${NAME}/${NAME}`);
+
+    host.registerApi(TREE_APIS.kamajiControlPlanes, controlPlanes);
+    host.registerApi(TENANT_API, tenants);
+    controlPlanes.set(held("KamajiControlPlane"));
+    tenants.set(held("TenantControlPlane"));
+    hold(stores, ["kamaji-healthy"]);
+    select([NAME]);
+    render(pageOf(param));
+    await loadEvery([NAME], ["Cluster"]);
+    await loadEvery([NAME]);
+
+    // Not enabled: the store of the host for the TenantControlPlanes is no store of the list, nothing loads it, and
+    // the row Tenant of the details says which extension shows the tenant.
+    expect(kinds()).toContain("KamajiControlPlane");
+    expect(kinds()).not.toContain("TenantControlPlane");
+    expect(tenants.loadAll).not.toHaveBeenCalled();
+    expect(tenant().textContent).toContain("@freelensapp/kamaji-extension, which is not enabled here");
+
+    // Enabled: it joins the stores of the list; the row shows the spinner until its load ends, then the link.
+    act(() => host.enableExtension(KAMAJI_EXTENSION_NAME));
+    expect(kinds()).toContain("TenantControlPlane");
+    expect(within(tenant()).getByTestId("capi-details-spinner")).toBeDefined();
+    await loadEvery([NAME]);
+    expect(tenants.loadAll.mock.calls.map(([options]) => options?.namespaces)).toEqual([[NAME]]);
+    expect(within(tenant()).getByRole("link").textContent).toBe(NAME);
+    expect(tenant().textContent).toBe(`TenantTenantControlPlane ${NAME}`);
+
+    // Disabled: it leaves the stores of the list, and the row turns to its text.
+    act(() => host.disableExtension(KAMAJI_EXTENSION_NAME));
+    expect(kinds()).not.toContain("TenantControlPlane");
+    expect(within(tenant()).queryByRole("link")).toBeNull();
+    expect(tenant().textContent).toContain("@freelensapp/kamaji-extension, which is not enabled here");
+    expect(host.crdGet).not.toHaveBeenCalled();
+  });
+
+  it("say a refusal of the TenantControlPlanes in a notice over the list and in the row Tenant, with the answer of the cluster and the permission (SPEC-0028, P16, P17)", async () => {
+    const NAME = "freelens-capi-kamaji-healthy";
+    const objects = fixtureSet("kamaji-healthy");
+    const stores = serve(undefined, [...DEFINITIONS, KAMAJI_CONTROL_PLANES, TENANT_CONTROL_PLANES]);
+    const controlPlanes = new FakeStore(TREE_APIS.kamajiControlPlanes);
+    const tenants = new FakeStore(TENANT_API);
+    const message = `tenantcontrolplanes.kamaji.clastix.io is forbidden: cannot list resource "tenantcontrolplanes" in the namespace "${NAME}"`;
+
+    host.registerApi(TREE_APIS.kamajiControlPlanes, controlPlanes);
+    host.registerApi(TENANT_API, tenants);
+    controlPlanes.set(
+      ofKind<KubeObject>(objects, "KamajiControlPlane").map((object) =>
+        hostObject(object as unknown as Record<string, unknown>),
+      ),
+    );
+    tenants.failures = [new Error("Failed to load", { cause: { kind: "Status", code: 403, message } })];
+    hold(stores, ["kamaji-healthy"]);
+    select([NAME]);
+    host.enableExtension(KAMAJI_EXTENSION_NAME);
+    render(pageOf(detailsParam(`${NAME}/${NAME}`)));
+    await loadEvery([NAME], ["Cluster"]);
+    // The stores that joined once the Clusters were read, that of the TenantControlPlanes among them, whose load the
+    // cluster refuses.
+    expect(adaptersOf(lastLayout()).map((adapter) => adapter.api.kind)).toContain("TenantControlPlane");
+    await loadEvery([NAME]);
+
+    const notice = screen.getByTestId("capi-notice-kind-TenantControlPlane");
+    const row = screen.getByTestId("capi-details-tenant");
+
+    expect(notice.textContent).toContain("The TenantControlPlanes could not all be read");
+    expect(notice.textContent).toContain(message);
+    expect(notice.textContent).toContain(
+      "Until they can be read, the details of the Clusters of those namespaces whose control plane is a KamajiControlPlane show its tenant as text, with the reason.",
+    );
+    expect(row.textContent).toContain(
+      "Not read. Its kind could not be read in the namespace of the control plane: reading it takes get, list and watch on tenantcontrolplanes of kamaji.clastix.io in that namespace.",
+    );
+    expect(row.textContent).toContain(message);
+    expect(within(row).queryByRole("link")).toBeNull();
   });
 
   it("show the spinner in the place of the marks whose inputs are still loading, never a mark computed without them", async () => {

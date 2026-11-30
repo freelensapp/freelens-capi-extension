@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { CAPTURE, fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
 import { Common, host, Renderer } from "../../../test/freelens-extensions";
@@ -1681,6 +1682,36 @@ describe("the row Tenant of a KamajiControlPlane (SPEC-0028, P17)", () => {
     expect(screen.queryByTestId("capi-details-tenant")).toBeNull();
   });
 
+  it("follows the Kamaji extension enabled on a cluster that serves no TenantControlPlane: from the text of an extension not enabled to the text of a kind not served, with no store built", async () => {
+    const objects = kamajiObjects();
+
+    // The definitions of the cluster, read, hold none of the TenantControlPlane.
+    serve(undefined, [...DEFINITIONS, DEV_CLUSTERS, KAMAJI_CONTROL_PLANES]);
+    host.registerApi(TREE_APIS.kamajiControlPlanes);
+    for (const api of [...Object.values(APIS), TREE_APIS.kamajiControlPlanes]) {
+      host.cluster.set(api.apiBase, { items: objects.filter((object) => object.kind === api.kind), failures: [] });
+    }
+    render(
+      <ClusterPanel
+        object={clusterOf(objects) as unknown as Cluster}
+        extension={EXTENSION}
+        openCluster={vi.fn()}
+        openTree={vi.fn()}
+      />,
+    );
+    for (let turn = 0; turn < 4; turn++) await act(async () => undefined);
+
+    const row = () => screen.getByTestId("capi-details-tenant");
+    const built = host.builtStores.length;
+
+    expect(valueOf(row())).toContain("@freelensapp/kamaji-extension, which is not enabled here");
+    act(() => host.enableExtension(KAMAJI_EXTENSION_NAME));
+    for (let turn = 0; turn < 4; turn++) await act(async () => undefined);
+    expect(valueOf(row())).toBe("This cluster serves no TenantControlPlane at kamaji.clastix.io/v1alpha1.");
+    expect(host.builtStores.length).toBe(built);
+    expect(host.crdGet).not.toHaveBeenCalled();
+  });
+
   it("follows the Kamaji extension enabled, disabled and enabled again with no remount, through stores of its own", async () => {
     const objects = kamajiObjects();
 
@@ -1730,6 +1761,20 @@ describe("the row Tenant of a KamajiControlPlane (SPEC-0028, P17)", () => {
 
     act(() => host.enableExtension(KAMAJI_EXTENSION_NAME));
     await settle();
+    expect(within(row()).getByRole("link").textContent).toBe(NAME);
+
+    // The row follows its tenant in the store of the view, as a watch changes it, with no index built again: gone, the
+    // row says that no such tenant is in the namespace, which was read; back, it is the link again.
+    const tenants = (host.builtStores as { api: { apiBase: string }; items: { replace(items: unknown[]): void } }[])
+      .filter((store) => store.api.apiBase === TENANT_API.apiBase)
+      .at(-1);
+    const held = objects.filter((object) => object.kind === "TenantControlPlane");
+
+    act(() => runInAction(() => tenants?.items.replace([])));
+    expect(valueOf(row())).toBe(
+      `TenantControlPlane ${NAME}. No TenantControlPlane of this control plane is in its namespace, which was read.`,
+    );
+    act(() => runInAction(() => tenants?.items.replace(held)));
     expect(within(row()).getByRole("link").textContent).toBe(NAME);
 
     // No remount: the view and its section are the elements that the first render made, and the view built no store

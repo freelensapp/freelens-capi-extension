@@ -557,6 +557,39 @@ describe("the indexes of the context", () => {
       }),
     ).not.toBe(versions);
   });
+
+  it("are keyed on the gate of the read of the TenantControlPlanes and on the key of their store, and not on their objects, which no index holds (SPEC-0028, P16)", () => {
+    const objects = fixtureSet("kamaji-healthy");
+    const contextObjects = objectsOf(objects, readsOf(namespacesOf(objects)));
+    const [tenant] = ofKind<KubeObjectData>(objects, "TenantControlPlane");
+    const key = "/apis/kamaji.clastix.io/v1alpha1/tenantcontrolplanes#1";
+    const withTenants = (tenants: ContextObjects["tenants"]): ContextObjects => ({ ...contextObjects, tenants });
+    const served = contextVersions(withTenants({ gate: "served", key, items: [tenant] }));
+
+    // No tenants, each gate, and a store built or not, are each another key.
+    expect(
+      new Set([
+        contextVersions(contextObjects),
+        contextVersions(withTenants({ gate: "not-enabled", key: undefined, items: [] })),
+        contextVersions(withTenants({ gate: "pending", key: undefined, items: [] })),
+        contextVersions(withTenants({ gate: "not-served", key: undefined, items: [] })),
+        contextVersions(withTenants({ gate: "not-in-discovery", key: undefined, items: [] })),
+        contextVersions(withTenants({ gate: "served", key: undefined, items: [] })),
+        served,
+      ]).size,
+    ).toBe(7);
+    // A TenantControlPlane that changes, comes or goes builds no index again: the views read the store itself.
+    expect(
+      contextVersions(
+        withTenants({
+          gate: "served",
+          key,
+          items: [{ ...tenant, metadata: { ...tenant.metadata, resourceVersion: "changed" } } as never],
+        }),
+      ),
+    ).toBe(served);
+    expect(contextVersions(withTenants({ gate: "served", key, items: [] }))).toBe(served);
+  });
 });
 
 describe("the parts of a Cluster in its details (P17)", () => {
