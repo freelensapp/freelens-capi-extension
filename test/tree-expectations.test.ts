@@ -25,11 +25,13 @@ import {
   PAUSED_WORKER,
   RESTRICTED_TREES,
   ROLLING_OUT_SEARCHES,
+  TENANT_NOT_ENABLED,
   TREE_CLUSTERS,
 } from "../integration/__tests__/tree-expectations";
 import { activityCell, healthCell } from "../src/common/views/cluster-cells";
 import { buildTree, evaluateTree, indexTree } from "../src/common/views/cluster-tree";
 import { StatusMemo } from "../src/common/views/context";
+import { tenantWords } from "../src/common/views/tenant";
 import { searchWordsOf } from "../src/common/views/tree-cells";
 import { countsOf, countWords, firstExpansion, rowsOf, rowsStateOf, searchTree } from "../src/common/views/tree-rows";
 import { CAPTURE, fixtureSet, STATES } from "./fixture-sets";
@@ -113,6 +115,13 @@ function healthyWith(change: (machine: Record<string, any>) => void, name: strin
   change(machine);
   return objects as unknown as KubeObjectData[];
 }
+
+describe("the words of the row Tenant that the sessions expect (SPEC-0028, P17)", () => {
+  it("are those that the view writes for an extension not enabled, the name of the package in them", () => {
+    expect(TENANT_NOT_ENABLED).toBe(tenantWords({ state: "not-enabled" }));
+    expect(TENANT_NOT_ENABLED).toContain("@freelensapp/kamaji-extension");
+  });
+});
 
 describe("the expectations of the sessions of the tree", () => {
   it("name for each state of the fixtures the rows of the objects of the table of SPEC-0003, each once", () => {

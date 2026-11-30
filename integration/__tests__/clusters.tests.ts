@@ -19,6 +19,14 @@
 // frame of the cluster, through the API of the host, and both checks of "Safety" fail: the run that shows them
 // failing once.
 //
+// It installs no Kamaji extension, so the row Tenant of the details of a Kamaji Cluster is the text of an extension
+// not enabled, and the frame asks the cluster for nothing of `kamaji.clastix.io` (SPEC-0028, P16, P17, "Safety"): at
+// its end the session fails when the renderer sent such a request, or one that reads a Secret, from the moment at
+// which the frame first showed the page of the Clusters, before which the host may still show the page that it
+// restored as the cluster opened. With TEST_PLANT_TENANT_READ set, it lists the TenantControlPlanes of the namespace
+// of `kamaji-healthy` from the frame, and with TEST_PLANT_SECRET_READ the Secrets of that namespace, each through the
+// API of the host: the runs that show those two checks failing once.
+//
 // Step 1 holds while the fixtures are young: the first change of the words of a row of the fixtures comes 28 minutes
 // after their times, when three states end their Provisioning (SPEC-0004, "Notes and deviations"). The session fails
 // at its start, saying so, when the Clusters of the fixtures were created more than 25 minutes before it.
@@ -48,6 +56,8 @@ import {
   recordRequests,
   selectNamespaces,
 } from "./extension-helpers";
+import { KAMAJI_GROUP, kamajiRequests, requestLines, requestsBetween, secretRequests } from "./request-checks";
+import { TENANT_NOT_ENABLED } from "./tree-expectations";
 
 import type { Frame, Locator } from "playwright";
 
@@ -506,6 +516,8 @@ const READ_GROUPS = [
   "infrastructure.cluster.x-k8s.io",
   "operator.cluster.x-k8s.io",
   "apiextensions.k8s.io",
+  // The TenantControlPlanes, which the views read while the Kamaji extension is enabled (SPEC-0028, P16).
+  KAMAJI_GROUP,
 ];
 
 function readsAGroupOfTheView(request: SentRequest): boolean {
@@ -580,6 +592,8 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
   let session: AppSession | undefined;
   let frame: Frame | undefined;
   let recorder: ReturnType<typeof recordRequests> | undefined;
+  // The moment from which the session reads the requests of Kamaji and of the Secrets (SPEC-0028, "Safety").
+  let safetyFrom = Number.POSITIVE_INFINITY;
   let before: Map<string, string> | undefined;
   // The version that each write of the session itself gave an object, by kind, namespace and name.
   const ownWrites = new Map<string, string>();
@@ -748,6 +762,34 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
     return drawer;
   }
 
+  // A click in the details of the extension, at the place of the search of the page, which lies under them once they
+  // have slid in: the click lands in the details, which stay open, and takes the focus out of the search. The drawer
+  // of the host slides in over 100 ms from the right, so the click waits until the middle of the search lies under
+  // the details.
+  async function clickDetailsOverSearch(search: Locator) {
+    const under = () =>
+      search.evaluate((input) => {
+        const area = input.getBoundingClientRect();
+
+        return (
+          document
+            .elementFromPoint(area.x + area.width / 2, area.y + area.height / 2)
+            ?.closest(".Drawer")
+            ?.getAttribute("data-testid") ?? null
+        );
+      });
+
+    await expect.poll(under, viewTimeout).toBe(DETAILS);
+
+    const box = await search.boundingBox();
+
+    if (!box) throw new Error("The search has no box");
+    await opened()
+      .page()
+      .mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await frames();
+  }
+
   // Waits until the details of the extension are closed: the drawer leaves the page once it has slid out.
   async function closed() {
     await opened()
@@ -867,6 +909,12 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
     recorder = recordRequests(session.window);
     await installExtension(session);
     frame = await openKindCluster(session);
+    // The window of the checks of the requests of Kamaji and of the Secrets starts once the frame shows the page of
+    // the Clusters: as a cluster opens, the host restores the last page that the frame showed, which another session
+    // may have left on a list of the host for a kind of Kamaji, whose requests are the host's own.
+    await openExtensionPage(frame, "clusters");
+    await frame.getByTestId("capi-clusters-page").waitFor(viewTimeout);
+    safetyFrom = Date.now();
   }, 240 * 1000);
 
   afterAll(async () => {
@@ -913,6 +961,11 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
     // Every check of the end is reported, each that failed in one error, so that a write planted from the frame fails
     // both checks of "Safety" and shows both.
     const writes = requests.filter(readsAGroupOfTheView).filter((request) => request.method !== "GET");
+    // The checks of "Safety" of SPEC-0028: with no Kamaji extension installed, nothing of `kamaji.clastix.io` is asked
+    // for (P16), and no request reads a Secret, in the window of the session.
+    const inWindow = requestsBetween(requests, safetyFrom);
+    const ofKamaji = kamajiRequests(inWindow);
+    const ofSecrets = secretRequests(inWindow);
     const failed = [
       ...(errors.length === 0 ? [] : [`The app logged errors:\n${errors.join("\n")}`]),
       // The check of "Safety": every request of the frame to the groups that the view reads is a GET, and every object
@@ -923,6 +976,12 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
             `The frame sent requests other than a GET:\n${writes.map((write) => `${write.method} ${write.url}`).join("\n")}`,
           ]),
       ...(changed.length === 0 ? [] : [`Objects of the fixtures changed their version:\n${changed.join("\n")}`]),
+      ...(ofKamaji.length === 0
+        ? []
+        : [
+            `The frame asked for something of ${KAMAJI_GROUP}, with no Kamaji extension installed:\n${requestLines(ofKamaji)}`,
+          ]),
+      ...(ofSecrets.length === 0 ? [] : [`The frame read a Secret:\n${requestLines(ofSecrets)}`]),
       ...failures.map(
         (failure) => `The end of the session failed: ${failure instanceof Error ? failure.message : String(failure)}`,
       ),
@@ -1125,12 +1184,23 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
             `/apis/controlplane.cluster.x-k8s.io/v1alpha2/namespaces/${fixture.namespace}/kamajicontrolplanes/${fixture.name}`,
           );
         }
+
+        // The row Tenant, after the object of the control plane: the text of an extension not enabled, with the name of
+        // its package and no link, since this session installs no Kamaji extension (SPEC-0028, P17).
+        const tenant = section.getByTestId("capi-details-tenant");
+
+        expect((await tenant.textContent())?.trim(), state).toBe(`Tenant${TENANT_NOT_ENABLED}`);
+        expect(await tenant.locator("a").count(), state).toBe(0);
+        expect(
+          await section.locator(".DrawerItem > .name").evaluateAll((names) => names.map((name) => name.textContent)),
+          state,
+        ).toEqual(expect.arrayContaining(["Object", "Tenant"]));
         // The details opened by their address leave the focus where it was, in the search, which `rowOf` filled; the
         // search of the host clears itself on Escape and stops the key there
         // (freelens:packages/core/src/renderer/components/input/search-input.tsx:67-70), so the listener of the drawer
-        // on the window never sees it. The focus leaves the search first, as the click in the details of step 2 takes
-        // it out of the search before its Escape.
-        await page.locator('input[placeholder^="Search"]').blur();
+        // on the window never sees it. A click in the details takes the focus out of the search first, as a person
+        // would, where the search lies under them, as in step 2.
+        await clickDetailsOverSearch(page.locator('input[placeholder^="Search"]'));
         expect(await cluster.evaluate(() => document.activeElement instanceof HTMLInputElement), state).toBe(false);
         await cluster.page().keyboard.press("Escape");
         await closed();
@@ -1278,25 +1348,8 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
       await first.click();
 
       const drawer = await detailsOf(healthy.name);
-      const under = () =>
-        search.evaluate((input) => {
-          const area = input.getBoundingClientRect();
 
-          return (
-            document
-              .elementFromPoint(area.x + area.width / 2, area.y + area.height / 2)
-              ?.closest(".Drawer")
-              ?.getAttribute("data-testid") ?? null
-          );
-        });
-
-      await expect.poll(under, viewTimeout).toBe(DETAILS);
-
-      const box = await search.boundingBox();
-
-      if (!box) throw new Error("The search has no box");
-      await cluster.page().mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-      await frames();
+      await clickDetailsOverSearch(search);
       expect(await titleOf(drawer)).toBe(`Cluster: ${healthy.name}`);
       expect(await search.evaluate((input) => document.activeElement === input)).toBe(false);
       await keyboard.press("Escape");
@@ -1717,6 +1770,33 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
         { namespace, name },
       );
       written.push({ namespace, name, field: "labels", key: "freelens-capi-planted" });
+    },
+  );
+
+  it.runIf(process.env.TEST_PLANT_TENANT_READ)(
+    "plants a list of the TenantControlPlanes of kamaji-healthy from the frame of the cluster, which the check of the requests of Kamaji sees (9)",
+    async () => {
+      const { namespace } = clusterOf("kamaji-healthy");
+
+      await opened().evaluate(async (namespace) => {
+        const api = globalThis.FreelensExtensionApi.Renderer?.K8sApi.apiManager.getApi(
+          (item) => item.kind === "TenantControlPlane" && item.apiVersionWithGroup === "kamaji.clastix.io/v1alpha1",
+        );
+
+        if (!api) throw new Error("The host registered no API of the TenantControlPlanes");
+        await api.list({ namespace });
+      }, namespace);
+    },
+  );
+
+  it.runIf(process.env.TEST_PLANT_SECRET_READ)(
+    "plants a list of the Secrets of the namespace of kamaji-healthy from the frame of the cluster, which the check of the Secrets sees (10)",
+    async () => {
+      const { namespace } = clusterOf("kamaji-healthy");
+
+      await opened().evaluate(async (namespace) => {
+        await globalThis.FreelensExtensionApi.Renderer?.K8sApi.secretsApi.list({ namespace });
+      }, namespace);
     },
   );
 });

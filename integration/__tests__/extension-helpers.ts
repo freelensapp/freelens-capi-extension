@@ -737,6 +737,53 @@ export async function extensionEnabled({ window }: AppSession, name: string): Pr
 }
 
 /**
+ * The version that the Extensions page shows of an installed extension, and
+ * the word under it: "verified" for a build whose checksum the host checked
+ * when it installed it, "unverified" or "development" otherwise
+ * (freelens:packages/core/src/renderer/components/extensions/installed-extensions.tsx:133-160).
+ */
+export async function extensionProvenance(
+  { window }: AppSession,
+  name: string,
+): Promise<{ version: string; provenance: string }> {
+  const row = await extensionRow(window, name);
+  const [version = "", provenance = ""] = (await row.locator("td").nth(1).innerText())
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+
+  return { version, provenance };
+}
+
+/**
+ * Disables or enables an installed extension from the Extensions page, by the
+ * item of the menu of its row, found by its words, and waits until the status
+ * of the row says so
+ * (freelens:packages/core/src/renderer/components/extensions/installed-extensions.tsx:197-213).
+ * An extension that is already so is left as it is.
+ */
+export async function setExtensionEnabled({ window }: AppSession, name: string, enabled: boolean) {
+  const row = await extensionRow(window, name);
+  const status = row
+    .locator("td")
+    .nth(2)
+    .getByText(enabled ? "Enabled" : "Disabled", { exact: true });
+
+  if (await status.count()) {
+    return;
+  }
+
+  await dismissNotifications(window);
+  console.log(`${enabled ? "enable" : "disable"} ${name}`);
+  await row.locator('[id^="menu-actions-for-installed-extensions-for-"]').click();
+  await window
+    .locator(".MenuActions .MenuItem")
+    .getByText(enabled ? "Enable" : "Disable", { exact: true })
+    .click();
+  await status.waitFor(viewTimeout);
+}
+
+/**
  * Uninstalls an extension by its name from the Extensions page, when the page
  * lists it.
  */

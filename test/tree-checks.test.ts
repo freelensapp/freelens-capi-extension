@@ -605,4 +605,19 @@ describe("what the sessions of the tree decide", () => {
     expect(readsAGroupOfTheTree(`${api}/apis/addons.cluster.x-k8s.io/v1beta2/clusterresourcesets`)).toBe(true);
     expect(readsAGroupOfTheTree(`${api}/apis/cluster.x-k8s.io.example/v1/x`)).toBe(false);
   });
+
+  it("the group of the TenantControlPlanes of Kamaji is among those that the tree reads, so that a write to it is found (SPEC-0028, P16, Safety)", () => {
+    const api = "https://c.renderer.freelens.app:1/api-kube";
+    const tenants = `${api}/apis/kamaji.clastix.io/v1alpha1/namespaces/a/tenantcontrolplanes`;
+
+    expect(readsAGroupOfTheTree(tenants)).toBe(true);
+    expect(readsAGroupOfTheTree(`${api}/apis/other-kamaji.clastix.io.example/v1/x`)).toBe(false);
+    expect(
+      writesOfTheFrame([
+        { method: "GET", url: tenants },
+        { method: "GET", url: `${tenants}?watch=1` },
+        { method: "PATCH", url: `${tenants}/t` },
+      ]).map((request) => request.method),
+    ).toEqual(["PATCH"]);
+  });
 });

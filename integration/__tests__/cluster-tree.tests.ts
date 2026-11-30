@@ -43,6 +43,12 @@
 //
 // Step 1 holds while the fixtures are young: the session fails at its start, saying so, when the Clusters of the
 // fixtures were created more than 25 minutes before it (SPEC-0004, "Notes and deviations").
+//
+// It installs no Kamaji extension: the details of the node of the KamajiControlPlane of `kamaji-healthy` show the row
+// Tenant as the text of an extension not enabled, and its check of "Safety" fails when the renderer asked for
+// something of `kamaji.clastix.io`, or read a Secret, from the moment at which the frame first showed a tree
+// (SPEC-0028, P13, P16, P17, "Safety"). TEST_PLANT_TENANT_READ lists the TenantControlPlanes of the namespace of
+// `kamaji-healthy` from the frame, and TEST_PLANT_SECRET_READ its Secrets: the runs that show those checks failing.
 
 import { mkdirSync } from "node:fs";
 import * as path from "node:path";
@@ -63,6 +69,7 @@ import {
   selectNamespaces,
 } from "./extension-helpers";
 import { LARGE_NAMESPACE, largeCluster } from "./large-cluster";
+import { KAMAJI_GROUP, kamajiRequests, requestLines, requestsBetween, secretRequests } from "./request-checks";
 import {
   accessibilityOfTree,
   expansionProblems,
@@ -96,6 +103,7 @@ import {
   PAUSED_COUNTS,
   PAUSED_WORKER,
   ROLLING_OUT_SEARCHES,
+  TENANT_NOT_ENABLED,
   TREE_CLUSTERS,
 } from "./tree-expectations";
 import { outlineOfRows, outlineTextOf } from "./tree-outline";
@@ -211,6 +219,8 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
   let session: AppSession | undefined;
   let frame: Frame | undefined;
   let recorder: ReturnType<typeof recordRequests> | undefined;
+  // The moment from which the session reads the requests of Kamaji and of the Secrets (SPEC-0028, "Safety").
+  let safetyFrom = Number.POSITIVE_INFINITY;
   let before: Map<string, string> | undefined;
   // The version that each write of the session itself gave an object, by kind, namespace and name.
   const ownWrites = new Map<string, string>();
@@ -392,6 +402,11 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
     recorder = recordRequests(session.window);
     await installExtension(session);
     frame = await openKindCluster(session);
+    // The window of the checks of the requests of Kamaji and of the Secrets starts once the frame shows a tree: as a
+    // cluster opens, the host restores the last page that the frame showed, which another session may have left on a
+    // list of the host for a kind of Kamaji, whose requests are the host's own.
+    await openTree(frame, clusterOf("healthy").namespace, clusterOf("healthy").name);
+    safetyFrom = Date.now();
   }, 300 * 1000);
 
   afterAll(async () => {
@@ -532,6 +547,26 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
           }
           // The pointer off the tooltip, before the tree of the next state.
           await session.window.mouse.move(5, 5);
+
+          // The details of the node of the KamajiControlPlane: the row Tenant as the text of an extension not enabled,
+          // with the name of its package and no link, since this session installs no Kamaji extension; the tree, which
+          // is the expected one, holds no node of its TenantControlPlane (SPEC-0028, P13, P17).
+          await clickName(tree, `controlplane.cluster.x-k8s.io/KamajiControlPlane/${name}`);
+
+          const tenant = (await detailsShow(`KamajiControlPlane: ${name}`))
+            .getByTestId("capi-node-fact")
+            .filter({ has: frame.locator(".name", { hasText: /^Tenant$/ }) });
+
+          await tenant.waitFor(viewTimeout);
+          if ((await tenant.textContent())?.trim() !== `Tenant${TENANT_NOT_ENABLED}`) {
+            problems.push(`kamaji-healthy: the row Tenant of its control plane is ${await tenant.textContent()}`);
+          }
+          if ((await tenant.locator("a").count()) !== 0) problems.push("kamaji-healthy: the row Tenant holds a link");
+          if (rows.some((row) => outlineTextOf(row).includes("TenantControlPlane"))) {
+            problems.push("kamaji-healthy: the tree holds a row of a TenantControlPlane");
+          }
+          await session.window.keyboard.press("Escape");
+          await detailsClosed();
         }
       }
       expect(problems).toEqual([]);
@@ -1617,8 +1652,38 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
     },
   );
 
-  it("sends no request but a GET, a list or a watch, to the groups that the tree reads, and leaves every object of the fixtures at the version that it had or that a write of the session gave it (8; Safety)", () => {
+  it.runIf(process.env.TEST_PLANT_TENANT_READ)(
+    "plants a list of the TenantControlPlanes of kamaji-healthy from the frame of the cluster, which the check of the requests of Kamaji sees (8)",
+    async () => {
+      const { namespace } = clusterOf("kamaji-healthy");
+
+      await opened().frame.evaluate(async (namespace) => {
+        const api = globalThis.FreelensExtensionApi.Renderer?.K8sApi.apiManager.getApi(
+          (item) => item.kind === "TenantControlPlane" && item.apiVersionWithGroup === "kamaji.clastix.io/v1alpha1",
+        );
+
+        if (!api) throw new Error("The host registered no API of the TenantControlPlanes");
+        await api.list({ namespace });
+      }, namespace);
+    },
+  );
+
+  it.runIf(process.env.TEST_PLANT_SECRET_READ)(
+    "plants a list of the Secrets of the namespace of kamaji-healthy from the frame of the cluster, which the check of the Secrets sees (8)",
+    async () => {
+      const { namespace } = clusterOf("kamaji-healthy");
+
+      await opened().frame.evaluate(async (namespace) => {
+        await globalThis.FreelensExtensionApi.Renderer?.K8sApi.secretsApi.list({ namespace });
+      }, namespace);
+    },
+  );
+
+  it("sends no request but a GET, a list or a watch, to the groups that the tree reads, none for something of kamaji.clastix.io with no Kamaji extension installed, and none that reads a Secret, and leaves every object of the fixtures at the version that it had or that a write of the session gave it (8; Safety; SPEC-0028, P16)", () => {
     const writes = writesOfTheFrame(recorder?.requests() ?? []);
+    const inWindow = requestsBetween(recorder?.requests() ?? [], safetyFrom);
+    const ofKamaji = kamajiRequests(inWindow);
+    const ofSecrets = secretRequests(inWindow);
     const after = versionsOfFixtures();
     const changed = [...(before ?? new Map<string, string>())]
       .filter(([key, version]) => after.get(key) !== (ownWrites.get(key) ?? version))
@@ -1630,6 +1695,12 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
             `The frame sent requests other than a GET:\n${writes.map((write) => `${write.method} ${write.url}`).join("\n")}`,
           ]),
       ...(changed.length === 0 ? [] : [`Objects of the fixtures changed their version:\n${changed.join("\n")}`]),
+      ...(ofKamaji.length === 0
+        ? []
+        : [
+            `The frame asked for something of ${KAMAJI_GROUP}, with no Kamaji extension installed:\n${requestLines(ofKamaji)}`,
+          ]),
+      ...(ofSecrets.length === 0 ? [] : [`The frame read a Secret:\n${requestLines(ofSecrets)}`]),
     ];
 
     console.log(`the check of Safety read ${recorder?.requests().length ?? 0} requests and ${after.size} objects`);
