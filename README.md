@@ -112,15 +112,17 @@ at `v1alpha1`, in the namespaces that the views read: those that the filter
 selects, or the whole cluster when it selects every namespace, and the
 namespace of a Cluster whose details or whose tree read it with stores of
 their own. It needs `get`, `list` and `watch` there, and nothing more: no
-other kind of Kamaji, no other field of a TenantControlPlane, and no
-definition of Kamaji by its name. Without the Kamaji extension, the row says
-that the tenant shows there, nothing of `kamaji.clastix.io` is requested, and
-no permission on it is needed; without the permission, the row says that the
-tenant was not read, with the message of the cluster. A control plane that
-names a cluster of its own for its tenant is said so, and no tenant is looked
-for. The details of Freelens for a tenant carry the menu of Freelens and the
-action of the Kamaji extension that saves its kubeconfig: those are theirs,
-and this extension offers neither.
+other kind of Kamaji, and no definition of Kamaji by its name. The list
+returns each TenantControlPlane whole: the extension uses its name, its
+namespace and its owner references, types no other field of it and shows none.
+Without the Kamaji extension, the row says that the tenant shows there,
+nothing of `kamaji.clastix.io` is requested, and no permission on it is
+needed; without the permission, the row says that the tenant was not read,
+with the message of the cluster. A control plane that names a cluster of its
+own for its tenant is said so, and no tenant is looked for. The details of
+Freelens for a tenant carry the menu of Freelens and the action of the Kamaji
+extension that saves its kubeconfig: those are theirs, and this extension
+offers neither.
 
 The version of the kind of a provider comes from the contract label of its
 definition. Freelens lists the definitions itself; for a user who may not list
