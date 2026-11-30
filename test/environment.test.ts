@@ -59,6 +59,7 @@ import {
   helmArchive,
   kamajiChartFile,
   kamajiEtcdChart,
+  kamajiExtensionPackage,
   kamajiProviderAsset,
   metallbManifest,
   pinnedContent,
@@ -375,6 +376,42 @@ describe("the pins", () => {
         pins.sveltos.extension.url = "https://example.com/sveltos-extension.tgz";
       },
       /sveltos\.extension has url, which the scripts do not know/,
+    ],
+    // The pin of the Kamaji extension of SPEC-0028 (P18), refused without its digest, as the others.
+    [
+      "the pins without the Kamaji extension",
+      (pins: Record<string, any>) => {
+        delete pins.kamajiExtension;
+      },
+      /misses kamajiExtension/,
+    ],
+    [
+      "the Kamaji extension without its digest",
+      (pins: Record<string, any>) => {
+        delete pins.kamajiExtension.sha256;
+      },
+      /kamajiExtension misses sha256/,
+    ],
+    [
+      "a digest of the Kamaji extension cut short",
+      (pins: Record<string, any>) => {
+        pins.kamajiExtension.sha256 = pins.kamajiExtension.sha256.slice(0, 32);
+      },
+      /kamajiExtension\.sha256 is not a SHA-256 digest/,
+    ],
+    [
+      "a version of the Kamaji extension with a v, which npm does not write",
+      (pins: Record<string, any>) => {
+        pins.kamajiExtension.version = `v${pins.kamajiExtension.version}`;
+      },
+      /kamajiExtension\.version is not a version/,
+    ],
+    [
+      "an address for the package of the Kamaji extension, which the scripts make",
+      (pins: Record<string, any>) => {
+        pins.kamajiExtension.url = "https://example.com/kamaji-extension.tgz";
+      },
+      /kamajiExtension has url, which the scripts do not know/,
     ],
     // The pins of the cluster of the captures of SPEC-0028 (P3), each refused without its digest, as the others.
     [
@@ -876,6 +913,7 @@ describe("the downloads", () => {
         ...Object.values(pins.certManager.assets),
         pins.sveltos.extension.sha256,
         pins.sveltos.chart.sha256,
+        pins.kamajiExtension.sha256,
         ...Object.values(pins.kamajiProvider.assets),
         ...Object.values(pins.kamaji.chart),
         pins.kamajiEtcd.sha256,
@@ -885,7 +923,7 @@ describe("the downloads", () => {
     );
     for (const file of files) {
       expect(file.url).toMatch(
-        /^https:\/\/(github\.com\/(kubernetes-sigs\/cluster-api|kubernetes-sigs\/cluster-api-operator|cert-manager\/cert-manager|projectsveltos\/helm-charts|clastix\/cluster-api-control-plane-provider-kamaji)\/releases\/download\/|raw\.githubusercontent\.com\/(kubernetes-sigs\/cluster-api|clastix\/kamaji)\/[0-9a-f]{40}\/|raw\.githubusercontent\.com\/metallb\/metallb\/v\d+\.\d+\.\d+\/|registry\.npmjs\.org\/@freelensapp\/sveltos-extension\/-\/|clastix\.github\.io\/charts\/kamaji-etcd-|get\.helm\.sh\/helm-v\d+\.\d+\.\d+-linux-amd64\.tar\.gz$)/,
+        /^https:\/\/(github\.com\/(kubernetes-sigs\/cluster-api|kubernetes-sigs\/cluster-api-operator|cert-manager\/cert-manager|projectsveltos\/helm-charts|clastix\/cluster-api-control-plane-provider-kamaji)\/releases\/download\/|raw\.githubusercontent\.com\/(kubernetes-sigs\/cluster-api|clastix\/kamaji)\/[0-9a-f]{40}\/|raw\.githubusercontent\.com\/metallb\/metallb\/v\d+\.\d+\.\d+\/|registry\.npmjs\.org\/@freelensapp\/(sveltos|kamaji)-extension\/-\/|clastix\.github\.io\/charts\/kamaji-etcd-|get\.helm\.sh\/helm-v\d+\.\d+\.\d+-linux-amd64\.tar\.gz$)/,
       );
     }
   });
@@ -911,6 +949,44 @@ describe("the downloads", () => {
     });
     // The releases that SPEC-0001 read and that the CI of the Sveltos extension applies at that release.
     expect([extension, chart]).toEqual(["2.1.0", "1.16.1"]);
+  });
+
+  it("takes the package of the Kamaji extension from the npm registry, at the version and the digest of its pin (SPEC-0028, P18)", () => {
+    const { pins } = readPins(root);
+    const { version, sha256 } = pins.kamajiExtension;
+
+    expect(kamajiExtensionPackage(pins, "/cache")).toEqual({
+      name: `the package of @freelensapp/kamaji-extension ${version}`,
+      url: `https://registry.npmjs.org/@freelensapp/kamaji-extension/-/kamaji-extension-${version}.tgz`,
+      file: join("/cache", "kamaji-extension", version, `kamaji-extension-${version}.tgz`),
+      digest: sha256,
+      executable: false,
+    });
+    // The release that SPEC-0028 read, as it numbers it, and the SHA-256 of the file of its package, which the probe
+    // of the host computed (SPEC-0028, K19, H2).
+    expect([version, sha256]).toEqual(["2.0.1", "ace9d244f04af7ddc4fee7b7a914d9f406942e4d6b2e151a44d1f6049aa94fe4"]);
+    expect(everyPinnedFile(pins, "/cache").filter((file) => file.url.includes("kamaji-extension"))).toHaveLength(1);
+  });
+
+  it("refuses the package of the Kamaji extension when its content is not the one of its pin (SPEC-0028, P18)", async () => {
+    const { pins } = readPins(root);
+    const folder = mkdtempSync(join(tmpdir(), "freelens-capi-kamaji-extension-"));
+
+    try {
+      const file = kamajiExtensionPackage(pins, folder);
+      const fetch = async () => ({
+        ok: true,
+        status: 200,
+        arrayBuffer: async () => new TextEncoder().encode("another package").buffer as ArrayBuffer,
+      });
+
+      await expect(pinnedContent(file, { fetch, log: () => undefined, retryDelay: 0 })).rejects.toThrow(
+        /kamaji-extension 2\.0\.1 has the SHA-256/,
+      );
+      expect(existsSync(file.file)).toBe(false);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 });
 

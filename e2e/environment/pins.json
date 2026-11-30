@@ -5,6 +5,7 @@
     "managementKubernetes is the version of Kubernetes of the kind clusters, the tag of kindest/node, inside supported, the minor versions that the release of Cluster API supports for a management cluster in the table of versions of its book; the scripts refuse it outside them, and a rule of Renovate keeps it inside them. The integration workflow runs its sessions on the cluster of the definitions, at this version.",
     "certManager is the version that the pinned clusterctl installs by default, and workloadKubernetesVersion one that the release of Cluster API supports for workload clusters, as is workloadKubernetesUpgradeFrom, an earlier one, which the capture of a fixture upgrades from: they change with Cluster API, and Renovate does not follow them. The range of managementKubernetes changes with Cluster API too.",
     "sveltos is what the session of S6 of SPEC-0001 installs next to this extension, on the cluster of the real project (SPEC-0004, P29): the Sveltos extension for Freelens, the package @freelensapp/sveltos-extension from the npm registry, at the release that SPEC-0001 read, and the chart projectsveltos from its release on GitHub, whose definitions the CI of that extension applies at that release. Renovate does not follow them: they change with the spec that reads them again.",
+    "kamajiExtension is what the session of the two extensions together of SPEC-0028 installs next to this extension, on the cluster of the definitions (P18): the Kamaji extension for Freelens, the package @freelensapp/kamaji-extension from the npm registry, at the release that SPEC-0028 read. Renovate does not follow it: it changes with the spec that reads it again.",
     "kamajiProvider, kamaji, kamajiEtcd, metallb and helm are what the cluster of the captures of SPEC-0028 installs (P2, P3), on Linux on amd64 alone: the Kamaji control plane provider, the two files of its release; Kamaji at the edge release that the provider requires, each file of its chart at the commit of that tag, which names no release of its own; kamaji-etcd, the subchart that helm dependency build downloads at the version of the Chart.lock of that chart, from the repository that the lock names; MetalLB, its manifest at the tag; and helm for Linux on amd64. Renovate does not follow them: they change with the spec that reads them again."
   ],
   "clusterApi": {
@@ -65,6 +66,10 @@
       "version": "1.16.1",
       "sha256": "94e879d2e09e1896bccb73cd473ed8be72c4ae3ad88fb915ae2137d7992c2718"
     }
+  },
+  "kamajiExtension": {
+    "version": "2.0.1",
+    "sha256": "ace9d244f04af7ddc4fee7b7a914d9f406942e4d6b2e151a44d1f6049aa94fe4"
   },
   "kamajiProvider": {
     "version": "v0.22.0",

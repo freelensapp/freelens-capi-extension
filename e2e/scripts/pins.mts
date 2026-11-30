@@ -102,6 +102,10 @@ export interface Pins {
     extension: PinnedPackage;
     chart: PinnedPackage;
   };
+  // What the session of the two extensions together of SPEC-0028 installs next to the extension, on the cluster of the
+  // definitions (P18): the package of the Kamaji extension for Freelens, at the release that SPEC-0028 read, one file,
+  // with its version as the project numbers it, with no leading v, and its SHA-256.
+  kamajiExtension: PinnedPackage;
   // What the cluster of the captures of SPEC-0028 installs, on Linux on amd64 alone (P2, P3): the Kamaji control plane
   // provider, the files of its release; Kamaji at the edge release that the provider requires, each file of its chart
   // at the commit of that tag, by its path in the source; kamaji-etcd, the subchart that `helm dependency build`
@@ -313,6 +317,7 @@ export function parsePins(text: string): Pins {
       "clusterApiOperator",
       "certManager",
       "sveltos",
+      "kamajiExtension",
       "kamajiProvider",
       "kamaji",
       "kamajiEtcd",
@@ -370,6 +375,7 @@ export function parsePins(text: string): Pins {
     }).release,
     certManager: release(root.certManager, "certManager", CERT_MANAGER_ASSETS).release,
     sveltos: sveltos(root.sveltos),
+    kamajiExtension: pinnedPackage(root.kamajiExtension, "kamajiExtension"),
     kamajiProvider: release(root.kamajiProvider, "kamajiProvider", KAMAJI_PROVIDER_ASSETS).release,
     kamaji: kamaji(root.kamaji),
     kamajiEtcd: pinnedPackage(root.kamajiEtcd, "kamajiEtcd"),

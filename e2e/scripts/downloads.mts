@@ -86,6 +86,19 @@ export function sveltosExtensionPackage(pins: Pins, downloads: string): PinnedFi
   };
 }
 
+// The package of the Kamaji extension for Freelens, as the npm registry publishes it (SPEC-0028, P18).
+export function kamajiExtensionPackage(pins: Pins, downloads: string): PinnedFile {
+  const { version, sha256 } = pins.kamajiExtension;
+
+  return {
+    name: `the package of @freelensapp/kamaji-extension ${version}`,
+    url: `https://registry.npmjs.org/@freelensapp/kamaji-extension/-/kamaji-extension-${version}.tgz`,
+    file: join(downloads, "kamaji-extension", version, `kamaji-extension-${version}.tgz`),
+    digest: sha256,
+    executable: false,
+  };
+}
+
 // The chart of Sveltos, as its release on GitHub publishes it, whose definitions the session of S6 applies
 // (SPEC-0004, P29).
 export function sveltosChart(pins: Pins, downloads: string): PinnedFile {
@@ -178,6 +191,7 @@ export function everyPinnedFile(pins: Pins, downloads: string): PinnedFile[] {
     certManagerComponents(pins, downloads),
     sveltosExtensionPackage(pins, downloads),
     sveltosChart(pins, downloads),
+    kamajiExtensionPackage(pins, downloads),
     ...KAMAJI_PROVIDER_ASSETS.map((asset) => kamajiProviderAsset(pins, downloads, asset)),
     ...Object.keys(pins.kamaji.chart).map((path) => kamajiChartFile(pins, downloads, path)),
     kamajiEtcdChart(pins, downloads),
