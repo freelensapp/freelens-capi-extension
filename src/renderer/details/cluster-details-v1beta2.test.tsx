@@ -4,7 +4,17 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { CAPTURE, fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
 import { Common, host, Renderer } from "../../../test/freelens-extensions";
-import { APIS, serve } from "../../../test/host-stores";
+import {
+  APIS,
+  DEFINITIONS,
+  DEV_CLUSTERS,
+  KAMAJI_CONTROL_PLANES,
+  KAMAJI_EXTENSION_NAME,
+  serve,
+  TENANT_API,
+  TENANT_CONTROL_PLANES,
+  TREE_APIS,
+} from "../../../test/host-stores";
 import { hostObjects, keyOf, objectsOfStates, RESOLVED, sourceOf } from "../../../test/view-sources";
 import { parseConditionMessage } from "../../common/parsers/condition-message";
 import { clusterPartsOf, indexContext, StatusMemo } from "../../common/views/context";
@@ -1513,5 +1523,221 @@ describe("the panel in the details of the host (P16, P31)", () => {
     } finally {
       unpublish();
     }
+  });
+});
+
+// The cases of SPEC-0028, "Tests", "Unit", `cluster-details-v1beta2.test.tsx` (P17): the row Tenant of a
+// KamajiControlPlane, after its object: a link with the tenant found, `MaybeLink` to the address of the details of the
+// host at `v1alpha1`, whose click stops there; text in every other case, the name of the package in the text of an
+// extension not enabled; the spinner while it loads; and the row that follows the Kamaji extension enabled and disabled
+// with no remount.
+describe("the row Tenant of a KamajiControlPlane (SPEC-0028, P17)", () => {
+  const NAME = "freelens-capi-kamaji-healthy";
+  const SELF_LINK = `/apis/kamaji.clastix.io/v1alpha1/namespaces/${NAME}/tenantcontrolplanes/${NAME}`;
+  const REFUSED = {
+    refused: true,
+    message: 'tenantcontrolplanes.kamaji.clastix.io is forbidden: User "u" cannot list resource "tenantcontrolplanes"',
+  };
+
+  // The objects of kamaji-healthy as the stores of the host hold them, its tenant with the selfLink that the host
+  // writes, which the files of a set do not hold, and what the case changes of each object.
+  function kamajiObjects(change: (object: Fields) => void = () => undefined): HostObject[] {
+    return hostObjects(
+      fixtureSet("kamaji-healthy").map((object) => {
+        const copy = structuredClone(object) as unknown as Fields;
+
+        if (copy.kind === "TenantControlPlane") copy.metadata.selfLink = SELF_LINK;
+        change(copy);
+        return copy as unknown as KubeObject;
+      }),
+    );
+  }
+
+  function tenantRow(options: SourceOptions, objects = kamajiObjects()): HTMLElement {
+    viewOf(sourceOf(objects, options), clusterOf(objects));
+    return within(screen.getByTestId("capi-details-section-control-plane")).getByTestId("capi-details-tenant");
+  }
+
+  it("comes after the object of the control plane and its marks, before its counters", () => {
+    tenantRow({ tenants: "served" });
+
+    const names = [
+      ...screen.getByTestId("capi-details-section-control-plane").querySelectorAll("[data-drawer-item-name]"),
+    ].map((name) => name.textContent);
+
+    expect(names).toEqual([
+      "Object",
+      "Health",
+      "Activities",
+      "Tenant",
+      "Replicas",
+      "Versions",
+      "Initialized",
+      "Endpoint",
+    ]);
+  });
+
+  it("the tenant found: its kind, and its name a link to the details of the host at v1alpha1, whose click stops at the link", () => {
+    const row = tenantRow({ tenants: "served" });
+    const link = within(row).getByRole("link");
+    const outside = vi.fn();
+
+    expect(valueOf(row)).toBe(`TenantControlPlane ${NAME}`);
+    expect(link.textContent).toBe(NAME);
+    expect(link.getAttribute("href")).toBe(`?kube-details=${encodeURIComponent(SELF_LINK)}`);
+    expect(decodeURIComponent(link.getAttribute("href") ?? "")).toBe(
+      "?kube-details=/apis/kamaji.clastix.io/v1alpha1/namespaces/freelens-capi-kamaji-healthy/tenantcontrolplanes/freelens-capi-kamaji-healthy",
+    );
+    // A click on the link stops there: nothing under it sees it, as a row of a list would (SPEC-0004, P18).
+    document.body.addEventListener("click", outside);
+    onTestFinished(() => document.body.removeEventListener("click", outside));
+    fireEvent.click(link);
+    expect(host.navigate).toHaveBeenCalledWith(`?kube-details=${encodeURIComponent(SELF_LINK)}`);
+    expect(outside).not.toHaveBeenCalled();
+  });
+
+  it("the Kamaji extension not enabled: text, the name of its package in the text, and no link", () => {
+    const row = tenantRow({ tenants: "not-enabled" });
+
+    expect(valueOf(row)).toBe(
+      "Its tenant shows in the Kamaji extension, @freelensapp/kamaji-extension, which is not enabled here. The Extensions page of Freelens installs and enables it.",
+    );
+    expect(within(row).queryByRole("link")).toBeNull();
+    expect(within(row).getByTestId("capi-details-tenant-not-enabled")).toBeDefined();
+  });
+
+  it("a view that reads no tenant at all shows the text of an extension not enabled", () => {
+    expect(valueOf(tenantRow({}))).toContain("@freelensapp/kamaji-extension, which is not enabled here");
+  });
+
+  it.each([
+    ["the definitions of the cluster still loading", { tenants: "pending" }],
+    ["served, the store not built yet", { tenants: "served", tenantStore: "not-built" }],
+    ["served, the kind still loading in that namespace", { tenants: "served", pending: ["tenantControlPlanes"] }],
+  ] as [string, SourceOptions][])("the spinner of the host, and no word: %s", (_, options) => {
+    const row = tenantRow(options);
+
+    expect(within(row).getByTestId("capi-details-spinner")).toBeDefined();
+    expect(valueOf(row)).toBe("");
+    expect(within(row).queryByRole("link")).toBeNull();
+  });
+
+  it("the cluster serves no TenantControlPlane, as its definitions say, or as its discovery says: text", () => {
+    expect(valueOf(tenantRow({ tenants: "not-served" }))).toBe(
+      "This cluster serves no TenantControlPlane at kamaji.clastix.io/v1alpha1.",
+    );
+    cleanup();
+    expect(valueOf(tenantRow({ tenants: "not-in-discovery" }))).toBe(
+      "This cluster serves no TenantControlPlane at kamaji.clastix.io/v1alpha1, as its discovery lists the kinds that it serves: its definitions are not listed here.",
+    );
+  });
+
+  it("the kind not read in that namespace: Not read, the permission, and the answer of the cluster", () => {
+    const row = tenantRow({ tenants: "served", failures: { tenantControlPlanes: [REFUSED] } });
+
+    expect(valueOf(row)).toBe(
+      `Not read. Its kind could not be read in the namespace of the control plane: reading it takes get, list and watch on tenantcontrolplanes of kamaji.clastix.io in that namespace.${REFUSED.message}`,
+    );
+    expect(row.querySelector(`.${styles.message}`)?.textContent).toBe(REFUSED.message);
+    expect(within(row).queryByRole("link")).toBeNull();
+  });
+
+  it("no such tenant in that namespace, which was read: its kind and its name as text, and the reason", () => {
+    const objects = kamajiObjects((object) => {
+      // The owner references of the tenant taken out by the case: a TenantControlPlane that the provider did not make.
+      if (object.kind === "TenantControlPlane") delete object.metadata.ownerReferences;
+    });
+    const row = tenantRow({ tenants: "served" }, objects);
+
+    expect(valueOf(row)).toBe(
+      `TenantControlPlane ${NAME}. No TenantControlPlane of this control plane is in its namespace, which was read.`,
+    );
+    expect(within(row).queryByRole("link")).toBeNull();
+  });
+
+  it("a control plane that names a cluster of its own for its tenant: text, also with its tenant in the store", () => {
+    const objects = kamajiObjects((object) => {
+      // spec.deployment.externalClusterReference, written by the case: no captured set holds one (P1).
+      if (object.kind === "KamajiControlPlane") object.spec.deployment = { externalClusterReference: {} };
+    });
+    const row = tenantRow({ tenants: "served" }, objects);
+
+    expect(valueOf(row)).toBe(
+      "This control plane names a cluster of its own for its tenant, which this view does not follow.",
+    );
+    expect(within(row).queryByRole("link")).toBeNull();
+  });
+
+  it("no row Tenant for a KubeadmControlPlane, nor while the KamajiControlPlane is not read", () => {
+    const healthy = objectsOfStates(["healthy"]);
+
+    viewOf(sourceOf(healthy, { tenants: "served" }), clusterOf(healthy));
+    expect(screen.queryByTestId("capi-details-tenant")).toBeNull();
+    cleanup();
+
+    const objects = kamajiObjects();
+
+    viewOf(sourceOf(objects, { tenants: "served", pending: ["kamajiControlPlanes"] }), clusterOf(objects));
+    expect(screen.queryByTestId("capi-details-tenant")).toBeNull();
+  });
+
+  it("follows the Kamaji extension enabled, disabled and enabled again with no remount, through stores of its own", async () => {
+    const objects = kamajiObjects();
+
+    serve(undefined, [...DEFINITIONS, DEV_CLUSTERS, KAMAJI_CONTROL_PLANES, TENANT_CONTROL_PLANES]);
+    host.registerApi(TREE_APIS.kamajiControlPlanes);
+    host.registerApi(TENANT_API);
+    for (const api of [...Object.values(APIS), TREE_APIS.kamajiControlPlanes, TENANT_API]) {
+      host.cluster.set(api.apiBase, { items: objects.filter((object) => object.kind === api.kind), failures: [] });
+    }
+
+    const settle = async () => {
+      for (let turn = 0; turn < 4; turn++) await act(async () => undefined);
+    };
+    const row = () => screen.getByTestId("capi-details-tenant");
+
+    render(
+      <ClusterPanel
+        object={clusterOf(objects) as unknown as Cluster}
+        extension={EXTENSION}
+        openCluster={vi.fn()}
+        openTree={vi.fn()}
+      />,
+    );
+    await settle();
+
+    const view = screen.getByTestId("capi-cluster-details-view");
+    const section = screen.getByTestId("capi-details-section-control-plane");
+    const built = host.builtStores.length;
+
+    // Not enabled: the text, and no store on an API of kamaji.clastix.io.
+    expect(valueOf(row())).toContain("@freelensapp/kamaji-extension, which is not enabled here");
+    expect(
+      (host.builtStores as { api: { apiBase: string } }[]).filter((store) =>
+        store.api.apiBase.includes("kamaji.clastix.io"),
+      ),
+    ).toEqual([]);
+
+    act(() => host.enableExtension(KAMAJI_EXTENSION_NAME));
+    await settle();
+    expect(valueOf(row())).toBe(`TenantControlPlane ${NAME}`);
+    expect(within(row()).getByRole("link").getAttribute("href")).toBe(`?kube-details=${encodeURIComponent(SELF_LINK)}`);
+
+    act(() => host.disableExtension(KAMAJI_EXTENSION_NAME));
+    await settle();
+    expect(valueOf(row())).toContain("@freelensapp/kamaji-extension, which is not enabled here");
+    expect(within(row()).queryByRole("link")).toBeNull();
+
+    act(() => host.enableExtension(KAMAJI_EXTENSION_NAME));
+    await settle();
+    expect(within(row()).getByRole("link").textContent).toBe(NAME);
+
+    // No remount: the view and its section are the elements that the first render made, and the view built no store
+    // but those of the TenantControlPlanes, one for each time that the extension was enabled.
+    expect(screen.getByTestId("capi-cluster-details-view")).toBe(view);
+    expect(screen.getByTestId("capi-details-section-control-plane")).toBe(section);
+    expect((host.builtStores.slice(built) as { api: { apiBase: string } }[]).map((store) => store.api.apiBase)).toEqual(
+      [TENANT_API.apiBase, TENANT_API.apiBase],
+    );
   });
 });

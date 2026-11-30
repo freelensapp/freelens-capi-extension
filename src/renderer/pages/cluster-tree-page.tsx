@@ -89,6 +89,7 @@ import { ErrorBoundary } from "../components/error-boundary";
 import { Instant, MarkLine, MarkNote, MarkSpinner, MarksCell, MarkView } from "../components/marks";
 import { NoticeView } from "../components/notice";
 import { TextButton } from "../details/cluster-details-v1beta2";
+import { hostDetailsOpen } from "../details/host-details";
 import { TreeDetailsDrawer } from "../details/tree-details-drawer";
 import { ClusterNamespaceRead, TREE_VIEW_KINDS } from "../reads/cluster-namespace-read";
 import styles from "./cluster-tree.module.scss";
@@ -134,15 +135,6 @@ const REFRESH_WAIT = "The tree is still being read: it can be read again once it
 
 // A parameter of the page, as the host gives it.
 type Param = Renderer.Navigation.PageParam<string>;
-
-// The parameter of the details of the host, `kube-details`, which holds the address of the object whose details of
-// the host are open, and which `hideDetails` writes with an empty value (P17).
-let hostDetails: { get(): string | undefined } | undefined;
-
-function hostDetailsOpen(): boolean {
-  hostDetails ??= Navigation.createPageParam({ name: "kube-details", defaultValue: "" });
-  return (hostDetails.get() ?? "") !== "";
-}
 
 // The element of the virtual list of the table that scrolls, under its `.VirtualList` (virtual-list.tsx of Freelens).
 function listElementOf(tree: HTMLElement | null): HTMLElement | null {
@@ -1010,7 +1002,12 @@ const TreeContent = observer((props: TreeContentProps) => {
   // What the drawer shows of the node of the address, which the drawer computes inside its own error boundary (P17).
   const contentOf = () =>
     drawerContent(outcome, index, address, namespace, page, (node) =>
-      nodeDetailsOf(found as ClusterTree, node, { status: statuses.get(node.id), conditions: conditionsOf(node) }),
+      nodeDetailsOf(found as ClusterTree, node, {
+        status: statuses.get(node.id),
+        conditions: conditionsOf(node),
+        // The reads and the TenantControlPlanes of the tree, for the row Tenant (SPEC-0028, P13, P16).
+        ...(index === undefined ? {} : { context: index.objects }),
+      }),
     );
 
   return (

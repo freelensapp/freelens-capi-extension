@@ -877,6 +877,98 @@ describe("the details of the extension (P6, P13, P15)", () => {
     expect(document.activeElement).toBe(nameOf(paused));
   });
 
+  // The details of the host open over those of the extension, as the row Tenant or an object of a provider opens them
+  // (SPEC-0028, P17): their parameter holds an address, and a control in them holds the focus. One Escape closes both,
+  // each through its own listener on the window. The stand-in of the host closes its details as the host does, clearing
+  // its parameter, and leaves the focus on the body, as the probe saw it over a drawer that gave it back to nothing
+  // (SPEC-0028, H8).
+  function hostDetailsOver(): { control: HTMLButtonElement; onEscape: (event: KeyboardEvent) => void } {
+    const control = document.createElement("button");
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.code !== "Escape" || (host.params.get("kube-details") ?? "") === "") return;
+      runInAction(() => host.params.set("kube-details", ""));
+      control.remove();
+      (document.activeElement as HTMLElement | null)?.blur();
+    };
+
+    document.body.append(control);
+    runInAction(() => host.params.set("kube-details", "/apis/kamaji.clastix.io/v1alpha1/namespaces/n/x"));
+    onTestFinished(() => {
+      window.removeEventListener("keydown", onEscape);
+      control.remove();
+    });
+    return { control, onEscape };
+  }
+
+  it("give the focus back to the name once one Escape has closed the details of the host over them too, the details of the host closing last (SPEC-0028, P17)", async () => {
+    await opened();
+    fireEvent.click(nameOf(ADDRESS));
+
+    // The listener of the details of the host comes after that of the details of the extension.
+    const over = hostDetailsOver();
+
+    window.addEventListener("keydown", over.onEscape);
+    over.control.focus();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fireEvent.keyDown(window, { code: "Escape", key: "Escape" });
+
+    expect(screen.queryByTestId("capi-cluster-details")).toBeNull();
+    expect(host.params.get("kube-details")).toBe("");
+    // The details of the host, closing after those of the extension, left the focus on the body.
+    expect(document.activeElement).toBe(document.body);
+    act(() => {
+      vi.runAllTimers();
+    });
+    expect(document.activeElement).toBe(nameOf(ADDRESS));
+  });
+
+  it("give the focus back to the name once one Escape has closed both, the details of the host closing first (SPEC-0028, P17)", async () => {
+    // The listener of the details of the host comes before that of the details of the extension.
+    const first = (event: KeyboardEvent) => over?.onEscape(event);
+    let over: ReturnType<typeof hostDetailsOver> | undefined;
+
+    window.addEventListener("keydown", first);
+    onTestFinished(() => window.removeEventListener("keydown", first));
+    await opened();
+    fireEvent.click(nameOf(ADDRESS));
+    over = hostDetailsOver();
+    over.control.focus();
+    fireEvent.keyDown(window, { code: "Escape", key: "Escape" });
+
+    expect(screen.queryByTestId("capi-cluster-details")).toBeNull();
+    expect(host.params.get("kube-details")).toBe("");
+    expect(document.activeElement).toBe(nameOf(ADDRESS));
+  });
+
+  it("leave the focus on a control that took it after that Escape, and give none back while the details of the host stay open (SPEC-0028, P17)", async () => {
+    await opened();
+    fireEvent.click(nameOf(ADDRESS));
+
+    const search = screen.getByTestId("host-search") as HTMLInputElement;
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fireEvent.keyDown(window, { code: "Escape", key: "Escape" });
+    expect(document.activeElement).toBe(nameOf(ADDRESS));
+    // A control takes the focus before the timers run: it keeps it.
+    search.focus();
+    act(() => {
+      vi.runAllTimers();
+    });
+    expect(document.activeElement).toBe(search);
+    vi.useRealTimers();
+
+    // The details of the host stay open after those of the extension have closed, and the focus is lost: none is given.
+    fireEvent.click(nameOf(ADDRESS));
+    runInAction(() => host.params.set("kube-details", "/apis/kamaji.clastix.io/v1alpha1/namespaces/n/x"));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fireEvent.keyDown(window, { code: "Escape", key: "Escape" });
+    (document.activeElement as HTMLElement | null)?.blur();
+    act(() => {
+      vi.runAllTimers();
+    });
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it("give the focus back to the name on a click outside that leaves the focus on the body", async () => {
     await opened();
     fireEvent.click(nameOf(ADDRESS));

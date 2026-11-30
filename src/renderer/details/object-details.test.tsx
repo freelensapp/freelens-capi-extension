@@ -6,20 +6,34 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations";
 import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
 import { Common, host, Renderer } from "../../../test/freelens-extensions";
-import { APIS, DEFINITIONS, DEV_CLUSTERS, DEV_DEFINITIONS, serve, TREE_APIS } from "../../../test/host-stores";
+import {
+  APIS,
+  DEFINITIONS,
+  DEV_CLUSTERS,
+  DEV_DEFINITIONS,
+  KAMAJI_CONTROL_PLANES,
+  KAMAJI_EXTENSION_NAME,
+  serve,
+  TENANT_API,
+  TENANT_CONTROL_PLANES,
+  TREE_APIS,
+} from "../../../test/host-stores";
 import { treeSourceOf } from "../../../test/tree-sources";
 import { hostObjects, objectsOfStates } from "../../../test/view-sources";
 import { buildTree, evaluateTree, indexTree } from "../../common/views/cluster-tree";
 import { StatusMemo } from "../../common/views/context";
 import { nodeDetailsOf } from "../../common/views/node-details";
+import { tenantWords } from "../../common/views/tenant";
 import { ClusterTreePage } from "../pages/cluster-tree-page";
 import { ObjectDetails } from "./object-details";
 
 import type { Renderer as Extensions } from "@freelensapp/extensions";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
+import type { TreeSourceOptions } from "../../../test/tree-sources";
 import type { KubeObjectData } from "../../common/status/index";
 import type { ClusterTree, NodeStatus, ObjectNode, ReferenceNode } from "../../common/views/cluster-tree";
+import type { ContextObjects } from "../../common/views/context";
 import type { Fact, NodeDetails } from "../../common/views/node-details";
 import type { MessageLinks, ViewHost } from "./cluster-details-v1beta2";
 
@@ -44,17 +58,27 @@ interface View {
   readonly tree: ClusterTree;
   readonly statuses: ReadonlyMap<string, NodeStatus>;
   readonly memo: StatusMemo;
+  // What the tree read, which the details of a node take for the row Tenant (SPEC-0028, P13, P16).
+  readonly objects: ContextObjects;
 }
 
-// The tree of the Cluster of a state, from its objects as the stores of the host hold them, with the change of the case.
-function stateView(state: string, change: (objects: Writable[]) => void = () => undefined): View {
+// The tree of the Cluster of a state, from its objects as the stores of the host hold them, with the change of the case
+// and the read of the TenantControlPlanes that it gives, none by default.
+function stateView(
+  state: string,
+  change: (objects: Writable[]) => void = () => undefined,
+  tenants?: TreeSourceOptions["tenants"],
+): View {
   const objects = structuredClone(fixtureSet(state)) as unknown as Writable[];
   const name = TREE_CLUSTERS[state];
 
   change(objects);
 
   const held = hostObjects(objects as unknown as KubeObject[]) as unknown as KubeObjectData[];
-  const source = treeSourceOf(held, { cluster: { namespace: name, name } });
+  const source = treeSourceOf(held, {
+    cluster: { namespace: name, name },
+    ...(tenants === undefined ? {} : { tenants }),
+  });
   const index = indexTree(source.clusters, source.objects);
   const outcome = buildTree(index, name, name);
 
@@ -62,7 +86,12 @@ function stateView(state: string, change: (objects: Writable[]) => void = () => 
 
   const memo = new StatusMemo();
 
-  return { tree: outcome.tree, statuses: evaluateTree(outcome.tree, index, CAPTURE, memo), memo };
+  return {
+    tree: outcome.tree,
+    statuses: evaluateTree(outcome.tree, index, CAPTURE, memo),
+    memo,
+    objects: source.objects,
+  };
 }
 
 function detailsOf(view: View, id: string): NodeDetails {
@@ -76,7 +105,7 @@ function detailsOf(view: View, id: string): NodeDetails {
       ? undefined
       : view.memo.conditions(node.object, status.context, status.key);
 
-  return nodeDetailsOf(view.tree, node as ObjectNode | ReferenceNode, { status, conditions });
+  return nodeDetailsOf(view.tree, node as ObjectNode | ReferenceNode, { status, conditions, context: view.objects });
 }
 
 interface Rendered {
@@ -120,6 +149,14 @@ function factWords(fact: Exclude<Fact, { form: "counters" }>): string[] {
       return [fact.answer.answer, `(${fact.field})`];
     case "list":
       return [...fact.items];
+    // The row Tenant of a KamajiControlPlane, by what it shows: the kind and the name of a tenant found, the spinner
+    // with no word, or its words (SPEC-0028, P17).
+    case "tenant":
+      return fact.row.state === "found"
+        ? [`TenantControlPlane ${fact.row.name}`]
+        : fact.row.state === "pending"
+          ? []
+          : [tenantWords(fact.row)];
   }
 }
 
@@ -397,5 +434,124 @@ describe("the details of a node (P17)", () => {
 
     expect(within(screen.getByTestId("capi-tree-details")).getByText("TypeError: the metadata failed")).toBeDefined();
     expect(within(screen.getByTestId("capi-tree")).getAllByRole("row").length).toBeGreaterThan(5);
+  });
+});
+
+// The cases of SPEC-0028, "Tests", "Unit" (P13, P17): the row Tenant in the details of the node of a KamajiControlPlane,
+// as the drawer of a node renders it, and in the page of the tree, from its own reads on the stub of the host.
+describe("the row Tenant in the details of the node of a KamajiControlPlane (SPEC-0028, P13, P17)", () => {
+  const NAME = "freelens-capi-kamaji-healthy";
+  const NODE = `controlplane.cluster.x-k8s.io/KamajiControlPlane/${NAME}`;
+  const SELF_LINK = `/apis/kamaji.clastix.io/v1alpha1/namespaces/${NAME}/tenantcontrolplanes/${NAME}`;
+  // The selfLink of the tenant as the host writes it, which the files of a set do not hold.
+  const withSelfLink = (objects: Writable[]) => {
+    for (const object of objects) if (object.kind === "TenantControlPlane") object.metadata.selfLink = SELF_LINK;
+  };
+
+  it("the tenant found: a link to the details of the host at v1alpha1, whose click stops at the link", () => {
+    rendered(detailsOf(stateView("kamaji-healthy", withSelfLink, { gate: "served" }), NODE));
+
+    const row = rowNamed("Tenant");
+    const link = within(row).getByRole("link");
+    const outside = vi.fn();
+
+    expect(row.textContent).toBe(`TenantTenantControlPlane ${NAME}`);
+    expect(link.getAttribute("href")).toBe(`?kube-details=${encodeURIComponent(SELF_LINK)}`);
+    document.body.addEventListener("click", outside);
+    onTestFinished(() => document.body.removeEventListener("click", outside));
+    fireEvent.click(link);
+    expect(host.navigate).toHaveBeenCalledWith(`?kube-details=${encodeURIComponent(SELF_LINK)}`);
+    expect(outside).not.toHaveBeenCalled();
+  });
+
+  it("the Kamaji extension not enabled: text, the name of its package in the text", () => {
+    rendered(detailsOf(stateView("kamaji-healthy", withSelfLink, { gate: "not-enabled" }), NODE));
+
+    const row = rowNamed("Tenant");
+
+    expect(row.textContent).toBe(
+      "TenantIts tenant shows in the Kamaji extension, @freelensapp/kamaji-extension, which is not enabled here. The Extensions page of Freelens installs and enables it.",
+    );
+    expect(within(row).queryByRole("link")).toBeNull();
+  });
+
+  it("the kind refused: Not read, with the permission and the answer of the cluster, and no link", () => {
+    const refused = { refused: true, message: "tenantcontrolplanes.kamaji.clastix.io is forbidden" };
+
+    rendered(detailsOf(stateView("kamaji-healthy", withSelfLink, { gate: "served", failures: [refused] }), NODE));
+
+    const row = rowNamed("Tenant");
+
+    expect(row.textContent).toBe(
+      "TenantNot read. Its kind could not be read in the namespace of the control plane: reading it takes get, list and watch on tenantcontrolplanes of kamaji.clastix.io in that namespace.tenantcontrolplanes.kamaji.clastix.io is forbidden",
+    );
+    expect(within(row).queryByRole("link")).toBeNull();
+  });
+
+  it("in the page of the tree: text while the Kamaji extension is not enabled, the link once it is, text again once disabled, with no reload", async () => {
+    const value = (initial: string) => {
+      const box = observable.box(initial);
+
+      return { get: () => box.get(), set: (next: string) => runInAction(() => box.set(next)), clear: vi.fn() };
+    };
+    const objects = hostObjects(
+      (structuredClone(fixtureSet("kamaji-healthy")) as unknown as Writable[]).map((object) => {
+        if (object.kind === "TenantControlPlane") object.metadata.selfLink = SELF_LINK;
+        return object as unknown as KubeObject;
+      }),
+    );
+    const settle = async () => {
+      for (let turn = 0; turn < 8; turn++) await act(async () => undefined);
+    };
+
+    serve(undefined, [...DEFINITIONS, DEV_CLUSTERS, ...DEV_DEFINITIONS, KAMAJI_CONTROL_PLANES, TENANT_CONTROL_PLANES]);
+    for (const api of [...Object.values(TREE_APIS), TENANT_API]) host.registerApi(api);
+    for (const api of [...Object.values(APIS), ...Object.values(TREE_APIS), TENANT_API]) {
+      host.cluster.set(api.apiBase, { items: objects.filter((object) => object.kind === api.kind), failures: [] });
+    }
+    render(
+      <ClusterTreePage
+        params={
+          { cluster: value(`${NAME}/${NAME}`), details: value(NODE) } as unknown as Record<
+            string,
+            Extensions.Navigation.PageParam<string>
+          >
+        }
+        extension={EXTENSION}
+      />,
+    );
+    await settle();
+
+    const drawer = () => within(screen.getByTestId("capi-tree-details"));
+    const tenant = () =>
+      [...screen.getByTestId("capi-tree-details").querySelectorAll<HTMLElement>("[data-drawer-item]")].find(
+        (item) => item.querySelector("[data-drawer-item-name]")?.textContent === "Tenant",
+      );
+    const ofKamaji = () =>
+      (host.builtStores as { api: { apiBase: string } }[]).filter((store) =>
+        store.api.apiBase.includes("kamaji.clastix.io"),
+      );
+    const built = ofKamaji().length;
+
+    expect(drawer().getByTestId("capi-details-tenant-not-enabled")).toBeDefined();
+    expect(tenant()?.textContent).toContain("@freelensapp/kamaji-extension, which is not enabled here");
+    expect(ofKamaji().length).toBe(built);
+
+    act(() => host.enableExtension(KAMAJI_EXTENSION_NAME));
+    await settle();
+    expect(
+      within(tenant() as HTMLElement)
+        .getByRole("link")
+        .getAttribute("href"),
+    ).toBe(`?kube-details=${encodeURIComponent(SELF_LINK)}`);
+    expect(ofKamaji().length).toBe(built + 1);
+    // The tree holds no row of the tenant, and no notice of its kind.
+    expect(screen.getByTestId("capi-tree").textContent).not.toContain("TenantControlPlane");
+
+    act(() => host.disableExtension(KAMAJI_EXTENSION_NAME));
+    await settle();
+    expect(tenant()?.textContent).toContain("@freelensapp/kamaji-extension, which is not enabled here");
+    expect(within(tenant() as HTMLElement).queryByRole("link")).toBeNull();
+    expect(Common.logger.error).not.toHaveBeenCalled();
   });
 });

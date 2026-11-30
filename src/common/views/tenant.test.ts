@@ -194,7 +194,13 @@ describe("the row Tenant, in the first case of P17 that holds (SPEC-0028, P17)",
       const objects = setOf("kamaji-healthy");
 
       (controlPlaneOf(objects) as Fields).spec.deployment = { externalClusterReference: {} };
-      expect(rowOf(objects, { gate, key: gate === "served" ? KEY : undefined, items: tenantsOf(objects) as KubeObjectData[] })).toEqual({
+      expect(
+        rowOf(objects, {
+          gate,
+          key: gate === "served" ? KEY : undefined,
+          items: tenantsOf(objects) as KubeObjectData[],
+        }),
+      ).toEqual({
         state: "elsewhere",
       });
     },

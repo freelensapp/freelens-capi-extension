@@ -12,6 +12,7 @@ import { nodeDetailsOf, subjectNodes } from "./node-details";
 import type { TreeSourceOptions } from "../../../test/tree-sources";
 import type { KubeObjectData } from "../status/index";
 import type { ClusterTree, NodeStatus, ObjectNode, ReferenceNode } from "./cluster-tree";
+import type { ContextObjects } from "./context";
 import type { Fact, NodeDetails } from "./node-details";
 import type { ReadFailure } from "./read-state";
 import type { ResolvedReference } from "./references";
@@ -44,6 +45,8 @@ interface View {
   readonly tree: ClusterTree;
   readonly statuses: ReadonlyMap<string, NodeStatus>;
   readonly memo: StatusMemo;
+  // What the tree read, which the details of a node take for the row Tenant (SPEC-0028, P13, P16).
+  readonly objects: ContextObjects;
 }
 
 const HEALTHY = "freelens-capi-healthy";
@@ -70,7 +73,12 @@ function viewOf(objects: readonly unknown[], name: string, options: TreeSourceOp
 
   const memo = new StatusMemo();
 
-  return { tree: outcome.tree, statuses: evaluateTree(outcome.tree, index, CAPTURE, memo), memo };
+  return {
+    tree: outcome.tree,
+    statuses: evaluateTree(outcome.tree, index, CAPTURE, memo),
+    memo,
+    objects: source.objects,
+  };
 }
 
 function stateView(state: string, options: TreeSourceOptions = {}): View {
@@ -88,7 +96,7 @@ function detailsOf(view: View, id: string): NodeDetails {
       ? undefined
       : view.memo.conditions(node.object, status.context, status.key);
 
-  return nodeDetailsOf(view.tree, node as ObjectNode | ReferenceNode, { status, conditions });
+  return nodeDetailsOf(view.tree, node as ObjectNode | ReferenceNode, { status, conditions, context: view.objects });
 }
 
 function sections(details: NodeDetails): string[] {
@@ -504,6 +512,103 @@ describe("the facts of each kind (P17)", () => {
     expect(details.status?.notes).toContain(
       "This control plane has none of the conditions RollingOut, ScalingUp and ScalingDown, so whether it rolls out or scales cannot be read.",
     );
+  });
+
+  it("of the KamajiControlPlane of kamaji-healthy: the row Tenant after its counters and its versions, before the link to its own details of the host (SPEC-0028, P13, P17)", () => {
+    const id = "controlplane.cluster.x-k8s.io/KamajiControlPlane/freelens-capi-kamaji-healthy";
+    // kamaji-healthy, its KamajiControlPlane given by the case the selfLink that the host writes, which the files of a
+    // set do not hold, so that its details hold the link to its own details of the host.
+    const objects = setOf("kamaji-healthy");
+
+    (named(objects, "KamajiControlPlane").metadata as { selfLink?: string }).selfLink =
+      "/apis/controlplane.cluster.x-k8s.io/v1alpha2/namespaces/freelens-capi-kamaji-healthy/kamajicontrolplanes/freelens-capi-kamaji-healthy";
+
+    const found = detailsOf(viewOf(objects, TREE_CLUSTERS["kamaji-healthy"], { tenants: { gate: "served" } }), id);
+
+    expect(found.facts.map((fact) => fact.name)).toEqual([
+      "Replicas",
+      "Version",
+      "Versions",
+      "Ready by its contract",
+      "Tenant",
+      "In Freelens",
+    ]);
+    expect(factOf(found, "Tenant")).toEqual({
+      name: "Tenant",
+      form: "tenant",
+      row: {
+        state: "found",
+        name: "freelens-capi-kamaji-healthy",
+        selfLink:
+          "/apis/kamaji.clastix.io/v1alpha1/namespaces/freelens-capi-kamaji-healthy/tenantcontrolplanes/freelens-capi-kamaji-healthy",
+      },
+    });
+  });
+
+  it.each<[string, TreeSourceOptions["tenants"], unknown]>([
+    ["the Kamaji extension not enabled", { gate: "not-enabled" }, { state: "not-enabled" }],
+    ["a tree that reads no tenant at all", undefined, { state: "not-enabled" }],
+    ["the definitions of the cluster still loading", { gate: "pending" }, { state: "pending" }],
+    [
+      "no TenantControlPlane served, as the definitions say",
+      { gate: "not-served" },
+      { state: "not-served", from: "definitions" },
+    ],
+    [
+      "no TenantControlPlane served, as the discovery says",
+      { gate: "not-in-discovery" },
+      { state: "not-served", from: "discovery" },
+    ],
+    ["served, the kind still loading", { gate: "served", pending: true }, { state: "pending" }],
+    [
+      "served, the kind refused at its first load",
+      { gate: "served", failures: [REFUSED] },
+      { state: "not-read", failures: [REFUSED] },
+    ],
+    [
+      "served, the kind held back after a refresh that failed",
+      { gate: "served", refresh: REFUSED },
+      { state: "not-read", failures: [REFUSED] },
+    ],
+  ])("of the KamajiControlPlane of kamaji-healthy, the row Tenant with %s", (_, tenants, row) => {
+    const details = detailsOf(
+      stateView("kamaji-healthy", tenants === undefined ? {} : { tenants }),
+      "controlplane.cluster.x-k8s.io/KamajiControlPlane/freelens-capi-kamaji-healthy",
+    );
+
+    expect(factOf(details, "Tenant")).toEqual({ name: "Tenant", form: "tenant", row });
+  });
+
+  it("of a KamajiControlPlane that names a cluster of its own for its tenant: said, with no tenant looked for (SPEC-0028, P14)", () => {
+    // kamaji-healthy, spec.deployment.externalClusterReference written by the case: no captured set holds one.
+    const objects = setOf("kamaji-healthy");
+
+    named(objects, "KamajiControlPlane").spec.deployment = { externalClusterReference: {} };
+    expect(
+      factOf(
+        detailsOf(
+          viewOf(objects, TREE_CLUSTERS["kamaji-healthy"], { tenants: { gate: "served" } }),
+          "controlplane.cluster.x-k8s.io/KamajiControlPlane/freelens-capi-kamaji-healthy",
+        ),
+        "Tenant",
+      ),
+    ).toEqual({ name: "Tenant", form: "tenant", row: { state: "elsewhere" } });
+  });
+
+  it("no row Tenant in the details of a KubeadmControlPlane, of a worker or of the infrastructure cluster of a Kamaji Cluster", () => {
+    const kamaji = stateView("kamaji-healthy", { tenants: { gate: "served" } });
+    const healthy = stateView("healthy", { tenants: { gate: "served" } });
+
+    expect(
+      factOf(
+        detailsOf(healthy, "controlplane.cluster.x-k8s.io/KubeadmControlPlane/freelens-capi-healthy-d2lgq"),
+        "Tenant",
+      ),
+    ).toBeUndefined();
+    for (const [id, node] of kamaji.tree.nodes) {
+      if (node.form !== "object" || node.kind === "KamajiControlPlane" || id === kamaji.tree.root.id) continue;
+      expect(factOf(detailsOf(kamaji, id), "Tenant"), id).toBeUndefined();
+    }
   });
 
   it("of the KubeadmControlPlane of healthy: the version of its Machines from its status.version, and no row Versions (SPEC-0028, P11)", () => {

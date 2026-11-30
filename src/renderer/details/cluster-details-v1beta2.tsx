@@ -48,6 +48,7 @@ import { CLUSTERS_PERMISSION, clusterViewOf } from "../../common/views/cluster-v
 import { clusterPartsOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf } from "../../common/views/details-address";
 import { nameOf, namespaceOf } from "../../common/views/objects";
+import { TENANT_KIND, tenantWords } from "../../common/views/tenant";
 import { ErrorBoundary } from "../components/error-boundary";
 import { Duration, Instant, MarkNote, MarkView } from "../components/marks";
 import { CLUSTER_VIEW_KINDS, ClusterNamespaceRead } from "../reads/cluster-namespace-read";
@@ -80,6 +81,7 @@ import type {
 } from "../../common/views/cluster-details";
 import type { ClusterViewState, Holds } from "../../common/views/cluster-view";
 import type { ClusterParts } from "../../common/views/context";
+import type { TenantRow } from "../../common/views/tenant";
 import type { Cluster } from "../api/cluster/cluster-v1beta2";
 import type { ClusterSource } from "../reads/cluster-source";
 
@@ -776,6 +778,37 @@ function PartsTable({
   );
 }
 
+// The value of the row Tenant of a KamajiControlPlane (SPEC-0028, P17): the spinner of the host while the definitions
+// of the cluster, or the kind in the namespace, still load; the tenant found, its name a link to the details of the
+// host for it, where the Kamaji extension shows its panel, whose click stops at the link; and otherwise text that says
+// why, with the message of each answer for a read that failed.
+export function TenantValue({ row }: { row: TenantRow }) {
+  if (row.state === "pending") return <Pending />;
+  if (row.state === "found") {
+    return (
+      <span data-testid="capi-details-tenant-found">
+        {`${TENANT_KIND} `}
+        <MaybeLink to={Navigation.getDetailsUrl(row.selfLink)} onClick={(event) => event.stopPropagation()}>
+          {row.name}
+        </MaybeLink>
+      </span>
+    );
+  }
+  return (
+    <span data-testid={`capi-details-tenant-${row.state}`}>
+      {row.state === "not-found" ? `${TENANT_KIND} ${row.name}. ` : null}
+      {tenantWords(row)}
+      {row.state === "not-read"
+        ? row.failures.map((failure, index) => (
+            <p key={`failure-${index}`} className={styles.message}>
+              {failure.message}
+            </p>
+          ))
+        : null}
+    </span>
+  );
+}
+
 function ControlPlaneView({ section, openNode }: { section: ControlPlaneSection; openNode: (node: string) => void }) {
   const rows = section.machines;
 
@@ -788,6 +821,11 @@ function ControlPlaneView({ section, openNode }: { section: ControlPlaneSection;
           testId="capi-details-control-plane-reference"
           openNode={openNode}
         />
+      )}
+      {section.tenant === undefined ? null : (
+        <DrawerItem name="Tenant" data-testid="capi-details-tenant">
+          <TenantValue row={section.tenant} />
+        </DrawerItem>
       )}
       {rows === undefined ? null : rows.state === "rows" ? (
         <PartsTable rows={rows.rows} testId="capi-details-control-plane-machines" openNode={openNode} />

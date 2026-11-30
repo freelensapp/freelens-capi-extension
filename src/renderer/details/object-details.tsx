@@ -32,6 +32,7 @@ import {
   Pending,
   Section,
   Since,
+  TenantValue,
   TextButton,
   ToneRow,
 } from "./cluster-details-v1beta2";
@@ -299,6 +300,8 @@ function FactValue({
           ))}
         </>
       );
+    case "tenant":
+      return <TenantValue row={fact.row} />;
   }
 }
 
