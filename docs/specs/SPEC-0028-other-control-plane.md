@@ -3369,6 +3369,166 @@ the list of its item above, and these were decided while implementing it:
   24 sets as its file, then `pnpm e2e:cluster:down`, which left no kind cluster
   and no container of the scripts.
 
+The third pull request, the tenant, implements the list of its item above, and
+these were decided while implementing it:
+
+- Decided while implementing: the TenantControlPlanes reach the views as an
+  input of their own of what a view reads, `tenants` of `ContextObjects`: the
+  gate of their read, the key of their store and its items. No index of the
+  context holds them and no rule of the model takes them, and `indexTree` does
+  not count their kind, so the tree makes no node of them, read, refused or held
+  back (P13); `contextVersions` holds them, with their gate, so that a view
+  reads them again when the Kamaji extension is enabled or disabled.
+- Decided while implementing: the gate of the read has five values, in the
+  order of the table of P17: the Kamaji extension not enabled; the definitions
+  of the cluster still loading; the definitions, read, serving no
+  TenantControlPlane at `v1alpha1`; the definitions not listed and no API of
+  the kind among those of the discovery; and served. A definition serves the
+  kind at `v1alpha1` when it holds a version of that name with `served` true,
+  read from the object of the definition as the store of definitions of the
+  host holds it. P17 does not say what the row shows while the definitions,
+  read, serve the kind and the host has not registered its API yet, which it
+  does from them a moment later: the gate stays pending then, the spinner, and
+  no store is built, since still checking is not the same as not installed.
+- Decided while implementing: a Cluster names a KamajiControlPlane when its
+  control plane reference names the kind `KamajiControlPlane` of the group
+  `controlplane.cluster.x-k8s.io`. The store of the page is the store of the
+  host for the kind, among the stores of its list while a listed Cluster names
+  such a control plane; "Tests" names `page-reads.test.ts` for its cases, and
+  the function that chooses it is `tenantKind` of `page-stores.ts`, which has
+  no test file of its own, so its cases are in that file, on the stub of the
+  host. The read of one Cluster builds a `ProviderObjectStore` among the stores
+  that it needs, once its first loads have ended; a refresh of the tree reads
+  it again with the others, and the refresh is disabled while its first load
+  runs, as for any store that the read builds later (SPEC-0005, P23).
+- Decided while implementing: the presence of
+  `spec.deployment.externalClusterReference` is that of its key in
+  `spec.deployment`, read with `Object.hasOwn`, whatever it holds. The check of
+  "Safety" has three cases for it and for the Secrets, where "Safety" names
+  two: no module of the views names `secretsApi`, `secretsStore`, `secretApi` or
+  `secretStore`, or the plural `secrets` as a segment of an address or as the
+  name of a resource; none reads or declares one of the four names, matched in
+  the forms of the check of R3.36 and as a text in quotes; and the field itself
+  is named by `tenant.ts` alone, in its code, read there for whether its parent
+  holds it and never for its value.
+- Decided while implementing: the words of the row are those of `tenantWords`
+  of `src/common/views/tenant.ts`, one whole sentence or two for each case that
+  is text. A tenant not found is `TenantControlPlane <name>.`, then its reason.
+  A read that failed is "Not read.", the kind, the permission, and then the
+  message of each answer of the cluster, each on a line of its own. The link is
+  to the `selfLink` that the host gave the object, and, for an object that
+  carries none, to the address written from its group, its version, its
+  namespace and its name, the same text.
+- Decided while implementing: in the details of the node of a
+  KamajiControlPlane the row Tenant is one of its facts, after its counters, its
+  versions and whether it is ready by its contract, and before the link to its
+  own details of the host; the page of the tree gives the details of a node the
+  reads of the tree, from which that row is made.
+- Decided while implementing: the notice of the kind in the list says "Until
+  they can be read, the details of the Clusters of those namespaces whose
+  control plane is a KamajiControlPlane show its tenant as text, with the
+  reason.", and in the tree "Until they can be read, the details of the node of
+  the control plane show its tenant as text, with the reason.", each after the
+  permission when a read was refused. In the details of a Cluster the read that
+  failed shows among the reads that failed, with the others, beside the row.
+- Decided while implementing: for the focus of P17, the details of the
+  extension give the focus to the name as they close, as before, and once more
+  when every listener of the event that closed them has run, if the details of
+  the host are closed then and the focus is on nothing, the body or an element
+  that left the document; never from a control that took the focus meanwhile,
+  never while the details of the host stay open, and never after a click
+  outside. Read in the source of the host at `v2.1.0`, its `Drawer` moves no
+  focus as it closes (freelens:drawer.tsx:138-180), so on that release the
+  second time is a guard, whose unit cases use a stand-in of the details of the
+  host that leaves the focus on the body, in both orders; step 2 of P18 shows
+  the application.
+- Decided while implementing: the stub of the SDK keeps the names of the
+  enabled extensions in an observable list, which a case changes, and the case
+  that nothing of `kamaji.clastix.io` is requested while the Kamaji extension
+  is not enabled reads, on that stub, for the details and for the tree of
+  `kamaji-healthy`: no store of the extension's own class on an API of that
+  group, no load and no subscription of the store of the host for the kind, no
+  definition asked by its name, and no kind of that group among those of the
+  view.
+- Decided while implementing: the pin of the Kamaji extension is one object of
+  the pins file, `kamajiExtension`, its version and the SHA-256 of its file,
+  beside those of S6; `pnpm e2e:pins:check` downloads and checks it with the
+  others, and the scripts hand the package to a session of the cluster of the
+  definitions, `kamajiExtension` of `openDefinitions`, checked against its pin.
+  Its digest, computed again from the file of the registry on 2026-11-30, is
+  the one of H2.
+- Decided while implementing: what the sessions decide of the requests of the
+  renderer is a module of pure functions, `request-checks.ts`, with unit cases:
+  a request of Kamaji is one to a kind of the group `kamaji.clastix.io`, at any
+  version, or to a definition of that group by its name; a request that reads a
+  Secret is one to the Secrets of a namespace or of the whole cluster, or to
+  one of them, through the core API. A session reads them from the moment at
+  which its frame first showed a page of this extension: as a cluster opens,
+  the host restores the last page that the frame showed, which the session of
+  the fixtures may have left on the list of the host for the
+  TenantControlPlanes, whose requests are the host's own, the sessions running
+  in no set order. The session of the tree checks both as that of the Clusters
+  does, since it installs no Kamaji extension either, where "Tests" names the
+  session of the Clusters and that of P18 for the requests of Kamaji. The
+  groups whose writes the check of the tree finds gain `kamaji.clastix.io`.
+- Decided while implementing: the planted runs of those checks are two
+  variables, the same in the three sessions: `TEST_PLANT_TENANT_READ` lists the
+  TenantControlPlanes of the namespace of `kamaji-healthy` from the frame,
+  through the API that the host registered for them, in the window that the
+  check reads, between the disable and the enable in the session of P18, and
+  `TEST_PLANT_SECRET_READ` its Secrets, through the API of Secrets of the host.
+  The build whose details give no focus back, of step 2 of P18, is a change of
+  the page itself, planted on a branch, as the two of the session of the tree
+  are.
+- Decided while implementing: in the session of P18, the custom resource
+  section of the host is found by the printer column Installed Version, and the
+  panel of the Kamaji extension by its item Write Permissions, which is no item
+  of that section and comes after it in the document; the Extensions page is
+  read for the version of the pin and the word "verified"; the Kamaji extension
+  is disabled and enabled by the item of the menu of its row, found by its
+  words; a mark that the session leaves in the frame tells a frame that was
+  loaded again from one that was not; the extension stays disabled for five
+  seconds, the window of the check of P16; the label is written with a merge
+  patch, as the session of the Clusters writes its own; and the check of
+  "Safety" reads the versions of the objects of the namespace of
+  `kamaji-healthy`. It leaves no refusal and no throttling out of its errors.
+  With `TEST_SCREENSHOTS_DIR` set it takes the two screenshots of P18 for the
+  check of the themes.
+- Decided while implementing: the words of the row Tenant of an extension not
+  enabled, which the three sessions that install no Kamaji extension read, are
+  written once, by hand, in `tree-expectations.ts`, and a unit case compares
+  them with those of the view.
+- Decided while implementing: no run on a machine at hand with Linux on amd64
+  was made for this pull request: it changes nothing of what
+  `pnpm e2e:cluster:up:definitions`, `pnpm e2e:fixtures:up all` and
+  `pnpm e2e:fixtures:check` read, and the file of its one new pin was
+  downloaded and checked against its digest. The sessions were written from
+  this spec and from the sessions beside them, on a machine that runs no
+  Freelens: their run in CI shows them, and the planted runs and the check of
+  the themes come from a branch made for them (Manual verification).
+- From the last review of the second pull request, three minor findings on
+  files that this pull request changes too, each in a commit of its own. The
+  case of the list for the spinners of P10 and P11 counts the four spinners of
+  a Kamaji Cluster whose control plane loads, the counters, the version and the
+  two marks, where it asked for two at least, which the marks alone gave; seen
+  failing with the spinner of the counters taken out, and with that of the
+  version. The case of the control plane of each Kamaji state in `parts` reads
+  its role, its contract and its provider in the context that the model
+  evaluates it with, as the memo of the results receives it, so that the row of
+  `kamaji-deleting`, a deleting object that reaches no rule that reads a field
+  by the contract, fails with the others when the contract is taken out. And
+  the sessions ask kubectl for the fields of a definition that they need, with
+  a jsonpath, where they printed the whole definition, with its schema, that of
+  the TenantControlPlane some 1.1 MB: the scope and, of each version, its name,
+  whether it is served and stored, and its printer columns, for the columns of a
+  list of the host; and the plural and the label of the contract, in the
+  sessions of the Clusters and of the tree. The templates and their parsers are
+  a module of pure functions, `definition-fields.ts`, with unit cases written
+  from what kubectl prints for each, read with no cluster. A fourth finding,
+  that the step of the Kamaji Clusters closed the details after a `blur()` of
+  the search, went with the row Tenant in that step: it clicks in the details,
+  where the search lies under them, as step 2 does, through one helper of both.
+
 The first revision of this draft took the facts of the first probe of the
 provider, L1 to L20, and of the probe of the host, H1 to H11, and the two
 reviews of the first draft, of 14 findings and of 25; the second took the facts

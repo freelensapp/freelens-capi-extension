@@ -218,6 +218,62 @@ and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
    in `no-status`, an IPAddressClaim of the Cluster and its address under Other
    objects.
 
+## Walk through the Clusters of another control plane
+
+The demo runs no Kamaji. The Clusters whose control plane is a
+KamajiControlPlane
+([SPEC-0028](../specs/SPEC-0028-other-control-plane.md)) are on the cluster of
+the definitions, with their fixtures: nine states, captured once from the
+Kamaji control plane provider on kind, each in a namespace of its own,
+`freelens-capi-kamaji-<state>` ([TESTING.md](TESTING.md), "The fixtures"). No
+controller runs there, and the sets hold no Secret.
+
+1. **The cluster.** As in step 5 of the walk of the Clusters:
+
+   ```sh
+   pnpm e2e:cluster:up:definitions
+   pnpm e2e:fixtures:up all
+   ```
+
+   Open `kind-freelens-capi-definitions`, and select in the namespace filter
+   the nine namespaces whose names start with `freelens-capi-kamaji-`.
+2. **The list.** One Cluster for each state. Look at:
+   - the activity, Unknown on every Cluster but the one that is deleting: its
+     tooltip says why, the control plane has none of the conditions
+     `RollingOut`, `ScalingUp` and `ScalingDown`, so whether it rolls out or
+     scales cannot be read; next to it, Provisioning, Upgrading or Paused where
+     the project says so;
+   - the counters of the control plane, in replicas in their tooltip, since
+     such a control plane counts no Machines: `1/1` on `kamaji-healthy`, `1/3`
+     on `kamaji-scaling`, `0/0` on `kamaji-sleeping`, `N/A/1` on
+     `kamaji-provisioning`;
+   - the version, which the Cluster does not copy and the control plane
+     reports in `status.version`, a field that the contract deprecates, as the
+     tooltip says; N/A on `kamaji-provisioning`, which has written none yet;
+   - the health, as the project reports it: Unhealthy while the tenant scales
+     up, sleeps or has no replica ready, Degraded on `kamaji-version-refused`.
+3. **The details.** Of `kamaji-healthy`: in the section Control plane, the
+   KamajiControlPlane is a link to the details of Freelens, at `v1alpha2`; its
+   counters are headed Replicas; its row Versions shows the version with the
+   name of its field and the label "deprecated". Of `kamaji-provisioning`: one
+   desired replica, N/A for each other counter, and no row Versions.
+4. **The tree.** The tree of `kamaji-healthy`: the KamajiControlPlane is a
+   leaf, with no Machine and no template under it, and none not found; its
+   workers are those of any Cluster; its TenantControlPlane is no node.
+5. **The tenant.** The row Tenant, after the object of the control plane, in
+   the details of the Cluster and in the details of the node of the
+   KamajiControlPlane in the tree. Without the Kamaji extension it is text:
+   the tenant shows in the Kamaji extension, `@freelensapp/kamaji-extension`,
+   which is not enabled here, and nothing of `kamaji.clastix.io` is read.
+   Install that extension from the Extensions page of Freelens, and go back to
+   the cluster: the row is now `TenantControlPlane <name>`, the name a link.
+   A click opens the details of Freelens for the tenant over those of the
+   extension, with the panel of the Kamaji extension after the section of the
+   resource; the close icon of those details shows the details of the Cluster
+   again, and one Escape closes both, with the focus back on the name of the
+   Cluster in the list. Disable the Kamaji extension on the Extensions page:
+   the row turns to its text again, with no reload.
+
 ## Take it down
 
 ```sh

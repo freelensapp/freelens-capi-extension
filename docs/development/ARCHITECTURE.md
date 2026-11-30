@@ -27,6 +27,17 @@ else:
   that the contract label of their definition gives;
 - the definitions of those kinds, from the store of definitions of the host,
   or each read by its name when the user may not list them, for those labels;
+- for a Cluster whose control plane is a KamajiControlPlane, and only while
+  the Kamaji extension of the organization, `@freelensapp/kamaji-extension`,
+  is enabled in Freelens, the TenantControlPlanes of `kamaji.clastix.io` at
+  `v1alpha1`, for their name, their namespace and their owner references
+  alone, never their Secrets: the one kind of another project that the
+  extension reads, for the row Tenant of the details of such a control plane
+  (SPEC-0001, "Notes and deviations"; SPEC-0028, P14 to P17). The page of the
+  Clusters reads them through the store of the host, as a dependent store of
+  its list, and a view of one Cluster and the tree through a store of their
+  own on the namespace of the Cluster, built once their first loads have
+  ended. Without the Kamaji extension nothing of that group is requested;
 - the events of the objects.
 
 It never reads a workload cluster, and never a Secret outside the two
@@ -83,6 +94,17 @@ kubeconfig actions, which hand it only to the user who asked.
   and its ClusterClass, as one read whose kinds are a parameter; it shows the
   tree once the first load of each has ended, and its refresh loads every store
   again, keeping what they hold until each answers (SPEC-0005, P6, P13, P23).
+- **Another extension.** The extension knows that another extension is there
+  from `Common.App.getEnabledExtensions()` of the extension API, the names of
+  the packages of the enabled extensions, which is observable: a view reads it
+  while it renders, in an observer, and follows an extension enabled, disabled
+  or uninstalled with no reload. It links to what the other extension shows,
+  its panel in the details of the host, and reads for it only what the link
+  needs; a kind that it reads for that is served or not as the store of
+  definitions of the host says, or, when that store cannot be read, as the
+  APIs that the host registers from the discovery of the cluster say, looked
+  up with no request, and no definition of that kind is read by its name
+  (SPEC-0028, P15 to P17).
 - **The kinds of the operator.** They are read as every other kind, in the
   namespaces of the filter. Where the filter leaves out the namespace of a
   provider, the status model notes that the availability of its controller is

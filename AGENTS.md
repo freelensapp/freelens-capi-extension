@@ -264,7 +264,8 @@ src/
   renderer/reads/                # How a view reads the stores of the host: the adapter of each store, the reads of a
                                  #   mount, the stores of the page, the definitions, the context of the frame, and the
                                  #   stores of its own that a view of one Cluster reads outside the page, with the
-                                 #   kinds of that view, the details or the tree
+                                 #   kinds of that view, the details or the tree, and what a view reads of the host
+                                 #   before it reads a TenantControlPlane of Kamaji (SPEC-0028, P15, P16)
   renderer/components/           # ErrorBoundary and its registration wrappers, ErrorPage, the marks of state, notices
   renderer/icons/                # The icon of the root entry of the sidebar
   common/parsers/                # The parsers of the status model (SPEC-0003), each with its unit test
@@ -274,8 +275,8 @@ src/
                                  #   the references, the availability of a kind, the cells of a list, the address, the
                                  #   state and the sections of the details, and the tree of a Cluster, its rows, its
                                  #   address, its cells, its keys, the details of its nodes, the annotations that they
-                                 #   show, the selector of a ClusterResourceSet and the names of the variables, each
-                                 #   tested
+                                 #   show, the selector of a ClusterResourceSet, the names of the variables, and the
+                                 #   tenant of a KamajiControlPlane with its row (SPEC-0028, P14, P17), each tested
 test/freelens-extensions.ts      # Runtime stub of @freelensapp/extensions for Vitest
 test/status-objects.ts           # The objects of the fixtures of SPEC-0002 that the unit tests of the model start from
 test/fixture-sets.ts             # The fixtures of SPEC-0002, read from their files for the unit tests of the views
@@ -289,6 +290,9 @@ test/restricted-access.test.ts   # Unit tests of the second identity of the rest
 test/expected-refusals.test.ts   # Unit tests of the refusals that a session expects and leaves out of its errors
 test/real-project-checks.test.ts # Unit tests of what the sessions of the real tier compare
 test/large-cluster.test.ts       # Unit tests of the large Cluster of the session of the tree (SPEC-0005, P22)
+test/request-checks.test.ts      # Unit tests of what the sessions decide of the requests of the renderer: those of
+                                 #   `kamaji.clastix.io` and those that read a Secret (SPEC-0028, "Safety")
+test/definition-fields.test.ts   # Unit tests of what the sessions read of a definition, with a jsonpath and no schema
 test/tree-read-rows.ts           # The rows of the page of the tree as the sessions read them, made from its cells
 test/tree-*.test.ts              # Unit tests of what the sessions of the tree read and decide, and of their
                                  #   expectations, against the model and the tree of the fixtures
@@ -396,7 +400,16 @@ each on the namespace of the Cluster alone, under an `AbortController` of its
 own, subscribes it once that load has ended, stops the stores built on the APIs
 that the host registers again, ends every subscription when it closes, and never
 registers them with the API manager of the host, whose own views would then read
-them (SPEC-0004, P31; `src/renderer/reads/cluster-namespace-read.ts`). The
+them (SPEC-0004, P31; `src/renderer/reads/cluster-namespace-read.ts`). For a
+Cluster whose control plane reference names a KamajiControlPlane, and only while
+the Kamaji extension is enabled and the cluster serves the kind, that read
+builds one more `ProviderObjectStore`, for the TenantControlPlanes of
+`kamaji.clastix.io` at `v1alpha1`, with the API that the host registered for
+them, never registered either, once its first loads have ended, so that the
+tree, which waits for them, never waits for it; it stops that store, and forgets
+it, when the Kamaji extension is disabled or uninstalled (SPEC-0028, P15, P16;
+`src/renderer/reads/tenant-reads.ts`). The page of the Clusters reads the same
+kind through the store of the host, as a dependent store of its list. The
 kinds of the view are a parameter of that read: the details and the panel pass
 those of SPEC-0004, and the tree of a Cluster its own, with the kinds of a
 provider that the references of what it read name and its ClusterClass in the
@@ -1233,7 +1246,9 @@ logged by either process:
   as its marks do. On the Clusters of the Kamaji sets it checks the words of the
   note of their activity Unknown in the tooltip of its cell, their counters in
   replicas, the version that their control plane reports, with its field, and,
-  in the details of three of them, the counters headed Replicas, the row
+  in the details of three of them, the row Tenant as the text of an extension
+  that is not enabled, since this session installs no Kamaji extension
+  (SPEC-0028, P17), the counters headed Replicas, the row
   Versions with the label and the link to the details of the host of the
   KamajiControlPlane (SPEC-0028, P9 to P12). It checks that the list has no
   checkbox and no menu of the host, its rows an empty cell of the menu that
@@ -1270,9 +1285,18 @@ logged by either process:
   `kubectl annotate` print the object as it was before the write, and fails at
   once when the version that it records is the one before the write. With
   `TEST_PLANT_WRITE` set it patches a label from the frame of the cluster, and
-  both checks fail. The step of the annotation removes it at its end, also when
-  a check failed; the end of the session removes its labels, and the annotation
-  when that removal failed, disconnects the cluster and closes the connection
+  both checks fail. It fails too when the renderer asked for something of
+  `kamaji.clastix.io`, a kind of its group or a definition of it by its name, or
+  read a Secret, from the moment at which the frame first showed the page of the
+  Clusters, before which the host may still show the page that it restored as
+  the cluster opened (SPEC-0028, P16, "Safety";
+  `integration/__tests__/request-checks.ts`): with `TEST_PLANT_TENANT_READ` set
+  it lists the TenantControlPlanes of the namespace of `kamaji-healthy` from the
+  frame, and with `TEST_PLANT_SECRET_READ` the Secrets of that namespace, the
+  runs that show those two checks failing. The step of the annotation removes
+  it at its end, also when a check failed; the end of the session removes its
+  labels, and the annotation when that removal failed, disconnects the cluster
+  and closes the connection
   whatever failed before, and then throws one error that lists every check that
   failed, so that a planted write shows both.
 - `clusters-restricted.tests.ts` opens the same page as a second identity, a
@@ -1296,7 +1320,10 @@ logged by either process:
   its name, and text with its reason and the permission when it may not, and the
   control plane of the Cluster of `kamaji-healthy`, a KamajiControlPlane, a link
   at the version of the contract label of its definition, which the identity may
-  get by its name (SPEC-0028, "Tests"). A step that refuses a kind in a
+  get by its name, with its row Tenant as the text of an extension that is not
+  enabled, the case of SPEC-0028, P17 that this identity is shown: the session
+  installs no Kamaji extension, so the identity needs no grant on the
+  TenantControlPlanes (SPEC-0028, "Tests"). A step that refuses a kind in a
   namespace that the frame read before, and S2, whose definitions the host lists
   as the frame starts, load the frame again, so that no API of the host keeps a
   version from which a watch would start and be refused, and then open the page,
@@ -1327,7 +1354,9 @@ logged by either process:
   CSS pixels: the tree of the Cluster of every state, opened by its address,
   every node expanded, against the expected trees of `tree-expectations.ts` and
   the marks of SPEC-0003, the replicas and the version of the node of the
-  KamajiControlPlane of `kamaji-healthy` among them (SPEC-0028, P10, P11), with
+  KamajiControlPlane of `kamaji-healthy` among them, and the row Tenant of its
+  details as the text of an extension that is not enabled, with no row of a
+  TenantControlPlane in its tree (SPEC-0028, P10, P11, P13, P17), with
   the parts of each cell of marks, its marks, its notes and its spinners, at
   least 2 px apart, read from the boxes of their elements, and, 1024 px wide,
   the rows of `rolling-out` on one line, read from the lines that the browser
@@ -1360,7 +1389,49 @@ logged by either process:
   drops what the page sets; TEST_PLANT_FOCUS, a press of the mouse that focuses
   a name and a click that gives the element no focus; and TEST_PLANT_KEYS, keys
   whose default is not prevented, which it records. Two more plant the page
-  itself on the branch of the screenshots.
+  itself on the branch of the screenshots. Its check of "Safety" fails too when
+  the renderer asked for something of `kamaji.clastix.io` or read a Secret, from
+  the moment at which the frame first showed a tree, as that of the session of
+  the Clusters does, with the same two planted runs, `TEST_PLANT_TENANT_READ`
+  and `TEST_PLANT_SECRET_READ` (SPEC-0028, P16, "Safety").
+- `clusters-kamaji.tests.ts` is the session of the two extensions together
+  (SPEC-0028, P18), on the cluster of the definitions with the fixtures of
+  `kamaji-healthy`, its namespace alone in the filter: it installs the Kamaji
+  extension, `@freelensapp/kamaji-extension`, from the file of its package,
+  which the scripts download and check against its pin, with the `.sha256`
+  beside it, and checks that the Extensions page lists it at the version of its
+  pin, verified and enabled; that the row Tenant of the details of the Cluster
+  is a link, which opens the details of the host for the TenantControlPlane at
+  `kamaji.clastix.io/v1alpha1` over those of the extension, with the custom
+  resource section of the host, found by a printer column of the kind, and after
+  it the panel of the Kamaji extension, found by an item of its own, that the
+  close icon of the host shows the details of the extension again, and that one
+  Escape closes both, clears both parameters and leaves the focus on the name
+  of the Cluster in the list; the same from the details of the node of the
+  KamajiControlPlane in the tree, as far as SPEC-0005 settles its links to the
+  details of the host; that the page of the tenants of the Kamaji extension, at
+  the address of that extension, lists the tenant, by the cell of its name;
+  that a label which it sets on the TenantControlPlane with a merge patch, and
+  its removal, reach the details of the host with no reload, the row Tenant
+  still a link, with no watch of `kamaji.clastix.io` or of `cluster.x-k8s.io`
+  failed (`recordWatchFailures`); and that the row turns to its text when the
+  Kamaji extension is disabled on the Extensions page and back to the link when
+  it is enabled, in a frame that is not loaded again, which a mark that the
+  session leaves in the frame tells, with no request of `kamaji.clastix.io`
+  from the disable to the enable, which it holds for five seconds. Its check
+  of "Safety" reads every request of the frame to the groups that the views
+  read, `kamaji.clastix.io` among them, a GET, a list or a watch, none for a
+  Secret, and every object of the namespace at the version that it had or that
+  a write of the session gave it. It never presses an icon of the toolbar of
+  the details of the host by its position, where the icon of the Kamaji
+  extension that saves the kubeconfig of a tenant, which reads a Secret, sits
+  beside the edit and the delete of the host: it finds the close icon of those
+  details by what it is, and presses nothing on the page of the tenants. Its
+  end, also when a step failed, removes the label and uninstalls the Kamaji
+  extension, which leaves the list of the enabled extensions of Freelens 2.1.0
+  without it. With `TEST_PLANT_TENANT_READ` set it lists the
+  TenantControlPlanes from the frame while the Kamaji extension is disabled,
+  and with `TEST_PLANT_SECRET_READ` the Secrets of the namespace.
 
 The sessions of the real tier, `clusters-real.tests.ts`,
 `clusters-sveltos.tests.ts` and `cluster-tree-real.tests.ts`, open the cluster
@@ -1561,8 +1632,13 @@ are in `extension-pages.ts`, as pure functions. The sessions of the tree share
 page test runs in jsdom too, and gives their outline, `tree-checks.ts`, what
 they decide as pure functions, and `tree-expectations.ts`, what they expect,
 written by hand; the session of the tree makes its large Cluster with
-`large-cluster.ts`. No name of these matches `*.tests.ts`, so Vitest does not
-collect them.
+`large-cluster.ts`. What a session decides of the requests of the renderer,
+those that ask for something of `kamaji.clastix.io` and those that read a
+Secret, is in `request-checks.ts`, and the fields that a session reads of a
+definition, with the jsonpath that asks kubectl for them alone and not for the
+whole definition, with its schema, in `definition-fields.ts`, both as pure
+functions with unit cases. No name of these matches `*.tests.ts`, so Vitest
+does not collect them.
 `integration/tsconfig.json` compiles the directory with Node and the DOM,
 because the callbacks of `page.evaluate` run in the page, and with the types
 of `@freelensapp/extensions`, which declare `globalThis.FreelensExtensionApi`
@@ -1619,6 +1695,10 @@ cluster of the identity, which a run that was killed can leave on refused ones
 real project, `pnpm e2e:cluster:up`, and its kubeconfig in "Kubeconfig Syncs",
 with `TEST_KIND_CLUSTER_NAME` set to `freelens-capi-management`; S6 uninstalls
 any installation of the Sveltos extension that the profile has, and leaves none.
+The session of the two extensions together needs what the session of the
+Clusters needs, and the network at its first run, for the package of the Kamaji
+extension, which the scripts keep in their cache; it uninstalls any installation
+of the Kamaji extension that the profile has, and leaves none.
 
 ## Checking the Extension in Freelens Dev
 
