@@ -912,10 +912,10 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
     await installExtension(session);
     frame = await openKindCluster(session);
     // The window of the checks of the requests of Kamaji and of the Secrets starts once the frame shows the page of
-    // the Clusters: as a cluster opens, the host restores the last page that the frame showed, which another session
-    // may have left on a list of the host for a kind of Kamaji, whose requests are the host's own.
-    await openExtensionPage(frame, "clusters");
-    await frame.getByTestId("capi-clusters-page").waitFor(viewTimeout);
+    // the Clusters, with its list: as a cluster opens, the host restores the last page that the frame showed, which
+    // the session of the fixtures leaves on the list of the host for the TenantControlPlanes, the last kind that it
+    // opens, whose requests are the host's own.
+    await openPage();
     safetyFrom = Date.now();
   }, 240 * 1000);
 

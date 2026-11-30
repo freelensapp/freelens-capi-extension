@@ -3468,9 +3468,10 @@ these were decided while implementing it:
   one of them, through the core API. A session reads them from the moment at
   which its frame first showed a page of this extension: as a cluster opens,
   the host restores the last page that the frame showed, which the session of
-  the fixtures may have left on the list of the host for the
-  TenantControlPlanes, whose requests are the host's own, the sessions running
-  in no set order. The session of the tree checks both as that of the Clusters
+  the fixtures leaves on the list of the host for the TenantControlPlanes, the
+  last kind that it opens, whose requests are the host's own, the sessions
+  running in no set order; "Tests" says "while the session runs", which would
+  count them. The session of the tree checks both as that of the Clusters
   does, since it installs no Kamaji extension either, where "Tests" names the
   session of the Clusters and that of P18 for the requests of Kamaji. The
   groups whose writes the check of the tree finds gain `kamaji.clastix.io`.
