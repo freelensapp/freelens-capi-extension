@@ -56,6 +56,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { applyObjects, openDefinitions, removeObjects } from "../../e2e/scripts/commands.mts";
 import { FIXTURE_RESOURCES, FIXTURES_FOLDER, readFixtureSet } from "../../e2e/scripts/fixtures.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
+import { CONTRACT_FIELDS, contractFieldsOf } from "./definition-fields";
 import {
   appReady,
   connectApp,
@@ -960,16 +961,16 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
       // The details of a DevMachine link to the details of the host of the object, at a version of the contract label
       // of its definition, which open over them; the close icon of the host shows those of the tree again, and one
       // Escape closes both.
-      const definition = JSON.parse(
+      // The label of the contract of the definition alone, and not the whole definition, with its schema.
+      const versions = contractFieldsOf(
         cluster.kubectl([
           "get",
           "customresourcedefinitions.apiextensions.k8s.io",
           "devmachines.infrastructure.cluster.x-k8s.io",
           "--output",
-          "json",
+          CONTRACT_FIELDS,
         ]),
-      ) as { metadata: { labels?: Record<string, string> } };
-      const versions = (definition.metadata.labels?.["cluster.x-k8s.io/v1beta2"] ?? "").split("_");
+      ).label.split("_");
       const openHostDetails = async () => {
         await clickName(tree, devMachine.id);
         await detailsShow(`DevMachine: ${PAUSED_WORKER}`);

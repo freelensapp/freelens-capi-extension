@@ -42,6 +42,7 @@ import {
   shiftTimes,
 } from "../../e2e/scripts/fixtures.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
+import { CONTRACT_FIELDS, contractFieldsOf } from "./definition-fields";
 import {
   appReady,
   connectApp,
@@ -496,16 +497,16 @@ async function definitionOfKind(group: string, kind: string): Promise<{ plural: 
     throw new Error(`The cluster serves no definition of ${kind} of ${group}`);
   }
 
-  const definition = JSON.parse(
-    await kubectl(["get", "customresourcedefinitions.apiextensions.k8s.io", name, "--output", "json"]),
-  ) as { metadata: { labels?: Record<string, string> }; spec: { names: { plural: string } } };
-  const label = definition.metadata.labels?.["cluster.x-k8s.io/v1beta2"];
+  // Its plural and its label of the contract alone, and not the whole definition, with its schema.
+  const { plural, label } = contractFieldsOf(
+    await kubectl(["get", "customresourcedefinitions.apiextensions.k8s.io", name, "--output", CONTRACT_FIELDS]),
+  );
 
   if (!label) {
     throw new Error(`The definition ${name} has no label of the contract v1beta2`);
   }
 
-  return { plural: definition.spec.names.plural, versions: label.split("_") };
+  return { plural, versions: label.split("_") };
 }
 
 // The groups of the kinds that the view reads, whose requests the check of "Safety" reads.
