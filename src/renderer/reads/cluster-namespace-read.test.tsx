@@ -14,6 +14,7 @@ import {
   DEV_DEFINITIONS,
   definition,
   hostObject,
+  KAMAJI_CONTROL_PLANES,
   serve,
   TREE_APIS,
 } from "../../../test/host-stores";
@@ -416,9 +417,9 @@ describe("the reads of one Cluster, as a source of the view", () => {
 // that the class reference of its Cluster names; a refresh reads every store again.
 
 // The host of a cluster that serves the kinds of the tree too, with the definitions of the kinds of the development
-// provider that the fixtures name.
+// provider and of the KamajiControlPlane that the fixtures name (SPEC-0028, P8).
 function serveTree(objects: readonly HostObject[], failures: Partial<Record<string, unknown[]>> = {}) {
-  const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS, ...DEV_DEFINITIONS]);
+  const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS, ...DEV_DEFINITIONS, KAMAJI_CONTROL_PLANES]);
 
   for (const api of Object.values(TREE_APIS)) host.registerApi(api);
   serveOwn(objects, failures);
@@ -1015,6 +1016,19 @@ describe("the references that the read of the tree follows, those by which the t
 
       expect(read.firstLoadsEnded()).toBe(true);
       expect(rows.filter((row) => !row.endsWith("not-found: not-found"))).toEqual([]);
+      // The control plane of a Kamaji state resolves through its definition, with both labels of P8 (SPEC-0028).
+      if (state.startsWith("kamaji-")) {
+        expect(
+          read.objects().controlPlanes.get("controlplane.cluster.x-k8s.io/KamajiControlPlane")?.resolution,
+        ).toEqual(
+          expect.objectContaining({
+            state: "resolved",
+            apiVersion: "controlplane.cluster.x-k8s.io/v1alpha2",
+            contract: "v1beta2",
+            provider: "control-plane-kamaji",
+          }),
+        );
+      }
       stop();
     },
   );

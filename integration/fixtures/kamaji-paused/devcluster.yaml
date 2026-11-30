@@ -1,0 +1,51 @@
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevCluster
+metadata:
+  creationTimestamp: "2025-12-31T23:58:49Z"
+  finalizers:
+  - dockercluster.infrastructure.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-kamaji-paused
+  name: freelens-capi-kamaji-paused
+  namespace: freelens-capi-kamaji-paused
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-kamaji-paused
+spec:
+  backend:
+    docker: {}
+  controlPlaneEndpoint:
+    host: 172.18.255.200
+    port: 6443
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:58:53Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:58:53Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: LoadBalancerAvailable
+  - lastTransitionTime: "2025-12-31T23:59:58Z"
+    message: Cluster spec.paused is set to true
+    observedGeneration: 1
+    reason: Paused
+    status: "True"
+    type: Paused
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:58:53Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:58:53Z"
+        status: "True"
+        type: LoadBalancerAvailable
+  initialization:
+    provisioned: true

@@ -25,8 +25,15 @@
 
 import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { FIXTURE_RESOURCES, FIXTURES_FOLDER, readFixtureSet } from "../../e2e/scripts/fixtures.mts";
-import { statesOf } from "../../e2e/scripts/states.mts";
+import {
+  CAPTURE_TIME,
+  FIXTURE_RESOURCES,
+  FIXTURES_FOLDER,
+  readFixtureSet,
+  secondsBetween,
+  shiftTimes,
+} from "../../e2e/scripts/fixtures.mts";
+import { statesOf } from "../../e2e/scripts/sets.mts";
 import {
   appReady,
   connectApp,
@@ -225,6 +232,68 @@ const EXPECTED: ExpectedRow[] = [
     poolsUnknown: 0,
   },
   { state: "no-status", health: "Unknown", tones: ["vague"], activities: ["Unknown"], stale: false, poolsUnknown: 1 },
+  // The Kamaji sets of SPEC-0028, by the rows of `src/common/status/fixtures.test.ts` (P1, P9): the activity Unknown,
+  // for a control plane that writes none of the conditions of its activities, but while the Cluster is deleting; the
+  // Provisioning of the workers of `kamaji-sleeping` and `kamaji-not-ready`, which holds within the 30 minutes of their
+  // Cluster from the apply.
+  {
+    state: "kamaji-provisioning",
+    health: "Unhealthy",
+    tones: IN_FLIGHT,
+    activities: ["Provisioning", "Unknown"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  { state: "kamaji-healthy", health: "Healthy", tones: ["ok"], activities: ["Unknown"], stale: false, poolsUnknown: 0 },
+  {
+    state: "kamaji-scaling",
+    health: "Unhealthy",
+    tones: ["error"],
+    activities: ["Unknown"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  {
+    state: "kamaji-upgrading",
+    health: "Healthy",
+    tones: ["ok"],
+    activities: ["Unknown"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  {
+    state: "kamaji-version-refused",
+    health: "Healthy",
+    tones: ["ok"],
+    activities: ["Unknown"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  {
+    state: "kamaji-sleeping",
+    health: "Unhealthy",
+    tones: IN_FLIGHT,
+    activities: ["Provisioning", "Unknown"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  {
+    state: "kamaji-not-ready",
+    health: "Unhealthy",
+    tones: IN_FLIGHT,
+    activities: ["Provisioning", "Unknown"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  {
+    state: "kamaji-paused",
+    health: "Healthy",
+    tones: ["ok"],
+    activities: ["Paused", "Unknown"],
+    stale: true,
+    poolsUnknown: 0,
+  },
+  { state: "kamaji-deleting", health: "N/A", tones: [], activities: ["Deleting"], stale: false, poolsUnknown: 0 },
 ];
 
 type Fields = Record<string, unknown>;
@@ -253,10 +322,25 @@ function headlineOf(message: string): string {
   return worded === undefined ? bare(first) : `${bare(first)} ${worded}`;
 }
 
+// The versions that the control plane of a set reports, when its Cluster copies none: its `status.versions`, else its
+// `status.version` when it is not empty (SPEC-0028, P11).
+function reportedVersionsOf(cluster: KubeObject, objects: readonly KubeObject[]): string[] {
+  const reference = fields(fields(cluster.spec)?.controlPlaneRef);
+  const controlPlane = objects.find(
+    (object) => object.kind === reference?.kind && object.metadata.name === reference?.name,
+  );
+  const status = fields(controlPlane?.status);
+  const versions = ((status?.versions as Fields[] | undefined) ?? []).map((entry) => String(entry.version));
+
+  if (versions.length > 0) return versions;
+  return typeof status?.version === "string" && status.version !== "" ? [status.version] : [];
+}
+
 // The cells of the domain and the status, as the fixture writes them: the available of the desired Machines (P8), the
-// version of the topology, else those of the control plane (P9), the class (R3.12), and the headline of the message of
-// `Available`, else its reason (P11).
-function cellsOf(cluster: KubeObject) {
+// version of the topology, else those of the control plane that the Cluster copies, else those that its control plane
+// reports (P9; SPEC-0028, P11), the class (R3.12), and the headline of the message of `Available`, else its reason
+// (P11).
+function cellsOf(cluster: KubeObject, objects: readonly KubeObject[] = []) {
   const status = fields(cluster.status);
   const spec = fields(cluster.spec);
   const counters = (part: string) => {
@@ -272,9 +356,8 @@ function cellsOf(cluster: KubeObject) {
     (condition) => condition.type === "Available",
   );
   const headline = typeof available?.message === "string" ? headlineOf(available.message) : "";
-  const versions = ((fields(status?.controlPlane)?.versions as Fields[] | undefined) ?? []).map(
-    (entry) => entry.version,
-  );
+  const copied = ((fields(status?.controlPlane)?.versions as Fields[] | undefined) ?? []).map((entry) => entry.version);
+  const versions = copied.length > 0 ? copied : reportedVersionsOf(cluster, objects);
 
   return {
     controlPlane: counters("controlPlane"),
@@ -288,6 +371,34 @@ function cellsOf(cluster: KubeObject) {
           : classRef.name,
     status: available === undefined ? "N/A" : headline || String(available.reason),
   };
+}
+
+// The Cluster of a state as the apply wrote it: every time of its file moved to the moment of the apply of its state,
+// with the time of the last probe that succeeded inside a message of core, as the apply moves them (SPEC-0028, P6). The
+// moment is the one to which the apply moved every time of the set, read from the time of a condition of the Cluster
+// as the cluster holds it against its file; a Cluster with no time in its status has nothing that moves.
+async function appliedCluster({ namespace, name, cluster }: FixtureCluster): Promise<KubeObject> {
+  const written = ((fields(cluster.status)?.conditions as Fields[] | undefined) ?? []).find(
+    (condition) => typeof condition.lastTransitionTime === "string",
+  );
+
+  if (written === undefined) return cluster;
+
+  const held = (
+    JSON.parse(
+      await kubectl(["get", "clusters.v1beta2.cluster.x-k8s.io", name, "--namespace", namespace, "--output", "json"]),
+    ) as { status?: { conditions?: Fields[] } }
+  ).status?.conditions?.find((condition) => condition.type === written.type)?.lastTransitionTime;
+
+  if (typeof held !== "string") {
+    throw new Error(`The Cluster ${namespace}/${name} has no time for its condition ${String(written.type)}`);
+  }
+
+  const appliedAt = new Date(
+    Date.parse(CAPTURE_TIME) + (Date.parse(held) - Date.parse(String(written.lastTransitionTime))),
+  ).toISOString();
+
+  return shiftTimes(cluster, secondsBetween(CAPTURE_TIME, appliedAt));
 }
 
 // A condition of a Cluster of the fixtures, by its type.
@@ -830,7 +941,8 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
     const page = await openPage();
 
     for (const expected of EXPECTED) {
-      const { name, cluster } = clusterOf(expected.state);
+      const fixture = clusterOf(expected.state);
+      const { name, objects } = fixture;
       const row = await rowOf(page, name);
       const health = row.getByTestId("capi-cluster-health");
       const activities = await row.getByTestId("capi-cluster-activity").evaluateAll((marks) =>
@@ -840,7 +952,8 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
           tone: mark.getAttribute("data-tone"),
         })),
       );
-      const cells = cellsOf(cluster);
+      // The status holds the message of the Cluster as the apply wrote it, with the time of a probe moved.
+      const cells = cellsOf(await appliedCluster(fixture), objects);
 
       expect((await health.textContent())?.trim(), expected.state).toBe(expected.health);
       if (expected.tones.length) {
@@ -904,7 +1017,7 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
 
     // The whole message of Available, each line as the cluster wrote it, nested.
     const message = (
-      clusterOf("upgrading").cluster.status as { conditions: { type: string; message?: string }[] }
+      (await appliedCluster(clusterOf("upgrading"))).status as { conditions: { type: string; message?: string }[] }
     ).conditions.find((condition) => condition.type === "Available")?.message;
 
     expect(await linesOf((await rowOf(page, clusterOf("upgrading").name)).getByTestId("capi-cluster-status"))).toEqual(
@@ -915,6 +1028,119 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
     await page.locator('input[placeholder^="Search"]').fill("");
     expect(await session?.errors()).toEqual([]);
   });
+
+  it(
+    "says on the Kamaji Clusters why their activity is Unknown, counts their control plane in replicas and shows the version that it reports, in the list and in the details (1, 5; SPEC-0028, P9 to P12)",
+    async () => {
+      const cluster = opened();
+      const kamaji = EXPECTED.filter((row) => row.state.startsWith("kamaji-")).map((row) => row.state);
+      const words =
+        "has none of the conditions RollingOut, ScalingUp and ScalingDown, so whether it rolls out or scales cannot be read.";
+
+      await selectNamespaces(
+        cluster,
+        kamaji.map((state) => clusterOf(state).namespace),
+      );
+
+      const page = await openPage();
+
+      for (const state of kamaji) {
+        const { name } = clusterOf(state);
+        const row = await rowOf(page, name);
+        const activities = await linesOf(row.getByTestId("capi-cluster-activity").first());
+
+        // The words of the note next to the activity Unknown, which the Cluster of kamaji-deleting does not hold.
+        expect(
+          activities.filter((line) => line.startsWith("Unknown")),
+          state,
+        ).toEqual(
+          state === "kamaji-deleting" ? [] : [`Unknown: Its control plane, KamajiControlPlane ${name}, ${words}`],
+        );
+
+        // The counters of the control plane in replicas, and the version that it reports, with its field.
+        const counters = (await (await tooltipOf(row.getByTestId("capi-cluster-control-plane"))).textContent()) ?? "";
+        const version = (await (await tooltipOf(row.getByTestId("capi-cluster-version"))).textContent()) ?? "";
+
+        expect(counters, state).toMatch(/Desired: \d+ replicas?/);
+        expect(counters, state).not.toMatch(/Machine/);
+        expect(version, state).toContain(
+          state === "kamaji-provisioning"
+            ? "Control plane: N/A, not written yet"
+            : "Control plane: v1.36.4, as the control plane reports it in status.version, a field that the contract deprecates",
+        );
+      }
+      expect(
+        (
+          await (
+            await rowOf(page, clusterOf("kamaji-provisioning").name)
+          )
+            .getByTestId("capi-cluster-control-plane")
+            .textContent()
+        )?.trim(),
+      ).toBe("N/A/1");
+
+      // The details: the section Control plane of kamaji-healthy, its object a link to the details of the host at the
+      // version of its contract label, its counters headed Replicas, its version with its field and the label; those of
+      // kamaji-provisioning, one desired and N/A for each other counter, and no row Versions; those of kamaji-sleeping,
+      // each counter 0. The mark of SPEC-0003, P25 of its control plane is in the tree, whose node shows it.
+      const shown: Record<string, { counters: string; versions: string | undefined }> = {
+        "kamaji-healthy": {
+          counters: "Replicas1 desired, 1 current, 1 ready, 1 available, 1 up to date",
+          versions: "Versionsv1.36.4 (status.version)deprecated",
+        },
+        "kamaji-provisioning": {
+          counters: "Replicas1 desired, N/A current, N/A ready, N/A available, N/A up to date",
+          versions: undefined,
+        },
+        "kamaji-sleeping": {
+          counters: "Replicas0 desired, 0 current, 0 ready, 0 available, 0 up to date",
+          versions: "Versionsv1.36.4 (status.version)deprecated",
+        },
+      };
+
+      for (const [state, expected] of Object.entries(shown)) {
+        const fixture = clusterOf(state);
+
+        await navigateCluster(cluster, `?details=${encodeURIComponent(fixture.address)}`);
+
+        const drawer = await detailsOf(fixture.name);
+        const section = drawer.getByTestId("capi-details-section-control-plane");
+
+        await section.getByTestId("capi-details-counters").waitFor(viewTimeout);
+        expect((await section.getByTestId("capi-details-counters").textContent())?.trim(), state).toBe(
+          expected.counters,
+        );
+        if (expected.versions === undefined) {
+          expect(await section.getByTestId("capi-details-versions").count(), state).toBe(0);
+        } else {
+          expect((await section.getByTestId("capi-details-versions").textContent())?.trim(), state).toBe(
+            expected.versions,
+          );
+        }
+        if (state === "kamaji-healthy") {
+          const link = section.getByTestId("capi-details-control-plane-reference").locator("a");
+
+          await link.waitFor(viewTimeout);
+          expect(decodeURIComponent((await link.getAttribute("href")) ?? "")).toContain(
+            `/apis/controlplane.cluster.x-k8s.io/v1alpha2/namespaces/${fixture.namespace}/kamajicontrolplanes/${fixture.name}`,
+          );
+        }
+        // The details opened by their address leave the focus where it was, in the search, which `rowOf` filled; the
+        // search of the host clears itself on Escape and stops the key there
+        // (freelens:packages/core/src/renderer/components/input/search-input.tsx:67-70), so the listener of the drawer
+        // on the window never sees it. The focus leaves the search first, as the click in the details of step 2 takes
+        // it out of the search before its Escape.
+        await page.locator('input[placeholder^="Search"]').blur();
+        expect(await cluster.evaluate(() => document.activeElement instanceof HTMLInputElement), state).toBe(false);
+        await cluster.page().keyboard.press("Escape");
+        await closed();
+      }
+
+      await session?.window.mouse.move(5, 5);
+      expect(await session?.errors()).toEqual([]);
+    },
+    240 * 1000,
+  );
 
   it("cuts a title of the head that its column does not hold with an ellipsis, and lines a note up with the marks of its cell (1; P7, P12)", async () => {
     const cluster = opened();

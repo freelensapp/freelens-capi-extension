@@ -537,6 +537,85 @@ describe("the control plane and the infrastructure (SPEC-0004, The details, 2 an
     expect(valueOf(within(plane).getByTestId("capi-details-endpoint"))).toBe("172.19.0.13:6443");
   });
 
+  it("heads the counters of a KamajiControlPlane Replicas, and shows its version from its status.version, with the field and the label (SPEC-0028, P10 to P12)", () => {
+    const objects = objectsOfStates(["kamaji-healthy"]);
+
+    viewOf(sourceOf(objects), clusterOf(objects));
+
+    const plane = screen.getByTestId("capi-details-section-control-plane");
+    const counters = within(plane).getByTestId("capi-details-counters");
+
+    expect(counters.querySelector("[data-drawer-item-name]")?.textContent).toBe("Replicas");
+    expect(valueOf(counters)).toBe("1 desired, 1 current, 1 ready, 1 available, 1 up to date");
+    expect(valueOf(within(plane).getByTestId("capi-details-versions"))).toBe("v1.36.4 (status.version)deprecated");
+    expect(valueOf(within(plane).getByTestId("capi-details-endpoint"))).toBe("172.18.255.200:6443");
+  });
+
+  it("shows the spinner in the place of the counters headed Replicas and of the versions while the KamajiControlPlane loads (SPEC-0028, P10, P11)", () => {
+    const objects = objectsOfStates(["kamaji-healthy"]);
+
+    viewOf(sourceOf(objects, { pending: ["kamajiControlPlanes"] }), clusterOf(objects));
+
+    const plane = screen.getByTestId("capi-details-section-control-plane");
+    const counters = within(plane).getByTestId("capi-details-counters");
+    const versions = within(plane).getByTestId("capi-details-versions");
+
+    expect(counters.querySelector("[data-drawer-item-name]")?.textContent).toBe("Replicas");
+    expect(within(counters).getByTestId("capi-details-spinner")).toBeDefined();
+    expect(valueOf(counters)).toBe("");
+    expect(within(versions).getByTestId("capi-details-spinner")).toBeDefined();
+    expect(valueOf(versions)).toBe("");
+  });
+
+  it("counts the versions that a KamajiControlPlane reports in status.versions in replicas, under the name of that field and with no label (SPEC-0028, P10, P11)", () => {
+    // kamaji-healthy, its KamajiControlPlane given by the case the status.versions that the contract names, which no
+    // captured KamajiControlPlane writes, and its Cluster copying none.
+    const objects = hostObjects(
+      fixtureSet("kamaji-healthy").map((object) => {
+        if (object.kind !== "KamajiControlPlane") return object;
+
+        const copy = structuredClone(object) as unknown as Fields;
+
+        copy.status.versions = [
+          { version: "v1.37.0", replicas: 2 },
+          { version: "v1.36.4", replicas: 1 },
+        ];
+        return copy as unknown as KubeObject;
+      }),
+    );
+
+    viewOf(sourceOf(objects), clusterOf(objects));
+
+    expect(
+      valueOf(within(screen.getByTestId("capi-details-section-control-plane")).getByTestId("capi-details-versions")),
+    ).toBe("v1.36.4: 1 replica, v1.37.0: 2 replicas (status.versions)");
+  });
+
+  it("shows on kamaji-provisioning one desired replica, N/A for each other counter, and no row Versions (SPEC-0028, P10, P11)", () => {
+    const objects = objectsOfStates(["kamaji-provisioning"]);
+
+    viewOf(sourceOf(objects), clusterOf(objects));
+
+    const plane = screen.getByTestId("capi-details-section-control-plane");
+
+    expect(valueOf(within(plane).getByTestId("capi-details-counters"))).toBe(
+      "1 desired, N/A currentNot written yet, N/A readyNot written yet, N/A availableNot written yet, N/A up to dateNot written yet",
+    );
+    expect(within(plane).queryByTestId("capi-details-versions")).toBeNull();
+  });
+
+  it("keeps the heading Machines of the counters of a KubeadmControlPlane (SPEC-0028, P10)", () => {
+    const objects = objectsOfStates(["healthy"]);
+
+    viewOf(sourceOf(objects), clusterOf(objects));
+
+    const plane = screen.getByTestId("capi-details-section-control-plane");
+
+    expect(
+      within(plane).getByTestId("capi-details-counters").querySelector("[data-drawer-item-name]")?.textContent,
+    ).toBe("Machines");
+  });
+
   it("shows the control plane object with its health and its activities", () => {
     const objects = objectsOfStates(["upgrading"]);
 

@@ -125,7 +125,14 @@ export type Note =
   // A condition that records a past failure, no issue and At rest (P14).
   | { readonly code: "stale-condition"; readonly type: string }
   // An object whose Machines differ from its spec while nothing rolls them out (P4).
-  | { readonly code: "machines-differ-from-spec" };
+  | { readonly code: "machines-differ-from-spec" }
+  // A control plane of a provider that has none of the conditions of a rollout and of a scale, whose activity is
+  // Unknown, and its Cluster, with the kind and the name of that control plane (P1; SPEC-0028, P9).
+  | {
+      readonly code: "activities-not-written";
+      readonly types: readonly ("RollingOut" | "ScalingUp" | "ScalingDown")[];
+      readonly controlPlane?: { readonly kind: string | undefined; readonly name: string | undefined };
+    };
 
 // How a pause is requested of a kind (P19): by the annotation `cluster.x-k8s.io/paused` of the object or
 // `spec.paused` of its Cluster, by the annotation alone, by the field or the annotation of its Cluster, or not at all.

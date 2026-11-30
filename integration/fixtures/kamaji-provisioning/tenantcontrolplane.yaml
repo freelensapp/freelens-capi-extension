@@ -1,0 +1,77 @@
+apiVersion: kamaji.clastix.io/v1alpha1
+kind: TenantControlPlane
+metadata:
+  creationTimestamp: "2025-12-31T23:59:51Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-kamaji-provisioning
+  name: freelens-capi-kamaji-provisioning
+  namespace: freelens-capi-kamaji-provisioning
+  ownerReferences:
+  - apiVersion: controlplane.cluster.x-k8s.io/v1alpha2
+    blockOwnerDeletion: true
+    controller: true
+    kind: KamajiControlPlane
+    name: freelens-capi-kamaji-provisioning
+spec:
+  addons:
+    coreDNS: {}
+    kubeProxy: {}
+  controlPlane:
+    deployment:
+      additionalMetadata: {}
+      additionalVolumeMounts: {}
+      extraArgs: {}
+      podAdditionalMetadata: {}
+      registrySettings:
+        apiServerImage: kube-apiserver
+        controllerManagerImage: kube-controller-manager
+        registry: registry.k8s.io
+        schedulerImage: kube-scheduler
+      replicas: 1
+      resources:
+        apiServer: {}
+        controllerManager: {}
+        kine: {}
+        scheduler: {}
+      serviceAccountName: default
+      strategy: {}
+    service:
+      additionalMetadata: {}
+      serviceType: LoadBalancer
+  dataStore: default
+  kubernetes:
+    admissionControllers:
+    - CertificateApproval
+    - CertificateSigning
+    - CertificateSubjectRestriction
+    - DefaultIngressClass
+    - DefaultStorageClass
+    - DefaultTolerationSeconds
+    - LimitRanger
+    - MutatingAdmissionWebhook
+    - NamespaceLifecycle
+    - PersistentVolumeClaimResize
+    - Priority
+    - ResourceQuota
+    - RuntimeClass
+    - ServiceAccount
+    - StorageObjectInUseProtection
+    - TaintNodesByCondition
+    - ValidatingAdmissionWebhook
+    kubelet:
+      cgroupfs: systemd
+      preferredAddressTypes:
+      - InternalIP
+    version: v1.36.4
+  networkProfile:
+    clusterDomain: cluster.local
+    dnsServiceIPs:
+    - 10.128.0.10
+    podCidr: 10.244.0.0/16
+    podCidrs:
+    - 192.168.0.0/16
+    port: 6443
+    serviceCidr: 10.96.0.0/16
+    serviceCidrs:
+    - 10.128.0.0/12
+  writePermissions: {}

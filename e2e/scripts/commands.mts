@@ -118,15 +118,9 @@ import {
   kubernetesMinor,
   readPins,
 } from "./pins.mts";
+import { isKamajiState, SET_STATES, statesOf } from "./sets.mts";
 import { changedFiles, fingerprints, kubeconfigFiles, preparePrivateFolder, stateFolder, takeLock } from "./state.mts";
-import {
-  FIXTURE_STATES,
-  fixtureReadme,
-  PRE_DRAIN_HOOK,
-  PRE_TERMINATE_HOOK,
-  readNamespace,
-  statesOf,
-} from "./states.mts";
+import { FIXTURE_STATES, fixtureReadme, PRE_DRAIN_HOOK, PRE_TERMINATE_HOOK, readNamespace } from "./states.mts";
 import { parseDocuments } from "./yaml.mts";
 
 import type { KubeObject, ScriptsCluster } from "./fixtures.mts";
@@ -134,7 +128,8 @@ import type { ConntrackHost } from "./host.mts";
 import type { KamajiProject, KamajiState, KamajiVersions } from "./kamaji.mts";
 import type { RepositoryProvider } from "./manifests.mts";
 import type { ClusterApiAsset, Pins, WorkflowPins } from "./pins.mts";
-import type { Captured, FixtureState, NamespaceReader, ReadmeVersions, RealProject } from "./states.mts";
+import type { SetState } from "./sets.mts";
+import type { Captured, NamespaceReader, ReadmeVersions, RealProject } from "./states.mts";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
 const STATE = stateFolder(process.env, homedir());
@@ -176,9 +171,11 @@ const MANAGEMENT = tier("freelens-capi-management", true, "real project");
 // The cluster of the captures of SPEC-0028, whose node mounts the socket of Docker, as the cluster of the real project
 // (P2).
 const KAMAJI = tier(KAMAJI_CLUSTER, true, "captures");
+// The kind clusters of the scripts.
+export const TIERS: readonly Tier[] = [DEFINITIONS, MANAGEMENT, KAMAJI];
 // The kinds that the scripts read in a namespace of each of their kind clusters, by its name (SPEC-0028, P6).
 export const TIER_RESOURCES: Record<string, readonly string[]> = Object.fromEntries(
-  [DEFINITIONS, MANAGEMENT, KAMAJI].map((target) => [target.name, target.resources]),
+  TIERS.map((target) => [target.name, target.resources]),
 );
 // The record of the value that `net.netfilter.nf_conntrack_max` had before the scripts changed it, in the folder of the
 // cluster of the captures, which `down` gives back (P2, P3).
@@ -1554,7 +1551,7 @@ export async function removeCapture(project: NamespaceReader, namespace: string)
 
 // What a capture reads the namespaces of a tier with: kubectl on that tier, and the kinds that the scripts read there,
 // which are those of the tier, never those of another cluster (SPEC-0028, P6).
-function namespaceReader(target: Tier): NamespaceReader {
+export function namespaceReader(target: Tier): NamespaceReader {
   return {
     kubectl: (args, options = {}) => kubectl(target, args, { quiet: true, ...options }),
     resources: target.resources,
@@ -1566,7 +1563,7 @@ function namespaceReader(target: Tier): NamespaceReader {
 // time, each in its own namespace, writes the objects of each one into its fixture set, and deletes them. A
 // capture that fails is reported after the others, and makes the command fail; its fixture set stays as it
 // was.
-async function capture(states: readonly FixtureState[]): Promise<void> {
+async function capture(states: readonly SetState[]): Promise<void> {
   const { pins, workflow } = readPins(ROOT);
   const { version, workloadKubernetesVersion, workloadKubernetesUpgradeFrom } = pins.clusterApi;
 
@@ -1621,6 +1618,8 @@ async function capture(states: readonly FixtureState[]): Promise<void> {
   console.log(CAPTURE_LEAVES_OUT);
 
   await inParallel(states, CAPTURES_AT_ONCE, async (state) => {
+    ensure(!isKamajiState(state), `${state.name} is a state of the captures of Kamaji, which capture-kamaji takes`);
+
     const { capture: run } = state;
 
     ensure(run, `${state.name} is written by hand`);
@@ -2081,7 +2080,7 @@ function removeNamespaceObjects(run: TierKubectl, namespace: string): void {
 }
 
 // Removes the fixtures of a state from the cluster of the definitions.
-function removeFixtures(state: FixtureState): void {
+function removeFixtures(state: SetState): void {
   removeNamespaceObjects(definitions, state.namespace);
 }
 
@@ -2158,7 +2157,7 @@ function applyObjectsTo(run: TierKubectl, namespace: string, objects: readonly K
 
 // Applies the fixtures of a state to the cluster of the definitions, in place of those it has, and returns the
 // moment of the run, to which their times move.
-function applyFixtures(state: FixtureState): string {
+function applyFixtures(state: SetState): string {
   return applyObjectsTo(definitions, state.namespace, readFixtureSet(folderOf(state)), state.name);
 }
 
@@ -2176,7 +2175,7 @@ export function ownNamespaceProblem(namespace: string): string | undefined {
   if (namespace === IDENTITY_NAMESPACE) {
     return `${namespace} is the namespace of the second identity of the restricted session`;
   }
-  const state = FIXTURE_STATES.find((each) => each.namespace === namespace);
+  const state = SET_STATES.find((each) => each.namespace === namespace);
 
   return state === undefined ? undefined : `${namespace} is the namespace of the fixtures of ${state.name}`;
 }
@@ -2201,12 +2200,12 @@ export function removeObjects(session: DefinitionsSession, namespace: string): v
   removeNamespaceObjects(session.kubectl, namespace);
 }
 
-function fixturesUp(states: readonly FixtureState[]): void {
+function fixturesUp(states: readonly SetState[]): void {
   verifyTarget(DEFINITIONS);
   for (const state of states) applyFixtures(state);
 }
 
-function fixturesDown(states: readonly FixtureState[]): void {
+function fixturesDown(states: readonly SetState[]): void {
   verifyTarget(DEFINITIONS);
   for (const state of states) removeFixtures(state);
   console.log(`Removed the fixtures of ${states.map((state) => state.name).join(", ")} from ${DEFINITIONS.context}`);
@@ -2216,7 +2215,7 @@ function fixturesDown(states: readonly FixtureState[]): void {
 // the version of its file, cleaned as a capture is, and compared with its file; the times of creation and of
 // deletion, which only the API server writes, apart. Each set is removed after its check. Every difference is
 // reported, and makes the command fail.
-function fixturesCheck(states: readonly FixtureState[]): void {
+function fixturesCheck(states: readonly SetState[]): void {
   const failures: string[] = [];
 
   verifyTarget(DEFINITIONS);
@@ -2263,19 +2262,20 @@ export const COMMAND_NAMES = [
 
 type CommandName = (typeof COMMAND_NAMES)[number];
 
-// A command line: its command, the states of the fixtures that it takes, and the states of the captures of Kamaji
-// that `capture-kamaji` takes, which no other command knows until their sets are in the repository (SPEC-0028, P7).
+// A command line: its command, the states of the fixtures that it takes, the states of the captures of Kamaji among
+// them since their sets are in the repository, and the states of the captures of Kamaji that `capture-kamaji` takes
+// (SPEC-0028, P7).
 export interface ParsedCommand {
   name: CommandName;
-  states: FixtureState[];
+  states: SetState[];
   kamajiStates: KamajiState[];
 }
 
-// Each command, whether it uses Docker, which is then checked first, and the states it takes: none, at least one,
-// or, when none is given, every one. `capture` takes only the states of the fixtures that it captures, and
-// `capture-kamaji` the states of the captures of Kamaji alone. `down` checks Docker itself, under the lock of the run,
-// so that it gives the settings of the host back also when Docker is not the local one or does not answer (SPEC-0028,
-// P2).
+// Each command, whether `main` checks Docker for it first, and the states it takes: none, at least one, or, when none
+// is given, every one. `capture` takes only the states of the fixtures that it captures, and `capture-kamaji` the
+// states of the captures of Kamaji alone. `down` uses Docker, and checks it itself, under the lock of the run, so that
+// it gives the settings of the host back also when Docker is not the local one or does not answer: its flag is false
+// (SPEC-0028, P2).
 const COMMANDS: Record<
   CommandName,
   {
@@ -2299,8 +2299,7 @@ const COMMANDS: Record<
 
 // The command of the arguments, which must be one of the commands, and the states that follow it, which must be
 // states of the fixtures, or `all`, for a command that takes them, or states of the captures of Kamaji, or `all`, for
-// `capture-kamaji`. A state of the captures of Kamaji named to another command is refused with the command that takes
-// it.
+// `capture-kamaji`. A state of the captures of Kamaji named to `capture` is refused with the command that captures it.
 export function parseCommand(argv: readonly string[]): ParsedCommand {
   const [name, ...rest] = argv;
   const usage = `Usage: node e2e/scripts/environment.mts <${COMMAND_NAMES.join("|")}> [<state>...|all]`;
@@ -2320,10 +2319,10 @@ export function parseCommand(argv: readonly string[]): ParsedCommand {
   if (command.states === "kamaji") {
     return { name: name as CommandName, states: [], kamajiStates: kamajiStatesOf(rest) };
   }
-  for (const state of rest) {
+  for (const state of name === "capture" ? rest : []) {
     ensure(
       !KAMAJI_STATES.some((item) => item.name === state),
-      `${state} is a state of the captures of Kamaji, which pnpm e2e:fixtures:capture:kamaji alone takes until its set is in the repository`,
+      `${state} is a state of the captures of Kamaji, which pnpm e2e:fixtures:capture:kamaji alone captures`,
     );
   }
   return {
@@ -2333,9 +2332,9 @@ export function parseCommand(argv: readonly string[]): ParsedCommand {
   };
 }
 
-// Runs a command: Docker first, for a command that uses it, then the state folder, under the lock of the
-// run. The kubeconfig files of the user are compared before and after the command, whether it succeeded or
-// failed; a change is reported after the error of the command, if it had one.
+// Runs a command: Docker first, for a command whose flag asks `main` to check it, then the state folder, under the lock
+// of the run, under which `down` checks Docker itself. The kubeconfig files of the user are compared before and after
+// the command, whether it succeeded or failed; a change is reported after the error of the command, if it had one.
 export async function main(argv: readonly string[]): Promise<void> {
   const parsed = parseCommand(argv);
   const command = COMMANDS[parsed.name];

@@ -8,7 +8,9 @@
 // have, the operator and a control plane of a provider, are written from their schemas.
 
 import { describe, expect, it } from "vitest";
+import { fixtureSet, STATES } from "../../../test/fixture-sets";
 import {
+  AVAILABLE_CONTROLLERS,
   CAPTURE,
   contextOf,
   deleting,
@@ -39,6 +41,7 @@ import type {
   Activities,
   Activity,
   ActivityName,
+  ClusterObject,
   KubeObjectData,
   ObjectStatus,
   ProviderRole,
@@ -63,6 +66,13 @@ function activityOf(object: KubeObjectData, name: ActivityName, context: Partial
 
   if (found === undefined) throw new Error(`no activity ${name}`);
   return found;
+}
+
+// A condition of an object, by its type.
+function conditionOfObject(object: KubeObjectData, type: string): unknown {
+  const conditions = (object.status as { conditions?: { type: string }[] } | undefined)?.conditions ?? [];
+
+  return conditions.find((condition) => condition.type === type);
 }
 
 function instant(text: string): number {
@@ -1670,5 +1680,134 @@ describe("the earliest time at which the activities change", () => {
       activitiesOf(rollingOut.newMachineSet, { cluster, healthChecks: [], machines: [rollingOut.newMachine] })
         .changesAt,
     ).toBe(instant("2025-12-31T23:59:40Z") + 600_000);
+  });
+});
+
+// The note of SPEC-0028, P9, on the Kamaji sets: a KamajiControlPlane writes none of the conditions of an activity, so
+// its activity is Unknown, next to those that hold, and so is that of its Cluster; the model says why, with the three
+// types, and, for the Cluster, the kind and the name of its control plane. Each object is read as the view reads it:
+// the KamajiControlPlane with the role control plane that the reference of its Cluster gives it, the contract `v1beta2`
+// and the provider `control-plane-kamaji` of its definition (K2; P8), and its Cluster with it in its parts.
+describe("a control plane that writes none of the conditions of its activities (SPEC-0028, P9)", () => {
+  const TYPES = ["RollingOut", "ScalingUp", "ScalingDown"];
+
+  function kamaji(state: string) {
+    const objects = fixtureSet(state) as unknown as KubeObjectData[];
+    const cluster = objects.find((object) => object.kind === "Cluster") as unknown as ClusterObject;
+    const controlPlane = objects.find((object) => object.kind === "KamajiControlPlane") as KubeObjectData;
+    const asKamaji = {
+      role: "control-plane",
+      provider: "control-plane-kamaji",
+      contract: "v1beta2",
+      cluster,
+      controllers: { ...AVAILABLE_CONTROLLERS, "control-plane-kamaji": { available: true } },
+    } as const;
+    const ofCluster = (part: KubeObjectData) => ({
+      machinePools: [],
+      parts: { controlPlane: statusOf(part, contextOf(asKamaji)), machineDeployments: [] },
+    });
+
+    return { cluster, controlPlane, asKamaji, ofCluster };
+  }
+
+  const states = STATES.filter((state) => state.startsWith("kamaji-") && state !== "kamaji-deleting");
+  // The moment of the capture, at which the conditions that a case writes change.
+  const NOW = "2026-01-01T00:00:00Z";
+
+  // A copy of an object with one more condition, which the case writes.
+  function withAddedCondition(object: KubeObjectData, added: Record<string, unknown>): KubeObjectData {
+    const conditions = (object.status as { conditions?: unknown[] } | undefined)?.conditions ?? [];
+
+    return withStatus(object, { conditions: [...conditions, added] });
+  }
+
+  it.each(states)(
+    "%s: the note on the KamajiControlPlane, with the three types, and on its Cluster, naming it",
+    (state) => {
+      const { cluster, controlPlane, asKamaji, ofCluster } = kamaji(state);
+
+      for (const type of TYPES) expect(conditionOfObject(controlPlane, type), type).toBeUndefined();
+      expect(activitiesOf(controlPlane, asKamaji)).toMatchObject({ unknown: true, idle: false });
+      expect(activitiesOf(controlPlane, asKamaji).notes).toContainEqual({
+        code: "activities-not-written",
+        types: TYPES,
+      });
+      expect(activitiesOf(cluster, ofCluster(controlPlane))).toMatchObject({ unknown: true, idle: false });
+      expect(activitiesOf(cluster, ofCluster(controlPlane)).notes).toContainEqual({
+        code: "activities-not-written",
+        types: TYPES,
+        controlPlane: { kind: "KamajiControlPlane", name: controlPlane.metadata.name },
+      });
+    },
+  );
+
+  it("kamaji-deleting: no note on the KamajiControlPlane or on its Cluster, which hold Deleting alone", () => {
+    const { cluster, controlPlane, asKamaji, ofCluster } = kamaji("kamaji-deleting");
+
+    for (const [object, context] of [
+      [controlPlane, asKamaji],
+      [cluster, ofCluster(controlPlane)],
+    ] as const) {
+      expect(activitiesOf(object, context)).toMatchObject({ unknown: false, idle: false, notes: [] });
+      expect(namesOf(object, context)).toEqual(["Deleting"]);
+    }
+  });
+
+  it("no note on a control plane of a provider that writes one of the three, or on its Cluster, as the case writes it", () => {
+    const { cluster, controlPlane, asKamaji, ofCluster } = kamaji("kamaji-healthy");
+    // The KamajiControlPlane of kamaji-healthy with `RollingOut` written, `False`, as a provider that writes it would.
+    const writing = withAddedCondition(controlPlane, condition("RollingOut", "False", "NotRollingOut", NOW));
+
+    expect(activitiesOf(writing, asKamaji)).toMatchObject({ unknown: false, idle: true, notes: [] });
+    expect(activitiesOf(cluster, ofCluster(writing)).notes).toEqual([]);
+    expect(activitiesOf(providerControlPlane, asControlPlane).notes).toEqual([]);
+  });
+
+  it("no note on a KubeadmControlPlane, a kind that the model knows, even with none of the three, written so by the case", () => {
+    const silent = withoutCondition(
+      withoutCondition(withoutCondition(healthy.kubeadmControlPlane, "RollingOut"), "ScalingUp"),
+      "ScalingDown",
+    );
+
+    const notWritten = (object: KubeObjectData) =>
+      activitiesOf(object, { cluster: healthy.cluster }).notes.filter((note) => note.code === "activities-not-written");
+
+    expect(notWritten(healthy.kubeadmControlPlane)).toEqual([]);
+    expect(activitiesOf(silent, { cluster: healthy.cluster }).unknown).toBe(true);
+    expect(notWritten(silent)).toEqual([]);
+  });
+
+  it.each([
+    ["kamaji-provisioning", ["Provisioning"]],
+    ["kamaji-healthy", []],
+    ["kamaji-upgrading", ["Upgrading"]],
+    ["kamaji-version-refused", ["Upgrading"]],
+    ["kamaji-paused", ["Paused"]],
+  ] as const)("%s: Unknown next to %j, as the project reads them", (state, names) => {
+    const { controlPlane, asKamaji } = kamaji(state);
+
+    expect(namesOf(controlPlane, asKamaji)).toEqual(names);
+    expect(activitiesOf(controlPlane, asKamaji).unknown).toBe(true);
+  });
+
+  it("kamaji-paused: Paused from the request of its Cluster, with no time, the KamajiControlPlane having no condition Paused", () => {
+    const { controlPlane, asKamaji } = kamaji("kamaji-paused");
+
+    expect(conditionOfObject(controlPlane, "Paused")).toBeUndefined();
+    expect(activityOf(controlPlane, "Paused", asKamaji).since).toBeUndefined();
+  });
+
+  it("Paused from the condition that the provider left once the Cluster is resumed, and from the annotation on the KamajiControlPlane, each written by the case", () => {
+    const { controlPlane, asKamaji } = kamaji("kamaji-healthy");
+    // The KamajiControlPlane of kamaji-healthy with the `Paused` that the provider writes at an event of a paused
+    // Cluster, left `True` after the Cluster is resumed (L15).
+    const left = withAddedCondition(controlPlane, condition("Paused", "True", "Paused", NOW));
+    // The KamajiControlPlane of kamaji-healthy with the annotation of a pause of its own.
+    const annotated = withMetadata(controlPlane, { annotations: { "cluster.x-k8s.io/paused": "" } });
+
+    expect(namesOf(controlPlane, asKamaji)).toEqual([]);
+    expect(namesOf(left, asKamaji)).toEqual(["Paused"]);
+    expect(namesOf(annotated, asKamaji)).toEqual(["Paused"]);
+    for (const paused of [left, annotated]) expect(activitiesOf(paused, asKamaji).unknown).toBe(true);
   });
 });

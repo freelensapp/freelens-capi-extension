@@ -1097,11 +1097,9 @@ function repeatedKeysOfList(list: HostList): Promise<string[]> {
     return started;
   }
 
-  const read = execFileAsync(
-    "kubectl",
-    ["--context", `kind-${kindClusterName}`, "get", "customresourcedefinition", definition, "--output", "json"],
-    { encoding: "utf8", timeout: viewTimeout.timeout },
-  ).then(({ stdout }) => {
+  // Through `kubectl`, with its buffer: a definition printed whole can be more than the default buffer of a child
+  // process, 1 MiB, holds, as that of the TenantControlPlane of Kamaji is, some 1.1 MB.
+  const read = kubectl(["get", "customresourcedefinition", definition, "--output", "json"]).then((stdout) => {
     const keys = keysRepeatedBy((JSON.parse(stdout) as { spec: { scope: string; versions: PrinterVersion[] } }).spec);
 
     knownRepeatedKeys.set(definition, keys);
@@ -1184,7 +1182,8 @@ export async function hostLists(frame: Frame, resource: HostList, namespace: str
  * its output. A run never acts on the current context.
  */
 export async function kubectl(args: readonly string[]): Promise<string> {
-  // The objects of every state of the fixtures are more than the default buffer of a child process, 1 MiB, holds.
+  // The objects of every state of the fixtures, and the largest definition of the pins printed whole, that of the
+  // TenantControlPlane of Kamaji, are more than the default buffer of a child process, 1 MiB, holds.
   const { stdout } = await execFileAsync("kubectl", ["--context", `kind-${kindClusterName}`, ...args], {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,

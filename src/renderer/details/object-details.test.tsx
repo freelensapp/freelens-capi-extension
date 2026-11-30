@@ -192,6 +192,24 @@ describe("the details of a node (P17)", () => {
     },
   );
 
+  it("of the KamajiControlPlane of kamaji-healthy: its counters headed Replicas, and the version that it reports with the label deprecated (SPEC-0028, P10, P11)", () => {
+    rendered(
+      detailsOf(
+        stateView("kamaji-healthy"),
+        "controlplane.cluster.x-k8s.io/KamajiControlPlane/freelens-capi-kamaji-healthy",
+      ),
+    );
+
+    const counters = screen.getByTestId("capi-details-counters");
+
+    expect(counters.querySelector("[data-drawer-item-name]")?.textContent).toBe("Replicas");
+    expect(counters.querySelector(".value")?.textContent).toBe(
+      "1 desired, 1 current, 1 ready, 1 available, 1 up to date",
+    );
+    expect(rowNamed("Version").querySelector(".value")?.textContent).toBe("v1.36.4");
+    expect(rowNamed("Versions").querySelector(".value")?.textContent).toBe("v1.36.4 (status.version)deprecated");
+  });
+
   it("cover in those cases more than 200 nodes of objects, read or not, in the trees of the fixtures", () => {
     const nodes = Object.keys(TREE_CLUSTERS).flatMap((state) =>
       [...stateView(state).tree.nodes.values()].filter((node) => node.form === "object" || node.form === "reference"),

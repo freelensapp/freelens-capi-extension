@@ -14,9 +14,12 @@
 // - for an object of the development provider, the role that the reference that names it gives it (SPEC-0001,
 //   R1.15), the contract of its definitions, whose highest contract label is `v1beta2`, and the manifest label of the
 //   provider (test/infrastructure/docker/config/crd/kustomization.yaml:5-6;
-//   test/infrastructure/docker/config/default/kustomization.yaml:8);
-// - `healthChecks`, the MachineHealthChecks of the set, and `controllers`, every provider available, as on the tier
-//   that installs with clusterctl, which has no object of the operator to tell (P24).
+//   test/infrastructure/docker/config/default/kustomization.yaml:8); and for a KamajiControlPlane of the sets of
+//   SPEC-0028, the role control plane that the reference of its Cluster gives it, the contract `v1beta2` of its
+//   definition and the label `control-plane-kamaji` that the first tier gives it (SPEC-0028, K2, P8);
+// - `healthChecks`, the MachineHealthChecks of the set, and `controllers`, every provider available, the Kamaji control
+//   plane provider among them, as on the tier that installs with clusterctl, which has no object of the operator to
+//   tell (P24).
 
 import { statusOf } from "../src/common/status/index";
 import { AVAILABLE_CONTROLLERS } from "./status-objects";
@@ -28,6 +31,10 @@ export const CORE = "cluster.x-k8s.io/v1beta2";
 export const ADDONS = "addons.cluster.x-k8s.io/v1beta2";
 export const CONTROL_PLANE = "controlplane.cluster.x-k8s.io/v1beta2";
 export const BOOTSTRAP = "bootstrap.cluster.x-k8s.io/v1beta2";
+// The KamajiControlPlane of the sets of SPEC-0028, and the label of the provider that the first tier gives its
+// definitions (K1, K2, P8).
+export const KAMAJI = "controlplane.cluster.x-k8s.io/v1alpha2";
+export const KAMAJI_PROVIDER = "control-plane-kamaji";
 const CLUSTER_NAME = "cluster.x-k8s.io/cluster-name";
 
 // The role of each kind of the development provider, as the reference that names it gives it.
@@ -172,7 +179,7 @@ export class ObjectSet {
   contextOf(object: KubeObject, now: number): StatusContext {
     const context: Record<string, unknown> = {
       now,
-      controllers: AVAILABLE_CONTROLLERS,
+      controllers: { ...AVAILABLE_CONTROLLERS, [KAMAJI_PROVIDER]: { available: true } },
       healthChecks: this.ofKind("MachineHealthCheck"),
     };
     const machines = this.machinesOf(object);
@@ -180,6 +187,9 @@ export class ObjectSet {
     if (machines !== undefined) context.machines = machines;
     if (ROLES[object.kind] !== undefined) {
       Object.assign(context, { role: ROLES[object.kind], contract: "v1beta2", provider: "infrastructure-docker" });
+    }
+    if (object.kind === "KamajiControlPlane") {
+      Object.assign(context, { role: "control-plane", contract: "v1beta2", provider: KAMAJI_PROVIDER });
     }
     if (object.kind === "Cluster") {
       const controlPlane = path(object, "spec", "controlPlaneRef") as Reference | undefined;

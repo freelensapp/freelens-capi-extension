@@ -1,0 +1,45 @@
+apiVersion: controlplane.cluster.x-k8s.io/v1alpha2
+kind: KamajiControlPlane
+metadata:
+  creationTimestamp: "2025-12-31T23:59:49Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-kamaji-provisioning
+  name: freelens-capi-kamaji-provisioning
+  namespace: freelens-capi-kamaji-provisioning
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-kamaji-provisioning
+spec:
+  addons:
+    coreDNS:
+      dnsServiceIPs:
+      - 10.128.0.10
+    kubeProxy: {}
+  dataStoreName: default
+  kubelet:
+    cgroupfs: systemd
+    preferredAddressTypes:
+    - InternalIP
+  network:
+    serviceType: LoadBalancer
+  registry: registry.k8s.io
+  replicas: 1
+  version: v1.36.4
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:59:51Z"
+    message: ""
+    observedGeneration: 1
+    reason: Succeeded
+    status: "True"
+    type: TenantControlPlaneCreated
+  - lastTransitionTime: "2025-12-31T23:59:51Z"
+    message: Control Plane Endpoint is not yet available since unprocessed by Kamaji
+    observedGeneration: 1
+    reason: Pending
+    status: "False"
+    type: TenantControlPlaneAddressReady
+  externalManagedControlPlane: true
+  ready: false
+  version: ""

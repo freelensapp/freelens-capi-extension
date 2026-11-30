@@ -10,12 +10,20 @@
 
 import { compareKubernetesVersions, parseKubernetesVersion } from "../parsers/kubernetes-version";
 import { countOf, fieldsOf, listOf, textOf } from "./objects";
-import { classReferenceOf } from "./references";
+import { classReferenceOf, contractReferenceOf } from "./references";
 import { ACTIVITY_ORDER } from "./words";
 
 import type { ConditionMessage, MessageLine } from "../parsers/condition-message";
 import type { ParsedTime } from "../parsers/time";
-import type { Activity, ClusterObject, ConditionsResult, FreshnessMark, ObjectStatus } from "../status/index";
+import type {
+  Activity,
+  ClusterObject,
+  ConditionsResult,
+  FreshnessMark,
+  KubeObjectData,
+  Note,
+  ObjectStatus,
+} from "../status/index";
 
 // The tones of SPEC-0003, P31: Healthy and the weight Ok; progress, Idle and the weights Activity and At rest; a
 // warning; an error; Deleting within its threshold, Paused and Rollout paused; and Unknown, with the marks of
@@ -38,13 +46,18 @@ export interface Mark {
   readonly tone: Tone;
   readonly state?: "Blocked" | "Unknown";
   readonly since?: Time;
+  // Why the activity is Unknown, for the one note of the model that says it, which the tooltip of the cell writes after
+  // the word (SPEC-0028, P9).
+  readonly why?: string;
 }
 
-// A counter cell: the available Machines of the desired, and every counter with its unit in the tooltip (P8).
+// A counter cell: the available of the desired, and every counter with its unit in the tooltip (P8); the spinner in the
+// place of the counters of a control plane while its unit is not known (SPEC-0028, P10).
 export interface CountersCell {
   readonly text: string;
   readonly tooltip: readonly string[];
   readonly sort: readonly number[];
+  readonly pending: boolean;
 }
 
 const COUNTERS = [
@@ -55,25 +68,70 @@ const COUNTERS = [
   ["upToDateReplicas", "Up to date"],
 ] as const;
 
-function machines(count: number): string {
-  return count === 1 ? "1 Machine" : `${count} Machines`;
+// What the counters of a control plane count (SPEC-0028, P10).
+export type CountedUnit = "Machines" | "replicas";
+
+// A count in its unit, as `1 Machine` or `3 replicas`.
+export function countIn(count: number, unit: CountedUnit): string {
+  return `${count} ${count === 1 ? unit.slice(0, -1) : unit}`;
+}
+
+// The object of the control plane of a Cluster as the context of the view gives it (`context.ts`): the part read, or
+// how it is not given, the read of its kind still loading, held back or not read; undefined for a Cluster with no
+// control plane reference.
+export type ControlPlaneOfRow =
+  | { readonly object: KubeObjectData }
+  | "given"
+  | "pending"
+  | "held"
+  | "not-read"
+  | undefined;
+
+const KUBEADM_CONTROL_PLANE = { apiGroup: "controlplane.cluster.x-k8s.io", kind: "KubeadmControlPlane" } as const;
+
+// The unit of the counters of the control plane of a Cluster (SPEC-0028, P10): Machines for a KubeadmControlPlane, known
+// by the kind that the reference of the Cluster names, whether the view read its object or not, and for the control
+// plane Machines of a Cluster with no reference, which the Cluster counts itself; for a control plane of any other
+// kind, none yet while its object loads, then Machines when its object has `spec.machineTemplate`, which the contract
+// asks of a control plane whose instances are Machines, and replicas when it has none, or when the view cannot read it,
+// the word of the fields of the contract, which says nothing of what a replica is.
+export function controlPlaneUnitOf(cluster: ClusterObject, controlPlane: ControlPlaneOfRow): CountedUnit | "pending" {
+  const reference = contractReferenceOf(fieldsOf(cluster.spec)?.controlPlaneRef);
+
+  if (reference === undefined) return "Machines";
+  if (reference.apiGroup === KUBEADM_CONTROL_PLANE.apiGroup && reference.kind === KUBEADM_CONTROL_PLANE.kind) {
+    return "Machines";
+  }
+  if (controlPlane === "pending") return "pending";
+  if (controlPlane === undefined || typeof controlPlane === "string") return "replicas";
+  return hasMachineTemplate(controlPlane.object) ? "Machines" : "replicas";
+}
+
+// Whether the spec of a control plane has `spec.machineTemplate`, read for its presence alone (SPEC-0028, P10).
+export function hasMachineTemplate(object: KubeObjectData): boolean {
+  return fieldsOf(fieldsOf(object.spec)?.machineTemplate) !== undefined;
 }
 
 // The counters of the control plane or of the workers of a Cluster, as the project sums them (SPEC-0001, R2.12,
-// R2.13). A counter that the project has not written is N/A.
+// R2.13), each in the unit of what it counts (SPEC-0028, P10). A counter that the project has not written is N/A.
 export function countersCell(
   cluster: ClusterObject,
   part: "controlPlane" | "workers",
   poolsWithoutMachines = 0,
+  unit: CountedUnit | "pending" = "Machines",
 ): CountersCell {
   const counters = fieldsOf(fieldsOf(cluster.status)?.[part]);
   const available = countOf(counters?.availableReplicas);
   const desired = countOf(counters?.desiredReplicas);
   const text = available === undefined && desired === undefined ? "N/A" : `${available ?? "N/A"}/${desired ?? "N/A"}`;
+  const sort = [available ?? Number.POSITIVE_INFINITY, desired ?? Number.POSITIVE_INFINITY];
+
+  if (unit === "pending") return { text, tooltip: [], sort, pending: true };
+
   const tooltip = COUNTERS.map(([field, label]) => {
     const count = countOf(counters?.[field]);
 
-    return `${label}: ${count === undefined ? "N/A, not written yet" : machines(count)}`;
+    return `${label}: ${count === undefined ? "N/A, not written yet" : countIn(count, unit)}`;
   });
 
   if (part === "workers" && poolsWithoutMachines > 0) {
@@ -81,32 +139,83 @@ export function countersCell(
       "A MachinePool of this Cluster has no Machines: its counters count the instances of its provider, whatever the readiness of their Nodes.",
     );
   }
-  return {
-    text,
-    tooltip,
-    sort: [available ?? Number.POSITIVE_INFINITY, desired ?? Number.POSITIVE_INFINITY],
-  };
+  return { text, tooltip, sort, pending: false };
 }
 
-// A version as the cell shows it: as written, whether the parser knows it or not.
+// A version as the cell shows it: as written, whether the parser knows it or not; the spinner in its place while the
+// object of the control plane that gives it loads (SPEC-0028, P11).
 export interface VersionCell {
   readonly text: string;
   readonly tooltip: readonly string[];
   // The version that the cell shows first, which the list sorts on (P28).
   readonly first: string | undefined;
+  readonly pending: boolean;
 }
 
-interface VersionCount {
+export interface VersionCount {
   readonly version: string;
   readonly replicas: number | undefined;
 }
 
-function versionsOf(cluster: ClusterObject, part: "controlPlane" | "workers"): VersionCount[] {
-  return listOf(fieldsOf(fieldsOf(cluster.status)?.[part])?.versions).flatMap((entry) => {
+// The entries of a list of versions, each with its count.
+function entriesOf(list: unknown): VersionCount[] {
+  return listOf(list).flatMap((entry) => {
     const version = textOf(fieldsOf(entry)?.version);
 
     return version === undefined ? [] : [{ version, replicas: countOf(fieldsOf(entry)?.replicas) }];
   });
+}
+
+function versionsOf(cluster: ClusterObject, part: "controlPlane" | "workers"): VersionCount[] {
+  return entriesOf(fieldsOf(fieldsOf(cluster.status)?.[part])?.versions);
+}
+
+// The versions of the control plane of a Cluster and where they come from (SPEC-0004, P9; SPEC-0028, P11): the
+// `status.controlPlane.versions` that the Cluster copies; else, read from the object of its control plane, the
+// `status.versions` that the contract names, then its `status.version` when it is not empty, a field that the contract
+// deprecates, with no count; else none, its object still loading, not read, or read with none. Oldest first.
+export type ControlPlaneVersions =
+  | {
+      readonly state: "written";
+      readonly from: "cluster" | "status.versions" | "status.version";
+      readonly versions: readonly VersionCount[];
+    }
+  | { readonly state: "pending" | "not-read" | "not-written" };
+
+export function controlPlaneVersionsOf(cluster: ClusterObject, controlPlane: ControlPlaneOfRow): ControlPlaneVersions {
+  const copied = versionsOf(cluster, "controlPlane");
+
+  if (copied.length > 0) return { state: "written", from: "cluster", versions: byVersion(copied) };
+  if (controlPlane === "pending") return { state: "pending" };
+  if (controlPlane === "held" || controlPlane === "not-read") return { state: "not-read" };
+  if (controlPlane === undefined || typeof controlPlane === "string") return { state: "not-written" };
+
+  const reported = reportedVersionsOf(controlPlane.object);
+
+  return reported === undefined ? { state: "not-written" } : { state: "written", ...reported };
+}
+
+function byVersion(versions: VersionCount[]): VersionCount[] {
+  return versions.sort((one, other) => compareVersions(one.version, other.version));
+}
+
+// The versions that the object of a control plane reports (SPEC-0028, P11), the one reading of the cell of the list,
+// of the row Versions of the details of a Cluster and of the details of the node of a control plane of a provider: its
+// `status.versions`, which the contract names, each with its count, else its `status.version` when it is not empty, a
+// field that the contract deprecates, with no count; undefined when it reports none. Oldest first.
+export function reportedVersionsOf(
+  object: KubeObjectData,
+): { readonly from: "status.versions" | "status.version"; readonly versions: readonly VersionCount[] } | undefined {
+  const status = fieldsOf(object.status);
+  const reported = entriesOf(status?.versions);
+
+  if (reported.length > 0) return { from: "status.versions", versions: byVersion(reported) };
+
+  const version = textOf(status?.version);
+
+  return version === undefined || version === ""
+    ? undefined
+    : { from: "status.version", versions: [{ version, replicas: undefined }] };
 }
 
 // Versions in the order of the parser of SPEC-0003, oldest first, one that it does not know last (P28).
@@ -123,26 +232,48 @@ export function compareVersions(one: string, other: string): number {
   return order === "before" ? -1 : order === "after" ? 1 : 0;
 }
 
-function countLine(entry: VersionCount): string {
-  return entry.replicas === undefined ? entry.version : `${entry.version}: ${machines(entry.replicas)}`;
+// A version with its count, in the unit of what it counts; with no count while that unit is not known.
+function countLine(entry: VersionCount, unit: CountedUnit | "pending" = "Machines"): string {
+  return entry.replicas === undefined || unit === "pending"
+    ? entry.version
+    : `${entry.version}: ${countIn(entry.replicas, unit)}`;
 }
 
-// The version of a Cluster (P9): that of its topology, else the versions that its control plane reports, oldest
-// first; the tooltip lists the versions of the control plane and of the workers, each with its number of Machines.
-export function versionCell(cluster: ClusterObject): VersionCell {
+// Where the versions of a control plane come from, in the words of the tooltip of the cell (SPEC-0028, P11).
+const FROM_WORDS = {
+  cluster: "",
+  "status.versions": ", as the control plane reports them in status.versions",
+  "status.version": ", as the control plane reports it in status.version, a field that the contract deprecates",
+} as const;
+
+// The version of a Cluster (P9): that of its topology, else the versions of its control plane as
+// `controlPlaneVersionsOf` reads them, oldest first, or the spinner while the object of the control plane that would
+// give them loads (SPEC-0028, P11). The tooltip lists the versions of the control plane, with where they come from when
+// the Cluster did not copy them, and of the workers, each with its count in the unit of what it counts (SPEC-0028,
+// P10), and says why the control plane gives none.
+export function versionCell(cluster: ClusterObject, controlPlane: ControlPlaneOfRow = undefined): VersionCell {
   const topology = textOf(fieldsOf(fieldsOf(cluster.spec)?.topology)?.version);
-  const controlPlane = versionsOf(cluster, "controlPlane").sort((one, other) =>
-    compareVersions(one.version, other.version),
-  );
+  const fromTopology = topology !== undefined && topology !== "";
+  const own = controlPlaneVersionsOf(cluster, controlPlane);
+  const unit = controlPlaneUnitOf(cluster, controlPlane);
   const workers = versionsOf(cluster, "workers").sort((one, other) => compareVersions(one.version, other.version));
-  const shown = topology !== undefined && topology !== "" ? [topology] : controlPlane.map((entry) => entry.version);
+  const pending = !fromTopology && own.state === "pending";
+  const controlPlaneLine =
+    own.state === "written"
+      ? `${own.versions.map((entry) => countLine(entry, unit)).join(", ")}${FROM_WORDS[own.from]}`
+      : own.state === "not-read"
+        ? "N/A, the control plane was not read"
+        : own.state === "pending"
+          ? "N/A, the control plane is still loading"
+          : "N/A, not written yet";
+  const shown = fromTopology ? [topology] : own.state === "written" ? own.versions.map((entry) => entry.version) : [];
   const tooltip = [
-    ...(topology !== undefined && topology !== "" ? [`Topology: ${topology}`] : []),
-    `Control plane: ${controlPlane.length === 0 ? "N/A, not written yet" : controlPlane.map(countLine).join(", ")}`,
-    `Workers: ${workers.length === 0 ? "N/A, not written yet" : workers.map(countLine).join(", ")}`,
+    ...(fromTopology ? [`Topology: ${topology}`] : []),
+    `Control plane: ${controlPlaneLine}`,
+    `Workers: ${workers.length === 0 ? "N/A, not written yet" : workers.map((entry) => countLine(entry)).join(", ")}`,
   ];
 
-  return { text: shown.length === 0 ? "N/A" : shown.join(", "), tooltip, first: shown[0] };
+  return { text: shown.length === 0 ? "N/A" : shown.join(", "), tooltip, first: shown[0], pending };
 }
 
 // The position of each version in the order of the parser, for the sort of the list: one for each version that the
@@ -208,17 +339,42 @@ function activityMark(activity: Activity): Mark {
   };
 }
 
+// The words of the note of a control plane that has none of the conditions of its activities, and of its Cluster, which
+// names it (SPEC-0028, P9): what the model sees, the conditions of the object as it is, and never that its provider
+// writes none.
+export function notWrittenWords(note: Extract<Note, { code: "activities-not-written" }>): string {
+  const types = `${note.types.slice(0, -1).join(", ")} and ${note.types.at(-1)}`;
+  const { controlPlane } = note;
+
+  if (controlPlane === undefined) {
+    return `This control plane has none of the conditions ${types}, so whether it rolls out or scales cannot be read.`;
+  }
+  return `${
+    controlPlane.kind === undefined || controlPlane.name === undefined
+      ? "Its control plane"
+      : `Its control plane, ${controlPlane.kind} ${controlPlane.name},`
+  } has none of the conditions ${types}, so whether it rolls out or scales cannot be read.`;
+}
+
 // The activities of a Cluster (P7): each in a mark of its tone, with its state when it is not Progressing and its
-// duration, in the order of the closed set of SPEC-0003; Unknown next to them when a source cannot be read; Idle when
-// none holds and every source was read.
+// duration, in the order of the closed set of SPEC-0003; Unknown next to them when a source cannot be read, with the
+// words of the note that says why when the model gives it (SPEC-0028, P9); Idle when none holds and every source was
+// read.
 export function activityCell(status: ObjectStatus): ActivityCell {
   const { activities } = status;
 
   if (activities.state === "none") return { marks: [], sort: ACTIVITY_ORDER.length + 2 };
 
   const marks = activities.activities.map(activityMark);
+  const notWritten = status.notes.find((note) => note.code === "activities-not-written");
 
-  if (activities.unknown) marks.push({ word: "Unknown", tone: "vague" });
+  if (activities.unknown) {
+    marks.push({
+      word: "Unknown",
+      tone: "vague",
+      ...(notWritten?.code === "activities-not-written" ? { why: notWrittenWords(notWritten) } : {}),
+    });
+  }
   if (activities.idle) marks.push({ word: "Idle", tone: "info" });
 
   const first = activities.activities[0];
@@ -410,14 +566,15 @@ export function rowCells(row: {
   readonly conditions: ConditionsResult;
   readonly pending: boolean;
   readonly poolsWithoutMachines: number;
+  readonly controlPlane?: ControlPlaneOfRow;
 }): RowCells {
-  const version = versionCell(row.cluster);
+  const version = versionCell(row.cluster, row.controlPlane);
   const clusterClass = classCell(row.cluster);
   const activity = activityCell(row.status);
   const health = healthCell(row.status);
 
   return {
-    controlPlane: countersCell(row.cluster, "controlPlane"),
+    controlPlane: countersCell(row.cluster, "controlPlane", 0, controlPlaneUnitOf(row.cluster, row.controlPlane)),
     workers: countersCell(row.cluster, "workers", row.poolsWithoutMachines),
     version,
     clusterClass,

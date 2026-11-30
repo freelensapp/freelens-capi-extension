@@ -766,6 +766,9 @@ export interface ClusterRow {
   readonly inputs: ClusterContext["inputs"];
   // How many MachinePools of the Cluster have no Machine to stand for their instances (SPEC-0003, P10).
   readonly poolsWithoutMachines: number;
+  // The control plane that its reference names, or how it is not given; undefined with no reference: the unit of its
+  // counters and its versions come from it (SPEC-0028, P10, P11).
+  readonly controlPlane: Part | InputState | undefined;
 }
 
 // How many MachinePools of a Cluster have no Machine to stand for their instances, from the results of its MachinePools
@@ -784,6 +787,7 @@ function rowOf(cluster: ClusterObject, clusterContext: ClusterContext, memo: Sta
     pending,
     inputs,
     poolsWithoutMachines: poolsWithoutMachinesOf(context),
+    controlPlane: clusterContext.parts.controlPlane,
   };
 }
 

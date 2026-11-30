@@ -51,11 +51,27 @@ interface Evaluated {
   readonly statuses: ReadonlyMap<string, NodeStatus>;
 }
 
+// The objects of a set as the session reads them on the cluster of the definitions: created, and deleted for those that
+// are, at the apply, whose moment the API server writes in their times of creation and of deletion, which the apply
+// does not move, as it moves every other time to that moment, the capture here (SPEC-0002, "Notes and deviations").
+function applied(objects: readonly KubeObjectData[]): KubeObjectData[] {
+  const at = new Date(CAPTURE).toISOString().replace(".000Z", "Z");
+
+  return objects.map((object) => ({
+    ...object,
+    metadata: {
+      ...object.metadata,
+      creationTimestamp: at,
+      ...(object.metadata.deletionTimestamp === undefined ? {} : { deletionTimestamp: at }),
+    },
+  }));
+}
+
 // The tree of the Cluster of a state, or of a set given, evaluated at a time.
 function evaluated(
   state: string,
   now: number,
-  objects: readonly KubeObjectData[] = fixtureSet(state) as unknown as KubeObjectData[],
+  objects: readonly KubeObjectData[] = applied(fixtureSet(state) as unknown as KubeObjectData[]),
   options: TreeSourceOptions = {},
 ): Evaluated {
   const name = TREE_CLUSTERS[state];
@@ -135,7 +151,8 @@ describe("the expectations of the sessions of the tree", () => {
           ).toEqual(expected.activities);
           for (const mark of activities)
             expect(activityTones(mark.word), `${where}: ${mark.word}`).toContain(mark.tone);
-          expect(health.stale.length > 0, where).toBe(expected.stale ?? false);
+          // The word stale, which a cell shows after the word of a health alone.
+          expect(health.mark !== undefined && health.stale.length > 0, where).toBe(expected.stale ?? false);
           expect(health.poolsUnknown > 0 ? `${health.poolsUnknown} MachinePool of unknown health` : undefined).toBe(
             expected.note,
           );

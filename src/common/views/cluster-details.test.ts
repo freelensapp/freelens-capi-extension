@@ -84,6 +84,19 @@ describe("the notes of the model, in words (SPEC-0003, What it takes and returns
       "ProviderUpgraded records a past failure: no issue, and at rest.",
     ],
     [{ code: "machines-differ-from-spec" }, "Its Machines differ from its spec while nothing rolls them out."],
+    // The words of SPEC-0028, P9, on the control plane itself, and on its Cluster, which names it.
+    [
+      { code: "activities-not-written", types: ["RollingOut", "ScalingUp", "ScalingDown"] },
+      "This control plane has none of the conditions RollingOut, ScalingUp and ScalingDown, so whether it rolls out or scales cannot be read.",
+    ],
+    [
+      {
+        code: "activities-not-written",
+        types: ["RollingOut", "ScalingUp", "ScalingDown"],
+        controlPlane: { kind: "KamajiControlPlane", name: "freelens-capi-kamaji-healthy" },
+      },
+      "Its control plane, KamajiControlPlane freelens-capi-kamaji-healthy, has none of the conditions RollingOut, ScalingUp and ScalingDown, so whether it rolls out or scales cannot be read.",
+    ],
     // Shown in rows of their own, and next to the health.
     [{ code: "deprecated-failure", reason: "a", message: "b" }, undefined],
     [{ code: "machine-pools-unknown", count: 1 }, undefined],
@@ -384,5 +397,97 @@ describe("the sections of the details", () => {
     expect(failures.map((view) => view.descriptor.kind)).toEqual(["Machine"]);
     expect(failures[0].load?.failures).toEqual([failure]);
     expect(readFailuresOf(reads, [descriptorOf("machines")], "freelens-capi-paused")).toEqual([]);
+  });
+});
+
+// The section Control plane of the Kamaji Clusters (SPEC-0028, P10 to P12): its counters in the unit of what it counts,
+// or the spinner while its object loads, its versions from its object, with the field and the label, Initialized and
+// the endpoint, as the details show them for any Cluster.
+describe("the section Control plane of a Cluster of Kamaji (SPEC-0028, P10 to P12)", () => {
+  const COUNTERS = ["desired", "current", "ready", "available", "up to date"];
+
+  it.each([
+    ["kamaji-healthy", [1, 1, 1, 1, 1]],
+    ["kamaji-scaling", [3, 1, 1, 1, 1]],
+    ["kamaji-sleeping", [0, 0, 0, 0, 0]],
+    ["kamaji-not-ready", [1, 0, 0, 0, 0]],
+    ["kamaji-provisioning", [1, undefined, undefined, undefined, undefined]],
+    ["kamaji-paused", [1, 1, 1, 1, 1]],
+  ] as const)("%s: its counters in replicas, each as the Cluster copies it", (state, counts) => {
+    const section = detailsOf([state]).controlPlane;
+
+    expect(section?.unit).toBe("replicas");
+    expect(section?.counters).toEqual(COUNTERS.map((label, index) => ({ label, count: counts[index] })));
+  });
+
+  it("show the spinner in the place of the unit while the KamajiControlPlane loads, and replicas when it is not read", () => {
+    expect(detailsOf(["kamaji-healthy"], undefined, { pending: ["kamajiControlPlanes"] }).controlPlane?.unit).toBe(
+      "pending",
+    );
+    expect(
+      detailsOf(["kamaji-healthy"], undefined, { failures: { kamajiControlPlanes: [{ refused: true, message: "x" }] } })
+        .controlPlane?.unit,
+    ).toBe("replicas");
+    expect(detailsOf(["healthy"]).controlPlane?.unit).toBe("Machines");
+    expect(detailsOf(["healthy"], undefined, { pending: ["kubeadmControlPlanes"] }).controlPlane?.unit).toBe(
+      "Machines",
+    );
+  });
+
+  it.each(["kamaji-healthy", "kamaji-upgrading", "kamaji-version-refused", "kamaji-paused", "kamaji-deleting"])(
+    "%s: its versions from the status.version of the KamajiControlPlane, which the row names, deprecated",
+    (state) => {
+      const section = detailsOf([state]).controlPlane;
+
+      expect(section).toMatchObject({
+        versions: [{ version: "v1.36.4", replicas: undefined }],
+        versionsFrom: "status.version",
+        versionsPending: false,
+      });
+    },
+  );
+
+  it("kamaji-healthy: its notes say, in the words of P9, why the activity of its Cluster is Unknown, naming its control plane", () => {
+    expect(detailsOf(["kamaji-healthy"]).status.notes).toContain(
+      "Its control plane, KamajiControlPlane freelens-capi-kamaji-healthy, has none of the conditions RollingOut, ScalingUp and ScalingDown, so whether it rolls out or scales cannot be read.",
+    );
+  });
+
+  it("kamaji-provisioning: no row Versions, its status.version empty", () => {
+    expect(detailsOf(["kamaji-provisioning"]).controlPlane).toMatchObject({
+      versions: [],
+      versionsFrom: undefined,
+      versionsPending: false,
+    });
+  });
+
+  it("wait for the KamajiControlPlane before its versions, and take those that the Cluster copies first", () => {
+    expect(
+      detailsOf(["kamaji-healthy"], undefined, { pending: ["kamajiControlPlanes"] }).controlPlane?.versionsPending,
+    ).toBe(true);
+    expect(
+      detailsOf(
+        ["kamaji-healthy"],
+        (cluster) => {
+          cluster.status.controlPlane.versions = [{ version: "v1.35.0", replicas: 1 }];
+        },
+        { pending: ["kamajiControlPlanes"] },
+      ).controlPlane,
+    ).toMatchObject({
+      versions: [{ version: "v1.35.0", replicas: 1 }],
+      versionsFrom: undefined,
+      versionsPending: false,
+    });
+  });
+
+  it("say Initialized from the ControlPlaneInitialized of the Cluster, and the endpoint of its tenant", () => {
+    expect(detailsOf(["kamaji-healthy"]).controlPlane).toMatchObject({
+      initialized: { answer: "Yes" },
+      endpoint: "172.18.255.200:6443",
+    });
+    expect(detailsOf(["kamaji-provisioning"]).controlPlane).toMatchObject({
+      initialized: { answer: "No", reason: "NotInitialized" },
+      endpoint: "172.18.0.4:6443",
+    });
   });
 });

@@ -1,0 +1,160 @@
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Cluster
+metadata:
+  creationTimestamp: "2025-12-31T23:59:49Z"
+  finalizers:
+  - cluster.cluster.x-k8s.io
+  generation: 2
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-kamaji-provisioning
+  name: freelens-capi-kamaji-provisioning
+  namespace: freelens-capi-kamaji-provisioning
+spec:
+  clusterNetwork:
+    pods:
+      cidrBlocks:
+      - 192.168.0.0/16
+    serviceDomain: cluster.local
+    services:
+      cidrBlocks:
+      - 10.128.0.0/12
+  controlPlaneEndpoint:
+    host: 172.18.0.4
+    port: 6443
+  controlPlaneRef:
+    apiGroup: controlplane.cluster.x-k8s.io
+    kind: KamajiControlPlane
+    name: freelens-capi-kamaji-provisioning
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: DevCluster
+    name: freelens-capi-kamaji-provisioning
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:59:51Z"
+    message: |-
+      * RemoteConnectionProbe: Remote connection not established yet
+      * ControlPlaneAvailable: KamajiControlPlane status.initialization.controlPlaneInitialized is false
+    observedGeneration: 2
+    reason: NotAvailable
+    status: "False"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:59:51Z"
+    message: Remote connection not established yet
+    observedGeneration: 1
+    reason: ProbeFailed
+    status: "False"
+    type: RemoteConnectionProbe
+  - lastTransitionTime: "2025-12-31T23:59:54Z"
+    message: ""
+    observedGeneration: 2
+    reason: Ready
+    status: "True"
+    type: InfrastructureReady
+  - lastTransitionTime: "2025-12-31T23:59:51Z"
+    message: Control plane not yet initialized
+    observedGeneration: 2
+    reason: NotInitialized
+    status: "False"
+    type: ControlPlaneInitialized
+  - lastTransitionTime: "2025-12-31T23:59:51Z"
+    message: KamajiControlPlane status.initialization.controlPlaneInitialized is false
+    observedGeneration: 2
+    reason: NotAvailable
+    status: "False"
+    type: ControlPlaneAvailable
+  - lastTransitionTime: "2025-12-31T23:59:51Z"
+    message: ""
+    observedGeneration: 2
+    reason: NoWorkers
+    status: "True"
+    type: WorkersAvailable
+  - lastTransitionTime: "2025-12-31T23:59:51Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotRollingOut
+    status: "False"
+    type: RollingOut
+  - lastTransitionTime: "2025-12-31T23:59:51Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotRemediating
+    status: "False"
+    type: Remediating
+  - lastTransitionTime: "2025-12-31T23:59:51Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotScalingDown
+    status: "False"
+    type: ScalingDown
+  - lastTransitionTime: "2025-12-31T23:59:51Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotScalingUp
+    status: "False"
+    type: ScalingUp
+  - lastTransitionTime: "2025-12-31T23:59:51Z"
+    message: ""
+    observedGeneration: 2
+    reason: NoReplicas
+    status: "True"
+    type: ControlPlaneMachinesReady
+  - lastTransitionTime: "2025-12-31T23:59:51Z"
+    message: ""
+    observedGeneration: 2
+    reason: NoReplicas
+    status: "True"
+    type: WorkerMachinesReady
+  - lastTransitionTime: "2025-12-31T23:59:51Z"
+    message: ""
+    observedGeneration: 2
+    reason: NoReplicas
+    status: "True"
+    type: ControlPlaneMachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:59:51Z"
+    message: ""
+    observedGeneration: 2
+    reason: NoReplicas
+    status: "True"
+    type: WorkerMachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:59:50Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:59:51Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  controlPlane:
+    desiredReplicas: 1
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:51Z"
+        reason: WaitingForControlPlane
+        severity: Info
+        status: "False"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:59:51Z"
+        message: Waiting for control plane provider to indicate the control plane has been initialized
+        reason: WaitingForControlPlaneProviderInitialized
+        severity: Info
+        status: "False"
+        type: ControlPlaneInitialized
+      - lastTransitionTime: "2025-12-31T23:59:51Z"
+        reason: WaitingForControlPlane
+        severity: Info
+        status: "False"
+        type: ControlPlaneReady
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
+        status: "True"
+        type: InfrastructureReady
+  initialization:
+    infrastructureProvisioned: true
+  observedGeneration: 2
+  phase: Provisioned
+  workers: {}

@@ -407,6 +407,7 @@ describe("the facts of each kind (P17)", () => {
         { label: "available Machines", count: 1 },
         { label: "up to date Machines", count: 1 },
       ],
+      unit: "Machines",
     });
     expect(factOf(controlPlane, "Version")).toMatchObject({ text: "v1.37.0" });
     expect(factOf(controlPlane, "Templates")).toEqual({
@@ -436,14 +437,15 @@ describe("the facts of each kind (P17)", () => {
 
   it("of a control plane of a provider at the contract v1beta1: the counters of that contract, its available Machines the desired less the unavailable ones", () => {
     // healthy, with a control plane of a provider at the contract v1beta1 in the place of its KubeadmControlPlane, with
-    // the counters of that contract alone, as the case writes them.
+    // the counters of that contract alone, as the case writes them, and `spec.machineTemplate`, which a control plane of
+    // Machines has (SPEC-0028, P10).
     const objects = setOf("healthy");
     const controlPlane = named(objects, "KubeadmControlPlane");
     const provider: Writable = {
       apiVersion: "controlplane.example.test/v1beta1",
       kind: "ExampleControlPlane",
       metadata: { name: "example", namespace: HEALTHY, labels: { "cluster.x-k8s.io/cluster-name": HEALTHY } },
-      spec: { replicas: 3, version: "v1.37.0" },
+      spec: { replicas: 3, version: "v1.37.0", machineTemplate: {} },
       status: { replicas: 3, readyReplicas: 3, updatedReplicas: 1, unavailableReplicas: 1 },
     };
 
@@ -471,6 +473,98 @@ describe("the facts of each kind (P17)", () => {
         { label: "ready Machines", count: 3 },
         { label: "available Machines", count: 2 },
         { label: "up to date Machines", count: 1 },
+      ],
+      unit: "Machines",
+    });
+  });
+
+  it("of the KamajiControlPlane of kamaji-healthy: its counters in replicas, its version, the version that it reports with its field and the label, and no template (SPEC-0028, P10, P11, P13)", () => {
+    const details = detailsOf(
+      stateView("kamaji-healthy"),
+      "controlplane.cluster.x-k8s.io/KamajiControlPlane/freelens-capi-kamaji-healthy",
+    );
+
+    expect(factOf(details, "Replicas")).toEqual({
+      name: "Replicas",
+      form: "counters",
+      counters: ["desired", "current", "ready", "available", "up to date"].map((label) => ({ label, count: 1 })),
+      unit: "replicas",
+    });
+    expect(factOf(details, "Machines")).toBeUndefined();
+    expect(factOf(details, "Version")).toMatchObject({ text: "v1.36.4" });
+    expect(factOf(details, "Versions")).toEqual({
+      name: "Versions",
+      form: "text",
+      text: "v1.36.4 (status.version)",
+      deprecated: true,
+    });
+    expect(factOf(details, "Version of its Machines")).toBeUndefined();
+    expect(factOf(details, "Templates")).toBeUndefined();
+    // Its notes say why its activity is Unknown, in the words of P9 (SPEC-0028).
+    expect(details.status?.notes).toContain(
+      "This control plane has none of the conditions RollingOut, ScalingUp and ScalingDown, so whether it rolls out or scales cannot be read.",
+    );
+  });
+
+  it("of the KubeadmControlPlane of healthy: the version of its Machines from its status.version, and no row Versions (SPEC-0028, P11)", () => {
+    const details = detailsOf(
+      stateView("healthy"),
+      "controlplane.cluster.x-k8s.io/KubeadmControlPlane/freelens-capi-healthy-d2lgq",
+    );
+
+    expect(factOf(details, "Version of its Machines")).toEqual({
+      name: "Version of its Machines",
+      form: "text",
+      text: "v1.37.0",
+    });
+    expect(factOf(details, "Versions")).toBeUndefined();
+    expect(details.facts.some((fact) => "deprecated" in fact && fact.deprecated === true)).toBe(false);
+  });
+
+  it("of a control plane of a provider that writes status.versions: each version with its count in replicas, oldest first, under the name of that field and with no label (SPEC-0028, P11)", () => {
+    // kamaji-healthy, its KamajiControlPlane given by the case the status.versions that the contract names, which no
+    // captured KamajiControlPlane writes, beside its status.version.
+    const objects = setOf("kamaji-healthy");
+
+    named(objects, "KamajiControlPlane").status.versions = [
+      { version: "v1.37.0", replicas: 2 },
+      { version: "v1.36.4", replicas: 1 },
+    ];
+
+    const details = detailsOf(
+      viewOf(objects, TREE_CLUSTERS["kamaji-healthy"]),
+      "controlplane.cluster.x-k8s.io/KamajiControlPlane/freelens-capi-kamaji-healthy",
+    );
+
+    expect(factOf(details, "Versions")).toEqual({
+      name: "Versions",
+      form: "text",
+      text: "v1.36.4: 1 replica, v1.37.0: 2 replicas (status.versions)",
+    });
+  });
+
+  it("of the KamajiControlPlane of kamaji-upgrading and of kamaji-provisioning: the version that it asks for and the one that it reports, none while it reports an empty one", () => {
+    const upgrading = detailsOf(
+      stateView("kamaji-upgrading"),
+      "controlplane.cluster.x-k8s.io/KamajiControlPlane/freelens-capi-kamaji-upgrading",
+    );
+    const provisioning = detailsOf(
+      stateView("kamaji-provisioning"),
+      "controlplane.cluster.x-k8s.io/KamajiControlPlane/freelens-capi-kamaji-provisioning",
+    );
+
+    expect([factOf(upgrading, "Version"), factOf(upgrading, "Versions")]).toMatchObject([
+      { text: "v1.37.0" },
+      { text: "v1.36.4 (status.version)" },
+    ]);
+    expect(factOf(provisioning, "Versions")).toBeUndefined();
+    expect(factOf(provisioning, "Replicas")).toMatchObject({
+      counters: [
+        { label: "desired", count: 1 },
+        { count: undefined },
+        { count: undefined },
+        { count: undefined },
+        { count: undefined },
       ],
     });
   });

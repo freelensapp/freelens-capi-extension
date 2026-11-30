@@ -251,7 +251,10 @@ function FactValue({
   switch (fact.form) {
     case "text":
       return fact.tooltip === undefined ? (
-        <>{fact.text}</>
+        <>
+          {fact.text}
+          {fact.deprecated ? <Deprecated /> : null}
+        </>
       ) : (
         <WithTooltip tooltip={fact.tooltip} expandable={false} data-testid="capi-node-fact-text">
           {fact.text}
@@ -306,7 +309,7 @@ function FactsSection({ details, openNode }: { details: NodeDetails; openNode: (
       <DrawerTitle>{details.node.kind}</DrawerTitle>
       {details.facts.map((fact) =>
         fact.form === "counters" ? (
-          <CountersRow key={fact.name} counters={fact.counters} />
+          <CountersRow key={fact.name} counters={fact.counters} unit={fact.unit} />
         ) : (
           <DrawerItem key={fact.name} name={fact.name} data-testid="capi-node-fact">
             <FactValue fact={fact} openNode={openNode} />

@@ -22,8 +22,9 @@ jobs:
     # about twice what the job takes from the times of the probes, revised from the durations of its runs.
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    # Never on main (SPEC-0028, P7), which the form of a dispatch preselects: a run dispatched there skips the job.
-    if: github.ref != 'refs/heads/main'
+    # On a branch made for it alone (SPEC-0028, P7): never on main, which the form of a dispatch preselects, and never
+    # on a tag, which names a commit of main; a run dispatched there skips the job.
+    if: startsWith(github.ref, 'refs/heads/') && github.ref != 'refs/heads/main'
 
     steps:
       - name: Checkout

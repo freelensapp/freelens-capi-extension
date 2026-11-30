@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { ownNamespaceProblem } from "../e2e/scripts/commands.mts";
 import { applyPlan, creationLevels } from "../e2e/scripts/fixtures.mts";
-import { FIXTURE_STATES } from "../e2e/scripts/states.mts";
+import { SET_STATES } from "../e2e/scripts/sets.mts";
 import { LARGE_NAMESPACE, LARGE_WORKERS, largeCluster, workerName } from "../integration/__tests__/large-cluster";
 import { buildTree, evaluateTree, indexTree } from "../src/common/views/cluster-tree";
 import { StatusMemo } from "../src/common/views/context";
@@ -37,7 +37,7 @@ const spec = (object: KubeObject) => object.spec as Fields;
 describe("the large Cluster of the session of the tree (P22)", () => {
   it("is the Cluster of healthy in a namespace of its own, the namespace of no state, every object in it", () => {
     expect(large.namespace).toBe(LARGE_NAMESPACE);
-    expect(FIXTURE_STATES.map((state) => state.namespace)).not.toContain(LARGE_NAMESPACE);
+    expect(SET_STATES.map((state) => state.namespace)).not.toContain(LARGE_NAMESPACE);
     expect(ownNamespaceProblem(LARGE_NAMESPACE)).toBeUndefined();
     expect(large.objects.filter((object) => object.metadata.namespace !== LARGE_NAMESPACE)).toEqual([]);
     expect(large.cluster).toBe("freelens-capi-healthy");

@@ -1064,19 +1064,3 @@ export function fixtureReadme(
     ),
   ].join("\n\n")}\n`;
 }
-
-// The states of the command line, by their names, or every state that the command takes with `all`.
-export function statesOf(names: readonly string[], captured = false): FixtureState[] {
-  const states = FIXTURE_STATES.filter((state) => !captured || state.capture);
-
-  if (names.length === 1 && names[0] === "all") return [...states];
-  return names.map((name) => {
-    const state = states.find((item) => item.name === name);
-
-    ensure(
-      state,
-      `${name} is not a state of the fixtures${captured ? " that the scripts capture" : ""}: ${states.map((item) => item.name).join(", ")}, or all`,
-    );
-    return state;
-  });
-}

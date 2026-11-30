@@ -1,0 +1,200 @@
+apiVersion: kamaji.clastix.io/v1alpha1
+kind: TenantControlPlane
+metadata:
+  creationTimestamp: "2025-12-31T23:58:54Z"
+  finalizers:
+  - finalizer.kamaji.clastix.io
+  - finalizer.kamaji.clastix.io/soot
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-kamaji-version-refused
+  name: freelens-capi-kamaji-version-refused
+  namespace: freelens-capi-kamaji-version-refused
+  ownerReferences:
+  - apiVersion: controlplane.cluster.x-k8s.io/v1alpha2
+    blockOwnerDeletion: true
+    controller: true
+    kind: KamajiControlPlane
+    name: freelens-capi-kamaji-version-refused
+spec:
+  addons:
+    coreDNS: {}
+    kubeProxy: {}
+  controlPlane:
+    deployment:
+      additionalMetadata: {}
+      additionalVolumeMounts: {}
+      extraArgs: {}
+      podAdditionalMetadata: {}
+      registrySettings:
+        apiServerImage: kube-apiserver
+        controllerManagerImage: kube-controller-manager
+        registry: registry.k8s.io
+        schedulerImage: kube-scheduler
+      replicas: 1
+      resources:
+        apiServer: {}
+        controllerManager: {}
+        kine: {}
+        scheduler: {}
+      serviceAccountName: default
+      strategy: {}
+    service:
+      additionalMetadata: {}
+      serviceType: LoadBalancer
+  dataStore: default
+  kubernetes:
+    admissionControllers:
+    - CertificateApproval
+    - CertificateSigning
+    - CertificateSubjectRestriction
+    - DefaultIngressClass
+    - DefaultStorageClass
+    - DefaultTolerationSeconds
+    - LimitRanger
+    - MutatingAdmissionWebhook
+    - NamespaceLifecycle
+    - PersistentVolumeClaimResize
+    - Priority
+    - ResourceQuota
+    - RuntimeClass
+    - ServiceAccount
+    - StorageObjectInUseProtection
+    - TaintNodesByCondition
+    - ValidatingAdmissionWebhook
+    kubelet:
+      cgroupfs: systemd
+      preferredAddressTypes:
+      - InternalIP
+    version: v1.36.4
+  networkProfile:
+    clusterDomain: cluster.local
+    dnsServiceIPs:
+    - 10.128.0.10
+    podCidr: 10.244.0.0/16
+    podCidrs:
+    - 192.168.0.0/16
+    port: 6443
+    serviceCidr: 10.96.0.0/16
+    serviceCidrs:
+    - 10.128.0.0/12
+  writePermissions: {}
+status:
+  addons:
+    coreDNS:
+      enabled: true
+      lastUpdate: "2025-12-31T23:59:07Z"
+    konnectivity:
+      agent: {}
+      certificate: {}
+      clusterrolebinding: {}
+      configMap: {}
+      enabled: false
+      kubeconfig: {}
+      sa: {}
+      service:
+        loadBalancer: {}
+        name: ""
+        namespace: ""
+        port: 0
+    kubeProxy:
+      enabled: true
+      lastUpdate: "2025-12-31T23:59:07Z"
+  certificates:
+    apiServer:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:58:54Z"
+      secretName: freelens-capi-kamaji-version-refused-api-server-certificate
+    apiServerKubeletClient:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:58:54Z"
+      secretName: freelens-capi-kamaji-version-refused-api-server-kubelet-client-certificate
+    ca:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:58:54Z"
+      secretName: freelens-capi-kamaji-version-refused-ca
+    frontProxyCA:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:58:54Z"
+      secretName: freelens-capi-kamaji-version-refused-front-proxy-ca-certificate
+    frontProxyClient:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:58:54Z"
+      secretName: freelens-capi-kamaji-version-refused-front-proxy-client-certificate
+    sa:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:58:54Z"
+      secretName: freelens-capi-kamaji-version-refused-sa-certificate
+  controlPlaneEndpoint: 172.18.255.200:6443
+  kubeadmPhase:
+    bootstrapToken:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:59:29Z"
+  kubeadmconfig:
+    checksum: "00000000000000000000000000000000"
+    configmapName: freelens-capi-kamaji-version-refused-kubeadmconfig
+    lastUpdate: "2025-12-31T23:58:54Z"
+  kubeconfig:
+    admin:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:58:55Z"
+      secretName: freelens-capi-kamaji-version-refused-admin-kubeconfig
+    controllerManager:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:58:55Z"
+      secretName: freelens-capi-kamaji-version-refused-controller-manager-kubeconfig
+    scheduler:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:58:55Z"
+      secretName: freelens-capi-kamaji-version-refused-scheduler-kubeconfig
+  kubernetesResources:
+    deployment:
+      availableReplicas: 1
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:06Z"
+        lastUpdateTime: "2025-12-31T23:59:06Z"
+        message: Deployment has minimum availability.
+        reason: MinimumReplicasAvailable
+        status: "True"
+        type: Available
+      - lastTransitionTime: "2025-12-31T23:58:55Z"
+        lastUpdateTime: "2025-12-31T23:59:06Z"
+        message: ReplicaSet "freelens-capi-kamaji-version-refused-65ddc9fd6b" has successfully progressed.
+        reason: NewReplicaSetAvailable
+        status: "True"
+        type: Progressing
+      lastUpdate: "2025-12-31T23:59:06Z"
+      name: freelens-capi-kamaji-version-refused
+      namespace: freelens-capi-kamaji-version-refused
+      observedGeneration: 2
+      readyReplicas: 1
+      replicas: 1
+      selector: kamaji.clastix.io/name=freelens-capi-kamaji-version-refused
+      terminatingReplicas: 0
+      updatedReplicas: 1
+    service:
+      loadBalancer:
+        ingress:
+        - ip: 172.18.255.200
+          ipMode: VIP
+      name: freelens-capi-kamaji-version-refused
+      namespace: freelens-capi-kamaji-version-refused
+      port: 6443
+    version:
+      status: Ready
+      version: v1.36.4
+  observedGeneration: 1
+  storage:
+    certificate:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:58:55Z"
+      secretName: freelens-capi-kamaji-version-refused-datastore-certificate
+    config:
+      checksum: "00000000000000000000000000000000"
+      secretName: freelens-capi-kamaji-version-refused-datastore-config
+    dataStoreName: default
+    driver: etcd
+    setup:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:58:55Z"
+      schema: 2fd555d9-464d-4b74-8d5d-cadd8df4f29a
+      user: 2fd555d9-464d-4b74-8d5d-cadd8df4f29a

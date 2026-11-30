@@ -36,6 +36,7 @@ import { Common, Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
 import React, { useEffect, useState } from "react";
 import { annotationsOf } from "../../common/views/annotations";
+import { countIn } from "../../common/views/cluster-cells";
 import {
   clusterDetailsOf,
   readFailuresOf,
@@ -57,7 +58,7 @@ import type { ReactNode } from "react";
 
 import type { ClusterObject, ObjectStatus } from "../../common/status/index";
 import type { ShownAnnotations } from "../../common/views/annotations";
-import type { ActivityCell, HealthCell, Time, Tone } from "../../common/views/cluster-cells";
+import type { ActivityCell, CountedUnit, HealthCell, Time, Tone } from "../../common/views/cluster-cells";
 import type {
   Answer,
   ClusterDetails,
@@ -617,14 +618,25 @@ function ReferenceRows({
   );
 }
 
-function machines(count: number): string {
-  return count === 1 ? "1 Machine" : `${count} Machines`;
-}
-
-export function CountersRow({ counters }: { counters: readonly Counter[] | undefined }) {
+// The counters of a part, headed by the unit of what they count: Machines, or Replicas for a control plane that counts
+// no Machines, and the spinner in their place while that unit is not known (SPEC-0028, P10).
+export function CountersRow({
+  counters,
+  unit = "Machines",
+}: {
+  counters: readonly Counter[] | undefined;
+  unit?: CountedUnit | "pending";
+}) {
   if (counters === undefined) return null;
+  if (unit === "pending") {
+    return (
+      <DrawerItem name="Replicas" data-testid="capi-details-counters">
+        <Pending />
+      </DrawerItem>
+    );
+  }
   return (
-    <DrawerItem name="Machines" data-testid="capi-details-counters">
+    <DrawerItem name={unit === "Machines" ? "Machines" : "Replicas"} data-testid="capi-details-counters">
       {counters.map((counter, index) => (
         <React.Fragment key={counter.label}>
           {index === 0 ? "" : ", "}
@@ -639,15 +651,43 @@ export function CountersRow({ counters }: { counters: readonly Counter[] | undef
   );
 }
 
-function VersionsRow({ versions }: { versions: readonly VersionCount[] }) {
+// The versions of a part, each with its count in the unit of what it counts (SPEC-0028, P10); for a control plane whose
+// Cluster copies none, those of its object, followed by the name of their field, `status.version` with the label
+// "deprecated", or the spinner while that object loads (SPEC-0028, P11).
+function VersionsRow({
+  versions,
+  unit = "Machines",
+  from,
+  pending = false,
+}: {
+  versions: readonly VersionCount[];
+  unit?: CountedUnit | "pending";
+  from?: "status.versions" | "status.version";
+  pending?: boolean;
+}) {
+  if (pending) {
+    return (
+      <DrawerItem name="Versions" data-testid="capi-details-versions">
+        <Pending />
+      </DrawerItem>
+    );
+  }
   if (versions.length === 0) return null;
   return (
     <DrawerItem name="Versions" data-testid="capi-details-versions">
       {versions
         .map((entry) =>
-          entry.replicas === undefined ? entry.version : `${entry.version}: ${machines(entry.replicas)}`,
+          entry.replicas === undefined || unit === "pending"
+            ? entry.version
+            : `${entry.version}: ${countIn(entry.replicas, unit)}`,
         )
         .join(", ")}
+      {from === undefined ? null : (
+        <>
+          {` (${from})`}
+          {from === "status.version" ? <Deprecated /> : null}
+        </>
+      )}
     </DrawerItem>
   );
 }
@@ -756,8 +796,13 @@ function ControlPlaneView({ section, openNode }: { section: ControlPlaneSection;
       ) : (
         <p className={styles.remark}>Its control plane Machines could not be read.</p>
       )}
-      <CountersRow counters={section.counters} />
-      <VersionsRow versions={section.versions} />
+      <CountersRow counters={section.counters} unit={section.unit} />
+      <VersionsRow
+        versions={section.versions}
+        unit={section.unit}
+        from={section.versionsFrom}
+        pending={section.versionsPending}
+      />
       <DrawerItem name="Initialized" data-testid="capi-details-initialized">
         <AnswerView
           answer={section.initialized}

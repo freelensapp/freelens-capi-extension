@@ -29,6 +29,15 @@ export const TREE_CLUSTERS: Readonly<Record<string, string>> = {
   healthy: "freelens-capi-healthy",
   "machine-pool-without-machines": "freelens-capi-pool-without-machines",
   "machine-pools": "freelens-capi-machine-pools",
+  "kamaji-deleting": "freelens-capi-kamaji-deleting",
+  "kamaji-healthy": "freelens-capi-kamaji-healthy",
+  "kamaji-not-ready": "freelens-capi-kamaji-not-ready",
+  "kamaji-paused": "freelens-capi-kamaji-paused",
+  "kamaji-provisioning": "freelens-capi-kamaji-provisioning",
+  "kamaji-scaling": "freelens-capi-kamaji-scaling",
+  "kamaji-sleeping": "freelens-capi-kamaji-sleeping",
+  "kamaji-upgrading": "freelens-capi-kamaji-upgrading",
+  "kamaji-version-refused": "freelens-capi-kamaji-version-refused",
   "machine-without-node": "freelens-capi-without-node",
   "no-status": "freelens-capi-no-status",
   paused: "freelens-capi-paused",
@@ -94,6 +103,147 @@ Cluster freelens-capi-healthy
   Health checks
     MachineHealthCheck freelens-capi-healthy-d2lgq
     MachineHealthCheck freelens-capi-healthy-md-0-m9x7h
+`,
+  // The Kamaji sets of SPEC-0028: the KamajiControlPlane a leaf, which names no template and makes no Machine, and no
+  // node of the TenantControlPlane, an object of Kamaji that no field of the contract names (P13); the workers of a
+  // Cluster of Kamaji as those of any Cluster; the Cluster of `kamaji-deleting`, whose worker is gone with its binding,
+  // with no Add-ons, its selector applying to no Cluster that is deleting, and the templates of its MachineDeployment
+  // named by nothing and labelled with no Cluster.
+  "kamaji-deleting": `
+Cluster freelens-capi-kamaji-deleting
+  DevCluster freelens-capi-kamaji-deleting (infrastructure cluster)
+  KamajiControlPlane freelens-capi-kamaji-deleting (control plane)
+`,
+  "kamaji-healthy": `
+Cluster freelens-capi-kamaji-healthy
+  DevCluster freelens-capi-kamaji-healthy (infrastructure cluster)
+  KamajiControlPlane freelens-capi-kamaji-healthy (control plane)
+  Workers
+    MachineDeployment freelens-capi-kamaji-healthy-md-0
+      MachineSet freelens-capi-kamaji-healthy-md-0-7gpjd
+        Machine freelens-capi-kamaji-healthy-md-0-7gpjd-h8wss
+          DevMachine freelens-capi-kamaji-healthy-md-0-7gpjd-h8wss (infrastructure machine)
+          KubeadmConfig freelens-capi-kamaji-healthy-md-0-7gpjd-h8wss
+      Templates
+        DevMachineTemplate freelens-capi-kamaji-healthy-md-0 (template)
+        KubeadmConfigTemplate freelens-capi-kamaji-healthy-md-0
+  Add-ons
+    ClusterResourceSet cni-kindnet
+      ConfigMap cni-kindnet [applied]
+    ClusterResourceSetBinding freelens-capi-kamaji-healthy
+`,
+  "kamaji-not-ready": `
+Cluster freelens-capi-kamaji-not-ready
+  DevCluster freelens-capi-kamaji-not-ready (infrastructure cluster)
+  KamajiControlPlane freelens-capi-kamaji-not-ready (control plane)
+  Workers
+    MachineDeployment freelens-capi-kamaji-not-ready-md-0
+      MachineSet freelens-capi-kamaji-not-ready-md-0-jnlth
+        Machine freelens-capi-kamaji-not-ready-md-0-jnlth-gchz6
+          DevMachine freelens-capi-kamaji-not-ready-md-0-jnlth-gchz6 (infrastructure machine)
+          KubeadmConfig freelens-capi-kamaji-not-ready-md-0-jnlth-gchz6
+      Templates
+        DevMachineTemplate freelens-capi-kamaji-not-ready-md-0 (template)
+        KubeadmConfigTemplate freelens-capi-kamaji-not-ready-md-0
+  Add-ons
+    ClusterResourceSet cni-kindnet
+      ConfigMap cni-kindnet [applied]
+    ClusterResourceSetBinding freelens-capi-kamaji-not-ready
+`,
+  "kamaji-paused": `
+Cluster freelens-capi-kamaji-paused
+  DevCluster freelens-capi-kamaji-paused (infrastructure cluster)
+  KamajiControlPlane freelens-capi-kamaji-paused (control plane)
+  Workers
+    MachineDeployment freelens-capi-kamaji-paused-md-0
+      MachineSet freelens-capi-kamaji-paused-md-0-tdm64
+        Machine freelens-capi-kamaji-paused-md-0-tdm64-zjcm4
+          DevMachine freelens-capi-kamaji-paused-md-0-tdm64-zjcm4 (infrastructure machine)
+          KubeadmConfig freelens-capi-kamaji-paused-md-0-tdm64-zjcm4
+      Templates
+        DevMachineTemplate freelens-capi-kamaji-paused-md-0 (template)
+        KubeadmConfigTemplate freelens-capi-kamaji-paused-md-0
+  Add-ons
+    ClusterResourceSet cni-kindnet
+      ConfigMap cni-kindnet [applied]
+    ClusterResourceSetBinding freelens-capi-kamaji-paused
+`,
+  "kamaji-provisioning": `
+Cluster freelens-capi-kamaji-provisioning
+  DevCluster freelens-capi-kamaji-provisioning (infrastructure cluster)
+  KamajiControlPlane freelens-capi-kamaji-provisioning (control plane)
+`,
+  "kamaji-scaling": `
+Cluster freelens-capi-kamaji-scaling
+  DevCluster freelens-capi-kamaji-scaling (infrastructure cluster)
+  KamajiControlPlane freelens-capi-kamaji-scaling (control plane)
+  Workers
+    MachineDeployment freelens-capi-kamaji-scaling-md-0
+      MachineSet freelens-capi-kamaji-scaling-md-0-4lkln
+        Machine freelens-capi-kamaji-scaling-md-0-4lkln-5pwrp
+          DevMachine freelens-capi-kamaji-scaling-md-0-4lkln-5pwrp (infrastructure machine)
+          KubeadmConfig freelens-capi-kamaji-scaling-md-0-4lkln-5pwrp
+      Templates
+        DevMachineTemplate freelens-capi-kamaji-scaling-md-0 (template)
+        KubeadmConfigTemplate freelens-capi-kamaji-scaling-md-0
+  Add-ons
+    ClusterResourceSet cni-kindnet
+      ConfigMap cni-kindnet [applied]
+    ClusterResourceSetBinding freelens-capi-kamaji-scaling
+`,
+  "kamaji-sleeping": `
+Cluster freelens-capi-kamaji-sleeping
+  DevCluster freelens-capi-kamaji-sleeping (infrastructure cluster)
+  KamajiControlPlane freelens-capi-kamaji-sleeping (control plane)
+  Workers
+    MachineDeployment freelens-capi-kamaji-sleeping-md-0
+      MachineSet freelens-capi-kamaji-sleeping-md-0-w82mz
+        Machine freelens-capi-kamaji-sleeping-md-0-w82mz-9lqm7
+          DevMachine freelens-capi-kamaji-sleeping-md-0-w82mz-9lqm7 (infrastructure machine)
+          KubeadmConfig freelens-capi-kamaji-sleeping-md-0-w82mz-9lqm7
+      Templates
+        DevMachineTemplate freelens-capi-kamaji-sleeping-md-0 (template)
+        KubeadmConfigTemplate freelens-capi-kamaji-sleeping-md-0
+  Add-ons
+    ClusterResourceSet cni-kindnet
+      ConfigMap cni-kindnet [applied]
+    ClusterResourceSetBinding freelens-capi-kamaji-sleeping
+`,
+  "kamaji-upgrading": `
+Cluster freelens-capi-kamaji-upgrading
+  DevCluster freelens-capi-kamaji-upgrading (infrastructure cluster)
+  KamajiControlPlane freelens-capi-kamaji-upgrading (control plane)
+  Workers
+    MachineDeployment freelens-capi-kamaji-upgrading-md-0
+      MachineSet freelens-capi-kamaji-upgrading-md-0-s75j7
+        Machine freelens-capi-kamaji-upgrading-md-0-s75j7-bv944
+          DevMachine freelens-capi-kamaji-upgrading-md-0-s75j7-bv944 (infrastructure machine)
+          KubeadmConfig freelens-capi-kamaji-upgrading-md-0-s75j7-bv944
+      Templates
+        DevMachineTemplate freelens-capi-kamaji-upgrading-md-0 (template)
+        KubeadmConfigTemplate freelens-capi-kamaji-upgrading-md-0
+  Add-ons
+    ClusterResourceSet cni-kindnet
+      ConfigMap cni-kindnet [applied]
+    ClusterResourceSetBinding freelens-capi-kamaji-upgrading
+`,
+  "kamaji-version-refused": `
+Cluster freelens-capi-kamaji-version-refused
+  DevCluster freelens-capi-kamaji-version-refused (infrastructure cluster)
+  KamajiControlPlane freelens-capi-kamaji-version-refused (control plane)
+  Workers
+    MachineDeployment freelens-capi-kamaji-version-refused-md-0
+      MachineSet freelens-capi-kamaji-version-refused-md-0-nmk5k
+        Machine freelens-capi-kamaji-version-refused-md-0-nmk5k-fv68f
+          DevMachine freelens-capi-kamaji-version-refused-md-0-nmk5k-fv68f (infrastructure machine)
+          KubeadmConfig freelens-capi-kamaji-version-refused-md-0-nmk5k-fv68f
+      Templates
+        DevMachineTemplate freelens-capi-kamaji-version-refused-md-0 (template)
+        KubeadmConfigTemplate freelens-capi-kamaji-version-refused-md-0
+  Add-ons
+    ClusterResourceSet cni-kindnet
+      ConfigMap cni-kindnet [applied]
+    ClusterResourceSetBinding freelens-capi-kamaji-version-refused
 `,
   "machine-pool-without-machines": `
 Cluster freelens-capi-pool-without-machines
@@ -532,6 +682,10 @@ function unknown(...texts: string[]): ExpectedMarks[] {
   return texts.map((text) => ({ text, health: "Unknown", tones: VAGUE, activities: ["Unknown"] }));
 }
 
+function pausedHealthy(...texts: string[]): ExpectedMarks[] {
+  return texts.map((text) => ({ text, health: "Healthy", tones: OK, activities: ["Paused"], stale: true }));
+}
+
 function deleting(...texts: string[]): ExpectedMarks[] {
   return texts.map((text) => ({ text, health: "N/A", tones: [], activities: ["Deleting"] }));
 }
@@ -678,6 +832,219 @@ export const EXPECTED_MARKS: Readonly<Record<string, readonly ExpectedMarks[]>> 
       tones: IN_FLIGHT,
       activities: ["Provisioning", "Unknown"],
     },
+  ],
+  // The Kamaji sets of SPEC-0028, by the rows of the table of SPEC-0003 that `src/common/status/fixtures.test.ts` gives
+  // them (P1, P9): the activity Unknown of each KamajiControlPlane and of its Cluster but while they are deleting, the
+  // mark of SPEC-0003, P25 on the KamajiControlPlane and the objects of the worker of `kamaji-sleeping` and
+  // `kamaji-not-ready`, and the mark Older generation on the KamajiControlPlane of `kamaji-version-refused`, which
+  // follows its health in its cell, that of `kamaji-deleting` having none. The session reads them with every object
+  // created at the apply, as the API server writes its creation, so that the Provisioning of the workers of
+  // `kamaji-sleeping` and `kamaji-not-ready` holds over the window, within the first 30 minutes of their Cluster.
+  "kamaji-deleting": [
+    ...healthyIdle("DevCluster freelens-capi-kamaji-deleting (infrastructure cluster)"),
+    // With no health, the cell of each says N/A, and the mark Older generation of the KamajiControlPlane, which follows
+    // a health in a cell, shows in its details alone.
+    ...deleting(
+      "Cluster freelens-capi-kamaji-deleting",
+      "KamajiControlPlane freelens-capi-kamaji-deleting (control plane)",
+    ),
+  ],
+  "kamaji-healthy": [
+    { text: "Cluster freelens-capi-kamaji-healthy", health: "Healthy", tones: OK, activities: ["Unknown"] },
+    {
+      text: "KamajiControlPlane freelens-capi-kamaji-healthy (control plane)",
+      health: "Healthy",
+      tones: OK,
+      activities: ["Unknown"],
+    },
+    ...healthyIdle(
+      "DevCluster freelens-capi-kamaji-healthy (infrastructure cluster)",
+      "ClusterResourceSet cni-kindnet",
+    ),
+    ...healthyIdle(
+      "MachineDeployment freelens-capi-kamaji-healthy-md-0",
+      "MachineSet freelens-capi-kamaji-healthy-md-0-7gpjd",
+      "Machine freelens-capi-kamaji-healthy-md-0-7gpjd-h8wss",
+      "DevMachine freelens-capi-kamaji-healthy-md-0-7gpjd-h8wss (infrastructure machine)",
+      "KubeadmConfig freelens-capi-kamaji-healthy-md-0-7gpjd-h8wss",
+    ),
+  ],
+  "kamaji-not-ready": [
+    {
+      text: "Cluster freelens-capi-kamaji-not-ready",
+      health: "Unhealthy",
+      tones: IN_FLIGHT,
+      activities: ["Provisioning", "Unknown"],
+    },
+    {
+      text: "KamajiControlPlane freelens-capi-kamaji-not-ready (control plane)",
+      health: "Unhealthy",
+      tones: ["error"],
+      activities: ["Unknown"],
+      stale: true,
+    },
+    ...healthyIdle(
+      "DevCluster freelens-capi-kamaji-not-ready (infrastructure cluster)",
+      "DevMachine freelens-capi-kamaji-not-ready-md-0-jnlth-gchz6 (infrastructure machine)",
+      "KubeadmConfig freelens-capi-kamaji-not-ready-md-0-jnlth-gchz6",
+    ),
+    ...[
+      `MachineDeployment freelens-capi-kamaji-not-ready-md-0`,
+      `MachineSet freelens-capi-kamaji-not-ready-md-0-jnlth`,
+    ].map((text) => ({
+      text,
+      health: "Unhealthy",
+      tones: IN_FLIGHT,
+      activities: ["Provisioning"],
+      stale: true,
+    })),
+    {
+      text: "Machine freelens-capi-kamaji-not-ready-md-0-jnlth-gchz6",
+      health: "Unknown",
+      tones: VAGUE,
+      activities: ["Provisioning"],
+      stale: true,
+    },
+    { text: "ClusterResourceSet cni-kindnet", health: "Unhealthy", tones: ["error"], activities: ["Idle"] },
+  ],
+  "kamaji-paused": [
+    {
+      text: "Cluster freelens-capi-kamaji-paused",
+      health: "Healthy",
+      tones: OK,
+      activities: ["Paused", "Unknown"],
+      stale: true,
+    },
+    {
+      text: "KamajiControlPlane freelens-capi-kamaji-paused (control plane)",
+      health: "Healthy",
+      tones: OK,
+      activities: ["Paused", "Unknown"],
+      stale: true,
+    },
+    ...pausedHealthy("DevCluster freelens-capi-kamaji-paused (infrastructure cluster)"),
+    ...healthyIdle("ClusterResourceSet cni-kindnet"),
+    ...pausedHealthy(
+      "MachineDeployment freelens-capi-kamaji-paused-md-0",
+      "MachineSet freelens-capi-kamaji-paused-md-0-tdm64",
+      "Machine freelens-capi-kamaji-paused-md-0-tdm64-zjcm4",
+      "DevMachine freelens-capi-kamaji-paused-md-0-tdm64-zjcm4 (infrastructure machine)",
+      "KubeadmConfig freelens-capi-kamaji-paused-md-0-tdm64-zjcm4",
+    ),
+  ],
+  "kamaji-provisioning": [
+    {
+      text: "Cluster freelens-capi-kamaji-provisioning",
+      health: "Unhealthy",
+      tones: IN_FLIGHT,
+      activities: ["Provisioning", "Unknown"],
+    },
+    {
+      text: "KamajiControlPlane freelens-capi-kamaji-provisioning (control plane)",
+      health: "Unknown",
+      tones: VAGUE,
+      activities: ["Provisioning", "Unknown"],
+    },
+    ...healthyIdle("DevCluster freelens-capi-kamaji-provisioning (infrastructure cluster)"),
+  ],
+  "kamaji-scaling": [
+    { text: "Cluster freelens-capi-kamaji-scaling", health: "Unhealthy", tones: ["error"], activities: ["Unknown"] },
+    {
+      text: "KamajiControlPlane freelens-capi-kamaji-scaling (control plane)",
+      health: "Unhealthy",
+      tones: ["error"],
+      activities: ["Unknown"],
+    },
+    ...healthyIdle(
+      "DevCluster freelens-capi-kamaji-scaling (infrastructure cluster)",
+      "ClusterResourceSet cni-kindnet",
+    ),
+    ...healthyIdle(
+      "MachineDeployment freelens-capi-kamaji-scaling-md-0",
+      "MachineSet freelens-capi-kamaji-scaling-md-0-4lkln",
+      "Machine freelens-capi-kamaji-scaling-md-0-4lkln-5pwrp",
+      "DevMachine freelens-capi-kamaji-scaling-md-0-4lkln-5pwrp (infrastructure machine)",
+      "KubeadmConfig freelens-capi-kamaji-scaling-md-0-4lkln-5pwrp",
+    ),
+  ],
+  "kamaji-sleeping": [
+    {
+      text: "Cluster freelens-capi-kamaji-sleeping",
+      health: "Unhealthy",
+      tones: IN_FLIGHT,
+      activities: ["Provisioning", "Unknown"],
+    },
+    {
+      text: "KamajiControlPlane freelens-capi-kamaji-sleeping (control plane)",
+      health: "Unhealthy",
+      tones: ["error"],
+      activities: ["Unknown"],
+      stale: true,
+    },
+    ...healthyIdle(
+      "DevCluster freelens-capi-kamaji-sleeping (infrastructure cluster)",
+      "DevMachine freelens-capi-kamaji-sleeping-md-0-w82mz-9lqm7 (infrastructure machine)",
+      "KubeadmConfig freelens-capi-kamaji-sleeping-md-0-w82mz-9lqm7",
+    ),
+    ...[
+      `MachineDeployment freelens-capi-kamaji-sleeping-md-0`,
+      `MachineSet freelens-capi-kamaji-sleeping-md-0-w82mz`,
+    ].map((text) => ({
+      text,
+      health: "Unhealthy",
+      tones: IN_FLIGHT,
+      activities: ["Provisioning"],
+      stale: true,
+    })),
+    {
+      text: "Machine freelens-capi-kamaji-sleeping-md-0-w82mz-9lqm7",
+      health: "Unknown",
+      tones: VAGUE,
+      activities: ["Provisioning"],
+      stale: true,
+    },
+    { text: "ClusterResourceSet cni-kindnet", health: "Unhealthy", tones: ["error"], activities: ["Idle"] },
+  ],
+  "kamaji-upgrading": [
+    { text: "Cluster freelens-capi-kamaji-upgrading", health: "Healthy", tones: OK, activities: ["Unknown"] },
+    {
+      text: "KamajiControlPlane freelens-capi-kamaji-upgrading (control plane)",
+      health: "Healthy",
+      tones: OK,
+      activities: ["Upgrading", "Unknown"],
+    },
+    ...healthyIdle(
+      "DevCluster freelens-capi-kamaji-upgrading (infrastructure cluster)",
+      "ClusterResourceSet cni-kindnet",
+    ),
+    ...healthyIdle(
+      "MachineDeployment freelens-capi-kamaji-upgrading-md-0",
+      "MachineSet freelens-capi-kamaji-upgrading-md-0-s75j7",
+      "Machine freelens-capi-kamaji-upgrading-md-0-s75j7-bv944",
+      "DevMachine freelens-capi-kamaji-upgrading-md-0-s75j7-bv944 (infrastructure machine)",
+      "KubeadmConfig freelens-capi-kamaji-upgrading-md-0-s75j7-bv944",
+    ),
+  ],
+  "kamaji-version-refused": [
+    { text: "Cluster freelens-capi-kamaji-version-refused", health: "Healthy", tones: OK, activities: ["Unknown"] },
+    {
+      text: "KamajiControlPlane freelens-capi-kamaji-version-refused (control plane)",
+      health: "Degraded",
+      tones: ["warning"],
+      activities: ["Upgrading", "Unknown"],
+      stale: true,
+    },
+    ...healthyIdle(
+      "DevCluster freelens-capi-kamaji-version-refused (infrastructure cluster)",
+      "ClusterResourceSet cni-kindnet",
+    ),
+    ...healthyIdle(
+      "MachineDeployment freelens-capi-kamaji-version-refused-md-0",
+      "MachineSet freelens-capi-kamaji-version-refused-md-0-nmk5k",
+      "Machine freelens-capi-kamaji-version-refused-md-0-nmk5k-fv68f",
+      "DevMachine freelens-capi-kamaji-version-refused-md-0-nmk5k-fv68f (infrastructure machine)",
+      "KubeadmConfig freelens-capi-kamaji-version-refused-md-0-nmk5k-fv68f",
+    ),
   ],
   "machine-pool-without-machines": [
     {

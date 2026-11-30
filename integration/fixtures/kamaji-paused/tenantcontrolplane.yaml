@@ -1,0 +1,200 @@
+apiVersion: kamaji.clastix.io/v1alpha1
+kind: TenantControlPlane
+metadata:
+  creationTimestamp: "2025-12-31T23:58:51Z"
+  finalizers:
+  - finalizer.kamaji.clastix.io
+  - finalizer.kamaji.clastix.io/soot
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-kamaji-paused
+  name: freelens-capi-kamaji-paused
+  namespace: freelens-capi-kamaji-paused
+  ownerReferences:
+  - apiVersion: controlplane.cluster.x-k8s.io/v1alpha2
+    blockOwnerDeletion: true
+    controller: true
+    kind: KamajiControlPlane
+    name: freelens-capi-kamaji-paused
+spec:
+  addons:
+    coreDNS: {}
+    kubeProxy: {}
+  controlPlane:
+    deployment:
+      additionalMetadata: {}
+      additionalVolumeMounts: {}
+      extraArgs: {}
+      podAdditionalMetadata: {}
+      registrySettings:
+        apiServerImage: kube-apiserver
+        controllerManagerImage: kube-controller-manager
+        registry: registry.k8s.io
+        schedulerImage: kube-scheduler
+      replicas: 1
+      resources:
+        apiServer: {}
+        controllerManager: {}
+        kine: {}
+        scheduler: {}
+      serviceAccountName: default
+      strategy: {}
+    service:
+      additionalMetadata: {}
+      serviceType: LoadBalancer
+  dataStore: default
+  kubernetes:
+    admissionControllers:
+    - CertificateApproval
+    - CertificateSigning
+    - CertificateSubjectRestriction
+    - DefaultIngressClass
+    - DefaultStorageClass
+    - DefaultTolerationSeconds
+    - LimitRanger
+    - MutatingAdmissionWebhook
+    - NamespaceLifecycle
+    - PersistentVolumeClaimResize
+    - Priority
+    - ResourceQuota
+    - RuntimeClass
+    - ServiceAccount
+    - StorageObjectInUseProtection
+    - TaintNodesByCondition
+    - ValidatingAdmissionWebhook
+    kubelet:
+      cgroupfs: systemd
+      preferredAddressTypes:
+      - InternalIP
+    version: v1.36.4
+  networkProfile:
+    clusterDomain: cluster.local
+    dnsServiceIPs:
+    - 10.128.0.10
+    podCidr: 10.244.0.0/16
+    podCidrs:
+    - 192.168.0.0/16
+    port: 6443
+    serviceCidr: 10.96.0.0/16
+    serviceCidrs:
+    - 10.128.0.0/12
+  writePermissions: {}
+status:
+  addons:
+    coreDNS:
+      enabled: true
+      lastUpdate: "2025-12-31T23:59:04Z"
+    konnectivity:
+      agent: {}
+      certificate: {}
+      clusterrolebinding: {}
+      configMap: {}
+      enabled: false
+      kubeconfig: {}
+      sa: {}
+      service:
+        loadBalancer: {}
+        name: ""
+        namespace: ""
+        port: 0
+    kubeProxy:
+      enabled: true
+      lastUpdate: "2025-12-31T23:59:04Z"
+  certificates:
+    apiServer:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:58:51Z"
+      secretName: freelens-capi-kamaji-paused-api-server-certificate
+    apiServerKubeletClient:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:58:51Z"
+      secretName: freelens-capi-kamaji-paused-api-server-kubelet-client-certificate
+    ca:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:58:51Z"
+      secretName: freelens-capi-kamaji-paused-ca
+    frontProxyCA:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:58:51Z"
+      secretName: freelens-capi-kamaji-paused-front-proxy-ca-certificate
+    frontProxyClient:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:58:51Z"
+      secretName: freelens-capi-kamaji-paused-front-proxy-client-certificate
+    sa:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:58:51Z"
+      secretName: freelens-capi-kamaji-paused-sa-certificate
+  controlPlaneEndpoint: 172.18.255.200:6443
+  kubeadmPhase:
+    bootstrapToken:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:59:27Z"
+  kubeadmconfig:
+    checksum: "00000000000000000000000000000000"
+    configmapName: freelens-capi-kamaji-paused-kubeadmconfig
+    lastUpdate: "2025-12-31T23:58:51Z"
+  kubeconfig:
+    admin:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:58:52Z"
+      secretName: freelens-capi-kamaji-paused-admin-kubeconfig
+    controllerManager:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:58:52Z"
+      secretName: freelens-capi-kamaji-paused-controller-manager-kubeconfig
+    scheduler:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:58:52Z"
+      secretName: freelens-capi-kamaji-paused-scheduler-kubeconfig
+  kubernetesResources:
+    deployment:
+      availableReplicas: 1
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:03Z"
+        lastUpdateTime: "2025-12-31T23:59:03Z"
+        message: Deployment has minimum availability.
+        reason: MinimumReplicasAvailable
+        status: "True"
+        type: Available
+      - lastTransitionTime: "2025-12-31T23:58:52Z"
+        lastUpdateTime: "2025-12-31T23:59:03Z"
+        message: ReplicaSet "freelens-capi-kamaji-paused-74c95f4658" has successfully progressed.
+        reason: NewReplicaSetAvailable
+        status: "True"
+        type: Progressing
+      lastUpdate: "2025-12-31T23:59:03Z"
+      name: freelens-capi-kamaji-paused
+      namespace: freelens-capi-kamaji-paused
+      observedGeneration: 2
+      readyReplicas: 1
+      replicas: 1
+      selector: kamaji.clastix.io/name=freelens-capi-kamaji-paused
+      terminatingReplicas: 0
+      updatedReplicas: 1
+    service:
+      loadBalancer:
+        ingress:
+        - ip: 172.18.255.200
+          ipMode: VIP
+      name: freelens-capi-kamaji-paused
+      namespace: freelens-capi-kamaji-paused
+      port: 6443
+    version:
+      status: Ready
+      version: v1.36.4
+  observedGeneration: 1
+  storage:
+    certificate:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:58:52Z"
+      secretName: freelens-capi-kamaji-paused-datastore-certificate
+    config:
+      checksum: "00000000000000000000000000000000"
+      secretName: freelens-capi-kamaji-paused-datastore-config
+    dataStoreName: default
+    driver: etcd
+    setup:
+      checksum: "00000000000000000000000000000000"
+      lastUpdate: "2025-12-31T23:58:52Z"
+      schema: cff43ce6-8ac9-4cdd-9851-7db0290987f9
+      user: cff43ce6-8ac9-4cdd-9851-7db0290987f9

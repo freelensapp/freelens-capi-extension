@@ -77,6 +77,8 @@ export const TREE_APIS = {
   devMachines: api("DevMachine", "infrastructure.cluster.x-k8s.io", "v1beta2", "devmachines"),
   devMachineTemplates: api("DevMachineTemplate", "infrastructure.cluster.x-k8s.io", "v1beta2", "devmachinetemplates"),
   devMachinePools: api("DevMachinePool", "infrastructure.cluster.x-k8s.io", "v1beta2", "devmachinepools"),
+  // The control plane of the Kamaji sets of SPEC-0028, a kind of a provider at `v1alpha2` (K1, K2).
+  kamajiControlPlanes: api("KamajiControlPlane", "controlplane.cluster.x-k8s.io", "v1alpha2", "kamajicontrolplanes"),
 } as const;
 
 // A store of the host for one API.
@@ -192,6 +194,15 @@ export const DEV_DEFINITIONS = [
     "cluster.x-k8s.io/v1beta2": "v1beta2",
     "cluster.x-k8s.io/provider": "infrastructure-docker",
   }),
+);
+
+// The definition of the KamajiControlPlane on the first tier: the contract label of the release of the provider, and
+// the label of the provider that clusterctl gives its components, which the scripts give it there (SPEC-0028, K2, P8).
+export const KAMAJI_CONTROL_PLANES = definition(
+  "kamajicontrolplanes.controlplane.cluster.x-k8s.io",
+  "controlplane.cluster.x-k8s.io",
+  "KamajiControlPlane",
+  { "cluster.x-k8s.io/v1beta2": "v1alpha2", "cluster.x-k8s.io/provider": "control-plane-kamaji" },
 );
 
 // The host of a cluster that serves Cluster API: the APIs and the stores of the kinds named, and the store of

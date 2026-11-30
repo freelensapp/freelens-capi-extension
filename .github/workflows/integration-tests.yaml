@@ -334,9 +334,10 @@ jobs:
 
       # The tests run their sessions against the one app: the install test;
       # the session of the fixtures, which opens the kind cluster named by
-      # TEST_KIND_CLUSTER_NAME, with the fixtures of TEST_FIXTURE_STATE among
-      # those that the steps above applied, and reads it through the
-      # kubeconfig of the profile; and the sessions of the views, which read
+      # TEST_KIND_CLUSTER_NAME, with the fixtures of the states that
+      # TEST_FIXTURE_STATE names among those that the steps above applied,
+      # `healthy` and a Kamaji set (SPEC-0028, "Tests"), and reads it through
+      # the kubeconfig of the profile; and the sessions of the views, which read
       # the fixtures of every state, the restricted one as a second identity
       # whose kubeconfig it writes in TEST_RESTRICTED_KUBECONFIG_FOLDER, and
       # the session of the tree of a Cluster, which also makes the large
@@ -354,7 +355,7 @@ jobs:
         env:
           FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
           TEST_KIND_CLUSTER_NAME: freelens-capi-definitions
-          TEST_FIXTURE_STATE: healthy
+          TEST_FIXTURE_STATE: healthy,kamaji-healthy
           TEST_RESTRICTED_KUBECONFIG_FOLDER: ${{ runner.temp }}/freelens-capi-restricted
           KUBECONFIG: ${{ runner.temp }}/freelens-capi-definitions.kubeconfig
 
