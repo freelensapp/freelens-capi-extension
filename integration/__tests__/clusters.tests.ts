@@ -35,8 +35,8 @@ import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   CAPTURE_TIME,
-  FIXTURE_RESOURCES,
   FIXTURES_FOLDER,
+  fixtureResourcesOn,
   readFixtureSet,
   secondsBetween,
   shiftTimes,
@@ -530,10 +530,11 @@ function readsAGroupOfTheView(request: SentRequest): boolean {
 // The version of every object of the fixtures, by kind, namespace and name.
 async function versionsOfFixtures(): Promise<Map<string, string>> {
   // Only the four fields that the check needs, one object a line: the objects of every state as JSON are more than
-  // the default buffer of a child process holds.
+  // the default buffer of a child process holds. The kinds are those of the fixtures on the cluster of the
+  // definitions, the KamajiControlPlanes and the TenantControlPlanes among them (SPEC-0028, P6).
   const listed = await kubectl([
     "get",
-    FIXTURE_RESOURCES.join(","),
+    fixtureResourcesOn("definitions").join(","),
     "--all-namespaces",
     "--output",
     'jsonpath={range .items[*]}{.kind}{"\\t"}{.metadata.namespace}{"\\t"}{.metadata.name}{"\\t"}{.metadata.resourceVersion}{"\\n"}{end}',

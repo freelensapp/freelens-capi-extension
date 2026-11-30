@@ -3497,6 +3497,12 @@ these were decided while implementing it:
   `kamaji-healthy`. It leaves no refusal and no throttling out of its errors.
   With `TEST_SCREENSHOTS_DIR` set it takes the two screenshots of P18 for the
   check of the themes.
+- Decided while implementing: the checks of "Safety" of the sessions of the
+  Clusters and of the tree read the version of every object of the kinds of the
+  fixtures on the cluster of the definitions, the KamajiControlPlanes and the
+  TenantControlPlanes among them, through `fixtureResourcesOn`, where they read
+  those of the kinds of SPEC-0002 alone, so that a write of the frame to an
+  object of Kamaji shows there too ("Tests", "In Freelens", 4).
 - Decided while implementing: the words of the row Tenant of an extension not
   enabled, which the three sessions that install no Kamaji extension read, are
   written once, by hand, in `tree-expectations.ts`, and a unit case compares

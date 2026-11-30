@@ -54,7 +54,7 @@ import { mkdirSync } from "node:fs";
 import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { applyObjects, openDefinitions, removeObjects } from "../../e2e/scripts/commands.mts";
-import { FIXTURE_RESOURCES, FIXTURES_FOLDER, readFixtureSet } from "../../e2e/scripts/fixtures.mts";
+import { FIXTURES_FOLDER, fixtureResourcesOn, readFixtureSet } from "../../e2e/scripts/fixtures.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
 import { CONTRACT_FIELDS, contractFieldsOf } from "./definition-fields";
 import {
@@ -260,11 +260,13 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
     ownWrites.set(key, version);
   }
 
-  // The version of every object of the fixtures, by kind, namespace and name, one object a line.
+  // The version of every object of the fixtures, by kind, namespace and name, one object a line: the kinds of the
+  // fixtures on the cluster of the definitions, the KamajiControlPlanes and the TenantControlPlanes among them
+  // (SPEC-0028, P6).
   function versionsOfFixtures(): Map<string, string> {
     const listed = cluster.kubectl([
       "get",
-      FIXTURE_RESOURCES.join(","),
+      fixtureResourcesOn("definitions").join(","),
       "--all-namespaces",
       "--output",
       'jsonpath={range .items[*]}{.kind}{"\\t"}{.metadata.namespace}{"\\t"}{.metadata.name}{"\\t"}{.metadata.resourceVersion}{"\\n"}{end}',

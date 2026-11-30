@@ -468,6 +468,29 @@ describe("the store of the TenantControlPlanes among the stores of the page (SPE
     expect(tenantKind([KAMAJI], new DefinitionReads())).toMatchObject({ store: undefined, gate: "pending" });
   });
 
+  it("stays pending while the definitions, read, serve the kind and the host has registered no API for it yet, and joins once it has", () => {
+    const store = new FakeStore(TENANT_API);
+    const definitions = new DefinitionReads();
+    const seen: (string | undefined)[] = [];
+
+    serveKamaji({ api: false });
+    host.enableExtension(KAMAJI_EXTENSION_NAME);
+
+    const stop = autorun(() => {
+      const kind = tenantKind([KAMAJI], definitions);
+
+      seen.push(kind?.store === undefined ? kind?.gate : "store");
+    });
+
+    // The host registers the API of a definition a moment after it has read it: the registry is observable. Its store
+    // is there for the API as the registry changes, as the host gives the store of an API of a definition when asked.
+    host.stores.set(TENANT_API.apiBase, store);
+    host.registerApi(TENANT_API);
+    stop();
+    expect(seen).toEqual(["pending", "store"]);
+    expect(host.crdGet).not.toHaveBeenCalled();
+  });
+
   it("the definitions not listed: joins on an API of the kind that the host registered from the discovery, with no definition asked by its name", () => {
     const store = serveKamaji();
 

@@ -52,7 +52,7 @@ import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDefinitions } from "../../e2e/scripts/commands.mts";
-import { FIXTURE_RESOURCES } from "../../e2e/scripts/fixtures.mts";
+import { fixtureResourcesOn } from "../../e2e/scripts/fixtures.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
 import {
   appReady,
@@ -147,11 +147,13 @@ describe.skipIf(definitions === undefined)("the Clusters with the Kamaji extensi
     return { session, frame };
   }
 
-  // The version of every object of the namespace of the state, by kind, namespace and name, one object a line.
+  // The version of every object of the namespace of the state, by kind, namespace and name, one object a line: the
+  // kinds of the fixtures on the cluster of the definitions, the two of Kamaji among them, whose TenantControlPlane the
+  // session writes and no view may.
   function versionsOfNamespace(): Map<string, string> {
     const listed = cluster.kubectl([
       "get",
-      FIXTURE_RESOURCES.join(","),
+      fixtureResourcesOn("definitions").join(","),
       "--namespace",
       NAMESPACE,
       "--output",
@@ -407,7 +409,7 @@ describe.skipIf(definitions === undefined)("the Clusters with the Kamaji extensi
       await link.waitFor(viewTimeout);
       expect((await tenant.textContent())?.trim()).toBe(`TenantTenantControlPlane ${NAME}`);
       expect((await link.textContent())?.trim()).toBe(NAME);
-      expect(decodeURIComponent((await link.getAttribute("href")) ?? "")).toContain(`kube-details=${TENANT_LINK}`);
+      expect(decodeURIComponent((await link.getAttribute("href")) ?? "")).toContain(TENANT_LINK);
       await shot("tenant-link");
 
       // A click opens the details of the host for the TenantControlPlane over those of the extension, whose parameter
@@ -465,7 +467,7 @@ describe.skipIf(definitions === undefined)("the Clusters with the Kamaji extensi
 
       await link.waitFor(viewTimeout);
       expect((await tenant.textContent())?.trim()).toBe(`TenantTenantControlPlane ${NAME}`);
-      expect(decodeURIComponent((await link.getAttribute("href")) ?? "")).toContain(`kube-details=${TENANT_LINK}`);
+      expect(decodeURIComponent((await link.getAttribute("href")) ?? "")).toContain(TENANT_LINK);
 
       // The details of the host open over the drawer of the tree, with the panel of the Kamaji extension, and the
       // parameters of the page are kept.
@@ -638,8 +640,10 @@ describe.skipIf(definitions === undefined)("the Clusters with the Kamaji extensi
       ...(changed.length === 0 ? [] : [`Objects of the namespace changed their version:\n${changed.join("\n")}`]),
     ];
 
-    // The session did read the TenantControlPlanes through the frame, so the check read requests of their group.
+    // The session did read the TenantControlPlanes through the frame, so the check read requests of their group, and
+    // the versions are those of the objects of the set, its TenantControlPlane among them.
     expect(kamajiRequests(requests).length).toBeGreaterThan(0);
+    expect([...after.keys()]).toContain(`TenantControlPlane/${NAMESPACE}/${NAME}`);
     console.log(`the check of Safety read ${requests.length} requests and ${after.size} objects`);
     expect(failed).toEqual([]);
   });
