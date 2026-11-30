@@ -554,6 +554,7 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
           // The details of the node of the KamajiControlPlane: the row Tenant as the text of an extension not enabled,
           // with the name of its package and no link, since this session installs no Kamaji extension; the tree, which
           // is the expected one, holds no node of its TenantControlPlane (SPEC-0028, P13, P17).
+          await rowInView(tree, `controlplane.cluster.x-k8s.io/KamajiControlPlane/${name}`);
           await clickName(tree, `controlplane.cluster.x-k8s.io/KamajiControlPlane/${name}`);
 
           const tenant = (await detailsShow(`KamajiControlPlane: ${name}`))

@@ -1091,7 +1091,7 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
   });
 
   it(
-    "says on the Kamaji Clusters why their activity is Unknown, counts their control plane in replicas and shows the version that it reports, in the list and in the details (1, 5; SPEC-0028, P9 to P12)",
+    "says on the Kamaji Clusters why their activity is Unknown, counts their control plane in replicas and shows the version that it reports, in the list and in the details, with the row Tenant as the text of an extension that is not enabled (1, 5; SPEC-0028, P9 to P12, P17)",
     async () => {
       const cluster = opened();
       const kamaji = EXPECTED.filter((row) => row.state.startsWith("kamaji-")).map((row) => row.state);
@@ -1143,7 +1143,8 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
       // The details: the section Control plane of kamaji-healthy, its object a link to the details of the host at the
       // version of its contract label, its counters headed Replicas, its version with its field and the label; those of
       // kamaji-provisioning, one desired and N/A for each other counter, and no row Versions; those of kamaji-sleeping,
-      // each counter 0. The mark of SPEC-0003, P25 of its control plane is in the tree, whose node shows it.
+      // each counter 0. The mark of SPEC-0003, P25 of its control plane is in the tree, whose node shows it. In each,
+      // the row Tenant, after the object of the control plane, is the text of an extension that is not enabled.
       const shown: Record<string, { counters: string; versions: string | undefined }> = {
         "kamaji-healthy": {
           counters: "Replicas1 desired, 1 current, 1 ready, 1 available, 1 up to date",
@@ -1191,6 +1192,7 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
         // its package and no link, since this session installs no Kamaji extension (SPEC-0028, P17).
         const tenant = section.getByTestId("capi-details-tenant");
 
+        await tenant.waitFor(viewTimeout);
         expect((await tenant.textContent())?.trim(), state).toBe(`Tenant${TENANT_NOT_ENABLED}`);
         expect(await tenant.locator("a").count(), state).toBe(0);
         expect(
