@@ -4,7 +4,7 @@ import { clusterContextOf, clusterPartsOf, clusterRowOf, contextVersions, indexC
 import { NO_READS, reduceReads } from "./read-state";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
-import type { ClusterObject, KubeObjectData, OperatorProviderObject } from "../status/index";
+import type { ClusterObject, KubeObjectData, OperatorProviderObject, StatusContext } from "../status/index";
 import type { ContextObjects } from "./context";
 import type { ReadEvent, ReadFailure, ReadsState } from "./read-state";
 import type { ResolvedReference } from "./references";
@@ -161,11 +161,27 @@ describe("the context of each Cluster of the fixtures (SPEC-0003, What it takes 
       const objects = fixtureSet(state);
       const index = indexContext(objectsOf(objects, readsOf(namespacesOf(objects))));
       const [cluster] = ofKind<ClusterObject>(objects, "Cluster");
-      const parts = clusterPartsOf(index, cluster, CAPTURE, new StatusMemo());
+      // The context that the views give the model for each object, as the memo of its results receives it.
+      const given = new Map<unknown, StatusContext>();
+      const memo = new (class extends StatusMemo {
+        status(...args: Parameters<StatusMemo["status"]>) {
+          given.set(args[0], args[1]);
+          return super.status(...args);
+        }
+      })();
+      const parts = clusterPartsOf(index, cluster, CAPTURE, memo);
       const controlPlane = parts.controlPlane;
 
       if (typeof controlPlane !== "object") throw new Error(`no control plane given: ${controlPlane}`);
       expect(controlPlane.object.kind).toBe("KamajiControlPlane");
+      // The role, the contract of its definition and its provider, in the context that the model evaluates it with:
+      // asserted there for every state, since the KamajiControlPlane of kamaji-deleting, a deleting object, reaches
+      // no rule that reads a field by the contract, so that its notes cannot tell a context without one.
+      expect(given.get(controlPlane.object)).toMatchObject({
+        role: "control-plane",
+        contract: "v1beta2",
+        provider: "control-plane-kamaji",
+      });
       if (health === undefined) {
         // Deleting, it has no health, and no activity but Deleting, so no note on the conditions of its activities.
         const { activities } = controlPlane.status;
