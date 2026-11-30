@@ -54,7 +54,10 @@ export type KindFeeds =
   | "nodes"
   // The ClusterResourceSetBindings, which the model of a ClusterResourceSet takes (SPEC-0003, "What it takes and
   // returns"; SPEC-0005, P6).
-  | "bindings";
+  | "bindings"
+  // The TenantControlPlanes of Kamaji, which the details of a control plane read for their row Tenant, and no model
+  // takes: no node of the tree, and no input of a health or of an activity (SPEC-0028, P13, P16).
+  | "tenant";
 
 interface RunningLoad {
   readonly id: number;
@@ -440,7 +443,7 @@ function refusalLine(descriptor: KindDescriptor, failures: readonly ReadFailure[
     : [];
 }
 
-const FEEDS_WORDS: Record<Exclude<KindFeeds, "rows" | "infrastructure" | "nodes" | "bindings">, string> = {
+const FEEDS_WORDS: Record<Exclude<KindFeeds, "rows" | "infrastructure" | "nodes" | "bindings" | "tenant">, string> = {
   machines: "their activities read Unknown where their Machines count, never Idle",
   "machine-sets": "the activities of their MachineDeployments, and so their own, read Unknown, never Idle",
   parts: "their activities read Unknown, never Idle",
@@ -461,6 +464,8 @@ function whatItLeavesOut(feeds: KindFeeds): string {
       return "";
     case "infrastructure":
       return "Until they can be read, the details of the Clusters of those namespaces show their infrastructure cluster as text, with no health.";
+    case "tenant":
+      return "Until they can be read, the details of the Clusters of those namespaces whose control plane is a KamajiControlPlane show its tenant as text, with the reason.";
     default:
       return `Until they can be read, the Clusters of those namespaces are evaluated without them, which the status model notes: ${FEEDS_WORDS[feeds]}.`;
   }
@@ -493,6 +498,13 @@ const TREE_MODEL_WORDS: Readonly<Partial<Record<KindFeeds, string>>> = {
 const NAMES_PROVIDER_KINDS: readonly KindFeeds[] = ["machines", "machine-sets", "parts", "machine-pools"];
 
 function treeLines({ feeds }: KindDescriptor): string[] {
+  // The TenantControlPlanes are no nodes of the tree (SPEC-0028, P13, P16): their notice names none.
+  if (feeds === "tenant") {
+    return [
+      "Until they can be read, the details of the node of the control plane show its tenant as text, with the reason.",
+    ];
+  }
+
   const unread = NAMES_PROVIDER_KINDS.includes(feeds)
     ? ", and so do the objects that only they name, since the tree learns their kinds from them"
     : feeds === "bindings"

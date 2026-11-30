@@ -709,3 +709,69 @@ describe("the first loads of a view (SPEC-0005, P13)", () => {
     expect(firstLoadsEnded(run([started], machinesFailed), [CLUSTERS, MACHINES])).toBe(true);
   });
 });
+
+describe("the TenantControlPlanes of Kamaji, which feed `tenant` (SPEC-0028, P13, P16)", () => {
+  const TENANTS = "/apis/kamaji.clastix.io/v1alpha1/tenantcontrolplanes";
+  const tenants: KindDescriptor & { key: string } = {
+    key: TENANTS,
+    kind: "TenantControlPlane",
+    noun: "TenantControlPlanes",
+    resource: "tenantcontrolplanes",
+    group: "kamaji.clastix.io",
+    feeds: "tenant",
+  };
+
+  it("the notice of the list says that the details show the tenant as text, with the reason, and the permission", () => {
+    const state = run([FILTER_AB, ...load(CLUSTERS, 1, ["a", "b"]), ...load(TENANTS, 2, ["a", "b"], [REFUSED_A])]);
+    const [notice] = listNotices(state, clusters, [tenants], 1).overList;
+
+    expect(notice).toMatchObject({
+      id: "kind:TenantControlPlane",
+      tone: "warning",
+      title: "The TenantControlPlanes could not all be read",
+      messages: [REFUSED_A.message],
+    });
+    expect(notice.lines).toEqual([
+      "Reading them takes get, list and watch on tenantcontrolplanes of kamaji.clastix.io, in those namespaces or over the whole cluster.",
+      "Until they can be read, the details of the Clusters of those namespaces whose control plane is a KamajiControlPlane show its tenant as text, with the reason.",
+    ]);
+    // No Cluster is evaluated without them: the status model takes no tenant.
+    expect(notice.lines.join(" ")).not.toMatch(/status model|Unknown|Idle/);
+  });
+
+  it("the notice of the tree says that the details of the node of the control plane show the tenant as text, and names no node", () => {
+    const state = run([
+      { type: "filter-changed", namespaces: ["a"], selectedAll: false },
+      ...load(TENANTS, 1, ["a"], [REFUSED_A]),
+    ]);
+    const [notice] = treeNotices(state, [tenants]);
+
+    expect(notice.title).toBe("The TenantControlPlanes could not all be read");
+    expect(notice.lines).toEqual([
+      "Reading them takes get, list and watch on tenantcontrolplanes of kamaji.clastix.io, in those namespaces or over the whole cluster.",
+      "Until they can be read, the details of the node of the control plane show its tenant as text, with the reason.",
+    ]);
+    expect(notice.lines.join(" ")).not.toMatch(/nodes in the tree|read as not read|status model/);
+  });
+
+  it("the notice of the tree after a refresh that failed on them names no node either", () => {
+    const state = run([
+      { type: "filter-changed", namespaces: ["a"], selectedAll: false },
+      ...load(TENANTS, 1, ["a"]),
+      { type: "refresh-failed", kind: TENANTS, failure: FAILED, at: 5 },
+    ]);
+    const [notice] = treeNotices(state, [tenants]);
+
+    expect(notice.title).toBe(`The TenantControlPlanes could not be read again, at ${TIME}`);
+    expect(notice.lines).toEqual([
+      "Until they can be read, the details of the node of the control plane show its tenant as text, with the reason.",
+    ]);
+  });
+
+  it("a refusal of the TenantControlPlanes in one namespace holds them back there alone", () => {
+    const state = run([FILTER_AB, ...load(TENANTS, 1, ["b"]), ...load(TENANTS, 2, ["a"], [REFUSED_A])]);
+
+    expect(namespaceRead(state, TENANTS, "a").state).toBe("held");
+    expect(namespaceRead(state, TENANTS, "b").state).toBe("read");
+  });
+});

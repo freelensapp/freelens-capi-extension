@@ -15,8 +15,12 @@ import {
   definition,
   hostObject,
   KAMAJI_CONTROL_PLANES,
+  KAMAJI_EXTENSION_NAME,
   serve,
+  TENANT_API,
+  TENANT_CONTROL_PLANES,
   TREE_APIS,
+  tenantDefinition,
 } from "../../../test/host-stores";
 import { hostObjects, objectsOfStates, sourceOf } from "../../../test/view-sources";
 import { buildTree, indexTree } from "../../common/views/cluster-tree";
@@ -1542,6 +1546,328 @@ describe("a first read of a kind that runs, which does not stay false once it is
     release();
     await settle();
     expect(read.firstLoadsRun()).toBe(false);
+    stop();
+  });
+});
+
+// The cases of SPEC-0028, "Tests", "Unit", `cluster-namespace-read.test.tsx` (P15, P16): the reads of one Cluster and
+// of the tree build a store of the TenantControlPlanes only while the Kamaji extension is enabled, the cluster serves
+// the kind at `v1alpha1`, as the store of definitions says, or, once that store has failed, as an API of the kind that
+// the host registered from the discovery says, and their Cluster names a KamajiControlPlane; never registered; once
+// their first loads have ended, which end without it; and they drop it when the extension is disabled.
+describe("the TenantControlPlanes of a view of one Cluster (SPEC-0028, P15, P16)", () => {
+  const KAMAJI = "freelens-capi-kamaji-healthy";
+  const TENANTS = "controlplane.cluster.x-k8s.io/KamajiControlPlane";
+
+  // The host of a cluster that serves the kinds of the tree and, when the case says so, the TenantControlPlanes: their
+  // API, a store of the host for it, whose loads the case counts, and their definition.
+  function serveKamaji(how: { api?: boolean; definition?: HostObject | "none"; state?: string } = {}) {
+    const objects = objectsOfStates([how.state ?? "kamaji-healthy"]);
+    const stores = serve(undefined, [
+      ...DEFINITIONS,
+      DEV_CLUSTERS,
+      ...DEV_DEFINITIONS,
+      KAMAJI_CONTROL_PLANES,
+      ...(how.definition === "none" ? [] : [how.definition ?? TENANT_CONTROL_PLANES]),
+    ]);
+    const hostStore = { loadAll: vi.fn(), subscribe: vi.fn(), api: TENANT_API };
+
+    for (const api of Object.values(TREE_APIS)) host.registerApi(api);
+    if (how.api !== false) host.registerApi(TENANT_API, hostStore);
+    for (const api of [...Object.values(APIS), ...Object.values(TREE_APIS), TENANT_API]) {
+      host.cluster.set(api.apiBase, { items: objects.filter((object) => object.kind === api.kind), failures: [] });
+    }
+    return { stores, hostStore, objects };
+  }
+
+  // The requests of a definition by its name that the reads sent, by the names of the definitions.
+  const definitionsRequested = () => host.crdGet.mock.calls.map(([name]) => name);
+
+  it.each([
+    ["the details", CLUSTER_VIEW_KINDS],
+    ["the tree", TREE_VIEW_KINDS],
+  ] as const)(
+    "%s: with the Kamaji extension not enabled, no store of TenantControlPlanes is built and nothing of kamaji.clastix.io is requested",
+    async (_, kinds) => {
+      const { hostStore } = serveKamaji();
+      const built = host.builtStores.length;
+      const read = new ClusterNamespaceRead(KAMAJI, KAMAJI, kinds);
+      const stop = read.start();
+
+      await settle();
+
+      expect(read.firstLoadsEnded()).toBe(true);
+      expect(read.objects().controlPlanes.has(TENANTS)).toBe(true);
+      expect(read.objects().tenants).toEqual({ gate: "not-enabled", key: undefined, items: [] });
+      // No store of the extension's own class on an API of kamaji.clastix.io, no load of the store of the host for
+      // it, and no definition of Kamaji asked by its name.
+      expect(builtSince(built).filter((store) => store.api.apiBase.includes("kamaji.clastix.io"))).toEqual([]);
+      expect(hostStore.loadAll).not.toHaveBeenCalled();
+      expect(hostStore.subscribe).not.toHaveBeenCalled();
+      expect(definitionsRequested()).toEqual([]);
+      expect(read.kinds().filter((kind) => kind.group === "kamaji.clastix.io")).toEqual([]);
+      stop();
+    },
+  );
+
+  it.each([
+    ["the details", CLUSTER_VIEW_KINDS],
+    ["the tree", TREE_VIEW_KINDS],
+  ] as const)(
+    "%s: enabled and served, a store of its own on the namespace of the Cluster, with the API of the host, never registered",
+    async (_, kinds) => {
+      const { hostStore } = serveKamaji();
+
+      host.enableExtension(KAMAJI_EXTENSION_NAME);
+
+      const read = new ClusterNamespaceRead(KAMAJI, KAMAJI, kinds);
+      const stop = read.start();
+
+      await settle();
+
+      const store = byKind(read).get("TenantControlPlane");
+
+      expect(store).toBeInstanceOf(ProviderObjectStore);
+      expect(store?.api).toBe(TENANT_API);
+      expect(store?.loadAll.mock.calls.map(([options]) => options.namespaces)).toEqual([[KAMAJI]]);
+      expect(store?.subscribe).toHaveBeenCalledTimes(1);
+      expect(host.registerStore).not.toHaveBeenCalled();
+      // The store of the host for the kind is not the one that the view reads, and is not loaded by it.
+      expect(hostStore.loadAll).not.toHaveBeenCalled();
+      expect(read.objects().tenants).toMatchObject({ gate: "served", key: storeKey(store as never) });
+      expect(read.objects().tenants?.items.map((item) => item.metadata.name)).toEqual([KAMAJI]);
+      expect(read.kinds().find((kind) => kind.kind === "TenantControlPlane")).toEqual({
+        key: storeKey(store as never),
+        kind: "TenantControlPlane",
+        noun: "TenantControlPlanes",
+        feeds: "tenant",
+        group: "kamaji.clastix.io",
+        resource: "tenantcontrolplanes",
+      });
+      expect(definitionsRequested()).toEqual([]);
+      stop();
+      expect(store?.subscribe.mock.calls[0][0].abortController.signal.aborted).toBe(true);
+    },
+  );
+
+  it("the tree: the store is built once the first loads have ended, which end without it", async () => {
+    serveKamaji();
+    host.enableExtension(KAMAJI_EXTENSION_NAME);
+
+    // The loads of the stores of the models wait first; then, as they end, those of the kinds of a provider that the
+    // Cluster names, the KamajiControlPlanes among them; then the load of the TenantControlPlanes.
+    const releaseModels = host.deferLoads();
+    const read = new ClusterNamespaceRead(KAMAJI, KAMAJI, TREE_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+    expect(read.stores.length).toBeGreaterThan(0);
+    expect(byKind(read).has("TenantControlPlane")).toBe(false);
+
+    releaseModels();
+
+    const releaseProviders = host.deferLoads();
+
+    await settle();
+    // The Cluster is read and names a KamajiControlPlane, whose store is built and loads: no store of the tenants yet.
+    expect(byKind(read).has("KamajiControlPlane")).toBe(true);
+    expect(read.firstLoadsEnded()).toBe(false);
+    expect(byKind(read).has("TenantControlPlane")).toBe(false);
+    expect(read.objects().tenants).toEqual({ gate: "served", key: undefined, items: [] });
+
+    releaseProviders();
+
+    const releaseTenants = host.deferLoads();
+
+    await settle();
+    await settle();
+
+    // The first loads have ended, and stay so, while the load of the TenantControlPlanes still runs.
+    const store = byKind(read).get("TenantControlPlane");
+
+    expect(store).toBeDefined();
+    expect(read.firstLoadsEnded()).toBe(true);
+    expect(read.reads.kinds[storeKey(store as never)]).toMatchObject({ last: undefined });
+    expect(read.reads.kinds[storeKey(store as never)]?.running).toHaveLength(1);
+    expect(read.objects().tenants?.items).toEqual([]);
+
+    releaseTenants();
+    await settle();
+    expect(read.firstLoadsEnded()).toBe(true);
+    expect(read.reads.kinds[storeKey(store as never)]?.last?.failures).toEqual([]);
+    expect(read.objects().tenants?.items.map((item) => item.metadata.name)).toEqual([KAMAJI]);
+    stop();
+  });
+
+  it("the store leaves, its subscription ended, when the Kamaji extension is disabled, and comes back when it is enabled", async () => {
+    serveKamaji();
+    host.enableExtension(KAMAJI_EXTENSION_NAME);
+
+    const read = new ClusterNamespaceRead(KAMAJI, KAMAJI, CLUSTER_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+
+    const first = byKind(read).get("TenantControlPlane");
+
+    expect(first).toBeDefined();
+    act(() => host.disableExtension(KAMAJI_EXTENSION_NAME));
+    await settle();
+    expect(byKind(read).has("TenantControlPlane")).toBe(false);
+    expect(first?.subscribe.mock.calls[0][0].abortController.signal.aborted).toBe(true);
+    expect(read.objects().tenants).toEqual({ gate: "not-enabled", key: undefined, items: [] });
+    expect(read.kinds().filter((kind) => kind.group === "kamaji.clastix.io")).toEqual([]);
+
+    act(() => host.enableExtension(KAMAJI_EXTENSION_NAME));
+    await settle();
+    expect(byKind(read).get("TenantControlPlane")?.api).toBe(TENANT_API);
+    expect(read.objects().tenants?.gate).toBe("served");
+    stop();
+  });
+
+  it("no store for a Cluster whose control plane is no KamajiControlPlane, the extension enabled and the kind served", async () => {
+    serveKamaji({ state: "healthy" });
+    host.enableExtension(KAMAJI_EXTENSION_NAME);
+
+    const built = host.builtStores.length;
+    const read = new ClusterNamespaceRead(NAMESPACE, NAME, TREE_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+    expect(read.firstLoadsEnded()).toBe(true);
+    expect(builtSince(built).filter((store) => store.api.apiBase.includes("kamaji.clastix.io"))).toEqual([]);
+    expect(read.objects().tenants).toBeUndefined();
+    stop();
+  });
+
+  it.each([
+    ["the definitions, read, hold no definition of the kind", "none" as const, "not-served"],
+    [
+      "the definitions, read, serve the kind at another version alone",
+      tenantDefinition([{ name: "v1beta1", served: true, storage: true }]),
+      "not-served",
+    ],
+    [
+      "the definitions, read, hold v1alpha1 not served",
+      tenantDefinition([
+        { name: "v1alpha1", served: false, storage: false },
+        { name: "v1beta1", served: true, storage: true },
+      ]),
+      "not-served",
+    ],
+  ])("no store when %s, whatever API the host holds", async (_, definition, gate) => {
+    serveKamaji({ definition });
+    host.enableExtension(KAMAJI_EXTENSION_NAME);
+
+    const built = host.builtStores.length;
+    const read = new ClusterNamespaceRead(KAMAJI, KAMAJI, CLUSTER_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+    expect(read.objects().tenants).toEqual({ gate, key: undefined, items: [] });
+    expect(builtSince(built).filter((store) => store.api.apiBase.includes("kamaji.clastix.io"))).toEqual([]);
+    expect(definitionsRequested()).toEqual([]);
+    stop();
+  });
+
+  it("no store while the definitions of the cluster still load", async () => {
+    serveKamaji();
+    runInAction(() => {
+      host.crdStore.isLoaded = false;
+    });
+    host.enableExtension(KAMAJI_EXTENSION_NAME);
+
+    const built = host.builtStores.length;
+    const read = new ClusterNamespaceRead(KAMAJI, KAMAJI, CLUSTER_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+    expect(builtSince(built).filter((store) => store.api.apiBase.includes("kamaji.clastix.io"))).toEqual([]);
+    stop();
+  });
+
+  // The store of definitions failed, as for a user who may not list the definitions: the definitions that a
+  // reference names are read by their names (SPEC-0004, P3), and never that of the TenantControlPlanes.
+  function definitionsNotListed() {
+    const byName = new Map(
+      [...DEFINITIONS, DEV_CLUSTERS, ...DEV_DEFINITIONS, KAMAJI_CONTROL_PLANES, TENANT_CONTROL_PLANES].map(
+        (each) => [each.metadata?.name, each] as const,
+      ),
+    );
+
+    runInAction(() => {
+      host.crdStore.items = [];
+      host.crdStore.failedLoading = true;
+    });
+    host.crdGet.mockImplementation(async (name) => byName.get(name) ?? null);
+  }
+
+  it("the definitions not listed and an API of the kind from the discovery: the store is built, and no definition of Kamaji is read by its name", async () => {
+    serveKamaji();
+    definitionsNotListed();
+    host.enableExtension(KAMAJI_EXTENSION_NAME);
+
+    const read = new ClusterNamespaceRead(KAMAJI, KAMAJI, CLUSTER_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+    await settle();
+    expect(read.objects().tenants?.gate).toBe("served");
+    expect(byKind(read).get("TenantControlPlane")?.api).toBe(TENANT_API);
+    expect(read.objects().tenants?.items.map((item) => item.metadata.name)).toEqual([KAMAJI]);
+    // The definitions that the references of the Cluster name are read by their names; that of the tenant never.
+    expect(definitionsRequested()).toContain("kamajicontrolplanes.controlplane.cluster.x-k8s.io");
+    expect(definitionsRequested().filter((name) => name.includes("kamaji.clastix.io"))).toEqual([]);
+    stop();
+  });
+
+  it("the definitions not listed and no API of the kind from the discovery: no store, said from the discovery, and nothing requested for it", async () => {
+    serveKamaji({ api: false });
+    definitionsNotListed();
+    host.enableExtension(KAMAJI_EXTENSION_NAME);
+
+    const built = host.builtStores.length;
+    const read = new ClusterNamespaceRead(KAMAJI, KAMAJI, CLUSTER_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+    await settle();
+    expect(read.objects().tenants).toEqual({ gate: "not-in-discovery", key: undefined, items: [] });
+    expect(builtSince(built).filter((store) => store.api.apiBase.includes("kamaji.clastix.io"))).toEqual([]);
+    expect(definitionsRequested().filter((name) => name.includes("kamaji.clastix.io"))).toEqual([]);
+    stop();
+  });
+
+  it("a refusal of the TenantControlPlanes folds into the reads of the view, with the kind that its notice names", async () => {
+    serveKamaji();
+    host.enableExtension(KAMAJI_EXTENSION_NAME);
+
+    const refusal = new Error("Failed to load", {
+      cause: {
+        kind: "Status",
+        code: 403,
+        message: 'tenantcontrolplanes.kamaji.clastix.io is forbidden: User "u" cannot list resource',
+      },
+    });
+    const data = host.cluster.get(TENANT_API.apiBase);
+
+    if (data !== undefined) data.failures = [{ namespace: KAMAJI, error: refusal }];
+
+    const read = new ClusterNamespaceRead(KAMAJI, KAMAJI, TREE_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+    await settle();
+
+    const store = byKind(read).get("TenantControlPlane");
+    const key = storeKey(store as never);
+
+    expect(read.firstLoadsEnded()).toBe(true);
+    expect(read.reads.kinds[key]?.loadHold?.failures).toEqual([
+      { refused: true, message: 'tenantcontrolplanes.kamaji.clastix.io is forbidden: User "u" cannot list resource' },
+    ]);
+    // No node of the kind in the tree, and no row made of it (P13).
+    expect([...treeOfRead(read).nodes.keys()].filter((id) => id.includes("TenantControlPlane"))).toEqual([]);
     stop();
   });
 });

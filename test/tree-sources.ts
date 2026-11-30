@@ -16,6 +16,7 @@ import type { ClusterTree, TreeNode } from "../src/common/views/cluster-tree";
 import type { ContextObjects, KindObjects, ProviderKindObjects } from "../src/common/views/context";
 import type { ReadEvent, ReadFailure, ReadsState } from "../src/common/views/read-state";
 import type { ResolvedReference } from "../src/common/views/references";
+import type { TenantGate } from "../src/common/views/tenant";
 
 // The kinds that the tree reads through its models, by `group/kind`, with the plural of their API.
 const MODELS: Readonly<Record<string, string>> = {
@@ -96,7 +97,20 @@ export interface TreeSourceOptions {
   // The Cluster of the tree, whose references the reads follow, as the read of one Cluster does: by default the one
   // Cluster of the set.
   readonly cluster?: { readonly namespace: string; readonly name: string };
+  // The read of the TenantControlPlanes for the row Tenant (SPEC-0028, P16): its gate, and, when the cluster serves
+  // them, how the load of their store ended, with no failure by default, or after it a refresh that failed. With none,
+  // the tree reads none, and gives none.
+  readonly tenants?: {
+    readonly gate: TenantGate;
+    readonly pending?: boolean;
+    readonly failures?: readonly ReadFailure[];
+    readonly refresh?: ReadFailure;
+  };
 }
+
+// The key of the store of the TenantControlPlanes, the base of their API at `v1alpha1`.
+export const TENANTS_KEY = "/apis/kamaji.clastix.io/v1alpha1/tenantcontrolplanes";
+export const TENANT_KIND_ID = "kamaji.clastix.io/TenantControlPlane";
 
 // The Cluster of the tree: the one that the options name, else the one Cluster of the set.
 function clusterOf(objects: readonly KubeObjectData[], options: TreeSourceOptions): KubeObjectData | undefined {
@@ -193,6 +207,22 @@ export function treeSourceOf(objects: readonly KubeObjectData[], options: TreeSo
     events.push({ type: "load-ended", kind: key, id, overWholeCluster: false, followed: true, at: CAPTURE });
   }
 
+  const tenants = options.tenants;
+
+  if (tenants?.gate === "served") {
+    id++;
+    events.push({ type: "load-started", kind: TENANTS_KEY, id, namespaces: [...namespaces] });
+    if (tenants.pending !== true) {
+      for (const failure of tenants.failures ?? []) {
+        events.push({ type: "load-failed", kind: TENANTS_KEY, id, failure });
+      }
+      events.push({ type: "load-ended", kind: TENANTS_KEY, id, overWholeCluster: false, followed: true, at: CAPTURE });
+      if (tenants.refresh !== undefined) {
+        events.push({ type: "refresh-failed", kind: TENANTS_KEY, failure: tenants.refresh, at: CAPTURE + 60_000 });
+      }
+    }
+  }
+
   const reads: ReadsState = events.reduce(reduceReads, NO_READS);
   const of = <T extends KubeObjectData = KubeObjectData>(kind: string): KindObjects<T> => ({
     key: (options.notServed ?? []).includes(kind) ? undefined : treeKeyOf(kind),
@@ -240,6 +270,15 @@ export function treeSourceOf(objects: readonly KubeObjectData[], options: TreeSo
         ipAddresses: of("ipam.cluster.x-k8s.io/IPAddress"),
         providers: new Map([...providers.tree].map(provider)),
       },
+      ...(tenants === undefined
+        ? {}
+        : {
+            tenants: {
+              gate: tenants.gate,
+              key: tenants.gate === "served" ? TENANTS_KEY : undefined,
+              items: tenants.gate === "served" ? objects.filter((object) => kindOf(object) === TENANT_KIND_ID) : [],
+            },
+          }),
     },
   };
 }

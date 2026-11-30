@@ -5,8 +5,11 @@
 // as SPEC-0003 checks its own two folders. And those of the "Safety" of SPEC-0005 (P20): the variables and the patches,
 // read for their names alone, in `variable-names.ts`, and the annotation that `kubectl apply` writes, named in
 // `annotations.ts` alone, which reads whether an object holds it and never its value. Each pattern is tried on a line
-// written for it, so that a pattern that matches nothing cannot pass for a clean tree. The test reads the files with
-// the modules of Node, which tests may import (AGENTS.md, "Biome").
+// written for it, so that a pattern that matches nothing cannot pass for a clean tree. And the two cases of the "Safety"
+// of SPEC-0028: no module names the API of Secrets of the host or requests the plural `secrets`, and none reads or
+// declares one of the four names under `externalClusterReference` of a KamajiControlPlane, whose presence one function
+// of `tenant.ts` reads from its parent. The test reads the files with the modules of Node, which tests may import
+// (AGENTS.md, "Biome").
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -98,6 +101,41 @@ const READS_LAST_APPLIED = new RegExp(
   ].join("|"),
 );
 
+// The Secrets (SPEC-0028, "Safety"): no module of the views names the API of Secrets of the host, `secretsApi`, or its
+// store, nor requests the plural `secrets`, as a segment of an address or as the name of a resource. The views read no
+// Secret: not the kubeconfig of another cluster that a KamajiControlPlane names, and not the Secrets that the provider
+// and Kamaji make for a Cluster and a tenant (SPEC-0001, A3).
+const SECRETS = /\b(?:secretsApi|secretsStore|secretApi|secretStore)\b|(?:\/|["'`])secrets(?:\/|["'`]|\b)/;
+
+// The four names under `spec.deployment.externalClusterReference` of a KamajiControlPlane name the Secret of the
+// kubeconfig of another cluster and its namespace (SPEC-0028, K3, P14): no module of the views reads or declares one,
+// matched wherever it is read or declared, as the fields of R3.36 are. One module names the field itself, `tenant.ts`,
+// whose one function reads whether its parent holds it, with `Object.hasOwn`, and never its value.
+const ELSEWHERE_NAMES = "kubeconfigSecretName|kubeconfigSecretKey|kubeconfigSecretNamespace|deploymentNamespace";
+const ELSEWHERE_FIELD = new RegExp(
+  [
+    `(?:\\?\\.|\\.)\\s*(?:${ELSEWHERE_NAMES})\\b`,
+    `\\[\\s*["'\`](?:${ELSEWHERE_NAMES})["'\`]\\s*\\]`,
+    `\\b(?:${ELSEWHERE_NAMES})\\s*\\??\\s*:`,
+    `[{,]\\s*(?:${ELSEWHERE_NAMES})\\s*[,}=]`,
+    `["'\`](?:${ELSEWHERE_NAMES})["'\`]`,
+  ].join("|"),
+);
+const ELSEWHERE = /externalClusterReference/;
+const TENANT_MODULE = join("common", "views", "tenant.ts");
+const HOLDS_ELSEWHERE = /Object\.hasOwn\(\s*deployment\s*,\s*ELSEWHERE\s*\)/;
+const ELSEWHERE_KEY = `(?:ELSEWHERE|["'\`]externalClusterReference["'\`])`;
+const READS_ELSEWHERE = new RegExp(
+  [
+    // A member, an index or a destructuring that reads the value of the field, or what is under it.
+    `(?:\\?\\.|\\.)\\s*externalClusterReference\\b`,
+    `(?:[\\w)\\]]|\\?\\.)\\s*\\[\\s*${ELSEWHERE_KEY}\\s*\\]`,
+    `[{,]\\s*(?:\\[\\s*${ELSEWHERE_KEY}\\s*\\]|externalClusterReference)\\s*[:,}=]`,
+    `\\.get\\(\\s*${ELSEWHERE_KEY}`,
+    `\\bObject\\.(?:entries|values)\\(`,
+  ].join("|"),
+);
+
 function codeOf(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
 }
@@ -167,7 +205,97 @@ describe("the annotation that kubectl apply writes, never shown (SPEC-0005, P20,
   });
 });
 
+describe("the Secrets, never read (SPEC-0028, Safety)", () => {
+  const modules = FOLDERS.flatMap(modulesOf);
+
+  it("no module of the views names the API of Secrets of the host, or requests the plural secrets", () => {
+    expect(modules.filter((module) => SECRETS.test(module.source)).map((module) => module.name)).toEqual([]);
+  });
+});
+
+describe("a tenant in a cluster of its own, whose Secret is never read (SPEC-0028, P14, Safety)", () => {
+  const modules = FOLDERS.flatMap(modulesOf);
+
+  it("no module of the views reads or declares one of the four names under externalClusterReference", () => {
+    expect(modules.filter((module) => ELSEWHERE_FIELD.test(module.source)).map((module) => module.name)).toEqual([]);
+  });
+
+  it("the field is named by tenant.ts alone, which reads whether its parent holds it, with Object.hasOwn, and never its value", () => {
+    expect(modules.map((module) => module.name)).toContain(TENANT_MODULE);
+    expect(
+      modules
+        .filter((module) => module.name !== TENANT_MODULE && ELSEWHERE.test(codeOf(module.source)))
+        .map((module) => module.name),
+    ).toEqual([]);
+
+    const code = codeOf(modules.find((each) => each.name === TENANT_MODULE)?.source ?? "");
+
+    expect(code).toMatch(HOLDS_ELSEWHERE);
+    expect(code).not.toMatch(READS_ELSEWHERE);
+  });
+});
+
 describe("the patterns of the check, each on a line written for it", () => {
+  it.each([
+    ["const secrets = Renderer.K8sApi.secretsApi;"],
+    ["const store = apiManager.getStore(secretsApi);"],
+    ["const { secretsApi } = Renderer.K8sApi;"],
+    ["const secrets = Renderer.K8sApi.secretsStore.items;"],
+    ["const url = `/api/v1/namespaces/${namespace}/secrets/${name}`;"],
+    ['const api = apiManager.getApi((each) => each.apiBase.endsWith("/secrets"));'],
+    ['const resource = "secrets";'],
+    ["const list = await request(`/api/v1/secrets`);"],
+  ])("finds the API of Secrets, or a request of the plural secrets, in %s", (line) => {
+    expect(SECRETS.test(line)).toBe(true);
+  });
+
+  it.each([
+    ["// The views never read their Secrets, nor the Secret that the field names."],
+    ["const kubeconfigSecrets = 0;"],
+    ['const words = "never their Secrets";'],
+  ])("finds none in %s", (line) => {
+    expect(SECRETS.test(line)).toBe(false);
+  });
+
+  it.each([
+    ["const name = reference.kubeconfigSecretName;"],
+    ["const key = deployment.externalClusterReference?.kubeconfigSecretKey;"],
+    ['const namespace = reference["kubeconfigSecretNamespace"];'],
+    ["interface ExternalClusterReference { deploymentNamespace?: string }"],
+    ["const { kubeconfigSecretName } = reference;"],
+    ["const { deploymentNamespace: namespace } = reference;"],
+    ['const name = textOf(fieldsOf(reference)?.["kubeconfigSecretName"]);'],
+    ['const FIELD = "kubeconfigSecretKey";'],
+  ])("finds a read or a declaration of a name under externalClusterReference in %s", (line) => {
+    expect(ELSEWHERE_FIELD.test(line)).toBe(true);
+  });
+
+  it.each([
+    ["const reference = deployment.externalClusterReference;"],
+    ["const reference = deployment?.externalClusterReference;"],
+    ["const reference = deployment[ELSEWHERE];"],
+    ['const reference = deployment["externalClusterReference"];'],
+    ["const { externalClusterReference } = deployment;"],
+    ["const { [ELSEWHERE]: reference } = deployment;"],
+    ["const { externalClusterReference: reference } = deployment;"],
+    ["const reference = new Map(Object.entries(deployment)).get(ELSEWHERE);"],
+    ["for (const value of Object.values(deployment)) read(value);"],
+  ])("finds a read of the value of externalClusterReference in %s", (line) => {
+    expect(codeOf(line)).toMatch(READS_ELSEWHERE);
+  });
+
+  it.each([
+    ["return deployment !== undefined && Object.hasOwn(deployment, ELSEWHERE);"],
+    ['const ELSEWHERE = "externalClusterReference";'],
+  ])("finds no read of its value in %s", (line) => {
+    expect(codeOf(line)).not.toMatch(READS_ELSEWHERE);
+  });
+
+  it("finds the name of the field, and whether its parent holds it", () => {
+    expect(ELSEWHERE.test('const ELSEWHERE = "externalClusterReference";')).toBe(true);
+    expect("return deployment !== undefined && Object.hasOwn(deployment, ELSEWHERE);").toMatch(HOLDS_ELSEWHERE);
+  });
+
   it.each([
     ["store.remove(cluster);"],
     ["void store.removeItems(selected);"],

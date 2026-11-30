@@ -14,6 +14,7 @@ import { Renderer } from "@freelensapp/extensions";
 import { observable, runInAction } from "mobx";
 import { failureOf } from "../../common/views/read-state";
 import { definitionOf, findDefinition } from "../../common/views/references";
+import { servesVersion } from "../../common/views/tenant";
 
 import type { DefinitionData, DefinitionRead } from "../../common/views/references";
 
@@ -82,6 +83,19 @@ export class DefinitionReads {
 
     if (name === undefined) return { state: "not-served" };
     return this.#fetched.get(name) ?? { state: "pending" };
+  }
+
+  // Whether the definitions of the cluster serve a kind of a group at a version (SPEC-0028, P16, P17), as the store of
+  // definitions of the host tells it: still loading, loaded with or without it, or not listed, for a user who may not
+  // list the definitions or whose list failed. It sends no request, and never the GET of a definition by its name:
+  // for a kind that no reference names, the view then reads the APIs that the host registers from the discovery of the
+  // cluster (SPEC-0004, P20).
+  servedOf(group: string, kind: string, version: string): "pending" | "served" | "not-served" | "not-listed" {
+    const store = this.#host.store();
+
+    if (store.failedLoading) return "not-listed";
+    if (!store.isLoaded) return "pending";
+    return store.items.some((item) => servesVersion(item, group, kind, version)) ? "served" : "not-served";
   }
 
   // Forgets the reads by GET that were refused or failed, so that the next request asks for them again, for the

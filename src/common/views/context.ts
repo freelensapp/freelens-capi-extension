@@ -64,6 +64,7 @@ import type {
 } from "../status/index";
 import type { NamespaceRead, ReadsState } from "./read-state";
 import type { ResolvedReference } from "./references";
+import type { TenantObjects } from "./tenant";
 
 // The label that names the Cluster of an object (SPEC-0001, A13).
 export const CLUSTER_NAME_LABEL = "cluster.x-k8s.io/cluster-name";
@@ -117,6 +118,10 @@ export interface ContextObjects {
   readonly infrastructures?: ReadonlyMap<string, ProviderKindObjects>;
   // The kinds that the tree adds, for a view of the tree alone (SPEC-0005, P6).
   readonly tree?: TreeKindObjects;
+  // The TenantControlPlanes of Kamaji, which the details of a control plane read for their row Tenant alone
+  // (SPEC-0028, P16): no index holds them, no model takes them and the tree makes no node of them (P13). A view that
+  // gives none reads none, as while the Kamaji extension is not enabled.
+  readonly tenants?: TenantObjects;
 }
 
 // How an input of the context of a Cluster was given.
@@ -373,9 +378,18 @@ export function contextVersions(objects: ContextObjects): string {
     ([id, kind]) => `${id}=${JSON.stringify(kind.resolution)}`,
   );
 
-  return [...kinds.map((kind) => `${kind.key ?? "-"}:${kind.items.map(versionOf).join(",")}`), ...resolutions].join(
-    "|",
-  );
+  // The TenantControlPlanes, with the gate of their read, which the details read from the objects of the index.
+  const { tenants } = objects;
+  const tenant =
+    tenants === undefined
+      ? []
+      : [`tenants=${tenants.gate}:${tenants.key ?? "-"}:${tenants.items.map(versionOf).join(",")}`];
+
+  return [
+    ...kinds.map((kind) => `${kind.key ?? "-"}:${kind.items.map(versionOf).join(",")}`),
+    ...resolutions,
+    ...tenant,
+  ].join("|");
 }
 
 // The results of the model for the objects of a list, kept while the key of each and the time that it names hold: a

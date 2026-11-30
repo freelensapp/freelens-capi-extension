@@ -13,6 +13,7 @@
 
 import { Renderer } from "@freelensapp/extensions";
 import { contractReferenceOf, resolveReference } from "../../common/views/references";
+import { isKamajiControlPlane, TENANT_GROUP, TENANT_KIND, TENANT_RESOURCE } from "../../common/views/tenant";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import {
   ClusterClass,
@@ -24,9 +25,11 @@ import {
   MachineSet,
   OPERATOR_MODELS,
 } from "../api/context/context-models";
+import { tenantApi, tenantGate } from "./tenant-reads";
 
 import type { KindDescriptor, KindFeeds } from "../../common/views/read-state";
 import type { ContractReference, ResolvedReference } from "../../common/views/references";
+import type { TenantGate } from "../../common/views/tenant";
 import type { ContextModel } from "../api/context/context-models";
 import type { DefinitionReads } from "./definitions";
 import type { HostStore } from "./store-adapter";
@@ -188,6 +191,27 @@ function providerKinds(
     });
   }
   return kinds;
+}
+
+// The TenantControlPlanes of Kamaji, a dependent store of the list (SPEC-0028, P16): the store of the host for the
+// kind at `v1alpha1`, which joins once a Cluster of the namespaces read names a KamajiControlPlane, while the Kamaji
+// extension is enabled and the cluster serves the kind, and leaves when the extension is disabled or uninstalled. None
+// while no Cluster names such a control plane; with no store, its gate says why.
+export interface TenantKind extends ReadKind {
+  readonly gate: TenantGate;
+}
+
+export function tenantKind(
+  references: readonly ContractReference[],
+  definitions: DefinitionReads,
+): TenantKind | undefined {
+  if (!references.some((reference) => isKamajiControlPlane(reference.apiGroup, reference.kind))) return undefined;
+
+  const gate = tenantGate(definitions);
+  const api = gate === "served" ? tenantApi() : undefined;
+  const store = api === undefined ? undefined : (Renderer.K8sApi.apiManager.getStore(api) as AnyStore | undefined);
+
+  return { ...descriptorOf(store, TENANT_KIND, "TenantControlPlanes", "tenant", TENANT_GROUP, TENANT_RESOURCE), gate };
 }
 
 // Each store of the host once, in the order in which the page names them.
