@@ -347,11 +347,13 @@ describe("the rows of the list (P7 to P12)", () => {
     const [loading] = screen.getAllByTestId("host-row");
 
     // The counters of the control plane and the version are spinners, the marks too, whose input is that object; the
-    // counters of the workers do not wait for it.
+    // counters of the workers do not wait for it. Four spinners, each counted: the counters, the version, and the two
+    // marks, the health and the activity, so that a spinner taken out of the place of the counters or of the version
+    // shows, which the two of the marks alone would hide.
     expect(within(loading).queryByTestId("capi-cluster-control-plane")).toBeNull();
     expect(within(loading).queryByTestId("capi-cluster-version")).toBeNull();
     expect(within(loading).getByTestId("capi-cluster-workers")).toBeDefined();
-    expect(within(loading).getAllByTestId("host-cell-spinner").length).toBeGreaterThanOrEqual(2);
+    expect(within(loading).getAllByTestId("host-cell-spinner")).toHaveLength(4);
 
     await loadEvery(["freelens-capi-kamaji-healthy"], ["KamajiControlPlane"]);
 
