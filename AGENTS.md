@@ -1659,11 +1659,12 @@ helpers, and the fixtures from that of the session. Outside CI a session skips
 with a warning when Freelens dev does not answer or the cluster is not
 reachable; in CI (`CI` set) the run fails instead, so that a mistake in the
 workflow does not turn into a silent skip. Beside them, `TEST_SCREENSHOTS_DIR`
-names a folder where the session of the tree and the restricted session take the
-screenshots of the check of the themes, `TEST_THEME` and `TEST_THEME_VARIANT`
-the theme and the variant that the profile of the run names, which the session
-of the tree checks, and the variables of its planted runs plant them; a variable
-counts only when it holds a value.
+names a folder where the session of the tree, the restricted session and the
+session of the two extensions together take the screenshots of the check of the
+themes, `TEST_THEME` and `TEST_THEME_VARIANT` the theme and the variant that the
+profile of the run names, which the session of the tree checks, and the
+variables of the planted runs of a session plant them; a variable counts only
+when it holds a value.
 
 Run locally, the tests act on the profile of Freelens dev, `FreelensDev`, which
 is apart from that of an installed Freelens: they navigate its window, leave
