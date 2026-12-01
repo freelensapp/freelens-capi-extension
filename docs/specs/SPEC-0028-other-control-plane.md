@@ -3419,9 +3419,9 @@ these were decided while implementing it:
   is text. A tenant not found is `TenantControlPlane <name>.`, then its reason.
   A read that failed is "Not read.", the kind, the permission, and then the
   message of each answer of the cluster, each on a line of its own. The link is
-  to the `selfLink` that the host gave the object, and, for an object that
-  carries none, to the address written from its group, its version, its
-  namespace and its name, the same text.
+  to the address of P17, written from the group, the version, the namespace
+  and the name of the tenant (decided while fixing the findings of its review,
+  below).
 - Decided while implementing: in the details of the node of a
   KamajiControlPlane the row Tenant is one of its facts, after its counters, its
   versions and whether it is ready by its contract, and before the link to its
@@ -3547,6 +3547,16 @@ these were decided while implementing it:
   as `getApiByKind` or a predicate on the kind of an API takes it; and the link
   of the host to the details of a Secret, `LinkToSecret`. Each has a line of
   its own among the patterns of the check.
+- Decided while fixing the findings of its review: the link of the row Tenant
+  is written from the namespace and the name of the tenant alone, the fields
+  that P16 reads of a TenantControlPlane with its owner references, and the
+  `selfLink` of the object is not read, where until then the row took the
+  `selfLink` that the host gave the object and wrote the address only for an
+  object that carried none. P17 asks for `Renderer.Navigation.getDetailsUrl` of
+  its `selfLink`, and gives that `selfLink` as
+  `/apis/kamaji.clastix.io/v1alpha1/namespaces/<namespace>/tenantcontrolplanes/<name>`,
+  the address from which the host writes it: the text written is the same, so
+  the link is unchanged, and no field beyond those of P16 is read.
 
 The first revision of this draft took the facts of the first probe of the
 provider, L1 to L20, and of the probe of the host, H1 to H11, and the two

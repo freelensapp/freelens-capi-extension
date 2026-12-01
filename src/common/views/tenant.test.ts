@@ -299,14 +299,15 @@ describe("the row Tenant, in the first case of P17 that holds (SPEC-0028, P17)",
     },
   );
 
-  it("the tenant found carries the selfLink that the host gave its object, when it gave one", () => {
+  it("the tenant found carries the address built from its namespace and its name, the selfLink that the host writes, and never the selfLink of its object, which a view does not read (P16, P17)", () => {
     const objects = setOf("kamaji-healthy");
 
+    // Another text in the selfLink of the object, written by the case, so that a read of it shows.
     tenantsOf(objects)[0].metadata.selfLink =
       "/apis/kamaji.clastix.io/v1alpha1/namespaces/n/tenantcontrolplanes/as-given";
     expect(rowOf(objects, served(tenantsOf(objects)))).toMatchObject({
       state: "found",
-      selfLink: "/apis/kamaji.clastix.io/v1alpha1/namespaces/n/tenantcontrolplanes/as-given",
+      selfLink: `/apis/kamaji.clastix.io/v1alpha1/namespaces/${NAME}/tenantcontrolplanes/${NAME}`,
     });
     expect(tenantSelfLink("ns", "name")).toBe(
       "/apis/kamaji.clastix.io/v1alpha1/namespaces/ns/tenantcontrolplanes/name",

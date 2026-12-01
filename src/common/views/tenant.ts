@@ -15,7 +15,7 @@
 // its parent, and no field under it: those name a Secret and its namespace (SPEC-0001, A3).
 
 import { holdsOf } from "./cluster-view";
-import { fieldsOf, metadataOf, nameOf, namespaceOf, ownersOf, textOf } from "./objects";
+import { fieldsOf, nameOf, namespaceOf, ownersOf, textOf } from "./objects";
 import { namespaceRead } from "./read-state";
 
 import type { KubeObjectData } from "../status/index";
@@ -108,7 +108,8 @@ export function tenantOf(controlPlane: KubeObjectData, tenants: readonly KubeObj
   );
 }
 
-// The address of the details of the host for a TenantControlPlane: its `selfLink`, as the host writes it.
+// The address of the details of the host for a TenantControlPlane: its `selfLink`, as the host writes it, built from its
+// namespace and its name, which a view reads of it, and never read from its object (P16, P17).
 export function tenantSelfLink(namespace: string, name: string): string {
   return `/apis/${TENANT_API_VERSION}/namespaces/${namespace}/${TENANT_RESOURCE}/${name}`;
 }
@@ -161,14 +162,7 @@ export function tenantRowOf(
   const tenant = tenantOf(controlPlane, tenants?.items ?? []);
 
   if (tenant === undefined) return { state: "not-found", name };
-
-  const selfLink = textOf(metadataOf(tenant)?.selfLink);
-
-  return {
-    state: "found",
-    name,
-    selfLink: selfLink === undefined || selfLink === "" ? tenantSelfLink(namespace, name) : selfLink,
-  };
+  return { state: "found", name, selfLink: tenantSelfLink(namespace, name) };
 }
 
 // The words of a row Tenant that is text (P17), each a whole sentence, the name of the package in the text itself.
