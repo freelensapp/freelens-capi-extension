@@ -611,6 +611,23 @@ describe("the facts of each kind (P17)", () => {
     }
   });
 
+  it("no row Tenant in the details of the control plane of another provider, whose node has the role of a control plane, as that of a KamajiControlPlane has", () => {
+    // kamaji-healthy, its KamajiControlPlane written by the case under another kind of its group, the control plane of
+    // another provider, and its Cluster naming it: no set holds one. The node of a KubeadmControlPlane, a kind of
+    // Cluster API, has no role, so the case above never reaches the kind that the row looks for.
+    const objects = setOf("kamaji-healthy");
+    const id = "controlplane.cluster.x-k8s.io/OtherControlPlane/freelens-capi-kamaji-healthy";
+
+    named(objects, "KamajiControlPlane").kind = "OtherControlPlane";
+    named(objects, "Cluster").spec.controlPlaneRef.kind = "OtherControlPlane";
+
+    const view = viewOf(objects, TREE_CLUSTERS["kamaji-healthy"], { tenants: { gate: "served" } });
+    const node = view.tree.nodes.get(id);
+
+    expect(node?.form === "object" ? node.role : undefined).toBe("control-plane");
+    expect(factOf(detailsOf(view, id), "Tenant")).toBeUndefined();
+  });
+
   it("of the KubeadmControlPlane of healthy: the version of its Machines from its status.version, and no row Versions (SPEC-0028, P11)", () => {
     const details = detailsOf(
       stateView("healthy"),
