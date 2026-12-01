@@ -3003,3 +3003,87 @@ No question is open.
   lines of a message that the view read (SPEC-0005, P3, P5); the session of the
   Clusters checks them so, where "Tests", "In Freelens", 4 says that they are
   text.
+- Amended by SPEC-0006, as SPEC-0006, P1 proposes. P4 says of the root entry
+  "Cluster API": "Its target is the page of the Clusters, and its one child is
+  titled "Workload Clusters"". It now says: its target is the page of the
+  Clusters, and it has two children, "Management Cluster", the overview, with
+  the order 10, and "Workload Clusters", the page of the Clusters, with the
+  order 20 (SPEC-0006, P1). The page of the Clusters, its title, its address and
+  its list do not change.
+- Amended by SPEC-0006. Decided by the maintainer on 2026-11-30: the page of the
+  Clusters, its details and the panel in the details of the host take
+  `controllers` from the read of the providers of SPEC-0006, as the overview
+  does. Decided under the delegation for M1: that no user loses a mark
+  Controller not available that the page of the Clusters gives today
+  (2026-11-30), and so the second load in the namespaces that the user may read
+  after a refusal over the whole cluster (2026-12-01). The rest of this entry,
+  the Deployments first among it, is what SPEC-0006 proposes in P3, P10 and P20.
+  P2 says: "the seven kinds of the operator are read as every other kind, in the
+  namespaces of the filter, by the subscription of the list layout (P19), and
+  only when the cluster serves them", and "Where the filter leaves out the
+  namespace of a provider, the context has no object of the operator for it
+  [...]: the model then notes that the availability of that controller is not
+  known, and marks nothing"; it gives its views `controllers` from the objects
+  of the operator alone. It now says: every view of this spec gives the model
+  `controllers` from the read of the providers of SPEC-0006, P3 and P20: over
+  the whole cluster, whatever the filter selects, or, where the cluster refuses
+  that, in the namespaces that the user may read, the accessible namespaces of
+  the cluster where they are set, else those of the filter, through stores of
+  the extension's own, shared by the views of the frame, the Deployments that
+  carry the label of a provider first, then the `Ready` of the objects of the
+  seven kinds of the operator, read only when the cluster serves them. The kinds
+  of the operator are no dependent stores of the list, and the filter decides
+  which controllers a view knows only for a user refused over the whole cluster,
+  as it did for every user before. What changes for a user, said plainly:
+  - A user who may list and watch over the whole cluster: the mark covers
+    every provider whatever the filter selects, and the providers that
+    `clusterctl` installed, which the objects of the operator never told.
+  - A user who may list the kinds of the operator and the Deployments over
+    the whole cluster, and may not watch every resource of the core group.
+    Before: the mark from the objects of the operator of the namespaces of
+    the filter, followed where the filter left a namespace out, and read once
+    where it selected every namespace (P34). Now: the mark from the whole
+    cluster, read once and not followed whatever the filter selects, and
+    kept, with the notice of P34 for the controllers and the time of the
+    read.
+  - A user who may not list them over the whole cluster. Before: with the
+    namespace of a provider selected in the filter, and the right to list the
+    objects of the operator there, the mark from them, followed. Now: the
+    same mark, with the same namespace selected: the read over the whole
+    cluster is refused, and a second load reads the namespaces of the
+    filter, with the same selector and the same fields, and follows them;
+    the details and the overview say the refusal over the whole cluster, the
+    namespaces read and the permission that covers the rest. With every
+    namespace selected the host reads over the whole cluster again and gives
+    no mark, as before. A user with no such right saw no mark before, and
+    sees none now.
+  - A user who may not list the namespaces. Before: the page read the
+    objects of the operator in the one namespace that the frame knows, that
+    of the kubeconfig, or in none, and gave the mark from an object of the
+    operator there, followed. Now: the read covers that namespace alone, or
+    none, the Deployments with the objects of the operator, followed, and
+    gives the mark from what it holds, as before; the overview and the
+    details say which namespace it covered, with the permission that covers
+    the rest.
+
+  With it change: the row of the kinds of the operator in "What the view
+  reads", now over the whole cluster, and its sentence "as P2 and P31 say of
+  the kinds that they leave out"; P19, whose dependent stores of the list are
+  "those of the operator included (P2)", and its unit case of the page, which
+  expects "those of the operator among them (P2)" among `dependentStores`:
+  neither holds them now; the entry of ARCHITECTURE.md in its Scope, "the
+  kinds of the operator in the namespaces of the filter (P2)"; "Its limits" of
+  P31, since a view of one Cluster takes the same `controllers`, and the entry
+  of these notes that gave it the note of an input not read; the notice of
+  Partial of P25 for the kinds of the operator, which a refusal of that read
+  no longer gives: the model notes the controllers that it does not know, and
+  the details say the refusal, with the message of the answer and the
+  permission, after their notes (SPEC-0006, P20); the notice of P34, which
+  also says a read of the controllers that is not followed; the cases of
+  `context.test.ts` that read `controllers` from the namespaces read; the row
+  of P2 in the table of its notes, "A view of one Cluster reads its objects in
+  its namespace (A13)", which gains the read of the providers over the whole
+  cluster; and the sentence of "What the view reads", "Every kind is read
+  through the stores of the host, watched (A2), as P19 says", since the
+  Deployments are read through a store of the extension's own, and that read
+  is followed only where SPEC-0006, P3 says.

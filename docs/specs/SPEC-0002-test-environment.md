@@ -554,3 +554,16 @@ fixtures, and the jobs of CI of the two tiers.
     `TEST_FIXTURE_STATE`, and finds the kind of each object through the kinds
     that the scripts read on the cluster of the definitions, the two of Kamaji
     among them ("Notes and deviations"; SPEC-0028, "Tests").
+- Amended by SPEC-0006: the test environment has a fourth kind cluster,
+  `freelens-capi-bare`, with no definition of Cluster API, which `pnpm
+  e2e:cluster:up:bare` makes at the version of Kubernetes of the cluster of the
+  definitions and `pnpm e2e:cluster:down` deletes with the others; the scripts
+  add it to the closed list of their clusters, check its target as they check
+  that of each, and the integration workflow makes it for the session of the
+  overview, which shows there the state of a cluster without Cluster API
+  (SPEC-0006, P18). On the cluster of the definitions, a session makes at run
+  time, in a namespace of its own that it deletes at its end, three Deployments
+  that pull no image, two that carry the label of a provider, one whose Pod no
+  node takes and one scaled to none, and one that carries none, for the
+  availability of the controllers on every view; they are no fixture of a state
+  (SPEC-0006, P21).

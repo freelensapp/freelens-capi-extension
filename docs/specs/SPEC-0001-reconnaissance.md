@@ -3923,3 +3923,46 @@ healthy and rolling out, or unhealthy and provisioning.
   extension reads, and the rule of A3 that the extension never requests a
   version of a kind other than the one A2 names admits this version of this
   kind, and no other.
+- Amended by SPEC-0006. Decided by the maintainer on 2026-11-29, for the
+  overview, and on 2026-11-30, for every view of the extension: the views read
+  the Deployments that carry the label of a provider, and of them the label and
+  their availability alone, to say whether the controller of a provider
+  installed by `clusterctl` runs; nothing of the template of their Pods is shown
+  or kept; a user who may not read them sees "Not known" with the permission
+  that it needs; and, on 2026-11-30, to whether every view also reads them
+  through the same read: "yes, on every view". It is an exception to A2 and A3
+  for one kind of Kubernetes, as SPEC-0028, P16 records one for one kind of
+  another project, and no rule for another kind of Kubernetes, which would need
+  a decision of its own. Everything else in this entry is what SPEC-0006
+  proposes for it, in P3, P10 and P20, but what it names as decided under the
+  delegation for M1, with its date. A2, the first way, gains: the Deployments,
+  at `apps/v1`, that carry the label `cluster.x-k8s.io/provider`, listed and
+  watched by the selector of that label, through stores of the extension's own,
+  for the availability of the controller of each provider (SPEC-0006, P3). A3
+  gains: of such a Deployment the extension keeps its name, its namespace, its
+  `uid`, its `resourceVersion`, its `selfLink` and its labels, and of its status
+  the condition `Available` and the counts of its replicas; it reads the label
+  of its provider and its availability; it shows its name and its namespace, the
+  provider and the availability, the name and the namespace being the identity
+  of the object read, as decided under the delegation for M1 on 2026-11-30; it
+  never reads, keeps or shows its `spec`, the template of its Pods included, nor
+  keeps its annotations, one of which can hold that template, never receives or
+  keeps a Deployment that carries no label of a provider, and never reads a Pod
+  (SPEC-0006, P3, P10); and `apps/v1` of a Deployment is a version that A2
+  names. A12, whose views read the kinds of R1, the operator's included, "in the
+  namespaces of the Clusters and of their ClusterClasses", gains: every view
+  also reads the kinds of the operator and those Deployments, and the overview
+  the `Provider` of `clusterctl`, since they live in the namespaces of the
+  providers (R1.2, R3.19): over the whole cluster where the frame knows the
+  namespaces and the user set no accessible namespaces, which takes `list` and
+  `watch` on them over the whole cluster and `list` on `namespaces`; else
+  namespace by namespace, in the accessible namespaces of the cluster set in
+  Freelens, or in the one namespace of the kubeconfig; and, after a refusal over
+  the whole cluster, in the namespaces of the filter. A read made namespace by
+  namespace is followed in each namespace that it read; one made over the whole
+  cluster is followed only for a user who may also watch every resource of the
+  core group over the whole cluster, the views otherwise saying that it was made
+  once and is not followed. Every view works without those permissions: it gives
+  the marks from what the read reached, and says, in the overview and in the
+  details, that the availability of the other controllers is not known, with the
+  permission that covers the rest; the README says so (SPEC-0006, P3, P20).
