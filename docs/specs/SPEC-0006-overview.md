@@ -3959,3 +3959,79 @@ of the Clusters does, within the terms that the maintainer decided there, their
 name, their namespace and their owner references, only while the Kamaji
 extension is enabled; the approval of this spec confirms or reopens that it
 falls within them.
+
+The second pull request, the model of the `Provider` of `clusterctl` and the
+functions of the overview. It brings what point 2 of the plan lists, as far as
+"What the second pull request leaves" says below. Decided while implementing,
+and not by the maintainer, each for the review of the milestone:
+
+- **The model of the inventory.** `ClusterctlProvider`, in
+  `src/renderer/api/context/context-models.ts` beside the model of the
+  Deployments, named after `clusterctl` so that no reader takes it for one of
+  the kinds of the operator, which are named for the providers too. Its fields stand at the top of the
+  object, beside its metadata, where the constructor of the host copies them
+  (H14), so the model declares them on its class, with no constructor of its
+  own: `providerName`, `type` and `version`, each optional, as the schema of
+  the release requires none of them, and `type` a string, since the schema
+  gives it no closed set; the deprecated `watchedNamespace`, which no part
+  reads, is not typed. It has the `crd` of its definition, with no short name,
+  which has none, so that the read finds the API that the host registered for
+  it by its kind and its version, and it is in no `customResources`.
+- **The inventory apart from the sources of `controllers`.** What the read of
+  the providers holds gives the inventory as `inventory`, beside `sources`,
+  and never among them, while a holder needs it and the cluster serves the
+  kind. So `controllers`, the wait of the tree for the first read of the
+  providers, the version that keys the results of the model, the lines of the
+  details and the notice of a read that is not followed read nothing of it,
+  as P20 asks that no view but the overview show a refusal of it, and a
+  refusal of the inventory holds back nothing of the controllers. Its store
+  makes the second load after a refusal over the whole cluster, in the
+  namespaces of the filter, as every source of the read does (P3); the spec
+  does not say it of the inventory apart.
+- **How a holder says what it needs.** `holdProvidersRead` takes the needs of
+  its holder, `{ inventory, now }`, where it took the clock alone. The store of
+  the inventory starts as the first holder that needs it takes the read, and
+  stops alone, its loads and its watch ended and the store forgotten, in the
+  microtask of the release of the last holder that needs it, as the read
+  itself does (H17): the two runs of an effect and a navigation from the
+  overview to itself keep one store and one list. A holder that does not need
+  the inventory never reads it anew, so that the page of the Clusters, which
+  takes the read in the task in which the overview lets it go, sends no list
+  of the inventory for a store that stops at the end of that task.
+- **The kinds of both lists.** `pageKinds` and `PageKinds` move unchanged from
+  the page of the Clusters to `src/renderer/reads/page-stores.ts`, the items
+  typed by the one field that they read, `spec`, and the page imports them;
+  what the page reads does not change, which the unit cases of the page show,
+  and two cases of `src/renderer/reads/page-stores.test.ts` hold the order of
+  the kinds, no kind of the operator, and each store once.
+- **The address.** `src/common/views/overview-address.ts` reads `details`
+  through the parser of the page of the Clusters and `show` by its closed
+  form, and writes both with no parameter of an empty value. Where the spec is
+  silent: a group of `reason:` is a kind, the id of one of the thirteen groups
+  of P4 and at least one part of what its health rests on, the first of them
+  not empty, a later part empty being the reason of a condition that the
+  project writes with none; a part that is no component of an address, which
+  `decodeURIComponent` refuses, names no list; and the label of `provider:` is
+  the value of a label of Kubernetes, at most 63 characters. A value that
+  named no list writes no `show`, so that the first filter that the user
+  chooses replaces it.
+- **The rows of the providers.** `providerRows` of
+  `src/common/views/overview-providers.ts` reads plain data, the definitions,
+  what the read of the providers holds, the `controllers` that the context of
+  the overview gives the model and the Clusters and the Machines read, and
+  gives each row its label, its type, its version, its namespace, its kinds,
+  its contracts, its column Controller, the Deployments of its label for the
+  tooltip, and the Clusters that it serves. A label with no prefix of a type
+  is the core, as C2 gives the core its name alone. The column Controller is
+  the entry of `controllers` for the label, so that the part and the marks
+  never disagree, the spinner while `controllers` is not given yet, and "Not
+  known" with one of three reasons: nothing that was read names it, a source
+  of the read held back or not read, or a Deployment of the label that writes
+  no `Available`. What the spec gets wrong: the column Contract shows "the
+  contract versions that the labels of its definitions declare, `v1beta2` and
+  `v1beta1`, as the parser reads them", but the parser of SPEC-0003 gives the
+  newest contract of a definition alone; the rows give, for each provider,
+  the contracts that the parser gives its definitions, so a definition that
+  declares both shows `v1beta2`, and a definition that declares `v1beta1`
+  alone shows `v1beta1`. Listing every contract that a definition declares
+  takes a function of the parser of its own, which the rest of P10 decides.
