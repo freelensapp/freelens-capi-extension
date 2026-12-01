@@ -1977,6 +1977,22 @@ describe("the read of the providers on the tree (SPEC-0006, P20; SPEC-0005, P13,
     }
   });
 
+  it("names the cause with its reason next to the health in the details of the node of a Machine, for a Deployment of cluster-api not available", async () => {
+    serveTree(objectsOfStates(["healthy"]));
+    host.cluster.set(DEPLOYMENTS, { items: [notAvailable], failures: [] });
+    runInAction(() => {
+      host.context.allNamespaces = ["capi-system", "default"];
+      host.context.isLoadingAll = (namespaces: string[]) => namespaces.includes("capi-system");
+    });
+    render(pageOf(paramsOf(ADDRESS, `cluster.x-k8s.io/Machine/${HEALTHY}-md-0-m9x7h-m5gtb-2xxxg`)));
+    await settle();
+
+    expect(screen.getByTestId("capi-details-health-stale")).toBeDefined();
+    expect(screen.getByTestId("capi-details-stale").textContent).toContain(
+      "Controller not available, cluster-api: MinimumReplicasUnavailable",
+    );
+  });
+
   it("gives its notice over the tree, and the line in the details of a node, for a read that the host does not follow", async () => {
     serveTree(objectsOfStates(["healthy"]));
     host.cluster.set(DEPLOYMENTS, { items: [], failures: [] });
