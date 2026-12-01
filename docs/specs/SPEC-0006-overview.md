@@ -3841,19 +3841,23 @@ the milestone:
   (`controllersReadOnce`), the tree and the details of a node from the read of
   the frame. Where the list is not followed either, its notice says both, with
   the earlier of the two times.
-- **The lines of the details.** One line for each case that applies, each once
-  for every source that it concerns, after the notes of the model, in the row
-  Notes: a source that could not be read, with one message for each source and
-  each message once, whatever the number of namespaces that its loads refused,
-  and, for a refusal, the permission; a read that is not followed, with its
-  time; and a read that did not cover the whole cluster, with the namespaces
-  that it read, or that it read none, the refusal over the whole cluster that it
-  followed, and the permission that covers the rest. The message of a source
-  that could not be read is the refusal over the whole cluster that the load of
-  the namespaces of the filter followed, where that load was refused too, else
-  the first failure that holds it back: decided while fixing the reviews of this
-  pull request, after the first version gave one message for each namespace
-  refused.
+- **The lines of the details.** One line for each case that applies, once for
+  all the sources that it concerns, after the notes of the model, in the row
+  Notes: a source that could not be read, with the reads that could not be made,
+  one message and, for a refusal, the permission; a read that is not followed,
+  with its time; and a read that did not cover the whole cluster, with the
+  namespaces that it read, or that it read none, the one refusal over the whole
+  cluster that it followed, and the permission that covers the rest. The one
+  message of a line is that of the Deployments of the providers where they are
+  among its sources, else that of its first source, as P20 asks for "the message
+  of the answer as the cluster wrote it" in one line, once; the message of a
+  source that could not be read is the refusal over the whole cluster that the
+  load of the namespaces of the filter followed, where that load was refused
+  too, else the first failure that holds it back: decided while fixing the
+  reviews of this pull request, after the first version gave one message for
+  each namespace refused, and the second one for each source, eight in the
+  details of a user refused every source, which the screenshots of the theme
+  check showed.
 - **The stub of the SDK.** Beside its `KubeApi`, a function that returns an
   object of a class of its own, as this spec asks: the APIs built with
   `autoRegister` false are kept apart from those that it registers; a load that

@@ -135,7 +135,7 @@ describe("the lines of the details (P20)", () => {
       'coreproviders.operator.cluster.x-k8s.io is forbidden: User "reader" cannot list resource "coreproviders" in API group "operator.cluster.x-k8s.io" at the cluster scope',
   };
 
-  it("say a refusal once, with which read, the message of each source once, whatever the namespaces refused, and the permission", () => {
+  it("say a refusal in one line, once, with which reads, the message of the Deployments alone, whatever the sources and the namespaces refused, and the permission", () => {
     const lines = providersLines(
       providersOf(
         source("deployments", [], {
@@ -151,13 +151,43 @@ describe("the lines of the details (P20)", () => {
       {
         id: "providers:held",
         text: "The Deployments of the providers and CoreProviders could not be read.",
-        messages: [REFUSAL.message, OPERATOR_REFUSAL.message],
+        messages: [REFUSAL.message],
         lines: [
           "Reading them takes list and watch on deployments of apps and on coreproviders of operator.cluster.x-k8s.io.",
         ],
         at: undefined,
       },
     ]);
+  });
+
+  it("say the message of the Deployments in the line of a refusal also when a kind of the operator comes first, and that of the first source when the Deployments were read", () => {
+    const [both] = providersLines(
+      providersOf(
+        source("CoreProvider", [], { state: "held", failures: [OPERATOR_REFUSAL] }),
+        source("deployments", [], { state: "held", failures: [REFUSAL] }),
+      ),
+    );
+    const [operatorAlone] = providersLines(
+      providersOf(source("CoreProvider", [], { state: "held", failures: [OPERATOR_REFUSAL] })),
+    );
+
+    expect(both.messages).toEqual([REFUSAL.message]);
+    expect(operatorAlone.messages).toEqual([OPERATOR_REFUSAL.message]);
+  });
+
+  it("say in the line of what a read did not cover one refusal over the whole cluster, that of the Deployments, whatever the sources that it followed", () => {
+    const [line] = providersLines(
+      providersOf(
+        source("CoreProvider", [], {
+          cover: { over: "namespaces", namespaces: ["default"], after: [OPERATOR_REFUSAL] },
+        }),
+        source("deployments", [], {
+          cover: { over: "namespaces", namespaces: ["default"], after: [REFUSAL] },
+        }),
+      ),
+    );
+
+    expect(line.messages).toEqual([REFUSAL.message]);
   });
 
   it("say a failure with its message, each message once, and no permission", () => {
