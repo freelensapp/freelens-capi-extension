@@ -210,6 +210,19 @@ describe.skipIf(definitions === undefined)("the Clusters with the Kamaji extensi
     console.log(`screenshot ${file}`);
   }
 
+  // Waits until a drawer has ended its slide, its right edge at that of the frame, before a screenshot of it.
+  async function slid(drawer: Locator) {
+    await expect
+      .poll(
+        () =>
+          drawer.evaluate(
+            (element) => Math.abs(element.getBoundingClientRect().right - document.documentElement.clientWidth) <= 0.5,
+          ),
+        viewTimeout,
+      )
+      .toBe(true);
+  }
+
   // The parameters of the address of the frame: `details` of the page of the extension, `cluster` of the page of the
   // tree, and `kube-details` of the details of the host.
   function addressOf(): { details: string; cluster: string; kubeDetails: string } {
@@ -412,6 +425,14 @@ describe.skipIf(definitions === undefined)("the Clusters with the Kamaji extensi
       expect((await tenant.textContent())?.trim()).toBe(`TenantTenantControlPlane ${NAME}`);
       expect((await link.textContent())?.trim()).toBe(NAME);
       expect(decodeURIComponent((await link.getAttribute("href")) ?? "")).toContain(TENANT_LINK);
+      if (screenshots !== undefined) {
+        // The screenshot shows the row Tenant: the details at the end of their slide, the row in the middle of them.
+        await slid(drawer);
+        await tenant.evaluate((element) => element.scrollIntoView({ block: "center" }));
+        await frame.evaluate(
+          () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+        );
+      }
       await shot("tenant-link");
 
       // A click opens the details of the host for the TenantControlPlane over those of the extension, whose parameter
