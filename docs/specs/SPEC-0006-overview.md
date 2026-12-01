@@ -3968,15 +3968,15 @@ and not by the maintainer, each for the review of the milestone:
 - **The model of the inventory.** `ClusterctlProvider`, in
   `src/renderer/api/context/context-models.ts` beside the model of the
   Deployments, named after `clusterctl` so that no reader takes it for one of
-  the kinds of the operator, which are named for the providers too. Its fields stand at the top of the
-  object, beside its metadata, where the constructor of the host copies them
-  (H14), so the model declares them on its class, with no constructor of its
-  own: `providerName`, `type` and `version`, each optional, as the schema of
-  the release requires none of them, and `type` a string, since the schema
-  gives it no closed set; the deprecated `watchedNamespace`, which no part
-  reads, is not typed. It has the `crd` of its definition, with no short name,
-  which has none, so that the read finds the API that the host registered for
-  it by its kind and its version, and it is in no `customResources`.
+  the kinds of the operator, which are named for the providers too. Its fields
+  stand at the top of the object, beside its metadata, where the constructor of
+  the host copies them (H14), so the model declares them on its class, with no
+  constructor of its own: `providerName`, `type` and `version`, each optional,
+  as the schema of the release requires none of them, and `type` a string, since
+  the schema gives it no closed set; the deprecated `watchedNamespace`, which no
+  part reads, is not typed. It has the `crd` of its definition, with no short
+  name, which has none, so that the read finds the API that the host registered
+  for it by its kind and its version, and it is in no `customResources`.
 - **The inventory apart from the sources of `controllers`.** What the read of
   the providers holds gives the inventory as `inventory`, beside `sources`,
   and never among them, while a holder needs it and the cluster serves the
@@ -4212,3 +4212,31 @@ and not by the maintainer, each for the review of the milestone:
 - **A control plane whose definition cannot be read.** Every object that the
   references of its Clusters name is Not read, with the reason of the
   definition, in the group Not read of its panel.
+
+What the second pull request leaves. Of point 2 of the plan, two cases of
+`overview-counts.test.ts`, which need the computation of the page: a change of
+one Machine that evaluates again that Machine and the objects whose context
+holds it, and no other, counted by a spy on `statusOf`, with the groups, the
+filter and the rows of P8 and P9 computed once for that change and never at a
+render; and a copy left in `items` in no count of the filter, in no group of
+"Why" and in no row, which the functions of this pull request never meet, since
+they take the objects that the context of a view gives, and that the numbers
+alone hold today. Left to the third pull request, with the page: the page
+`overview` and its entry in the sidebar (P1); the effect of the page that holds
+the read of the providers with the inventory, `holdProvidersRead({ inventory:
+true })`, so that no view reads the inventory before then; the list of the
+overview through `pageKinds`, and the cell Where (P6, `overview-cells.ts`); the
+details over the overview (P11); the parts, the words of the functions of this
+pull request wired to them, their styles, the spinner while they wait, and their
+states (P13 to P16), the `StatusMemo` and the evaluation in slices of
+`slicedEvaluation`, queued after a frame; the removal of the entries of
+`knip.jsonc`; the README, "Permissions", for the inventory, which the overview
+alone reads; DESIGN.md and TRY-IT.md; the unit case of `page-reads.test.ts` that
+the list of the overview names the kinds of the page of the Clusters; and the
+checks of the overview in the sessions that the first pull request changed (P21,
+step 1 and steps 2 to 4 on the overview; cases 12 to 14 of the restricted
+session on the overview). Left to the fourth: the sessions of the overview, the
+cluster of P18, the large management cluster of P17, cases 10 and 11 and the
+steps of cases 1 and 2 on the overview, the session of the real tier and the
+workflows (P17 to P19). This pull request brings no session and no step, and was
+run with its unit cases alone, in a worktree with no cluster.
