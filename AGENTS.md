@@ -1412,8 +1412,10 @@ logged by either process:
   selector, from the page through its details to the tree, and the Deployment
   with no label in no view; the mark that stays, its reason now that no replica
   runs, as the Deployment of `cluster-api` is scaled to none, and leaves as it
-  is deleted, with no reload; and that every request of the frame to the API of
-  the cluster is a GET, and every request for Deployments carries the selector.
+  is deleted, with no reload; and that every request of the frame to the groups
+  that the views read, those of Cluster API and of its providers, of the
+  definitions and of the Deployments, is a GET, and every request for
+  Deployments carries the selector.
   Its end, also when a step failed, deletes the namespace and checks that it is
   gone. The checks of the overview join it with the third part of SPEC-0006.
 - `cluster-tree.tests.ts` is the session of the tree of a Cluster (SPEC-0005,

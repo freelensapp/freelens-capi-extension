@@ -637,9 +637,11 @@ extension that the profile of Freelens dev has, and leaves none.
   available on the page of the Clusters, its details, the panel in the details
   of the host and the tree, one list and one watch of the Deployments, each
   with the selector of the label of a provider, the mark that follows a scale
-  and a deletion, and the requests of the frame, and deletes the namespace at
-  its end, also when a step failed (SPEC-0006, P21; "The Deployments of the
-  session of the controllers"). The session of the tree,
+  and a deletion, and that every request of the frame to the groups that the
+  views read is a GET and every request for Deployments carries the selector,
+  and deletes the namespace at its end, also when a step failed (SPEC-0006,
+  P21; "The Deployments of the session of the controllers"). The session of
+  the tree,
   `integration/__tests__/cluster-tree.tests.ts`, opens the tree of the Cluster
   of every state, with its expansion, its details, its keys, its states that are
   not the happy one and its search, reads it in the tree of accessibility of
