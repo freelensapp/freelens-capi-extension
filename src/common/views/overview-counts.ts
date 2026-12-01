@@ -164,23 +164,46 @@ export interface PanelGroup {
 }
 
 export type Panel =
-  // An object that it counts waits for an input: the panel shows the spinner in the place of its numbers.
+  // Its kind still loading in this mount, or an object that it counts waiting for an input: the panel shows the spinner
+  // in the place of its numbers.
   | { readonly kind: PanelKind; readonly state: "pending" }
-  // Its groups that hold objects, in the order of P4, with its total and its healthy share, Healthy alone.
+  // Its kind not served: the words that the cluster serves no such kind.
+  | { readonly kind: PanelKind; readonly state: "not-served" }
+  // Its kind refused or failed in every namespace of its load: "Not counted", with the reason and the permission in
+  // the words of the notice of the kind (SPEC-0004, P25), never a zero.
+  | { readonly kind: PanelKind; readonly state: "not-counted"; readonly reason: string; readonly permission: string }
+  // Its groups that hold objects, in the order of P4, with its total and its healthy share, Healthy alone; read in part
+  // where its kind was read in some namespaces and not in others, which its title says.
   | {
       readonly kind: PanelKind;
       readonly state: "counted";
       readonly groups: readonly PanelGroup[];
       readonly total: number;
       readonly healthy: number;
+      readonly inPart: boolean;
     };
+
+// How the kind of a panel was read in this mount, as the state of the reads of the page tells it (P4, "A panel that
+// cannot count"; SPEC-0004, P25).
+export type PanelRead =
+  | { readonly state: "loading" }
+  | { readonly state: "not-served" }
+  | { readonly state: "not-counted"; readonly reason: string; readonly permission: string }
+  | { readonly state: "in-part" }
+  | { readonly state: "read" };
+
+const READ: PanelRead = { state: "read" };
 
 function isStale(object: OverviewObject): boolean {
   return object.read.state === "read" && object.read.status.freshness.length > 0;
 }
 
-// The panel of a kind from the objects that it counts, each once.
-export function panelOf(kind: PanelKind, objects: readonly OverviewObject[]): Panel {
+// The panel of a kind from the objects that it counts, each once, and how its kind was read.
+export function panelOf(kind: PanelKind, objects: readonly OverviewObject[], read: PanelRead = READ): Panel {
+  if (read.state === "loading") return { kind, state: "pending" };
+  if (read.state === "not-served") return { kind, state: "not-served" };
+  if (read.state === "not-counted")
+    return { kind, state: "not-counted", reason: read.reason, permission: read.permission };
   if (objects.some((object) => object.read.state === "pending")) return { kind, state: "pending" };
 
   const byGroup = new Map<GroupWords, OverviewObject[]>();
@@ -188,7 +211,14 @@ export function panelOf(kind: PanelKind, objects: readonly OverviewObject[]): Pa
   for (const object of objects) {
     const words = groupOfObject(object);
 
-    if (words !== undefined) byGroup.set(words, [...(byGroup.get(words) ?? []), object]);
+    if (words === undefined) continue;
+
+    // Each object pushed into the list of its group, so that a panel is built in one pass that grows with its objects
+    // and never with their square (P12).
+    const held = byGroup.get(words);
+
+    if (held === undefined) byGroup.set(words, [object]);
+    else held.push(object);
   }
 
   const groups = OVERVIEW_GROUPS.flatMap((group): PanelGroup[] => {
@@ -216,6 +246,7 @@ export function panelOf(kind: PanelKind, objects: readonly OverviewObject[]): Pa
     groups,
     total: groups.reduce((sum, group) => sum + group.count, 0),
     healthy: groups.find((group) => group.words === "Healthy")?.count ?? 0,
+    inPart: read.state === "in-part",
   };
 }
 
@@ -274,6 +305,29 @@ export function classReferencesOf(clusters: readonly KubeObjectData[]): string[]
     if (name !== undefined) named.add(`${textOf(reference?.namespace) ?? namespaceOf(cluster) ?? ""}/${name}`);
   }
   return [...named];
+}
+
+// An object that a reference of a Cluster read names, as the panels count it: the object, where its namespace was
+// read and holds it; Not found, where its namespace was read and does not; Not read, where the list does not read its
+// namespace, as a ClusterClass in a namespace that the filter leaves out (P4; SPEC-0004, P18).
+export type ReferencedObject =
+  | { readonly id: string; readonly state: "read"; readonly object: KubeObjectData }
+  | { readonly id: string; readonly state: "not read" | "not found" };
+
+export function referencedObjects(
+  ids: readonly string[],
+  objects: readonly KubeObjectData[],
+  namespaceRead: (namespace: string) => boolean,
+): ReferencedObject[] {
+  const byId = new Map(objects.map((object) => [clusterIdOf(object), object]));
+
+  return ids.map((id): ReferencedObject => {
+    const object = byId.get(id);
+    const namespace = id.slice(0, id.indexOf("/"));
+
+    if (!namespaceRead(namespace)) return { id, state: "not read" };
+    return object === undefined ? { id, state: "not found" } : { id, state: "read", object };
+  });
 }
 
 // What needs a look
@@ -337,4 +391,57 @@ export function passesChanged(passes: Passes): Passes {
 // A pass ended: the one that waits starts, taking every change that came before it began.
 export function passEnded(passes: Passes): Passes {
   return { running: passes.waiting, waiting: false, ended: passes.ended + 1 };
+}
+
+// The evaluation in slices, run through the function that queues a task, which the page gives, as it queues one once
+// the browser has drawn a frame (P12): a pass takes its slices as it begins, evaluates the Machines of the Clusters of
+// each slice in one task, and queues the next slice; a change during a pass is folded into one more pass after it ends,
+// at most one waiting, and never restarts the pass that runs.
+export interface SlicedEvaluation {
+  // A change of the results: a pass starts when none runs, else one more waits.
+  changed(): void;
+  readonly passes: Passes;
+}
+
+export function slicedEvaluation(options: {
+  // The slices of a pass, taken as it begins, so that it takes every change that came before.
+  readonly slices: () => readonly (readonly string[])[];
+  // Evaluates the model on the Machines of a Cluster.
+  readonly evaluate: (cluster: string) => void;
+  // Queues a task.
+  readonly queue: (task: () => void) => void;
+  // A pass has ended, the values of the parts to be shown.
+  readonly passEnded?: (ended: number) => void;
+}): SlicedEvaluation {
+  let passes = NO_PASSES;
+
+  const pass = (): void => {
+    const slices = options.slices();
+    const slice = (index: number): void => {
+      if (index < slices.length) {
+        options.queue(() => {
+          for (const cluster of slices[index]) options.evaluate(cluster);
+          slice(index + 1);
+        });
+        return;
+      }
+      passes = passEnded(passes);
+      options.passEnded?.(passes.ended);
+      if (passes.running) pass();
+    };
+
+    slice(0);
+  };
+
+  return {
+    changed() {
+      const running = passes.running;
+
+      passes = passesChanged(passes);
+      if (!running) pass();
+    },
+    get passes() {
+      return passes;
+    },
+  };
 }

@@ -308,6 +308,25 @@ export const EXPECTED_REASONS: Readonly<Record<string, readonly string[]>> = {
 export const EXPECTED_CLUSTER_PANELS: Readonly<Record<string, readonly string[]>> = {
   deleting: ["With no health 1"],
   healthy: ["Healthy 1"],
+  // Healthy, with no mark: the MachineSet that has no Node is none of its parts (SPEC-0003, `machine-without-node`).
+  "machine-without-node": ["Healthy 1"],
+  // Healthy, with the mark Paused, a mark of freshness, so in the group of the stale Healthy (SPEC-0003, `paused`).
+  paused: ["Healthy, stale 1"],
+};
+
+// The six panels of a state, each group with its count as `<words> <count>`, a panel with no object empty, from the
+// results of SPEC-0003, "The fixtures of SPEC-0002 give these results": on `healthy` every summary `True` and every
+// Machine `Ready`, its control plane Machine among the three Machines, and its ClusterClass Healthy, its `Paused`
+// `False` as on `paused`, where the same conditions give Healthy; it has no MachinePool.
+export const EXPECTED_PANELS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
+  healthy: {
+    Cluster: ["Healthy 1"],
+    ControlPlane: ["Healthy 1"],
+    MachineDeployment: ["Healthy 1"],
+    MachinePool: [],
+    Machine: ["Healthy 3"],
+    ClusterClass: ["Healthy 1"],
+  },
 };
 
 // The Clusters that need a look on a state, by `<namespace>/<name>`, by the rule of P5 from the results of SPEC-0003

@@ -7,7 +7,11 @@
 // `test/status-views.ts`.
 
 import { describe, expect, it } from "vitest";
-import { EXPECTED_CLUSTER_PANELS, EXPECTED_LOOKS } from "../../../integration/__tests__/overview-expectations";
+import {
+  EXPECTED_CLUSTER_PANELS,
+  EXPECTED_LOOKS,
+  EXPECTED_PANELS,
+} from "../../../integration/__tests__/overview-expectations";
 import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
 import { ObjectSet } from "../../../test/status-views";
 import { pausedByAnnotation } from "./cluster-tree";
@@ -24,6 +28,8 @@ import {
   panelOf,
   passEnded,
   passesChanged,
+  referencedObjects,
+  slicedEvaluation,
   slicesOf,
 } from "./overview-counts";
 
@@ -161,6 +167,33 @@ describe("the group of an object", () => {
     expect(panel).toMatchObject({ groups: [{ words: "Not found" }, { words: "Not read" }], total: 2, healthy: 0 });
   });
 
+  it("says Not counted for a kind refused in every namespace of its load, never a zero, and read in part for one refused in some", () => {
+    const set = setOf("healthy");
+    const machines = set.objects
+      .filter((object) => object.kind === "Machine")
+      .map((object) => overviewObject(set, object));
+    const refused = {
+      state: "not-counted",
+      reason: 'machines.cluster.x-k8s.io is forbidden: User "reader" cannot list resource "machines"',
+      permission: "get, list and watch on machines of cluster.x-k8s.io",
+    } as const;
+
+    expect(panelOf("Machine", [], refused)).toEqual({
+      kind: "Machine",
+      state: "not-counted",
+      reason: refused.reason,
+      permission: refused.permission,
+    });
+    expect(panelOf("Machine", machines, { state: "in-part" })).toMatchObject({
+      state: "counted",
+      inPart: true,
+      total: machines.length,
+    });
+    expect(panelOf("Machine", machines)).toMatchObject({ state: "counted", inPart: false });
+    expect(panelOf("MachinePool", [], { state: "not-served" })).toEqual({ kind: "MachinePool", state: "not-served" });
+    expect(panelOf("Machine", machines, { state: "loading" })).toEqual({ kind: "Machine", state: "pending" });
+  });
+
   it("is in no group while its result waits for an input, and its panel waits", () => {
     const set = setOf("healthy");
     const cluster = overviewObject(set, only(set, "Cluster"));
@@ -173,6 +206,24 @@ describe("the group of an object", () => {
 });
 
 describe("the objects that the panels count", () => {
+  it("are never a copy that a store still holds of a namespace that the filter left, the objects of the namespaces read alone (P3, H19)", () => {
+    // The filter selects the namespace of `paused` alone: the rows are its Clusters, while the store of the Machines
+    // still holds in its items, as they were, those of `healthy`, a namespace that the filter left.
+    const read = fixtureSet("paused") as unknown as KubeObjectData[];
+    const left = fixtureSet("healthy") as unknown as KubeObjectData[];
+    const rows = read.filter((object) => object.kind === "Cluster");
+    const items = [...read, ...left].filter((object) => object.kind === "Machine");
+    const counted = ofClustersRead(items, new Set(rows.map(clusterIdOf)));
+
+    expect(left.some((object) => object.kind === "Machine")).toBe(true);
+    expect(counted).toHaveLength(read.filter((object) => object.kind === "Machine").length);
+    expect(new Set(counted.map((object) => (object.metadata as { namespace?: string }).namespace))).toEqual(
+      new Set(["freelens-capi-paused"]),
+    );
+    expect(controlPlaneReferencesOf(rows).map((reference) => reference.namespace)).toEqual(["freelens-capi-paused"]);
+    expect(classReferencesOf(rows).every((name) => name.startsWith("freelens-capi-paused/"))).toBe(true);
+  });
+
   it("are, of the Machines, those labelled with a Cluster that the overview read, the others counted nowhere", () => {
     const objects = fixtureSet("healthy").filter((object) => object.kind === "Machine") as unknown as KubeObjectData[];
     const clusters = fixtureSet("healthy").filter((object) => object.kind === "Cluster") as unknown as KubeObjectData[];
@@ -193,6 +244,32 @@ describe("the objects that the panels count", () => {
     expect(of("healthy").map((each) => each.kind)).toEqual(["KubeadmControlPlane"]);
     expect(of("kamaji-healthy").map((each) => each.kind)).toEqual(["KamajiControlPlane"]);
     expect(controlPlaneReferencesOf([unreferenced as unknown as KubeObjectData])).toEqual([]);
+  });
+
+  it("count a ClusterClass in a namespace that the list does not read as Not read, and one missing from a namespace read as Not found", () => {
+    const [cluster] = fixtureSet("healthy").filter(
+      (object) => object.kind === "Cluster",
+    ) as unknown as KubeObjectData[];
+    const classes = fixtureSet("healthy").filter(
+      (object) => object.kind === "ClusterClass",
+    ) as unknown as KubeObjectData[];
+    const elsewhere = {
+      ...cluster,
+      spec: { topology: { classRef: { name: "quick-start", namespace: "freelens-capi-classes" } } },
+    };
+    const missing = { ...cluster, spec: { topology: { classRef: { name: "absent" } } } };
+    const read = (namespace: string) => namespace === "freelens-capi-healthy";
+
+    expect(
+      referencedObjects(classReferencesOf([cluster, elsewhere, missing]), classes, read).map((each) => [
+        each.id,
+        each.state,
+      ]),
+    ).toEqual([
+      ["freelens-capi-healthy/quick-start", "read"],
+      ["freelens-capi-classes/quick-start", "not read"],
+      ["freelens-capi-healthy/absent", "not found"],
+    ]);
   });
 
   it("count a ClusterClass that two Clusters name once, and one that no Cluster names nowhere", () => {
@@ -305,6 +382,52 @@ describe("the states of the fixtures, against the expectations", () => {
     }
   });
 
+  it("give the six panels that the expectations write, each object counted once, by the Clusters read", () => {
+    for (const [state, panels] of Object.entries(EXPECTED_PANELS)) {
+      const set = setOf(state);
+      const ofKind = (kind: string) => set.objects.filter((object) => object.kind === kind);
+      const clusters = ofKind("Cluster");
+      const read = new Set(clusters.map((cluster) => clusterIdOf(cluster as unknown as KubeObjectData)));
+      const labelled = (kind: string) =>
+        ofClustersRead(ofKind(kind) as unknown as KubeObjectData[], read) as unknown as KubeObject[];
+      const named = (references: readonly { readonly kind: string; readonly id: string }[]) =>
+        references.flatMap(({ kind, id }) =>
+          set.objects.filter(
+            (object) => object.kind === kind && `${object.metadata.namespace}/${object.metadata.name}` === id,
+          ),
+        );
+      const controlPlanes = named(
+        controlPlaneReferencesOf(clusters as unknown as KubeObjectData[]).map((reference) => ({
+          kind: reference.kind,
+          id: `${reference.namespace}/${reference.name}`,
+        })),
+      );
+      const classes = named(
+        classReferencesOf(clusters as unknown as KubeObjectData[]).map((id) => ({ kind: "ClusterClass", id })),
+      );
+      const objects: Record<string, readonly KubeObject[]> = {
+        Cluster: clusters,
+        ControlPlane: controlPlanes,
+        MachineDeployment: labelled("MachineDeployment"),
+        MachinePool: labelled("MachinePool"),
+        Machine: labelled("Machine"),
+        ClusterClass: classes,
+      };
+
+      for (const [kind, groups] of Object.entries(panels)) {
+        const panel = panelOf(
+          kind as Parameters<typeof panelOf>[0],
+          (objects[kind] ?? []).map((object) => overviewObject(set, object)),
+        );
+
+        expect(
+          panel.state === "counted" ? panel.groups.map((group) => `${group.label} ${group.count}`) : panel.state,
+          `${state} ${kind}`,
+        ).toEqual(groups);
+      }
+    }
+  });
+
   it("give the Clusters that need a look that the expectations write", () => {
     for (const [state, clusters] of Object.entries(EXPECTED_LOOKS)) {
       const set = setOf(state);
@@ -337,5 +460,38 @@ describe("the evaluation of a large management cluster (P12)", () => {
     expect(passes).toEqual({ running: true, waiting: false, ended: 1 });
     passes = passEnded(passes);
     expect(passes).toEqual({ running: false, waiting: false, ended: 2 });
+  });
+
+  it("evaluates the 2,200 Machines of 200 Clusters in slices queued through the function given, each once in each pass, in three passes for changes that keep coming during two", () => {
+    const clusters = Array.from({ length: 200 }, (_, index) => ({ id: `ns/c${index}`, machines: 11 }));
+    const machines = new Map(clusters.map((cluster) => [cluster.id, cluster.machines]));
+    const tasks: (() => void)[] = [];
+    const evaluatedInPass: number[] = [];
+    let evaluated = 0;
+    const evaluation = slicedEvaluation({
+      slices: () => slicesOf(clusters),
+      evaluate: (cluster) => {
+        evaluated += machines.get(cluster) ?? 0;
+      },
+      queue: (task) => tasks.push(task),
+      passEnded: () => {
+        evaluatedInPass.push(evaluated);
+        evaluated = 0;
+      },
+    });
+    let ran = 0;
+
+    evaluation.changed();
+    expect(tasks).toHaveLength(1);
+    // A change every three tasks during the first two passes, as in a rollout; none during the third.
+    while (tasks.length > 0 && ran < 1000) {
+      tasks.shift()?.();
+      ran++;
+      if (evaluatedInPass.length < 2 && ran % 3 === 0) evaluation.changed();
+    }
+
+    expect(evaluatedInPass).toEqual([2200, 2200, 2200]);
+    expect(ran).toBe(33);
+    expect(evaluation.passes).toEqual({ running: false, waiting: false, ended: 3 });
   });
 });
