@@ -134,7 +134,9 @@ export function readOnceAt(providers: ProvidersObjects): number | undefined {
   return times.length === 0 ? undefined : Math.min(...times);
 }
 
-// The words of the permission that a source takes, built from its descriptor (SPEC-0006, "Safety").
+// The words of the permission that a source takes, built from its descriptor (SPEC-0006, "Safety"): `list` and `watch`
+// on its resource, which the line of a refusal gives alone, and which the line of what a read did not cover gives over
+// the whole cluster, with `list` on `namespaces`, without which the host reads over the whole cluster nowhere (P3, P20).
 function resourcesOf(sources: readonly ProviderSource[]): string {
   const groups = new Map<string, string[]>();
 
@@ -187,9 +189,9 @@ export function providersLines(providers: ProvidersObjects): ProvidersLine[] {
 
     lines.push({
       id: "providers:held",
-      text: `The ${nounsOf(held)} could not be read, so the availability of the controllers of their providers is not known.`,
+      text: `The ${nounsOf(held)} could not be read.`,
       messages: [...new Set(held.flatMap(heldMessage))],
-      lines: refused ? [permissionLine(held, "Reading them")] : [],
+      lines: refused ? [`Reading them takes list and watch on ${resourcesOf(held)}.`] : [],
       at: undefined,
     });
   }

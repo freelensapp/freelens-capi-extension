@@ -150,10 +150,10 @@ describe("the lines of the details (P20)", () => {
     expect(lines).toEqual([
       {
         id: "providers:held",
-        text: "The Deployments of the providers and CoreProviders could not be read, so the availability of the controllers of their providers is not known.",
+        text: "The Deployments of the providers and CoreProviders could not be read.",
         messages: [REFUSAL.message, OPERATOR_REFUSAL.message],
         lines: [
-          "Reading them takes list and watch on deployments of apps and on coreproviders of operator.cluster.x-k8s.io, over the whole cluster, with list on namespaces.",
+          "Reading them takes list and watch on deployments of apps and on coreproviders of operator.cluster.x-k8s.io.",
         ],
         at: undefined,
       },

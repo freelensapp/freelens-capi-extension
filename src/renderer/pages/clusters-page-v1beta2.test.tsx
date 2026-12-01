@@ -1508,9 +1508,9 @@ describe("the read of the providers on the page (SPEC-0006, P20)", () => {
     expect(within(notes).getAllByTestId("capi-details-providers-held")).toHaveLength(1);
     expect(within(notes).getByTestId("capi-details-providers-held").textContent).toBe(
       [
-        "The Deployments of the providers could not be read, so the availability of the controllers of their providers is not known.",
+        "The Deployments of the providers could not be read.",
         'deployments.apps is forbidden: User "reader" cannot list resource "deployments"',
-        "Reading them takes list and watch on deployments of apps, over the whole cluster, with list on namespaces.",
+        "Reading them takes list and watch on deployments of apps.",
       ].join(""),
     );
     expect(screen.queryByTestId("capi-details-health-stale")).toBeNull();
