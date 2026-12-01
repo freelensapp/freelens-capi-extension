@@ -162,3 +162,44 @@ export function deploymentRequests(requests: readonly Request[]): {
       .map((url) => url.href),
   };
 }
+
+// The cause Controller not available as the tooltip of a cell of state words it (SPEC-0006, P20): `Stale: `, the cause
+// with its provider and its reason, then `, since ` and the time at which it began, and, from a read that the host does
+// not follow, `, read once at `, the time of that read and `, not followed`.
+export interface StaleCause {
+  readonly words: string;
+  readonly since: string | undefined;
+  readonly readOnce: string | undefined;
+}
+
+const STALE = "Stale: ";
+const SINCE = ", since ";
+const READ_ONCE = ", read once at ";
+
+// The cause Controller not available that a line of a tooltip says, or undefined when no line says it.
+export function staleCauseOf(lines: readonly string[]): StaleCause | undefined {
+  const line = lines.find((each) => each.startsWith(`${STALE}Controller not available`));
+
+  if (line === undefined) return undefined;
+
+  let text = line.slice(STALE.length);
+  let readOnce: string | undefined;
+  const once = text.indexOf(READ_ONCE);
+
+  if (once >= 0) {
+    readOnce = text.slice(once + READ_ONCE.length).replace(/, not followed$/, "");
+    text = text.slice(0, once);
+  }
+
+  const since = text.indexOf(SINCE);
+
+  return since < 0
+    ? { words: text, since: undefined, readOnce }
+    : { words: text.slice(0, since), since: text.slice(since + SINCE.length), readOnce };
+}
+
+// Whether the cause in the details, the mark, the cause with its provider and its reason, ` since `, the time and how
+// long it has lasted (`capi-details-stale`), says the words and the time of a cause that a tooltip says.
+export function detailsSay(text: string, cause: StaleCause): boolean {
+  return cause.since !== undefined && text.includes(`${cause.words} since ${cause.since}, `);
+}

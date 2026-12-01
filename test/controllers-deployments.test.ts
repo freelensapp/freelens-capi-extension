@@ -10,8 +10,10 @@ import {
   CORE_DEPLOYMENT,
   controllerDeployments,
   deploymentRequests,
+  detailsSay,
   PROVIDER_LABEL,
   scaledDownProblems,
+  staleCauseOf,
   statusProblems,
   UNLABELLED_DEPLOYMENT,
 } from "../integration/__tests__/controllers-deployments";
@@ -96,5 +98,42 @@ describe("the Deployments of the session of the controllers (SPEC-0006, P21)", (
     expect(found.lists).toHaveLength(2);
     expect(found.watches).toHaveLength(1);
     expect(found.withoutSelector).toEqual([`${frame}/apis/apps/v1/namespaces/default/deployments`]);
+  });
+});
+
+describe("what the session of the controllers reads of the views (SPEC-0006, P21)", () => {
+  const CAUSE = "Controller not available, cluster-api: MinimumReplicasUnavailable";
+  const TIME = "2026-12-01 20:31:07 +01:00";
+
+  it("reads the words, the provider and the time of the cause in a tooltip, and the time of a read that is not followed", () => {
+    expect(staleCauseOf(["Unhealthy", `Stale: ${CAUSE}, since ${TIME}`])).toEqual({
+      words: CAUSE,
+      since: TIME,
+      readOnce: undefined,
+    });
+    expect(
+      staleCauseOf([`Stale: ${CAUSE}, since ${TIME}, read once at 2026-12-01 20:33:00 +01:00, not followed`]),
+    ).toEqual({
+      words: CAUSE,
+      since: TIME,
+      readOnce: "2026-12-01 20:33:00 +01:00",
+    });
+    expect(staleCauseOf(["Stale: Controller not available, bootstrap-kubeadm: no replica runs"])).toEqual({
+      words: "Controller not available, bootstrap-kubeadm: no replica runs",
+      since: undefined,
+      readOnce: undefined,
+    });
+    expect(staleCauseOf(["Stale: Paused, since 2026-12-01", "Healthy"])).toBeUndefined();
+  });
+
+  it("finds in the details the words and the time of the tooltip, and not another time or another reason", () => {
+    const cause = { words: CAUSE, since: TIME, readOnce: undefined };
+
+    expect(detailsSay(`stale ${CAUSE} since ${TIME}, 3m12s`, cause)).toBe(true);
+    expect(detailsSay(`stale ${CAUSE} since 2026-12-01 20:31:08 +01:00, 3m12s`, cause)).toBe(false);
+    expect(detailsSay(`stale Controller not available, cluster-api: no replica runs since ${TIME}, 3m12s`, cause)).toBe(
+      false,
+    );
+    expect(detailsSay(`stale ${CAUSE}`, { ...cause, since: undefined })).toBe(false);
   });
 });

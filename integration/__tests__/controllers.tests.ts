@@ -11,8 +11,9 @@
 //
 // 2. one mark on every view: the Cluster of healthy stale for Controller not available, `cluster-api` and the reason
 //    that the cluster wrote, in its row, in its details over the page, in the panel in the details of the host, in its
-//    node in the tree, in the details of that node and on the node of a Machine, the same words in all of them; and a
-//    KubeadmConfig of a Machine, an object of `bootstrap-kubeadm`, with the reason that no replica runs;
+//    node in the tree, in the details of that node and on the node of a Machine, the same words, provider and time in
+//    all of them, which the step compares; and a KubeadmConfig of a Machine, an object of `bootstrap-kubeadm`, with the
+//    reason that no replica runs;
 // 3. one read, by the selector: from the page of the Clusters through its details to the tree, one list and one watch of
 //    the Deployments, each with the selector of the label of a provider; the tree open with the nodes of the objects
 //    that the marks make stale expanded; the Deployment with no label of a provider in no row and no tooltip;
@@ -32,7 +33,9 @@ import {
   CORE_DEPLOYMENT,
   controllerDeployments,
   deploymentRequests,
+  detailsSay,
   scaledDownProblems,
+  staleCauseOf,
   statusProblems,
   UNLABELLED_DEPLOYMENT,
 } from "./controllers-deployments";
@@ -48,11 +51,22 @@ import {
   recordRequests,
   selectNamespaces,
 } from "./extension-helpers";
-import { detailsOf, expandAll, openTree, rowInView, settledRows, TREE_PAGE, tooltipLines, treeOf } from "./tree-page";
+import {
+  detailsOf,
+  expandAll,
+  openTree,
+  rowInView,
+  settledRows,
+  TREE_PAGE,
+  tooltipLines,
+  treeAddress,
+  treeOf,
+} from "./tree-page";
 
 import type { Frame, Locator } from "playwright";
 
 import type { DefinitionsSession } from "../../e2e/scripts/commands.mts";
+import type { StaleCause } from "./controllers-deployments";
 import type { AppSession, SentRequest } from "./extension-helpers";
 
 const viewTimeout = { timeout: 60 * 1000 };
@@ -118,11 +132,15 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
   }
 
   // The lines of the tooltip of the cell of the condition of the row of healthy.
-  async function conditionOfHealthy(page: Locator): Promise<string> {
+  async function conditionLinesOfHealthy(page: Locator): Promise<string[]> {
     const cell = rowOfHealthy(page).getByTestId("capi-cluster-condition");
 
     await cell.waitFor(viewTimeout);
-    return (await tooltipLines(opened().frame, opened().session.window, cell)).join("\n");
+    return tooltipLines(opened().frame, opened().session.window, cell);
+  }
+
+  async function conditionOfHealthy(page: Locator): Promise<string> {
+    return (await conditionLinesOfHealthy(page)).join("\n");
   }
 
   async function staleOfHealthy(page: Locator): Promise<boolean> {
@@ -223,11 +241,18 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
 
       await expect.poll(() => staleOfHealthy(page), viewTimeout).toBe(true);
 
-      const inRow = await conditionOfHealthy(page);
+      // The words, the provider and the time of the cause in the tooltip of the row, which every other view must say
+      // alike: the time is that of the transition that the cluster wrote, the same for every object of the provider.
+      const rowLines = await conditionLinesOfHealthy(page);
+      const inRow = staleCauseOf(rowLines);
+
+      expect(inRow?.words, rowLines.join("\n")).toBe(CAUSE);
+      expect(inRow?.since, rowLines.join("\n")).toBeTruthy();
+
+      const cause = inRow as StaleCause;
       const inDetails = await causeInDetails(page);
 
-      expect(inRow).toContain(`Stale: ${CAUSE}`);
-      expect(inDetails).toContain(CAUSE);
+      expect(detailsSay(inDetails, cause), `the details over the page say: ${inDetails}`).toBe(true);
 
       // The panel in the details of the host, at the address of the Cluster.
       await navigateCluster(
@@ -238,7 +263,10 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
       const inPanel = frame.getByTestId("capi-details-stale").first();
 
       await inPanel.waitFor(viewTimeout);
-      expect(await inPanel.textContent()).toContain(CAUSE);
+
+      const panelText = (await inPanel.textContent()) ?? "";
+
+      expect(detailsSay(panelText, cause), `the panel says: ${panelText}`).toBe(true);
 
       // The tree, every node expanded: the root and the Machines stale, the words in the tooltip of the root; a
       // KubeadmConfig, of bootstrap-kubeadm, with the reason that no replica runs.
@@ -263,7 +291,17 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
         (await rowInView(tree, ROOT)).getByTestId("capi-tree-condition"),
       );
 
-      expect(rootLines.join("\n")).toContain(`Stale: ${CAUSE}`);
+      expect(staleCauseOf(rootLines), rootLines.join("\n")).toEqual(cause);
+
+      // The node of a Machine, with the same words, provider and time.
+      const machine = rows.find((row) => row.id.startsWith("cluster.x-k8s.io/Machine/"));
+      const machineLines = await tooltipLines(
+        frame,
+        opened().session.window,
+        (await rowInView(tree, machine?.id ?? "")).getByTestId("capi-tree-condition"),
+      );
+
+      expect(staleCauseOf(machineLines), machineLines.join("\n")).toEqual(cause);
 
       const configLines = await tooltipLines(
         frame,
@@ -273,15 +311,16 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
 
       expect(configLines.join("\n")).toContain(`Stale: ${BOOTSTRAP}`);
 
-      // The details of the node of a Machine.
-      const machine = rows.find((row) => row.id.startsWith("cluster.x-k8s.io/Machine/"));
-
-      await openTree(frame, HEALTHY, HEALTHY_CLUSTER, { details: machine?.id });
+      // The details of the node of the Cluster, opened over the tree at its address, as a click on its row opens them.
+      await navigateCluster(frame, treeAddress(HEALTHY, HEALTHY_CLUSTER, ROOT));
 
       const nodeCause = detailsOf(frame).getByTestId("capi-details-stale").first();
 
       await nodeCause.waitFor(viewTimeout);
-      expect(await nodeCause.textContent()).toContain(CAUSE);
+
+      const nodeText = (await nodeCause.textContent()) ?? "";
+
+      expect(detailsSay(nodeText, cause), `the details of the node of the Cluster say: ${nodeText}`).toBe(true);
       await navigateCluster(frame, TREE_PAGE);
       expect(await opened().session.errors()).toEqual([]);
     },
