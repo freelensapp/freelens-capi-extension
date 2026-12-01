@@ -2936,5 +2936,91 @@ installed Vitest has a prefix of its own ("Upstream reference"); and
 "Safety" lists the temporary folder of the package of the Kamaji
 extension. Each rule added is "Proposed:" with its reason.
 
+The first pull request, the walk on the cluster of the definitions. It adds
+the catalog with the entries of M1 on that cluster, the functions of P9 to P11
+and their readers, `pre-review.tests.ts`, the session of the plants, the
+attribute of `TextButton`, `writesOfAnyGroup` in `tree-checks.ts`, the helper
+of the case of the theme and of the screenshot, `theme-shots.ts`, the planted
+read of the Secrets of the session of the two extensions as a branch of its
+step 7, and the unit tests of the catalog, of the checks, of the registrations
+and of the reads, each case seen failing once against a broken line. Each
+change to a session or a view of an approved spec is recorded in the notes of
+that spec. Decided while implementing, each where the spec is silent:
+
+- The Cluster of a state is read from its namespace, which is named as its
+  Cluster (`states.mts`, `kamaji.mts`), so the catalog writes the address of
+  every Cluster with no effect.
+- The tie of P5 holds before the walk of the demo: the two entries of the
+  sidebar, which the walk opens on the demo cluster alone (P7), are listed as
+  pending in the catalog, with the pull request that brings them, and the case
+  of the registrations fails on a pending view that has an entry. The stub of
+  the SDK gains the nineteen fields of the registrations of the host, empty,
+  so that the case reads them from the extension that it builds.
+- A proof of "Not opened" names its case by the words of its title, which its
+  file must hold, and not by a line, which moves: the lines that P7 cites at
+  `ab0a489` had moved by `648bd75`. Failed, Stale, Not followed and a refresh
+  that failed are proven by named cases of the page of the Clusters, of its
+  cells and of the tree; Restricted and Partial by cases 1 and 5 of the
+  restricted session.
+- The names of the states that are not the happy one, beside `empty`,
+  `no-match`, `not-found` and `no-cluster-named`: `address-with-no-cluster`,
+  for the details and the tree, as the session of the tree names its
+  screenshot, and, for the details of a node, `not-in-tree` and
+  `address-with-no-node`. The part of a node is its kind in lower case, and
+  `not-found` for the node of `deleting` that is not found.
+- A rule that the catalog gives an entry is a rule with something to read
+  there, so the catalog holds no flag beside it (P5, P10). A part is an
+  element by its role and its name, an element whose text starts with words,
+  an element by the test id that the sessions of the views read (R13), or the
+  titles of the columns of a list.
+- `data-capi-opens` holds what a button opens and its target, split at the
+  first colon: `cluster:<namespace>/<name>`, `node:<id>`,
+  `tree:<namespace>/<name>`, and `page` alone.
+- `writesOfAnyGroup` leaves out a `POST` whose path is `/api/metrics`, on any
+  host, its query ignored, and counts every other request that is not a GET.
+- The case of the theme of `theme-shots.ts` reads and logs the theme of each
+  frame also in a run that names none, and asserts nothing then (F2); the
+  session of the tree, which returned at once before, takes it as it is
+  (SPEC-0005, "Notes and deviations").
+- The walk on this cluster is one case for each place, its entries in the
+  order of the catalog, and the check of the window runs before each case
+  whose entries depend on it, by the time that the slowest case took so far
+  (P6). The empty state of the search of the tree is its count, "0 nodes
+  match", with no row (SPEC-0005, P15). The tooltip of a cell that is cut is
+  read by a hover, as `tooltipLines` reads it, at the small size alone. The
+  background under a mark, for its ratio, is that of the nearest element that
+  holds it with a background that is not transparent. Two colors are the same
+  when each channel is within one step of 255 and the alphas within a
+  hundredth.
+- The namespace that holds no Cluster, for the entry `empty`, is read on the
+  cluster as the walk starts, `default` when it holds none.
+- The session of the plants opens nothing unless the variable of a plant is
+  set. `COLOR`, `DEAD_LINK` and `MISSING_ROW` run the check on the build that
+  the application has, set only on the build made for each.
+- The unit test that the walk only reads lists `pre-review-real.tests.ts`
+  among the modules of the walk as pending, and fails once it is there until
+  it leaves the list.
+
+What the spec got wrong or left unsaid, beside the decisions above: R16 has
+`writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on
+`main` it keeps `kamaji.clastix.io` too, since SPEC-0028, so its gap is the
+core API and every other group, which `WRITE_CORE` shows. The facts F7 and F14
+stay with the second pull request, which measures the walk and writes the
+reporter.
+
+What this pull request leaves: the resize of a column, the screenshots and the
+sizes, which run under the command; the keyboard path and its plants, and
+`NO_RESET`, with the walk on the demo cluster; the entries of the demo and the
+marks of TRY-IT.md; `pre-review-real.tests.ts`, the command, the report and the
+reporter, the `name` of the classes of the errors of the environment and
+`CommandFailure`, the two screenshots more of the restricted session, the end of
+the screenshots of the session of the tree, and the unit tests of the report,
+of the command, of the reporter and of the walkthrough: the second pull
+request. The workflow of the pass and its first full run: the third. The
+planted runs of this one, the session of the two extensions with
+`TEST_PLANT_SECRET_READ` among them, are still to be seen, in CI from a branch
+that is no part of the pull request, since no machine at hand runs the
+application: until then they are not written down as seen failing.
+
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).
