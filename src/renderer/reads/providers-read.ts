@@ -37,7 +37,9 @@
 // when no view holds it, and returns the function that lets it go. The last holder lets it go at the end of the task in
 // which it unmounts, by a microtask, so that the two pages of a navigation, and the two runs of an effect that Freelens
 // dev renders in `React.StrictMode`, keep one read (H17). A holder that takes the read while a source is held back after
-// a failure, or is not followed, reads that source anew, and no other, what was read standing until the new read ends.
+// a failure, or is not followed, reads that source anew, and no other, what was read standing until the new read ends;
+// a holder that takes it in the task in which a source was read anew, as the second run of an effect does, reads
+// nothing anew.
 
 import { Renderer } from "@freelensapp/extensions";
 import { observable, reaction, runInAction } from "mobx";
@@ -126,6 +128,7 @@ export class ProvidersRead implements ReadsListener {
   #deploymentApi: HostApi | undefined;
   #stopReactions: (() => void) | undefined;
   #nextLoad = 0;
+  #readAnewInTask = false;
   holders = 0;
 
   constructor(now: () => number = Date.now) {
@@ -323,14 +326,25 @@ export class ProvidersRead implements ReadsListener {
     };
   }
 
-  // A holder takes the read while it runs: a source held back, or not followed, is read anew, and no other (P20).
+  // A holder takes the read while it runs: a source held back, or not followed, is read anew, and no other (P20), once
+  // in a task. The second run of an effect that Freelens dev renders in `React.StrictMode` takes the read in the task of
+  // the first, while the release of the first is pending, which it cancels: it reads nothing anew, where a second
+  // cycle would end the first and ask again (H17).
   takenAnew(): void {
+    if (this.#readAnewInTask) return;
+
     const { sources } = this.objects();
 
     for (const built of this.#built) {
       const source = sources.find((each) => each.key === built.key);
 
-      if (source !== undefined && (source.state === "held" || source.notFollowed)) this.#cycle(built, "start");
+      if (source === undefined || (source.state !== "held" && !source.notFollowed)) continue;
+      this.#cycle(built, "start");
+      if (this.#readAnewInTask) continue;
+      this.#readAnewInTask = true;
+      queueMicrotask(() => {
+        this.#readAnewInTask = false;
+      });
     }
   }
 

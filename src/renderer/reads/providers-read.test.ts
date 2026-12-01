@@ -605,6 +605,27 @@ describe("a source read anew", () => {
     expect(operator?.loadAll.mock.calls.length).toBe(operatorLoads);
     expect(source("deployments")?.state).toBe("read");
   });
+
+  it("is read once for the two runs of the effect of a view in `React.StrictMode`, a take, a release and a take in one task", async () => {
+    cluster([], [{ namespace: "", error: failure() }]);
+
+    const built = host.builtStores.length;
+
+    hold();
+    await settled();
+    expect(source("deployments")?.state).toBe("held");
+
+    // The first run takes the read and reads the source anew, its cleanup lets the read go, and the second run takes it
+    // again in the same task, while that release is pending: it cancels it and reads nothing anew.
+    const firstRun = hold();
+
+    firstRun();
+    hold();
+    await settled();
+
+    expect(deploymentStore(built).loadAll.mock.calls).toHaveLength(2);
+    expect(source("deployments")?.state).toBe("read");
+  });
 });
 
 describe("the refresh of the tree", () => {

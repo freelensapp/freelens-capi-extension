@@ -3813,7 +3813,12 @@ the milestone:
 - **Read anew.** A holder that takes the read while a source is held back, or is
   not followed, reads that source with the whole of its loads, the one over the
   whole cluster first; while the second load that follows a new refusal runs, the
-  source reads as held back by that refusal, for that moment.
+  source reads as held back by that refusal, for that moment. A holder that
+  takes the read in the task in which a source was read anew reads nothing
+  anew: the second run of an effect that Freelens dev renders in
+  `React.StrictMode` takes the read in the task of the first, while the release
+  of the first is pending, which it cancels, and a second read would end the
+  first and ask again. Decided while fixing the reviews of this pull request.
 - **Not given yet.** A source is pending until its first loads have ended, the
   second load after a refusal among them; a source built later, on an API that
   the host registers later, is pending until its own have, and the marks wait for
