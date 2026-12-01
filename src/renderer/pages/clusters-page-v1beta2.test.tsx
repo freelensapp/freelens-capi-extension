@@ -13,7 +13,10 @@ import {
   FakeStore,
   hostObject,
   KAMAJI_CONTROL_PLANES,
+  KAMAJI_EXTENSION_NAME,
   serve,
+  TENANT_API,
+  TENANT_CONTROL_PLANES,
   TREE_APIS,
 } from "../../../test/host-stores";
 import { indexContext } from "../../common/views/context";
@@ -347,11 +350,13 @@ describe("the rows of the list (P7 to P12)", () => {
     const [loading] = screen.getAllByTestId("host-row");
 
     // The counters of the control plane and the version are spinners, the marks too, whose input is that object; the
-    // counters of the workers do not wait for it.
+    // counters of the workers do not wait for it. Four spinners, each counted: the counters, the version, and the two
+    // marks, the health and the activity, so that a spinner taken out of the place of the counters or of the version
+    // shows, which the two of the marks alone would hide.
     expect(within(loading).queryByTestId("capi-cluster-control-plane")).toBeNull();
     expect(within(loading).queryByTestId("capi-cluster-version")).toBeNull();
     expect(within(loading).getByTestId("capi-cluster-workers")).toBeDefined();
-    expect(within(loading).getAllByTestId("host-cell-spinner").length).toBeGreaterThanOrEqual(2);
+    expect(within(loading).getAllByTestId("host-cell-spinner")).toHaveLength(4);
 
     await loadEvery(["freelens-capi-kamaji-healthy"], ["KamajiControlPlane"]);
 
@@ -360,6 +365,103 @@ describe("the rows of the list (P7 to P12)", () => {
     expect(within(read).queryAllByTestId("host-cell-spinner")).toHaveLength(0);
     expect(within(read).getByTestId("capi-cluster-control-plane").textContent).toBe("1/1");
     expect(within(read).getByTestId("capi-cluster-version").textContent).toBe("v1.36.4");
+  });
+
+  it("read the TenantControlPlanes through the store of the host, a dependent store of the list, only while the Kamaji extension is enabled, and link the tenant in the details over the list while the store holds it (SPEC-0028, P16, P17)", async () => {
+    const NAME = "freelens-capi-kamaji-healthy";
+    const objects = fixtureSet("kamaji-healthy");
+    const stores = serve(undefined, [...DEFINITIONS, KAMAJI_CONTROL_PLANES, TENANT_CONTROL_PLANES]);
+    const controlPlanes = new FakeStore(TREE_APIS.kamajiControlPlanes);
+    const tenants = new FakeStore(TENANT_API);
+    const held = (kind: string) =>
+      ofKind<KubeObject>(objects, kind).map((object) => hostObject(object as unknown as Record<string, unknown>));
+    const kinds = () => adaptersOf(lastLayout()).map((adapter) => adapter.api.kind);
+    const tenant = () => screen.getByTestId("capi-details-tenant");
+    const param = detailsParam(`${NAME}/${NAME}`);
+
+    host.registerApi(TREE_APIS.kamajiControlPlanes, controlPlanes);
+    host.registerApi(TENANT_API, tenants);
+    controlPlanes.set(held("KamajiControlPlane"));
+    tenants.set(held("TenantControlPlane"));
+    hold(stores, ["kamaji-healthy"]);
+    select([NAME]);
+    render(pageOf(param));
+    await loadEvery([NAME], ["Cluster"]);
+    await loadEvery([NAME]);
+
+    // Not enabled: the store of the host for the TenantControlPlanes is no store of the list, nothing loads it, and
+    // the row Tenant of the details says which extension shows the tenant.
+    expect(kinds()).toContain("KamajiControlPlane");
+    expect(kinds()).not.toContain("TenantControlPlane");
+    expect(tenants.loadAll).not.toHaveBeenCalled();
+    expect(tenant().textContent).toContain("@freelensapp/kamaji-extension, which is not enabled here");
+
+    // Enabled: it joins the stores of the list; the row shows the spinner until its load ends, then the link.
+    act(() => host.enableExtension(KAMAJI_EXTENSION_NAME));
+    expect(kinds()).toContain("TenantControlPlane");
+    expect(within(tenant()).getByTestId("capi-details-spinner")).toBeDefined();
+    await loadEvery([NAME]);
+    expect(tenants.loadAll.mock.calls.map(([options]) => options?.namespaces)).toEqual([[NAME]]);
+    expect(within(tenant()).getByRole("link").textContent).toBe(NAME);
+    expect(tenant().textContent).toBe(`TenantTenantControlPlane ${NAME}`);
+
+    // The row follows the TenantControlPlane in the store, as a watch changes it, with no index of the page built
+    // again: once it is gone, the reason, and the link once it is back.
+    act(() => tenants.set([]));
+    expect(within(tenant()).queryByRole("link")).toBeNull();
+    expect(tenant().textContent).toBe(
+      `TenantTenantControlPlane ${NAME}. No TenantControlPlane of this control plane is in its namespace, which was read.`,
+    );
+    act(() => tenants.set(held("TenantControlPlane")));
+    expect(within(tenant()).getByRole("link").textContent).toBe(NAME);
+
+    // Disabled: it leaves the stores of the list, and the row turns to its text.
+    act(() => host.disableExtension(KAMAJI_EXTENSION_NAME));
+    expect(kinds()).not.toContain("TenantControlPlane");
+    expect(within(tenant()).queryByRole("link")).toBeNull();
+    expect(tenant().textContent).toContain("@freelensapp/kamaji-extension, which is not enabled here");
+    expect(host.crdGet).not.toHaveBeenCalled();
+  });
+
+  it("say a refusal of the TenantControlPlanes in a notice over the list and in the row Tenant, with the answer of the cluster and the permission (SPEC-0028, P16, P17)", async () => {
+    const NAME = "freelens-capi-kamaji-healthy";
+    const objects = fixtureSet("kamaji-healthy");
+    const stores = serve(undefined, [...DEFINITIONS, KAMAJI_CONTROL_PLANES, TENANT_CONTROL_PLANES]);
+    const controlPlanes = new FakeStore(TREE_APIS.kamajiControlPlanes);
+    const tenants = new FakeStore(TENANT_API);
+    const message = `tenantcontrolplanes.kamaji.clastix.io is forbidden: cannot list resource "tenantcontrolplanes" in the namespace "${NAME}"`;
+
+    host.registerApi(TREE_APIS.kamajiControlPlanes, controlPlanes);
+    host.registerApi(TENANT_API, tenants);
+    controlPlanes.set(
+      ofKind<KubeObject>(objects, "KamajiControlPlane").map((object) =>
+        hostObject(object as unknown as Record<string, unknown>),
+      ),
+    );
+    tenants.failures = [new Error("Failed to load", { cause: { kind: "Status", code: 403, message } })];
+    hold(stores, ["kamaji-healthy"]);
+    select([NAME]);
+    host.enableExtension(KAMAJI_EXTENSION_NAME);
+    render(pageOf(detailsParam(`${NAME}/${NAME}`)));
+    await loadEvery([NAME], ["Cluster"]);
+    // The stores that joined once the Clusters were read, that of the TenantControlPlanes among them, whose load the
+    // cluster refuses.
+    expect(adaptersOf(lastLayout()).map((adapter) => adapter.api.kind)).toContain("TenantControlPlane");
+    await loadEvery([NAME]);
+
+    const notice = screen.getByTestId("capi-notice-kind-TenantControlPlane");
+    const row = screen.getByTestId("capi-details-tenant");
+
+    expect(notice.textContent).toContain("The TenantControlPlanes could not all be read");
+    expect(notice.textContent).toContain(message);
+    expect(notice.textContent).toContain(
+      "Until they can be read, the details of the Clusters of those namespaces whose control plane is a KamajiControlPlane show its tenant as text, with the reason.",
+    );
+    expect(row.textContent).toContain(
+      "Not read. Its kind could not be read in the namespace of the control plane: reading it takes get, list and watch on tenantcontrolplanes of kamaji.clastix.io in that namespace.",
+    );
+    expect(row.textContent).toContain(message);
+    expect(within(row).queryByRole("link")).toBeNull();
   });
 
   it("show the spinner in the place of the marks whose inputs are still loading, never a mark computed without them", async () => {
@@ -875,6 +977,98 @@ describe("the details of the extension (P6, P13, P15)", () => {
 
     expect(screen.queryByTestId("capi-cluster-details")).toBeNull();
     expect(document.activeElement).toBe(nameOf(paused));
+  });
+
+  // The details of the host open over those of the extension, as the row Tenant or an object of a provider opens them
+  // (SPEC-0028, P17): their parameter holds an address, and a control in them holds the focus. One Escape closes both,
+  // each through its own listener on the window. The stand-in of the host closes its details as the host does, clearing
+  // its parameter, and leaves the focus on the body, as the probe saw it over a drawer that gave it back to nothing
+  // (SPEC-0028, H8).
+  function hostDetailsOver(): { control: HTMLButtonElement; onEscape: (event: KeyboardEvent) => void } {
+    const control = document.createElement("button");
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.code !== "Escape" || (host.params.get("kube-details") ?? "") === "") return;
+      runInAction(() => host.params.set("kube-details", ""));
+      control.remove();
+      (document.activeElement as HTMLElement | null)?.blur();
+    };
+
+    document.body.append(control);
+    runInAction(() => host.params.set("kube-details", "/apis/kamaji.clastix.io/v1alpha1/namespaces/n/x"));
+    onTestFinished(() => {
+      window.removeEventListener("keydown", onEscape);
+      control.remove();
+    });
+    return { control, onEscape };
+  }
+
+  it("give the focus back to the name once one Escape has closed the details of the host over them too, the details of the host closing last (SPEC-0028, P17)", async () => {
+    await opened();
+    fireEvent.click(nameOf(ADDRESS));
+
+    // The listener of the details of the host comes after that of the details of the extension.
+    const over = hostDetailsOver();
+
+    window.addEventListener("keydown", over.onEscape);
+    over.control.focus();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fireEvent.keyDown(window, { code: "Escape", key: "Escape" });
+
+    expect(screen.queryByTestId("capi-cluster-details")).toBeNull();
+    expect(host.params.get("kube-details")).toBe("");
+    // The details of the host, closing after those of the extension, left the focus on the body.
+    expect(document.activeElement).toBe(document.body);
+    act(() => {
+      vi.runAllTimers();
+    });
+    expect(document.activeElement).toBe(nameOf(ADDRESS));
+  });
+
+  it("give the focus back to the name once one Escape has closed both, the details of the host closing first (SPEC-0028, P17)", async () => {
+    // The listener of the details of the host comes before that of the details of the extension.
+    const first = (event: KeyboardEvent) => over?.onEscape(event);
+    let over: ReturnType<typeof hostDetailsOver> | undefined;
+
+    window.addEventListener("keydown", first);
+    onTestFinished(() => window.removeEventListener("keydown", first));
+    await opened();
+    fireEvent.click(nameOf(ADDRESS));
+    over = hostDetailsOver();
+    over.control.focus();
+    fireEvent.keyDown(window, { code: "Escape", key: "Escape" });
+
+    expect(screen.queryByTestId("capi-cluster-details")).toBeNull();
+    expect(host.params.get("kube-details")).toBe("");
+    expect(document.activeElement).toBe(nameOf(ADDRESS));
+  });
+
+  it("leave the focus on a control that took it after that Escape, and give none back while the details of the host stay open (SPEC-0028, P17)", async () => {
+    await opened();
+    fireEvent.click(nameOf(ADDRESS));
+
+    const search = screen.getByTestId("host-search") as HTMLInputElement;
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fireEvent.keyDown(window, { code: "Escape", key: "Escape" });
+    expect(document.activeElement).toBe(nameOf(ADDRESS));
+    // A control takes the focus before the timers run: it keeps it.
+    search.focus();
+    act(() => {
+      vi.runAllTimers();
+    });
+    expect(document.activeElement).toBe(search);
+    vi.useRealTimers();
+
+    // The details of the host stay open after those of the extension have closed, and the focus is lost: none is given.
+    fireEvent.click(nameOf(ADDRESS));
+    runInAction(() => host.params.set("kube-details", "/apis/kamaji.clastix.io/v1alpha1/namespaces/n/x"));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fireEvent.keyDown(window, { code: "Escape", key: "Escape" });
+    (document.activeElement as HTMLElement | null)?.blur();
+    act(() => {
+      vi.runAllTimers();
+    });
+    expect(document.activeElement).toBe(document.body);
   });
 
   it("give the focus back to the name on a click outside that leaves the focus on the body", async () => {

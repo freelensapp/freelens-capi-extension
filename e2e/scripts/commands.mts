@@ -42,6 +42,7 @@ import {
   helmArchive,
   kamajiChartFile,
   kamajiEtcdChart,
+  kamajiExtensionPackage,
   kamajiProviderAsset,
   metallbManifest,
   operatorComponents,
@@ -1891,6 +1892,9 @@ export interface DefinitionsSession extends TierSession {
   // The API server of the kubeconfig of the scripts and the authority that kind generated for it, for the kubeconfig
   // of a second identity on the same cluster.
   apiServer(): { server: string; certificateAuthorityData: string };
+  // The pinned package of the Kamaji extension (SPEC-0028, P18), checked against its pin, with its file name and its
+  // SHA-256, for the session that installs it next to this extension.
+  kamajiExtension(): Promise<{ file: string; content: Buffer; sha256: string }>;
 }
 
 // What a session of a test holds beside its tier: the lock of the state folder, and the kubeconfig files of the user,
@@ -2047,6 +2051,11 @@ export async function openDefinitions(): Promise<DefinitionsSession> {
           server: cluster.cluster.server,
           certificateAuthorityData: cluster.cluster["certificate-authority-data"],
         };
+      },
+      kamajiExtension: async () => {
+        const extension = kamajiExtensionPackage(readPins(ROOT).pins, DOWNLOADS);
+
+        return { file: basename(extension.file), content: await pinnedContent(extension), sha256: extension.digest };
       },
     };
   });

@@ -14,11 +14,13 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { promisify } from "node:util";
 import { chromium } from "playwright";
+import { PRINTER_FIELDS, printerFieldsOf } from "./definition-fields";
 import { API_KUBE_PREFIX, isExpectedRefusal, isExpectedThrottling, isRefusedModuleLoad } from "./expected-refusals";
 import { entryBeforeOpening, extensionName, extensionPageAddress } from "./extension-pages";
 
 import type { Browser, ConsoleMessage, Frame, Locator, Page, Request } from "playwright";
 
+import type { PrinterVersion } from "./definition-fields";
 import type { ExpectedRefusal, ExpectedThrottling, FailedResponse } from "./expected-refusals";
 
 // The name of the extension and the address of a page of an extension, which the sessions import from here too.
@@ -737,6 +739,77 @@ export async function extensionEnabled({ window }: AppSession, name: string): Pr
 }
 
 /**
+ * The version that the Extensions page shows of an installed extension, and
+ * the word under it: "verified" for a build whose checksum the host checked
+ * when it installed it, "unverified" or "development" otherwise
+ * (freelens:packages/core/src/renderer/components/extensions/installed-extensions.tsx:133-160).
+ */
+export async function extensionProvenance(
+  { window }: AppSession,
+  name: string,
+): Promise<{ version: string; provenance: string }> {
+  const row = await extensionRow(window, name);
+  const [version = "", provenance = ""] = (await row.locator("td").nth(1).innerText())
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+
+  return { version, provenance };
+}
+
+/**
+ * Disables or enables an installed extension from the Extensions page, by the
+ * item of the menu of its row, found by its words, and waits until the status
+ * of the row says so
+ * (freelens:packages/core/src/renderer/components/extensions/installed-extensions.tsx:197-213).
+ * An extension that is already so is left as it is.
+ */
+export async function setExtensionEnabled({ window }: AppSession, name: string, enabled: boolean) {
+  const row = await extensionRow(window, name);
+  const status = row
+    .locator("td")
+    .nth(2)
+    .getByText(enabled ? "Enabled" : "Disabled", { exact: true });
+
+  if (await status.count()) {
+    return;
+  }
+
+  await dismissNotifications(window);
+  console.log(`${enabled ? "enable" : "disable"} ${name}`);
+  await row.locator('[id^="menu-actions-for-installed-extensions-for-"]').click();
+  await window
+    .locator(".MenuActions .MenuItem")
+    .getByText(enabled ? "Enable" : "Disable", { exact: true })
+    .click();
+  await status.waitFor(viewTimeout);
+}
+
+/**
+ * The Kamaji extension of the organization, by the name of its package
+ * (SPEC-0028, P15).
+ */
+export const KAMAJI_EXTENSION = "@freelensapp/kamaji-extension";
+
+/**
+ * Fails, saying so, when the Extensions page lists the Kamaji extension. A
+ * session that installs none expects the row Tenant of an extension that is
+ * not enabled and no request of `kamaji.clastix.io` (SPEC-0028, P16, P17),
+ * which an installation that the profile holds would change: one installed by
+ * hand, or one left by a run of the session of the two extensions together
+ * that was stopped before its end.
+ */
+export async function expectNoKamajiExtension({ window }: AppSession) {
+  const row = await extensionRow(window, KAMAJI_EXTENSION);
+
+  if (await row.count()) {
+    throw new Error(
+      `The profile of Freelens holds the Kamaji extension, ${KAMAJI_EXTENSION}: this session expects none installed, for the row Tenant of an extension that is not enabled and for no request of kamaji.clastix.io. Uninstall it from the Extensions page, and run the session again.`,
+    );
+  }
+}
+
+/**
  * Uninstalls an extension by its name from the Extensions page, when the page
  * lists it.
  */
@@ -1051,13 +1124,6 @@ const execFileAsync = promisify(execFile);
 const repeatedKeysOfLists = new Map<string, Promise<string[]>>();
 const knownRepeatedKeys = new Map<string, string[]>();
 
-interface PrinterVersion {
-  name: string;
-  served: boolean;
-  storage: boolean;
-  additionalPrinterColumns?: { name: string; priority?: number }[];
-}
-
 /**
  * The keys that the list of the host for a custom resource gives two columns
  * or more, as the host makes its columns from the CRD: the name, the namespace
@@ -1097,10 +1163,10 @@ function repeatedKeysOfList(list: HostList): Promise<string[]> {
     return started;
   }
 
-  // Through `kubectl`, with its buffer: a definition printed whole can be more than the default buffer of a child
-  // process, 1 MiB, holds, as that of the TenantControlPlane of Kamaji is, some 1.1 MB.
-  const read = kubectl(["get", "customresourcedefinition", definition, "--output", "json"]).then((stdout) => {
-    const keys = keysRepeatedBy((JSON.parse(stdout) as { spec: { scope: string; versions: PrinterVersion[] } }).spec);
+  // The scope and, of each version, its name, whether it is served and stored, and its printer columns, and nothing
+  // else of the definition: printed whole, with its schema, that of the TenantControlPlane of Kamaji is some 1.1 MB.
+  const read = kubectl(["get", "customresourcedefinition", definition, "--output", PRINTER_FIELDS]).then((stdout) => {
+    const keys = keysRepeatedBy(printerFieldsOf(stdout));
 
     knownRepeatedKeys.set(definition, keys);
 

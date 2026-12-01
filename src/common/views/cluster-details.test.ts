@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAPTURE, fixtureSet, ofKind } from "../../../test/fixture-sets";
+import { CAPTURE, fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
 import { descriptorOf, hostObjects, objectsOfStates, readsOf, sourceOf } from "../../../test/view-sources";
 import { Cluster } from "../../renderer/api/cluster/cluster-v1beta2";
 import { CONTEXT_MODELS, TREE_MODELS } from "../../renderer/api/context/context-models";
@@ -488,6 +488,153 @@ describe("the section Control plane of a Cluster of Kamaji (SPEC-0028, P10 to P1
     expect(detailsOf(["kamaji-provisioning"]).controlPlane).toMatchObject({
       initialized: { answer: "No", reason: "NotInitialized" },
       endpoint: "172.18.0.4:6443",
+    });
+  });
+});
+
+// The cases of SPEC-0028, "Tests", "Unit", `cluster-details.test.ts` (P12, P17): the row Tenant of the section Control
+// plane, in each case of the table of P17, in its order, from the read state that the case gives.
+describe("the row Tenant of the section Control plane (SPEC-0028, P12, P17)", () => {
+  const NAME = "freelens-capi-kamaji-healthy";
+  const REFUSED = {
+    refused: true,
+    message: 'tenantcontrolplanes.kamaji.clastix.io is forbidden: User "u" cannot list resource "tenantcontrolplanes"',
+  };
+  const tenantOf = (states: string[], options = {}, change?: (objects: Fields[]) => void) => {
+    const objects = objectsOfStates(states) as unknown as Fields[];
+
+    change?.(objects);
+
+    const source = sourceOf(objects as never, options);
+    const index = indexContext(source.objects());
+    const cluster = objects.find((object) => object.kind === "Cluster") as unknown as ClusterObject;
+
+    return clusterDetailsOf(clusterPartsOf(index, cluster, CAPTURE, new StatusMemo()), index, []).controlPlane?.tenant;
+  };
+  const elsewhere = (objects: Fields[]) => {
+    // spec.deployment.externalClusterReference, written by the case on the KamajiControlPlane: no set holds one.
+    const controlPlane = objects.find((object) => object.kind === "KamajiControlPlane") as Fields;
+
+    controlPlane.spec = { ...controlPlane.spec, deployment: { externalClusterReference: {} } };
+  };
+
+  it("a cluster of its own for the tenant: said first, whatever the extension, and no tenant looked for", () => {
+    expect(tenantOf(["kamaji-healthy"], { tenants: "served" }, elsewhere)).toEqual({ state: "elsewhere" });
+    expect(tenantOf(["kamaji-healthy"], { tenants: "not-enabled" }, elsewhere)).toEqual({ state: "elsewhere" });
+    expect(tenantOf(["kamaji-healthy"], {}, elsewhere)).toEqual({ state: "elsewhere" });
+  });
+
+  it("the Kamaji extension not enabled: text, with nothing read", () => {
+    expect(tenantOf(["kamaji-healthy"], { tenants: "not-enabled" })).toEqual({ state: "not-enabled" });
+    expect(tenantOf(["kamaji-healthy"])).toEqual({ state: "not-enabled" });
+  });
+
+  it("enabled, the definitions of the cluster still loading: the spinner", () => {
+    expect(tenantOf(["kamaji-healthy"], { tenants: "pending" })).toEqual({ state: "pending" });
+  });
+
+  it("enabled, the definitions read with no TenantControlPlane served at v1alpha1: said from the definitions", () => {
+    expect(tenantOf(["kamaji-healthy"], { tenants: "not-served" })).toEqual({
+      state: "not-served",
+      from: "definitions",
+    });
+  });
+
+  it("enabled, the definitions not listed, with no API of the kind from the discovery: said from the discovery", () => {
+    expect(tenantOf(["kamaji-healthy"], { tenants: "not-in-discovery" })).toEqual({
+      state: "not-served",
+      from: "discovery",
+    });
+  });
+
+  it("enabled, served, the store not built yet or the kind still loading in that namespace: the spinner", () => {
+    expect(tenantOf(["kamaji-healthy"], { tenants: "served", tenantStore: "not-built" })).toEqual({
+      state: "pending",
+    });
+    expect(tenantOf(["kamaji-healthy"], { tenants: "served", pending: ["tenantControlPlanes"] })).toEqual({
+      state: "pending",
+    });
+  });
+
+  it("enabled, served, the kind not read in that namespace: not read, with the answer of the cluster", () => {
+    expect(tenantOf(["kamaji-healthy"], { tenants: "served", failures: { tenantControlPlanes: [REFUSED] } })).toEqual({
+      state: "not-read",
+      failures: [REFUSED],
+    });
+    expect(tenantOf(["kamaji-healthy"], { tenants: "served", refreshes: { tenantControlPlanes: REFUSED } })).toEqual({
+      state: "not-read",
+      failures: [REFUSED],
+    });
+  });
+
+  it("enabled, read, and no such tenant in that namespace: not found, with the name of the control plane", () => {
+    expect(
+      tenantOf(["kamaji-healthy"], { tenants: "served" }, (objects) => {
+        // The owner reference of the tenant taken out by the case: a TenantControlPlane that the provider did not make.
+        delete objects.find((object) => object.kind === "TenantControlPlane")?.metadata.ownerReferences;
+      }),
+    ).toEqual({ state: "not-found", name: NAME });
+  });
+
+  it.each(STATES.filter((state) => state.startsWith("kamaji-")))(
+    "%s: enabled, read, the tenant found, a link to the details of the host at v1alpha1",
+    (state) => {
+      const name = state.replace("kamaji-", "freelens-capi-kamaji-");
+
+      expect(
+        tenantOf([state], { tenants: "served" }, (objects) => {
+          // The selfLink of the tenant as the host writes it, which the objects of a set do not hold.
+          const tenant = objects.find((object) => object.kind === "TenantControlPlane") as Fields;
+
+          tenant.metadata.selfLink = `/apis/kamaji.clastix.io/v1alpha1/namespaces/${name}/tenantcontrolplanes/${name}`;
+        }),
+      ).toEqual({
+        state: "found",
+        name,
+        selfLink: `/apis/kamaji.clastix.io/v1alpha1/namespaces/${name}/tenantcontrolplanes/${name}`,
+      });
+    },
+  );
+
+  it("no row for a control plane that is no KamajiControlPlane, whatever the view read of the tenants", () => {
+    expect(detailsOf(["healthy"], undefined, { tenants: "served" }).controlPlane).toMatchObject({ tenant: undefined });
+    expect(detailsOf(["without-topology"], undefined, { tenants: "served" }).controlPlane?.tenant).toBeUndefined();
+  });
+
+  it("no row while the KamajiControlPlane is not read: its reference says why", () => {
+    const pending = detailsOf(["kamaji-healthy"], undefined, { tenants: "served", pending: ["kamajiControlPlanes"] });
+    const refused = detailsOf(["kamaji-healthy"], undefined, {
+      tenants: "served",
+      failures: { kamajiControlPlanes: [{ refused: true, message: "x" }] },
+    });
+
+    expect(pending.controlPlane?.tenant).toBeUndefined();
+    expect(pending.controlPlane?.reference?.read.state).toBe("pending");
+    expect(refused.controlPlane?.tenant).toBeUndefined();
+    expect(refused.controlPlane?.reference?.read).toMatchObject({ state: "unread", reason: "kind-not-read" });
+  });
+
+  it("the section keeps its other rows beside the row Tenant: the reference, the counters, the versions, Initialized, the endpoint", () => {
+    const section = detailsOf(["kamaji-healthy"], undefined, { tenants: "served" }).controlPlane;
+
+    expect(Object.keys(section ?? {})).toEqual([
+      "reference",
+      "tenant",
+      "machines",
+      "counters",
+      "unit",
+      "versions",
+      "versionsFrom",
+      "versionsPending",
+      "initialized",
+      "initializedCondition",
+      "endpoint",
+    ]);
+    expect(section).toMatchObject({
+      unit: "replicas",
+      versionsFrom: "status.version",
+      initialized: { answer: "Yes" },
+      endpoint: "172.18.255.200:6443",
     });
   });
 });

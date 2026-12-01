@@ -96,6 +96,34 @@ the namespace that the class reference of the Cluster names, each needing
 | The addresses that the objects of the Cluster claim                                                                                        | `ipam.cluster.x-k8s.io`      | `ipaddressclaims`, `ipaddresses`                    |
 | The objects of the providers that the objects of the Cluster name: infrastructure machines and machine pools, templates, bootstrap configs | the group of each provider   | the plural of each kind                             |
 
+The details of a Cluster whose control plane is a KamajiControlPlane, and the
+details of the node of that control plane in the tree, link its tenant, the
+TenantControlPlane that the Kamaji control plane provider makes for it: the
+link opens the details of Freelens for the tenant, where the
+[Kamaji extension](https://github.com/freelensapp/freelens-kamaji-extension)
+shows its panel. Only while that extension, `@freelensapp/kamaji-extension`,
+is enabled in Freelens, and the cluster serves the kind, the extension reads:
+
+| Read                                                                                             | Group               | Resources             |
+| ------------------------------------------------------------------------------------------------ | ------------------- | --------------------- |
+| The tenant of a KamajiControlPlane, to link it: its name, its namespace and its owner references | `kamaji.clastix.io` | `tenantcontrolplanes` |
+
+at `v1alpha1`, in the namespaces that the views read: those that the filter
+selects, or the whole cluster when it selects every namespace, and the
+namespace of a Cluster whose details or whose tree read it with stores of
+their own. It needs `get`, `list` and `watch` there, and nothing more: no
+other kind of Kamaji, and no definition of Kamaji by its name. The list
+returns each TenantControlPlane whole: the extension uses its name, its
+namespace and its owner references, types no other field of it and shows none.
+Without the Kamaji extension, the row says that the tenant shows there,
+nothing of `kamaji.clastix.io` is requested, and no permission on it is
+needed; without the permission, the row says that the tenant was not read,
+with the message of the cluster. A control plane that names a cluster of its
+own for its tenant is said so, and no tenant is looked for. The details of
+Freelens for a tenant carry the menu of Freelens and the action of the Kamaji
+extension that saves its kubeconfig: those are theirs, and this extension
+offers neither.
+
 The version of the kind of a provider comes from the contract label of its
 definition. Freelens lists the definitions itself; for a user who may not list
 them, the extension reads the definition of each kind that a Cluster names by
@@ -120,7 +148,12 @@ namespace. Freelens itself reads the namespaces for its filter.
 The extension never reads a Secret, never reads a Cluster at a version other
 than `v1beta2`, reads no field of the spec of a KubeadmControlPlane but its
 replicas, its version and the reference to the template of its Machines, and
-no field of the spec of a KubeadmConfig or of its template. The list of
+no field of the spec of a KubeadmConfig or of its template. Of the spec of a
+KamajiControlPlane it reads its replicas and its version, whether it has a
+machine template, and the reference to the template of its Machines under it,
+as the tree reads it of any control plane, and whether it names a cluster of
+its own for its tenant, never the fields under that reference, which name a
+Secret. The list of
 `kubeadmconfigs` that the tree reads returns, in clear, the join tokens and the
 content of the files that the spec of each KubeadmConfig holds: the extension
 types none of those fields and shows none of them.

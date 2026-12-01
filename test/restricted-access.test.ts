@@ -148,6 +148,29 @@ describe("the identity of the restricted session (P23)", () => {
     expect(new Set(READ_KINDS.map((kind) => `${kind.plural}.${kind.group}`)).size).toBe(READ_KINDS.length);
   });
 
+  it("is granted nothing of kamaji.clastix.io in any access: the session installs no Kamaji extension, so no view asks for a TenantControlPlane (SPEC-0028, P16, Tests)", () => {
+    // No kind that the identity reads is of the group of Kamaji, and no definition that it reads by its name either:
+    // the row Tenant that this identity is shown is the text of an extension that is not enabled, which reads nothing.
+    expect(READ_KINDS.filter((each) => each.group.includes("kamaji.clastix.io"))).toEqual([]);
+    expect(NAMED_DEFINITIONS.filter((name) => name.endsWith("kamaji.clastix.io"))).toEqual([]);
+    for (const access of ACCESSES) {
+      const rules = objectsOfKind(accessObjects(access), "ClusterRole").flatMap(
+        (role) => (role.rules ?? []) as { apiGroups?: string[]; resources?: string[]; resourceNames?: string[] }[],
+      );
+      const named = rules.flatMap((rule) => [
+        ...(rule.apiGroups ?? []),
+        ...(rule.resources ?? []),
+        ...(rule.resourceNames ?? []),
+      ]);
+
+      expect(
+        named.filter((name) => name.includes("kamaji.clastix.io") || name === "tenantcontrolplanes" || name === "*"),
+      ).toEqual([]);
+      // The KamajiControlPlanes, of the group of the control planes of Cluster API, are granted, as before.
+      expect(named).toContain("kamajicontrolplanes");
+    }
+  });
+
   it("may get by their names the definitions that the tree of healthy reads, beside those of the references of a Cluster", () => {
     expect(NAMED_DEFINITIONS).toEqual([
       CONTROL_PLANE_DEFINITION,

@@ -13,6 +13,7 @@ import type { ClusterObject } from "../src/common/status/index";
 import type { ContextObjects, KindObjects, ProviderKindObjects } from "../src/common/views/context";
 import type { KindDescriptor, KindFeeds, ReadEvent, ReadFailure, ReadsState } from "../src/common/views/read-state";
 import type { ResolvedReference } from "../src/common/views/references";
+import type { TenantGate } from "../src/common/views/tenant";
 import type { ClusterSource } from "../src/renderer/reads/cluster-source";
 import type { HostObject } from "./host-stores";
 
@@ -47,6 +48,14 @@ export const KINDS = {
     "parts",
   ],
   devClusters: ["DevCluster", "DevCluster objects", "devclusters", "infrastructure.cluster.x-k8s.io", "infrastructure"],
+  // The tenants of the Kamaji sets, which a view reads for the row Tenant alone (SPEC-0028, P16).
+  tenantControlPlanes: [
+    "TenantControlPlane",
+    "TenantControlPlanes",
+    "tenantcontrolplanes",
+    "kamaji.clastix.io",
+    "tenant",
+  ],
 } as const satisfies Record<string, readonly [string, string, string, string, KindFeeds]>;
 
 export type KindName = keyof typeof KINDS;
@@ -54,7 +63,9 @@ export type KindName = keyof typeof KINDS;
 export function keyOf(name: KindName): string {
   const [, , resource, group] = KINDS[name];
 
-  return `/apis/${group}/${name === "kamajiControlPlanes" ? "v1alpha2" : "v1beta2"}/${resource}`;
+  const version = name === "kamajiControlPlanes" ? "v1alpha2" : name === "tenantControlPlanes" ? "v1alpha1" : "v1beta2";
+
+  return `/apis/${group}/${version}/${resource}`;
 }
 
 export function descriptorOf(name: KindName): KindDescriptor & { readonly key: string } {
@@ -109,6 +120,11 @@ export interface SourceOptions {
   readonly refreshes?: Partial<Record<KindName, ReadFailure>>;
   // The resolution of the references to a kind of a provider, resolved by default.
   readonly resolutions?: Partial<Record<ProviderKindName, ResolvedReference>>;
+  // The gate of the read of the TenantControlPlanes (SPEC-0028, P15 to P17): with none, the view reads none and gives
+  // none, as a view of a Cluster that names no KamajiControlPlane; served, their store holds those of the objects,
+  // unless the view has built none yet.
+  readonly tenants?: TenantGate;
+  readonly tenantStore?: "not-built";
 }
 
 // The objects of fixture sets as the stores of the host hold them, with a self link of their own.
@@ -174,6 +190,16 @@ export function sourceOf(objects: readonly HostObject[], options: SourceOptions 
     operator: [],
     controlPlanes: new Map([provider("kubeadmControlPlanes"), provider("kamajiControlPlanes")]),
     infrastructures: new Map([provider("devClusters")]),
+    ...(options.tenants === undefined
+      ? {}
+      : {
+          tenants: {
+            gate: options.tenants,
+            ...(options.tenants === "served" && options.tenantStore === undefined
+              ? kindObjects(objects, "tenantControlPlanes")
+              : { key: undefined, items: [] }),
+          },
+        }),
   };
   const index = indexContext(contextObjects);
 

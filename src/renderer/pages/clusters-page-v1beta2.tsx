@@ -49,6 +49,7 @@ import {
   infrastructureKinds,
   referencesOf,
   storeOfModel,
+  tenantKind,
   uniqueStores,
 } from "../reads/page-stores";
 import styles from "./clusters-page.module.scss";
@@ -66,7 +67,7 @@ import type { KindDescriptor, ReadsState } from "../../common/views/read-state";
 import type { ClusterApi } from "../api/cluster/cluster-v1beta2";
 import type { ViewHost } from "../details/cluster-details-v1beta2";
 import type { ClusterSource } from "../reads/cluster-source";
-import type { ContextKinds, PageStore, ProviderKind, ReadKind } from "../reads/page-stores";
+import type { ContextKinds, PageStore, ProviderKind, ReadKind, TenantKind } from "../reads/page-stores";
 import type { HostStore } from "../reads/store-adapter";
 
 const {
@@ -182,6 +183,8 @@ interface PageKinds {
   readonly context: ContextKinds;
   readonly controlPlanes: ReadonlyMap<string, ProviderKind>;
   readonly infrastructures: ReadonlyMap<string, ProviderKind>;
+  // The TenantControlPlanes of Kamaji, when a listed Cluster names a KamajiControlPlane (SPEC-0028, P16).
+  readonly tenants: TenantKind | undefined;
   readonly readKinds: readonly ReadKind[];
   readonly stores: readonly PageStore[];
 }
@@ -193,6 +196,7 @@ function pageKinds(items: readonly Cluster[], clusterStore: PageStore, definitio
   const context = contextKinds();
   const controlPlanes = controlPlaneKinds([...controlPlaneReferences.values()], definitions);
   const infrastructures = infrastructureKinds([...infrastructureReferences.values()], definitions);
+  const tenants = tenantKind([...controlPlaneReferences.values()], definitions);
   const readKinds = [
     context.machines,
     context.machineSets,
@@ -204,6 +208,7 @@ function pageKinds(items: readonly Cluster[], clusterStore: PageStore, definitio
     ...context.operator,
     ...controlPlanes.values(),
     ...infrastructures.values(),
+    ...(tenants === undefined ? [] : [tenants]),
   ];
 
   return {
@@ -211,6 +216,7 @@ function pageKinds(items: readonly Cluster[], clusterStore: PageStore, definitio
     context,
     controlPlanes,
     infrastructures,
+    tenants,
     readKinds,
     stores: uniqueStores([clustersKind(clusterStore), ...readKinds]),
   };
@@ -225,7 +231,10 @@ function providerObjectsOf(kinds: ReadonlyMap<string, ProviderKind>): Map<string
   );
 }
 
-function contextObjectsOf(reads: ReadsState, { context, controlPlanes, infrastructures }: PageKinds): ContextObjects {
+function contextObjectsOf(
+  reads: ReadsState,
+  { context, controlPlanes, infrastructures, tenants }: PageKinds,
+): ContextObjects {
   return {
     reads,
     machines: objectsOf(context.machines),
@@ -237,6 +246,7 @@ function contextObjectsOf(reads: ReadsState, { context, controlPlanes, infrastru
     operator: context.operator.map((kind) => objectsOf(kind)),
     controlPlanes: providerObjectsOf(controlPlanes),
     infrastructures: providerObjectsOf(infrastructures),
+    ...(tenants === undefined ? {} : { tenants: { gate: tenants.gate, ...objectsOf(tenants) } }),
   };
 }
 

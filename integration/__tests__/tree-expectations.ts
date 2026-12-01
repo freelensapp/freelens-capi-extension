@@ -23,6 +23,12 @@
 // `test/tree-expectations.test.ts` checks each against what the model and the tree give the fixtures, so that a session
 // that does not find them in the page finds a fault of the page.
 
+// The words of the row Tenant of a KamajiControlPlane while the Kamaji extension is not enabled (SPEC-0028, P17), which
+// the sessions that install no Kamaji extension read in the details of the Cluster of `kamaji-healthy` and of the node
+// of its control plane, and the session of the two extensions together while it holds that extension disabled.
+export const TENANT_NOT_ENABLED =
+  "Its tenant shows in the Kamaji extension, @freelensapp/kamaji-extension, which is not enabled here. The Extensions page of Freelens installs and enables it.";
+
 // The namespace and the name of the Cluster of each state (docs/development/TESTING.md, "The fixtures").
 export const TREE_CLUSTERS: Readonly<Record<string, string>> = {
   deleting: "freelens-capi-deleting",

@@ -81,6 +81,17 @@ export const host = {
   ),
   // The GET of one definition by its name.
   crdGet: vi.fn<(name: string) => Promise<unknown>>(),
+  // The names of the enabled extensions, observable as the list of the host is (SPEC-0028, K21, P15): a test enables
+  // and disables one with `enableExtension` and `disableExtension`.
+  enabledExtensions: observable.array<string>([], { deep: false }),
+  enableExtension(name: string) {
+    runInAction(() => {
+      if (!host.enabledExtensions.includes(name)) host.enabledExtensions.push(name);
+    });
+  },
+  disableExtension(name: string) {
+    runInAction(() => host.enabledExtensions.remove(name));
+  },
   context: newContext(),
   // The stores of the extension's own class built in the frame, in order. A
   // test file is one frame: `reset` keeps them, as a frame keeps what its
@@ -153,6 +164,7 @@ export const host = {
       host.crdStore.isLoaded = false;
       host.crdStore.failedLoading = false;
       host.crdStore.items = [];
+      host.enabledExtensions.clear();
     });
     host.stores.clear();
     host.cluster.clear();
@@ -1010,6 +1022,10 @@ export const Renderer = {
 };
 
 export const Common = {
+  // `Common.App.getEnabledExtensions()` reads an observable, as the list of the host does (SPEC-0028, K21).
+  App: {
+    getEnabledExtensions: (): string[] => [...host.enabledExtensions],
+  },
   logger: {
     debug: vi.fn(),
     info: vi.fn(),

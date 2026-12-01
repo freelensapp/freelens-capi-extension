@@ -137,6 +137,62 @@ describe("the control plane of a Cluster of Kamaji (SPEC-0028, P13)", () => {
   );
 });
 
+// The cases of SPEC-0028, "Tests", "Unit", `cluster-tree.test.ts` (P13), on the reads of P16: the TenantControlPlanes
+// that the tree reads for the row Tenant are no nodes, though each carries the label of its Cluster and an owner that
+// the tree holds, and their kind makes no node when its read is refused or fails at its first load, or is held back
+// after a refresh that failed, each written by the case.
+describe("the TenantControlPlanes that the tree reads for the row Tenant (SPEC-0028, P13, P16)", () => {
+  const KAMAJI_STATES = STATES.filter((state) => state.startsWith("kamaji-"));
+  const TENANT_REFUSED: ReadFailure = {
+    refused: true,
+    message: 'tenantcontrolplanes.kamaji.clastix.io is forbidden: User "u" cannot list resource "tenantcontrolplanes"',
+  };
+  const TENANT_FAILED: ReadFailure = {
+    refused: false,
+    message: "the server is currently unable to handle the request",
+  };
+  const ofTenant = (tree: ClusterTree) =>
+    [...tree.nodes.entries()]
+      .filter(
+        ([id, node]) =>
+          id.includes("TenantControlPlane") ||
+          id.includes("kamaji.clastix.io") ||
+          text(node).includes("TenantControlPlane"),
+      )
+      .map(([id]) => id);
+
+  it.each(KAMAJI_STATES)("%s: read, its tenant is no node, and the tree is the expected tree of its state", (state) => {
+    const source = treeSourceOf(setOf(state), {
+      cluster: { namespace: TREE_CLUSTERS[state], name: TREE_CLUSTERS[state] },
+      tenants: { gate: "served" },
+    });
+    const tree = stateTree(state, { tenants: { gate: "served" } });
+
+    // The reads hold the tenant, labelled with its Cluster and owned by the KamajiControlPlane of the tree.
+    expect(source.objects.tenants?.items.map((item) => item.metadata.name)).toEqual([TREE_CLUSTERS[state]]);
+    expect(source.objects.tenants?.items[0].metadata.labels?.["cluster.x-k8s.io/cluster-name"]).toBe(
+      TREE_CLUSTERS[state],
+    );
+    expect(ofTenant(tree)).toEqual([]);
+    expect(treeOutline(tree)).toEqual(outlineRows(EXPECTED_TREES[state]));
+  });
+
+  it.each<[string, NonNullable<TreeSourceOptions["tenants"]>]>([
+    ["refused at its first load", { gate: "served", failures: [TENANT_REFUSED] }],
+    ["failed at its first load", { gate: "served", failures: [TENANT_FAILED] }],
+    ["held back after a refresh that failed", { gate: "served", refresh: TENANT_FAILED }],
+    ["still loading", { gate: "served", pending: true }],
+    ["not served", { gate: "not-served" }],
+    ["not read, the Kamaji extension not enabled", { gate: "not-enabled" }],
+  ])("kamaji-healthy: no node of the kind of the tenant when its read is %s", (_, tenants) => {
+    const tree = stateTree("kamaji-healthy", { tenants });
+
+    expect(ofTenant(tree)).toEqual([]);
+    expect([...tree.nodes.values()].filter((node) => node.form === "kind").map((node) => node.id)).toEqual([]);
+    expect(treeOutline(tree)).toEqual(outlineRows(EXPECTED_TREES["kamaji-healthy"]));
+  });
+});
+
 describe("the tree of the Cluster of each state (P7, P8)", () => {
   it("covers every state of the fixtures", () => {
     expect(Object.keys(EXPECTED_TREES).sort()).toEqual([...STATES].sort());

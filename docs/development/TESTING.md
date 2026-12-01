@@ -52,9 +52,15 @@ no app by `test/tree-outline.test.ts`, `test/tree-checks.test.ts` and
 `test/tree-expectations.test.ts`, the large Cluster by
 `test/large-cluster.test.ts`, the second identity by
 `test/restricted-access.test.ts`, and what the sessions of the real tier compare
-by `test/real-project-checks.test.ts`. `pnpm test:real-project` runs the tests
-of the real tier, and `pnpm test:integration:real-project` the sessions of the
-real tier in Freelens dev ("Tests of the real tier").
+by `test/real-project-checks.test.ts`. What the sessions decide of the requests
+of the renderer, those that ask for something of `kamaji.clastix.io` and those
+that read a Secret, is tested by `test/request-checks.test.ts`, and what they
+read of a definition, with a jsonpath and no schema, by
+`test/definition-fields.test.ts` (SPEC-0028, "Safety", "Notes and deviations").
+The session of the two extensions together, with the Kamaji extension, runs
+with the others ("Continuous integration"). `pnpm test:real-project` runs the
+tests of the real tier, and `pnpm test:integration:real-project` the sessions
+of the real tier in Freelens dev ("Tests of the real tier").
 
 ## The test environment
 
@@ -628,8 +634,29 @@ extension that the profile of Freelens dev has, and leaves none.
   not the happy one and its search, reads it in the tree of accessibility of
   Chromium, follows it live through writes of its own on `healthy`, which it
   undoes, and tries the large Cluster ("The large Cluster of the session of the
-  tree", "Safety"). The job has an hour, and its step of the tests 25 minutes,
-  the window of the marks of the fixtures, limits set from the durations of the
+  tree", "Safety"). The session of the two extensions together,
+  `integration/__tests__/clusters-kamaji.tests.ts`, installs the Kamaji
+  extension, `@freelensapp/kamaji-extension` `2.0.1`, from the file of its
+  package on the npm registry, which the scripts download and check against its
+  pin ("The pins"), with the `.sha256` beside it that Freelens checks it
+  against, next to this checkout; follows the link of the row Tenant to the
+  details of the host of the TenantControlPlane of `kamaji-healthy`, from the
+  details of its Cluster and from the node of its control plane in the tree,
+  where the panel of the Kamaji extension follows the section of the resource,
+  and checks that the tree, the one that reads the TenantControlPlanes, holds
+  no row of one;
+  reads the page of the tenants of that extension; sets a label on that
+  TenantControlPlane, which the details of the host follow, and removes it; and
+  disables and enables the Kamaji extension, the row turning to its text and
+  back in a frame that is not loaded again, with no request of
+  `kamaji.clastix.io` in between. It uninstalls the Kamaji extension at its
+  end, also when a step failed, after which the list of the enabled extensions
+  of Freelens 2.1.0 is without it, so that no session after it sees it
+  (SPEC-0028, P18). The sessions of the Clusters and of the tree, and case 3 of
+  the restricted session, install no Kamaji extension, and read the row Tenant
+  as the text of an extension that is not enabled ("Safety"). The job has an
+  hour, and its step of the tests 25 minutes, the window of the marks of the
+  fixtures, limits set from the durations of the
   runs: in CI the job took 5 minutes, and its step of the tests 3.3, with a case
   that waited its 60 seconds, before the session of the tree; with it, the first
   run of its pull request took 10 minutes, and the step of the tests 7.8, three
@@ -733,6 +760,10 @@ scripts download from, and the SHA-256 of every file:
   release whose definitions the CI of that extension applies, as its release
   on GitHub publishes it, each with its version as its project numbers it and
   the SHA-256 of its file;
+- the session of the two extensions together (SPEC-0028, P18): the package of
+  the Kamaji extension, `kamajiExtension`, `@freelensapp/kamaji-extension` at
+  the release that SPEC-0028 read, as the npm registry publishes it, with its
+  version as it numbers it and the SHA-256 of its file;
 - the cluster of the captures of Kamaji (SPEC-0028, P3): the Kamaji control
   plane provider, `kamajiProvider`, its release and the two files of it that
   clusterctl reads; Kamaji, `kamaji`, the edge release that the provider
@@ -798,8 +829,9 @@ version of Kubernetes that the new release supports for workload clusters. The
 range of `managementKubernetes`, in the pins and in the rule of Renovate,
 changes with Cluster API too. The pins of S6 have no Renovate entry either:
 they are the releases that the specs read, and change with them, and neither
-have the pins of the cluster of the captures of Kamaji, which change with the
-spec that reads them again (SPEC-0028, P3). The digest of each is that of its
+have the pin of the Kamaji extension and the pins of the cluster of the
+captures of Kamaji, which change with the spec that reads them again
+(SPEC-0028, P3, P18). The digest of each is that of its
 file, as the scripts download it, from the records of its project where it has
 them: GitHub for the assets of the release of the provider, the index of the
 repository of charts for `kamaji-etcd`, whose `digest` is the SHA-256 of its
@@ -807,6 +839,7 @@ archive, and the `.sha256sum` beside the archive of helm:
 
 ```sh
 curl -fsSL https://registry.npmjs.org/@freelensapp/sveltos-extension/-/sveltos-extension-<version>.tgz | shasum -a 256
+curl -fsSL https://registry.npmjs.org/@freelensapp/kamaji-extension/-/kamaji-extension-<version>.tgz | shasum -a 256
 curl -fsSL https://github.com/projectsveltos/helm-charts/releases/download/projectsveltos-<version>/projectsveltos-<version>.tgz | shasum -a 256
 gh release view <tag> --repo clastix/cluster-api-control-plane-provider-kamaji --json assets \
   --jq '.assets[] | [.name, (.digest | ltrimstr("sha256:"))] | @tsv'
@@ -1039,3 +1072,56 @@ it, and it follows these rules:
   fixtures were applied, and fails at its start, saying so: apply them again
   first, `pnpm e2e:fixtures:up all`. In CI neither happens: the profile is
   fresh, and no results of a run before are kept.
+
+### The Kamaji extension and the requests of the frame
+
+The views read the TenantControlPlanes of `kamaji.clastix.io` only while the
+Kamaji extension is enabled, and never a Secret (SPEC-0028, P16, "Safety"). The
+sessions check both on the requests that the renderer sent, which they record,
+and what they decide of them is in `integration/__tests__/request-checks.ts`,
+pure functions with unit cases:
+
+- **No request of Kamaji without the Kamaji extension.** The sessions of the
+  Clusters and of the tree install no Kamaji extension, and fail when a request
+  asks for something of `kamaji.clastix.io`, a kind of its group or a
+  definition of it by its name. The session of the two extensions together
+  checks the same from the moment at which it disabled the Kamaji extension to
+  the moment before it enabled it again, a window that it holds for five
+  seconds.
+- **No request that reads a Secret.** The three sessions fail on a request for
+  the Secrets of a namespace or of the whole cluster, or for one of them.
+- **The window of a check.** As a cluster opens, Freelens restores the last
+  page that its frame showed, which another session may have left on a list of
+  the host for a kind of Kamaji: those requests are the host's own. So each
+  session reads the requests from the moment at which the frame first showed a
+  page of this extension, and opens no page of the host that asks for them.
+- **Every request a read.** The check that every request of the frame to the
+  groups that the views read is a GET, a list or a watch, counts
+  `kamaji.clastix.io` among those groups.
+- **Nothing pressed that reads a Secret.** In the details of the host of a
+  TenantControlPlane, the toolbar holds the icon of the Kamaji extension that
+  saves the kubeconfig of the tenant, beside the edit and the delete of the
+  host. The session of the two extensions together presses no icon of a toolbar
+  by its position: it finds the close icon of those details by what it is, in
+  their title, and presses nothing on the page of the tenants.
+- **What it writes.** One label on the TenantControlPlane of `kamaji-healthy`,
+  through the scripts, with `openDefinitions`, with a merge patch whose answer
+  gives the version that it records, as the session of the Clusters records its
+  own writes; it removes it in the same step, and at its end when that failed.
+- **Each check seen failing once.** On a run planted for it, on a branch made
+  for the purpose: `TEST_PLANT_TENANT_READ` makes a session list the
+  TenantControlPlanes of the namespace of `kamaji-healthy` from the frame,
+  through the API of the host, in the window that its check reads, and
+  `TEST_PLANT_SECRET_READ` the Secrets of that namespace. The focus that one
+  Escape gives back to the name of the Cluster, once it has closed the details
+  of the host over those of the extension, is seen failing on a build whose
+  details give no focus back.
+
+Run locally, the session of the two extensions together needs what the session
+of the Clusters needs, and the network, for the package of the Kamaji extension,
+which the scripts keep in their cache of the downloads. It uninstalls any
+installation of the Kamaji extension that the profile has, and leaves none. The
+sessions of the Clusters and of the tree and the restricted session, which
+install no Kamaji extension, fail at their start, saying so, when the profile
+holds one, installed by hand or left by a run of that session that was stopped
+before its end.

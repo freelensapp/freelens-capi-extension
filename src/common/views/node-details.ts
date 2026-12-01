@@ -39,6 +39,7 @@ import {
 import { pausedByAnnotation, unreadWords } from "./cluster-tree";
 import { countOf, fieldsOf, listOf, metadataOf, namespaceOf, ownersOf, textOf } from "./objects";
 import { contractReferenceOf, isClusterApiKind, objectReferenceOf } from "./references";
+import { isKamajiControlPlane, tenantRowOf } from "./tenant";
 import { addressOf } from "./tree-address";
 import {
   controlPlaneNodeUnit,
@@ -57,6 +58,8 @@ import type { ShownAnnotations } from "./annotations";
 import type { ActivityCell, CountedUnit, HealthCell, Mark, Time } from "./cluster-cells";
 import type { Answer, ConditionView, Counter, MessageLineView, ToneSource } from "./cluster-details";
 import type { ClusterTree, NodeStatus, ObjectNode, Placement, ReferenceNode, TreeNode } from "./cluster-tree";
+import type { ContextObjects } from "./context";
+import type { TenantRow } from "./tenant";
 import type { WordsCell } from "./tree-cells";
 import type { TreeRow } from "./tree-rows";
 
@@ -175,7 +178,9 @@ export type Fact =
       readonly unit: CountedUnit;
     }
   // Words, each on its line.
-  | { readonly name: string; readonly form: "list"; readonly items: readonly string[] };
+  | { readonly name: string; readonly form: "list"; readonly items: readonly string[] }
+  // The row Tenant of a KamajiControlPlane (SPEC-0028, P13, P17).
+  | { readonly name: string; readonly form: "tenant"; readonly row: TenantRow };
 
 export interface NodeDetails {
   readonly node: ObjectNode | ReferenceNode;
@@ -495,7 +500,12 @@ function selectorWords(selector: unknown): string[] {
   return [...labels, ...expressions];
 }
 
-function factsOf(tree: ClusterTree, node: ObjectNode, status: ObjectStatus | undefined): Fact[] {
+function factsOf(
+  tree: ClusterTree,
+  node: ObjectNode,
+  status: ObjectStatus | undefined,
+  context: NodeDetailsInputs["context"],
+): Fact[] {
   const { object } = node;
   const spec = fieldsOf(object.spec);
   const facts: Fact[] = [];
@@ -540,6 +550,10 @@ function factsOf(tree: ClusterTree, node: ObjectNode, status: ObjectStatus | und
   if (node.role !== undefined) {
     facts.push(...readyFact(node));
     if (node.role === "infrastructure-machine") facts.push(...text("Provider ID", textOf(spec?.providerID)));
+    // The row Tenant of a KamajiControlPlane, before the link to its own details of the host (SPEC-0028, P13, P17).
+    if (node.role === "control-plane" && isKamajiControlPlane(node.group, node.kind) && context !== undefined) {
+      facts.push({ name: "Tenant", form: "tenant", row: tenantRowOf(object, context.tenants, context.reads) });
+    }
 
     const selfLink = selfLinkOf(object);
 
@@ -690,6 +704,9 @@ function entryWords(state: "applied" | "not applied" | "missing" | "not-read" | 
 export interface NodeDetailsInputs {
   readonly status: NodeStatus | undefined;
   readonly conditions: ConditionsResult | undefined;
+  // What the tree read beside its nodes, for the row Tenant of the node of a KamajiControlPlane: the state of its reads
+  // and the TenantControlPlanes of Kamaji, none when it reads none (SPEC-0028, P13, P16).
+  readonly context?: Pick<ContextObjects, "reads" | "tenants">;
 }
 
 // The details of a node of an object, read or not, other than the root of the tree.
@@ -732,7 +749,7 @@ export function nodeDetailsOf(
     status: inputs.status === undefined ? undefined : statusSection(tree, node, inputs.status, restsOn),
     unread: undefined,
     loading: inputs.status === undefined,
-    facts: factsOf(tree, node, inputs.status?.status),
+    facts: factsOf(tree, node, inputs.status?.status, inputs.context),
     conditions: inputs.conditions === undefined ? undefined : conditionViews(inputs.conditions),
   };
 }

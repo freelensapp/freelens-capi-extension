@@ -11,8 +11,8 @@
 //
 // - Status: the health and the condition it rests on, the source of its tone, the activities, the marks of freshness
 //   and the reads that failed, the summary, the issues, the notes of the model, the phase and the failure fields.
-// - Control plane: its object, or the control plane Machines of its own, its counters, versions, whether it is
-//   initialized (P27) and its endpoint.
+// - Control plane: its object, or the control plane Machines of its own, for a KamajiControlPlane the row Tenant
+//   (SPEC-0028, P17), its counters, versions, whether it is initialized (P27) and its endpoint.
 // - Workers: their counters and versions, and one row for each part that the Cluster sums (P17).
 // - Infrastructure: its object, whether it is provisioned (P27), and the failure domains.
 // - Topology, Network and Conditions.
@@ -37,6 +37,7 @@ import { holdsOf } from "./cluster-view";
 import { countOf, fieldsOf, listOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
 import { namespaceRead } from "./read-state";
 import { classReferenceOf, contractReferenceOf, isClusterApiKind, targetReadOf } from "./references";
+import { isKamajiControlPlane, tenantRowOf } from "./tenant";
 import { addressOf } from "./tree-address";
 import { variableNamesOf } from "./variable-names";
 
@@ -57,6 +58,7 @@ import type { Holds } from "./cluster-view";
 import type { ClusterParts, ContextIndex, InputState, MachinePart, Part, ProviderKindObjects } from "./context";
 import type { KindDescriptor, ReadsState } from "./read-state";
 import type { TargetRead, UnreadReason } from "./references";
+import type { TenantRow } from "./tenant";
 
 // A time that the project wrote, as the views show it: N/A for a time that is not valid, none for one not written
 // (SPEC-0003, P30).
@@ -610,6 +612,9 @@ function provisionedOf(cluster: ClusterObject): Answer {
 
 export interface ControlPlaneSection {
   readonly reference: ReferenceView | undefined;
+  // The row Tenant of a KamajiControlPlane that the view read, after its object (SPEC-0028, P17); undefined for any
+  // other control plane, and while the view has not read the KamajiControlPlane, whose reference then says why.
+  readonly tenant: TenantRow | undefined;
   // With no reference, the control plane Machines of its own (SPEC-0001, R3.7).
   readonly machines: Rows | undefined;
   readonly counters: readonly Counter[] | undefined;
@@ -716,8 +721,17 @@ function controlPlaneSection(
   const endpoint = fieldsOf(fieldsOf(cluster.spec)?.controlPlaneEndpoint);
   const host = textOf(endpoint?.host);
   const port = countOf(endpoint?.port);
+  const found = parts.controlPlane;
+  const tenant =
+    reference !== undefined &&
+    isKamajiControlPlane(reference.group, reference.kind) &&
+    found !== undefined &&
+    typeof found !== "string"
+      ? tenantRowOf(found.object, index.objects.tenants, index.objects.reads)
+      : undefined;
   const section = {
     reference,
+    tenant,
     machines,
     counters,
     unit: controlPlaneUnitOf(cluster, parts.controlPlane),

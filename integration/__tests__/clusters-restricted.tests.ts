@@ -23,7 +23,9 @@
 // 3. S2, with an identity that may not list the definitions: a link to the infrastructure cluster when it may get its
 //    definition by its name, else text with the reason and the permission (P3); and the control plane of the Cluster of
 //    `kamaji-healthy`, a KamajiControlPlane, a link to the details of the host at the version that the contract label of
-//    its definition, read by its name, gives (SPEC-0028, "Tests");
+//    its definition, read by its name, gives, with its row Tenant as the text of an extension not enabled, the case of
+//    P17 that this identity is shown, since the session installs no Kamaji extension and so its identity needs no grant
+//    on the TenantControlPlanes (SPEC-0028, "Tests");
 // 9. in the frame of case 3, the tree of `healthy` with the definition of the DevMachines refused: their nodes not read,
 //    with the reason and the permission, and the node of their kind; and with that definition, their rows.
 //
@@ -58,6 +60,7 @@ import {
   catalogLists,
   connectApp,
   disconnectCluster,
+  expectNoKamajiExtension,
   extensionPageAddress,
   installExtension,
   navigateCluster,
@@ -91,7 +94,7 @@ import {
   refusedLists,
   wrongAnswers,
 } from "./restricted-access";
-import { EXPECTED_TREES, outlineRows, RESTRICTED_TREES } from "./tree-expectations";
+import { EXPECTED_TREES, outlineRows, RESTRICTED_TREES, TENANT_NOT_ENABLED } from "./tree-expectations";
 import { outlineOfRows, outlineTextOf } from "./tree-outline";
 import { detailsOf, expandAll, openTree, rowOf, settledRows, TREE_PAGE, tooltipLines, treeAddress } from "./tree-page";
 
@@ -533,6 +536,8 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
 
     session = await connectApp();
     await installExtension(session);
+    // This session installs no Kamaji extension, and fails at once when the profile holds one (SPEC-0028, P17).
+    await expectNoKamajiExtension(session);
 
     const app = session;
 
@@ -1047,6 +1052,15 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         expect(decodeURIComponent((await controlPlane.locator("a").getAttribute("href")) ?? "")).toContain(
           `/apis/controlplane.cluster.x-k8s.io/v1alpha2/namespaces/${KAMAJI}/kamajicontrolplanes/${KAMAJI_CLUSTER}`,
         );
+
+        // Its row Tenant: the text of an extension not enabled, with the name of its package and no link, the case of
+        // P17 that this identity is shown, which asks the cluster for nothing of Kamaji, so that no refusal of the
+        // TenantControlPlanes, on which the identity has no grant, arrives (SPEC-0028, P16, P17).
+        const tenant = details.getByTestId("capi-details-tenant");
+
+        await tenant.waitFor(viewTimeout);
+        expect((await tenant.textContent())?.trim()).toBe(`Tenant${TENANT_NOT_ENABLED}`);
+        expect(await tenant.locator("a").count()).toBe(0);
         await closeDetails(details);
 
         // The definition of the infrastructure cluster refused: text, with the reason, the permission and the message

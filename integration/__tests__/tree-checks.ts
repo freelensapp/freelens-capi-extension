@@ -206,8 +206,9 @@ export interface Answer {
 }
 
 // The groups that the tree of a Cluster reads: those of Cluster API and of its providers, `cluster.x-k8s.io` and its
-// subgroups, and that of the definitions.
-const TREE_GROUPS = /\/apis\/(?:(?:[a-z0-9-]+\.)*cluster\.x-k8s\.io|apiextensions\.k8s\.io)\//;
+// subgroups, that of the definitions, and that of the TenantControlPlanes of Kamaji, which it reads for the row Tenant
+// while the Kamaji extension is enabled (SPEC-0028, P16).
+const TREE_GROUPS = /\/apis\/(?:(?:[a-z0-9-]+\.)*cluster\.x-k8s\.io|apiextensions\.k8s\.io|kamaji\.clastix\.io)\//;
 
 function pathOf(url: string): string {
   return URL.canParse(url) ? new URL(url).pathname : url;

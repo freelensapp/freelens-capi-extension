@@ -205,6 +205,29 @@ export const KAMAJI_CONTROL_PLANES = definition(
   { "cluster.x-k8s.io/v1beta2": "v1alpha2", "cluster.x-k8s.io/provider": "control-plane-kamaji" },
 );
 
+// The API that the host registers for the TenantControlPlanes of Kamaji, at their one version (SPEC-0028, K10, P16), and
+// their definition as the chart of Kamaji has it: no label of a contract, and `v1alpha1` served and stored.
+export const TENANT_API = api("TenantControlPlane", "kamaji.clastix.io", "v1alpha1", "tenantcontrolplanes");
+
+export function tenantDefinition(versions: readonly { name: string; served: boolean; storage: boolean }[]): HostObject {
+  return hostObject({
+    apiVersion: "apiextensions.k8s.io/v1",
+    kind: "CustomResourceDefinition",
+    metadata: { name: "tenantcontrolplanes.kamaji.clastix.io", namespace: undefined },
+    spec: {
+      group: "kamaji.clastix.io",
+      names: { kind: "TenantControlPlane", plural: "tenantcontrolplanes" },
+      scope: "Namespaced",
+      versions,
+    },
+  });
+}
+
+export const TENANT_CONTROL_PLANES = tenantDefinition([{ name: "v1alpha1", served: true, storage: true }]);
+
+// The name of the package of the Kamaji extension, as the host lists the enabled extensions (SPEC-0028, K19, P15).
+export const KAMAJI_EXTENSION_NAME = "@freelensapp/kamaji-extension";
+
 // The host of a cluster that serves Cluster API: the APIs and the stores of the kinds named, and the store of
 // definitions loaded with the definitions given.
 export function serve(names: readonly ApiName[] = Object.keys(APIS) as ApiName[], definitions = DEFINITIONS) {

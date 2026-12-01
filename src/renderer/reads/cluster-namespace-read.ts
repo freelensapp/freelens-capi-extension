@@ -44,6 +44,14 @@
 //
 // It reads no kind of the operator, which the page reads in the namespaces of the filter (P2), and the details read no
 // ClusterClass in another namespace than that of their Cluster (SPEC-0001, R3.12): the model notes them.
+//
+// For a Cluster whose control plane reference names a KamajiControlPlane, while the Kamaji extension is enabled and the
+// cluster serves the kind, it reads the TenantControlPlanes of Kamaji in the namespace of the Cluster, for the row
+// Tenant alone (SPEC-0028, P16): through one more store of its own, a `ProviderObjectStore` built with the API that the
+// host registered for the kind at `v1alpha1`, never registered, beside the models and the references of its kinds. It
+// builds that store once its first loads have ended, so that its load is never one of them: the tree, which waits for
+// the first load of every store that the read has built (SPEC-0005, P13), never waits for it. The store stops, and the
+// view forgets it, when the Kamaji extension is disabled or uninstalled.
 
 import { Renderer } from "@freelensapp/extensions";
 import { compareStructural, observable, reaction, runInAction } from "mobx";
@@ -56,6 +64,7 @@ import {
   followedReferencesOf,
   resolveReference,
 } from "../../common/views/references";
+import { isKamajiControlPlane, TENANT_GROUP, TENANT_KIND, TENANT_RESOURCE } from "../../common/views/tenant";
 import { Cluster, ClusterStore } from "../api/cluster/cluster-v1beta2";
 import {
   ClusterClass,
@@ -89,11 +98,13 @@ import { DefinitionReads } from "./definitions";
 import { storeKey } from "./page-reads";
 import { ProviderObjectStore } from "./provider-object-store";
 import { StoreAdapter } from "./store-adapter";
+import { tenantApi, tenantGate } from "./tenant-reads";
 
 import type { ClusterObject, KubeObjectData } from "../../common/status/index";
 import type { ContextIndex, ContextObjects, KindObjects, ProviderKindObjects } from "../../common/views/context";
 import type { KindDescriptor, KindFeeds, ReadEvent, ReadsState } from "../../common/views/read-state";
 import type { ContractReference, FollowedReference, ResolvedReference } from "../../common/views/references";
+import type { TenantObjects } from "../../common/views/tenant";
 import type { ClusterSource } from "./cluster-source";
 import type { HostStore, Load, ReadStore, ReadsListener } from "./store-adapter";
 
@@ -487,7 +498,30 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
             },
           }
         : {}),
+      ...(this.#namesKamajiControlPlane() ? { tenants: this.#tenants() } : {}),
     };
+  }
+
+  // Whether the control plane reference of the Cluster of the view names a KamajiControlPlane (SPEC-0028, P16).
+  #namesKamajiControlPlane(): boolean {
+    const cluster = this.#own();
+    const reference = cluster === undefined ? undefined : contractReferenceOf(cluster.spec?.controlPlaneRef);
+
+    return reference !== undefined && isKamajiControlPlane(reference.apiGroup, reference.kind);
+  }
+
+  // The API of the TenantControlPlanes that the view reads (SPEC-0028, P16): the one that the host registered for the
+  // kind at `v1alpha1`, once the first loads of the view have ended, while its Cluster names a KamajiControlPlane, the
+  // Kamaji extension is enabled and the cluster serves the kind; undefined otherwise, and then no store is built.
+  #tenantApi(): HostApi | undefined {
+    if (!this.firstLoadsEnded() || !this.#namesKamajiControlPlane()) return undefined;
+    return tenantGate(this.definitions) === "served" ? (tenantApi() as HostApi | undefined) : undefined;
+  }
+
+  // The TenantControlPlanes of the namespace of the Cluster, from the view's own store of them, with the gate of their
+  // read; no key while the view has built no store.
+  #tenants(): TenantObjects {
+    return { gate: tenantGate(this.definitions), ...this.#objectsOf(this.#tenantApi(), this.namespace) };
   }
 
   // The indexes of the context, built again only when what they read changes: the state of the reads, and the key, the
@@ -544,9 +578,23 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
             },
           ];
     });
+    const tenantStore = this.#builtOf(this.#tenantApi(), this.namespace);
+    const tenants =
+      tenantStore === undefined
+        ? []
+        : [
+            {
+              key: storeKey(tenantStore.store),
+              kind: TENANT_KIND,
+              noun: "TenantControlPlanes",
+              feeds: "tenant" as const,
+              group: TENANT_GROUP,
+              resource: TENANT_RESOURCE,
+            },
+          ];
     const seen = new Set<string>();
 
-    return [...models, ...providers].filter((kind) => !seen.has(kind.key) && Boolean(seen.add(kind.key)));
+    return [...models, ...providers, ...tenants].filter((kind) => !seen.has(kind.key) && Boolean(seen.add(kind.key)));
   }
 
   // Whether the first loads of the view have ended (SPEC-0005, P13): the first load of its store of Clusters has ended,
@@ -609,9 +657,15 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
             },
           ],
     );
+    // The store of the TenantControlPlanes, last, and only once the first loads of the view have ended (SPEC-0028, P16).
+    const tenantApiOf = this.#tenantApi();
+    const tenants: Needed[] =
+      tenantApiOf === undefined
+        ? []
+        : [{ api: tenantApiOf, namespace: this.namespace, Store: ProviderObjectStore as unknown as Needed["Store"] }];
     const unique: Needed[] = [];
 
-    for (const needed of [...models, ...providers]) {
+    for (const needed of [...models, ...providers, ...tenants]) {
       if (!unique.some((each) => each.api === needed.api && each.namespace === needed.namespace)) unique.push(needed);
     }
     return unique;
