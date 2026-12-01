@@ -19,8 +19,9 @@
 //    provider never reaches the frame, which no view of this pull request could show, since none names a Deployment
 //    and one with no label gives no controller; and the tree open with the nodes of the objects that the marks make
 //    stale expanded;
-// 4. live: the Deployment of `cluster-api` scaled to none keeps the mark, its reason now that no replica runs, and,
-//    deleted, takes it away, with no reload;
+// 4. live: the Deployment of `cluster-api` scaled to none keeps the mark, its reason now that no replica runs, in the
+//    row, the details and the node, and, deleted, takes it away from them, with no reload: no list of the Deployments
+//    after the first mark of the step;
 // 5. the check of "Safety": every request of the frame to the API of the cluster is a GET, a list or a watch, and every
 //    request for Deployments carries the selector.
 //
@@ -58,6 +59,7 @@ import {
   expandAll,
   openTree,
   rowInView,
+  rowOf,
   settledRows,
   TREE_PAGE,
   tooltipLines,
@@ -415,7 +417,22 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
   it(
     "step 4: keeps the mark, its reason now that no replica runs, when the Deployment is scaled to none, and takes it away when it is deleted, with no reload",
     async () => {
+      const { frame, session } = opened();
       const page = await openPage();
+      const causeText = async (details: Locator) =>
+        (await details.getByTestId("capi-details-stale").allTextContents()).join("\n");
+
+      await expect.poll(() => staleOfHealthy(page), viewTimeout).toBe(true);
+
+      // The details over the page, open while the cluster changes: they take the source of the page, which holds the
+      // read. From here no view reads the Deployments anew: what changes reaches the views through the one watch.
+      await rowOfHealthy(page).getByTestId("capi-cluster-name").locator("button").click();
+
+      const details = frame.getByTestId("capi-cluster-details");
+
+      await expect.poll(() => causeText(details), viewTimeout).toContain(CAUSE);
+
+      const read = Date.now();
 
       cluster.kubectl([
         "scale",
@@ -429,11 +446,55 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
       await expect
         .poll(() => scaledDownProblems(deploymentsJson()), { timeout: 120 * 1000, interval: 1000 })
         .toEqual([]);
+
+      // Scaled to none: the mark stays, its reason now that no replica runs, in the details and in the row.
+      await expect.poll(() => causeText(details), viewTimeout).toContain(NO_REPLICA);
+      await details.getByTestId("capi-cluster-details-close").click();
+      await details.waitFor({ state: "detached", ...viewTimeout });
       await expect.poll(() => conditionOfHealthy(page), viewTimeout).toContain(`Stale: ${NO_REPLICA}`);
 
+      // And on the node of the Cluster, in the tree reached from the row Tree of the details, which takes the read in
+      // the run in which the page lets it go (H17), with the details of the node open over the tree.
+      await rowOfHealthy(page).getByTestId("capi-cluster-name").locator("button").click();
+      await details.getByTestId("capi-details-section-tree").waitFor(viewTimeout);
+      await details.getByTestId("capi-details-open-tree").click();
+
+      const tree = treeOf(frame);
+      const rootLines = async () =>
+        (
+          await tooltipLines(frame, session.window, (await rowInView(tree, ROOT)).getByTestId("capi-tree-condition"))
+        ).join("\n");
+
+      await tree.locator('[role="row"][aria-level] [data-testid="capi-tree-activity"]').first().waitFor(viewTimeout);
+      await expect.poll(rootLines, viewTimeout).toContain(`Stale: ${NO_REPLICA}`);
+      await navigateCluster(frame, treeAddress(HEALTHY, HEALTHY_CLUSTER, ROOT));
+      await expect.poll(() => causeText(detailsOf(frame)), viewTimeout).toContain(NO_REPLICA);
+
+      // Deleted: the mark leaves the node and the details of the node, open, and then the row of the page.
       cluster.kubectl(["delete", "deployments.apps", CORE_DEPLOYMENT, "--namespace", CONTROLLERS_NAMESPACE, "--wait"]);
-      await expect.poll(() => staleOfHealthy(page), viewTimeout).toBe(false);
-      expect(await opened().session.errors()).toEqual([]);
+      await expect
+        .poll(
+          async () => ({
+            node: await rowOf(tree, ROOT).getByTestId("capi-tree-stale").count(),
+            details: await detailsOf(frame).getByTestId("capi-details-stale").count(),
+            health: (await detailsOf(frame).getByTestId("capi-details-health").count()) > 0,
+          }),
+          viewTimeout,
+        )
+        .toEqual({ node: 0, details: 0, health: true });
+
+      const again = await openPage();
+
+      await expect.poll(() => staleOfHealthy(again), viewTimeout).toBe(false);
+
+      // With no reload: no list of the Deployments since the details first showed the mark, so every change came
+      // through the watch, and no navigation of the step built the read again.
+      const lists = deploymentRequests(
+        (recorder?.requests() ?? []).filter((request) => request.at >= read && request.url.includes("/api-kube/")),
+      ).lists;
+
+      expect(lists, `the lists of the Deployments of the step after its first mark:\n${lists.join("\n")}`).toEqual([]);
+      expect(await session.errors()).toEqual([]);
     },
     stepTimeout,
   );
