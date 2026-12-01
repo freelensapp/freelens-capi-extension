@@ -1901,6 +1901,82 @@ describe("the read of the providers on the tree (SPEC-0006, P20; SPEC-0005, P13,
     expect(screen.queryAllByTestId(/^capi-notice-/)).toEqual([]);
   });
 
+  // A refusal of the read, as the store of the host hands it to the handler of a load (H16).
+  const refused = () =>
+    new Error(`Failed to load ${DEPLOYMENTS}`, {
+      cause: { kind: "Status", message: "deployments.apps is forbidden", reason: "Forbidden", code: 403 },
+    });
+
+  // The Deployment of `cluster-api`, not available, as the cluster writes its status (H20).
+  const notAvailable = {
+    apiVersion: "apps/v1",
+    kind: "Deployment",
+    metadata: {
+      name: "capi-controller-manager",
+      namespace: "capi-system",
+      uid: "uid-capi-controller-manager",
+      resourceVersion: "1",
+      selfLink: "/apis/apps/v1/namespaces/capi-system/deployments/capi-controller-manager",
+      labels: { "cluster.x-k8s.io/provider": "cluster-api" },
+    },
+    status: {
+      conditions: [
+        {
+          type: "Available",
+          status: "False",
+          reason: "MinimumReplicasUnavailable",
+          lastTransitionTime: "2025-12-31T23:30:00Z",
+        },
+      ],
+    },
+  };
+
+  it("says a refusal of the read in the details of a node, once, with the message and the permission", async () => {
+    serveTree(objectsOfStates(["healthy"]));
+    host.cluster.set(DEPLOYMENTS, {
+      items: [],
+      failures: [
+        { namespace: "", error: refused() },
+        { namespace: "default", error: refused() },
+      ],
+    });
+    runInAction(() => {
+      host.context.allNamespaces = ["capi-system", "default"];
+      host.context.isLoadingAll = (namespaces: string[]) => namespaces.includes("capi-system");
+    });
+    render(pageOf(paramsOf(ADDRESS, DEPLOYMENT)));
+    await settle();
+
+    expect(screen.getAllByTestId("capi-details-providers-held")).toHaveLength(1);
+    expect(screen.getByTestId("capi-details-providers-held").textContent).toBe(
+      [
+        "The Deployments of the providers could not be read.",
+        "deployments.apps is forbidden",
+        "Reading them takes list and watch on deployments of apps.",
+      ].join(""),
+    );
+  });
+
+  it("keeps the mark Controller not available on the rows of a read that the host does not follow, with the time of the read in the tooltip of the tree", async () => {
+    serveTree(objectsOfStates(["healthy"]));
+    host.cluster.set(DEPLOYMENTS, { items: [notAvailable], failures: [] });
+    runInAction(() => {
+      host.context.allNamespaces = ["capi-system", "default"];
+      host.context.isLoadingAll = (namespaces: string[]) => namespaces.includes("capi-system");
+      host.context.isGlobalWatchEnabled = () => false;
+    });
+    render(pageOf(paramsOf()));
+    await settle();
+
+    const causes = within(screen.getByTestId("capi-tree")).getAllByText(/^Stale: Controller not available/);
+
+    expect(causes.length).toBeGreaterThan(0);
+    for (const cause of causes) {
+      expect(cause.textContent).toContain("cluster-api");
+      expect(within(cause).getByTestId("capi-read-once").textContent).toMatch(/^, read once at .+, not followed$/);
+    }
+  });
+
   it("gives its notice over the tree, and the line in the details of a node, for a read that the host does not follow", async () => {
     serveTree(objectsOfStates(["healthy"]));
     host.cluster.set(DEPLOYMENTS, { items: [], failures: [] });
