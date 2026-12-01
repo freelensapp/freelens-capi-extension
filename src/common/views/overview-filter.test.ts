@@ -15,7 +15,6 @@ import { ObjectSet } from "../../../test/status-views";
 import { parseShow } from "./overview-address";
 import { countOf, filterButtons, filteredClusters, keeps } from "./overview-filter";
 
-import type { KubeObjectData } from "../status/index";
 import type { FilterCluster } from "./overview-filter";
 
 const NOW = Date.parse(CAPTURE_TIME);
@@ -26,12 +25,11 @@ function clustersOfEveryState(): FilterCluster[] {
     const set = new ObjectSet(state, fixtureSet(state));
 
     return set.ofKind("Cluster").map((cluster): FilterCluster => {
-      const data = cluster as unknown as KubeObjectData;
       const metadata = cluster.metadata;
 
       return {
         id: `${metadata.namespace}/${metadata.name}`,
-        status: set.statusOf(data, NOW),
+        status: set.statusOf(cluster, NOW),
         needsLook: false,
         holds: [],
         reasons: [],
