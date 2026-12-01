@@ -310,14 +310,18 @@ export function classReferencesOf(clusters: readonly KubeObjectData[]): string[]
 // An object that a reference of a Cluster read names, as the panels count it: the object, where its namespace was
 // read and holds it; Not found, where its namespace was read and does not; Not read, where the list does not read its
 // namespace, as a ClusterClass in a namespace that the filter leaves out (P4; SPEC-0004, P18).
+// A kind whose definition the overview could not read, refused or failed, has every object that a reference names Not
+// read, with the reason in the words of SPEC-0004, P18, which the caller gives.
 export type ReferencedObject =
   | { readonly id: string; readonly state: "read"; readonly object: KubeObjectData }
-  | { readonly id: string; readonly state: "not read" | "not found" };
+  | { readonly id: string; readonly state: "not read"; readonly reason?: string }
+  | { readonly id: string; readonly state: "not found" };
 
 export function referencedObjects(
   ids: readonly string[],
   objects: readonly KubeObjectData[],
   namespaceRead: (namespace: string) => boolean,
+  definitionUnread?: string,
 ): ReferencedObject[] {
   const byId = new Map(objects.map((object) => [clusterIdOf(object), object]));
 
@@ -325,9 +329,17 @@ export function referencedObjects(
     const object = byId.get(id);
     const namespace = id.slice(0, id.indexOf("/"));
 
+    if (definitionUnread !== undefined) return { id, state: "not read", reason: definitionUnread };
     if (!namespaceRead(namespace)) return { id, state: "not read" };
     return object === undefined ? { id, state: "not found" } : { id, state: "read", object };
   });
+}
+
+// The words of a panel with no object, by the namespaces that the filter selects, as the host says them on its
+// workloads overview (H4): every namespace, one, or several.
+export function emptyWordsOf(selected: { readonly count: number; readonly every: boolean }): string {
+  if (selected.every) return "None in any namespace";
+  return selected.count === 1 ? "None in this namespace" : "None in these namespaces";
 }
 
 // What needs a look

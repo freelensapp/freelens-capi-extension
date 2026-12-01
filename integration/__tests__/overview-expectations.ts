@@ -318,7 +318,63 @@ export const EXPECTED_CLUSTER_PANELS: Readonly<Record<string, readonly string[]>
 // results of SPEC-0003, "The fixtures of SPEC-0002 give these results": on `healthy` every summary `True` and every
 // Machine `Ready`, its control plane Machine among the three Machines, and its ClusterClass Healthy, its `Paused`
 // `False` as on `paused`, where the same conditions give Healthy; it has no MachinePool.
+//
+// The other states, as their rows give them: on `deleting` the Cluster and its MachineDeployment deleting within their
+// 15 minutes, with no health, and the worker Machine with them, while the control plane and its Machine stay Healthy;
+// on `paused` every object paused by its Cluster, Healthy with the mark Paused, but the ClusterClass, which follows its
+// own annotation alone and is Healthy; on `kamaji-paused` the same, with no ClusterClass named (SPEC-0028, P1); on
+// `machine-without-node` the Machine that no Node reaches Unknown and the others Healthy; on `without-topology` every
+// summary `True`, with no class named; on `no-status` every object with no status Unknown, the ClusterClass named by no
+// Cluster and so counted nowhere.
 export const EXPECTED_PANELS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
+  deleting: {
+    Cluster: ["With no health 1"],
+    ControlPlane: ["Healthy 1"],
+    MachineDeployment: ["With no health 1"],
+    MachinePool: [],
+    Machine: ["Healthy 1", "With no health 1"],
+    ClusterClass: ["Healthy 1"],
+  },
+  "kamaji-paused": {
+    Cluster: ["Healthy, stale 1"],
+    ControlPlane: ["Healthy, stale 1"],
+    MachineDeployment: ["Healthy, stale 1"],
+    MachinePool: [],
+    Machine: ["Healthy, stale 1"],
+    ClusterClass: [],
+  },
+  "machine-without-node": {
+    Cluster: ["Healthy 1"],
+    ControlPlane: ["Healthy 1"],
+    MachineDeployment: ["Healthy 1"],
+    MachinePool: [],
+    Machine: ["Healthy 2", "Unknown 1"],
+    ClusterClass: ["Healthy 1"],
+  },
+  "no-status": {
+    Cluster: ["Unknown 1"],
+    ControlPlane: ["Unknown 1"],
+    MachineDeployment: ["Unknown 1"],
+    MachinePool: ["Unknown 1"],
+    Machine: ["Unknown 1"],
+    ClusterClass: [],
+  },
+  paused: {
+    Cluster: ["Healthy, stale 1"],
+    ControlPlane: ["Healthy, stale 1"],
+    MachineDeployment: ["Healthy, stale 1"],
+    MachinePool: [],
+    Machine: ["Healthy, stale 2"],
+    ClusterClass: ["Healthy 1"],
+  },
+  "without-topology": {
+    Cluster: ["Healthy 1"],
+    ControlPlane: ["Healthy 1"],
+    MachineDeployment: ["Healthy 1"],
+    MachinePool: [],
+    Machine: ["Healthy 3"],
+    ClusterClass: [],
+  },
   healthy: {
     Cluster: ["Healthy 1"],
     ControlPlane: ["Healthy 1"],
@@ -333,10 +389,34 @@ export const EXPECTED_PANELS: Readonly<Record<string, Readonly<Record<string, re
 // and SPEC-0028: the pause of a Cluster alone and a deletion within its 15 minutes are no reason, a Degraded control
 // plane past its threshold is one (SPEC-0028, P1, `kamaji-version-refused`), and so is a Machine with no Node, Unknown,
 // and its MachineSet, Unhealthy (SPEC-0003, `machine-without-node`).
+//
+// Every other state: a Cluster Unhealthy or Degraded, as every row of SPEC-0003 with a summary `False` gives it, or
+// Unknown with no status, needs a look; so does that of `kamaji-deleting`, whose KamajiControlPlane, deleting within
+// its 15 minutes, keeps the mark Older generation, which P5 counts whatever the health; those whose objects are all
+// Healthy, or Healthy with the mark Paused alone, need none (SPEC-0028, P1, P9).
 export const EXPECTED_LOOKS: Readonly<Record<string, readonly string[]>> = {
   deleting: [],
   healthy: [],
+  "kamaji-deleting": ["freelens-capi-kamaji-deleting/freelens-capi-kamaji-deleting"],
+  "kamaji-healthy": [],
+  "kamaji-not-ready": ["freelens-capi-kamaji-not-ready/freelens-capi-kamaji-not-ready"],
+  "kamaji-paused": [],
+  "kamaji-provisioning": ["freelens-capi-kamaji-provisioning/freelens-capi-kamaji-provisioning"],
+  "kamaji-scaling": ["freelens-capi-kamaji-scaling/freelens-capi-kamaji-scaling"],
+  "kamaji-sleeping": ["freelens-capi-kamaji-sleeping/freelens-capi-kamaji-sleeping"],
+  "kamaji-upgrading": [],
   "kamaji-version-refused": ["freelens-capi-kamaji-version-refused/freelens-capi-kamaji-version-refused"],
+  "machine-pool-without-machines": ["freelens-capi-pool-without-machines/freelens-capi-pool-without-machines"],
+  "machine-pools": ["freelens-capi-machine-pools/freelens-capi-machine-pools"],
   "machine-without-node": ["freelens-capi-without-node/freelens-capi-without-node"],
+  "no-status": ["freelens-capi-no-status/freelens-capi-no-status"],
   paused: [],
+  provisioning: ["freelens-capi-provisioning/freelens-capi-provisioning"],
+  remediation: ["freelens-capi-remediation/freelens-capi-remediation"],
+  "rolling-out": ["freelens-capi-rolling-out/freelens-capi-rolling-out"],
+  "scaling-down": ["freelens-capi-scaling-down/freelens-capi-scaling-down"],
+  "scaling-up": ["freelens-capi-scaling-up/freelens-capi-scaling-up"],
+  "scaling-up-held": ["freelens-capi-scaling-up-held/freelens-capi-scaling-up-held"],
+  upgrading: ["freelens-capi-upgrading/freelens-capi-upgrading"],
+  "without-topology": [],
 };

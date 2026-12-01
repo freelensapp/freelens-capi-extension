@@ -12,7 +12,7 @@ import {
   EXPECTED_LOOKS,
   EXPECTED_PANELS,
 } from "../../../integration/__tests__/overview-expectations";
-import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
+import { CAPTURE, fixtureSet, STATES } from "../../../test/fixture-sets";
 import { ObjectSet } from "../../../test/status-views";
 import { pausedByAnnotation } from "./cluster-tree";
 import {
@@ -20,6 +20,7 @@ import {
   clusterIdOf,
   clustersThatNeedALook,
   controlPlaneReferencesOf,
+  emptyWordsOf,
   groupOfStatus,
   NO_PASSES,
   needsLook,
@@ -321,6 +322,84 @@ describe("what needs a look (P5)", () => {
     ).toBe(true);
   });
 
+  it("is for the Cluster of paused exactly what it is for the same Cluster with its pause removed by the case", () => {
+    const objects = fixtureSet("paused");
+    const original = objects.find((object) => object.kind === "Cluster") as KubeObject;
+    // The pause removed, and what the controller then writes once it reconciles the Cluster again: the generation of the
+    // object observed by its status and by each of its conditions, which the pause had held back.
+    const unpaused = structuredClone(original) as unknown as {
+      metadata: { generation?: number };
+      spec?: Record<string, unknown>;
+      status?: {
+        observedGeneration?: number;
+        conditions?: { type: string; status: string; observedGeneration?: number }[];
+      };
+    };
+    const generation = unpaused.metadata.generation;
+
+    delete unpaused.spec?.paused;
+    if (unpaused.status !== undefined) unpaused.status.observedGeneration = generation;
+    for (const condition of unpaused.status?.conditions ?? []) {
+      if (condition.type === "Paused") condition.status = "False";
+      condition.observedGeneration = generation;
+    }
+
+    const paused = setOf("paused");
+    const without = new ObjectSet(
+      "paused",
+      objects.map((object) => (object === original ? (unpaused as unknown as KubeObject) : object)),
+    );
+    const pausedCluster = overviewObject(paused, only(paused, "Cluster"));
+    const unpausedCluster = overviewObject(without, only(without, "Cluster"));
+
+    expect(
+      pausedCluster.read.state === "read" && pausedCluster.read.status.freshness.map((mark) => mark.cause),
+    ).toEqual(["Paused"]);
+    expect(unpausedCluster.read.state === "read" && unpausedCluster.read.status.freshness).toEqual([]);
+    expect(needsLook(pausedCluster)).toBe(needsLook(unpausedCluster));
+    expect(needsLook(pausedCluster)).toBe(false);
+  });
+
+  it("is never the activity Unknown of a MachinePool, Healthy once the case makes its Machine Ready, on machine-pools", () => {
+    const objects = fixtureSet("machine-pools");
+    const pool = objects.find((object) => object.kind === "MachinePool") as KubeObject;
+    const machine = objects.find(
+      (object) =>
+        object.kind === "Machine" &&
+        (object.metadata.ownerReferences ?? []).some((owner) => owner.kind === "MachinePool"),
+    ) as KubeObject;
+    const ready = structuredClone(machine) as unknown as { status?: { conditions?: { status: string }[] } };
+    // The Machine made Ready, and the MachinePool counting it available, as its controller then writes: the health of a
+    // MachinePool rests on its available replicas (SPEC-0003, P10).
+    const counted = structuredClone(pool) as unknown as {
+      spec?: { replicas?: number };
+      status?: { availableReplicas?: number };
+    };
+
+    for (const condition of ready.status?.conditions ?? []) condition.status = "True";
+    if (counted.status !== undefined) counted.status.availableReplicas = counted.spec?.replicas;
+
+    const set = new ObjectSet(
+      "machine-pools",
+      objects.map((object) =>
+        object === machine
+          ? (ready as unknown as KubeObject)
+          : object === pool
+            ? (counted as unknown as KubeObject)
+            : object,
+      ),
+    );
+    const object = overviewObject(set, set.objects.find((each) => each.kind === "MachinePool") ?? pool);
+
+    expect(object.read.state === "read" && object.read.status.health.health).toBe("Healthy");
+    expect(
+      object.read.state === "read" &&
+        object.read.status.activities.state === "read" &&
+        object.read.status.activities.unknown,
+    ).toBe(true);
+    expect(needsLook(object)).toBe(false);
+  });
+
   it("is never another activity alone, as the Unknown of the Cluster of kamaji-healthy", () => {
     const set = setOf("kamaji-healthy");
     const cluster = overviewObject(set, only(set, "Cluster"));
@@ -428,6 +507,10 @@ describe("the states of the fixtures, against the expectations", () => {
     }
   });
 
+  it("have what needs a look written for every state, and for no other", () => {
+    expect(Object.keys(EXPECTED_LOOKS).sort()).toEqual([...STATES].sort());
+  });
+
   it("give the Clusters that need a look that the expectations write", () => {
     for (const [state, clusters] of Object.entries(EXPECTED_LOOKS)) {
       const set = setOf(state);
@@ -493,5 +576,44 @@ describe("the evaluation of a large management cluster (P12)", () => {
     expect(evaluatedInPass).toEqual([2200, 2200, 2200]);
     expect(ran).toBe(33);
     expect(evaluation.passes).toEqual({ running: false, waiting: false, ended: 3 });
+  });
+});
+
+describe("a panel with no object", () => {
+  it("says the words of the host for every namespace, one, or several (H4)", () => {
+    expect(emptyWordsOf({ count: 5, every: true })).toBe("None in any namespace");
+    expect(emptyWordsOf({ count: 1, every: false })).toBe("None in this namespace");
+    expect(emptyWordsOf({ count: 2, every: false })).toBe("None in these namespaces");
+    expect(emptyWordsOf({ count: 1, every: true })).toBe("None in any namespace");
+  });
+});
+
+describe("a control plane whose definition the overview cannot read", () => {
+  it("is Not read, with the reason that the caller gives, in its namespace read or not, and counted so", () => {
+    const set = setOf("healthy");
+    const clusters = set.objects.filter((object) => object.kind === "Cluster") as unknown as KubeObjectData[];
+    const ids = controlPlaneReferencesOf(clusters).map((reference) => `${reference.namespace}/${reference.name}`);
+    const reason = "The definition of KubeadmControlPlane could not be read: it was refused.";
+    const objects = set.objects.filter(
+      (object) => object.kind === "KubeadmControlPlane",
+    ) as unknown as KubeObjectData[];
+    const referenced = referencedObjects(ids, objects, () => true, reason);
+
+    expect(referenced).toEqual([{ id: ids[0], state: "not read", reason }]);
+    expect(referencedObjects(ids, objects, () => true).map((each) => each.state)).toEqual(["read"]);
+
+    const panel = panelOf("ControlPlane", [
+      {
+        kind: "KubeadmControlPlane",
+        name: ids[0].slice(ids[0].indexOf("/") + 1),
+        namespace: ids[0].slice(0, ids[0].indexOf("/")),
+        cluster: clusterIdOf(clusters[0]),
+        read: { state: "not read", reason },
+      },
+    ]);
+
+    expect(panel.state === "counted" && panel.groups.map((group) => `${group.label} ${group.count}`)).toEqual([
+      "Not read 1",
+    ]);
   });
 });
