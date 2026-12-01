@@ -13,8 +13,9 @@
 //   Paused says (P8; core/reconcilers/topology/cluster/cluster_controller.go:343-353).
 // - Older generation: the generation that the status describes is below `metadata.generation`; for a ClusterClass,
 //   the mark says that the topology of its Clusters is not reconciled until the class is (P8).
-// - Controller not available: the view says so in `controllers`, from the object of the operator for the provider;
-//   with no evidence the result notes it and marks nothing (P24).
+// - Controller not available: the view says so in `controllers`, from the Deployments of the provider, else from the
+//   object of the operator for the provider, with the reason (P24, as amended by SPEC-0006); with no evidence the
+//   result notes it and marks nothing.
 // - Workload cluster unreachable: the `RemoteConnectionProbe` of the Cluster is `False` while its
 //   `ControlPlaneInitialized` is `True`, for the kinds whose conditions follow the workload cluster (P25).
 
@@ -46,8 +47,14 @@ export type FreshnessMark =
       readonly observedGeneration: number;
       readonly topologiesHeld: boolean;
     }
-  // Since the time that `controllers` gives for the last change.
-  | { readonly cause: "Controller not available"; readonly provider: string; readonly since: ParsedTime | undefined }
+  // Since the time that `controllers` gives for the last change, with the reason that it gives, which is evidence of
+  // the mark, as its provider is, and no rule (SPEC-0006, P10).
+  | {
+      readonly cause: "Controller not available";
+      readonly provider: string;
+      readonly since: ParsedTime | undefined;
+      readonly reason?: string;
+    }
   // Since the transition of `RemoteConnectionProbe` to `False`.
   | { readonly cause: "Workload cluster unreachable"; readonly since: ParsedTime | undefined };
 
@@ -189,7 +196,12 @@ function controllerOf(rule: KindRule, context: StatusContext, notes: Note[]): Fr
     notes.push({ code: "controller-unknown", provider });
     return undefined;
   }
-  return { cause: "Controller not available", provider, since: parseTime(controller.since) };
+  return {
+    cause: "Controller not available",
+    provider,
+    since: parseTime(controller.since),
+    ...(typeof controller.reason === "string" ? { reason: controller.reason } : {}),
+  };
 }
 
 // Whether the workload cluster of the object cannot be reached since its control plane was initialized (P25).

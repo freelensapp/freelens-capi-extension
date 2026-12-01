@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CAPTURE, fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
+import { providerDeployment, providersOf, REFUSAL, source } from "../../../test/provider-sources";
 import { descriptorOf, hostObjects, objectsOfStates, readsOf, sourceOf } from "../../../test/view-sources";
 import { Cluster } from "../../renderer/api/cluster/cluster-v1beta2";
 import { CONTEXT_MODELS, TREE_MODELS } from "../../renderer/api/context/context-models";
@@ -636,5 +637,50 @@ describe("the row Tenant of the section Control plane (SPEC-0028, P12, P17)", ()
       initialized: { answer: "Yes" },
       endpoint: "172.18.255.200:6443",
     });
+  });
+});
+
+// The cases of SPEC-0006, "Tests", "Unit", `cluster-details.test.ts` (P20): the details of the Cluster of `healthy` with
+// the read of the providers, the cause Controller not available next to the health with the provider, its reason and
+// the time of a read that the host does not follow, and, with the read refused, no mark and the note that the
+// availability of the controller is not known.
+describe("the read of the providers in the details of a Cluster (SPEC-0006, P20)", () => {
+  it("give the cause Controller not available with the provider, its reason and the time of a read not followed", () => {
+    const down = providerDeployment("capi-controller-manager", "capi-system", "cluster-api", "False");
+    const details = detailsOf(["healthy"], undefined, {
+      providers: providersOf(source("deployments", [down], { notFollowed: true, readAt: 7_000 })),
+    });
+
+    expect(details.status?.health.stale).toContainEqual(
+      expect.objectContaining({
+        cause: "Controller not available",
+        detail: "cluster-api: MinimumReplicasUnavailable",
+        readOnce: 7_000,
+      }),
+    );
+  });
+
+  it("give the mark from what a read that did not cover the whole cluster read, after a refusal there", () => {
+    const down = providerDeployment("capi-controller-manager", "capi-system", "cluster-api", "False");
+    const details = detailsOf(["healthy"], undefined, {
+      providers: providersOf(
+        source("deployments", [down], {
+          cover: { over: "namespaces", namespaces: ["capi-system"], after: [REFUSAL] },
+        }),
+      ),
+    });
+
+    expect(details.status?.health.stale).toContainEqual(
+      expect.objectContaining({ cause: "Controller not available", detail: "cluster-api: MinimumReplicasUnavailable" }),
+    );
+  });
+
+  it("give no mark with the read refused, and the note that the availability of the controller is not known", () => {
+    const details = detailsOf(["healthy"], undefined, {
+      providers: providersOf(source("deployments", [], { state: "held", failures: [REFUSAL] })),
+    });
+
+    expect(details.status?.health.stale.map((cause) => cause.cause)).not.toContain("Controller not available");
+    expect(details.status?.notes).toContain("The availability of the controller of cluster-api is not known.");
   });
 });

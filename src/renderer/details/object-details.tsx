@@ -13,7 +13,7 @@
 // the host, at the version of its contract, which open over these (SPEC-0001, A6).
 
 import { Renderer } from "@freelensapp/extensions";
-import { MarkView } from "../components/marks";
+import { MarkView, ReadOnce } from "../components/marks";
 import styles from "./cluster-details.module.scss";
 import {
   ActivityMarks,
@@ -38,6 +38,7 @@ import {
 } from "./cluster-details-v1beta2";
 
 import type { Fact, NodeActivity, NodeDetails, NodePause, NodeStatusSection } from "../../common/views/node-details";
+import type { ProvidersLine } from "../../common/views/providers";
 import type { MessageLinks, ViewHost } from "./cluster-details-v1beta2";
 
 const {
@@ -147,8 +148,17 @@ function ActivityRow({ activity, links }: { activity: NodeActivity; links: Messa
   );
 }
 
-// The status of the node, as the details of a Cluster show theirs (P17).
-function StatusSection({ status, links }: { status: NodeStatusSection; links: MessageLinks }) {
+// The status of the node, as the details of a Cluster show theirs (P17), with the lines of the read of the providers
+// after its notes and the time of a read of them that is not followed (SPEC-0006, P20).
+function StatusSection({
+  status,
+  links,
+  providers,
+}: {
+  status: NodeStatusSection;
+  links: MessageLinks;
+  providers: ProvidersOfNode;
+}) {
   const { health, summary } = status;
 
   return (
@@ -194,6 +204,7 @@ function StatusSection({ status, links }: { status: NodeStatusSection; links: Me
               {` ${cause.cause}`}
               {cause.detail === undefined ? "" : `, ${cause.detail}`}
               <Since since={cause.since} lasting />
+              <ReadOnce at={cause.cause === "Controller not available" ? providers.readOnce : undefined} />
             </div>
           ))}
         </DrawerItem>
@@ -208,7 +219,7 @@ function StatusSection({ status, links }: { status: NodeStatusSection; links: Me
         </DrawerItem>
       )}
       {status.pending ? null : <IssuesRow issues={status.issues} />}
-      {status.pending ? null : <NotesRow notes={status.notes} />}
+      {status.pending ? null : <NotesRow notes={status.notes} lines={providers.lines} />}
       {status.phase === undefined ? null : (
         <DrawerItem name="Phase" data-testid="capi-details-phase">
           {status.phase.written}
@@ -323,8 +334,16 @@ function FactsSection({ details, openNode }: { details: NodeDetails; openNode: (
   );
 }
 
+// What the details of a node say of the read of the providers (SPEC-0006, P20): its lines, and the time of a read of
+// it that the host does not follow.
+export interface ProvidersOfNode {
+  readonly lines: readonly ProvidersLine[];
+  readonly readOnce: number | undefined;
+}
+
 export interface ObjectDetailsProps {
   readonly details: NodeDetails;
+  readonly providers?: ProvidersOfNode;
   readonly host: ViewHost;
   // What the names in a message open.
   readonly links: MessageLinks;
@@ -334,7 +353,13 @@ export interface ObjectDetailsProps {
 
 // The sections of the details of a node, each inside an error boundary of its own, keyed by the object of the node,
 // which a watch replaces when it changes.
-export function ObjectDetails({ details, host, links, openNode }: ObjectDetailsProps) {
+export function ObjectDetails({
+  details,
+  host,
+  links,
+  openNode,
+  providers = { lines: [], readOnce: undefined },
+}: ObjectDetailsProps) {
   const resetKey = details.node.form === "object" ? details.node.object : details.node;
 
   return (
@@ -355,7 +380,7 @@ export function ObjectDetails({ details, host, links, openNode }: ObjectDetailsP
             <UnreadSection details={details} />
           )
         ) : (
-          <StatusSection status={details.status} links={links} />
+          <StatusSection status={details.status} links={links} providers={providers} />
         )}
       </Section>
       {details.facts.length === 0 ? null : (

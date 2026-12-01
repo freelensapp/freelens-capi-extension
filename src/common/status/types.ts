@@ -453,14 +453,20 @@ export type ProviderRole =
 
 // The context
 
-// The availability of the controller of a provider, as the view reads it from the `Ready` of the object of the
-// Cluster API Operator for that provider, which copies the `Available` of the Deployment of the controller
-// (SPEC-0003, P24; SPEC-0001, R2.88).
+// The availability of the controller of a provider, as the view reads it from the Deployments that carry the label of
+// the provider, else from the `Ready` of the object of the Cluster API Operator for that provider, which copies the
+// `Available` of the Deployment of the controller (SPEC-0003, P24, as amended by SPEC-0006; SPEC-0001, R2.88;
+// SPEC-0006, P10).
 export interface ControllerAvailability {
-  // The status of that `Ready`: `unknown` for `Unknown` or any other status.
+  // Whether it is available: `unknown` where nothing that was read tells it.
   readonly available: boolean | "unknown";
-  // Its `lastTransitionTime`, as written: the time of the last change.
+  // The time of the last change, as written.
   readonly since?: string;
+  // While it is not available, the reason: the one that the cluster wrote with the `Available` `False` of a
+  // Deployment, or that no replica runs for one that writes `Available` `True` with no available replica, or the one
+  // that the operator wrote with its `Ready` `False` (SPEC-0006, P10, decided under the delegation for M1 on
+  // 2026-12-01).
+  readonly reason?: string;
 }
 
 // A binding of the namespace of a ClusterResourceSet, with the Cluster it names, for the first provisioning and the

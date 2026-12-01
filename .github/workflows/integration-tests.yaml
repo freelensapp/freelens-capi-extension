@@ -342,7 +342,11 @@ jobs:
       # whose kubeconfig it writes in TEST_RESTRICTED_KUBECONFIG_FOLDER, and
       # the session of the tree of a Cluster, which also makes the large
       # Cluster of SPEC-0005, P22 in a namespace of its own, through the
-      # scripts, and deletes it at its end; and the session of the two
+      # scripts, and deletes it at its end; the session of the controllers,
+      # which makes through the scripts, in a namespace of its own, three
+      # Deployments that pull no image, two with the label of a provider and
+      # one without, and deletes it at its end, as cases 12, 13 and 15 of the
+      # restricted session do (SPEC-0006, P21); and the session of the two
       # extensions together, which installs the Kamaji extension from the file
       # of its package, which the scripts download from the npm registry and
       # check against its pin, and uninstalls it at its end (SPEC-0028, P18).

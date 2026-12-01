@@ -19,8 +19,10 @@ import {
   TENANT_CONTROL_PLANES,
   TREE_APIS,
 } from "../../../test/host-stores";
+import { withoutProvidersRead } from "../../../test/provider-sources";
 import { indexContext } from "../../common/views/context";
 import markStyles from "../components/marks.module.scss";
+import { heldProvidersRead } from "../reads/providers-read";
 import { ClustersPage, COLUMNS, TABLE_ID } from "./clusters-page-v1beta2";
 
 import type { Renderer as Extensions } from "@freelensapp/extensions";
@@ -77,6 +79,13 @@ const EXTENSION = new Renderer.LensExtension({
 }) as unknown as Extensions.LensExtension;
 
 // The parameter `details` of the page, as the host gives it: its value in the address of the frame (P6).
+
+// The stores of the extension's own class built since a count, but those of the read of the providers (SPEC-0006,
+// P20).
+function ownStoresSince(count: number): unknown[] {
+  return withoutProvidersRead(host.builtStores.slice(count));
+}
+
 function detailsParam(initial = "") {
   const value = observable.box(initial);
 
@@ -231,7 +240,7 @@ describe("the list layout of the page (P5, P19; SPEC-0001, A7)", () => {
     expect(props.addRemoveButtons.onRemove).toBeUndefined();
   });
 
-  it("gets as its stores the adapters of the Clusters and of the context, the operator among them, subscribed", () => {
+  it("gets as its stores the adapters of the Clusters and of the context, no kind of the operator among them, subscribed (SPEC-0006, P20)", () => {
     serve();
     render(pageOf());
 
@@ -246,7 +255,6 @@ describe("the list layout of the page (P5, P19; SPEC-0001, A7)", () => {
       "KubeadmControlPlane",
       "MachineHealthCheck",
       "ClusterClass",
-      "CoreProvider",
     ]);
     expect(props.subscribeStores).toBeUndefined();
     // The store of definitions is only read: the host subscribes it itself (P19).
@@ -744,37 +752,38 @@ describe("the reads of the page (P19)", () => {
       "machines",
       "machineSets",
       "machineDeployments",
-      "machinePools",
       "kubeadmControlPlanes",
       "healthChecks",
       "clusterClasses",
     ]);
-    const built = host.builtStores.length;
 
     hold(stores, ["healthy"]);
     select(["freelens-capi-healthy"]);
     render(pageOf(detailsParam("freelens-capi-healthy/freelens-capi-healthy")));
     await loadEvery(["freelens-capi-healthy"]);
 
-    expect(lastLayout().dependentStores.map((adapter) => adapter.api.kind)).not.toContain("CoreProvider");
+    // The stores that the details would build of their own: none of the read of the providers, which the page holds.
+    const built = ownStoresSince(0).length;
+
+    expect(lastLayout().dependentStores.map((adapter) => adapter.api.kind)).not.toContain("MachinePool");
     expect(screen.getByTestId("capi-details-section-status")).toBeDefined();
 
     const mounts = host.layoutMounts;
 
-    act(() => host.registerApi(APIS.coreProviders, new FakeStore(APIS.coreProviders)));
+    act(() => host.registerApi(APIS.machinePools, new FakeStore(APIS.machinePools)));
 
     const props = lastLayout();
 
     // One new mount, in which the host subscribes the new store (kube-object-list-layout.tsx:131-161).
     expect(host.layoutMounts).toBe(mounts + 1);
-    expect(props.dependentStores.map((adapter) => adapter.api.kind)).toContain("CoreProvider");
+    expect(props.dependentStores.map((adapter) => adapter.api.kind)).toContain("MachinePool");
     expect(props.items.map((cluster) => cluster.getName())).toEqual(["freelens-capi-healthy"]);
     expect(props.isReady).toBe(true);
     // The details stay with the stores of the page, which read their namespace: no spinner, and no store of their own
     // (P19, P31).
     expect(screen.queryByTestId("capi-details-loading")).toBeNull();
     expect(screen.getByTestId("capi-details-section-status")).toBeDefined();
-    expect(host.builtStores.length).toBe(built);
+    expect(ownStoresSince(0).length).toBe(built);
   });
 
   it("mount the layout again with a store that the host replaces under the same base, which it reads anew", async () => {
@@ -909,7 +918,7 @@ describe("the details of the extension (P6, P13, P15)", () => {
   });
 
   it("say that a value that is not <namespace>/<name> names no Cluster, as written, and read nothing for it", async () => {
-    const built = host.builtStores.length;
+    const built = ownStoresSince(0).length;
 
     await opened("not-a-cluster");
 
@@ -917,7 +926,7 @@ describe("the details of the extension (P6, P13, P15)", () => {
     expect(screen.getByTestId("capi-details-invalid").textContent).toBe(
       'The address names no Cluster: the value of details is "not-a-cluster", which is not <namespace>/<name>.',
     );
-    expect(host.builtStores.length).toBe(built);
+    expect(ownStoresSince(0).length).toBe(built);
   });
 
   it("read the Cluster of a namespace that the page does not read through stores of its own (P31)", async () => {
@@ -1286,8 +1295,10 @@ describe("the states of the page (P20, P25, P26, P34)", () => {
     render(pageOf());
     await loadEvery(["freelens-capi-healthy", "default"]);
 
+    // The read of the providers, read over the whole cluster by the same identity, is not followed either: one notice
+    // says both (SPEC-0006, P20).
     expect(screen.getByTestId("capi-notice-list-not-followed").textContent).toMatch(
-      /This list was read once, at 2026-01-01T00:00:00.000Z, over the whole cluster, and is not followed/,
+      /This list and the controllers of the providers were read once, at 2026-01-01T00:00:00.000Z, over the whole cluster, and are not followed/,
     );
     expect(screen.getAllByTestId("host-row")).toHaveLength(1);
 
@@ -1303,13 +1314,15 @@ describe("the states of the page (P20, P25, P26, P34)", () => {
     cleanup();
     render(pageOf());
 
-    const [store] = host.builtStores as {
+    // The stores of the read of the providers, which the page holds, are the read's own (SPEC-0006, P20).
+    const frameStores = ownStoresSince(0) as {
       api: unknown;
       loadAll: ReturnType<typeof vi.fn>;
       subscribe: ReturnType<typeof vi.fn>;
     }[];
+    const [store] = frameStores;
 
-    expect(host.builtStores).toHaveLength(1);
+    expect(frameStores).toHaveLength(1);
     expect(store.api).toBe(APIS.clusters);
     expect(store.loadAll).not.toHaveBeenCalled();
     expect(store.subscribe).not.toHaveBeenCalled();
@@ -1344,5 +1357,194 @@ describe("the clock of the page (SPEC-0003, What it takes and returns)", () => {
       vi.advanceTimersByTime(60 * 1000);
     });
     expect(tone()).toBe("warning");
+  });
+});
+
+// The cases of SPEC-0006, "Tests", "Unit", the views (P20): the page holds the read of the providers while it is
+// mounted, its rows show at once, and the mark Controller not available comes from the Deployments that the read holds;
+// a refusal of the read gives no mark and no notice over the list; a read that the host does not follow keeps its marks,
+// with its time in the tooltip, under the notice of SPEC-0004, P34 for the controllers.
+describe("the read of the providers on the page (SPEC-0006, P20)", () => {
+  const DEPLOYMENTS = "/apis/apps/v1/deployments";
+  const KNOWN = ["capi-system", "default", "freelens-capi-healthy"];
+
+  function deploymentOf(available: "True" | "False", availableReplicas?: number) {
+    return {
+      apiVersion: "apps/v1",
+      kind: "Deployment",
+      metadata: {
+        name: "capi-controller-manager",
+        namespace: "capi-system",
+        uid: "uid-capi-controller-manager",
+        resourceVersion: "1",
+        selfLink: "/apis/apps/v1/namespaces/capi-system/deployments/capi-controller-manager",
+        labels: { "cluster.x-k8s.io/provider": "cluster-api" },
+      },
+      status: {
+        ...(availableReplicas === undefined ? {} : { availableReplicas }),
+        conditions: [
+          {
+            type: "Available",
+            status: available,
+            reason: available === "True" ? "MinimumReplicasAvailable" : "MinimumReplicasUnavailable",
+            lastTransitionTime: "2025-12-31T23:30:00Z",
+          },
+        ],
+      },
+    };
+  }
+
+  // A frame that knows three namespaces and reads them over the whole cluster in one request, its filter on the
+  // namespace of healthy, which the list reads namespace by namespace.
+  function frame(globalWatch = true) {
+    runInAction(() => {
+      host.context.contextNamespaces = ["freelens-capi-healthy"];
+      host.context.allNamespaces = KNOWN;
+      host.context.hasSelectedAll = false;
+      host.context.isLoadingAll = (namespaces: string[]) => KNOWN.every((namespace) => namespaces.includes(namespace));
+      host.context.isGlobalWatchEnabled = () => globalWatch;
+    });
+  }
+
+  async function opened(
+    deployments: object[],
+    failures: { namespace: string; error: unknown }[] = [],
+    globalWatch = true,
+    details = "",
+  ) {
+    const stores = serve();
+
+    hold(stores, ["healthy"]);
+    frame(globalWatch);
+    host.cluster.set(DEPLOYMENTS, { items: deployments, failures });
+    render(pageOf(detailsParam(details)));
+    await loadEvery(["freelens-capi-healthy"]);
+    for (let turn = 0; turn < 5; turn++) await act(async () => undefined);
+  }
+
+  const refusal = () =>
+    new Error(`Failed to load ${DEPLOYMENTS}`, {
+      cause: {
+        kind: "Status",
+        apiVersion: "v1",
+        status: "Failure",
+        message: 'deployments.apps is forbidden: User "reader" cannot list resource "deployments"',
+        reason: "Forbidden",
+        code: 403,
+      },
+    });
+
+  const row = () => screen.getByTestId("host-row");
+  const condition = () => within(row()).getByTestId("capi-cluster-condition-tooltip").textContent;
+
+  it("is held while the page is mounted and let go as it unmounts", async () => {
+    await opened([deploymentOf("True", 1)]);
+
+    expect(heldProvidersRead()).toBeDefined();
+    cleanup();
+    await act(async () => undefined);
+    expect(heldProvidersRead()).toBeUndefined();
+  });
+
+  it("is held by the page alone while its details are open over it, which hold nothing themselves", async () => {
+    await opened([deploymentOf("True", 1)], [], true, "freelens-capi-healthy/freelens-capi-healthy");
+
+    expect(screen.getByTestId("capi-details-section-status")).toBeDefined();
+    expect(heldProvidersRead()?.holders).toBe(1);
+  });
+
+  it("marks the row of healthy stale for a Deployment of cluster-api not available, with the provider and the reason in the tooltip", async () => {
+    await opened([deploymentOf("False")]);
+
+    expect(within(row()).getByTestId("capi-cluster-stale")).toBeDefined();
+    expect(condition()).toContain(
+      "Stale: Controller not available, cluster-api: MinimumReplicasUnavailable, since 2025-12-31T23:30:00Z",
+    );
+  });
+
+  it("marks it for a Deployment that writes Available True with no available replica, with the reason that no replica runs", async () => {
+    await opened([deploymentOf("True")]);
+
+    expect(condition()).toContain("Stale: Controller not available, cluster-api: no replica runs");
+  });
+
+  it("marks nothing for a Deployment that is available", async () => {
+    await opened([deploymentOf("True", 1)]);
+
+    expect(within(row()).queryByTestId("capi-cluster-stale")).toBeNull();
+  });
+
+  it("draws every row, with no mark and no notice over the list, when the read is refused over the whole cluster and in the namespaces of the filter", async () => {
+    await opened(
+      [deploymentOf("False")],
+      [
+        { namespace: "", error: refusal() },
+        { namespace: "freelens-capi-healthy", error: refusal() },
+      ],
+    );
+
+    expect(screen.getAllByTestId("host-row")).toHaveLength(1);
+    expect(within(row()).queryByTestId("capi-cluster-stale")).toBeNull();
+    expect(within(row()).getByTestId("capi-cluster-health").textContent).toBe("Healthy");
+    expect(
+      screen.queryAllByRole("status").filter((notice) => notice.dataset.testid?.startsWith("capi-notice-")),
+    ).toEqual([]);
+  });
+
+  it("says the refusal in the details of healthy over the page, once, after the notes, with the message and the permission", async () => {
+    await opened(
+      [deploymentOf("False")],
+      [
+        { namespace: "", error: refusal() },
+        { namespace: "freelens-capi-healthy", error: refusal() },
+      ],
+      true,
+      "freelens-capi-healthy/freelens-capi-healthy",
+    );
+
+    const notes = screen.getByTestId("capi-details-notes");
+
+    expect(notes.textContent).toContain("The availability of the controller of cluster-api is not known.");
+    expect(within(notes).getAllByTestId("capi-details-providers-held")).toHaveLength(1);
+    expect(within(notes).getByTestId("capi-details-providers-held").textContent).toBe(
+      [
+        "The Deployments of the providers could not be read.",
+        'deployments.apps is forbidden: User "reader" cannot list resource "deployments"',
+        "Reading them takes list and watch on deployments of apps.",
+      ].join(""),
+    );
+    expect(screen.queryByTestId("capi-details-health-stale")).toBeNull();
+  });
+
+  it("names the cause with its reason next to the health in the details of healthy over the page", async () => {
+    await opened([deploymentOf("False")], [], true, "freelens-capi-healthy/freelens-capi-healthy");
+
+    expect(screen.getByTestId("capi-details-health-stale")).toBeDefined();
+    expect(screen.getByTestId("capi-details-stale").textContent).toContain(
+      "Controller not available, cluster-api: MinimumReplicasUnavailable",
+    );
+  });
+
+  it("says in the details that the controllers were read once and are not followed, with the time beside the cause", async () => {
+    await opened([deploymentOf("False")], [], false, "freelens-capi-healthy/freelens-capi-healthy");
+
+    expect(screen.getByTestId("capi-details-stale").textContent).toContain(
+      ", read once at 2026-01-01T00:00:00.000Z, not followed",
+    );
+    expect(screen.getByTestId("capi-details-providers-not-followed").textContent).toContain(
+      "The controllers of the providers were read once, at 2026-01-01T00:00:00.000Z, over the whole cluster, and are not followed.",
+    );
+  });
+
+  it("keeps the mark of a read that the host does not follow, with its time, under the notice for the controllers", async () => {
+    await opened([deploymentOf("False")], [], false);
+
+    expect(condition()).toContain(
+      "cluster-api: MinimumReplicasUnavailable, since 2025-12-31T23:30:00Z, read once at 2026-01-01T00:00:00.000Z, not followed",
+    );
+    expect(screen.getByTestId("capi-notice-providers-not-followed").textContent).toMatch(
+      /The controllers of the providers were read once, at 2026-01-01T00:00:00.000Z, over the whole cluster, and are not followed/,
+    );
+    expect(screen.queryByTestId("capi-notice-list-not-followed")).toBeNull();
   });
 });

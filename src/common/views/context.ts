@@ -16,8 +16,10 @@
 // - `clusterClass`: its class, by `spec.topology.classRef`, in the namespace of the Cluster when the reference names
 //   none (SPEC-0001, R3.12), when the Cluster declares no gates of its own;
 // - `healthChecks`: the MachineHealthChecks of its namespace;
-// - `controllers`: the availability of the controller of each provider, from the `Ready` of the objects of the
-//   Cluster API Operator in the namespaces read (SPEC-0003, P24; P2).
+// - `controllers`: the availability of the controller of each provider, from what the read of the providers holds,
+//   which every view of the frame shares (SPEC-0006, P3, P20): the Deployments that carry the label of a provider
+//   first, else the `Ready` of the objects of the Cluster API Operator (SPEC-0003, P24, as amended by SPEC-0006;
+//   SPEC-0006, P10).
 //
 // The Machines of a part are those it controls, found by the owner reference and never by a label whose value can
 // be a hash (SPEC-0001, R3.6): those of the MachineSets that a MachineDeployment controls, for a MachineDeployment.
@@ -37,8 +39,9 @@
 // resolve, are not given either, and the model notes them. An input is never given empty in place of one not read.
 
 import { conditionsOf, statusOf } from "../status/index";
-import { fieldsOf, labelOf, listOf, nameOf, namespaceOf, ownersOf, textOf, versionOf } from "./objects";
-import { namespaceRead } from "./read-state";
+import { countOf, fieldsOf, labelOf, listOf, nameOf, namespaceOf, ownersOf, textOf, versionOf } from "./objects";
+import { PROVIDER_LABEL, providersReadEnded, providersVersion } from "./providers";
+import { namespaceRead, readOnceAt } from "./read-state";
 import { classReferenceOf, contractReferenceOf } from "./references";
 
 import type {
@@ -62,6 +65,7 @@ import type {
   OperatorProviderObject,
   StatusContext,
 } from "../status/index";
+import type { ProvidersObjects } from "./providers";
 import type { NamespaceRead, ReadsState } from "./read-state";
 import type { ResolvedReference } from "./references";
 import type { TenantObjects } from "./tenant";
@@ -108,9 +112,10 @@ export interface ContextObjects {
   readonly machinePools: KindObjects<MachinePoolObject>;
   readonly healthChecks: KindObjects<MachineHealthCheckObject>;
   readonly clusterClasses: KindObjects<ClusterClassObject>;
-  // Every kind of the operator; one that the cluster does not serve has no key. A view of one Cluster reads none, and
-  // gives none (SPEC-0004, P31).
-  readonly operator?: readonly KindObjects<OperatorProviderObject>[];
+  // What the read of the providers holds, the Deployments of the providers and the objects of the operator, with the
+  // state of its loads, which every view of the frame gives alike (SPEC-0006, P20). A context with none, as one that a
+  // case builds without it, gives the model no `controllers`, which it notes as not read.
+  readonly providers?: ProvidersObjects;
   // The kinds of control plane that the references of the Clusters name, by `group/kind`.
   readonly controlPlanes: ReadonlyMap<string, ControlPlaneObjects>;
   // The kinds of infrastructure cluster that the references of the Clusters name, by `group/kind`, which the details
@@ -157,6 +162,9 @@ interface Controllers {
   readonly state: "given" | "pending" | "held" | "not-read";
   readonly record: Readonly<Record<string, ControllerAvailability>>;
   readonly version: string;
+  // The time of a read of the providers that the host does not follow, which the views say beside the mark
+  // (SPEC-0006, P20); undefined while every source of the read is followed.
+  readonly readOnceAt: number | undefined;
 }
 
 export interface ContextIndex {
@@ -240,58 +248,138 @@ const MANIFEST_PREFIXES: Readonly<Record<string, string>> = {
   AddonProvider: "addon-",
 };
 
-function availabilityOf(object: OperatorProviderObject): ControllerAvailability {
+// The availability that the `Ready` of an object of the operator gives, with the reason that the operator wrote while
+// it is `False` (SPEC-0003, P24; SPEC-0006, P10).
+function operatorAvailabilityOf(object: OperatorProviderObject): ControllerAvailability {
   const ready = listOf(fieldsOf(object.status)?.conditions)
     .map((entry) => fieldsOf(entry))
     .find((condition) => condition?.type === "Ready");
   const status = textOf(ready?.status);
   const since = textOf(ready?.lastTransitionTime);
+  const reason = textOf(ready?.reason);
 
-  return { available: status === "True" ? true : status === "False" ? false : "unknown", since };
+  if (status === "True") return { available: true, since };
+  if (status === "False") return { available: false, since, ...(reason === undefined ? {} : { reason }) };
+  return { available: "unknown", since };
 }
 
-// The availability of each controller, from the objects of the operator in the namespaces read. A kind of the operator
-// whose namespaces of the filter are not all loaded yet leaves `controllers` not given yet; one that the page holds
-// back gives nothing, and the model notes the controllers it does not know. Two objects of one provider that disagree
-// leave its availability unknown. With no kind of the operator read, as for a view of one Cluster, `controllers` is
-// not given, and the model notes it as not read (SPEC-0004, P31).
+// The reason of a Deployment that writes `Available` `True` with no available replica (SPEC-0006, P10).
+export const NO_REPLICA_RUNS = "no replica runs";
+
+interface DeploymentAvailability {
+  readonly name: string;
+  readonly available: boolean | "unknown";
+  // The transition of its `Available`; none for one that writes `True` with no available replica, whose status holds
+  // no time for that (H20).
+  readonly since: string | undefined;
+  readonly reason: string | undefined;
+}
+
+// The availability of a Deployment of a provider, as decided under the delegation for M1 on 2026-11-30 (SPEC-0006,
+// P10): available while it writes `Available` `True` and at least one available replica; not available while it
+// writes `Available` `False`, with the reason that the cluster wrote, or `True` with no available replica, an absent
+// count being none, since no replica runs; not known while it writes no `Available`, or another status of it.
+function deploymentAvailabilityOf(object: KubeObjectData): DeploymentAvailability {
+  const status = fieldsOf(object.status);
+  const condition = listOf(status?.conditions)
+    .map((entry) => fieldsOf(entry))
+    .find((entry) => entry?.type === "Available");
+  const value = textOf(condition?.status);
+  const since = textOf(condition?.lastTransitionTime);
+  const name = nameOf(object) ?? "";
+
+  if (value === "True") {
+    return (countOf(status?.availableReplicas) ?? 0) > 0
+      ? { name, available: true, since, reason: undefined }
+      : { name, available: false, since: undefined, reason: NO_REPLICA_RUNS };
+  }
+  if (value === "False") return { name, available: false, since, reason: textOf(condition?.reason) };
+  return { name, available: "unknown", since: undefined, reason: undefined };
+}
+
+// The availability of a provider from its Deployments (SPEC-0006, P10): available while every one is, since the latest
+// of their transitions; not available while one is not, since the earliest transition of those that write
+// `Available` `False`, with no time where none does, and the reason of each that is not available, in the order of
+// their names, each reason once; not known while none is not available and one is not known.
+function providerAvailabilityOf(deployments: readonly DeploymentAvailability[]): ControllerAvailability {
+  const notAvailable = deployments
+    .filter((each) => each.available === false)
+    .sort((one, other) => one.name.localeCompare(other.name));
+
+  if (notAvailable.length > 0) {
+    const times = notAvailable.flatMap((each) => (each.since === undefined ? [] : [each.since])).sort();
+    const reasons = [...new Set(notAvailable.flatMap((each) => (each.reason === undefined ? [] : [each.reason])))];
+
+    return {
+      available: false,
+      ...(times.length === 0 ? {} : { since: times[0] }),
+      ...(reasons.length === 0 ? {} : { reason: reasons.join("; ") }),
+    };
+  }
+  if (deployments.some((each) => each.available === "unknown")) return { available: "unknown" };
+
+  const times = deployments.flatMap((each) => (each.since === undefined ? [] : [each.since])).sort();
+
+  return { available: true, ...(times.length === 0 ? {} : { since: times[times.length - 1] }) };
+}
+
+// The availability of each controller, from what the read of the providers holds (SPEC-0006, P3, P10, P20): from the
+// Deployments of a provider first, else from the `Ready` of its objects of the operator, two of which that disagree
+// leave its availability unknown. Until the first read of every source has ended, `controllers` is not given yet, and
+// the marks that need it show the spinner; a source held back after a refusal or a failure gives nothing, alone, and
+// the others still give theirs, in the state `held`, so that the model notes each controller that it does not know and
+// marks nothing for it. A read that the host does not follow gives what it read, and its time. A context with no read
+// of the providers gives no `controllers`, which the model notes as not read.
 function controllersOf(objects: ContextObjects): Controllers {
-  const { reads, operator } = objects;
-  const filter = reads.filter?.namespaces ?? [];
+  const { providers } = objects;
   const record: Record<string, ControllerAvailability> = {};
-  const versions: string[] = [];
-  let state: Controllers["state"] = "given";
 
-  if (operator === undefined) return { state: "not-read", record, version: "not-read" };
-  for (const kind of operator) {
-    if (kind.key === undefined) continue;
+  if (providers === undefined) return { state: "not-read", record, version: "not-read", readOnceAt: undefined };
+  if (!providersReadEnded(providers)) return { state: "pending", record, version: "", readOnceAt: undefined };
 
-    const key = kind.key;
-    const states = filter.map((namespace) => namespaceRead(reads, key, namespace).state);
+  const read = providers.sources.filter((source) => source.state === "read");
+  const byProvider = new Map<string, DeploymentAvailability[]>();
 
-    if (reads.filter === undefined || states.includes("pending")) return { state: "pending", record: {}, version: "" };
-    if (states.includes("held")) {
-      state = "held";
-      continue;
+  for (const source of read.filter((each) => each.feeds === "deployments")) {
+    for (const item of source.items) {
+      const provider = labelOf(item, PROVIDER_LABEL);
+
+      if (provider !== undefined)
+        byProvider.set(provider, [...(byProvider.get(provider) ?? []), deploymentAvailabilityOf(item)]);
     }
-    for (const item of readItems(reads, kind)) {
+  }
+  for (const [provider, deployments] of byProvider) record[provider] = providerAvailabilityOf(deployments);
+
+  const fromOperator: Record<string, ControllerAvailability> = {};
+
+  for (const source of read.filter((each) => each.feeds === "controllers")) {
+    for (const item of source.items as readonly OperatorProviderObject[]) {
       const name = nameOf(item);
       const prefix = MANIFEST_PREFIXES[textOf(item.kind) ?? ""];
 
       if (name === undefined || prefix === undefined) continue;
 
       const provider = `${prefix}${name}`;
-      const availability = availabilityOf(item);
-      const earlier = record[provider];
+      const availability = operatorAvailabilityOf(item);
+      const earlier = fromOperator[provider];
 
-      record[provider] =
+      fromOperator[provider] =
         earlier === undefined || earlier.available === availability.available
           ? (earlier ?? availability)
           : { available: "unknown" };
-      versions.push(versionOf(item));
     }
   }
-  return { state, record, version: versions.sort().join(",") };
+  // The Deployment wins over the operator, which copies its `Available` and keeps it while it is stopped (P10).
+  for (const [provider, availability] of Object.entries(fromOperator)) {
+    if (!byProvider.has(provider)) record[provider] = availability;
+  }
+
+  return {
+    state: providers.sources.some((source) => source.state === "held") ? "held" : "given",
+    record,
+    version: providersVersion(providers),
+    readOnceAt: readOnceAt(providers),
+  };
 }
 
 // The objects of the kinds of a provider that the references name, by kind and by their namespace and name.
@@ -358,7 +446,6 @@ export function contextVersions(objects: ContextObjects): string {
     objects.machinePools,
     objects.healthChecks,
     objects.clusterClasses,
-    ...(objects.operator ?? []),
     ...objects.controlPlanes.values(),
     ...infrastructures.values(),
     ...(tree === undefined
@@ -384,10 +471,14 @@ export function contextVersions(objects: ContextObjects): string {
   const { tenants } = objects;
   const tenant = tenants === undefined ? [] : [`tenants=${tenants.gate}:${tenants.key ?? "-"}`];
 
+  // What the read of the providers holds, which `controllers` is computed from.
+  const read = objects.providers === undefined ? "providers=-" : `providers=${providersVersion(objects.providers)}`;
+
   return [
     ...kinds.map((kind) => `${kind.key ?? "-"}:${kind.items.map(versionOf).join(",")}`),
     ...resolutions,
     ...tenant,
+    read,
   ].join("|");
 }
 
@@ -782,6 +873,9 @@ export interface ClusterRow {
   // The control plane that its reference names, or how it is not given; undefined with no reference: the unit of its
   // counters and its versions come from it (SPEC-0028, P10, P11).
   readonly controlPlane: Part | InputState | undefined;
+  // The time of a read of the providers that the host does not follow, which the tooltip of the mark Controller not
+  // available says (SPEC-0006, P20); undefined while the read is followed.
+  readonly controllersReadOnce: number | undefined;
 }
 
 // How many MachinePools of a Cluster have no Machine to stand for their instances, from the results of its MachinePools
@@ -790,7 +884,12 @@ export function poolsWithoutMachinesOf(context: StatusContext | undefined): numb
   return (context?.machinePools ?? []).filter((pool) => pool.notes.some((note) => note.code === "no-machine")).length;
 }
 
-function rowOf(cluster: ClusterObject, clusterContext: ClusterContext, memo: StatusMemo): ClusterRow {
+function rowOf(
+  cluster: ClusterObject,
+  clusterContext: ClusterContext,
+  memo: StatusMemo,
+  controllers: Controllers,
+): ClusterRow {
   const { context, inputs, pending, key } = clusterContext;
 
   return {
@@ -801,11 +900,12 @@ function rowOf(cluster: ClusterObject, clusterContext: ClusterContext, memo: Sta
     inputs,
     poolsWithoutMachines: poolsWithoutMachinesOf(context),
     controlPlane: clusterContext.parts.controlPlane,
+    controllersReadOnce: controllers.readOnceAt,
   };
 }
 
 export function clusterRowOf(index: ContextIndex, cluster: ClusterObject, now: number, memo: StatusMemo): ClusterRow {
-  return rowOf(cluster, clusterContextOf(index, cluster, now, memo), memo);
+  return rowOf(cluster, clusterContextOf(index, cluster, now, memo), memo, index.controllers);
 }
 
 // A worker Machine, with its conditions, whose `Available` the Cluster counts (P17).
@@ -962,7 +1062,7 @@ export function clusterPartsOf(
     found === undefined || typeof found === "string" ? found : one(found);
 
   return {
-    row: rowOf(cluster, clusterContext, memo),
+    row: rowOf(cluster, clusterContext, memo, index.controllers),
     controlPlane: single(parts.controlPlane),
     controlPlaneMachines: named ? undefined : each(clusterMachinesOf(builder, base, "control-plane")),
     machineDeployments: each(parts.machineDeployments),

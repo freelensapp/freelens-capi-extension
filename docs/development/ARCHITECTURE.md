@@ -11,10 +11,24 @@ facts behind each decision are in
 The management cluster that the user has open in Freelens, and nothing
 else:
 
-- the kinds that Cluster API `v1.14.4` installs, at `v1beta2` only, the
-  `Provider` of `clusterctl` at `v1alpha3` and the kinds of the Cluster API
-  Operator at `v1alpha2`, through the stores of the host, watched, in the
-  namespaces that the filter of the host selects;
+- the kinds that Cluster API `v1.14.4` installs, at `v1beta2` only, through
+  the stores of the host, watched, in the namespaces that the filter of the
+  host selects;
+- for every view, as the maintainer decided on 2026-11-30, through one read of
+  the frame of the cluster that the views share, the read of the providers
+  (SPEC-0006, P3, P20): the Deployments that carry the label
+  `cluster.x-k8s.io/provider`, at `apps/v1`, of which it reads the label and
+  the availability alone, as the maintainer decided on 2026-11-29, listed and
+  watched by the selector of that label, of which it keeps the name, the
+  namespace, the `uid`, the `resourceVersion`, the `selfLink`, the labels, the
+  `Available` condition and the counts of the replicas, the selector, the
+  identity of the object read and the rule of the availability from those
+  counts decided under the delegation for M1 on 2026-11-30, and the kinds of
+  the Cluster API Operator at `v1alpha2`, through stores of the extension's
+  own, over the whole cluster, or, after a refusal there, in the namespaces of
+  the filter (`src/renderer/reads/providers-read.ts`); and, for the overview,
+  which comes with the next parts of SPEC-0006, the `Provider` of
+  `clusterctl` at `v1alpha3`;
 - for a view of one Cluster whose namespace the page does not read, the same
   kinds in that namespace alone, through stores of the extension's own class,
   one for each kind, which the host never holds (SPEC-0004, P31);
@@ -105,10 +119,22 @@ kubeconfig actions, which hand it only to the user who asked.
   APIs that the host registers from the discovery of the cluster say, looked
   up with no request, and no definition of that kind is read by its name
   (SPEC-0028, P15 to P17).
-- **The kinds of the operator.** They are read as every other kind, in the
-  namespaces of the filter. Where the filter leaves out the namespace of a
-  provider, the status model notes that the availability of its controller is
-  not known, and marks nothing (SPEC-0004, P2).
+- **The controllers of the providers.** One read for the frame of a cluster,
+  `ProvidersRead`, which the page of the Clusters and the read of one Cluster,
+  for its details, the panel in the details of the host and the tree, hold
+  while they are mounted, and which the last of them lets go by a microtask:
+  the Deployments that carry the label of a provider and the kinds of the
+  Cluster API Operator, over the whole cluster whatever the filter selects, or,
+  after a refusal there, in the namespaces of the filter, which it then
+  follows. `controllers` of every context comes from it, the Deployments of a
+  provider first, else the `Ready` of its object of the operator, so that the
+  mark Controller not available reads the same on every view. A source that is
+  refused or that fails is held back alone, and the model notes the
+  controllers that it does not know, with no notice over a list or a tree; the
+  details say it in one line after their notes. A read that the host does not
+  follow keeps its marks, with its time and the notice of SPEC-0004, P34; the
+  tree waits for the first read before it computes its expansion (SPEC-0006,
+  P3, P10, P20).
 - **Writes.** Each write has its own spec and a confirmation that names its
   target. A write on what a managed topology owns goes to the topology of
   the Cluster. The extension never writes a `status`, never removes a
@@ -122,9 +148,10 @@ kubeconfig actions, which hand it only to the user who asked.
   of the Cluster, whatever namespaces the filter selects: by the label
   `cluster.x-k8s.io/cluster-name`, by `spec.clusterName`, by the references
   of its objects and by the selectors that match it. Through stores of its
-  own, it reads that namespace alone: a ClusterClass in another namespace and
-  the kinds of the operator are not read for it, and the status model notes
-  them (SPEC-0004, P31). The tree of a Cluster reads its ClusterClass in the
+  own, it reads that namespace alone: a ClusterClass in another namespace is
+  not read for it, and the status model notes it (SPEC-0004, P31); its
+  `controllers` come from the read of the providers, which it holds
+  (SPEC-0006, P20). The tree of a Cluster reads its ClusterClass in the
   namespace that the class reference names, which may be another (SPEC-0005,
   P6).
 - **Freelens.** `engines.freelens` is `^2.1.0`, and the jobs of CI run

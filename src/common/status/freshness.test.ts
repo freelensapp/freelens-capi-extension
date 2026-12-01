@@ -334,6 +334,51 @@ describe("Controller not available (P24)", () => {
     ]);
   });
 
+  it("carries the reason that `controllers` gives, beside its provider and its time (SPEC-0006, P10)", () => {
+    const controllers = {
+      "cluster-api": { available: false, since: "2025-12-31T23:59:30Z", reason: "MinimumReplicasUnavailable" },
+    };
+
+    expect(marksOf(healthy.workerMachine, context(controllers))).toEqual([
+      {
+        cause: "Controller not available",
+        provider: "cluster-api",
+        since: { state: "accepted", text: "2025-12-31T23:59:30Z", instant: Date.UTC(2025, 11, 31, 23, 59, 30) },
+        reason: "MinimumReplicasUnavailable",
+      },
+    ]);
+    expect(
+      marksOf(healthy.workerMachine, context({ "cluster-api": { available: false, reason: "no replica runs" } })),
+    ).toEqual([
+      {
+        cause: "Controller not available",
+        provider: "cluster-api",
+        since: { state: "absent" },
+        reason: "no replica runs",
+      },
+    ]);
+  });
+
+  it("gives a mark with no reason for an entry with none, as a context built before SPEC-0006 does, and the reason changes no other rule", () => {
+    const without = { "cluster-api": { available: false, since: "2025-12-31T23:59:30Z" } };
+    const withReason = { "cluster-api": { ...without["cluster-api"], reason: "MinimumReplicasUnavailable" } };
+    const marked = marksOf(healthy.workerMachine, context(without));
+
+    expect(marked).toHaveLength(1);
+    expect(Object.hasOwn(marked[0] ?? {}, "reason")).toBe(false);
+    for (const object of [healthy.cluster, healthy.workerMachine, healthy.machineDeployment]) {
+      const one = statusOf(object, context(without));
+      const other = statusOf(object, context(withReason));
+
+      expect([other.health, other.activities, other.notes, other.freshness.map((mark) => mark.cause)]).toEqual([
+        one.health,
+        one.activities,
+        one.notes,
+        one.freshness.map((mark) => mark.cause),
+      ]);
+    }
+  });
+
   it("notes a controller whose availability is unknown or not given, and marks nothing", () => {
     expect(marksOf(healthy.workerMachine, context({ "cluster-api": { available: "unknown" } }))).toEqual([]);
     expect(notesOf(healthy.workerMachine, context({ "cluster-api": { available: "unknown" } }))).toEqual([

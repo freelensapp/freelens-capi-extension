@@ -151,6 +151,28 @@ const READS_ELSEWHERE = new RegExp(
   ].join("|"),
 );
 
+// The Deployments (SPEC-0006, "Safety"): no module but `providers-read.ts` and the module of the model
+// `ProviderDeployment` holds the literal of the kind, "Deployment", the literal of the group, "apps" or "apps/v1", the
+// names under which the extension API exports the API and the store of the Deployments of the host, or its model class,
+// `Renderer.K8sApi.Deployment`, whose `apiBase` reaches the store of the host through `apiManager.getStore`; and no
+// module but those two names the model of the extension or the function that builds its API, with which a module could
+// build another API of the Deployments. The words that name the kind and its permission to the user are built from the
+// descriptor of the model, and the field `deployments` of the MachineDeployments, which the views name, is no literal of
+// the kind.
+const DEPLOYMENTS = new RegExp(
+  [
+    "[\"'`]Deployment[\"'`]",
+    "[\"'`]apps(?:\\/v1)?[\"'`]",
+    "\\b(?:deploymentApi|deploymentStore|DeploymentApi|DeploymentStore)\\b",
+    "\\bK8sApi\\.Deployment\\b",
+    "\\b(?:ProviderDeployment|providerDeploymentApi)\\b",
+  ].join("|"),
+);
+const DEPLOYMENT_MODULES = [
+  join("renderer", "reads", "providers-read.ts"),
+  join("renderer", "api", "context", "context-models.ts"),
+];
+
 function codeOf(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
 }
@@ -247,6 +269,41 @@ describe("a tenant in a cluster of its own, whose Secret is never read (SPEC-002
 
     expect(code).toMatch(HOLDS_ELSEWHERE);
     expect(code).not.toMatch(READS_ELSEWHERE);
+  });
+});
+
+describe("the Deployments, read by the read of the providers alone (SPEC-0006, Safety)", () => {
+  const modules = FOLDERS.flatMap(modulesOf);
+
+  it("are named, as a kind, a group or an API of the host, by providers-read.ts and the module of their model alone", () => {
+    expect(modules.map((module) => module.name)).toEqual(expect.arrayContaining(DEPLOYMENT_MODULES));
+    expect(
+      modules
+        .filter((module) => !DEPLOYMENT_MODULES.includes(module.name) && DEPLOYMENTS.test(codeOf(module.source)))
+        .map((module) => module.name),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ['const api = Renderer.K8sApi.apiManager.getApiByKind("Deployment", "apps/v1");'],
+    ["const store = Renderer.K8sApi.deploymentStore;"],
+    ["const { DeploymentApi } = Renderer.K8sApi;"],
+    ["if (group === 'apps') return;"],
+    ["const store = Renderer.K8sApi.apiManager.getStore(Renderer.K8sApi.Deployment.apiBase);"],
+    ['import { ProviderDeployment } from "../api/context/context-models";'],
+    ['import { providerDeploymentApi } from "../reads/providers-read";'],
+  ])("finds a planted line: %s", (line) => {
+    expect(DEPLOYMENTS.test(line)).toBe(true);
+  });
+
+  it.each([
+    ["const deployments = index.deploymentsByCluster;"],
+    ["class MachineDeploymentStore extends Renderer.K8sApi.KubeObjectStore {}"],
+    ['const words = "Deployments of the providers";'],
+    ["class ProviderDeploymentStore extends Renderer.K8sApi.KubeObjectStore {}"],
+    ["const deployments = Renderer.K8sApi.MachineDeployment;"],
+  ])("finds no word of the views: %s", (line) => {
+    expect(DEPLOYMENTS.test(line)).toBe(false);
   });
 });
 

@@ -1,0 +1,532 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+// The session of the controllers (SPEC-0006, P21), on the cluster of the definitions with the fixtures of every state,
+// the namespaces of `healthy` and of `no-status` selected. It makes through the scripts, in a namespace of its own, the
+// three Deployments of `controllers-deployments.ts`, reads back the status that the cluster wrote on each, and fails
+// there when it is not the one that SPEC-0006, H20 found; then it checks the views that exist, the page of the
+// Clusters, its details, the panel in the details of the host and the tree of a Cluster with the details of a node:
+//
+// 2. one mark on every view: the Cluster of healthy stale for Controller not available, `cluster-api` and the reason
+//    that the cluster wrote, in its row, in its details over the page, in the panel in the details of the host, in its
+//    node in the tree, in the details of that node and on the node of a Machine, the same words, provider and time in
+//    all of them, which the step compares; and a KubeadmConfig of a Machine, an object of `bootstrap-kubeadm`, with the
+//    reason that no replica runs;
+// 3. one read, by the selector: from the page of the Clusters through its details to the tree, one list and one watch of
+//    the Deployments, each with the selector of the label of a provider, so that the Deployment with no label of a
+//    provider never reaches the frame, which no view of this pull request could show, since none names a Deployment
+//    and one with no label gives no controller; and the tree open with the nodes of the objects that the marks make
+//    stale expanded;
+// 4. live: the Deployment of `cluster-api` scaled to none keeps the mark, its reason now that no replica runs, in the
+//    row, the details and the node, and, deleted, takes it away from them, with no reload: no list of the Deployments
+//    after the first mark of the step;
+// 5. the check of "Safety": every request of the frame to the groups that the views read is a GET, a list or a watch,
+//    and every request for Deployments carries the selector; the host itself posts its reviews of access. The session
+//    records its own writes, made through the scripts and never from the frame, each with its time, and prints them.
+//
+// The checks of the overview come with the pull request that brings it (SPEC-0006, "Notes and deviations"). The end of
+// the session, also when a step failed, deletes the namespace of the Deployments and checks that it is gone.
+
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { applyObjects, openDefinitions, removeObjects } from "../../e2e/scripts/commands.mts";
+import { statesOf } from "../../e2e/scripts/sets.mts";
+import {
+  CONTROLLERS_NAMESPACE,
+  CORE_DEPLOYMENT,
+  controllerDeployments,
+  deploymentRequests,
+  detailsSay,
+  hiddenStaleProblems,
+  scaledDownProblems,
+  staleCauseOf,
+  statusProblems,
+} from "./controllers-deployments";
+import {
+  appReady,
+  connectApp,
+  disconnectKindCluster,
+  expectNoKamajiExtension,
+  installExtension,
+  navigateCluster,
+  openExtensionPage,
+  openKindCluster,
+  recordRequests,
+  selectNamespaces,
+} from "./extension-helpers";
+import {
+  detailsOf,
+  expandAll,
+  openTree,
+  rowInView,
+  rowOf,
+  settledRows,
+  TREE_PAGE,
+  tooltipLines,
+  treeAddress,
+  treeOf,
+} from "./tree-page";
+
+import type { Frame, Locator } from "playwright";
+
+import type { DefinitionsSession } from "../../e2e/scripts/commands.mts";
+import type { StaleCause } from "./controllers-deployments";
+import type { AppSession, SentRequest } from "./extension-helpers";
+
+const viewTimeout = { timeout: 60 * 1000 };
+const stepTimeout = 300 * 1000;
+
+const [healthyState, noStatusState] = statesOf(["healthy", "no-status"]);
+const HEALTHY = healthyState.namespace;
+const NO_STATUS = noStatusState.namespace;
+// The Cluster of healthy has the name of its namespace, as every Cluster of the fixtures has.
+const HEALTHY_CLUSTER = HEALTHY;
+const ROOT = `cluster.x-k8s.io/Cluster/${HEALTHY_CLUSTER}`;
+
+// The cause of the mark, as every view words it (SPEC-0006, P20).
+const CAUSE = "Controller not available, cluster-api: MinimumReplicasUnavailable";
+const NO_REPLICA = "Controller not available, cluster-api: no replica runs";
+const BOOTSTRAP = "Controller not available, bootstrap-kubeadm: no replica runs";
+
+async function open(): Promise<DefinitionsSession | undefined> {
+  try {
+    return await openDefinitions();
+  } catch (error) {
+    const reason = `the cluster of the definitions cannot be reached through the scripts: ${error instanceof Error ? error.message : error}`;
+
+    if (process.env.CI) throw new Error(`Cannot run the session of the controllers: ${reason}`);
+    console.warn(`Skipping the session of the controllers: ${reason}`);
+    return undefined;
+  }
+}
+
+const definitions = (await appReady({ cluster: true, namespace: HEALTHY })) ? await open() : undefined;
+
+describe.skipIf(definitions === undefined)("the controllers of the providers on every view (SPEC-0006, P21)", () => {
+  const cluster = definitions as DefinitionsSession;
+  let session: AppSession | undefined;
+  let frame: Frame | undefined;
+  let recorder: { requests(): SentRequest[]; stop(): void } | undefined;
+  // The moment from which the frame shows a page of the extension, before which the host may show the page that it
+  // restored as the cluster opened, whose requests are its own.
+  let from = 0;
+  // The writes of the session, each made through the scripts and never from the frame, with its time and what it
+  // wrote, which step 5 prints beside its check of the requests of the frame (SPEC-0006, P21, step 5).
+  const writes: string[] = [];
+
+  function wrote(what: string) {
+    writes.push(`${new Date().toISOString()}: ${what}`);
+  }
+
+  function opened(): { session: AppSession; frame: Frame } {
+    if (!session || !frame) throw new Error("The cluster is not open");
+    return { session, frame };
+  }
+
+  function deploymentsJson(): string {
+    return cluster.kubectl(["get", "deployments.apps", "--namespace", CONTROLLERS_NAMESPACE, "--output", "json"]);
+  }
+
+  async function openPage(): Promise<Locator> {
+    await openExtensionPage(opened().frame, "clusters");
+
+    const page = opened().frame.getByTestId("capi-clusters-page");
+
+    await page.locator(".TableHead").waitFor(viewTimeout);
+    return page;
+  }
+
+  function rowOfHealthy(page: Locator): Locator {
+    return page
+      .locator(".TableRow")
+      .filter({ has: opened().frame.getByTestId("capi-cluster-name").getByText(HEALTHY_CLUSTER, { exact: true }) });
+  }
+
+  // The lines of the tooltip of the cell of the condition of the row of healthy.
+  async function conditionLinesOfHealthy(page: Locator): Promise<string[]> {
+    const cell = rowOfHealthy(page).getByTestId("capi-cluster-condition");
+
+    await cell.waitFor(viewTimeout);
+    return tooltipLines(opened().frame, opened().session.window, cell);
+  }
+
+  async function conditionOfHealthy(page: Locator): Promise<string> {
+    return (await conditionLinesOfHealthy(page)).join("\n");
+  }
+
+  async function staleOfHealthy(page: Locator): Promise<boolean> {
+    await rowOfHealthy(page).getByTestId("capi-cluster-health").waitFor(viewTimeout);
+    return (await rowOfHealthy(page).getByTestId("capi-cluster-stale").count()) > 0;
+  }
+
+  // The cause of stale in the details of the extension over the page, opened by a click on the name of healthy.
+  async function causeInDetails(page: Locator): Promise<string> {
+    await rowOfHealthy(page).getByTestId("capi-cluster-name").locator("button").click();
+
+    const details = opened().frame.getByTestId("capi-cluster-details");
+    const stale = details.getByTestId("capi-details-stale").first();
+
+    await stale.waitFor(viewTimeout);
+
+    const text = (await stale.textContent()) ?? "";
+
+    await details.getByTestId("capi-cluster-details-close").click();
+    await details.waitFor({ state: "detached", ...viewTimeout });
+    return text;
+  }
+
+  beforeAll(async () => {
+    // What a run that was killed left goes first.
+    removeObjects(cluster, CONTROLLERS_NAMESPACE);
+    wrote(`deleted the namespace ${CONTROLLERS_NAMESPACE}, if a run that was killed left it`);
+    applyObjects(cluster, CONTROLLERS_NAMESPACE, controllerDeployments());
+    wrote(
+      `applied ${controllerDeployments()
+        .map((deployment) => deployment.metadata.name)
+        .join(", ")} in ${CONTROLLERS_NAMESPACE}`,
+    );
+    // The status that the cluster wrote on each Deployment, before a view is read: a change of Kubernetes shows here.
+    // `vi.waitFor`, since Vitest refuses `expect.poll` in a hook.
+    await vi.waitFor(
+      () => {
+        const problems = statusProblems(deploymentsJson());
+
+        if (problems.length > 0)
+          throw new Error(`The cluster has not written the status of H20: ${problems.join("; ")}`);
+      },
+      { timeout: 120 * 1000, interval: 1000 },
+    );
+
+    session = await connectApp();
+    recorder = recordRequests(session.window);
+    await installExtension(session);
+    await expectNoKamajiExtension(session);
+    frame = await openKindCluster(session);
+    await openPage();
+    from = Date.now();
+    await selectNamespaces(frame, [HEALTHY, NO_STATUS]);
+  }, stepTimeout);
+
+  afterAll(async () => {
+    const failures: unknown[] = [];
+    const attempt = async <T>(step: () => T | Promise<T>, otherwise: T): Promise<T> => {
+      try {
+        return await step();
+      } catch (error) {
+        failures.push(error);
+        return otherwise;
+      }
+    };
+    const errors = await attempt(async () => (await session?.stopCollecting()) ?? [], [] as string[]);
+
+    recorder?.stop();
+    await attempt(() => removeObjects(cluster, CONTROLLERS_NAMESPACE), undefined);
+
+    const left = await attempt(
+      () =>
+        cluster
+          .kubectl(["get", "namespace", CONTROLLERS_NAMESPACE, "--ignore-not-found", "--output", "name"])
+          .split("\n")
+          .filter((line) => line.length > 0),
+      [] as string[],
+    );
+
+    if (session) {
+      const app = session;
+
+      await attempt(() => disconnectKindCluster(app), undefined);
+      await attempt(() => app.close(), undefined);
+    }
+    await attempt(() => cluster.close(), undefined);
+
+    const failed = [
+      ...(errors.length === 0 ? [] : [`The app logged errors:\n${errors.join("\n")}`]),
+      ...(left.length === 0 ? [] : [`The session left: ${left.join(", ")}`]),
+      ...failures.map(
+        (failure) => `The end of the session failed: ${failure instanceof Error ? failure.message : String(failure)}`,
+      ),
+    ];
+
+    if (failed.length > 0) throw new Error(failed.join("\n\n"));
+  }, stepTimeout);
+
+  it(
+    "step 2: marks the Cluster of healthy for its controller not available, with the same words on every view that exists",
+    async () => {
+      const { frame } = opened();
+      const page = await openPage();
+
+      await expect.poll(() => staleOfHealthy(page), viewTimeout).toBe(true);
+
+      // The words, the provider and the time of the cause in the tooltip of the row, which every other view must say
+      // alike: the time is that of the transition that the cluster wrote, the same for every object of the provider.
+      const rowLines = await conditionLinesOfHealthy(page);
+      const inRow = staleCauseOf(rowLines);
+
+      expect(inRow?.words, rowLines.join("\n")).toBe(CAUSE);
+      expect(inRow?.since, rowLines.join("\n")).toBeTruthy();
+
+      const cause = inRow as StaleCause;
+      const inDetails = await causeInDetails(page);
+
+      expect(detailsSay(inDetails, cause), `the details over the page say: ${inDetails}`).toBe(true);
+
+      // The panel in the details of the host, at the address of the Cluster.
+      await navigateCluster(
+        frame,
+        `?kube-details=${encodeURIComponent(`/apis/cluster.x-k8s.io/v1beta2/namespaces/${HEALTHY}/clusters/${HEALTHY_CLUSTER}`)}`,
+      );
+
+      const inPanel = frame.getByTestId("capi-details-stale").first();
+
+      await inPanel.waitFor(viewTimeout);
+
+      const panelText = (await inPanel.textContent()) ?? "";
+
+      expect(detailsSay(panelText, cause), `the panel says: ${panelText}`).toBe(true);
+
+      // The tree, every node expanded: the root and the Machines stale, the words in the tooltip of the root; a
+      // KubeadmConfig, of bootstrap-kubeadm, with the reason that no replica runs.
+      const tree = await openTree(frame, HEALTHY, HEALTHY_CLUSTER);
+
+      await expandAll(tree);
+
+      const rows = await settledRows(tree);
+      const root = rows.find((row) => row.id === ROOT);
+
+      expect(root?.stale).toBe(true);
+      expect(rows.filter((row) => row.id.startsWith("cluster.x-k8s.io/Machine/")).every((row) => row.stale)).toBe(true);
+
+      const configs = rows.filter((row) => row.id.startsWith("bootstrap.cluster.x-k8s.io/KubeadmConfig/"));
+
+      expect(configs.length).toBeGreaterThan(0);
+      expect(configs.every((row) => row.stale)).toBe(true);
+
+      const rootLines = await tooltipLines(
+        frame,
+        opened().session.window,
+        (await rowInView(tree, ROOT)).getByTestId("capi-tree-condition"),
+      );
+
+      expect(staleCauseOf(rootLines), rootLines.join("\n")).toEqual(cause);
+
+      // The node of a Machine, with the same words, provider and time.
+      const machine = rows.find((row) => row.id.startsWith("cluster.x-k8s.io/Machine/"));
+      const machineLines = await tooltipLines(
+        frame,
+        opened().session.window,
+        (await rowInView(tree, machine?.id ?? "")).getByTestId("capi-tree-condition"),
+      );
+
+      expect(staleCauseOf(machineLines), machineLines.join("\n")).toEqual(cause);
+
+      const configLines = await tooltipLines(
+        frame,
+        opened().session.window,
+        (await rowInView(tree, configs[0].id)).getByTestId("capi-tree-condition"),
+      );
+
+      expect(configLines.join("\n")).toContain(`Stale: ${BOOTSTRAP}`);
+
+      // The details of the node of the Cluster, opened over the tree at its address, as a click on its row opens them.
+      await navigateCluster(frame, treeAddress(HEALTHY, HEALTHY_CLUSTER, ROOT));
+
+      const nodeCause = detailsOf(frame).getByTestId("capi-details-stale").first();
+
+      await nodeCause.waitFor(viewTimeout);
+
+      const nodeText = (await nodeCause.textContent()) ?? "";
+
+      expect(detailsSay(nodeText, cause), `the details of the node of the Cluster say: ${nodeText}`).toBe(true);
+      await navigateCluster(frame, TREE_PAGE);
+      expect(await opened().session.errors()).toEqual([]);
+    },
+    stepTimeout,
+  );
+
+  it(
+    "step 3: reads the Deployments once, by the selector, from the page through its details to the tree, and the Deployment with no label reaches no view",
+    async () => {
+      const { frame } = opened();
+
+      // From a page of the extension that holds no read: the tree with no Cluster, whose state reads nothing.
+      await navigateCluster(frame, TREE_PAGE);
+      await frame.getByTestId("capi-tree-no-cluster").waitFor(viewTimeout);
+
+      const start = Date.now();
+      const page = await openPage();
+
+      // The details over the page, by a click on the name of healthy, and from their row Tree the tree of the Cluster:
+      // the details take the source of the page, which holds the read, and the tree takes the read in the run in which
+      // the page lets it go (SPEC-0006, P20, H17). `openTree` goes through the page of the tree with no Cluster, which
+      // holds no read, so the read would end there and the tree would build it again.
+      await rowOfHealthy(page).getByTestId("capi-cluster-name").locator("button").click();
+
+      const details = frame.getByTestId("capi-cluster-details");
+
+      await details.getByTestId("capi-details-stale").first().waitFor(viewTimeout);
+      await details.getByTestId("capi-details-section-tree").waitFor(viewTimeout);
+      await details.getByTestId("capi-details-open-tree").click();
+
+      const tree = treeOf(frame);
+
+      await tree.locator('[role="row"][aria-level] [data-testid="capi-tree-activity"]').first().waitFor(viewTimeout);
+
+      // The expansion at first, computed once the read of the providers has ended (SPEC-0006, P20; SPEC-0005, P13): the
+      // rows of the tree as it opens show every stale node of the whole tree, which every node expanded gives, each
+      // expanded where it holds rows. Computed before that read ended, the tree would open with the Cluster alone
+      // expanded, the Machines hidden under collapsed nodes.
+      const atFirst = await settledRows(tree);
+
+      await expandAll(tree);
+
+      const every = await settledRows(tree);
+
+      expect(every.filter((row) => row.stale && row.id.startsWith("cluster.x-k8s.io/Machine/")).length).toBeGreaterThan(
+        0,
+      );
+      expect(hiddenStaleProblems(atFirst, every)).toEqual([]);
+
+      // The watch starts once the first load of the read has ended: the count waits for it, with no fixed wait.
+      await expect
+        .poll(
+          () =>
+            deploymentRequests((recorder?.requests() ?? []).filter((request) => request.at >= start)).watches.length,
+          viewTimeout,
+        )
+        .toBeGreaterThan(0);
+
+      const recorded = (recorder?.requests() ?? []).filter(
+        (request) => request.at >= start && request.url.includes("/api-kube/"),
+      );
+      const requests = deploymentRequests(recorded);
+      // Each request for Deployments that the step counts, with its time and its address, which a failure prints.
+      const counted = recorded
+        .filter((request) => {
+          const { lists, watches } = deploymentRequests([request]);
+
+          return lists.length + watches.length > 0;
+        })
+        .map(
+          (request) =>
+            `${new Date(request.at).toISOString()}, ${request.at - start} ms into the step: ${request.method} ${request.url}`,
+        );
+      const said = `the requests for Deployments of the step:\n${counted.join("\n") || "none"}\n`;
+
+      // The read of the providers holds over every navigation: one list and one watch, each with the selector, which
+      // the cluster answers with the Deployments that carry the label of a provider alone, so the Deployment with no
+      // label never reaches the frame. No view of this pull request names a Deployment, and one with no label gives no
+      // controller, so no check of a row or a tooltip could fail on it; the part of the providers of the overview,
+      // which names Deployments, checks it with the third pull request (SPEC-0006, "Notes and deviations").
+      expect(requests.lists, said).toHaveLength(1);
+      expect(requests.watches, said).toHaveLength(1);
+      expect(requests.withoutSelector, said).toEqual([]);
+      await navigateCluster(frame, TREE_PAGE);
+      expect(await opened().session.errors()).toEqual([]);
+    },
+    stepTimeout,
+  );
+
+  it(
+    "step 4: keeps the mark, its reason now that no replica runs, when the Deployment is scaled to none, and takes it away when it is deleted, with no reload",
+    async () => {
+      const { frame, session } = opened();
+      const page = await openPage();
+      const causeText = async (details: Locator) =>
+        (await details.getByTestId("capi-details-stale").allTextContents()).join("\n");
+
+      await expect.poll(() => staleOfHealthy(page), viewTimeout).toBe(true);
+
+      // The details over the page, open while the cluster changes: they take the source of the page, which holds the
+      // read. From here no view reads the Deployments anew: what changes reaches the views through the one watch.
+      await rowOfHealthy(page).getByTestId("capi-cluster-name").locator("button").click();
+
+      const details = frame.getByTestId("capi-cluster-details");
+
+      await expect.poll(() => causeText(details), viewTimeout).toContain(CAUSE);
+
+      const read = Date.now();
+
+      cluster.kubectl([
+        "scale",
+        "deployments.apps",
+        CORE_DEPLOYMENT,
+        "--namespace",
+        CONTROLLERS_NAMESPACE,
+        "--replicas",
+        "0",
+      ]);
+      wrote(`scaled ${CORE_DEPLOYMENT} to no replica`);
+      await expect
+        .poll(() => scaledDownProblems(deploymentsJson()), { timeout: 120 * 1000, interval: 1000 })
+        .toEqual([]);
+
+      // Scaled to none: the mark stays, its reason now that no replica runs, in the details and in the row.
+      await expect.poll(() => causeText(details), viewTimeout).toContain(NO_REPLICA);
+      await details.getByTestId("capi-cluster-details-close").click();
+      await details.waitFor({ state: "detached", ...viewTimeout });
+      await expect.poll(() => conditionOfHealthy(page), viewTimeout).toContain(`Stale: ${NO_REPLICA}`);
+
+      // And on the node of the Cluster, in the tree reached from the row Tree of the details, which takes the read in
+      // the run in which the page lets it go (H17), with the details of the node open over the tree.
+      await rowOfHealthy(page).getByTestId("capi-cluster-name").locator("button").click();
+      await details.getByTestId("capi-details-section-tree").waitFor(viewTimeout);
+      await details.getByTestId("capi-details-open-tree").click();
+
+      const tree = treeOf(frame);
+      const rootLines = async () =>
+        (
+          await tooltipLines(frame, session.window, (await rowInView(tree, ROOT)).getByTestId("capi-tree-condition"))
+        ).join("\n");
+
+      await tree.locator('[role="row"][aria-level] [data-testid="capi-tree-activity"]').first().waitFor(viewTimeout);
+      await expect.poll(rootLines, viewTimeout).toContain(`Stale: ${NO_REPLICA}`);
+      await navigateCluster(frame, treeAddress(HEALTHY, HEALTHY_CLUSTER, ROOT));
+      await expect.poll(() => causeText(detailsOf(frame)), viewTimeout).toContain(NO_REPLICA);
+
+      // Deleted: the mark leaves the node and the details of the node, open, and then the row of the page.
+      cluster.kubectl(["delete", "deployments.apps", CORE_DEPLOYMENT, "--namespace", CONTROLLERS_NAMESPACE, "--wait"]);
+      wrote(`deleted ${CORE_DEPLOYMENT}`);
+      await expect
+        .poll(
+          async () => ({
+            node: await rowOf(tree, ROOT).getByTestId("capi-tree-stale").count(),
+            details: await detailsOf(frame).getByTestId("capi-details-stale").count(),
+            health: (await detailsOf(frame).getByTestId("capi-details-health").count()) > 0,
+          }),
+          viewTimeout,
+        )
+        .toEqual({ node: 0, details: 0, health: true });
+
+      const again = await openPage();
+
+      await expect.poll(() => staleOfHealthy(again), viewTimeout).toBe(false);
+
+      // With no reload: no list of the Deployments since the details first showed the mark, so every change came
+      // through the watch, and no navigation of the step built the read again.
+      const lists = deploymentRequests(
+        (recorder?.requests() ?? []).filter((request) => request.at >= read && request.url.includes("/api-kube/")),
+      ).lists;
+
+      expect(lists, `the lists of the Deployments of the step after its first mark:\n${lists.join("\n")}`).toEqual([]);
+      expect(await session.errors()).toEqual([]);
+    },
+    stepTimeout,
+  );
+
+  it("step 5: sends no request but a GET to the groups that the views read, and no request for Deployments without the selector, the writes of the session made through the scripts", () => {
+    // The writes of the session, through the scripts, which the requests of the frame below never include.
+    console.log(`The writes of the session, through the scripts:\n${writes.join("\n")}`);
+
+    // The groups of Cluster API and of its providers, of the definitions, and `apps` of the Deployments (SPEC-0006,
+    // "Safety").
+    const groups = /\/api-kube\/apis\/(?:[^/]*cluster\.x-k8s\.io|apiextensions\.k8s\.io|apps)\//;
+    const requests = (recorder?.requests() ?? []).filter((request) => request.at >= from && groups.test(request.url));
+
+    expect(
+      requests.filter((request) => request.method !== "GET").map((request) => `${request.method} ${request.url}`),
+    ).toEqual([]);
+    expect(deploymentRequests(requests).withoutSelector).toEqual([]);
+  });
+});

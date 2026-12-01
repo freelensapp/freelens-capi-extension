@@ -7,10 +7,12 @@ import { NO_READS, reduceReads } from "../src/common/views/read-state";
 import { DefinitionReads } from "../src/renderer/reads/definitions";
 import { CAPTURE, fixtureSet } from "./fixture-sets";
 import { hostObject } from "./host-stores";
+import { READ_NO_DEPLOYMENT } from "./provider-sources";
 
 import type { KubeObject } from "../e2e/scripts/fixtures.mts";
 import type { ClusterObject } from "../src/common/status/index";
 import type { ContextObjects, KindObjects, ProviderKindObjects } from "../src/common/views/context";
+import type { ProvidersObjects } from "../src/common/views/providers";
 import type { KindDescriptor, KindFeeds, ReadEvent, ReadFailure, ReadsState } from "../src/common/views/read-state";
 import type { ResolvedReference } from "../src/common/views/references";
 import type { TenantGate } from "../src/common/views/tenant";
@@ -125,6 +127,8 @@ export interface SourceOptions {
   // unless the view has built none yet.
   readonly tenants?: TenantGate;
   readonly tenantStore?: "not-built";
+  // What the read of the providers holds (SPEC-0006, P20): its Deployments read with none not available by default.
+  readonly providers?: ProvidersObjects;
 }
 
 // The objects of fixture sets as the stores of the host hold them, with a self link of their own.
@@ -187,7 +191,7 @@ export function sourceOf(objects: readonly HostObject[], options: SourceOptions 
     machinePools: kindObjects(objects, "machinePools"),
     healthChecks: kindObjects(objects, "healthChecks"),
     clusterClasses: kindObjects(objects, "clusterClasses"),
-    operator: [],
+    providers: options.providers ?? READ_NO_DEPLOYMENT,
     controlPlanes: new Map([provider("kubeadmControlPlanes"), provider("kamajiControlPlanes")]),
     infrastructures: new Map([provider("devClusters")]),
     ...(options.tenants === undefined

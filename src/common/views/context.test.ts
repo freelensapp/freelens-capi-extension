@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { CAPTURE, fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
+import {
+  operatorObject,
+  providerDeployment,
+  providersOf,
+  READ_NO_DEPLOYMENT,
+  REFUSAL,
+  source,
+} from "../../../test/provider-sources";
 import { clusterContextOf, clusterPartsOf, clusterRowOf, contextVersions, indexContext, StatusMemo } from "./context";
 import { NO_READS, reduceReads } from "./read-state";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { ClusterObject, KubeObjectData, OperatorProviderObject, StatusContext } from "../status/index";
 import type { ContextObjects } from "./context";
+import type { ProvidersObjects } from "./providers";
 import type { ReadEvent, ReadFailure, ReadsState } from "./read-state";
 import type { ResolvedReference } from "./references";
 
@@ -23,7 +32,19 @@ const KEYS = {
   kamajiControlPlanes: "/apis/controlplane.cluster.x-k8s.io/v1alpha2/kamajicontrolplanes",
   coreProviders: "/apis/operator.cluster.x-k8s.io/v1alpha2/coreproviders",
   infrastructureProviders: "/apis/operator.cluster.x-k8s.io/v1alpha2/infrastructureproviders",
+  devClusters: "/apis/infrastructure.cluster.x-k8s.io/v1beta2/devclusters",
 } as const;
+
+// The reference to a DevCluster, resolved from the labels of its definition on the first tier.
+const DEV_CLUSTER = "infrastructure.cluster.x-k8s.io/DevCluster";
+const DEV_RESOLVED: ResolvedReference = {
+  state: "resolved",
+  reference: { apiGroup: "infrastructure.cluster.x-k8s.io", kind: "DevCluster", name: "" },
+  apiVersion: "infrastructure.cluster.x-k8s.io/v1beta2",
+  plural: "devclusters",
+  contract: "v1beta2",
+  provider: "infrastructure-docker",
+};
 
 const KCP = "controlplane.cluster.x-k8s.io/KubeadmControlPlane";
 
@@ -81,7 +102,12 @@ function readsOf(
   return events.reduce(reduceReads, NO_READS);
 }
 
-function objectsOf(objects: readonly KubeObjectData[], reads: ReadsState, operator = false): ContextObjects {
+// The objects of the context, with what the read of the providers holds, none for `null`.
+function objectsOf(
+  objects: readonly KubeObjectData[],
+  reads: ReadsState,
+  providers: ProvidersObjects | null = READ_NO_DEPLOYMENT,
+): ContextObjects {
   const items = (kind: string) => objects.filter((object) => object.kind === kind) as never[];
 
   return {
@@ -92,12 +118,7 @@ function objectsOf(objects: readonly KubeObjectData[], reads: ReadsState, operat
     machinePools: { key: KEYS.machinePools, items: items("MachinePool") },
     healthChecks: { key: KEYS.healthChecks, items: items("MachineHealthCheck") },
     clusterClasses: { key: KEYS.clusterClasses, items: items("ClusterClass") },
-    operator: operator
-      ? [
-          { key: KEYS.coreProviders, items: items("CoreProvider") },
-          { key: KEYS.infrastructureProviders, items: items("InfrastructureProvider") },
-        ]
-      : [{ key: undefined, items: [] }],
+    ...(providers === null ? {} : { providers }),
     controlPlanes: new Map([
       [KCP, { key: KEYS.kubeadmControlPlanes, items: items("KubeadmControlPlane"), resolution: KCP_RESOLVED }],
       [KAMAJI, { key: KEYS.kamajiControlPlanes, items: items("KamajiControlPlane"), resolution: KAMAJI_RESOLVED }],
@@ -365,76 +386,370 @@ describe("the objects of a namespace that a store has not loaded (P19)", () => {
   });
 });
 
-describe("the controllers (SPEC-0003, P24; SPEC-0004, P2)", () => {
-  function provider(kind: string, name: string, namespace: string, ready: string): OperatorProviderObject {
-    return {
-      apiVersion: "operator.cluster.x-k8s.io/v1alpha2",
-      kind: kind as OperatorProviderObject["kind"],
-      metadata: hostMetadata({ name, namespace, uid: `${kind}-${name}`, resourceVersion: "1" }),
-      status: {
-        conditions: [
-          {
-            type: "Ready",
-            status: ready as "True",
-            reason: "R",
-            message: "",
-            lastTransitionTime: "2025-12-31T23:00:00Z",
-          },
-        ],
-      },
-    };
-  }
-
+describe("the controllers, from the read of the providers (SPEC-0006, P10, P20)", () => {
   const objects = fixtureSet("healthy");
   const [cluster] = ofKind<ClusterObject>(objects, "Cluster");
   const namespace = cluster.metadata.namespace as string;
-  const core = provider("CoreProvider", "cluster-api", "capi-system", "True");
-  const docker = provider("InfrastructureProvider", "docker", "capd-system", "False");
+  const reads = readsOf([namespace]);
+  const core = operatorObject("CoreProvider", "cluster-api", "capi-system", "True");
+  const docker = operatorObject("InfrastructureProvider", "docker", "capd-system", "False", "DeploymentUnavailable");
+  const coreDown = providerDeployment("capi-controller-manager", "capi-system", "cluster-api", "False", {
+    reason: "MinimumReplicasUnavailable",
+    since: "2026-12-01T09:00:00Z",
+  });
 
-  it("come from the objects of the operator in the namespaces read, by the manifest label of each provider", () => {
-    const all = [...objects, core, docker];
-    const reads = readsOf([namespace, "capi-system", "capd-system"]);
-    const { context } = clusterContextOf(indexContext(objectsOf(all, reads, true)), cluster, CAPTURE, new StatusMemo());
+  // The objects of the context with the DevCluster of the Cluster, which its details read as its infrastructure.
+  function withInfrastructure(providers: ProvidersObjects | null): ContextObjects {
+    const context = objectsOf(objects, reads, providers);
 
+    return {
+      ...context,
+      infrastructures: new Map([
+        [
+          DEV_CLUSTER,
+          {
+            key: KEYS.devClusters,
+            items: objects.filter((object) => object.kind === "DevCluster") as never[],
+            resolution: DEV_RESOLVED,
+          },
+        ],
+      ]),
+    };
+  }
+
+  function contextWith(providers: ProvidersObjects | null) {
+    return clusterContextOf(indexContext(withInfrastructure(providers)), cluster, CAPTURE, new StatusMemo());
+  }
+
+  function partsWith(providers: ProvidersObjects | null) {
+    return clusterPartsOf(indexContext(withInfrastructure(providers)), cluster, CAPTURE, new StatusMemo());
+  }
+
+  function controllerMarks(status: { readonly freshness: readonly { readonly cause: string }[] }) {
+    return status.freshness.filter((mark) => mark.cause === "Controller not available");
+  }
+
+  it("come from the Deployments of a provider, by the label of each, with the reason that the cluster wrote", () => {
+    const { context, inputs } = contextWith(providersOf(source("deployments", [coreDown])));
+
+    expect(inputs.controllers).toBe("given");
     expect(context.controllers).toEqual({
-      "cluster-api": { available: true, since: "2025-12-31T23:00:00Z" },
-      "infrastructure-docker": { available: false, since: "2025-12-31T23:00:00Z" },
+      "cluster-api": { available: false, since: "2026-12-01T09:00:00Z", reason: "MinimumReplicasUnavailable" },
     });
   });
 
-  it("leave out a provider whose namespace is not read, and are none where the cluster serves no kind of the operator", () => {
-    const all = [...objects, core, docker];
-    const reads = readsOf([namespace, "capi-system"]);
-    const { context } = clusterContextOf(indexContext(objectsOf(all, reads, true)), cluster, CAPTURE, new StatusMemo());
-    const none = clusterContextOf(
-      indexContext(objectsOf(objects, readsOf([namespace]))),
-      cluster,
-      CAPTURE,
-      new StatusMemo(),
+  it("mark the Cluster of healthy, its MachineDeployment and its Machines for a Deployment of cluster-api not available", () => {
+    const parts = partsWith(providersOf(source("deployments", [coreDown])));
+    const expected = {
+      cause: "Controller not available",
+      provider: "cluster-api",
+      reason: "MinimumReplicasUnavailable",
+      since: expect.objectContaining({ state: "accepted" }),
+    };
+
+    expect(controllerMarks(parts.row.status)).toEqual([expected]);
+    expect(
+      (parts.machineDeployments as readonly { status: { freshness: readonly { cause: string }[] } }[]).flatMap((part) =>
+        controllerMarks(part.status),
+      ),
+    ).toEqual([expected]);
+    expect(
+      (parts.workerMachines as readonly { status: { freshness: readonly { cause: string }[] } }[]).every(
+        (part) => controllerMarks(part.status).length === 1,
+      ),
+    ).toBe(true);
+  });
+
+  it("mark the DevCluster alone for a Deployment of infrastructure-docker not available", () => {
+    const parts = partsWith(
+      providersOf(
+        source("deployments", [
+          providerDeployment("capd-controller-manager", "capd-system", "infrastructure-docker", "False"),
+        ]),
+      ),
     );
+    const infrastructure = parts.infrastructure as { status: { freshness: readonly { cause: string }[] } };
+
+    expect(controllerMarks(infrastructure.status)).toHaveLength(1);
+    expect(controllerMarks(parts.row.status)).toEqual([]);
+  });
+
+  it("are not available, with no instant and the reason that no replica runs, for a Deployment that writes Available True with no available replica (H20)", () => {
+    const scaledDown = providerDeployment("capi-controller-manager", "capi-system", "cluster-api", "True");
+    const zero = providerDeployment("capi-controller-manager", "capi-system", "cluster-api", "True", {
+      availableReplicas: 0,
+    });
+    const running = providerDeployment("capi-controller-manager", "capi-system", "cluster-api", "True", {
+      availableReplicas: 1,
+    });
+
+    expect(contextWith(providersOf(source("deployments", [scaledDown]))).context.controllers).toEqual({
+      "cluster-api": { available: false, reason: "no replica runs" },
+    });
+    expect(contextWith(providersOf(source("deployments", [zero]))).context.controllers).toEqual({
+      "cluster-api": { available: false, reason: "no replica runs" },
+    });
+    expect(contextWith(providersOf(source("deployments", [running]))).context.controllers).toEqual({
+      "cluster-api": { available: true, since: "2026-12-01T09:00:00Z" },
+    });
+    expect(controllerMarks(partsWith(providersOf(source("deployments", [scaledDown]))).row.status)).toEqual([
+      {
+        cause: "Controller not available",
+        provider: "cluster-api",
+        since: { state: "absent" },
+        reason: "no replica runs",
+      },
+    ]);
+  });
+
+  it("are not known for a Deployment that writes no Available, and the model notes them and marks nothing", () => {
     const row = clusterRowOf(
-      indexContext(objectsOf(objects, readsOf([namespace]))),
+      indexContext(
+        objectsOf(
+          objects,
+          reads,
+          providersOf(
+            source("deployments", [
+              providerDeployment("capi-controller-manager", "capi-system", "cluster-api", undefined),
+            ]),
+          ),
+        ),
+      ),
       cluster,
       CAPTURE,
       new StatusMemo(),
     );
 
-    expect(Object.keys(context.controllers ?? {})).toEqual(["cluster-api"]);
-    expect(none.context.controllers).toEqual({});
+    expect(controllerMarks(row.status)).toEqual([]);
     expect(row.status.notes).toContainEqual({ code: "controller-unknown", provider: "cluster-api" });
   });
 
-  it("are not given by a view of one Cluster, which reads no kind of the operator, and the model notes them as not read (SPEC-0004, P31)", () => {
-    const own = { ...objectsOf(objects, readsOf([namespace])), operator: undefined };
-    const { context, inputs } = clusterContextOf(indexContext(own), cluster, CAPTURE, new StatusMemo());
-    const row = clusterRowOf(indexContext(own), cluster, CAPTURE, new StatusMemo());
+  it("take, of two Deployments of one provider, the later transition while both are available, and the earlier False while one is not", () => {
+    const one = providerDeployment("a", "capi-system", "cluster-api", "True", {
+      availableReplicas: 1,
+      since: "2026-12-01T08:00:00Z",
+    });
+    const two = providerDeployment("b", "capi-system", "cluster-api", "True", {
+      availableReplicas: 1,
+      since: "2026-12-01T09:00:00Z",
+    });
+    const down = providerDeployment("c", "capi-system", "cluster-api", "False", { since: "2026-12-01T07:00:00Z" });
+    const unknown = providerDeployment("d", "capi-system", "cluster-api", undefined);
+    const scaled = providerDeployment("e", "capi-system", "cluster-api", "True");
 
+    expect(contextWith(providersOf(source("deployments", [one, two]))).context.controllers).toEqual({
+      "cluster-api": { available: true, since: "2026-12-01T09:00:00Z" },
+    });
+    expect(contextWith(providersOf(source("deployments", [one, down, scaled]))).context.controllers).toEqual({
+      "cluster-api": {
+        available: false,
+        since: "2026-12-01T07:00:00Z",
+        reason: "MinimumReplicasUnavailable; no replica runs",
+      },
+    });
+    const later = providerDeployment("f", "capi-system", "cluster-api", "False", {
+      since: "2026-12-01T08:30:00Z",
+      reason: "ProgressDeadlineExceeded",
+    });
+
+    expect(contextWith(providersOf(source("deployments", [later, down]))).context.controllers).toEqual({
+      "cluster-api": {
+        available: false,
+        since: "2026-12-01T07:00:00Z",
+        reason: "MinimumReplicasUnavailable; ProgressDeadlineExceeded",
+      },
+    });
+    expect(contextWith(providersOf(source("deployments", [one, unknown]))).context.controllers).toEqual({
+      "cluster-api": { available: "unknown" },
+    });
+  });
+
+  it("take a Deployment not available over one not known (P10)", () => {
+    const down = providerDeployment("c", "capi-system", "cluster-api", "False", { since: "2026-12-01T07:00:00Z" });
+    const unknown = providerDeployment("d", "capi-system", "cluster-api", undefined);
+
+    // Not known while none is not available and one is not known: a Deployment not available wins.
+    expect(contextWith(providersOf(source("deployments", [down, unknown]))).context.controllers).toEqual({
+      "cluster-api": { available: false, since: "2026-12-01T07:00:00Z", reason: "MinimumReplicasUnavailable" },
+    });
+  });
+
+  it("say each reason once for one provider, and take an `Available` `Unknown` as not known, never not available (P10)", () => {
+    const one = providerDeployment("a", "capi-system", "cluster-api", "True", {
+      availableReplicas: 1,
+      since: "2026-12-01T08:00:00Z",
+    });
+    const down = providerDeployment("c", "capi-system", "cluster-api", "False", { since: "2026-12-01T07:00:00Z" });
+    const downToo = providerDeployment("g", "capi-system", "cluster-api", "False", { since: "2026-12-01T08:00:00Z" });
+    const statusUnknown = providerDeployment("h", "capi-system", "cluster-api", "Unknown", {
+      reason: "DeadlineExceeded",
+      since: "2026-12-01T06:00:00Z",
+    });
+
+    // One provider, several Deployments: each reason once.
+    expect(contextWith(providersOf(source("deployments", [downToo, down]))).context.controllers).toEqual({
+      "cluster-api": { available: false, since: "2026-12-01T07:00:00Z", reason: "MinimumReplicasUnavailable" },
+    });
+    // `Available` with another status than `True` or `False` is not known.
+    expect(contextWith(providersOf(source("deployments", [one, statusUnknown]))).context.controllers).toEqual({
+      "cluster-api": { available: "unknown" },
+    });
+  });
+
+  it("take the Deployment over the object of the operator of the same provider", () => {
+    const scaled = providerDeployment("capi-controller-manager", "capi-system", "cluster-api", "True");
+    const { context } = contextWith(
+      providersOf(
+        source("deployments", [scaled]),
+        source("CoreProvider", [core]),
+        source("InfrastructureProvider", [docker]),
+      ),
+    );
+
+    expect(context.controllers).toEqual({
+      "cluster-api": { available: false, reason: "no replica runs" },
+      "infrastructure-docker": { available: false, since: "2025-12-31T23:00:00Z", reason: "DeploymentUnavailable" },
+    });
+  });
+
+  it("come from the object of the operator while the Deployments are refused, the others noted as not known", () => {
+    const row = clusterRowOf(
+      indexContext(
+        objectsOf(
+          objects,
+          reads,
+          providersOf(
+            source("deployments", [], { state: "held", failures: [REFUSAL] }),
+            source("CoreProvider", [core]),
+          ),
+        ),
+      ),
+      cluster,
+      CAPTURE,
+      new StatusMemo(),
+    );
+    const { context, inputs } = contextWith(
+      providersOf(source("deployments", [], { state: "held", failures: [REFUSAL] }), source("CoreProvider", [core])),
+    );
+
+    expect(inputs.controllers).toBe("held");
+    expect(context.controllers).toEqual({ "cluster-api": { available: true, since: "2025-12-31T23:00:00Z" } });
+    expect(controllerMarks(row.status)).toEqual([]);
+  });
+
+  it("are held back, with every controller noted as not known and no mark, when every source is refused or failed", () => {
+    const held = (failure = REFUSAL) => ({ state: "held" as const, failures: [failure] });
+    const both = providersOf(
+      source("deployments", [coreDown], held()),
+      source("CoreProvider", [core], held({ refused: false, message: "timeout" })),
+    );
+    const namespaceRefused = providersOf(
+      source("deployments", [coreDown], {
+        state: "held",
+        failures: [REFUSAL],
+        cover: { over: "namespaces", namespaces: ["capi-system"], after: [] },
+      }),
+    );
+
+    for (const providers of [both, namespaceRefused]) {
+      const parts = partsWith(providers);
+      const { inputs, context } = contextWith(providers);
+
+      expect(inputs.controllers).toBe("held");
+      expect(context.controllers).toEqual({});
+      expect(controllerMarks(parts.row.status)).toEqual([]);
+      expect(parts.row.status.notes).toContainEqual({ code: "controller-unknown", provider: "cluster-api" });
+    }
+  });
+
+  it("hold back a kind of the operator that is refused alone, the other kinds and the Deployments still giving theirs", () => {
+    const { context, inputs } = contextWith(
+      providersOf(
+        source("deployments", [coreDown]),
+        source("CoreProvider", [], { state: "held", failures: [REFUSAL] }),
+        source("InfrastructureProvider", [docker]),
+      ),
+    );
+    const parts = partsWith(
+      providersOf(
+        source("deployments", [coreDown]),
+        source("CoreProvider", [], { state: "held", failures: [REFUSAL] }),
+        source("InfrastructureProvider", [docker]),
+      ),
+    );
+
+    expect(inputs.controllers).toBe("held");
+    expect(Object.keys(context.controllers ?? {}).sort()).toEqual(["cluster-api", "infrastructure-docker"]);
+    expect(controllerMarks(parts.row.status)).toHaveLength(1);
+    expect(controllerMarks((parts.infrastructure as { status: ObjectStatusLike }).status)).toHaveLength(1);
+  });
+
+  it("are given from a read that the host does not follow, with its marks and its time", () => {
+    const providers = providersOf(source("deployments", [coreDown], { notFollowed: true, readAt: 5_000 }));
+    const index = indexContext(objectsOf(objects, reads, providers));
+    const row = clusterRowOf(index, cluster, CAPTURE, new StatusMemo());
+
+    expect(clusterContextOf(index, cluster, CAPTURE, new StatusMemo()).inputs.controllers).toBe("given");
+    expect(controllerMarks(row.status)).toHaveLength(1);
+    expect(row.controllersReadOnce).toBe(5_000);
+  });
+
+  it("are given from the namespaces that a read namespace by namespace reached, the others noted as not known, never available", () => {
+    const providers = providersOf(
+      source("deployments", [coreDown], {
+        cover: { over: "namespaces", namespaces: ["capi-system"], after: [REFUSAL] },
+      }),
+    );
+    const parts = partsWith(providers);
+
+    expect(controllerMarks(parts.row.status)).toHaveLength(1);
+    expect(contextWith(providers).context.controllers).toEqual({
+      "cluster-api": { available: false, since: "2026-12-01T09:00:00Z", reason: "MinimumReplicasUnavailable" },
+    });
+    expect((parts.infrastructure as { status: ObjectStatusLike }).status.notes).toContainEqual({
+      code: "controller-unknown",
+      provider: "infrastructure-docker",
+    });
+  });
+
+  it("are not given yet while a source of the read loads, and the marks of the Cluster and of its Machines wait", () => {
+    const providers = providersOf(source("deployments", [], { state: "pending" }), source("CoreProvider", [core]));
+    const parts = partsWith(providers);
+    const { context, inputs, pending } = contextWith(providers);
+
+    expect(inputs.controllers).toBe("pending");
     expect(context.controllers).toBeUndefined();
-    expect(inputs.controllers).toBe("not-read");
+    expect(pending).toBe(true);
+    expect((parts.workerMachines as readonly { pending: boolean }[]).every((machine) => machine.pending)).toBe(true);
+  });
+
+  it("are not given yet before the read has built its stores", () => {
+    expect(contextWith(providersOf()).inputs.controllers).toBe("pending");
+  });
+
+  it("are one value with one version for the context of a list and for that of a view of one Cluster on the same objects", () => {
+    const providers = providersOf(source("deployments", [coreDown]), source("CoreProvider", [core]));
+    const list = indexContext(objectsOf(objects, reads, providers));
+    const own = indexContext({ ...objectsOf(objects, readsOf([namespace]), providers) });
+
+    expect(own.controllers).toEqual(list.controllers);
+    expect(clusterContextOf(own, cluster, CAPTURE, new StatusMemo()).key).toBe(
+      clusterContextOf(list, cluster, CAPTURE, new StatusMemo()).key,
+    );
+  });
+
+  it("are not read by a context with no read of the providers, which the model notes as not read", () => {
+    const row = clusterRowOf(indexContext(objectsOf(objects, reads, null)), cluster, CAPTURE, new StatusMemo());
+
+    expect(contextWith(null).inputs.controllers).toBe("not-read");
     expect(row.status.notes).toContainEqual({ code: "input-not-given", input: "controllers" });
-    expect(row.status.notes).not.toContainEqual({ code: "controller-unknown", provider: "cluster-api" });
   });
 });
+
+type ObjectStatusLike = {
+  readonly freshness: readonly { readonly cause: string }[];
+  readonly notes: readonly unknown[];
+};
 
 describe("the key of a result (SPEC-0003, How a view uses it)", () => {
   const objects = fixtureSet("healthy");
@@ -445,7 +760,13 @@ describe("the key of a result (SPEC-0003, How a view uses it)", () => {
 
   function keyWith(changed: readonly KubeObjectData[], operator: readonly OperatorProviderObject[] = []): string {
     return clusterContextOf(
-      indexContext(objectsOf([...changed, ...operator], reads, operator.length > 0)),
+      indexContext(
+        objectsOf(
+          changed,
+          reads,
+          operator.length > 0 ? providersOf(source("CoreProvider", operator)) : READ_NO_DEPLOYMENT,
+        ),
+      ),
       cluster,
       CAPTURE,
       new StatusMemo(),

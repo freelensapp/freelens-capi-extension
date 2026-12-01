@@ -55,7 +55,7 @@ import { CLUSTERS_PERMISSION } from "../../common/views/cluster-view";
 import { poolsWithoutMachinesOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf } from "../../common/views/details-address";
 import { nodeDetailsOf, subjectNodes } from "../../common/views/node-details";
-import { treeNotices } from "../../common/views/read-state";
+import { readOnceAt, treeNotices } from "../../common/views/read-state";
 import { parseNodeAddress, parseTreeCluster, treeParams } from "../../common/views/tree-address";
 import { COLUMN_TITLES, searchWordsOf, TREE_COLUMNS, treeCellsOf } from "../../common/views/tree-cells";
 import {
@@ -86,12 +86,13 @@ import {
   withReveals,
 } from "../../common/views/tree-rows";
 import { ErrorBoundary } from "../components/error-boundary";
-import { Instant, MarkLine, MarkNote, MarkSpinner, MarksCell, MarkView } from "../components/marks";
+import { Instant, MarkLine, MarkNote, MarkSpinner, MarksCell, MarkView, ReadOnce } from "../components/marks";
 import { NoticeView } from "../components/notice";
 import { TextButton } from "../details/cluster-details-v1beta2";
 import { hostDetailsOpen } from "../details/host-details";
 import { TreeDetailsDrawer } from "../details/tree-details-drawer";
 import { ClusterNamespaceRead, TREE_VIEW_KINDS } from "../reads/cluster-namespace-read";
+import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-tree.module.scss";
 import { availability, availabilityWords } from "./clusters-page-v1beta2";
 import { CLUSTERS_PAGE, TREE_PAGE } from "./page-ids";
@@ -225,6 +226,8 @@ function ConditionCellView({ condition }: { condition: ConditionView }) {
                   <Instant since={cause.since} />
                 </>
               )}
+              {/* The time of a read of the providers that the host does not follow (SPEC-0006, P20). */}
+              <ReadOnce at={cause.cause === "Controller not available" ? readOnceAt(providersObjects()) : undefined} />
             </div>
           ))
         : null}
@@ -699,7 +702,7 @@ const TreeContent = observer((props: TreeContentProps) => {
         );
   const active =
     found === undefined ? undefined : activeOf(found, rows, page.active ?? found.root.id, matched, page.activeAbove);
-  const notices = shown ? treeNotices(read.reads, read.kinds()) : [];
+  const notices = shown ? treeNotices(read.reads, read.kinds(), providersObjects()) : [];
   const next = [...statuses.values()]
     .map((status) => status.status.changesAt)
     .filter((instant): instant is number => instant !== undefined && instant > now)

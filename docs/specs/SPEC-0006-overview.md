@@ -3528,21 +3528,21 @@ adds coming first:
 Which pull request each session, step and case belongs to, so that no job of
 a pull request checks a view that it does not bring, and none is left red:
 
-| Session, step or case                                     | First pull request                                                                                                                                                                                       | Third pull request                                                                                                                                                                                        | Fourth pull request                       |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| P21, step 1                                               | None                                                                                                                                                                                                     | The whole step: the rows of the part of the providers                                                                                                                                                     | None                                      |
-| P21, step 2                                               | The mark in the row of the page of the Clusters, the details over it, the panel in the details of the host, the node in the tree, the details of that node and the Machine                               | The mark in the row of the list of the overview and in the details over the overview, and their words compared with the others                                                                            | None                                      |
-| P21, step 3                                               | One list and one watch of the Deployments from the page of the Clusters through its details to the tree; the expansion of the tree; the Deployment with no label in no row and no tooltip of those views | The same count from the overview on; the Deployment with no label in no row of the part of the providers; the label of a provider given to it bringing a row of that provider, and taken away removing it | None                                      |
-| P21, step 4                                               | The mark that stays and leaves on the page of the Clusters, the details and the node                                                                                                                     | The row `cluster-api` of the part of the providers, Not available then Not known                                                                                                                          | None                                      |
-| P21, step 5                                               | The whole step                                                                                                                                                                                           | The requests of the overview among those checked                                                                                                                                                          | None                                      |
-| Restricted, cases 1 and 2                                 | The refusals of the read that each case expects                                                                                                                                                          | None                                                                                                                                                                                                      | Their steps on the overview               |
-| Restricted, cases 3 to 9                                  | The refusals of the read that each case expects                                                                                                                                                          | None                                                                                                                                                                                                      | None                                      |
-| Restricted, cases 10 and 11                               | None                                                                                                                                                                                                     | None                                                                                                                                                                                                      | The whole cases, which read the inventory |
-| Restricted, case 12                                       | The page of the Clusters, the details over it, the panel in the details of the host, the tree and the details of its node                                                                                | The part of the providers, with the refusal of each read and Not known                                                                                                                                    | None                                      |
-| Restricted, case 13                                       | The marks, the notice of SPEC-0004, P34 over the page of the Clusters and over the tree, the line of the details, the mark kept after the deletion                                                       | The part of the providers, read once and not followed, and the notice over the list of the overview                                                                                                       | None                                      |
-| Restricted, case 14                                       | The line of the details of `healthy` in each part that a session can run                                                                                                                                 | The part of the providers in each part that a session can run                                                                                                                                             | None                                      |
-| Restricted, case 15                                       | The whole case                                                                                                                                                                                           | None                                                                                                                                                                                                      | None                                      |
-| The sessions of the overview, of P17 and of the real tier | None                                                                                                                                                                                                     | None                                                                                                                                                                                                      | The whole sessions                        |
+| Session, step or case                                     | First pull request                                                                                                                                                         | Third pull request                                                                                                                                                                                        | Fourth pull request                       |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| P21, step 1                                               | None                                                                                                                                                                       | The whole step: the rows of the part of the providers                                                                                                                                                     | None                                      |
+| P21, step 2                                               | The mark in the row of the page of the Clusters, the details over it, the panel in the details of the host, the node in the tree, the details of that node and the Machine | The mark in the row of the list of the overview and in the details over the overview, and their words compared with the others                                                                            | None                                      |
+| P21, step 3                                               | One list and one watch of the Deployments from the page of the Clusters through its details to the tree; the expansion of the tree                                         | The same count from the overview on; the Deployment with no label in no row of the part of the providers; the label of a provider given to it bringing a row of that provider, and taken away removing it | None                                      |
+| P21, step 4                                               | The mark that stays and leaves on the page of the Clusters, the details and the node                                                                                       | The row `cluster-api` of the part of the providers, Not available then Not known                                                                                                                          | None                                      |
+| P21, step 5                                               | The whole step                                                                                                                                                             | The requests of the overview among those checked                                                                                                                                                          | None                                      |
+| Restricted, cases 1 and 2                                 | The refusals of the read that each case expects                                                                                                                            | None                                                                                                                                                                                                      | Their steps on the overview               |
+| Restricted, cases 3 to 9                                  | The refusals of the read that each case expects                                                                                                                            | None                                                                                                                                                                                                      | None                                      |
+| Restricted, cases 10 and 11                               | None                                                                                                                                                                       | None                                                                                                                                                                                                      | The whole cases, which read the inventory |
+| Restricted, case 12                                       | The page of the Clusters, the details over it, the panel in the details of the host, the tree and the details of its node                                                  | The part of the providers, with the refusal of each read and Not known                                                                                                                                    | None                                      |
+| Restricted, case 13                                       | The marks, the notice of SPEC-0004, P34 over the page of the Clusters and over the tree, the line of the details, the mark kept after the deletion                         | The part of the providers, read once and not followed, and the notice over the list of the overview                                                                                                       | None                                      |
+| Restricted, case 14                                       | The line of the details of `healthy` in each part that a session can run                                                                                                   | The part of the providers in each part that a session can run                                                                                                                                             | None                                      |
+| Restricted, case 15                                       | The whole case                                                                                                                                                             | None                                                                                                                                                                                                      | None                                      |
+| The sessions of the overview, of P17 and of the real tier | None                                                                                                                                                                       | None                                                                                                                                                                                                      | The whole sessions                        |
 
 The second pull request brings no session and no step: its functions have no
 page yet.
@@ -3771,6 +3771,179 @@ On 2026-12-01, after the fourth review of this draft:
   refused in the second load holds back that store. It acts in P3, P20, the
   row of P20, the unit case of `context.test.ts` and of the read, and
   DESIGN.md.
+
+The first pull request, the read of the providers and `controllers` on the views
+that exist. It brings what point 1 of the plan lists, but case 14 of the
+restricted session (below). The rules of the facts that the probe settled are
+those that the code takes, with no fallback, as this spec says: the selector in
+the list, through the getter `query` of the store, and in the watch, through an
+own property `getWatchUrl` of the API (H15); and the release of the read by a
+microtask, in the one function that the effects call, `holdProvidersRead` (H17).
+Decided while implementing, and not by the maintainer, each for the review of
+the milestone:
+
+- **Where the model lives.** `ProviderDeployment` is in
+  `src/renderer/api/context/context-models.ts`, where this spec puts its unit
+  case, with no `crd`, so that nothing registers it and it is in no
+  `customResources`; the counts of the replicas that it keeps are the six counts
+  of the status of a Deployment, `replicas`, `updatedReplicas`, `readyReplicas`,
+  `availableReplicas`, `unavailableReplicas` and `terminatingReplicas`. The
+  words of the kind, of its group and of its resource come from its `kind` and
+  its `apiBase`, so that the check of "Safety" finds their literals in the two
+  modules that it allows alone. That check comes with this pull request, with
+  the read that it checks. Beyond the words of "Safety", it also refuses outside
+  those two modules the model class of the host, `Renderer.K8sApi.Deployment`,
+  whose `apiBase` reaches the store of the host through `apiManager.getStore`,
+  and the names `ProviderDeployment` and `providerDeploymentApi`, with which a
+  module could build another API of the Deployments: decided while fixing the
+  reviews of this pull request.
+- **When the read starts.** Once the host has registered the API of the Clusters
+  at `v1beta2`, the condition by which the views tell the state in which they
+  evaluate the model (SPEC-0004, P20), and with the store of each kind of the
+  operator for which the host registered an API.
+- **A refusal over the whole cluster.** A load over the whole cluster whose
+  failures are all refusals. At a change of the filter, a source refused over
+  the whole cluster loads the namespaces now selected, also when the filter
+  selects every namespace that the frame knows: the host then reads them over
+  the whole cluster in one request, refused again, so that the source is held
+  back as refused and keeps nothing of the namespaces that the filter left; one
+  request more than the least, for no state of its own.
+- **The subscription.** Each store is subscribed after its loads, unless the
+  last of them was refused over the whole cluster: every list gives the API of
+  the host a version of the whole cluster, the list of a namespace included,
+  from which its watch would start over the whole cluster, refused in turn and
+  tried again with no end while the read holds the store. Such a source has
+  nothing to follow, and is read anew when a view takes the read. After a load
+  of some namespaces, the host watches those whose list gave it a version.
+- **Read anew.** A holder that takes the read while a source is held back, or is
+  not followed, reads that source with the whole of its loads, the one over the
+  whole cluster first; while the second load that follows a new refusal runs,
+  the source reads as held back by that refusal, for that moment. A holder that
+  takes the read in the task in which a source was read anew reads nothing anew:
+  the second run of an effect that Freelens dev renders in `React.StrictMode`
+  takes the read in the task of the first, while the release of the first is
+  pending, which it cancels, and a second read would end the first and ask
+  again. Decided while fixing the reviews of this pull request.
+- **Not given yet.** A source is pending until its first loads have ended, the
+  second load after a refusal among them; a source built later, on an API that
+  the host registers later, is pending until its own have, and the marks wait
+  for it then. A context that gives no read of the providers at all, as a unit
+  case builds one, gives no `controllers`, which the model notes as not read;
+  before the read has built its stores, `controllers` is not given yet.
+- **One provider, several Deployments.** The reasons of those that are not
+  available are joined with a semicolon, each reason once, in the order of their
+  names.
+- **The time of a read that is not followed.** The earliest of the sources read
+  once over the whole cluster, the Deployments and the kinds of the operator
+  alike, which one function computes for the notices, the tooltips and the
+  lines of the details (`readOnceAt` of `src/common/views/read-state.ts`). The
+  list and the details of a Cluster take it from the row of the Cluster
+  (`controllersReadOnce`), the tree and the details of a node from the read of
+  the frame. Where the list is not followed either, its notice says both, with
+  the earlier of the two times.
+- **The lines of the details.** One line for each case that applies, once for
+  all the sources that it concerns, after the notes of the model, in the row
+  Notes: a source that could not be read, with the reads that could not be made,
+  one message and, for a refusal, the permission; a read that is not followed,
+  with its time; and a read that did not cover the whole cluster, with the
+  namespaces that it read, or that it read none, the one refusal over the whole
+  cluster that it followed, and the permission that covers the rest. The one
+  message of a line is that of the Deployments of the providers where they are
+  among its sources, else that of its first source, as P20 asks for "the message
+  of the answer as the cluster wrote it" in one line, once; the message of a
+  source that could not be read is the refusal over the whole cluster that the
+  load of the namespaces of the filter followed, where that load was refused
+  too, else the first failure that holds it back: decided while fixing the
+  reviews of this pull request, after the first version gave one message for
+  each namespace refused, and the second one for each source, eight in the
+  details of a user refused every source, which the screenshots of the theme
+  check showed.
+- **The stub of the SDK.** Beside its `KubeApi`, a function that returns an
+  object of a class of its own, as this spec asks: the APIs built with
+  `autoRegister` false are kept apart from those that it registers; a load that
+  the context of the frame reads over the whole cluster is one request, which a
+  failure of the namespace `""` fails; the objects of a list are built with the
+  class of the objects of its API; the label selector of the query of a store
+  keeps what the list gives; and the loads of one API can be held, so that a
+  case makes the read of the providers end last.
+- **The restricted session.** The seven kinds of the operator and the
+  Deployments are granted apart from the kinds of the page, by default nowhere
+  but the Deployments of `default`, which the start page reads; so in every case
+  but 13 and 15 the read is refused over the whole cluster and in each namespace
+  of the filter but `default` for the Deployments. The session leaves those
+  refusals out for its whole length, from the frame of the identity, on any
+  page, by the address of each list and, for the Deployments, by the selector,
+  since that read follows the filter and reads again at each mount of a view,
+  also between two cases; the expectations of a case keep their pages. Case 13
+  ends with the read refused again in a frame loaded again, so that its notice
+  does not reach the next case; case 15 expects the refusals of the kinds of the
+  page in the namespace of the Deployments, which no access grants, and its part
+  with every namespace selected grants the kinds of the views over the whole
+  cluster, with the same grant of the read, since the identity of its first part
+  may not list the Clusters there, and its page would show no row.
+- **The Deployments of P21.** The one with no label of a provider is scaled to
+  none too, so that no Pod of the three is ever made but that of `cluster-api`,
+  which no node takes; their containers name an image that is never pulled.
+  Step 3 of the session starts from the page of the tree with no Cluster, which
+  holds no read, so that the one list and the one watch that it counts are made
+  in the step.
+- **What the first run in CI found.** The details of the host list the events
+  of each namespace of the filter as they open, for the section of the events
+  that they show for every object, and the identity may list the events in
+  `default` alone, for the start page of the host: case 12, which opens them
+  over the page with the namespaces of `healthy` and of `paused` selected,
+  expects those two lists refused, on the page, and waits for both before the
+  frame leaves the page. The end of case 13 selects `default` alone before it
+  loads the frame again, as every other load of the frame in the session does:
+  a frame that starts on the address of a page of the extension shows the start
+  page of the host, whose overview of the workloads reads its kinds and the
+  events in the namespaces of the filter, and the filter of the case held the
+  namespace of `healthy`; it does not wait for no notice, as the state between
+  two steps does, since the notice of the read that is not followed is there
+  until the frame is loaded again. Step 3 of the session of the controllers
+  reaches the tree from the row Tree of the details over the page, as a person
+  does: `openTree`, which it called, goes through the page of the tree with no
+  Cluster, which holds no read ("Who holds it"), so the read ended there and the
+  tree built it again, with a second list, as this spec says. A failure of the
+  step prints each request for Deployments that it counted, with its time and
+  its address.
+- **The checks of the views that exist, decided while fixing the findings of its
+  reviews.** Step 2 takes the tooltip of the mark on the row as the reference,
+  its words, its provider and its time, and finds the same in the details over
+  the page, in the panel, on the node of the Cluster, in the details of that
+  node and on the node of a Machine, where the details end the time with how
+  long the cause has lasted. Step 3 compares the tree as it opens from the row
+  Tree with the same tree with every node expanded: every node that a mark makes
+  stale is shown at first, and none is collapsed. Step 3 no longer looks for the
+  Deployment with no label in a row or a tooltip: no view of this pull request
+  names a Deployment, so that check could not fail; the selector on every
+  request for Deployments keeps it out, which steps 3 and 5 check, and the part
+  of the providers of the overview, which names Deployments, checks it with the
+  third pull request, where the row of the plan now puts it. Step 4 reads "with
+  no reload" as no list of the Deployments after the first mark of the step, the
+  node reached after the scale and the row after the deletion through
+  navigations that keep the read held (H17). Step 5 records each write of the
+  session through the scripts, with its time, and prints them; its check is the
+  one of the requests of the frame to the groups that the views read. Case 12
+  takes any of the messages that the cluster writes for the Deployments refused,
+  over the whole cluster or in a namespace of the filter, and the words of the
+  permission in any order. Case 13 checks that each view gives a time for the
+  read that is not followed, not that the times are equal: a view that takes the
+  read reads anew what is not followed ("Read anew"), so its time is that of its
+  own read. Cases 13 and 15 expect the lists of the events that the details of
+  the host make in the namespaces of the filter, refused, as case 12 does. Case
+  15 still grants the kinds of the views in every namespace of the fixtures,
+  where "With a restricted identity" names `healthy` alone: its filter selects
+  `healthy` alone among them, so the reads of the case are the same; and with
+  every namespace selected it waits until the details show the line of the
+  refusal before it reads the row.
+
+Left to a later run, and not reached by this pull request: case 14, whose parts
+need a frame for an identity that may not list the namespaces and the accessible
+namespaces of a cluster set in the profile of Freelens dev, which no session of
+this repository makes yet (the facts that no probe reached, 4); the runs that
+show the checks of cases 12, 13 and 15 failing on a planted run; and the times
+of P21 on a runner. No session of this pull request was run before CI.
 
 Waiting on other work. The cases and the steps that read the Kamaji states need
 the nine sets and the corrections of the views, P9 to P13, of the second pull

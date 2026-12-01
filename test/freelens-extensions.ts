@@ -101,8 +101,11 @@ export const host = {
   // base of their API.
   cluster: new Map<string, ClusterData>(),
   registerStore: vi.fn(),
-  // The APIs that the extension built itself, which it never does.
+  // The APIs that the extension built itself and registered with the host, which it never does.
   builtApis: [] as unknown[],
+  // The APIs that the extension built itself with `autoRegister` false, which the host never registers: the API of the
+  // Deployments of the read of the providers (SPEC-0006, P3). A test file is one frame, as for `builtStores`.
+  ownApis: [] as unknown[],
   // The mounts of the list layout of the host, each of which subscribes its stores.
   layoutMounts: 0,
   // The navigations of the frame: to an address, to the details of the host, and to a page of the extension.
@@ -147,6 +150,23 @@ export const host = {
   // While set, a `loadAll` of a store of the extension's own class waits for it before it reads, as a list of the
   // host waits for its answer; `deferLoads` sets it and gives the function that lets the loads end.
   loadGate: undefined as Promise<void> | undefined,
+  // The same for the stores of one API alone, by its base, as the read of the providers that a case makes end last
+  // (SPEC-0006, P20); `deferLoadsOf` sets it.
+  loadGates: new Map<string, Promise<void>>(),
+  deferLoadsOf(apiBase: string): () => void {
+    let release = () => undefined as void;
+
+    host.loadGates.set(
+      apiBase,
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
+    return () => {
+      host.loadGates.delete(apiBase);
+      release();
+    };
+  },
   deferLoads(): () => void {
     let release = () => undefined as void;
 
@@ -181,6 +201,7 @@ export const host = {
     host.hideDetails.mockClear();
     host.drawnRows = undefined;
     host.loadGate = undefined;
+    host.loadGates.clear();
   },
   registerApi(api: StubApi, store?: unknown) {
     runInAction(() => host.apis.set(api.apiBase, api));
@@ -295,8 +316,27 @@ class KubeObjectStore {
   readonly loadAll = vi.fn(async (opts?: { namespaces?: string[]; onLoadFailure?: (error: unknown) => void }) => {
     if (host.loadGate !== undefined) await host.loadGate;
 
+    const gate = host.loadGates.get(this.api.apiBase ?? "");
+
+    if (gate !== undefined) await gate;
+
     const data = host.cluster.get(this.api.apiBase ?? "");
     const namespaces = opts?.namespaces ?? [];
+
+    // A load that the context of the frame reads over the whole cluster is one request, which the failure of the
+    // namespace "" fails, and which then leaves the store with no item, as the host does (freelens kube-object.store.ts
+    // at v2.1.0: 249-279); with no such failure it reads every namespace.
+    if (host.context.isLoadingAll(namespaces)) {
+      const failure = (data?.failures ?? []).find((each) => each.namespace === "");
+
+      if (data !== undefined && failure !== undefined) data.failures = data.failures.filter((each) => each !== failure);
+      if (failure !== undefined) opts?.onLoadFailure?.(failure.error);
+      runInAction(() => {
+        this.items.replace(failure === undefined ? this.#objectsOf(data?.items ?? []) : []);
+        this.#state.isLoaded = true;
+      });
+      return [];
+    }
     const failing = (data?.failures ?? []).filter((failure) => namespaces.includes(failure.namespace));
     const failed = new Set(failing.map((failure) => failure.namespace));
 
@@ -311,7 +351,7 @@ class KubeObjectStore {
 
       this.items.replace([
         ...this.items.filter((item) => !namespaces.includes(item.metadata?.namespace ?? "")),
-        ...(read as never[]),
+        ...this.#objectsOf(read),
       ]);
       this.#state.isLoaded = true;
     });
@@ -323,6 +363,28 @@ class KubeObjectStore {
   constructor(api: { apiBase?: string }) {
     this.api = api;
     host.builtStores.push(this);
+  }
+
+  // The objects that a list gives, each built with the class of the objects of its API when the API has one, as the
+  // API of the host builds them (freelens kube-api.ts at v2.1.0: 595-621); as they are otherwise.
+  // The objects of a list keep, of what the cluster holds, those that match the label selector of the query of the
+  // store, as the API server answers a list with one: `key` or `key=value` (SPEC-0006, H15).
+  #objectsOf(items: readonly unknown[]): never[] {
+    const { objectConstructor } = this.api as { objectConstructor?: new (data: unknown) => unknown };
+    const selector = (this as { readonly query?: { readonly labelSelector?: string } }).query?.labelSelector;
+    const [key, value] = selector?.split("=") ?? [];
+    const selected =
+      key === undefined
+        ? items
+        : items.filter((item) => {
+            const labels = (item as { metadata?: { labels?: Record<string, string> } }).metadata?.labels ?? {};
+
+            return Object.hasOwn(labels, key) && (value === undefined || labels[key] === value);
+          });
+
+    return (
+      objectConstructor === undefined ? selected : selected.map((item) => new objectConstructor(item))
+    ) as never[];
   }
 
   get context() {
@@ -347,6 +409,57 @@ class KubeObjectStore {
 
   getByPath(path: string) {
     return this.items.find((item) => item.metadata?.selfLink === path);
+  }
+}
+
+interface StubKubeApiOptions {
+  objectConstructor?: { kind?: string; namespaced?: boolean; apiBase?: string };
+  autoRegister?: boolean;
+}
+
+// The object that the `KubeApi` of the extension API builds, of a class of the host (SPEC-0006, H13): its kind, its
+// base, the resource version that its last list or watch event kept for each namespace, and the address of a watch,
+// built as the host builds it, the query of the listing with `watch` and the resource version, then the query given,
+// its label selector joined (freelens kube-api.ts at v2.1.0: 524-535, 561-569, 812-818).
+class StubKubeApi {
+  readonly kind: string;
+  readonly apiBase: string;
+  readonly isNamespaced: boolean;
+  readonly apiVersionWithGroup: string;
+  readonly objectConstructor: StubKubeApiOptions["objectConstructor"];
+  readonly #resourceVersions = new Map<string, string>();
+
+  constructor({ objectConstructor }: StubKubeApiOptions) {
+    this.objectConstructor = objectConstructor;
+    this.kind = objectConstructor?.kind ?? "";
+    this.apiBase = objectConstructor?.apiBase ?? "";
+    this.isNamespaced = objectConstructor?.namespaced ?? false;
+
+    const [, prefix, ...rest] = this.apiBase.split("/");
+
+    this.apiVersionWithGroup = (prefix === "api" ? rest.slice(0, 1) : rest.slice(0, 2)).join("/");
+  }
+
+  getResourceVersion(namespace = ""): string {
+    return this.#resourceVersions.get(namespace) ?? "";
+  }
+
+  setResourceVersion(namespace = "", resourceVersion: string): void {
+    this.#resourceVersions.set(namespace, resourceVersion);
+  }
+
+  getWatchUrl(namespace?: string, query: Record<string, unknown> = {}): string {
+    const segments = this.apiBase.split("/");
+    const resource = segments.pop() ?? "";
+    const path =
+      this.isNamespaced && namespace !== undefined && namespace !== ""
+        ? [...segments, "namespaces", namespace, resource].join("/")
+        : this.apiBase;
+    const entries = Object.entries({ watch: 1, resourceVersion: this.getResourceVersion(namespace), ...query })
+      .filter(([, value]) => value !== undefined)
+      .map(([key, value]) => [key, Array.isArray(value) ? value.join(",") : String(value)]);
+
+    return `${path}?${new URLSearchParams(entries).toString()}`;
   }
 }
 
@@ -993,12 +1106,19 @@ export const Renderer = {
   },
   K8sApi: {
     LensExtensionKubeObject,
-    // Building an API of the extension's own registers it with the host.
-    KubeApi: class KubeApi {
-      constructor() {
-        host.builtApis.push(this);
-      }
-    },
+    // Building an API of the extension's own registers it with the host, unless `autoRegister` is false. As the host
+    // builds it, `KubeApi` is a function that returns an object of a class of its own, `StubKubeApi`, so that the
+    // object that `new` gives a class that extends it has the prototype of that class, and a method that the subclass
+    // declares is never reached (SPEC-0006, H13).
+    KubeApi: function KubeApi(options: StubKubeApiOptions = {}) {
+      const api = new StubKubeApi(options);
+
+      if (options.autoRegister === false) host.ownApis.push(api);
+      else host.builtApis.push(api);
+      return api;
+    } as unknown as new (
+      options?: StubKubeApiOptions,
+    ) => StubKubeApi,
     KubeObjectStore,
     apiManager,
     // The registration of a details panel for a model class, with its kind and

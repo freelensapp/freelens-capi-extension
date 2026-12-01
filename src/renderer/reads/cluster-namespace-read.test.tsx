@@ -22,6 +22,7 @@ import {
   TREE_APIS,
   tenantDefinition,
 } from "../../../test/host-stores";
+import { withoutProvidersRead } from "../../../test/provider-sources";
 import { hostObjects, objectsOfStates, sourceOf } from "../../../test/view-sources";
 import { buildTree, indexTree } from "../../common/views/cluster-tree";
 import * as references from "../../common/views/references";
@@ -84,8 +85,10 @@ function serveOwn(objects: readonly HostObject[], failures: Partial<Record<strin
   }
 }
 
+// The stores that the view built since a count, but those of the read of the providers, which `start` holds and the
+// module of that read builds (SPEC-0006, P20).
 function builtSince(count: number): OwnStore[] {
-  return host.builtStores.slice(count) as OwnStore[];
+  return withoutProvidersRead(host.builtStores.slice(count)) as OwnStore[];
 }
 
 function view(element: React.ReactElement) {
@@ -409,7 +412,9 @@ describe("the reads of one Cluster, as a source of the view", () => {
     const objects = read.objects();
 
     expect(new Set(objects.machines.items.map((machine) => machine.metadata.namespace))).toEqual(new Set([NAMESPACE]));
-    expect(objects.operator).toBeUndefined();
+    // No kind of the operator of its own: the read of the providers, which `start` holds (SPEC-0006, P20).
+    expect(Object.hasOwn(objects, "operator")).toBe(false);
+    expect(objects.providers?.sources.map((source) => source.kind)).toEqual(["Deployment", "CoreProvider"]);
     expect([...(objects.infrastructures ?? new Map()).keys()]).toEqual(["infrastructure.cluster.x-k8s.io/DevCluster"]);
     stop();
   });

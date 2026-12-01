@@ -36,6 +36,19 @@ export function Instant({ since }: { since: Time }) {
   );
 }
 
+// The time of a read of the providers that the host does not follow, after the cause Controller not available, in the
+// date component of the host (SPEC-0006, P20); nothing for a read that is followed.
+export function ReadOnce({ at }: { at: number | undefined }) {
+  if (at === undefined) return null;
+  return (
+    <span data-testid="capi-read-once">
+      {", read once at "}
+      <LocaleDate date={new Date(at)} />
+      {", not followed"}
+    </span>
+  );
+}
+
 export interface MarkViewProps {
   mark: Mark;
   // The tooltip of a mark that stands alone; a mark in a cell of the list has none, the cell has its own.

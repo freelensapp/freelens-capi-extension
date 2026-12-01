@@ -574,6 +574,105 @@ export class IPAddress extends Renderer.K8sApi.LensExtensionKubeObject<Metadata,
 export class IPAddressApi extends Renderer.K8sApi.KubeApi<IPAddress> {}
 export class IPAddressStore extends Renderer.K8sApi.KubeObjectStore<IPAddress, IPAddressApi> {}
 
+// The Deployments that carry the label of a provider, at `apps/v1`, which the read of the providers reads for the
+// availability of the controller of each provider (SPEC-0006, P3, P10): decided by the maintainer on 2026-11-29, the
+// label and the availability alone; decided under the delegation for M1 on 2026-11-30, the identity of the object read.
+// An object of this model keeps its name, its namespace, its `uid`, its `resourceVersion`, its `selfLink` and its
+// labels, and of its status the condition `Available`, with its status, its reason and its `lastTransitionTime`, and
+// the counts of its replicas, and nothing else: its constructor hands its parent those alone, so that no object of its
+// store keeps the `spec`, the template of the Pods included, an annotation, a managed field or another condition
+// (SPEC-0006, H14, H15). It is no custom resource and has no `crd`: no view registers it, and it is not in
+// `customResources`. Its API and its store are built by `src/renderer/reads/providers-read.ts` alone.
+export interface ProviderDeploymentCondition {
+  readonly type: "Available";
+  readonly status: string;
+  readonly reason?: string;
+  readonly lastTransitionTime?: string;
+}
+
+export interface ProviderDeploymentStatus {
+  readonly conditions?: readonly ProviderDeploymentCondition[];
+  readonly replicas?: number;
+  readonly updatedReplicas?: number;
+  readonly readyReplicas?: number;
+  readonly availableReplicas?: number;
+  readonly unavailableReplicas?: number;
+  readonly terminatingReplicas?: number;
+}
+
+type Fields = Readonly<Record<string, unknown>>;
+
+function fieldsIn(value: unknown): Fields | undefined {
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Fields) : undefined;
+}
+
+// The fields of the metadata that the model keeps, those that the class of the host asks for among them.
+const KEPT_METADATA = ["name", "namespace", "uid", "resourceVersion", "selfLink", "labels"] as const;
+
+// The counts of the replicas of the status that the model keeps.
+const KEPT_COUNTS = [
+  "replicas",
+  "updatedReplicas",
+  "readyReplicas",
+  "availableReplicas",
+  "unavailableReplicas",
+  "terminatingReplicas",
+] as const;
+
+function keptMetadata(metadata: unknown): Fields {
+  const fields = fieldsIn(metadata) ?? {};
+
+  return Object.fromEntries(KEPT_METADATA.filter((key) => fields[key] !== undefined).map((key) => [key, fields[key]]));
+}
+
+// The condition `Available` alone, with its status, its reason and its time, and the counts of the replicas.
+function keptStatus(status: unknown): ProviderDeploymentStatus | undefined {
+  const fields = fieldsIn(status);
+
+  if (fields === undefined) return undefined;
+
+  const conditions = (Array.isArray(fields.conditions) ? fields.conditions : [])
+    .map(fieldsIn)
+    .filter((condition) => condition?.type === "Available")
+    .map((condition) => ({
+      type: "Available" as const,
+      status: String(condition?.status ?? ""),
+      ...(typeof condition?.reason === "string" ? { reason: condition.reason } : {}),
+      ...(typeof condition?.lastTransitionTime === "string"
+        ? { lastTransitionTime: condition.lastTransitionTime }
+        : {}),
+    }));
+  const counts = KEPT_COUNTS.filter((key) => typeof fields[key] === "number").map((key) => [key, fields[key]]);
+
+  return { ...(conditions.length === 0 ? {} : { conditions }), ...Object.fromEntries(counts) };
+}
+
+type DeploymentData = Renderer.K8sApi.KubeJsonApiData<Metadata, ProviderDeploymentStatus, NoFields>;
+
+export class ProviderDeployment extends Renderer.K8sApi.LensExtensionKubeObject<
+  Metadata,
+  ProviderDeploymentStatus,
+  NoFields
+> {
+  declare kind: "Deployment";
+  declare apiVersion: "apps/v1";
+
+  static readonly kind = "Deployment";
+  static readonly namespaced = true;
+  static readonly apiBase = "/apis/apps/v1/deployments";
+
+  constructor(data: DeploymentData) {
+    const status = keptStatus(data.status);
+
+    super({
+      apiVersion: data.apiVersion,
+      kind: data.kind,
+      metadata: keptMetadata(data.metadata) as DeploymentData["metadata"],
+      ...(status === undefined ? {} : { status }),
+    } as DeploymentData);
+  }
+}
+
 // The models of the context, in the order in which "What the view reads" of SPEC-0004 lists them.
 export const CONTEXT_MODELS = [
   Machine,
