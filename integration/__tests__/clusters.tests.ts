@@ -1195,10 +1195,14 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
         await tenant.waitFor(viewTimeout);
         expect((await tenant.textContent())?.trim(), state).toBe(`Tenant${TENANT_NOT_ENABLED}`);
         expect(await tenant.locator("a").count(), state).toBe(0);
+        // In their order: the rows of the object of the control plane, its health and its activities, then the row
+        // Tenant, then the counters (SPEC-0028, P12, P17), as the unit case of the details checks them.
         expect(
-          await section.locator(".DrawerItem > .name").evaluateAll((names) => names.map((name) => name.textContent)),
+          (
+            await section.locator(".DrawerItem > .name").evaluateAll((names) => names.map((name) => name.textContent))
+          ).slice(0, 5),
           state,
-        ).toEqual(expect.arrayContaining(["Object", "Tenant"]));
+        ).toEqual(["Object", "Health", "Activities", "Tenant", "Replicas"]);
         // The details opened by their address leave the focus where it was, in the search, which `rowOf` filled; the
         // search of the host clears itself on Escape and stops the key there
         // (freelens:packages/core/src/renderer/components/input/search-input.tsx:67-70), so the listener of the drawer
