@@ -251,7 +251,12 @@ async function open(): Promise<DefinitionsSession | undefined> {
   }
 }
 
-const planted = Object.keys(process.env).some((name) => name.startsWith("TEST_PLANT_") && process.env[name]);
+// The variables of the plants of this session. `TEST_PLANT_WRITE` is also that of the planted write of the sessions of
+// the Clusters and of the tree: a run with it set plants a write in each, which each must see.
+const VARIABLES = [...PLANTS.map((plant) => plant.name), "DEAD_LINK", "WRITE", "WRITE_CORE"].map(
+  (name) => `TEST_PLANT_${name}`,
+);
+const planted = VARIABLES.some((name) => process.env[name]);
 const definitions = planted && (await appReady({ cluster: true, namespace: healthy })) ? await open() : undefined;
 
 describe.skipIf(definitions === undefined)("the plants of the walk of the pass (SPEC-0007, Seen failing)", () => {
