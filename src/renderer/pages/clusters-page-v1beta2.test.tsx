@@ -1446,6 +1446,13 @@ describe("the read of the providers on the page (SPEC-0006, P20)", () => {
     expect(heldProvidersRead()).toBeUndefined();
   });
 
+  it("is held by the page alone while its details are open over it, which hold nothing themselves", async () => {
+    await opened([deploymentOf("True", 1)], [], true, "freelens-capi-healthy/freelens-capi-healthy");
+
+    expect(screen.getByTestId("capi-details-section-status")).toBeDefined();
+    expect(heldProvidersRead()?.holders).toBe(1);
+  });
+
   it("marks the row of healthy stale for a Deployment of cluster-api not available, with the provider and the reason in the tooltip", async () => {
     await opened([deploymentOf("False")]);
 

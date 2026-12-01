@@ -17,6 +17,7 @@ import {
   providerDeploymentApi,
   providersFirstReadEnded,
   providersObjects,
+  readProvidersAnew,
 } from "./providers-read";
 
 import type { ProviderSource } from "../../common/views/providers";
@@ -569,5 +570,36 @@ describe("a source read anew", () => {
     expect(deploymentStore(built).loadAll.mock.calls).toHaveLength(2);
     expect(operator?.loadAll.mock.calls.length).toBe(operatorLoads);
     expect(source("deployments")?.state).toBe("read");
+  });
+});
+
+describe("the refresh of the tree", () => {
+  it("reads a source held back again, and no other, what was read standing until the new read ends", async () => {
+    cluster([], [{ namespace: "", error: failure() }]);
+
+    const built = host.builtStores.length;
+
+    hold();
+    await settled();
+
+    const operator = storesSince(built).find((store) => store.api.apiBase === APIS.coreProviders.apiBase);
+    const operatorLoads = operator?.loadAll.mock.calls.length;
+    const release = host.deferLoadsOf(DEPLOYMENTS);
+
+    readProvidersAnew();
+    await settled();
+    // The new read runs: the source stays as it was read, held back.
+    expect(source("deployments")?.state).toBe("held");
+    release();
+    await settled();
+
+    expect(deploymentStore(built).loadAll.mock.calls).toHaveLength(2);
+    expect(operator?.loadAll.mock.calls.length).toBe(operatorLoads);
+    expect(source("deployments")?.state).toBe("read");
+  });
+
+  it("reads nothing while no view holds the read", () => {
+    expect(heldProvidersRead()).toBeUndefined();
+    expect(() => readProvidersAnew()).not.toThrow();
   });
 });
