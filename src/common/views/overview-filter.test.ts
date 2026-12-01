@@ -10,6 +10,7 @@
 
 import { describe, expect, it } from "vitest";
 import { CAPTURE_TIME } from "../../../e2e/scripts/fixtures.mts";
+import { EXPECTED_CLUSTER_PANELS, EXPECTED_PANELS } from "../../../integration/__tests__/overview-expectations";
 import { fixtureSet, STATES } from "../../../test/fixture-sets";
 import { ObjectSet } from "../../../test/status-views";
 import { pausedByAnnotation } from "./cluster-tree";
@@ -47,6 +48,17 @@ function clustersOfEveryState(): FilterCluster[] {
 }
 
 const EVERY = clustersOfEveryState();
+
+// The Cluster of one state, as `clustersOfEveryState` gives it.
+function clustersOfState(state: string): FilterCluster[] {
+  const ids = new Set(
+    new ObjectSet(state, fixtureSet(state))
+      .ofKind("Cluster")
+      .map((cluster) => `${cluster.metadata.namespace}/${cluster.metadata.name}`),
+  );
+
+  return EVERY.filter(({ id }) => ids.has(id));
+}
 
 function keptIds(value: string, clusters: readonly FilterCluster[] = EVERY): string[] {
   return clusters.filter((cluster) => keeps(parseShow(value), cluster) === true).map(({ id }) => id);
@@ -251,5 +263,37 @@ describe("the filter on what the other parts computed", () => {
     expect(keeps(parseShow(""), cluster)).toBe(true);
     expect(keeps(parseShow(""), healthy)).toBe(false);
     expect(keeps(parseShow("holds:Machine"), healthy)).toBe(false);
+  });
+});
+
+describe("the values of show on the states of the expectations of the numbers", () => {
+  // The Cluster of a state as the expectations of P4 write its panel, `<words> <count>`, the stale ones of a group other
+  // than Healthy after its words, as `Unhealthy (1 stale) 1`: its word of health, none for the group with no health,
+  // and whether its health has a mark of freshness.
+  function expectedOf(state: string): { readonly health: string | undefined; readonly stale: boolean } | undefined {
+    const [group] = EXPECTED_PANELS[state]?.Cluster ?? EXPECTED_CLUSTER_PANELS[state] ?? [];
+
+    if (group === undefined) return undefined;
+
+    const label = group.replace(/ \d+$/, "");
+    const word = ["Healthy", "Unknown", "Degraded", "Unhealthy"].find((each) => label.startsWith(each));
+
+    return { health: word, stale: label.startsWith("Healthy, stale") || / stale\)$/.test(label) };
+  }
+
+  it("keep the Cluster of each state for the word of its health and for stale as the expectations give them", () => {
+    const states = [...new Set([...Object.keys(EXPECTED_PANELS), ...Object.keys(EXPECTED_CLUSTER_PANELS)])];
+
+    expect(states.length).toBeGreaterThan(3);
+    for (const state of states) {
+      const expected = expectedOf(state);
+      const [cluster] = clustersOfState(state);
+
+      expect(expected, state).toBeDefined();
+      for (const word of ["Unhealthy", "Degraded", "Unknown", "Healthy"]) {
+        expect(keeps(parseShow(`health:${word}`), cluster), `${state} ${word}`).toBe(expected?.health === word);
+      }
+      expect(keeps(parseShow("stale"), cluster), `${state} stale`).toBe(expected?.stale);
+    }
   });
 });
