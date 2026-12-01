@@ -650,11 +650,12 @@ requests").
   entry that the catalog gives its rule, fails the check, "nothing read".
 - **The session**, `integration/__tests__/pre-review.tests.ts`, reads the theme
   of both frames, checks it when the run names one
-  (`integration/__tests__/theme-shots.ts`, which the session of the tree shares),
-  opens the entries of each place in a case of its own, after a check of the
-  window of the fixtures, records every problem and fails the case at its end,
-  and checks last that the frames sent no request but a GET, to any group, but
-  `POST /api/metrics`, and that every object of the fixtures kept its version.
+  (`integration/__tests__/theme-shots.ts`, which the session of the tree
+  shares), opens the entries of each place in a case of its own, after a check
+  of the window of the fixtures, records every problem and fails the case at
+  its end, and checks last that the frames sent no request but a GET, to any
+  group, but `POST /api/metrics`, and that every object of the fixtures kept
+  its version.
   In the suite of a pull request it runs in the theme of the profile, at 1280 by
   900, and takes no screenshot and no resize, which run under the command alone.
 - **The plants**, in `integration/__tests__/pre-review-plants.tests.ts`, each a
@@ -751,8 +752,9 @@ requests").
   resize, and checks last that the frames sent no write, to any group, and that
   every object of the fixtures kept its version ("The walk of the pass before a
   milestone review"); its length is measured against the limit of the step in
-  the first run of its pull request (SPEC-0007, F7). The sessions of the Clusters and of the tree, and case 3 of
-  the restricted session, install no Kamaji extension, and read the row Tenant
+  the first run of its pull request (SPEC-0007, F7). The sessions of the
+  Clusters and of the tree, and case 3 of the restricted session, install no
+  Kamaji extension, and read the row Tenant
   as the text of an extension that is not enabled ("Safety"). The job has an
   hour, and its step of the tests 25 minutes, the window of the marks of the
   fixtures, limits set from the durations of the

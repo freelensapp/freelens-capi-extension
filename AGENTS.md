@@ -1752,11 +1752,11 @@ written by hand; the session of the tree makes its large Cluster with
 `large-cluster.ts`. The session of the tree and the walk of the pass share the
 case of the theme and the screenshot of the window, `theme-shots.ts`, and the
 sessions of the walk share `pre-review-walk.ts`, its readers and its loop over
-the entries of the catalog. What a session decides of the requests of the renderer,
-those that ask for something of `kamaji.clastix.io` and those that read a
-Secret, is in `request-checks.ts`, and the fields that a session reads of a
-definition, with the jsonpath that asks kubectl for them alone and not for the
-whole definition, with its schema, in `definition-fields.ts`, both as pure
+the entries of the catalog. What a session decides of the requests of the
+renderer, those that ask for something of `kamaji.clastix.io` and those that
+read a Secret, is in `request-checks.ts`, and the fields that a session reads
+of a definition, with the jsonpath that asks kubectl for them alone and not for
+the whole definition, with its schema, in `definition-fields.ts`, both as pure
 functions with unit cases. No name of these matches `*.tests.ts`, so Vitest
 does not collect them.
 `integration/tsconfig.json` compiles the directory with Node and the DOM,
