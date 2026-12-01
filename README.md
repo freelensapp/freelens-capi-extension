@@ -150,8 +150,10 @@ than `v1beta2`, reads no field of the spec of a KubeadmControlPlane but its
 replicas, its version and the reference to the template of its Machines, and
 no field of the spec of a KubeadmConfig or of its template. Of the spec of a
 KamajiControlPlane it reads its replicas and its version, whether it has a
-machine template, and whether it names a cluster of its own for its tenant,
-never the fields under that reference, which name a Secret. The list of
+machine template, and the reference to the template of its Machines under it,
+as the tree reads it of any control plane, and whether it names a cluster of
+its own for its tenant, never the fields under that reference, which name a
+Secret. The list of
 `kubeadmconfigs` that the tree reads returns, in clear, the join tokens and the
 content of the files that the spec of each KubeadmConfig holds: the extension
 types none of those fields and shows none of them.
