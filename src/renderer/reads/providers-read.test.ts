@@ -8,8 +8,8 @@
 import { runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { host, Renderer } from "../../../test/freelens-extensions";
-import { APIS, serve } from "../../../test/host-stores";
-import { PROVIDER_LABEL } from "../../common/views/providers";
+import { APIS, FakeStore, INVENTORY_API, serve } from "../../../test/host-stores";
+import { PROVIDER_LABEL, providersLines } from "../../common/views/providers";
 import { ProviderDeployment } from "../api/context/context-models";
 import {
   heldProvidersRead,
@@ -98,8 +98,8 @@ function frame(
 
 const releases: (() => void)[] = [];
 
-function hold(): () => void {
-  const release = holdProvidersRead(() => 1_000);
+function hold(needs: { inventory?: boolean } = {}): () => void {
+  const release = holdProvidersRead({ ...needs, now: () => 1_000 });
 
   releases.push(release);
   return release;
@@ -693,5 +693,184 @@ describe("the refresh of the tree", () => {
   it("reads nothing while no view holds the read", () => {
     expect(heldProvidersRead()).toBeUndefined();
     expect(() => readProvidersAnew()).not.toThrow();
+  });
+});
+
+// The `Provider` objects of `clusterctl` that the inventory finds on the cluster, and the failures of their next loads.
+function inventory(items: readonly object[], failures: readonly { namespace: string; error: unknown }[] = []) {
+  host.cluster.set(INVENTORY_API.apiBase, { items: [...items], failures: [...failures] });
+}
+
+// An entry of the inventory, as `clusterctl` writes it: its fields beside its metadata, and no status (SPEC-0006, C2).
+function entry(name: string, namespace: string, providerName: string, type: string, version: string) {
+  return {
+    apiVersion: "clusterctl.cluster.x-k8s.io/v1alpha3",
+    kind: "Provider",
+    metadata: {
+      name,
+      namespace,
+      uid: `uid-${namespace}-${name}`,
+      resourceVersion: "1",
+      selfLink: `${INVENTORY_API.apiBase.replace("/providers", "")}/namespaces/${namespace}/providers/${name}`,
+    },
+    providerName,
+    type,
+    version,
+  };
+}
+
+function inventoryStores(count: number): OwnStore[] {
+  return storesSince(count).filter((store) => store.api.apiBase === INVENTORY_API.apiBase);
+}
+
+describe("the inventory of clusterctl (P3, P20)", () => {
+  beforeEach(() => {
+    host.registerApi(INVENTORY_API, new FakeStore(INVENTORY_API));
+    inventory([entry("cluster-api", "capi-system", "cluster-api", "CoreProvider", "v1.14.4")]);
+  });
+
+  it("has no store while no holder needs it, the overview alone needing it", async () => {
+    const built = host.builtStores.length;
+
+    hold();
+    await settled();
+
+    expect(inventoryStores(built)).toEqual([]);
+    expect(providersObjects().inventory).toBeUndefined();
+  });
+
+  it("is read, as the first holder that needs it takes the read, through a store of its own with no selector, apart from the sources of the controllers", async () => {
+    const built = host.builtStores.length;
+
+    hold({ inventory: true });
+    await settled();
+
+    const [store] = inventoryStores(built);
+
+    expect(inventoryStores(built)).toHaveLength(1);
+    expect(store.query?.labelSelector).toBeUndefined();
+    expect(store.loadAll.mock.calls).toHaveLength(1);
+    expect(typeof (store.loadAll.mock.calls[0][0] as { onLoadFailure: unknown }).onLoadFailure).toBe("function");
+    expect(store.subscribe.mock.calls).toHaveLength(1);
+    expect(host.registerStore).not.toHaveBeenCalled();
+    expect(providersObjects().inventory).toMatchObject({
+      feeds: "inventory",
+      state: "read",
+      cover: { over: "cluster" },
+    });
+    expect(
+      providersObjects().inventory?.items.map((item) => [item.metadata?.name, (item as { version?: string }).version]),
+    ).toEqual([["cluster-api", "v1.14.4"]]);
+    expect(sources().map((each) => each.feeds)).toEqual(["deployments", "controllers"]);
+  });
+
+  it("starts as a holder that needs it takes a read that another view holds", async () => {
+    hold();
+    await settled();
+
+    const built = host.builtStores.length;
+
+    hold({ inventory: true });
+    await settled();
+
+    expect(inventoryStores(built)).toHaveLength(1);
+    expect(providersObjects().inventory?.state).toBe("read");
+  });
+
+  it("stops alone, by the microtask of the release, as the last holder that needs it lets it go, the other sources still followed", async () => {
+    hold();
+
+    const release = hold({ inventory: true });
+
+    await settled();
+
+    const built = host.builtStores.length - 3;
+    const [store] = inventoryStores(built);
+    const watch = (store.subscribe.mock.calls[0][0] as { abortController: AbortController }).abortController;
+    const deployments = deploymentStore(built);
+    const watchOfDeployments = (deployments.subscribe.mock.calls[0][0] as { abortController: AbortController })
+      .abortController;
+
+    release();
+    expect(watch.signal.aborted).toBe(false);
+    await Promise.resolve();
+    expect(watch.signal.aborted).toBe(true);
+    expect(providersObjects().inventory).toBeUndefined();
+    expect(watchOfDeployments.signal.aborted).toBe(false);
+    expect(deployments.loadAll.mock.calls).toHaveLength(1);
+  });
+
+  it("keeps one store when a holder that needs it takes the read again before that microtask, as at the second run of an effect", async () => {
+    const built = host.builtStores.length;
+    const release = hold({ inventory: true });
+
+    await settled();
+    release();
+    hold({ inventory: true });
+    await settled();
+
+    expect(inventoryStores(built)).toHaveLength(1);
+    expect(inventoryStores(built)[0].loadAll.mock.calls).toHaveLength(1);
+    expect(providersObjects().inventory?.state).toBe("read");
+  });
+
+  it("has no store, and no refusal, where the cluster does not serve the kind", async () => {
+    host.reset();
+    serve(["clusters", "coreProviders"]);
+    frame(["capi-system", "freelens-capi-healthy", "kube-system"], ["freelens-capi-healthy"]);
+    cluster([deployment("capi-controller-manager", "capi-system", "cluster-api", "True")]);
+
+    const built = host.builtStores.length;
+
+    hold({ inventory: true });
+    await settled();
+
+    expect(inventoryStores(built)).toEqual([]);
+    expect(providersObjects().inventory).toBeUndefined();
+    expect(providersFirstReadEnded()).toBe(true);
+  });
+
+  it("is never waited for by the views that wait for the controllers", async () => {
+    host.loadGates.set(INVENTORY_API.apiBase, new Promise(() => undefined));
+    hold({ inventory: true });
+    await settled();
+
+    expect(providersObjects().inventory?.state).toBe("pending");
+    expect(providersFirstReadEnded()).toBe(true);
+  });
+
+  it("refused over the whole cluster, loads the namespaces of the filter, as every source of the read does, the controllers still read over the whole cluster", async () => {
+    inventory([], [{ namespace: "", error: refusal("providers.clusterctl.cluster.x-k8s.io is forbidden") }]);
+
+    const built = host.builtStores.length;
+
+    hold({ inventory: true });
+    await settled();
+
+    const [store] = inventoryStores(built);
+
+    expect(store.loadAll.mock.calls.map((call) => (call[0] as { namespaces: string[] }).namespaces)).toEqual([
+      ["capi-system", "freelens-capi-healthy", "kube-system"],
+      ["freelens-capi-healthy"],
+    ]);
+    expect(providersObjects().inventory).toMatchObject({
+      state: "read",
+      cover: { over: "namespaces", namespaces: ["freelens-capi-healthy"] },
+    });
+    expect(sources().every((each) => each.state === "read" && each.cover?.over === "cluster")).toBe(true);
+  });
+
+  it("refused where no second load follows, is held back alone, and gives no line of the details, which no view but the overview says", async () => {
+    frame(["capi-system", "kube-system"], ["capi-system", "kube-system"]);
+    cluster([deployment("capi-controller-manager", "capi-system", "cluster-api", "True")]);
+    inventory([], [{ namespace: "", error: refusal("providers.clusterctl.cluster.x-k8s.io is forbidden") }]);
+
+    hold({ inventory: true });
+    await settled();
+
+    expect(providersObjects().inventory).toMatchObject({ state: "held", items: [] });
+    expect(providersObjects().inventory?.failures.map((failure) => failure.refused)).toEqual([true]);
+    expect(sources().map((each) => each.state)).toEqual(["read", "read"]);
+    expect(providersLines(providersObjects())).toEqual([]);
   });
 });

@@ -52,6 +52,9 @@ export type KindFeeds =
   // The Deployments that carry the label of a provider, which the read of the providers reads for `controllers`
   // (SPEC-0006, P3, P10).
   | "deployments"
+  // The `Provider` objects of `clusterctl`, which the read of the providers reads for the overview alone, for the
+  // versions, the types and the namespaces of the providers, and never for `controllers` (SPEC-0006, P3, P10, P20).
+  | "inventory"
   // The infrastructure clusters, which the details of a Cluster show, and the model of the Cluster does not take.
   | "infrastructure"
   // A kind that gives the tree of a Cluster its nodes and no input of the model of another node: the bootstrap configs,
@@ -450,7 +453,7 @@ function refusalLine(descriptor: KindDescriptor, failures: readonly ReadFailure[
 }
 
 const FEEDS_WORDS: Record<
-  Exclude<KindFeeds, "rows" | "infrastructure" | "nodes" | "bindings" | "tenant" | "deployments">,
+  Exclude<KindFeeds, "rows" | "infrastructure" | "nodes" | "bindings" | "tenant" | "deployments" | "inventory">,
   string
 > = {
   machines: "their activities read Unknown where their Machines count, never Idle",
@@ -471,6 +474,7 @@ function whatItLeavesOut(feeds: KindFeeds): string {
     case "nodes":
     case "bindings":
     case "deployments":
+    case "inventory":
       return "";
     case "infrastructure":
       return "Until they can be read, the details of the Clusters of those namespaces show their infrastructure cluster as text, with no health.";
