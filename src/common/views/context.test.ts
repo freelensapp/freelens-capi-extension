@@ -564,6 +564,16 @@ describe("the controllers, from the read of the providers (SPEC-0006, P10, P20)"
     });
   });
 
+  it("take a Deployment not available over one not known (P10)", () => {
+    const down = providerDeployment("c", "capi-system", "cluster-api", "False", { since: "2026-12-01T07:00:00Z" });
+    const unknown = providerDeployment("d", "capi-system", "cluster-api", undefined);
+
+    // Not known while none is not available and one is not known: a Deployment not available wins.
+    expect(contextWith(providersOf(source("deployments", [down, unknown]))).context.controllers).toEqual({
+      "cluster-api": { available: false, since: "2026-12-01T07:00:00Z", reason: "MinimumReplicasUnavailable" },
+    });
+  });
+
   it("take the Deployment over the object of the operator of the same provider", () => {
     const scaled = providerDeployment("capi-controller-manager", "capi-system", "cluster-api", "True");
     const { context } = contextWith(
