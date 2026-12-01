@@ -1389,13 +1389,24 @@ logged by either process:
   and 15 (SPEC-0006, "With a restricted identity") make the Deployments of the
   session of the controllers and remove them at their end: the read refused,
   with every view whole, no mark, no notice over the list or the tree, and the
-  line of the refusal in the details and in the panel; the read granted over the
-  whole cluster and not followed, its mark kept with its time under the notice
-  for the controllers until a view reads it anew; and the read granted in the
-  namespaces of `healthy` and of the Deployments alone, read with the filter
-  after the refusal over the whole cluster, its mark followed, and, with every
-  namespace selected, which the host reads over the whole cluster, no mark and
-  the refusal in the details.
+  line of the refusal, once, with the message that the cluster wrote for the
+  Deployments and the permission, `list` and `watch` on `deployments` of `apps`
+  and on the kinds of `operator.cluster.x-k8s.io`, in the details, in the panel
+  and in the details of the node of the Cluster and of a Machine; the read
+  granted over the whole cluster and not followed, its mark kept with the time
+  of the read in the tooltip of the row, in the details, in the panel, on the
+  node of the Cluster in the tree, under the notice for the controllers over the
+  page and over the tree, and in the details of that node, until a view reads it
+  anew; and the read granted in the namespaces of `healthy` and of the
+  Deployments alone, read with the filter after the refusal over the whole
+  cluster, its mark on the page, in the details, in the panel and in the tree,
+  followed, with the line that says the refusal over the whole cluster as the
+  cluster wrote it, the two namespaces read and the permission that covers the
+  rest, and, with every namespace selected, which the host reads over the whole
+  cluster, no mark and the refusal in the details, the row read once the details
+  no longer say the namespace that the read reached before. The details of the
+  host that cases 12, 13 and 15 open list the events of the namespaces of the
+  filter, which the identity may not list, and the cases expect those refusals.
 - `controllers.tests.ts` is the session of the controllers (SPEC-0006, P21),
   on the cluster of the definitions with the namespaces of `healthy` and of
   `no-status` selected. It makes through the scripts, with `applyObjects`, in
@@ -1407,17 +1418,24 @@ logged by either process:
   not available of the Cluster of `healthy`, `cluster-api` and the reason that
   the cluster wrote, in its row, in its details over the page, in the panel in
   the details of the host, on its node and those of its Machines in the tree,
-  and in the details of a node, and that of a KubeadmConfig, with the reason
-  that no replica runs; one list and one watch of the Deployments, each with the
-  selector, from the page through its details to the tree, and the Deployment
-  with no label in no view; the mark that stays, its reason now that no replica
-  runs, as the Deployment of `cluster-api` is scaled to none, and leaves as it
-  is deleted, with no reload; and that every request of the frame to the groups
-  that the views read, those of Cluster API and of its providers, of the
-  definitions and of the Deployments, is a GET, and every request for
-  Deployments carries the selector.
-  Its end, also when a step failed, deletes the namespace and checks that it is
-  gone. The checks of the overview join it with the third part of SPEC-0006.
+  and in the details of the node of the Cluster, the words, the provider and the
+  time alike in each, which it compares, and that of a KubeadmConfig, with the
+  reason that no replica runs; one list and one watch of the Deployments, each
+  with the selector, from the page through its details to the tree, so that the
+  Deployment with no label never reaches the frame, and the tree opening with
+  every stale node shown, expanded where it holds rows; the mark that stays in
+  the row, the details and the node, its reason now that no replica runs, as the
+  Deployment of `cluster-api` is scaled to none, and leaves them as it is
+  deleted, with no list of the Deployments after the first mark of the step; and
+  that every request of the frame to the groups that the views read is a GET,
+  and every request for Deployments carries the selector, beside the writes of
+  the session, made through the scripts, which it records with their times and
+  prints. No view of the first part of SPEC-0006 names a Deployment, so the
+  session checks no row or tooltip for the Deployment with no label: the part of
+  the providers of the overview, which names them, checks it with the third
+  part. Its end, also when a step failed, deletes the namespace and checks that
+  it is gone. The checks of the overview join it with the third part of
+  SPEC-0006.
 - `cluster-tree.tests.ts` is the session of the tree of a Cluster (SPEC-0005,
   "Tests", "In Freelens, on the definitions and the fixtures"), at 1280 by 900
   CSS pixels: the tree of the Cluster of every state, opened by its address,
