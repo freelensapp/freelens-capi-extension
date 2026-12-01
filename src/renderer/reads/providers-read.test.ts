@@ -512,6 +512,44 @@ describe("a refusal over the whole cluster", () => {
   });
 });
 
+describe("a change of the filter while the load of the namespaces of the filter runs", () => {
+  it("ends that load, and reads the namespaces now selected", async () => {
+    frame(["capi-system", "freelens-capi-healthy", "kube-system"], ["capi-system", "freelens-capi-healthy"]);
+    cluster(
+      [deployment("capi-controller-manager", "capi-system", "cluster-api", "False")],
+      [{ namespace: "", error: refusal() }],
+    );
+
+    const built = host.builtStores.length;
+    const releaseFirst = host.deferLoadsOf(DEPLOYMENTS);
+
+    hold();
+    await settled();
+    // The load over the whole cluster ends, refused; the load of the namespaces of the filter waits.
+    releaseFirst();
+
+    const releaseSecond = host.deferLoadsOf(DEPLOYMENTS);
+
+    await settled();
+    expect(deploymentStore(built).loadAll.mock.calls.at(-1)?.[0]).toMatchObject({
+      namespaces: ["capi-system", "freelens-capi-healthy"],
+    });
+    frame(["capi-system", "freelens-capi-healthy", "kube-system"], ["freelens-capi-healthy"]);
+    await settled();
+    releaseSecond();
+    await settled();
+
+    expect(deploymentStore(built).loadAll.mock.calls.at(-1)?.[0]).toMatchObject({
+      namespaces: ["freelens-capi-healthy"],
+    });
+    expect(source("deployments")).toMatchObject({
+      state: "read",
+      cover: { over: "namespaces", namespaces: ["freelens-capi-healthy"] },
+      items: [],
+    });
+  });
+});
+
 describe("a source read anew", () => {
   it("is one held back, or not followed, when a view takes the read anew, and no other source with it", async () => {
     cluster([], [{ namespace: "", error: failure() }]);

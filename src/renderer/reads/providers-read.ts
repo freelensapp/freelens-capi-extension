@@ -297,16 +297,15 @@ export class ProvidersRead implements ReadsListener {
       },
       { fireImmediately: true },
     );
-    // A source refused over the whole cluster follows the filter, from the namespaces of the frame of any store.
+    // A source refused over the whole cluster follows the filter, from the namespaces of the frame of any store, also
+    // while the load of the namespaces of the filter runs, which the cycle that starts ends.
     const stopFilter = reaction(
       () => [...(this.#built[0]?.store.context.contextNamespaces ?? [])].join(","),
       () => {
         const records = this.#records.get();
 
         for (const built of this.#built) {
-          if (records[built.key]?.refusedOverCluster !== undefined && records[built.key]?.firstReadEnded) {
-            this.#cycle(built, "filter");
-          }
+          if (records[built.key]?.refusedOverCluster !== undefined) this.#cycle(built, "filter");
         }
       },
     );

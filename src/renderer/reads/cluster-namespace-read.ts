@@ -606,12 +606,12 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
   // every reference to a kind of a provider has been resolved, or cannot be, and the first read of every source of the
   // read of the providers that tells the controllers has ended, loaded, refused or failed, the load of the namespaces
   // of the filter that follows a refusal over the whole cluster among it (SPEC-0006, P20); the tree shows no row
-  // before. The view builds its store of Clusters
-  // in `start`, once the host has registered the API of the Clusters, so they have not ended before the read starts,
-  // nor while the host has registered no API, as while it checks (P19) and the view has no store yet. Once they have
-  // all ended, they stay so for the life of the read: a load that starts later, of a kind that a reference names later,
-  // of the namespace that the class reference names now, or of a definition that a refresh asks again, is no first load
-  // of the tree, which stays shown, and its nodes show their own loading (P6, P19, P23).
+  // before. The view builds its store of Clusters in `start`, once the host has registered the API of the Clusters,
+  // so they have not ended before the read starts, nor while the host has registered no API, as while it checks (P19)
+  // and the view has no store yet. Once they have all ended, they stay so for the life of the read: a load that starts
+  // later, of a kind that a reference names later, of the namespace that the class reference names now, or of a
+  // definition that a refresh asks again, is no first load of the tree, which stays shown, and its nodes show their own
+  // loading (P6, P19, P23).
   firstLoadsEnded(): boolean {
     this.#firstLoadsEnded ||=
       this.clusters().key !== undefined &&
