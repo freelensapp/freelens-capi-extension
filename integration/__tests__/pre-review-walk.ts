@@ -7,8 +7,11 @@
 // cells, rows, links, marks and widths from the frame of a cluster and give them, as plain data, to the functions of
 // `e2e/scripts/pre-review-checks.mts`, which judge them (P9 to P11). A reader changes nothing that the page shows: it
 // reads boxes, texts and computed styles, and the token of a tone through an element made for it, which it removes
-// (F5). The planted runs of `pre-review-plants.tests.ts` try the readers ("Seen failing"). Its name does not match
-// `*.tests.ts`, so Vitest does not collect it as a session.
+// (F5). And the loop over the entries of the catalog: how an entry is opened, the namespaces of its filter, its
+// address and its steps, the checks that run on it, and the references that it follows, with the recorder of the
+// responses to the requests of the frames. The planted runs of `pre-review-plants.tests.ts` try the readers ("Seen
+// failing"). The writer of the records of the walk comes with the command of the pass, in the second pull request of
+// SPEC-0007. Its name does not match `*.tests.ts`, so Vitest does not collect it as a session.
 
 import { CLUSTERS_COLUMN_IDS, TREE_COLUMNS } from "../../e2e/scripts/pre-review-catalog.mts";
 import {
