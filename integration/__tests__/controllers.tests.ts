@@ -34,6 +34,7 @@ import {
   controllerDeployments,
   deploymentRequests,
   detailsSay,
+  hiddenStaleProblems,
   scaledDownProblems,
   staleCauseOf,
   statusProblems,
@@ -350,10 +351,25 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
       await details.getByTestId("capi-details-stale").first().waitFor(viewTimeout);
       await details.getByTestId("capi-details-section-tree").waitFor(viewTimeout);
       await details.getByTestId("capi-details-open-tree").click();
-      await treeOf(frame)
-        .locator('[role="row"][aria-level] [data-testid="capi-tree-activity"]')
-        .first()
-        .waitFor(viewTimeout);
+
+      const tree = treeOf(frame);
+
+      await tree.locator('[role="row"][aria-level] [data-testid="capi-tree-activity"]').first().waitFor(viewTimeout);
+
+      // The expansion at first, computed once the read of the providers has ended (SPEC-0006, P20; SPEC-0005, P13): the
+      // rows of the tree as it opens show every stale node of the whole tree, which every node expanded gives, each
+      // expanded where it holds rows. Computed before that read ended, the tree would open with the Cluster alone
+      // expanded, the Machines hidden under collapsed nodes.
+      const atFirst = await settledRows(tree);
+
+      await expandAll(tree);
+
+      const every = await settledRows(tree);
+
+      expect(every.filter((row) => row.stale && row.id.startsWith("cluster.x-k8s.io/Machine/")).length).toBeGreaterThan(
+        0,
+      );
+      expect(hiddenStaleProblems(atFirst, every)).toEqual([]);
       // The Deployment with no label of a provider, 12 s after the session made it, is in no row and no tooltip.
       await new Promise((resolve) => setTimeout(resolve, 12_000));
       expect(await frame.getByText(UNLABELLED_DEPLOYMENT).count()).toBe(0);

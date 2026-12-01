@@ -203,3 +203,26 @@ export function staleCauseOf(lines: readonly string[]): StaleCause | undefined {
 export function detailsSay(text: string, cause: StaleCause): boolean {
   return cause.since !== undefined && text.includes(`${cause.words} since ${cause.since}, `);
 }
+
+// A row of the tree as the session reads it: the identity of its node, the word stale, and its `aria-expanded`.
+interface TreeRowState {
+  readonly id: string;
+  readonly stale: boolean;
+  readonly expanded: string | null;
+}
+
+// What differs from a tree that opens with the nodes of the objects that the marks make stale expanded (SPEC-0006,
+// P21, step 3; SPEC-0005, P13): each stale node of the whole tree, every node expanded, that the rows at its opening do
+// not show, and each stale node that they show collapsed.
+export function hiddenStaleProblems(atFirst: readonly TreeRowState[], every: readonly TreeRowState[]): string[] {
+  const shown = new Set(atFirst.map((row) => row.id));
+
+  return [
+    ...every
+      .filter((row) => row.stale && !shown.has(row.id))
+      .map((row) => `${row.id} is stale, and not shown as the tree opens`),
+    ...atFirst
+      .filter((row) => row.stale && row.expanded === "false")
+      .map((row) => `${row.id} is stale, and collapsed as the tree opens`),
+  ];
+}

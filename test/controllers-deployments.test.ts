@@ -11,6 +11,7 @@ import {
   controllerDeployments,
   deploymentRequests,
   detailsSay,
+  hiddenStaleProblems,
   PROVIDER_LABEL,
   scaledDownProblems,
   staleCauseOf,
@@ -135,5 +136,41 @@ describe("what the session of the controllers reads of the views (SPEC-0006, P21
       false,
     );
     expect(detailsSay(`stale ${CAUSE}`, { ...cause, since: undefined })).toBe(false);
+  });
+
+  it("finds each stale node that the tree does not show as it opens, or shows collapsed", () => {
+    const every = [
+      { id: "cluster.x-k8s.io/Cluster/a", stale: true, expanded: "true" },
+      { id: "controlplane.cluster.x-k8s.io/KubeadmControlPlane/a", stale: false, expanded: "true" },
+      { id: "cluster.x-k8s.io/Machine/a-1", stale: true, expanded: "true" },
+      { id: "bootstrap.cluster.x-k8s.io/KubeadmConfig/a-1", stale: true, expanded: null },
+      { id: "infrastructure.cluster.x-k8s.io/DevCluster/a", stale: false, expanded: null },
+    ];
+
+    expect(hiddenStaleProblems(every, every)).toEqual([]);
+    // The tree of a read of the providers that ended last: the Cluster alone expanded, for good (SPEC-0006, P20).
+    expect(
+      hiddenStaleProblems(
+        [
+          { id: "cluster.x-k8s.io/Cluster/a", stale: true, expanded: "true" },
+          { id: "controlplane.cluster.x-k8s.io/KubeadmControlPlane/a", stale: false, expanded: "false" },
+          { id: "infrastructure.cluster.x-k8s.io/DevCluster/a", stale: false, expanded: null },
+        ],
+        every,
+      ),
+    ).toEqual([
+      "cluster.x-k8s.io/Machine/a-1 is stale, and not shown as the tree opens",
+      "bootstrap.cluster.x-k8s.io/KubeadmConfig/a-1 is stale, and not shown as the tree opens",
+    ]);
+    expect(
+      hiddenStaleProblems(
+        [
+          { id: "cluster.x-k8s.io/Cluster/a", stale: true, expanded: "true" },
+          { id: "controlplane.cluster.x-k8s.io/KubeadmControlPlane/a", stale: false, expanded: "true" },
+          { id: "cluster.x-k8s.io/Machine/a-1", stale: true, expanded: "false" },
+        ],
+        every.slice(0, 3),
+      ),
+    ).toEqual(["cluster.x-k8s.io/Machine/a-1 is stale, and collapsed as the tree opens"]);
   });
 });
