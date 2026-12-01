@@ -1,0 +1,650 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+// The functions of the walk of the pass before a milestone review that judge what a reader read in a frame (SPEC-0007,
+// P9 to P11): each takes what the reader gave it, as plain data, and returns what does not hold, one sentence for each
+// problem that names where it was found, empty when every element holds. The readers, which take cells, rows, links,
+// marks and controls from a page, are in `integration/__tests__/pre-review-walk.ts`; the planted runs try them
+// ("Seen failing"). The check of the requests that are not a GET is `writesOfAnyGroup` of
+// `integration/__tests__/tree-checks.ts` ("Safety").
+//
+// A module with no effect, which the sessions of the walk and its unit tests import.
+
+import type { Expected } from "./pre-review-catalog.mts";
+
+// The reader of a rule read nothing, on an entry that the catalog gives the rule: every rule of P10 is of the form "no
+// element is ...", which a reader that finds nothing would pass (P9, "What checked means").
+export function nothingRead(where: string, rule: string, read: number): string[] {
+  return read === 0 ? [`${where}: ${rule}: nothing read`] : [];
+}
+
+// P9: no failed request that is not expected
+
+// A response to a request of a frame, as the recorder of the walk gives it: its address, and its status, or the error
+// with which Chromium reports a request that failed with no response.
+export interface Response {
+  readonly url: string;
+  readonly status?: number;
+  readonly failure?: string;
+}
+
+function pathOf(url: string): string {
+  return URL.canParse(url) ? new URL(url).pathname : url;
+}
+
+// Every response of 400 or more that no refusal of the entry expects, by its status and its path. A request that
+// Chromium reports as `net::ERR_ABORTED` is no failed request: the host ends every watch at its timeout and at each
+// change of page or filter (F13).
+export function failedRequestProblems(
+  where: string,
+  responses: readonly Response[],
+  expects: readonly Expected[],
+): string[] {
+  return responses
+    .filter((response) => response.status !== undefined && response.status >= 400)
+    .filter(
+      (response) =>
+        !expects.some((expected) => expected.status === response.status && expected.path === pathOf(response.url)),
+    )
+    .map((response) => `${where}: a request failed with ${response.status}: ${response.url}`);
+}
+
+// P9: the parts present
+
+// What a part was found as: how many elements it matched, or, for the titles of the columns of a list, the titles read
+// in their order.
+export type FoundPart =
+  | { readonly label: string; readonly count: number }
+  | { readonly label: string; readonly titles: readonly string[]; readonly expected: readonly string[] };
+
+// Each part that was not found once, and the titles of the columns of a list that are not those expected, in order.
+export function partProblems(where: string, found: readonly FoundPart[]): string[] {
+  return found.flatMap((part) => {
+    if ("count" in part) {
+      return part.count === 1 ? [] : [`${where}: the part ${part.label} was found ${part.count} times, not once`];
+    }
+    return part.titles.join("|") === part.expected.join("|")
+      ? []
+      : [`${where}: the columns are ${part.titles.join(", ")}, not ${part.expected.join(", ")}`];
+  });
+}
+
+// P10: no link is nested in a link
+
+// An `a` or a `button` in the subtree of the extension, by its text, with the tag of the nearest `a` or `button` that
+// holds it, or null.
+export interface Control {
+  readonly tag: string;
+  readonly text: string;
+  readonly inside: string | null;
+}
+
+export function nestedLinkProblems(where: string, controls: readonly Control[]): string[] {
+  return controls
+    .filter((control) => control.inside !== null)
+    .map((control) => `${where}: the ${control.tag} "${control.text}" is inside an ${control.inside}`);
+}
+
+// P10: no cell of a column of a list is empty
+
+// A cell of a row of a list, under the head of its column, by the id or the title of that column, null for a cell that
+// is under no head of a column of the list, such as the cell of the menu; its text, and the accessible name of an icon
+// that it holds alone.
+export interface Cell {
+  readonly row: string;
+  readonly column: string | null;
+  readonly text: string;
+  readonly icon?: string;
+}
+
+// Each cell of a column of the list with no text and no icon with a name: a missing value says so. A cell that is under
+// none of the columns, the empty cell of the menu, is no cell of a column (R14).
+export function emptyCellProblems(where: string, cells: readonly Cell[], columns: readonly string[]): string[] {
+  return cells
+    .filter((cell) => cell.column !== null && columns.includes(cell.column))
+    .filter((cell) => cell.text.trim() === "" && (cell.icon ?? "").trim() === "")
+    .map((cell) => `${where}: the cell ${cell.column} of the row ${cell.row} is empty`);
+}
+
+// P10: no row of the details is empty
+
+// A row of the details, by its label, with its value as text.
+export interface DetailsRow {
+  readonly label: string;
+  readonly value: string;
+}
+
+export function emptyRowProblems(where: string, rows: readonly DetailsRow[]): string[] {
+  return rows
+    .filter((row) => row.value.trim() === "")
+    .map((row) => `${where}: the row ${row.label} of the details has no value`);
+}
+
+// P10: quantities are humanized
+
+// Whether a word is a raw run of digits: six digits or more and nothing else, or followed by letters alone, a unit.
+// A word that holds digits among letters, hyphens, dots or colons is a name, a version, a digest, an address or a time.
+export function isRawWord(word: string): boolean {
+  return /^\d{6,}[A-Za-z]*$/.test(word);
+}
+
+// A text of a cell or of a value, where it was read.
+export interface Text {
+  readonly where: string;
+  readonly text: string;
+}
+
+export function rawDigitProblems(where: string, texts: readonly Text[]): string[] {
+  return texts.flatMap((text) =>
+    text.text
+      .split(/\s+/)
+      .filter(isRawWord)
+      .map((word) => `${where}: ${text.where} holds the raw quantity ${word}`),
+  );
+}
+
+// P10: a long value is truncated, and has a tooltip
+
+// A cell, by where it is, whether its content is wider than its box, and the text of its tooltip, empty with none.
+export interface CutCell {
+  readonly where: string;
+  readonly cut: boolean;
+  readonly tooltip: string;
+}
+
+export function tooltipProblems(where: string, cells: readonly CutCell[]): string[] {
+  return cells
+    .filter((cell) => cell.cut && cell.tooltip.trim() === "")
+    .map((cell) => `${where}: ${cell.where} is cut and has no tooltip`);
+}
+
+// P10: rows and their parts do not overlap, and nothing overflows
+
+// A box of the window, by what it is.
+export interface Box {
+  readonly name: string;
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+// Two boxes overlap when they share more than a pixel each way, since the boxes that a page gives are rounded (P10).
+export const OVERLAP = 1;
+
+function shared(from: number, to: number, otherFrom: number, otherTo: number): number {
+  return Math.min(to, otherTo) - Math.max(from, otherFrom);
+}
+
+// Each two boxes of a group that overlap: the cells of a row, the label and the value of a row of the details, the
+// parts of a header.
+export function overlapProblems(where: string, groups: readonly (readonly Box[])[]): string[] {
+  return groups.flatMap((boxes) =>
+    boxes.flatMap((box, index) =>
+      boxes
+        .slice(index + 1)
+        .filter(
+          (other) =>
+            shared(box.left, box.right, other.left, other.right) > OVERLAP &&
+            shared(box.top, box.bottom, other.top, other.bottom) > OVERLAP,
+        )
+        .map((other) => `${where}: ${box.name} and ${other.name} overlap`),
+    ),
+  );
+}
+
+// The widths of the frame at a size of the window, as the reader gives them: the width of the window of the frame and
+// that of its document, and, on the page of the tree, the width of the content of its list and of its box.
+export interface Widths {
+  readonly window: number;
+  readonly document: number;
+  readonly list?: { readonly content: number; readonly box: number };
+}
+
+// Whether the document of the frame scrolls sideways at a size of the window, and the list of the tree at 1280 and
+// above; at 1024 the list of the tree scrolls by the minimum widths of its columns, by the design of SPEC-0005, so its
+// overflow in pixels is measured and no problem (F16).
+export function overflowProblems(
+  where: string,
+  width: number,
+  widths: Widths,
+): { readonly problems: string[]; readonly measured: string[] } {
+  const problems =
+    widths.document > widths.window
+      ? [`${where}: at ${width} px the document is ${widths.document - widths.window} px wider than its window`]
+      : [];
+  const list = widths.list;
+
+  if (list === undefined || list.content <= list.box) return { problems, measured: [] };
+  if (width < 1280) {
+    return {
+      problems,
+      measured: [`${where}: at ${width} px the list of the tree scrolls by ${list.content - list.box} px`],
+    };
+  }
+  return {
+    problems: [
+      ...problems,
+      `${where}: at ${width} px the list of the tree is ${list.content - list.box} px wider than its box`,
+    ],
+    measured: [],
+  };
+}
+
+// P10: every row, not those in view
+
+// The number of rows that the header of a list of the host states: that of "N items", or the first of "Filtered: N /
+// M" when a filter is on (freelens:packages/core/src/renderer/components/item-object-list/header.tsx:56-69).
+export function rowsOfHeader(header: string): number | undefined {
+  const filtered = /Filtered:\s*(\d+)\s*\/\s*\d+/.exec(header);
+  const items = /(\d+)\s+items?\b/.exec(header);
+  const found = filtered ?? items;
+
+  return found === null ? undefined : Number(found[1]);
+}
+
+// The rows read against the count that the header of the list states.
+export function rowCountProblems(where: string, read: number, header: string): string[] {
+  const stated = rowsOfHeader(header);
+
+  if (stated === undefined) return [`${where}: the header of the list states no count: "${header}"`];
+  return read < stated ? [`${where}: ${read} rows read, where the header of the list states ${stated}`] : [];
+}
+
+// The windows of rows that the reader read of the tree, from its top to its end, each the ids of its rows in order,
+// against the row drawn last with the list at its end: each window shares a row with the one before it, and the last
+// row read is that one.
+export function treeWindowProblems(where: string, windows: readonly (readonly string[])[], last: string): string[] {
+  const apart = windows
+    .slice(1)
+    .flatMap((rows, index) =>
+      rows.some((row) => windows[index].includes(row))
+        ? []
+        : [`${where}: the window of rows ${index + 2} shares no row with the one before it`],
+    );
+  const read = windows.at(-1)?.at(-1);
+
+  return [...apart, ...(read === last ? [] : [`${where}: the last row read is ${read ?? "none"}, not ${last}`])];
+}
+
+// P10: the resize of a column
+
+// The width of each column of the page of the Clusters, by its id, before a drag and after the resets: each the same
+// to a tenth of a pixel (F8).
+export function widthProblems(
+  where: string,
+  before: Readonly<Record<string, number>>,
+  after: Readonly<Record<string, number>>,
+): string[] {
+  return Object.entries(before).flatMap(([column, width]) => {
+    const now = after[column];
+
+    return now !== undefined && Math.abs(now - width) < 0.1
+      ? []
+      : [
+          `${where}: the column ${column} is ${now?.toFixed(1) ?? "gone"} px wide, not ${width.toFixed(1)} px as before the drag`,
+        ];
+  });
+}
+
+// The id of the table of the page of the Clusters, by which the host saves its widths (F8).
+export const CLUSTERS_TABLE = "clusterApiClustersTable";
+
+// The file of the storage of a frame of a cluster, as JSON: its entry of the table of the page of the Clusters, under
+// the key `column-resizes`, is `{}` once every column is given back (F8).
+export function storageProblems(where: string, storage: unknown): string[] {
+  const resizes = (storage as { "column-resizes"?: Record<string, unknown> } | null)?.["column-resizes"];
+  const entry = resizes?.[CLUSTERS_TABLE];
+
+  if (entry !== null && typeof entry === "object" && Object.keys(entry).length === 0) return [];
+  return [`${where}: the storage holds ${JSON.stringify(entry ?? null)} for the table ${CLUSTERS_TABLE}, not {}`];
+}
+
+// P10: what a reference opened
+
+// The test ids of the states of an object that is not found, not read or not valid, of the extension (R13).
+export const NOT_FOUND_STATES = [
+  "capi-details-not-found",
+  "capi-details-not-read",
+  "capi-details-invalid",
+  "capi-tree-not-found",
+  "capi-tree-details-absent",
+  "capi-tree-details-invalid",
+] as const;
+
+// A reference of the details: a link of the host, by its text and the parameter of the details of the host in its
+// `href`; or a button of the extension, by what its attribute `data-capi-opens` says that it opens (P10).
+export type Reference =
+  | { readonly tag: "a"; readonly text: string; readonly kubeDetails: string }
+  | { readonly tag: "button"; readonly text: string; readonly opens: string };
+
+// What the frame showed once the reference was followed: the parameters of its address, the title of the drawer of the
+// extension and that of the details of the host over it, with the words of those details, the test ids of the states of
+// an object that is not found that it shows, the row of the tree that is active, and the GETs answered 404 meanwhile.
+export interface Opened {
+  readonly page: string;
+  readonly params: Readonly<Record<string, string>>;
+  readonly title: string;
+  readonly hostTitle?: string;
+  readonly hostText?: string;
+  readonly states: readonly string[];
+  readonly activeRow?: string;
+  readonly notFound: number;
+}
+
+// What the attribute `data-capi-opens` of a button of the details says, split in what it opens and its target.
+export function opensOf(value: string): { readonly what: string; readonly target: string } {
+  const at = value.indexOf(":");
+
+  return at === -1 ? { what: value, target: "" } : { what: value.slice(0, at), target: value.slice(at + 1) };
+}
+
+// Whether what opened is the object that the reference named, with no state of an object that is not found (P10; F17).
+export function openedProblems(where: string, reference: Reference, opened: Opened): string[] {
+  const name = `${where}: the reference "${reference.text}"`;
+  const notFound = [
+    ...opened.states.map((state) => `${name} opened the state ${state}`),
+    ...(opened.notFound > 0 ? [`${name} met ${opened.notFound} GET answered 404`] : []),
+  ];
+
+  if (reference.tag === "a") {
+    const hostTitle = opened.hostTitle ?? "";
+    const failed =
+      /Resource loading has failed:/.test(opened.hostText ?? "") && /not found/.test(opened.hostText ?? "");
+
+    return [
+      ...(hostTitle.trim() === "" ? [`${name} opened the details of the host with an empty title`] : []),
+      ...(hostTitle.trim() !== "" && !hostTitle.trim().endsWith(reference.text.trim())
+        ? [`${name} opened the details of the host of ${hostTitle}`]
+        : []),
+      ...(failed ? [`${name} opened details of the host whose loading failed: not found`] : []),
+      ...(opened.params.kubeDetails === reference.kubeDetails
+        ? []
+        : [
+            `${name} opened the details of the host at ${opened.params.kubeDetails ?? "none"}, not ${reference.kubeDetails}`,
+          ]),
+      ...notFound,
+    ];
+  }
+
+  const { what, target } = opensOf(reference.opens);
+  const opens = (() => {
+    switch (what) {
+      case "cluster":
+        return opened.page === "clusters" &&
+          opened.params.details === target &&
+          opened.title === `Cluster: ${target.split("/")[1]}`
+          ? []
+          : [
+              `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details ?? "none"}, not the Cluster ${target}`,
+            ];
+      case "node":
+        return opened.page === "cluster-tree" && opened.params.details === target && opened.activeRow === target
+          ? []
+          : [`${name} opened ${opened.page} at the node ${opened.params.details ?? "none"}, not ${target}`];
+      case "tree":
+        return opened.page === "cluster-tree" && opened.params.cluster === target
+          ? []
+          : [`${name} opened ${opened.page} of ${opened.params.cluster ?? "no Cluster"}, not the tree of ${target}`];
+      case "page":
+        return opened.page === "clusters" ? [] : [`${name} opened ${opened.page}, not the page of the Clusters`];
+      default:
+        return [`${name} says that it opens "${reference.opens}", which is nothing that a button of the details opens`];
+    }
+  })();
+
+  return [...opens, ...notFound];
+}
+
+// P10: no color is authored by the extension
+
+// A color in one of the forms that the frame gives it (F5): `rgb(r, g, b)` or `rgba(r, g, b, a)`, with the channels
+// from 0 to 255, or `color(srgb r g b / a)`, with the channels as fractions of 1; the alpha 1 when it is not given.
+export interface Rgba {
+  readonly r: number;
+  readonly g: number;
+  readonly b: number;
+  readonly a: number;
+}
+
+export function parseColor(text: string): Rgba | undefined {
+  const rgb = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+))?\s*\)$/.exec(text.trim());
+
+  if (rgb !== null) {
+    return { r: Number(rgb[1]), g: Number(rgb[2]), b: Number(rgb[3]), a: rgb[4] === undefined ? 1 : Number(rgb[4]) };
+  }
+
+  const srgb = /^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\s*\)$/.exec(text.trim());
+
+  if (srgb !== null) {
+    return {
+      r: Number(srgb[1]) * 255,
+      g: Number(srgb[2]) * 255,
+      b: Number(srgb[3]) * 255,
+      a: srgb[4] === undefined ? 1 : Number(srgb[4]),
+    };
+  }
+  return undefined;
+}
+
+// Whether two colors are the same, each channel within one step of 255, the alphas within a hundredth.
+function sameColor(left: Rgba, right: Rgba): boolean {
+  return (
+    Math.abs(left.r - right.r) <= 1 &&
+    Math.abs(left.g - right.g) <= 1 &&
+    Math.abs(left.b - right.b) <= 1 &&
+    Math.abs(left.a - right.a) <= 0.01
+  );
+}
+
+// The alpha of the background of a mark of a mixed tone: the token of its tone at 20 percent
+// (src/renderer/components/marks.module.scss:34; F5).
+export const MARK_ALPHA = 0.2;
+
+// A mark as the reader gives it: where it is, its word, whether its tone is that of Unknown, the colors of its border,
+// of its background and of its word, the token of its tone read through an element made for it in the same frame, and
+// the color that the element that holds the mark computes.
+export interface MarkColors {
+  readonly where: string;
+  readonly word: string;
+  readonly unknown: boolean;
+  readonly border: string;
+  readonly background: string;
+  readonly color: string;
+  readonly token: string;
+  readonly holder: string;
+}
+
+// Each mark whose border is not the token of its tone, whose background is not that token at 20 percent, or the token
+// itself for the tone of Unknown, or whose word is not in the color of what holds it (P10; H9; F5, F9).
+export function colorProblems(where: string, marks: readonly MarkColors[]): string[] {
+  return marks.flatMap((mark) => {
+    const name = `${where}: the mark ${mark.word} of ${mark.where}`;
+    const token = parseColor(mark.token);
+    const border = parseColor(mark.border);
+    const background = parseColor(mark.background);
+    const color = parseColor(mark.color);
+    const holder = parseColor(mark.holder);
+
+    if (
+      token === undefined ||
+      border === undefined ||
+      background === undefined ||
+      color === undefined ||
+      holder === undefined
+    ) {
+      return [
+        `${name}: a color in no form of F5 (${[mark.token, mark.border, mark.background, mark.color, mark.holder].join("; ")})`,
+      ];
+    }
+
+    const expected = mark.unknown ? token : { ...token, a: MARK_ALPHA };
+
+    return [
+      ...(sameColor(border, token)
+        ? []
+        : [`${name}: the border ${mark.border} is not the token of its tone, ${mark.token}`]),
+      ...(sameColor(background, expected)
+        ? []
+        : [
+            `${name}: the background ${mark.background} is not the token of its tone${mark.unknown ? "" : ` at ${MARK_ALPHA}`}, ${mark.token}`,
+          ]),
+      ...(sameColor(color, holder)
+        ? []
+        : [`${name}: the word is ${mark.color}, not the color of what holds it, ${mark.holder}`]),
+    ];
+  });
+}
+
+// P11: the contrast
+
+// A color over another, as the browser composes a color with an alpha over what is under it.
+export function composed(over: Rgba, under: Rgba): Rgba {
+  return {
+    r: over.r * over.a + under.r * (1 - over.a),
+    g: over.g * over.a + under.g * (1 - over.a),
+    b: over.b * over.a + under.b * (1 - over.a),
+    a: 1,
+  };
+}
+
+function linear(channel: number): number {
+  const value = channel / 255;
+
+  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+}
+
+function luminance(color: Rgba): number {
+  return 0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b);
+}
+
+// The contrast ratio of two opaque colors, from 1 to 21, as WCAG defines it.
+export function contrastRatio(left: Rgba, right: Rgba): number {
+  const [light, dark] = [luminance(left), luminance(right)].sort((a, b) => b - a);
+
+  return (light + 0.05) / (dark + 0.05);
+}
+
+// The ratio that `high-contrast` states for its text, the WCAG AAA contrast (H5).
+export const HIGH_CONTRAST_RATIO = 7;
+
+// A mark of P11, as the reader gives it: where it is, whether its tone is that of Unknown, the color of its word, its
+// background as the frame gives it, and the background of the element under it.
+export interface MarkContrast {
+  readonly where: string;
+  readonly word: string;
+  readonly unknown: boolean;
+  readonly color: string;
+  readonly background: string;
+  readonly under: string;
+}
+
+// The ratio of the word of a mark on its background composed over what is under it.
+export function contrastOf(mark: MarkContrast): number | undefined {
+  const color = parseColor(mark.color);
+  const background = parseColor(mark.background);
+  const under = parseColor(mark.under);
+
+  if (color === undefined || background === undefined || under === undefined) return undefined;
+  return contrastRatio(composed(color, composed(background, under)), composed(background, under));
+}
+
+// The contrast of the marks of an entry in a theme (P11): the lowest ratio of a mark of a mixed tone, and that of a
+// mark of the tone of Unknown, apart, each with its mark, which the report writes under "Measured"; and, in
+// `high-contrast`, each mark of a mixed tone under 7 to 1, a failed check. A mark of the tone of Unknown, whose
+// background is the token of the host, is measured and never failed.
+export function contrastProblems(
+  where: string,
+  theme: string,
+  marks: readonly MarkContrast[],
+): { readonly problems: string[]; readonly measured: string[] } {
+  const problems: string[] = [];
+  const lowest: { mixed?: { ratio: number; mark: MarkContrast }; unknown?: { ratio: number; mark: MarkContrast } } = {};
+
+  for (const mark of marks) {
+    const ratio = contrastOf(mark);
+
+    if (ratio === undefined) {
+      problems.push(`${where}: the mark ${mark.word} of ${mark.where} has a color in no form of F5`);
+      continue;
+    }
+
+    const kind = mark.unknown ? "unknown" : "mixed";
+
+    if (lowest[kind] === undefined || ratio < (lowest[kind]?.ratio ?? Infinity)) lowest[kind] = { ratio, mark };
+    if (!mark.unknown && theme === "high-contrast" && ratio < HIGH_CONTRAST_RATIO) {
+      problems.push(`${where}: the mark ${mark.word} of ${mark.where} is at ${ratio.toFixed(2)} to 1, under 7 to 1`);
+    }
+  }
+
+  const measured = (["mixed", "unknown"] as const).flatMap((kind) => {
+    const found = lowest[kind];
+
+    return found === undefined
+      ? []
+      : [
+          `${where}: the lowest contrast of a mark ${kind === "mixed" ? "of a mixed tone" : "of the tone of Unknown, of the theme"}, ${found.ratio.toFixed(2)} to 1, ${found.mark.word} of ${found.mark.where}`,
+        ];
+  });
+
+  return { problems, measured };
+}
+
+// P11: the keyboard
+
+// A control of a place as the keyboard path reads it: by its name, whether it is of the extension or of the host,
+// whether it is disabled, whether Tab stopped on it, and, with the focus, the outline drawn where the view draws it, on
+// the control itself or on the row of the active node of the tree, its style, its width in pixels and its color, with
+// the color of the token that the views give the focus.
+export interface FocusControl {
+  readonly name: string;
+  readonly ofExtension: boolean;
+  readonly disabled: boolean;
+  readonly reached: boolean;
+  readonly outline?: { readonly style: string; readonly width: number; readonly color: string };
+  readonly token: string;
+  // How the host shows the focus of its control, as found: a ring, a line, a shadow, or nothing.
+  readonly host?: string;
+}
+
+// Each control of the extension that is not disabled and that Tab did not reach, or whose focus is not an outline drawn
+// in the token of the theme; the controls of the host are measured, where Tab stops and how each shows its focus, and
+// no failure (P11; F10).
+export function keyboardProblems(
+  where: string,
+  controls: readonly FocusControl[],
+): { readonly problems: string[]; readonly measured: string[] } {
+  const problems: string[] = [];
+  const measured: string[] = [];
+
+  for (const control of controls) {
+    if (!control.ofExtension) {
+      measured.push(
+        `${where}: the control of the host ${control.name}: ${control.reached ? "Tab stops on it" : "Tab does not stop on it"}, its focus ${control.host ?? "not shown"}`,
+      );
+      continue;
+    }
+    if (control.disabled) continue;
+    if (!control.reached) problems.push(`${where}: Tab does not reach ${control.name}`);
+
+    const outline = control.outline;
+    const color = parseColor(outline?.color ?? "");
+    const token = parseColor(control.token);
+    const drawn =
+      outline !== undefined &&
+      outline.style !== "none" &&
+      outline.width > 0 &&
+      color !== undefined &&
+      token !== undefined &&
+      sameColor(color, token);
+
+    if (control.reached && !drawn) {
+      problems.push(
+        `${where}: ${control.name} shows no outline in the token of the focus, ${control.token}, with the focus${outline === undefined ? "" : ` (${outline.style} ${outline.width}px ${outline.color})`}`,
+      );
+    }
+  }
+  return { problems, measured };
+}

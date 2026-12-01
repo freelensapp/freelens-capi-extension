@@ -1,0 +1,472 @@
+// The functions of the walk of the pass before a milestone review that judge what a reader read (SPEC-0007, "Tests",
+// "Unit", `pre-review-checks.test.ts`; P9 to P11), on boxes, texts and colors as a reader gives them, each with a case
+// that it holds on and a case that it fails on. The readers are tried by the planted runs ("Seen failing").
+
+import { describe, expect, it } from "vitest";
+import { CLUSTERS_COLUMN_IDS, CLUSTERS_COLUMNS } from "../e2e/scripts/pre-review-catalog.mts";
+import {
+  CLUSTERS_TABLE,
+  colorProblems,
+  composed,
+  contrastOf,
+  contrastProblems,
+  contrastRatio,
+  emptyCellProblems,
+  emptyRowProblems,
+  failedRequestProblems,
+  isRawWord,
+  keyboardProblems,
+  NOT_FOUND_STATES,
+  nestedLinkProblems,
+  nothingRead,
+  openedProblems,
+  opensOf,
+  overflowProblems,
+  overlapProblems,
+  parseColor,
+  partProblems,
+  rawDigitProblems,
+  rowCountProblems,
+  rowsOfHeader,
+  storageProblems,
+  tooltipProblems,
+  treeWindowProblems,
+  widthProblems,
+} from "../e2e/scripts/pre-review-checks.mts";
+
+import type { FocusControl, MarkColors, MarkContrast, Opened } from "../e2e/scripts/pre-review-checks.mts";
+
+const WHERE = "clusters every-state";
+
+describe("the checks of every entry (P9)", () => {
+  it("fail on a failed request that no entry expects, and not on one that it expects, nor on a watch that Chromium aborted (F13)", () => {
+    const responses = [
+      {
+        url: "https://a.renderer.freelens.app/api-kube/apis/cluster.x-k8s.io/v1beta2/namespaces/x/clusters/y",
+        status: 404,
+      },
+      { url: "https://a.renderer.freelens.app/api-kube/api/v1/namespaces/x/secrets", status: 403 },
+      {
+        url: "https://a.renderer.freelens.app/api-kube/apis/cluster.x-k8s.io/v1beta2/clusters?watch=1",
+        failure: "net::ERR_ABORTED",
+      },
+      { url: "https://a.renderer.freelens.app/api-kube/api/v1/namespaces", status: 200 },
+    ];
+
+    expect(
+      failedRequestProblems(WHERE, responses, [{ status: 403, path: "/api-kube/api/v1/namespaces/x/secrets" }]),
+    ).toEqual([
+      `${WHERE}: a request failed with 404: https://a.renderer.freelens.app/api-kube/apis/cluster.x-k8s.io/v1beta2/namespaces/x/clusters/y`,
+    ]);
+    expect(failedRequestProblems(WHERE, responses.slice(2), [])).toEqual([]);
+  });
+
+  it("find each part once, and the columns of a list in their order", () => {
+    expect(
+      partProblems(WHERE, [
+        { label: "the button Open the tree of this Cluster", count: 1 },
+        { label: "the columns", titles: CLUSTERS_COLUMNS, expected: CLUSTERS_COLUMNS },
+      ]),
+    ).toEqual([]);
+    expect(
+      partProblems(WHERE, [
+        { label: "the row Tree", count: 0 },
+        { label: "the title", count: 2 },
+        { label: "the columns", titles: ["Name", "Age"], expected: ["Age", "Name"] },
+      ]),
+    ).toEqual([
+      `${WHERE}: the part the row Tree was found 0 times, not once`,
+      `${WHERE}: the part the title was found 2 times, not once`,
+      `${WHERE}: the columns are Name, Age, not Age, Name`,
+    ]);
+  });
+
+  it("fail on a reader that read nothing on an entry with something to read", () => {
+    expect(nothingRead(WHERE, "empty-cells", 0)).toEqual([`${WHERE}: empty-cells: nothing read`]);
+    expect(nothingRead(WHERE, "empty-cells", 240)).toEqual([]);
+  });
+});
+
+describe("the rules of the kit that a page shows (P10)", () => {
+  it("fail on a link in a link, and on a button in a link, and not on links side by side", () => {
+    expect(
+      nestedLinkProblems(WHERE, [
+        { tag: "a", text: "freelens-capi-healthy-dev", inside: null },
+        { tag: "button", text: "Open the tree of this Cluster", inside: null },
+      ]),
+    ).toEqual([]);
+    expect(
+      nestedLinkProblems(WHERE, [
+        { tag: "a", text: "inner", inside: "a" },
+        { tag: "button", text: "button", inside: "a" },
+      ]),
+    ).toEqual([`${WHERE}: the a "inner" is inside an a`, `${WHERE}: the button "button" is inside an a`]);
+  });
+
+  it("fail on a cell of a column with no text, not on one with an icon that has a name, nor on the empty cell of the menu, which is no cell of a column", () => {
+    const cells = [
+      { row: "freelens-capi-healthy", column: "version", text: "" },
+      { row: "freelens-capi-healthy", column: "status", text: " ", icon: "check_circle" },
+      { row: "freelens-capi-healthy", column: null, text: "" },
+      { row: "freelens-capi-healthy", column: "name", text: "freelens-capi-healthy" },
+    ];
+
+    expect(emptyCellProblems(WHERE, cells, CLUSTERS_COLUMN_IDS)).toEqual([
+      `${WHERE}: the cell version of the row freelens-capi-healthy is empty`,
+    ]);
+    expect(emptyCellProblems(WHERE, cells.slice(1), CLUSTERS_COLUMN_IDS)).toEqual([]);
+  });
+
+  it("fail on a row of the details with no value", () => {
+    expect(
+      emptyRowProblems(WHERE, [
+        { label: "Version", value: "v1.34.1" },
+        { label: "Tree", value: "" },
+      ]),
+    ).toEqual([`${WHERE}: the row Tree of the details has no value`]);
+    expect(emptyRowProblems(WHERE, [{ label: "Version", value: "N/A" }])).toEqual([]);
+  });
+
+  it("take 123456 and 1234567s for raw quantities, and neither 12345, nor a name or a digest that holds six digits", () => {
+    expect(["123456", "1234567s"].map(isRawWord)).toEqual([true, true]);
+    expect(
+      ["12345", "freelens-capi-123456", "sha256:1234567890abcdef", "v1.123456.0", "10:11:12"].map(isRawWord),
+    ).toEqual([false, false, false, false, false]);
+    expect(rawDigitProblems(WHERE, [{ where: "the cell age", text: "for 1234567s" }])).toEqual([
+      `${WHERE}: the cell age holds the raw quantity 1234567s`,
+    ]);
+    expect(rawDigitProblems(WHERE, [{ where: "the cell age", text: "20 days" }])).toEqual([]);
+  });
+
+  it("fail on a cell that is cut with no tooltip, and not on one that is cut with a tooltip", () => {
+    expect(
+      tooltipProblems(WHERE, [
+        { where: "the name of freelens-capi-machine-pools", cut: true, tooltip: "freelens-capi-machine-pools" },
+        { where: "the version of freelens-capi-healthy", cut: false, tooltip: "" },
+      ]),
+    ).toEqual([]);
+    expect(tooltipProblems(WHERE, [{ where: "the name of a row", cut: true, tooltip: "" }])).toEqual([
+      `${WHERE}: the name of a row is cut and has no tooltip`,
+    ]);
+  });
+
+  it("fail on two boxes that share more than a pixel, and not on two that touch", () => {
+    const label = { name: "the label Version", left: 0, top: 0, right: 100, bottom: 20 };
+
+    expect(
+      overlapProblems(WHERE, [[label, { name: "its value", left: 100.5, top: 0, right: 300, bottom: 20 }]]),
+    ).toEqual([]);
+    expect(overlapProblems(WHERE, [[label, { name: "its value", left: 60, top: 5, right: 300, bottom: 20 }]])).toEqual([
+      `${WHERE}: the label Version and its value overlap`,
+    ]);
+  });
+
+  it("fail on a page wider than its window at any size, and measure the list of the tree at 1024, which scrolls by design (F16)", () => {
+    expect(overflowProblems(WHERE, 1280, { window: 1205, document: 1205 })).toEqual({ problems: [], measured: [] });
+    expect(overflowProblems(WHERE, 1920, { window: 1845, document: 1900 }).problems).toEqual([
+      `${WHERE}: at 1920 px the document is 55 px wider than its window`,
+    ]);
+    expect(overflowProblems(WHERE, 1024, { window: 949, document: 949, list: { content: 956, box: 949 } })).toEqual({
+      problems: [],
+      measured: [`${WHERE}: at 1024 px the list of the tree scrolls by 7 px`],
+    });
+    expect(
+      overflowProblems(WHERE, 1024, { window: 949, document: 960, list: { content: 956, box: 949 } }).problems,
+    ).toEqual([`${WHERE}: at 1024 px the document is 11 px wider than its window`]);
+    expect(
+      overflowProblems(WHERE, 1280, { window: 1205, document: 1205, list: { content: 1212, box: 1205 } }).problems,
+    ).toEqual([`${WHERE}: at 1280 px the list of the tree is 7 px wider than its box`]);
+  });
+
+  it("read the count of the header of a list, and fail on rows read that are fewer than it states", () => {
+    expect(rowsOfHeader("24 items")).toBe(24);
+    expect(rowsOfHeader("Filtered: 1 / 24")).toBe(1);
+    expect(rowCountProblems(WHERE, 24, "24 items")).toEqual([]);
+    expect(rowCountProblems(WHERE, 23, "24 items")).toEqual([
+      `${WHERE}: 23 rows read, where the header of the list states 24`,
+    ]);
+    expect(rowCountProblems(WHERE, 3, "Clusters")).toEqual([
+      `${WHERE}: the header of the list states no count: "Clusters"`,
+    ]);
+  });
+
+  it("fail on windows of the tree that share no row, and on a last row that was not reached", () => {
+    expect(
+      treeWindowProblems(
+        WHERE,
+        [
+          ["a", "b", "c"],
+          ["c", "d", "e"],
+        ],
+        "e",
+      ),
+    ).toEqual([]);
+    expect(
+      treeWindowProblems(
+        WHERE,
+        [
+          ["a", "b"],
+          ["c", "d"],
+        ],
+        "d",
+      ),
+    ).toEqual([`${WHERE}: the window of rows 2 shares no row with the one before it`]);
+    expect(
+      treeWindowProblems(
+        WHERE,
+        [
+          ["a", "b"],
+          ["b", "c"],
+        ],
+        "e",
+      ),
+    ).toEqual([`${WHERE}: the last row read is c, not e`]);
+  });
+
+  it("fail on a width that is not back to a tenth of a pixel after the resets, and on a storage that still holds a column (F8)", () => {
+    const before = { name: 220.04, age: 80 };
+
+    expect(widthProblems(WHERE, before, { name: 220.1, age: 80 })).toEqual([]);
+    expect(widthProblems(WHERE, before, { name: 230, age: 80 })).toEqual([
+      `${WHERE}: the column name is 230.0 px wide, not 220.0 px as before the drag`,
+    ]);
+    expect(storageProblems(WHERE, { "column-resizes": { [CLUSTERS_TABLE]: {} } })).toEqual([]);
+    expect(storageProblems(WHERE, { "column-resizes": { [CLUSTERS_TABLE]: { name: 1.4 } } })).toEqual([
+      `${WHERE}: the storage holds {"name":1.4} for the table ${CLUSTERS_TABLE}, not {}`,
+    ]);
+  });
+});
+
+describe("what a reference opened (P10; F17)", () => {
+  const opened: Opened = {
+    page: "clusters",
+    params: { details: "freelens-capi-healthy/freelens-capi-healthy", kubeDetails: "" },
+    title: "Cluster: freelens-capi-healthy",
+    states: [],
+    notFound: 0,
+  };
+
+  it("hold on the Cluster that a button named, and fail on another, and on each state of an object that is not found", () => {
+    const button = {
+      tag: "button" as const,
+      text: "freelens-capi-healthy",
+      opens: "cluster:freelens-capi-healthy/freelens-capi-healthy",
+    };
+
+    expect(openedProblems(WHERE, button, opened)).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...opened, params: { details: "a/b" }, title: "Cluster: b" })).toEqual([
+      `${WHERE}: the reference "freelens-capi-healthy" opened clusters "Cluster: b" at a/b, not the Cluster freelens-capi-healthy/freelens-capi-healthy`,
+    ]);
+    // A Cluster of the same name in another namespace: the title alone does not tell it.
+    expect(
+      openedProblems(WHERE, button, { ...opened, params: { details: "freelens-capi-paused/freelens-capi-healthy" } }),
+    ).toEqual([
+      `${WHERE}: the reference "freelens-capi-healthy" opened clusters "Cluster: freelens-capi-healthy" at freelens-capi-paused/freelens-capi-healthy, not the Cluster freelens-capi-healthy/freelens-capi-healthy`,
+    ]);
+    for (const state of NOT_FOUND_STATES) {
+      expect(openedProblems(WHERE, button, { ...opened, states: [state] })).toEqual([
+        `${WHERE}: the reference "freelens-capi-healthy" opened the state ${state}`,
+      ]);
+    }
+  });
+
+  it("hold on the node, the tree and the page that a button named, and fail on another", () => {
+    const node = "cluster.x-k8s.io/Machine/freelens-capi-healthy-x";
+    const tree: Opened = {
+      page: "cluster-tree",
+      params: { cluster: "freelens-capi-healthy/freelens-capi-healthy", details: node },
+      title: `Machine: freelens-capi-healthy/freelens-capi-healthy-x`,
+      states: [],
+      activeRow: node,
+      notFound: 0,
+    };
+
+    expect(opensOf(`node:${node}`)).toEqual({ what: "node", target: node });
+    expect(openedProblems(WHERE, { tag: "button", text: "x", opens: `node:${node}` }, tree)).toEqual([]);
+    expect(
+      openedProblems(WHERE, { tag: "button", text: "x", opens: `node:${node}` }, { ...tree, activeRow: "another" }),
+    ).toEqual([`${WHERE}: the reference "x" opened cluster-tree at the node ${node}, not ${node}`]);
+    expect(
+      openedProblems(
+        WHERE,
+        { tag: "button", text: "t", opens: "tree:freelens-capi-healthy/freelens-capi-healthy" },
+        tree,
+      ),
+    ).toEqual([]);
+    expect(openedProblems(WHERE, { tag: "button", text: "t", opens: "tree:a/b" }, tree)).toEqual([
+      `${WHERE}: the reference "t" opened cluster-tree of freelens-capi-healthy/freelens-capi-healthy, not the tree of a/b`,
+    ]);
+    expect(openedProblems(WHERE, { tag: "button", text: "p", opens: "page" }, opened)).toEqual([]);
+    expect(openedProblems(WHERE, { tag: "button", text: "p", opens: "page" }, tree)).toEqual([
+      `${WHERE}: the reference "p" opened cluster-tree, not the page of the Clusters`,
+    ]);
+    expect(openedProblems(WHERE, { tag: "button", text: "q", opens: "" }, tree)).toEqual([
+      `${WHERE}: the reference "q" says that it opens "", which is nothing that a button of the details opens`,
+    ]);
+  });
+
+  it("hold on the details of the host of the object that a link named, and fail on those of an object that does not exist", () => {
+    const link = { tag: "a" as const, text: "freelens-capi-healthy-dev", kubeDetails: "/apis/a/b" };
+    const host = {
+      ...opened,
+      params: { ...opened.params, kubeDetails: "/apis/a/b" },
+      hostTitle: "DevCluster: freelens-capi-healthy-dev",
+      hostText: "Created 2 hours ago",
+    };
+
+    expect(openedProblems(WHERE, link, host)).toEqual([]);
+    expect(
+      openedProblems(WHERE, link, {
+        ...host,
+        hostTitle: "",
+        hostText: 'Resource loading has failed: devclusters "freelens-capi-healthy-dev" not found',
+        notFound: 1,
+      }),
+    ).toEqual([
+      `${WHERE}: the reference "freelens-capi-healthy-dev" opened the details of the host with an empty title`,
+      `${WHERE}: the reference "freelens-capi-healthy-dev" opened details of the host whose loading failed: not found`,
+      `${WHERE}: the reference "freelens-capi-healthy-dev" met 1 GET answered 404`,
+    ]);
+    expect(openedProblems(WHERE, link, { ...host, params: { kubeDetails: "/apis/c/d" } })).toEqual([
+      `${WHERE}: the reference "freelens-capi-healthy-dev" opened the details of the host at /apis/c/d, not /apis/a/b`,
+    ]);
+  });
+});
+
+describe("the colors, in the forms of F5 (P10)", () => {
+  const mark: MarkColors = {
+    where: "the row freelens-capi-healthy",
+    word: "Healthy",
+    unknown: false,
+    border: "rgb(76, 175, 80)",
+    background: "color(srgb 0.298039 0.686275 0.313725 / 0.2)",
+    color: "rgb(142, 146, 151)",
+    token: "rgb(76, 175, 80)",
+    holder: "rgb(142, 146, 151)",
+  };
+
+  it("read the forms that the frame gives", () => {
+    expect(parseColor("rgb(76, 175, 80)")).toEqual({ r: 76, g: 175, b: 80, a: 1 });
+    expect(parseColor("rgba(0, 0, 0, 0.5)")).toEqual({ r: 0, g: 0, b: 0, a: 0.5 });
+    expect(parseColor("color(srgb 1 0 0.5 / 0.2)")).toEqual({ r: 255, g: 0, b: 127.5, a: 0.2 });
+    expect(parseColor("#4caf50")).toBeUndefined();
+  });
+
+  it("hold on a mark that takes the token of its tone and the color of what holds it", () => {
+    expect(colorProblems(WHERE, [mark])).toEqual([]);
+    expect(colorProblems(WHERE, [{ ...mark, unknown: true, background: "rgb(76, 175, 80)" }])).toEqual([]);
+  });
+
+  it("fail on a border, a background and a word of another color", () => {
+    expect(colorProblems(WHERE, [{ ...mark, border: "rgb(255, 0, 0)" }])).toEqual([
+      `${WHERE}: the mark Healthy of the row freelens-capi-healthy: the border rgb(255, 0, 0) is not the token of its tone, rgb(76, 175, 80)`,
+    ]);
+    expect(colorProblems(WHERE, [{ ...mark, background: "color(srgb 0.5 0.5 0.5 / 0.2)" }])).toEqual([
+      `${WHERE}: the mark Healthy of the row freelens-capi-healthy: the background color(srgb 0.5 0.5 0.5 / 0.2) is not the token of its tone at 0.2, rgb(76, 175, 80)`,
+    ]);
+    expect(
+      colorProblems(WHERE, [{ ...mark, background: "color(srgb 0.298039 0.686275 0.313725 / 0.5)" }]),
+    ).toHaveLength(1);
+    expect(colorProblems(WHERE, [{ ...mark, color: "rgb(142, 146, 151)", holder: "rgb(85, 85, 85)" }])).toEqual([
+      `${WHERE}: the mark Healthy of the row freelens-capi-healthy: the word is rgb(142, 146, 151), not the color of what holds it, rgb(85, 85, 85)`,
+    ]);
+  });
+});
+
+describe("the contrast (P11)", () => {
+  const mixed: MarkContrast = {
+    where: "the row freelens-capi-healthy",
+    word: "Healthy",
+    unknown: false,
+    color: "rgb(255, 255, 255)",
+    background: "color(srgb 1 1 1 / 0.2)",
+    under: "rgb(0, 0, 0)",
+  };
+
+  it("give black on white 21 to 1, and a word on the token at 20 percent over the color under it", () => {
+    expect(contrastRatio({ r: 0, g: 0, b: 0, a: 1 }, { r: 255, g: 255, b: 255, a: 1 })).toBeCloseTo(21, 5);
+    // Each channel weighs as WCAG weighs it: red on black, 0.2126 of the light of white.
+    expect(contrastRatio({ r: 255, g: 0, b: 0, a: 1 }, { r: 0, g: 0, b: 0, a: 1 })).toBeCloseTo(5.25, 2);
+    expect(composed({ r: 255, g: 255, b: 255, a: 0.2 }, { r: 0, g: 0, b: 0, a: 1 })).toEqual({
+      r: 51,
+      g: 51,
+      b: 51,
+      a: 1,
+    });
+    // White on #333333, the white token at 20 percent over black.
+    expect(contrastOf(mixed)).toBeCloseTo(12.63, 2);
+  });
+
+  it("fail in high-contrast on a mark of a mixed tone under 7 to 1, not on one at 7 to 1, and measure one of the tone of Unknown under it with no failure", () => {
+    // A word of #959595 on black gives 7.0 to 1.
+    const atSeven = { ...mixed, color: "rgb(149, 149, 149)", background: "rgb(0, 0, 0)" };
+    const under = { ...mixed, color: "rgb(90, 90, 90)", background: "rgb(0, 0, 0)" };
+    const unknown = { ...under, word: "Unknown", unknown: true };
+
+    expect(contrastOf(atSeven)).toBeGreaterThanOrEqual(7);
+    expect(contrastProblems(WHERE, "high-contrast", [atSeven]).problems).toEqual([]);
+    expect(contrastProblems(WHERE, "high-contrast", [under]).problems).toEqual([
+      `${WHERE}: the mark Healthy of the row freelens-capi-healthy is at ${contrastOf(under)?.toFixed(2)} to 1, under 7 to 1`,
+    ]);
+    expect(contrastProblems(WHERE, "freelens", [under]).problems).toEqual([]);
+
+    const measured = contrastProblems(WHERE, "high-contrast", [atSeven, unknown]);
+
+    expect(measured.problems).toEqual([]);
+    expect(measured.measured).toEqual([
+      `${WHERE}: the lowest contrast of a mark of a mixed tone, ${contrastOf(atSeven)?.toFixed(2)} to 1, Healthy of the row freelens-capi-healthy`,
+      `${WHERE}: the lowest contrast of a mark of the tone of Unknown, of the theme, ${contrastOf(unknown)?.toFixed(2)} to 1, Unknown of the row freelens-capi-healthy`,
+    ]);
+  });
+});
+
+describe("the keyboard (P11)", () => {
+  const token = "rgb(59, 130, 246)";
+  const name: FocusControl = {
+    name: "the name freelens-capi-healthy",
+    ofExtension: true,
+    disabled: false,
+    reached: true,
+    outline: { style: "solid", width: 2, color: token },
+    token,
+  };
+
+  it("hold on a control of the extension that Tab reached with its outline in the token, and on the tree with its outline on the row of its active node", () => {
+    const tree = { ...name, name: "the tree, on the row of its active node" };
+
+    expect(keyboardProblems(WHERE, [name, tree])).toEqual({ problems: [], measured: [] });
+  });
+
+  it("fail on a control of the extension that Tab did not reach, and on one with no outline", () => {
+    expect(keyboardProblems(WHERE, [{ ...name, reached: false }]).problems).toEqual([
+      `${WHERE}: Tab does not reach the name freelens-capi-healthy`,
+    ]);
+    expect(keyboardProblems(WHERE, [{ ...name, outline: { style: "none", width: 0, color: token } }]).problems).toEqual(
+      [
+        `${WHERE}: the name freelens-capi-healthy shows no outline in the token of the focus, ${token}, with the focus (none 0px ${token})`,
+      ],
+    );
+    expect(
+      keyboardProblems(WHERE, [{ ...name, outline: { style: "solid", width: 2, color: "rgb(255, 0, 0)" } }]).problems,
+    ).toEqual([
+      `${WHERE}: the name freelens-capi-healthy shows no outline in the token of the focus, ${token}, with the focus (solid 2px rgb(255, 0, 0))`,
+    ]);
+    expect(keyboardProblems(WHERE, [{ ...name, disabled: true, reached: false }]).problems).toEqual([]);
+  });
+
+  it("measure a control of the host with neither, with no failure", () => {
+    const search = {
+      ...name,
+      name: "the search",
+      ofExtension: false,
+      reached: true,
+      outline: undefined,
+      host: "a line of 2 px under it",
+    };
+
+    expect(keyboardProblems(WHERE, [search])).toEqual({
+      problems: [],
+      measured: [`${WHERE}: the control of the host the search: Tab stops on it, its focus a line of 2 px under it`],
+    });
+  });
+});
