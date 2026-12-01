@@ -3803,8 +3803,13 @@ the milestone:
   cluster in one request, refused again, so that the source is held back as
   refused and keeps nothing of the namespaces that the filter left; one request
   more than the least, for no state of its own.
-- **The subscription.** Each store is subscribed after its loads, also after a
-  refusal: the host starts no watch of a namespace whose list gave it no version.
+- **The subscription.** Each store is subscribed after its loads, unless the
+  last of them was refused over the whole cluster: every list gives the API of
+  the host a version of the whole cluster, the list of a namespace included,
+  from which its watch would start over the whole cluster, refused in turn and
+  tried again with no end while the read holds the store. Such a source has
+  nothing to follow, and is read anew when a view takes the read. After a load
+  of some namespaces, the host watches those whose list gave it a version.
 - **Read anew.** A holder that takes the read while a source is held back, or is
   not followed, reads that source with the whole of its loads, the one over the
   whole cluster first; while the second load that follows a new refusal runs, the

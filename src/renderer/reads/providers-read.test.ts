@@ -468,7 +468,7 @@ describe("a refusal over the whole cluster", () => {
     expect(source("deployments")?.items).toHaveLength(1);
   });
 
-  it("is followed by no load more where the filter selects every namespace that the frame knows, and stays refused", async () => {
+  it("is followed by no load more where the filter selects every namespace that the frame knows, and stays refused, with no subscription", async () => {
     frame(["capi-system", "kube-system"], ["capi-system", "kube-system"]);
 
     const built = host.builtStores.length;
@@ -478,6 +478,40 @@ describe("a refusal over the whole cluster", () => {
 
     expect(deploymentStore(built).loadAll.mock.calls).toHaveLength(1);
     expect(source("deployments")?.state).toBe("held");
+    // The host would start its watch over the whole cluster from the version that any list gives it (H13).
+    expect(deploymentStore(built).subscribe.mock.calls).toHaveLength(0);
+  });
+
+  it("leaves the store with no subscription after a change of the filter to every namespace, which is refused again", async () => {
+    const built = host.builtStores.length;
+
+    hold();
+    await settled();
+
+    const store = deploymentStore(built);
+
+    // The load of the namespaces of the filter, which the cluster answered, is followed.
+    expect(store.subscribe.mock.calls).toHaveLength(1);
+
+    const { abortController } = store.subscribe.mock.calls[0][0] as { abortController: AbortController };
+
+    // Every namespace selected, which the host reads over the whole cluster in one request, refused again.
+    cluster(
+      [deployment("capi-controller-manager", "capi-system", "cluster-api", "False")],
+      [{ namespace: "", error: refusal() }],
+    );
+    frame(
+      ["capi-system", "freelens-capi-healthy", "kube-system"],
+      ["capi-system", "freelens-capi-healthy", "kube-system"],
+    );
+    await settled();
+
+    expect(store.loadAll.mock.calls.at(-1)?.[0]).toMatchObject({
+      namespaces: ["capi-system", "freelens-capi-healthy", "kube-system"],
+    });
+    expect(source("deployments")).toMatchObject({ state: "held", cover: { over: "cluster" } });
+    expect(abortController.signal.aborted).toBe(true);
+    expect(store.subscribe.mock.calls).toHaveLength(1);
   });
 
   it("holds the store back whole when a namespace of the load that follows it is refused, and no other store", async () => {

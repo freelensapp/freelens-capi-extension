@@ -29,8 +29,9 @@
 // delegation for M1 on 2026-11-30 and 2026-12-01; the read then follows the filter, loading the namespaces now selected
 // at each change of it. Each load is given the handler of its failure, and the read knows a refusal from that handler
 // alone, the code 403 of its answer, never from the store or the promise (H16). After its loads, the read subscribes
-// each store, under an `AbortController` of the read, which the read aborts as the last view lets it go. The stores are
-// never registered with the host, so that the stores that the host keeps stay its own.
+// each store whose last load the cluster did not refuse over the whole cluster, under an `AbortController` of the read,
+// which the read aborts as the last view lets it go. The stores are never registered with the host, so that the stores
+// that the host keeps stay its own.
 //
 // One read for the frame: the module keeps it, and `holdProvidersRead`, for an effect of a view, takes it, building it
 // when no view holds it, and returns the function that lets it go. The last holder lets it go at the end of the task in
@@ -249,6 +250,12 @@ export class ProvidersRead implements ReadsListener {
         }
       }
       this.#record(built.key, { firstReadEnded: true });
+
+      // A store is subscribed only after a load that the cluster answered, never after a load that it refused over the
+      // whole cluster: every list gives the API of the host a version of the whole cluster, a list of a namespace
+      // included, from which its watch would start over the whole cluster, refused in turn and tried again with no end
+      // while the read holds the store. Such a source has nothing to follow, and is read anew when a view takes the read.
+      if (refusalOverCluster(this.reads, built.key) !== undefined) return;
 
       const unsubscribe = built.adapter.subscribe({ onLoadFailure: () => undefined, abortController: cycle });
 
