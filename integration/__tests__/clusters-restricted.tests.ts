@@ -50,10 +50,16 @@
 import { existsSync, mkdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { openDefinitions } from "../../e2e/scripts/commands.mts";
+import { applyObjects, openDefinitions, removeObjects } from "../../e2e/scripts/commands.mts";
 import { FIXTURES_FOLDER, readFixtureSet } from "../../e2e/scripts/fixtures.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
 import { isInside } from "../../e2e/scripts/state.mts";
+import {
+  CONTROLLERS_NAMESPACE,
+  CORE_DEPLOYMENT,
+  controllerDeployments,
+  statusProblems,
+} from "./controllers-deployments";
 import { refusalsNotSeen } from "./expected-refusals";
 import {
   appReady,
@@ -87,11 +93,13 @@ import {
   MACHINE_DEFINITION,
   MACHINE_TEMPLATE_DEFINITION,
   NAMED_DEFINITIONS,
+  NAMESPACES,
   PAGE_KINDS,
   permissionsOf,
   READ_KINDS,
   refusedDefinitions,
   refusedLists,
+  refusedProviderReads,
   wrongAnswers,
 } from "./restricted-access";
 import { EXPECTED_TREES, outlineRows, RESTRICTED_TREES, TENANT_NOT_ENABLED } from "./tree-expectations";
@@ -191,6 +199,20 @@ const MACHINE_DEFINITION_REFUSED: Access = {
   definitions: [CONTROL_PLANE_DEFINITION, INFRASTRUCTURE_DEFINITION, MACHINE_TEMPLATE_DEFINITION],
 };
 const EVERY_DEFINITION_BY_NAME: Access = { scope: "namespaces", refused: [], definitions: [...NAMED_DEFINITIONS] };
+
+// The accesses of the cases of the read of the providers (SPEC-0006, "With a restricted identity"): every kind of the
+// views in the namespaces of the fixtures, and the read of the providers granted nowhere (case 12), over the whole
+// cluster (case 13), or in the namespaces of healthy and of the Deployments of SPEC-0006, P21 (case 15). Every other
+// access grants that read nowhere, so that it is refused over the whole cluster in every case, and in the namespaces of
+// the filter that its second load reads but `default`, whose Deployments the start page of the host reads.
+const PROVIDERS_REFUSED: Access = { scope: "namespaces", refused: [], definitions: "list" };
+const PROVIDERS_OVER_THE_CLUSTER: Access = { ...PROVIDERS_REFUSED, providers: { scope: "cluster" } };
+const PROVIDERS_IN_TWO: Access = {
+  ...PROVIDERS_REFUSED,
+  providers: { scope: "namespaces", namespaces: [HEALTHY, CONTROLLERS_NAMESPACE] },
+};
+const CLUSTER_SELF_LINK = (namespace: string, name: string) =>
+  `/apis/cluster.x-k8s.io/v1beta2/namespaces/${namespace}/clusters/${name}`;
 
 function kindOf(plural: string): Kind {
   const kind = READ_KINDS.find((each) => each.plural === plural);
@@ -554,6 +576,17 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     );
     frame = await openCluster(session, IDENTITY.context);
     frameHost = new URL(frame.url()).host;
+    // The read of the providers, which every view makes, is refused over the whole cluster in every case, and in each
+    // namespace of the filter that its second load reads where the access grants it nothing (SPEC-0006, P3, "With a
+    // restricted identity"): the session leaves those refusals out from the frame of the identity, on any page, by the
+    // address of each list and, for the Deployments, by the selector of the label of a provider, for its whole length,
+    // since that read follows the filter and reads again at each mount of a view, also between two cases.
+    session.expectRefusals(
+      refusedProviderReads(PROVIDERS_REFUSED, [...NAMESPACES, CONTROLLERS_NAMESPACE]).map((refusal) => ({
+        frameHost,
+        ...refusal,
+      })),
+    );
   }, stepTimeout);
 
   afterAll(async () => {
@@ -1126,6 +1159,189 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         expect(await session.errors()).toEqual([]);
       } finally {
         stop();
+      }
+    },
+    stepTimeout,
+  );
+
+  // The Deployments of SPEC-0006, P21, made through the scripts in their namespace, with the status that the cluster
+  // writes on each read back, as the session of the controllers reads it, before a view is read.
+  async function makeControllers() {
+    applyObjects(cluster, CONTROLLERS_NAMESPACE, controllerDeployments());
+    await expect
+      .poll(
+        () =>
+          statusProblems(
+            cluster.kubectl(["get", "deployments.apps", "--namespace", CONTROLLERS_NAMESPACE, "--output", "json"]),
+          ),
+        { timeout: 120 * 1000, interval: 1000 },
+      )
+      .toEqual([]);
+  }
+
+  // The details of the Cluster of healthy over the page, opened by a click on its name.
+  async function detailsOfHealthy(page: Locator): Promise<Locator> {
+    await page.getByTestId("capi-cluster-name").getByText(HEALTHY_CLUSTER, { exact: true }).click();
+
+    const details = opened().frame.getByTestId("capi-cluster-details");
+
+    await details.getByTestId("capi-details-section-status").waitFor(viewTimeout);
+    return details;
+  }
+
+  // Whether the row of the Cluster of healthy on the page carries the word stale.
+  async function healthyStale(page: Locator): Promise<boolean> {
+    const row = page
+      .locator(".TableRow")
+      .filter({ has: opened().frame.getByTestId("capi-cluster-name").getByText(HEALTHY_CLUSTER, { exact: true }) });
+
+    await row.getByTestId("capi-cluster-health").waitFor(viewTimeout);
+    return (await row.getByTestId("capi-cluster-stale").count()) > 0;
+  }
+
+  it(
+    "case 12: the read of the providers refused, with the Deployments of SPEC-0006, P21 standing, leaves every view whole, with no mark, no notice over the list or the tree, and the line of the refusal in the details (SPEC-0006, P20)",
+    async () => {
+      const { session, frame } = opened();
+
+      try {
+        await makeControllers();
+
+        const page = await startStep(PROVIDERS_REFUSED, { reload: true });
+
+        await selectNamespaces(frame, [HEALTHY, PAUSED]);
+        await expect.poll(() => listedNames(page), viewTimeout).toEqual([HEALTHY_CLUSTER, PAUSED_CLUSTER].sort());
+        expect(await healthyStale(page)).toBe(false);
+        expect(await page.locator('[data-testid^="capi-notice-"]').count()).toBe(0);
+
+        // The details over the page: the note of each controller that is not known, and the one line of the refusal.
+        const details = await detailsOfHealthy(page);
+
+        await details.getByTestId("capi-details-providers-held").waitFor(viewTimeout);
+        expect(await details.getByTestId("capi-details-providers-held").count()).toBe(1);
+        expect(await details.getByTestId("capi-details-notes").textContent()).toContain(
+          "The availability of the controller of cluster-api is not known.",
+        );
+        expect(await details.getByTestId("capi-details-health-stale").count()).toBe(0);
+        await closeDetails(details);
+
+        // The panel in the details of the host.
+        await navigateCluster(
+          frame,
+          `?kube-details=${encodeURIComponent(CLUSTER_SELF_LINK(HEALTHY, HEALTHY_CLUSTER))}`,
+        );
+        await frame.getByTestId("capi-details-providers-held").first().waitFor(viewTimeout);
+
+        // The tree, every node, with no mark of a controller and no notice for the refusal.
+        const { tree, rows } = await treeOfHealthy(EXPECTED_TREES.healthy);
+
+        expect(rows.filter((row) => row.stale)).toEqual([]);
+        expect(await tree.locator('[data-testid^="capi-notice-"]').count()).toBe(0);
+        await leaveTree();
+        expect(await session.errors()).toEqual([]);
+      } finally {
+        removeObjects(cluster, CONTROLLERS_NAMESPACE);
+      }
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 13: the read of the providers granted over the whole cluster, which the host does not follow, keeps its mark with its time under the notice for the controllers, until a view reads it anew (SPEC-0006, P20; H22)",
+    async () => {
+      const { session, frame } = opened();
+
+      try {
+        await makeControllers();
+
+        const page = await startStep(PROVIDERS_OVER_THE_CLUSTER, { reload: true });
+
+        await selectNamespaces(frame, [HEALTHY]);
+        await expect.poll(() => healthyStale(page), viewTimeout).toBe(true);
+        await page.getByTestId("capi-notice-providers-not-followed").waitFor(viewTimeout);
+
+        const details = await detailsOfHealthy(page);
+
+        expect(await details.getByTestId("capi-details-stale").first().textContent()).toContain(
+          "Controller not available, cluster-api: MinimumReplicasUnavailable",
+        );
+        expect(await details.getByTestId("capi-read-once").count()).toBeGreaterThan(0);
+        await details.getByTestId("capi-details-providers-not-followed").waitFor(viewTimeout);
+        await closeDetails(details);
+
+        // The Deployment of cluster-api deleted: nothing follows the read, so the mark stays.
+        cluster.kubectl([
+          "delete",
+          "deployments.apps",
+          CORE_DEPLOYMENT,
+          "--namespace",
+          CONTROLLERS_NAMESPACE,
+          "--wait",
+        ]);
+        await new Promise((resolve) => setTimeout(resolve, 10_000));
+        expect(await healthyStale(page)).toBe(true);
+
+        // A view that mounts takes the read anew, a read that is not followed among what it reads again: the mark goes.
+        await navigateCluster(frame, TREE_PAGE);
+        await frame.getByTestId("capi-tree-no-cluster").waitFor(viewTimeout);
+
+        const again = await openPage();
+
+        await expect.poll(() => healthyStale(again), viewTimeout).toBe(false);
+
+        // The read refused again, in a frame loaded again, so that the notice of a read that is not followed, which
+        // stays until a view reads anew, does not reach the next case.
+        await grant(PROVIDERS_REFUSED);
+        await reloadClusterFrame(session, frame);
+        expect(await session.errors()).toEqual([]);
+      } finally {
+        removeObjects(cluster, CONTROLLERS_NAMESPACE);
+      }
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 15: the read of the providers granted in the namespaces of healthy and of the Deployments alone, refused over the whole cluster, reads them with the filter and gives the mark, followed (SPEC-0006, P3, P20)",
+    async () => {
+      const { session, frame } = opened();
+      const leftOutBefore = session.refusalsLeftOut().length;
+      // The kinds of the page in the namespace of the Deployments, which no access grants.
+      const stop = expectRefusals(refusedLists(PROVIDERS_IN_TWO, [CONTROLLERS_NAMESPACE], CLUSTERS_PAGE_KINDS));
+
+      try {
+        await makeControllers();
+
+        const page = await startStep(PROVIDERS_IN_TWO, { reload: true });
+
+        await selectNamespaces(frame, [HEALTHY, CONTROLLERS_NAMESPACE]);
+        await expect.poll(() => healthyStale(page), viewTimeout).toBe(true);
+
+        const details = await detailsOfHealthy(page);
+        const cover = details.getByTestId("capi-details-providers-cover");
+
+        await cover.waitFor(viewTimeout);
+        expect(await cover.textContent()).toContain("after a refusal over the whole cluster");
+        for (const namespace of [HEALTHY, CONTROLLERS_NAMESPACE])
+          expect(await cover.textContent()).toContain(namespace);
+        await closeDetails(details);
+
+        // The second load is followed: the Deployment of cluster-api deleted, the mark leaves with no new mount.
+        cluster.kubectl([
+          "delete",
+          "deployments.apps",
+          CORE_DEPLOYMENT,
+          "--namespace",
+          CONTROLLERS_NAMESPACE,
+          "--wait",
+        ]);
+        await expect.poll(() => healthyStale(page), viewTimeout).toBe(false);
+        await settle(page);
+        expectRefusalsSeen([listPath({ group: "apps", version: "v1", plural: "deployments" })], leftOutBefore);
+        expect(await session.errors()).toEqual([]);
+      } finally {
+        stop();
+        removeObjects(cluster, CONTROLLERS_NAMESPACE);
       }
     },
     stepTimeout,

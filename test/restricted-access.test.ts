@@ -4,6 +4,7 @@
 // kubeconfig.
 
 import { describe, expect, it } from "vitest";
+import { CONTROLLERS_NAMESPACE } from "../integration/__tests__/controllers-deployments";
 import {
   accessObjects,
   accessReviews,
@@ -12,6 +13,7 @@ import {
   CLUSTERS_PAGE_DEFINITIONS,
   CLUSTERS_PAGE_KINDS,
   CONTROL_PLANE_DEFINITION,
+  DEPLOYMENTS,
   extraObjects,
   IDENTITY,
   IDENTITY_USER,
@@ -26,19 +28,28 @@ import {
   MACHINE_TEMPLATE_DEFINITION,
   NAMED_DEFINITIONS,
   NAMESPACES,
+  OPERATOR_KINDS,
   PAGE_KINDS,
   PROVIDER_KINDS,
+  PROVIDER_LABEL_SELECTOR,
+  PROVIDERS_READ_KINDS,
   permissionsOf,
   READ_KINDS,
   refusedDefinitions,
   refusedLists,
+  refusedProviderReads,
   START_PAGE_RULES,
   TREE_KINDS,
   wrongAnswers,
 } from "../integration/__tests__/restricted-access";
 import { followedObjectsOf, followedReferencesOf, isClusterApiKind } from "../src/common/views/references";
 import { Cluster } from "../src/renderer/api/cluster/cluster-v1beta2";
-import { CONTEXT_MODELS, TREE_MODELS } from "../src/renderer/api/context/context-models";
+import {
+  CONTEXT_MODELS,
+  OPERATOR_MODELS,
+  ProviderDeployment,
+  TREE_MODELS,
+} from "../src/renderer/api/context/context-models";
 import { fixtureSet, STATES } from "./fixture-sets";
 
 import type { Access, Kind } from "../integration/__tests__/restricted-access";
@@ -109,7 +120,11 @@ function providerKindsOfTheFixtures(): string[] {
 
 describe("the identity of the restricted session (P23)", () => {
   it("is granted the kinds that the page reads, at the versions that it reads them, and the infrastructure cluster of the fixtures", () => {
-    expect(PAGE_KINDS).toEqual([Cluster, ...CONTEXT_MODELS].map(kindOfModel));
+    expect(PAGE_KINDS).toEqual(
+      [Cluster, ...CONTEXT_MODELS.filter((model) => !(OPERATOR_MODELS as readonly unknown[]).includes(model))].map(
+        kindOfModel,
+      ),
+    );
     expect(READ_KINDS).toEqual([...PAGE_KINDS, ...TREE_KINDS, ...PROVIDER_KINDS]);
     expect(PROVIDER_KINDS[0]).toEqual(INFRASTRUCTURE);
     expect(NAMESPACES[0]).toBe("default");
@@ -334,7 +349,9 @@ describe("the identity of the restricted session (P23)", () => {
       (permission) => permission.resource === "clusters" && permission.namespace === PAUSED,
     );
 
-    expect(permissions).toHaveLength(READ_KINDS.length * (NAMESPACES.length + 1) + 1 + NAMED_DEFINITIONS.length);
+    expect(permissions).toHaveLength(
+      (PROVIDERS_READ_KINDS.length + READ_KINDS.length) * (NAMESPACES.length + 1) + 1 + NAMED_DEFINITIONS.length,
+    );
     expect(permissions[refusedAt].allowed).toBe(false);
     expect(reviews[refusedAt]).toEqual({
       apiVersion: "authorization.k8s.io/v1",
@@ -432,5 +449,100 @@ describe("the identity of the restricted session (P23)", () => {
       "current-context": name,
       preferences: {},
     });
+  });
+});
+
+// The cases of SPEC-0006, "Tests", "Unit", `test/restricted-access.test.ts` (P15, P20): the seven kinds of the operator
+// are no longer among the kinds of the page, but among those of the read of the providers, with the Deployments; the
+// grants of that read over the whole cluster and in some namespaces; and the refusals that each case expects of it,
+// each by its address, the selector of the label included for the Deployments (H16).
+describe("the read of the providers for the restricted identity (SPEC-0006, P20)", () => {
+  const NONE: Access = { scope: "namespaces", refused: [], definitions: "list" };
+  const OVER_THE_CLUSTER: Access = { ...NONE, providers: { scope: "cluster" } };
+  const IN_TWO: Access = { ...NONE, providers: { scope: "namespaces", namespaces: [HEALTHY, CONTROLLERS_NAMESPACE] } };
+
+  it("reads the Deployments by the label of a provider and the seven kinds of the operator, which leave the kinds of the page", () => {
+    const [, , group, version, plural] = ProviderDeployment.apiBase.split("/");
+
+    expect(DEPLOYMENTS).toEqual({ group, version, plural });
+    expect(OPERATOR_KINDS).toEqual(OPERATOR_MODELS.map(kindOfModel));
+    expect(PROVIDERS_READ_KINDS).toEqual([DEPLOYMENTS, ...OPERATOR_KINDS]);
+    expect(PAGE_KINDS.filter((each) => each.group === "operator.cluster.x-k8s.io")).toEqual([]);
+    expect(PROVIDER_LABEL_SELECTOR).toBe("cluster.x-k8s.io/provider");
+  });
+
+  it("is granted by no access but the Deployments of default, which the start page of the host reads", () => {
+    expect(accessObjects(NONE).some((object) => String(JSON.stringify(object)).includes("-providers"))).toBe(false);
+
+    const refusals = refusedProviderReads(NONE);
+
+    expect(refusals).toContainEqual({ path: "/apis/apps/v1/deployments", labelSelector: PROVIDER_LABEL_SELECTOR });
+    expect(refusals).toContainEqual({
+      path: `/apis/apps/v1/namespaces/${HEALTHY}/deployments`,
+      labelSelector: PROVIDER_LABEL_SELECTOR,
+    });
+    expect(refusals).not.toContainEqual(
+      expect.objectContaining({ path: "/apis/apps/v1/namespaces/default/deployments" }),
+    );
+    expect(refusals).toContainEqual({ path: "/apis/operator.cluster.x-k8s.io/v1alpha2/coreproviders" });
+    expect(refusals).toContainEqual({
+      path: "/apis/operator.cluster.x-k8s.io/v1alpha2/namespaces/default/coreproviders",
+    });
+  });
+
+  it("is granted over the whole cluster by a role of the cluster, with no refusal", () => {
+    const objects = accessObjects(OVER_THE_CLUSTER) as {
+      kind: string;
+      metadata: { name: string; namespace?: string };
+      rules?: { apiGroups: string[]; resources: string[]; verbs: string[] }[];
+    }[];
+    const role = objects.find((object) => object.kind === "ClusterRole" && object.metadata.name.endsWith("-providers"));
+
+    expect(role?.rules).toEqual([
+      { apiGroups: ["apps"], resources: ["deployments"], verbs: ["get", "list", "watch"] },
+      {
+        apiGroups: ["operator.cluster.x-k8s.io"],
+        resources: OPERATOR_KINDS.map((each) => each.plural),
+        verbs: ["get", "list", "watch"],
+      },
+    ]);
+    expect(
+      objects.filter((object) => object.kind === "ClusterRoleBinding" && object.metadata.name.endsWith("-providers")),
+    ).toHaveLength(1);
+    expect(refusedProviderReads(OVER_THE_CLUSTER)).toEqual([]);
+  });
+
+  it("is granted in some namespaces by bindings there, refused over the whole cluster and elsewhere", () => {
+    const bindings = (
+      accessObjects(IN_TWO) as { kind: string; metadata: { name: string; namespace?: string } }[]
+    ).filter((object) => object.kind === "RoleBinding" && object.metadata.name.endsWith("-providers"));
+
+    expect(bindings.map((binding) => binding.metadata.namespace).sort()).toEqual(
+      [CONTROLLERS_NAMESPACE, HEALTHY].sort(),
+    );
+
+    const refusals = refusedProviderReads(IN_TWO, [HEALTHY, PAUSED, CONTROLLERS_NAMESPACE]);
+
+    expect(refusals).toContainEqual({ path: "/apis/apps/v1/deployments", labelSelector: PROVIDER_LABEL_SELECTOR });
+    expect(refusals).toContainEqual({
+      path: `/apis/apps/v1/namespaces/${PAUSED}/deployments`,
+      labelSelector: PROVIDER_LABEL_SELECTOR,
+    });
+    expect(refusals.map((refusal) => refusal.path)).not.toContain(`/apis/apps/v1/namespaces/${HEALTHY}/deployments`);
+    expect(refusals.map((refusal) => refusal.path)).not.toContain(
+      `/apis/apps/v1/namespaces/${CONTROLLERS_NAMESPACE}/deployments`,
+    );
+  });
+
+  it("asks the cluster the permissions of the read, in the namespaces of its grant too", () => {
+    const permissions = permissionsOf(IN_TWO);
+    const deployments = permissions.filter(
+      (permission) => permission.group === "apps" && permission.resource === "deployments",
+    );
+
+    expect(deployments.find((permission) => permission.namespace === undefined)?.allowed).toBe(false);
+    expect(deployments.find((permission) => permission.namespace === CONTROLLERS_NAMESPACE)?.allowed).toBe(true);
+    expect(deployments.find((permission) => permission.namespace === "default")?.allowed).toBe(true);
+    expect(deployments.find((permission) => permission.namespace === PAUSED)?.allowed).toBe(false);
   });
 });

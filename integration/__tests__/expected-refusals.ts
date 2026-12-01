@@ -26,6 +26,11 @@ export interface ExpectedRefusal {
   readonly page?: string;
   /** The path of the request in the API of the cluster, such as `/apis/cluster.x-k8s.io/v1beta2/clusters`. */
   readonly path: string;
+  /**
+   * The label selector that the request carries, when the expectation names one, as every list of the Deployments of
+   * the read of the providers carries the label of a provider (SPEC-0006, H15): a request without it is no such refusal.
+   */
+  readonly labelSelector?: string;
 }
 
 /** A response that Chromium reported as a failure, as the error collector knows it when the message arrives. */
@@ -68,7 +73,8 @@ export function isExpectedRefusal(expected: readonly ExpectedRefusal[], response
     (refusal) =>
       refusal.frameHost === request.host &&
       refusal.path === path &&
-      (refusal.page === undefined || refusal.page === response.page),
+      (refusal.page === undefined || refusal.page === response.page) &&
+      (refusal.labelSelector === undefined || request.searchParams.get("labelSelector") === refusal.labelSelector),
   );
 }
 

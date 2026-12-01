@@ -83,6 +83,27 @@ describe("the refusals that a session expects", () => {
   });
 });
 
+// A refusal of the read of the providers names the selector of the label of a provider, which every list of the
+// Deployments of that read carries (SPEC-0006, H15, "With a restricted identity"): a list of the Deployments with no
+// selector, or with another, is no such refusal.
+describe("the refusals of the read of the providers", () => {
+  const DEPLOYMENTS = "/apis/apps/v1/deployments";
+  const SELECTOR = "cluster.x-k8s.io/provider";
+  const expected: ExpectedRefusal[] = [{ frameHost: FRAME, path: DEPLOYMENTS, labelSelector: SELECTOR }];
+  const url = (query: string) => `https://${FRAME}/api-kube${DEPLOYMENTS}${query}`;
+
+  it("leaves out the 403 of a list of the Deployments that carries the selector, on any page", () => {
+    expect(
+      isExpectedRefusal(expected, refused({ url: url(`?labelSelector=${encodeURIComponent(SELECTOR)}`), page: "/x" })),
+    ).toBe(true);
+  });
+
+  it("counts the 403 of a list of the Deployments with no selector, or with another", () => {
+    expect(isExpectedRefusal(expected, refused({ url: url("") }))).toBe(false);
+    expect(isExpectedRefusal(expected, refused({ url: url("?labelSelector=app") }))).toBe(false);
+  });
+});
+
 describe("the throttling that a session expects", () => {
   const SVELTOS: ExpectedThrottling[] = [{ frameHost: FRAME, groupSuffix: ".projectsveltos.io" }];
   const lists = (path: string) => `https://${FRAME}/api-kube${path}`;

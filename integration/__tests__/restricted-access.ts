@@ -11,8 +11,10 @@
 //
 // What an identity may read is said as an access: in `default` and in the namespaces of the fixtures, every kind that
 // the page of the Clusters and the tree of a Cluster read but those that the access refuses there, or every such kind
-// over the whole cluster; the definitions, listed, or read by their names alone; and in every access, the namespaces
-// over the whole cluster, as the frame of a cluster lists them, and what the start page of the host reads in
+// over the whole cluster; the definitions, listed, or read by their names alone; the kinds of the read of the
+// providers, which every view makes over the whole cluster (SPEC-0006, P3, P20), granted apart, over the whole cluster
+// or in some namespaces, and by default nowhere but what the start page of the host reads; and in every access, the
+// namespaces over the whole cluster, as the frame of a cluster lists them, and what the start page of the host reads in
 // `default`, so that no other read of the session is refused. Every role grants `get`, `list` and `watch` alone.
 
 import { IDENTITY_NAMESPACE } from "../../e2e/scripts/commands.mts";
@@ -47,8 +49,8 @@ const CORE = "cluster.x-k8s.io";
 const OPERATOR = "operator.cluster.x-k8s.io";
 
 // The kinds that the page of the Clusters reads in the namespaces of the filter, and a view of one Cluster in its
-// namespace (SPEC-0004, "What the view reads"): the Clusters, the kinds of the context, and the seven kinds of the
-// operator (P2), at the versions that the view reads.
+// namespace (SPEC-0004, "What the view reads"): the Clusters and the kinds of the context, at the versions that the view
+// reads. The seven kinds of the operator left them for the read of the providers (SPEC-0006, P20).
 export const PAGE_KINDS: readonly Kind[] = [
   { group: CORE, version: "v1beta2", plural: "clusters" },
   { group: CORE, version: "v1beta2", plural: "machines" },
@@ -58,16 +60,23 @@ export const PAGE_KINDS: readonly Kind[] = [
   { group: "controlplane.cluster.x-k8s.io", version: "v1beta2", plural: "kubeadmcontrolplanes" },
   { group: CORE, version: "v1beta2", plural: "machinehealthchecks" },
   { group: CORE, version: "v1beta2", plural: "clusterclasses" },
-  ...[
-    "coreproviders",
-    "bootstrapproviders",
-    "controlplaneproviders",
-    "infrastructureproviders",
-    "addonproviders",
-    "ipamproviders",
-    "runtimeextensionproviders",
-  ].map((plural) => ({ group: OPERATOR, version: "v1alpha2", plural })),
 ];
+
+// The kinds of the read of the providers, which every view makes over the whole cluster, and, after a refusal there,
+// in the namespaces of the filter (SPEC-0006, P3, P20): the Deployments, by the selector of the label of a provider,
+// and the seven kinds of the operator, with no selector.
+export const DEPLOYMENTS: Kind = { group: "apps", version: "v1", plural: "deployments" };
+export const PROVIDER_LABEL_SELECTOR = "cluster.x-k8s.io/provider";
+export const OPERATOR_KINDS: readonly Kind[] = [
+  "coreproviders",
+  "bootstrapproviders",
+  "controlplaneproviders",
+  "infrastructureproviders",
+  "addonproviders",
+  "ipamproviders",
+  "runtimeextensionproviders",
+].map((plural) => ({ group: OPERATOR, version: "v1alpha2", plural }));
+export const PROVIDERS_READ_KINDS: readonly Kind[] = [DEPLOYMENTS, ...OPERATOR_KINDS];
 
 // The kinds that the tree of a Cluster reads beside them, through its models, in the namespace of its Cluster
 // (SPEC-0005, "What the tree reads", P6), at the versions that it reads.
@@ -159,21 +168,50 @@ export interface Refusal {
   readonly namespace: string;
 }
 
+// What the read of the providers may read (SPEC-0006, P3): its kinds over the whole cluster, or in some namespaces; by
+// default nothing, but the Deployments of `default`, which the start page of the host reads.
+export type ProvidersGrant =
+  | { readonly scope: "cluster" }
+  | { readonly scope: "namespaces"; readonly namespaces: readonly string[] };
+
 // What an identity may read, beside the namespaces and the start page of the host, which every access grants.
-export type Access =
+export type Access = (
   | {
       readonly scope: "namespaces";
       readonly refused: readonly Refusal[];
       // Listed, or read by these names alone.
       readonly definitions: "list" | readonly string[];
     }
-  | { readonly scope: "cluster" };
+  | { readonly scope: "cluster" }
+) & {
+  // The grant of the read of the providers; none by default.
+  readonly providers?: ProvidersGrant;
+};
 
 // Whether an access lets the identity list a kind, in a namespace, or over the whole cluster with none.
 export function allows(access: Access, kind: Kind, namespace: string | undefined): boolean {
   if (access.scope === "cluster") return true;
   if (namespace === undefined || !NAMESPACES.includes(namespace)) return false;
   return !access.refused.some((refusal) => refusal.plural === kind.plural && refusal.namespace === namespace);
+}
+
+// Whether an access lets the identity list a kind of the read of the providers, in a namespace, or over the whole
+// cluster with none: by its grant, and the Deployments of `default`, which every access lets it read for the start page
+// of the host.
+export function allowsProviders(access: Access, kind: Kind, namespace: string | undefined): boolean {
+  const grant = access.providers;
+
+  if (kind.plural === DEPLOYMENTS.plural && kind.group === DEPLOYMENTS.group && namespace === "default") return true;
+  if (grant === undefined) return false;
+  if (grant.scope === "cluster") return true;
+  return namespace !== undefined && grant.namespaces.includes(namespace);
+}
+
+// The namespaces where an access may grant the read of the providers, beside those of the kinds of the views.
+function providersNamespaces(access: Access): string[] {
+  return access.providers?.scope === "namespaces"
+    ? access.providers.namespaces.filter((namespace) => !NAMESPACES.includes(namespace))
+    : [];
 }
 
 // Whether an access lets the identity list the definitions, with no name, or get the one of a name.
@@ -230,6 +268,19 @@ function readsRole(refused: readonly string[]): string {
   return refused.length === 0 ? `${PREFIX}-reads` : `${PREFIX}-reads-but-${[...refused].sort().join("-")}`;
 }
 
+// The objects of RBAC of the grant of the read of the providers (SPEC-0006, P21, "With a restricted identity"): one role
+// of the cluster that reads its kinds, bound over the whole cluster or in each namespace of the grant.
+function providersObjects(grant: ProvidersGrant | undefined): Manifest[] {
+  if (grant === undefined) return [];
+
+  const role = `${PREFIX}-providers`;
+
+  return [
+    clusterRole(role, readRules(PROVIDERS_READ_KINDS)),
+    ...(grant.scope === "cluster" ? [binding(role)] : grant.namespaces.map((namespace) => binding(role, namespace))),
+  ];
+}
+
 // The objects of RBAC that grant an access, each with the label of the session.
 export function accessObjects(access: Access): Manifest[] {
   const common = [
@@ -240,6 +291,7 @@ export function accessObjects(access: Access): Manifest[] {
       START_PAGE_RULES.map((rule) => ({ ...rule, verbs: READ_VERBS })),
     ),
     binding(`${PREFIX}-start-page`, "default"),
+    ...providersObjects(access.providers),
   ];
 
   if (access.scope === "cluster") {
@@ -322,6 +374,17 @@ export interface Permission {
 // same, before the identity reads again.
 export function permissionsOf(access: Access): Permission[] {
   return [
+    ...PROVIDERS_READ_KINDS.flatMap((kind) =>
+      [...NAMESPACES, ...providersNamespaces(access), undefined].map(
+        (namespace): Permission => ({
+          verb: "list",
+          group: kind.group,
+          resource: kind.plural,
+          ...(namespace === undefined ? {} : { namespace }),
+          allowed: allowsProviders(access, kind, namespace),
+        }),
+      ),
+    ),
     ...READ_KINDS.flatMap((kind) =>
       [...NAMESPACES, undefined].map(
         (namespace): Permission => ({
@@ -409,6 +472,37 @@ export function refusedLists(
       : namespaces
           .filter((namespace) => !allows(access, kind, namespace))
           .map((namespace) => listPath(kind, namespace)),
+  );
+}
+
+// A refusal of the read of the providers: the path of a list, with the selector of the label of a provider for the
+// Deployments, which every list of them carries (SPEC-0006, H15).
+export interface ProvidersRefusal {
+  readonly path: string;
+  readonly labelSelector?: string;
+}
+
+function providersRefusal(kind: Kind, namespace?: string): ProvidersRefusal {
+  return {
+    path: listPath(kind, namespace),
+    ...(kind === DEPLOYMENTS ? { labelSelector: PROVIDER_LABEL_SELECTOR } : {}),
+  };
+}
+
+// The refusals that the read of the providers gives an access (SPEC-0006, P3, "With a restricted identity"): the list of
+// each of its kinds over the whole cluster that the access refuses there, and, since a load of the namespaces of the
+// filter follows such a refusal, the list of that kind in each of these namespaces that the access refuses: those that
+// the filter of a case may select, `default` and the namespaces of the fixtures by default.
+export function refusedProviderReads(access: Access, namespaces: readonly string[] = NAMESPACES): ProvidersRefusal[] {
+  return PROVIDERS_READ_KINDS.flatMap((kind) =>
+    allowsProviders(access, kind, undefined)
+      ? []
+      : [
+          providersRefusal(kind),
+          ...namespaces
+            .filter((namespace) => !allowsProviders(access, kind, namespace))
+            .map((namespace) => providersRefusal(kind, namespace)),
+        ],
   );
 }
 

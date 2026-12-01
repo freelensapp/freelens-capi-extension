@@ -55,6 +55,7 @@ import { CLUSTERS_PERMISSION } from "../../common/views/cluster-view";
 import { poolsWithoutMachinesOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf } from "../../common/views/details-address";
 import { nodeDetailsOf, subjectNodes } from "../../common/views/node-details";
+import { readOnceAt } from "../../common/views/providers";
 import { treeNotices } from "../../common/views/read-state";
 import { parseNodeAddress, parseTreeCluster, treeParams } from "../../common/views/tree-address";
 import { COLUMN_TITLES, searchWordsOf, TREE_COLUMNS, treeCellsOf } from "../../common/views/tree-cells";
@@ -86,7 +87,7 @@ import {
   withReveals,
 } from "../../common/views/tree-rows";
 import { ErrorBoundary } from "../components/error-boundary";
-import { Instant, MarkLine, MarkNote, MarkSpinner, MarksCell, MarkView } from "../components/marks";
+import { Instant, MarkLine, MarkNote, MarkSpinner, MarksCell, MarkView, ReadOnce } from "../components/marks";
 import { NoticeView } from "../components/notice";
 import { TextButton } from "../details/cluster-details-v1beta2";
 import { hostDetailsOpen } from "../details/host-details";
@@ -226,6 +227,8 @@ function ConditionCellView({ condition }: { condition: ConditionView }) {
                   <Instant since={cause.since} />
                 </>
               )}
+              {/* The time of a read of the providers that the host does not follow (SPEC-0006, P20). */}
+              <ReadOnce at={cause.cause === "Controller not available" ? readOnceAt(providersObjects()) : undefined} />
             </div>
           ))
         : null}
