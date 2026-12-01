@@ -507,6 +507,10 @@ describe("the states of the fixtures, against the expectations", () => {
     }
   });
 
+  it("have the six panels written for every state, and for no other", () => {
+    expect(Object.keys(EXPECTED_PANELS).sort()).toEqual([...STATES].sort());
+  });
+
   it("have what needs a look written for every state, and for no other", () => {
     expect(Object.keys(EXPECTED_LOOKS).sort()).toEqual([...STATES].sort());
   });

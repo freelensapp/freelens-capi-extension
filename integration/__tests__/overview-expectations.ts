@@ -326,6 +326,24 @@ export const EXPECTED_CLUSTER_PANELS: Readonly<Record<string, readonly string[]>
 // `machine-without-node` the Machine that no Node reaches Unknown and the others Healthy; on `without-topology` every
 // summary `True`, with no class named; on `no-status` every object with no status Unknown, the ClusterClass named by no
 // Cluster and so counted nowhere.
+//
+// The states of a rollout, a scale, an upgrade, a remediation and the MachinePools, at the capture, where the 30
+// minutes of each Cluster keep its activities, and those of its parts, in the tone of progress: each object that a row
+// of SPEC-0003 names with the health of that row, an Unhealthy or Degraded one in progress; a Machine that is not
+// available and younger than its threshold, or deleting, as its row gives it; and each object that no row names, a
+// control plane that a Machine with no Node or not available makes Degraded through `MachinesReady` in progress, the
+// other Machines Ready and Healthy, and the ClusterClass Healthy as on `healthy`, by the rule of its kind.
+//
+// The Kamaji sets, which name no ClusterClass, as SPEC-0028, P1 gives them: on `kamaji-healthy` and
+// `kamaji-upgrading` every object Healthy, the control plane Healthy while it upgrades; on `kamaji-version-refused` the
+// control plane Degraded past its threshold, its Upgrading refused for good, with the mark Older generation; on
+// `kamaji-scaling` the control plane Unhealthy, `NotAvailable`, and its Cluster with it, in the tone of their health,
+// since the activity of such a control plane is Unknown (SPEC-0028, P9), the worker Healthy; on `kamaji-sleeping` and
+// `kamaji-not-ready` the control plane Unhealthy, and the objects of the worker, with the mark of SPEC-0003, P25, the
+// Machine Unknown from the Node that no longer reports, its MachineDeployment Unhealthy and the Cluster provisioning
+// through it; on `kamaji-provisioning` the control plane Unknown with no `Available`, the Cluster Unhealthy and
+// provisioning, no worker; on `kamaji-deleting` the Cluster and its control plane deleting, with no health, the control
+// plane with the mark Older generation, its workers gone.
 export const EXPECTED_PANELS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
   deleting: {
     Cluster: ["With no health 1"],
@@ -381,6 +399,145 @@ export const EXPECTED_PANELS: Readonly<Record<string, Readonly<Record<string, re
     MachineDeployment: ["Healthy 1"],
     MachinePool: [],
     Machine: ["Healthy 3"],
+    ClusterClass: ["Healthy 1"],
+  },
+  "kamaji-deleting": {
+    Cluster: ["With no health 1"],
+    ControlPlane: ["With no health (1 stale) 1"],
+    MachineDeployment: [],
+    MachinePool: [],
+    Machine: [],
+    ClusterClass: [],
+  },
+  "kamaji-healthy": {
+    Cluster: ["Healthy 1"],
+    ControlPlane: ["Healthy 1"],
+    MachineDeployment: ["Healthy 1"],
+    MachinePool: [],
+    Machine: ["Healthy 1"],
+    ClusterClass: [],
+  },
+  "kamaji-not-ready": {
+    Cluster: ["Unhealthy, in progress 1"],
+    ControlPlane: ["Unhealthy (1 stale) 1"],
+    MachineDeployment: ["Unhealthy, in progress (1 stale) 1"],
+    MachinePool: [],
+    Machine: ["Unknown (1 stale) 1"],
+    ClusterClass: [],
+  },
+  "kamaji-provisioning": {
+    Cluster: ["Unhealthy, in progress 1"],
+    ControlPlane: ["Unknown 1"],
+    MachineDeployment: [],
+    MachinePool: [],
+    Machine: [],
+    ClusterClass: [],
+  },
+  "kamaji-scaling": {
+    Cluster: ["Unhealthy 1"],
+    ControlPlane: ["Unhealthy 1"],
+    MachineDeployment: ["Healthy 1"],
+    MachinePool: [],
+    Machine: ["Healthy 1"],
+    ClusterClass: [],
+  },
+  "kamaji-sleeping": {
+    Cluster: ["Unhealthy, in progress 1"],
+    ControlPlane: ["Unhealthy (1 stale) 1"],
+    MachineDeployment: ["Unhealthy, in progress (1 stale) 1"],
+    MachinePool: [],
+    Machine: ["Unknown (1 stale) 1"],
+    ClusterClass: [],
+  },
+  "kamaji-upgrading": {
+    Cluster: ["Healthy 1"],
+    ControlPlane: ["Healthy 1"],
+    MachineDeployment: ["Healthy 1"],
+    MachinePool: [],
+    Machine: ["Healthy 1"],
+    ClusterClass: [],
+  },
+  "kamaji-version-refused": {
+    Cluster: ["Healthy 1"],
+    ControlPlane: ["Degraded, past its threshold (1 stale) 1"],
+    MachineDeployment: ["Healthy 1"],
+    MachinePool: [],
+    Machine: ["Healthy 1"],
+    ClusterClass: [],
+  },
+  "machine-pool-without-machines": {
+    Cluster: ["Degraded, in progress 1"],
+    ControlPlane: ["Degraded, in progress 1"],
+    MachineDeployment: [],
+    MachinePool: ["Unknown 1"],
+    Machine: ["Unhealthy, in progress 1"],
+    ClusterClass: ["Healthy 1"],
+  },
+  "machine-pools": {
+    Cluster: ["Degraded, in progress 1"],
+    ControlPlane: ["Degraded, in progress 1"],
+    MachineDeployment: [],
+    MachinePool: ["Unhealthy, in progress 1"],
+    Machine: ["Unhealthy, in progress 2"],
+    ClusterClass: ["Healthy 1"],
+  },
+  // The Cluster within its 30 minutes, its control plane and its worker not available: both Machines Unhealthy in
+  // progress, the control plane Machine with the mark Older generation, its `status.observedGeneration` 1 behind its
+  // generation 2 (SPEC-0003, "Freshness").
+  provisioning: {
+    Cluster: ["Unhealthy, in progress 1"],
+    ControlPlane: ["Unhealthy, in progress 1"],
+    MachineDeployment: ["Unhealthy, in progress 1"],
+    MachinePool: [],
+    Machine: ["Unhealthy, in progress (1 stale) 2"],
+    ClusterClass: ["Healthy 1"],
+  },
+  remediation: {
+    Cluster: ["Unhealthy, in progress 1"],
+    ControlPlane: ["Healthy 1"],
+    MachineDeployment: ["Unhealthy, in progress 1"],
+    MachinePool: [],
+    Machine: ["Healthy 1", "With no health 1", "Unhealthy, in progress 1"],
+    ClusterClass: ["Healthy 1"],
+  },
+  "rolling-out": {
+    Cluster: ["Degraded, in progress 1"],
+    ControlPlane: ["Healthy 1"],
+    MachineDeployment: ["Degraded, in progress 1"],
+    MachinePool: [],
+    Machine: ["Healthy 3", "Unhealthy, in progress 1"],
+    ClusterClass: ["Healthy 1"],
+  },
+  "scaling-down": {
+    Cluster: ["Degraded, in progress 1"],
+    ControlPlane: ["Healthy 1"],
+    MachineDeployment: ["Degraded, in progress 1"],
+    MachinePool: [],
+    Machine: ["Healthy 2", "With no health 1"],
+    ClusterClass: ["Healthy 1"],
+  },
+  "scaling-up": {
+    Cluster: ["Unhealthy, in progress 1"],
+    ControlPlane: ["Degraded, in progress 1"],
+    MachineDeployment: ["Unhealthy, in progress 1"],
+    MachinePool: [],
+    Machine: ["Healthy 2", "Unhealthy, in progress 2"],
+    ClusterClass: ["Healthy 1"],
+  },
+  "scaling-up-held": {
+    Cluster: ["Unhealthy, in progress 1"],
+    ControlPlane: ["Degraded, in progress 1"],
+    MachineDeployment: ["Unhealthy, in progress 1"],
+    MachinePool: [],
+    Machine: ["Healthy 2", "Unhealthy, in progress 1"],
+    ClusterClass: ["Healthy 1"],
+  },
+  upgrading: {
+    Cluster: ["Degraded, in progress 1"],
+    ControlPlane: ["Degraded, in progress 1"],
+    MachineDeployment: ["Healthy 1"],
+    MachinePool: [],
+    Machine: ["Healthy 2", "Unhealthy, in progress 1"],
     ClusterClass: ["Healthy 1"],
   },
 };
