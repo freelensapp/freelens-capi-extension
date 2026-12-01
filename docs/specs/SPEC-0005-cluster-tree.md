@@ -3943,3 +3943,42 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
   2026-11-26, is recorded with the screenshots of #28, #29 and #30. Each planted
   run of the session of the tree failed where it should, in the run of the
   branch of the screenshots of #29. The spec has no other manual check.
+- Amended by SPEC-0006. Decided by the maintainer on 2026-11-30: the tree of a
+  Cluster takes `controllers` from the read of the providers, as every view
+  does. Decided under the delegation for M1 on 2026-11-30: the tree shows no row
+  before the first loads of that read have ended, the change of P13 below. The
+  rest of this entry is what SPEC-0006 proposes in P20. "What the tree reads"
+  says: "The kinds of the operator are not read, as for every view of one
+  Cluster (SPEC-0004, P31): the model notes the availability of the controllers
+  as not read, and marks nothing", then "with no `controllers`, the label of the
+  provider of a definition changes only which note the model writes", and these
+  notes that "The availability of the controllers is not read". It now says: the
+  tree takes `controllers` from the read of the providers of SPEC-0006, P3 and
+  P20, which its read holds while the tree is mounted, so its nodes and the
+  details of a node carry the mark Controller not available as every view does,
+  by the label of the provider of each definition, which the tree already gives
+  the model and which now decides the mark, and no longer a note alone; a source
+  of that read that could not be read gives no notice over the tree, the note of
+  the model and one line in the details of a node; one that is not followed
+  gives its notice among those of the tree; and the refresh of P23 reads both
+  again. P13 says: "the tree shows its rows once the first load of every kind
+  that it reads has ended in this mount of the page, loaded or failed, the kinds
+  of the providers that the objects of those loads name included, or once their
+  references cannot be resolved". It now says: the tree shows its rows once the
+  first load of every kind that it reads has ended in this mount of the page,
+  loaded or failed, the kinds of the providers that the objects of those loads
+  name included, or once their references cannot be resolved, and once the first
+  loads of the stores of the read of the providers that tell the controllers
+  have ended, loaded, refused or failed, the second load that follows a refusal
+  over the whole cluster among them. The rest of P13 stands: the expansion at
+  first is computed once, then, and a change of state expands nothing after it.
+  Without the change, a read of the providers that ended after the loads of the
+  tree would leave every result waiting at that one computation, and the tree
+  with its Cluster alone expanded (SPEC-0006, P20). The kinds of the operator
+  and the `Provider` of `clusterctl` stay no nodes of the tree (P8), and the
+  Deployments of the providers, which P8 never listed, are none either. With it
+  change: the row Loading of the table of the states, which restates P13; the
+  unit cases of the rows and of the refresh that wait for the first load of
+  every kind; and the note of "Notes and deviations" on `firstLoadsEnded`, whose
+  first loads now count those of the read of the providers that tell the
+  controllers.

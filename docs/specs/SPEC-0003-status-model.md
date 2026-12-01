@@ -2578,3 +2578,54 @@ second, and reads `src/common/parsers/` too.
   `activities-not-written`, with the three types and, for the Cluster, the kind
   and the name of its control plane; one that is deleting holds Deleting alone,
   with no note; no result changes but the notes.
+- Amended by SPEC-0006. Decided by the maintainer: the overview reads the
+  Deployments that carry the label of a provider, and of them the label and
+  their availability alone, to say whether the controller of a provider
+  installed by `clusterctl` runs (2026-11-29), and every view reads them through
+  the same read (2026-11-30). P24 says: "Where the Cluster API Operator
+  installed the provider, the view reads it from the `Ready` of the operator's
+  object of that provider", and "With no such object the availability is
+  Unknown", since "A2 and A12 give the views no other way to the controllers".
+  It now says, its first sentence as decided and the rest as SPEC-0006 proposes
+  it in P10 and P20: every view gives `controllers` from the read of the
+  providers, which reads the Deployments that carry the label
+  `cluster.x-k8s.io/provider`. It gives the availability of a provider first
+  from its Deployments, whoever installed it (SPEC-0006, P10, the Deployment
+  winning over the operator). A Deployment is available while it writes
+  `Available` `True` and at least one available replica in its status; not
+  available while it writes `Available` `False`, or `True` with no available
+  replica, as one scaled to none does; not known otherwise (SPEC-0006, P10,
+  decided under the delegation for M1 on 2026-11-30). A provider is available
+  while every one of its Deployments is, since the latest of their transitions;
+  not available while one is not, since the earliest transition of those that
+  are `False`, with no time where none is; unknown otherwise. For a provider
+  whose Deployments the view does not hold, it gives it from the `Ready` of the
+  operator's object, as before, which copies the `Available` of the Deployment
+  alone, so that there a controller scaled to none reads available. With
+  neither, for what a read did not cover, and from a read that was refused or
+  that failed, the availability is unknown: the result notes it, and marks
+  nothing, as before. From a read that the host does not follow the availability
+  is given as it was read, and the views say that it was read once (SPEC-0006,
+  P20). The input `controllers` and the mark gain the reason of a controller
+  that is not available, as decided under the delegation for M1 on 2026-12-01
+  (SPEC-0006, P10, "Notes and deviations"). P24 says that `controllers` gives
+  "whether its controller is available, with the time of the last change", and
+  its notes that it "maps the manifest label of a provider to its availability,
+  `true`, `false` or `unknown`, with the time of its last change"; it now gives,
+  beside those, the reason of a controller that is not available: the reason
+  that the cluster wrote with the `Available` `False` of a Deployment, or with
+  the `Ready` `False` of an object of the operator, or "no replica runs" for a
+  Deployment that writes `Available` `True` with no available replica
+  (`ControllerAvailability` of `src/common/status/types.ts:459-464` gains
+  `reason`). The row Controller not available of the table of the marks gives as
+  its evidence "the availability of the controller of its provider, from
+  `controllers` (P24)"; the mark now carries that reason beside its provider and
+  its time (`FreshnessMark` of `src/common/status/freshness.ts:50`, built at
+  :192), and the views show it after the provider in the tooltip of the mark and
+  in the cause of the details (SPEC-0006, P20). The model, the table of the
+  kinds and their providers, the time of the mark and every other rule do not
+  change, and no rule of status is added: the reason is evidence of the mark, as
+  its provider is. With it change: the row of P24 in the table of these notes,
+  "A mark when the controller of a kind is not available (H1)", which gains the
+  Deployments and the reason; and the note "Decided while implementing" on
+  `controllers`, which gains the reason.

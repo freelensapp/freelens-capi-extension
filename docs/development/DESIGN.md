@@ -14,8 +14,12 @@ plane of another provider added the word of counters that are not Machines,
 the version that a control plane reports, the cause of an activity that cannot
 be read, and the way to the tenant of a KamajiControlPlane, which the Kamaji
 extension of the organization shows
-([SPEC-0028](../specs/SPEC-0028-other-control-plane.md)); the later views add
-theirs.
+([SPEC-0028](../specs/SPEC-0028-other-control-plane.md)); the overview of a
+management cluster added the rules of an overview, its numbers as cards or as
+charts, what needs a look, its doors and the filter of the list inside it, the
+second child of the root entry, and the one read from which every view takes
+the controllers of the providers
+([SPEC-0006](../specs/SPEC-0006-overview.md)); the later views add theirs.
 The facts behind them are in
 [SPEC-0001](../specs/SPEC-0001-reconnaissance.md), and the rules of status in
 [SPEC-0003](../specs/SPEC-0003-status-model.md).
@@ -59,13 +63,16 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   model take from each store its items in the namespaces loaded alone, since a
   store keeps those of a namespace that the filter no longer selects, unwatched
   (SPEC-0004, P19). An object of the context in a namespace that is not read, as
-  the controller of a provider or a class in another namespace than its Cluster
-  in the list and the details of a Cluster, is left out, and the model notes it
-  (SPEC-0004, P2). A view of one Cluster whose namespace the page does not read
-  reads its Cluster and that namespace through stores of its own, of the model's
-  class or of a generic class for the kinds of providers, never registered
-  (SPEC-0004, P31), with the kinds of that view, which the read takes as a
-  parameter: the details and the panel those of SPEC-0004, the tree its own,
+  a class in another namespace than its Cluster in the list and the details of
+  a Cluster, is left out, and the model notes it (SPEC-0004, "What the view
+  reads"). The controllers of the providers come from a read of their own,
+  which no filter narrows ("The controllers of the providers"; SPEC-0006, P20,
+  which amends SPEC-0004, P2). A view of one Cluster whose namespace the page
+  does not read reads its Cluster and that namespace through stores of its
+  own, of the model's class or of a generic class for the kinds of providers,
+  never registered (SPEC-0004, P31), with the kinds of that view, which the
+  read takes as a parameter: the details and the panel those of SPEC-0004, the
+  tree its own,
   with its ClusterClass in the namespace that its reference names, which the
   tree reads too when it is another (SPEC-0005, P6). The read of the tree is
   never the source of the mounted page, which the panel would take (SPEC-0005,
@@ -212,6 +219,20 @@ tokens do. Every view is checked in the dark and the light theme of Freelens
 and in a theme that is not the default, such as its high contrast theme
 (kit, `docs/design.md`, "Theme").
 
+The numbers of an overview give each group the token of its mark, as SPEC-0006,
+P4 lists them, and no color of their own: Healthy `--colorOk`; a stale Healthy,
+Unknown and a group not found or not read `--colorVague`; a health in the tone
+of progress `--colorInfo`; Degraded, a health in the tone of a warning, and no
+health whose deletion is past its threshold or Blocked, `--colorWarning`;
+Unhealthy `--colorError`. No health within its threshold, as Deleting, takes no
+token, as the table above gives it: its words alone say it, and its part of a
+bar or of a ring is drawn in `transparent`. A status of a card of the
+host takes the variable of the token, as `var(--colorOk)`, which the host asks
+of an extension; an arc of a chart of the host takes the value that the active
+theme gives the token, read in an observer, so that a change of the theme, of
+its variant or of the accent color draws it again, since a canvas takes no
+variable (SPEC-0006, P4, P16).
+
 ## Words
 
 - The names of the closed sets are those of SPEC-0003: Healthy, Degraded,
@@ -291,20 +312,47 @@ and in a theme that is not the default, such as its high contrast theme
 - The word "stale" belongs to the marks of freshness of SPEC-0003. A read
   that failed says that it could not read again, when and why (SPEC-0004,
   P25).
+- The numbers of an overview count objects in groups, whose words start with
+  the word of the counts of a tree for the same objects, then, after a comma,
+  the tone of their mark where it sets them apart (SPEC-0006, P4): Healthy;
+  Healthy, stale; With no health; Not found; Not read; Unknown; Degraded, in
+  progress; Unhealthy, in progress; Degraded; With no health, past its
+  threshold; Degraded, past its threshold; Unhealthy, past its threshold;
+  Unhealthy. A cell that counts the objects of a Cluster says the same first
+  words, so that a page says one state in one word. The stale ones of a group
+  other than Healthy follow its words in parentheses, as `Unhealthy (1 stale)`,
+  as the counts of a node of a tree say them, and a count that could not be
+  made says so, never a zero.
+- The controller of a provider is Available, Not available or Not known, in
+  the part of the providers of an overview, and no fourth word: Not available
+  says its reason, the one that the cluster wrote or "no replica runs", and
+  Not known always says why, with the permission that it needs and, where a
+  read did not cover the whole cluster, the namespaces that it covered. On an
+  object, the mark is Controller not available, and a controller that the
+  model does not know is a note, never a mark (SPEC-0003, P24; SPEC-0006,
+  P10, P20).
 - The root entry of the sidebar is "Cluster API". A page whose title would
   collide with one of the host is qualified with the word of the domain:
-  "Workload Clusters" (SPEC-0004, P4). The details keep the kind, as the host
-  writes it: "Cluster: <name>".
+  "Workload Clusters" (SPEC-0004, P4), and "Management Cluster", the overview,
+  since the host has an "Overview" of its own in the same sidebar and the
+  project calls the cluster that the page shows the management cluster
+  (SPEC-0006, P1). The details keep the kind, as the host writes it: "Cluster:
+  <name>".
 - A notice says what was looked for, what could not be read, the message of
   the answer as the cluster wrote it, and the permission it takes.
 
 ## Navigation
 
 - **The sidebar.** One root entry, "Cluster API", with the icon of the
-  extension: original, monochrome, with no fill of its own, and no logo of
-  the project, whose use is under a trademark policy (SPEC-0001, C3). It
-  shows on every cluster, so that a page can say why a cluster has nothing
-  to show (SPEC-0004, P4). Its children are text only.
+  extension: original, monochrome, with no fill of its own, and no logo of the
+  project, whose use is under a trademark policy (SPEC-0001, C3). It shows on
+  every cluster, so that a page can say why a cluster has nothing to show
+  (SPEC-0004, P4). Its children are text only: the overview, "Management
+  Cluster", first, with the order 10, and the page of the Clusters, "Workload
+  Clusters", second, with 20. Its target stays the page of the Clusters, which
+  no user sees: a click on an entry with children only expands or collapses it,
+  and it is active while one of its children is, whatever its target
+  (SPEC-0006, P1).
 - **A page of a kind.** The list layout of the host, with no selection, no menu
   and no remove button of the host, whose details are those of the extension
   (SPEC-0001, A7; SPEC-0004, P19). Its rows keep an empty cell of the menu,
@@ -362,6 +410,14 @@ and in a theme that is not the default, such as its high contrast theme
   their Cluster, each object one row, until a view of M2 gives their kind a
   page of its own, whose spec says where its references go (SPEC-0005, P2). A
   value that names no object has a state of its own, and reads nothing.
+- **The overview.** A page of its own, `overview`, titled "Management Cluster",
+  with two parameters: `details`, as a page of a kind has it, for the details of
+  a Cluster over the overview, and `show`, what its list shows, one value of a
+  closed form, empty for the Clusters that need a look. A filter that the user
+  chooses adds an entry to the history of the frame, so that Back gives the list
+  of before; a value of another form shows the Clusters that need a look, under
+  the value as written; a view that opens the overview passes no parameter with
+  an empty value (SPEC-0006, P2).
 - **The details of the host.** The same content is the panel of the extension in
   the details of the host, at priority 250, so its order is 50: after the
   metadata of the host, without them, and before the custom resource section of
@@ -462,6 +518,132 @@ another project, which would need a decision of its own.
   of the kubeconfig that names that cluster (SPEC-0001, A3; SPEC-0028, P14,
   P17).
 
+## The controllers of the providers
+
+Every view of the extension gives the status model `controllers`, the
+availability of the controller of each provider. The maintainer decided on
+2026-11-29, for the overview, that it reads the Deployments that carry the
+label of a provider, and of them the label and their availability alone, to
+say whether the controller of a provider installed by `clusterctl` runs; that
+nothing of the template of their Pods is shown or kept; and that a user who
+may not read them sees "Not known" with the permission that it needs. The
+maintainer decided on 2026-11-30 that every view also reads the Deployments of
+the providers through the same read, so that the mark Controller not available
+reads the same on every view; that the Deployments come first is what
+SPEC-0006, P10 proposes. It is an exception to SPEC-0001, A2 and A3 for the
+Deployments that carry the label of a provider, and for those alone, and no rule
+for another kind of Kubernetes, which would need a decision of its own. The rest
+of this section is what SPEC-0006 proposes in P3, P10 and P20, but where a line
+says that it was decided under the delegation of the maintainer for M1, with its
+date, for the maintainer to see at the review of the milestone.
+
+- **What is read.** Over the whole cluster, whatever namespaces the filter
+  selects, and after a refusal there in the namespaces that the user may read
+  (below): the Deployments that carry the label `cluster.x-k8s.io/provider`,
+  and the objects of the seven kinds of the operator; an overview adds the
+  `Provider` of `clusterctl`. The list of the Deployments carries the label
+  selector through the getter `query` of a store of the extension's own class,
+  and their watch through an own property `getWatchUrl`, set on the object of
+  their API once it is built, that calls the one of the host with the
+  selector; never through a method of a class that extends the `KubeApi` of
+  the extension API, which the host never calls, since that `KubeApi` returns
+  an object of the class of the host. No view lists or watches every
+  Deployment, as decided under the delegation for M1 on 2026-11-30, and a
+  Deployment that carries no label of a provider never reaches a store of the
+  extension (SPEC-0006, P3, H13, H15). Where the cluster refuses a load over
+  the whole cluster, a second load of the same store, with the same selector
+  and the same fields, reads the namespaces that the user may read, the
+  accessible namespaces where they are set, else those of the filter, and is
+  followed in each, so that no user loses a mark that the page of the
+  Clusters gave before, as decided under the delegation for M1 on 2026-11-30
+  and 2026-12-01; with every namespace selected the host would read over the
+  whole cluster again, and no second load is made (SPEC-0006, P3).
+- **What is kept, read and shown of a Deployment.** Kept: its name, its
+  namespace, its `uid`, its `resourceVersion`, its `selfLink` and its labels,
+  and of its status the condition `Available` and the counts of its replicas.
+  Read: the label of its provider and its availability. Shown: its name and
+  its namespace, the provider and the availability, the name and the namespace
+  being the identity of the object read, as decided under the delegation for
+  M1 on 2026-11-30. Never its `spec`, the template of its Pods included, its
+  annotations, one of which can hold that template, or a Pod (SPEC-0006, P3).
+- **One read for the frame.** Its stores are the extension's own, never
+  registered with the host, built with the first view that needs the read and
+  let go by a microtask queued as the last view lets it go, so that the next
+  page of a navigation, whose effect opens in the same run, finds it: a page
+  and the read of one Cluster hold it, and the details over a page take the
+  source of their page. No view builds a second one, and none reads the store
+  of Deployments of the host (SPEC-0006, P20).
+- **What the read covers.** Over the whole cluster in one request, where the
+  frame knows more than one namespace and the user set no accessible
+  namespaces; namespace by namespace, over the accessible namespaces that the
+  user set for the cluster, or over the one namespace that the frame knows, as
+  that of the kubeconfig of a user who may not list the namespaces; over
+  none, where the frame knows none; or, after a refusal over the whole
+  cluster, over the namespaces of the filter. A read that did not cover the
+  whole cluster is never taken for one that did: what it did not cover is not
+  known, never available (SPEC-0006, P3).
+- **The availability.** A Deployment is available while it writes `Available`
+  `True` and at least one available replica in its status, an absent count
+  being none; not available while it writes `Available` `False`, or `True`
+  with no available replica, as one scaled to none does, the reason being
+  that no replica runs; not known while it writes no `Available`, or another
+  status of it. Decided under the delegation for M1 on 2026-11-30, inside the
+  decision of 2026-11-29, which takes the availability from the status alone
+  (SPEC-0006, P10). A provider is available while every one of its
+  Deployments is, not available while one of them is not, and not known
+  while none is not available and one is not known, as SPEC-0006, P10
+  proposes.
+- **The reason.** The availability of a controller that is not available
+  carries its reason, the reason that the cluster wrote with the condition
+  that says so, or that no replica runs, and so does the mark Controller not
+  available, beside its provider and its time, so that its tooltip and the
+  cause in the details say it (SPEC-0006, P10, P20; SPEC-0003, P24, as
+  amended).
+- **Which source wins.** The Deployments of a provider, then the `Ready` of its
+  object of the operator, which copies the `Available` of the Deployment alone
+  and keeps it while the operator is stopped, so that where the Deployments
+  cannot be read a controller scaled to none reads available (SPEC-0006, P10).
+- **While it loads.** Until the first loads of the Deployments and of the kinds
+  of the operator have ended, `controllers` is not given. The rows of a list
+  show at once, those of the overview once the first pass of the evaluation of
+  its Machines has ended (SPEC-0006, P12), and their marks show the spinner of
+  the host; a tree shows no row before those loads have ended, beside its own,
+  since it computes its expansion once from its first results, as decided
+  under the delegation for M1 on 2026-11-30. A refusal ends at once, or with
+  the second load that follows it: no view waits for a read that was refused
+  (SPEC-0006, P20, which amends SPEC-0005, P13).
+- **Never a wrong mark.** A mark comes from what the read holds, an object of a
+  provider read and not available, whether the host follows the read or not
+  and whether it covered the whole cluster or some namespaces. Only a store of
+  the read that was refused or that failed is held back, whole and alone: a
+  kind of the operator alone, the other kinds and the Deployments still giving
+  their controllers, as decided under the delegation for M1 on 2026-12-01; the
+  model notes the controllers that it does not know, and marks nothing. The
+  read knows a refusal from the handler of the failure of its load alone,
+  whose cause is the answer of the cluster, never from the store or from the
+  promise, which read loaded and empty (SPEC-0004, P25; SPEC-0006, P3, P20).
+- **A read that is not followed.** Where the host reads a source over the
+  whole cluster with no global watch, the marks stay, and the views say that
+  the controllers were read once, at that time, and are not followed, in the
+  words and in the places of SPEC-0004, P34: over a list and over a tree, in
+  the tooltip of the mark and in the details. Such a source, and one held
+  back, is read again when a view takes the read anew and at the refresh of
+  the tree (SPEC-0006, P13, P20).
+- **Never a missing view.** That read gives no state to a page: a view whose
+  read of the providers was refused draws whole, with its other marks.
+- **Where a refusal is said.** In an overview, in the notice of the part of the
+  providers, with the message of the answer, the permission and what a user
+  may be granted. In the details of a Cluster and of a node of a tree, in one
+  line after the notes of the model, with the message and the permission. No
+  notice stands over a list or over a tree for it: it takes no row and changes
+  no cell, and it is the standing state of a user whose rights stop at some
+  namespaces. What a read did not cover is said in the same places, with the
+  namespaces that it covered and the permission that covers the rest.
+- **The mark.** The words and the tooltip of a mark of freshness in every view,
+  the cause, its provider, its reason and when it began (SPEC-0004, P12;
+  SPEC-0006, P10), and, from a read that is not followed, when it was read; it
+  names no view.
+
 ## The states that are not the happy one
 
 A page decides its state from the code of each answer, never from a text. The
@@ -493,20 +675,20 @@ cannot say, and SPEC-0004 lists it.
 
 | State                         | What a view does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Loading                       | The spinner of the list of the host, in the place of the rows, until the first load of a mount of the page has ended, and then while a load runs and no row is listed, never its empty list; in the details, the spinner in the place of a mark whose inputs still load; in a tree, the spinner in the place of the tree until the first load of every kind that it reads has ended, so that no row shows before its place is known (SPEC-0005, P13, P19)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Loading                       | The spinner of the list of the host, in the place of the rows, until the first load of a mount of the page has ended, and then while a load runs and no row is listed, never its empty list; in a list, the rows at once, those of the overview once the first pass of the evaluation of its Machines has ended (SPEC-0006, P12), and the spinner in the place of a mark that waits for the read of the controllers of the providers; in the details, the spinner in the place of a mark whose inputs still load; in a tree, the spinner in the place of the tree until the first load of every kind that it reads has ended, and the first loads of the read of the controllers of the providers, so that no row shows before its place is known (SPEC-0005, P13, P19; SPEC-0006, P20)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Empty                         | The empty list of the host, after a load of the namespaces of the filter with no failure and no row, under the title of the page and the filter of namespaces, which say what was looked for                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Checking                      | That the view is checking whether the cluster serves Cluster API, while the host has not loaded its definitions (SPEC-0004, P20)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Not installed                 | That the cluster serves the kind of the page in no version, from its definitions or from its discovery (SPEC-0004, P20)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Not installed                 | That the cluster serves the kind of the page in no version, from its definitions or from its discovery (SPEC-0004, P20); an overview also says what it found: that `clusterctl init` or the Cluster API Operator installs Cluster API, whether the cluster serves the kinds of the operator, and the providers that the labels of its definitions name (SPEC-0006, P15)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | An older Cluster API          | That the cluster serves the kind at `v1beta1` alone, which the extension does not read, and that `v1beta2` came with Cluster API v1.11 (SPEC-0004, P20)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Restricted                    | In the place of the rows, when every namespace of a load of the kind of the page is refused: the kind, the message of each answer, which says where, the permission it takes (SPEC-0001, R6.4), and that the filter selects the namespaces that the user may read; "not counted" in the place of the count                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Partial                       | The list, and over it, above the layout, a notice for each kind that could not be read, or could not all be read: the message of each answer, what reads Unknown or is noted because of it, and the permission it takes; with no row, the notice in the place of the rows, and "not counted"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Failed                        | In the place of the rows, when every namespace of a load failed, not all refused: that the kind could not be read, with the reason of each answer; after a refresh that failed, that it could not be read again at its time, and why; in a view of one Cluster, a refresh that failed is said as one, never as Failed or Restricted, which say the first load (SPEC-0005, P23)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Stale                         | What the host shows: the mark of a cluster that it cannot reach, from Freelens 2.1.0, with the rows that the store keeps meanwhile, and the mark of the failures of its loads; the words of a refresh that failed, as Partial or Failed say; no copy of what was read (SPEC-0004, P26). A page with no list layout, as the tree, has no such mark, which the host draws in the header of its list layout alone (SPEC-0005, P19)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Not followed                  | Above the layout, with rows or without, as an event of the past with its time: that the host read the list once over the whole cluster and does not follow it, why, and that a selection that leaves out a namespace is read and watched namespace by namespace (SPEC-0004, P34)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Not followed                  | Above the layout, with rows or without, as an event of the past with its time: that the host read the list once over the whole cluster and does not follow it, why, and that a selection that leaves out a namespace is read and watched namespace by namespace (SPEC-0004, P34); for the read of the controllers of the providers, over a list and over a tree, that the controllers were read once over the whole cluster, at that time, and are not followed, in one notice with that of the list where the list is not followed either, the marks kept and the time of the read in their tooltip (SPEC-0006, P20)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Not found                     | In the details whose address names an object that is not in its namespace, once the page or the view itself has read it, or whose namespace cannot be read: which of the two, and, for the second, the permission it takes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | An address with no object     | In the details, that the value of the parameter `details` is neither `<namespace>/<name>` nor, for a kind that has no namespace, `<name>` alone, as written; in the tree, that `cluster` names no Cluster, or `details` no node, as written (SPEC-0005, P2)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | An object that cannot be read | In a tree, its row made from the reference that names it, or from the owner reference of an object that it owns: its kind and its name as text; "Not read", or "Not found" for an object that its namespace, which was read, does not hold, in its cells of Activity and Condition, never N/A; and in its cell Status the reason, in the words of SPEC-0004, with "Not read." and the message of each answer and the permission it takes in the tooltip; its details say the same. An object whose owner cannot be read sits under the row of that owner, made from its owner reference, which sits where an object read names the owner, as a control plane under the Cluster, and else under the node of its kind. A kind that cannot be read, a kind of a provider whose definition cannot be read included, is a node of its own under the root, named by the noun of the kind, which says the same, and, in its cell Status after the reason, for a kind whose objects name the kinds of the providers, the Machines, the MachineDeployments, the MachineSets, the MachinePools and the control planes, that the objects that only that kind names are not read either, and, for a kind of a provider whose definition cannot be read, that its objects are not shown, the whole text in its tooltip; an entry of a binding that cannot be read says "Not read", never that it is in no binding (SPEC-0004, P18; SPEC-0005, P7, P12) |
-| A render error                | The error page of the template, in the place of the page, or of the details alone                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| A render error                | The error page of the template, in the place of the page, or of the details alone; in an overview, in the place of the part that threw alone (SPEC-0006, P15)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 A refusal is never an empty list, and a kind that the cluster does not serve
 is never a refusal.
@@ -570,8 +752,10 @@ tree of a Cluster does (SPEC-0005):
   cannot be read, in the order of the rules that place their objects and, for
   one rule, by name, and the nodes of one kind by their names, never by their
   state, so that no row moves when its state changes (SPEC-0005, P14).
-- **What is expanded.** No row before the first load of every kind has ended;
-  at first, every node at or under which an object needs a look: Unhealthy,
+- **What is expanded.** No row before the first load of every kind has ended,
+  and the first loads of the read of the controllers of the providers, refused
+  or failed included (SPEC-0006, P20, which amends SPEC-0005, P13); at first,
+  every node at or under which an object needs a look: Unhealthy,
   Degraded or Unknown, an activity other than Idle and Paused, a pause by its
   own annotation, a mark of freshness other than Paused, or not read; computed
   once; then only the user expands and collapses, and each choice is kept while
@@ -645,6 +829,87 @@ tree of a Cluster does (SPEC-0005):
   is not read, and never show the spinner, which stands for a kind that still
   loads where the tree reads it (SPEC-0005, P19, P23, "Notes and deviations").
 
+## An overview
+
+The rules of a view that gives the picture of a whole management cluster, and
+the way from it to the objects behind it, as the overview does (SPEC-0006):
+
+- **The reads.** The list of the host in the page is the read of the Clusters:
+  every part but the providers reads the items of the stores that the list
+  layout subscribes, in the namespaces loaded, since the list layout alone
+  subscribes stores to the namespace filter of the host, and a second
+  subscription of the same stores would load them twice. The page of the
+  Clusters and the overview take the kinds of their lists from one function, so
+  that they never read different kinds. The providers come from the read of
+  "The controllers of the providers", over the whole cluster, with the
+  `Provider` of `clusterctl` beside it, since their objects live in the
+  namespaces of the providers, which a filter on the Clusters leaves out; a
+  refusal or a failure of that read, and what it did not cover, is said in the
+  part of the providers alone, never over the page and never in the header of
+  the list, and a read that is not followed is said there and over the list,
+  as SPEC-0004, P34 says it of a list. The namespace filter of the host stands
+  once in the header of the page, for every part but the providers, and the
+  header of the list leaves its own out (SPEC-0006, P3, P6, P20).
+- **The numbers.** One panel for each kind, its objects counted once, by the
+  groups of "Words", as the user chose for the overviews of the host,
+  `Common.App.Preferences.getOverviewStyle()` read in an observer: the
+  `StatusCard` of the host, which is one button, or its `PieChart`, under a
+  title that is a button with the noun and the total, in a grid of columns at
+  least 200 px wide, 16 px apart, which takes fewer columns in a narrow window,
+  and no panel scrolls inside. A group with no object is left out, and a stale
+  Healthy is a group of its own, so that the share that a card calls healthy
+  holds no stale health. A panel that cannot count says why in its place, "Not
+  counted", or "read in part" after its title, never a zero, and shows the
+  spinner of the host while an object that it counts waits for an input
+  (SPEC-0006, P4).
+- **What needs a look.** An object whose health is Unhealthy, Degraded or
+  Unknown, whose health has a mark of freshness other than Paused, that is
+  paused by its own annotation, that has no health and whose deletion is past
+  its threshold or Blocked, or that the view cannot read; and a Cluster that
+  needs a look, or one of whose objects does. No other activity is a reason,
+  since some read Unknown for good, as that of a control plane that writes none
+  and of a MachinePool, and an overview shows the activities in a part of their
+  own, with their start (SPEC-0006, P5, P9). The tree of a Cluster expands its
+  nodes by the same rule with the activities, because there a look only opens a
+  node (SPEC-0005, P13).
+- **The doors.** A count opens the Clusters that it counts in the list of the
+  page, through the parameter `show`; a name of a Cluster opens its details over
+  the page; a part of a Cluster opens the tree of its Cluster at its node, with
+  its details. The counts inside a card or a ring are words of it: the card, or
+  the title of the ring, is the door, to the Clusters that hold an object of its
+  kind that needs a look, and the Clusters of each health have the buttons of
+  the filter of the list. A door above the list moves the focus alone, to the
+  button of the filter that it pressed, which the browser brings into view
+  above the list, and scrolls the page no further (SPEC-0006, P4, P7, P11,
+  P14).
+- **The filter of the list.** Buttons over the list, each with the number of the
+  Clusters that it keeps, toggles with `aria-pressed`, the one of the Clusters
+  that need a look first and pressed at first; the search of the host keeps
+  among them those that match its words. The search alone cannot keep one
+  health, since it matches a word inside another, so the filter lives in the
+  overview until the lists filter by state (SPEC-0006, P7). Until the first
+  pass of the evaluation of the Machines has ended, the list shows the spinner
+  of the host and no row, since its first filter reads their results; then it
+  applies its filter (SPEC-0006, P5, P12).
+- **The tables of the parts.** The `Table` of the host with no virtual rows,
+  eight rows at first, then a button that shows every row in its place, the page
+  growing, since no part scrolls inside; a click on a row does what its door
+  does, and a click on a button in a row stops at it; the rows take no stop of
+  Tab, their buttons do (SPEC-0006, P8, P9, P10, P14).
+- **Live.** The parts follow the watches of the list and of the read of the
+  providers, with no interval and no refresh of their own, and the model is
+  evaluated at the time of its evaluation and again at the earliest time
+  that a result names, so that an object passes its threshold at its instant, in
+  the numbers as in the rows (SPEC-0006, P13). A source of the read of the
+  providers that the host does not follow, or that could not be read, is read
+  again when a view takes the read anew, and its part says so (SPEC-0006, P13,
+  P20).
+- **Each part its own state.** A part says in its place what it could not read
+  or count, with the reason and the permission, and draws inside an error
+  boundary of its own, so that an error in it leaves the others; on a cluster
+  without Cluster API, the page says what it found as well as what it missed
+  (SPEC-0006, P15).
+
 ## What the details never show
 
 The details of a KubeadmConfig, a KubeadmConfigTemplate, a KubeadmControlPlane,
@@ -706,3 +971,7 @@ and no other module of a view reads them, which the check of Safety asserts
 | Every tile and every mark is a door: a count opens the filtered list ("Ad hoc views")                                                                                                            | The counts of a node of the tree are words of its cell Condition, and no control: the row is the door, which opens its details or expands it                                                                                                                         | A count that opened something else would be a second target inside a row; the search of the tree keeps the nodes whose health is the word searched                                                                                                                                                                                                                   | SPEC-0005, P11                |
 | A reference to another object is a link when its target exists ("Details")                                                                                                                       | The tenant of a KamajiControlPlane, which the Kamaji extension of the organization shows, is text while that extension is not enabled                                                                                                                                | Its view is the panel of the Kamaji extension in the details of the host; without it, nothing of this extension needs the tenant, and no permission on a kind of Kamaji is asked                                                                                                                                                                                     | SPEC-0028, P17                |
 | A form the project has deprecated is shown with a label that says so ("Status")                                                                                                                  | The version that a control plane reports in `status.version` has the label "deprecated" in the details and in the tooltip of the cell of a list, not in the cell                                                                                                     | In a cell of one line the label would read as a word on the version, which is the version that the control plane runs                                                                                                                                                                                                                                                | SPEC-0028, P11                |
+| Every tile and every mark is a door: a count opens the filtered list ("Ad hoc views")                                                                                                            | The counts of a card or of a ring of the overview are words of it: the card, or the title of the ring, opens the Clusters that hold an object of its kind that needs a look, and the Clusters of each health have the buttons of the filter of the list              | The card of the host is one button and its legend no control, and a ring is a canvas that the keyboard does not reach; the lists of each kind, which a count of them would open, come in M2                                                                                                                                                                          | SPEC-0006, P4                 |
+| Every tile and every mark is a door ("Ad hoc views")                                                                                                                                             | A row of the providers in the overview opens no view of its provider; the count of the Clusters that it serves opens them                                                                                                                                            | The objects of the inventory are of Cluster API, which get no details of the host (SPEC-0001, A7), and the view of the providers is SPEC-0016                                                                                                                                                                                                                        | SPEC-0006, P10                |
+| Live data are polled at an interval that the panel shows, with a manual refresh ("Interaction and performance")                                                                                  | The overview follows the watches of its list, and those of the read of the providers where the host follows that read, with no interval and no refresh                                                                                                               | Its reads are those of a list, through the subscription of the host, which reloads a watch that expired, and stores of its own that the host watches; the adapters of the stores report a refresh that failed, and the page says it; an interval would read the same objects again                                                                                   | SPEC-0006, P13                |
+| Restricted names what the user cannot read and the permission that it takes, and every page handles it ("States that are not the happy one")                                                     | A refusal of the read of the controllers of the providers, and what that read did not cover, is said in the part of the providers of the overview and in the details of a Cluster and of a node, and by no notice over a list or over a tree                         | It takes no row and changes no cell; it is the standing state of a user whose rights stop at some namespaces, whom a notice on every page would teach to pass over notices; and the same lack of knowledge had no notice before (SPEC-0004, P2)                                                                                                                      | SPEC-0006, P20                |
