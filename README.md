@@ -89,9 +89,9 @@ filter selects, what tells whether the controller of each provider runs: the
 Deployments that carry the label `cluster.x-k8s.io/provider`, of which it reads
 the label and the availability alone, and the objects of the Cluster API
 Operator. It reads them once for all the views of a cluster, and keeps of a
-Deployment its name, its namespace, its labels, and of its status its
-`Available` condition and the counts of its replicas. Each needs `list` and
-`watch` over the whole cluster:
+Deployment its name, its namespace, its `uid`, its `resourceVersion`, its
+`selfLink`, its labels, and of its status its `Available` condition and the
+counts of its replicas. Each needs `list` and `watch` over the whole cluster:
 
 | Read                                                                     | Group                       | Resources                                                                                                                                                 |
 | ------------------------------------------------------------------------ | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -176,8 +176,9 @@ namespace. Freelens itself reads the namespaces for its filter.
 
 The extension never reads a Secret, never reads a Pod, never receives a
 Deployment that carries no label of a provider, and keeps of a Deployment none
-of its other fields, its spec, the template of its Pods and its annotations
-included; it never reads a Cluster at a version other than `v1beta2`, reads no field of the spec of a KubeadmControlPlane but its
+of its fields but those above, its spec, the template of its Pods and its
+annotations included; it never reads a Cluster at a version other than
+`v1beta2`, reads no field of the spec of a KubeadmControlPlane but its
 replicas, its version and the reference to the template of its Machines, and
 no field of the spec of a KubeadmConfig or of its template. Of the spec of a
 KamajiControlPlane it reads its replicas and its version, whether it has a

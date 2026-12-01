@@ -18,11 +18,12 @@ else:
   share, the read of the providers (SPEC-0006, P3, P20): the Deployments that
   carry the label `cluster.x-k8s.io/provider`, at `apps/v1`, listed and
   watched by the selector of that label, of which it keeps the name, the
-  namespace, the labels, the `Available` condition and the counts of the
-  replicas, as the maintainer decided on 2026-11-29 and 2026-11-30, and the
-  kinds of the Cluster API Operator at `v1alpha2`, through stores of the
-  extension's own, over the whole cluster, or, after a refusal there, in the
-  namespaces of the filter (`src/renderer/reads/providers-read.ts`); and, for
+  namespace, the `uid`, the `resourceVersion`, the `selfLink`, the labels, the
+  `Available` condition and the counts of the replicas, as the maintainer
+  decided on 2026-11-29 and 2026-11-30, and the kinds of the Cluster API
+  Operator at `v1alpha2`, through stores of the extension's own, over the
+  whole cluster, or, after a refusal there, in the namespaces of the filter
+  (`src/renderer/reads/providers-read.ts`); and, for
   the overview, which comes with the next parts of SPEC-0006, the `Provider` of
   `clusterctl` at `v1alpha3`;
 - for a view of one Cluster whose namespace the page does not read, the same
