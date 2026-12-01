@@ -4152,3 +4152,45 @@ and not by the maintainer, each for the review of the milestone:
   pure, a change during a pass marking one more pass, at most one waiting,
   and the page queues each slice after a frame; a slice holds whole Clusters
   until it holds the 200 Machines that P12 proposes, or they run out.
+- **The group of the Cluster of a row of "What is changing".** Each row
+  carries the group of P4 of its Cluster, computed at each evaluation, so that
+  it moves with the row when an activity passes its threshold, at that instant
+  and not before; P9 shows no column for it, and the unit case ties it to the
+  row.
+- **The columns of the providers that do not apply.** The Namespace N/A says
+  why, the cluster that does not serve the Clusters at `v1beta2` first, then a
+  source of the read held back, with the permission of its resources, though
+  it might not have named that provider, else that nothing that the read holds
+  names it; the core always shows its count of Clusters, `0` with no Cluster
+  read, and any other provider that serves none shows N/A with the words of
+  P10; the permission of the column Kinds, `list` on
+  `customresourcedefinitions`, is given whatever made the list of the
+  definitions fail; a provider other than the core whose definitions declare
+  no contract shows N/A, that no definition of it declares one, where the spec
+  is silent; and a kind with no served version, or no storage version, reads
+  at no version.
+- **The groups of "Why" on every state.** The expectations are read at the
+  capture, as the column "at the capture" of SPEC-0003 gives the results. An
+  object that the table of SPEC-0003 does not list, as the MachineSet of
+  `scaling-down` or the KubeadmControlPlane of `scaling-up`, has the
+  expectation that the rule of its kind gives, a Degraded health resting on
+  the first issue of the model and a MachineSet or a MachinePool on its
+  replicas. Left unsaid by the spec, and taken as P5 is written: the
+  KamajiControlPlane of `kamaji-deleting`, which is deleting within its 15
+  minutes and keeps the mark Older generation, needs a look, any mark other
+  than Paused being a reason, and is in the group with no health, resting on
+  Older generation.
+- **What a panel says of a kind not read.** How a kind was read, loading, not
+  served, refused or failed in every namespace, in some, or read, is an input
+  of the panel, which the page takes from the state of its reads: a kind not
+  read in any namespace is "Not counted", with the reason and, for a refusal,
+  the permission, never a zero, and one read in some namespaces is counted
+  and marked as read in part. A reference whose namespace is not read gives
+  Not read, before Not found is asked.
+- **The passes on a large management cluster.** A pass takes its slices as it
+  begins, so that it holds every change that came before it, and the next pass
+  starts after the last slice of the one before, which ran in a task of its
+  own. The panels build their groups in one pass over the objects, never
+  copying a group at each object. The unit case of 200 Clusters and 2,200
+  Machines counts the evaluations through the function that it gives the
+  evaluation in slices, in the place of a spy on `statusOf`.
