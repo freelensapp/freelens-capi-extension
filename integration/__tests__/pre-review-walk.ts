@@ -10,22 +10,64 @@
 // (F5). The planted runs of `pre-review-plants.tests.ts` try the readers ("Seen failing"). Its name does not match
 // `*.tests.ts`, so Vitest does not collect it as a session.
 
-import { NOT_FOUND_STATES } from "../../e2e/scripts/pre-review-checks.mts";
+import { CLUSTERS_COLUMN_IDS, TREE_COLUMNS } from "../../e2e/scripts/pre-review-catalog.mts";
+import {
+  colorProblems,
+  contrastProblems,
+  emptyCellProblems,
+  emptyRowProblems,
+  failedRequestProblems,
+  NOT_FOUND_STATES,
+  nestedLinkProblems,
+  nothingRead,
+  openedProblems,
+  overflowProblems,
+  overlapProblems,
+  partProblems,
+  rawDigitProblems,
+  rowCountProblems,
+  tooltipProblems,
+  treeWindowProblems,
+} from "../../e2e/scripts/pre-review-checks.mts";
+import {
+  extensionPageAddress,
+  hostLists,
+  navigateCluster,
+  openExtensionPage,
+  selectNamespaces,
+} from "./extension-helpers";
+import { lineProblems, partsProblems } from "./tree-checks";
+import {
+  allRows,
+  detailsOf,
+  expandAll,
+  listOf,
+  TREE_PAGE,
+  tooltipLines,
+  treeAddress,
+  treeOf,
+  until,
+} from "./tree-page";
 
-import type { Frame, Locator } from "playwright";
+import type { Response as Answered, Frame, Locator, Page, Request } from "playwright";
 
+import type { Entry, Part, Rule } from "../../e2e/scripts/pre-review-catalog.mts";
 import type {
   Box,
   Cell,
   Control,
   CutCell,
   DetailsRow,
+  FoundPart,
   MarkColors,
   MarkContrast,
   Opened,
+  Response,
   Text,
   Widths,
 } from "../../e2e/scripts/pre-review-checks.mts";
+import type { AppSession } from "./extension-helpers";
+import type { MeasuredCell, MeasuredMarksCell } from "./tree-checks";
 
 // Every `a` and `button` of a subtree, by its text, with the tag of the nearest `a` or `button` that holds it (P10).
 export async function readControls(root: Locator): Promise<Control[]> {
@@ -73,7 +115,10 @@ export interface ListRead {
 // page of the Clusters carries in `data-capi-cluster` (R13), or by its place.
 export async function readListRows(list: Locator): Promise<ListRead> {
   return list.evaluate((element) => {
-    const heads = [...element.querySelectorAll(".TableHead .TableCell")].map((head) => head.id || null);
+    // A head of a list of the host carries the id of its column; one of the tree, its title alone.
+    const heads = [...element.querySelectorAll(".TableHead .TableCell")].map(
+      (head) => head.id || (head.textContent ?? "").trim() || null,
+    );
     const read = {
       rows: [] as string[],
       cells: [] as Cell[],
@@ -83,7 +128,9 @@ export async function readListRows(list: Locator): Promise<ListRead> {
     };
 
     [...element.querySelectorAll(".TableRow")].forEach((row, index) => {
-      const name = row.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ?? `row ${index + 1}`;
+      const name =
+        row.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ??
+        (row.id === "" ? `row ${index + 1}` : row.id);
       const boxes: Box[] = [];
 
       read.rows.push(name);
@@ -179,6 +226,72 @@ export async function readEveryRow(
   return { read: merged, windows, last };
 }
 
+// The cells of the rows that a list draws now as the check of one line measures them, the pieces of line of each of
+// their texts and an element of a cell that stands above or below its row (`lineProblems`), and the parts of each cell
+// that holds marks, its marks, its notes and its spinners, along its line (`partsProblems`), each cell by its row and
+// the test id of its content, or its place (P10; SPEC-0005, P9).
+export async function readLayout(list: Locator): Promise<{ cells: MeasuredCell[]; marks: MeasuredMarksCell[] }> {
+  return list.evaluate((element) => {
+    const cells: MeasuredCell[] = [];
+    const marks: MeasuredMarksCell[] = [];
+
+    [...element.querySelectorAll(".TableRow")].forEach((row, index) => {
+      const box = row.getBoundingClientRect();
+      const name =
+        row.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ?? (row.id || `row ${index + 1}`);
+
+      [...row.querySelectorAll(":scope > .TableCell")].forEach((cell, place) => {
+        const testId = `${name} ${cell.querySelector("[data-testid]")?.getAttribute("data-testid") ?? `cell ${place + 1}`}`;
+        const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+        const texts: { top: number; height: number }[][] = [];
+
+        for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+          if ((node.textContent ?? "").trim() === "") continue;
+
+          const range = document.createRange();
+
+          range.selectNodeContents(node);
+          texts.push([...range.getClientRects()].map((rect) => ({ top: rect.top, height: rect.height })));
+        }
+
+        const beyond = [...cell.querySelectorAll("*")].find((child) => {
+          const of = child.getBoundingClientRect();
+
+          return (
+            of.height > 0 &&
+            child.getAttribute("role") !== "tooltip" &&
+            (of.top < box.top - 1 || of.bottom > box.bottom + 1)
+          );
+        });
+
+        cells.push({
+          testId,
+          text: (cell.textContent ?? "").trim(),
+          texts,
+          beyond: beyond === undefined ? null : `${beyond.tagName.toLowerCase()}.${[...beyond.classList].join(".")}`,
+        });
+
+        const holder = cell.querySelector("[data-tone]")?.parentElement;
+
+        if (holder) {
+          marks.push({
+            row: name,
+            testId,
+            parts: [...holder.children]
+              .filter((part) => part.getBoundingClientRect().width > 0 && part.getAttribute("role") !== "tooltip")
+              .map((part) => {
+                const of = part.getBoundingClientRect();
+
+                return { text: (part.textContent ?? "").trim(), left: of.left, right: of.right };
+              }),
+          });
+        }
+      });
+    });
+    return { cells, marks };
+  });
+}
+
 // The text of the header of a list of the host, which states how many rows it has (P10).
 export async function readHeader(frame: Frame): Promise<string> {
   return (await frame.locator(".ItemListLayout .header").first().textContent())?.trim() ?? "";
@@ -248,7 +361,7 @@ export async function readMarks(root: Locator): Promise<{ colors: MarkColors[]; 
 
       const token = getComputedStyle(probe).color;
 
-      probe.remove();
+      document.body.removeChild(probe);
 
       const style = getComputedStyle(mark);
       const holder = mark.parentElement === null ? "" : getComputedStyle(mark.parentElement).color;
@@ -334,4 +447,383 @@ export async function readOpened(frame: Frame, notFound: number): Promise<Opened
   }, NOT_FOUND_STATES);
 
   return { ...shown, notFound };
+}
+
+// The walk
+
+// Whether a request goes to the API of a cluster, which the host serves to the frame of that cluster under `/api-kube/`
+// (H10).
+function toTheCluster(url: string): boolean {
+  return URL.canParse(url) && new URL(url).pathname.startsWith("/api-kube/");
+}
+
+// Records the responses to the requests of the frames to the API of a cluster, and the requests that failed with no
+// response, each with the time at which the session saw it (P9).
+export function recordResponses(window: Page): { responses(since?: number): Response[]; stop(): void } {
+  const seen: (Response & { at: number })[] = [];
+  const onResponse = (response: Answered) => {
+    if (toTheCluster(response.url())) seen.push({ url: response.url(), status: response.status(), at: Date.now() });
+  };
+  const onFailed = (request: Request) => {
+    if (toTheCluster(request.url())) {
+      seen.push({ url: request.url(), failure: request.failure()?.errorText ?? "failed", at: Date.now() });
+    }
+  };
+
+  window.on("response", onResponse);
+  window.on("requestfailed", onFailed);
+  return {
+    responses: (since = 0) => seen.filter((response) => response.at >= since),
+    stop: () => {
+      window.off("response", onResponse);
+      window.off("requestfailed", onFailed);
+    },
+  };
+}
+
+// What a walk needs of the cluster that it walks: the namespaces of every state of the fixtures, and one that holds no
+// Cluster, which the session found by reading.
+export interface WalkTarget {
+  readonly session: AppSession;
+  readonly frame: Frame;
+  readonly everyState: readonly string[];
+  readonly withNoCluster: string;
+  // The theme of the walk, for the ratio of P11, which fails in `high-contrast` alone.
+  readonly theme: string;
+}
+
+// The namespaces of the filter for an entry: those of every state, the one that holds no Cluster, or that of the
+// Cluster that its way names.
+export function namespacesOf(entry: Entry, target: Pick<WalkTarget, "everyState" | "withNoCluster">): string[] {
+  if (entry.namespaces === "every-state") return [...target.everyState];
+  if (entry.namespaces === "with-no-cluster") return [target.withNoCluster];
+
+  const address =
+    "hostList" in entry.way ? entry.way.details : "cluster" in entry.way ? entry.way.cluster : entry.way.details;
+  const namespace = address?.includes("/") ? address.split("/")[0] : undefined;
+
+  return namespace === undefined ? [...target.everyState] : [namespace];
+}
+
+// The subtree of the frame that the readers of an entry read: the page of the Clusters, the details of the extension
+// over it, the panel in the details of the host alone, the page of the tree, or the details of a node over it (P10).
+export function rootOf(frame: Frame, entry: Entry): Locator {
+  switch (entry.place) {
+    case "clusters":
+      return frame.getByTestId("capi-clusters-page");
+    case "cluster-details":
+      return frame.getByTestId("capi-cluster-details");
+    case "host-details":
+      return frame.locator(".KubeObjectDetails").getByTestId("capi-cluster-details-view");
+    case "cluster-tree":
+      return frame.getByTestId("capi-tree-page");
+    case "node-details":
+      return detailsOf(frame);
+    case "sidebar":
+      return frame.locator(".Sidebar");
+  }
+}
+
+// The address of an entry of the page of the tree, as the catalog writes its parameters, valid or not.
+function treeAddressOf(cluster: string | undefined, details: string | undefined): string {
+  if (cluster === undefined) return TREE_PAGE;
+
+  const [namespace, name] = cluster.split("/");
+
+  if (name === undefined) return `${TREE_PAGE}?cluster=${encodeURIComponent(cluster)}`;
+  return treeAddress(namespace, name, details);
+}
+
+// Opens an entry (P5): the namespaces of the filter, the address of its page with its parameters, and the steps after
+// it; and gives the subtree that its readers read.
+export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locator> {
+  const { frame } = target;
+
+  await selectNamespaces(frame, namespacesOf(entry, target));
+  if ("hostList" in entry.way) {
+    const [namespace, name] = entry.way.details.split("/");
+
+    await hostLists(frame, { group: "cluster.x-k8s.io", plural: "clusters" }, namespace, [name]);
+    await navigateCluster(
+      frame,
+      `?kube-details=${encodeURIComponent(`/apis/cluster.x-k8s.io/v1beta2/namespaces/${namespace}/clusters/${name}`)}`,
+    );
+  } else if (entry.way.page === "clusters") {
+    await openExtensionPage(frame, "clusters");
+    if (entry.way.details !== undefined) {
+      await navigateCluster(
+        frame,
+        `${extensionPageAddress("clusters")}?details=${encodeURIComponent(entry.way.details)}`,
+      );
+    }
+  } else {
+    await navigateCluster(frame, treeAddressOf(entry.way.cluster, entry.way.details));
+  }
+
+  for (const step of entry.steps) {
+    if ("expandAll" in step) await expandAll(treeOf(frame));
+    else if ("search" in step) {
+      await rootOf(frame, entry).locator('input[placeholder^="Search"]').first().fill(step.search);
+    } else if ("nodeOf" in step || "nodeNotFound" in step) {
+      const tree = treeOf(frame);
+
+      await expandAll(tree);
+
+      const rows = await allRows(tree);
+      const row =
+        "nodeOf" in step
+          ? rows.find((each) => each.id.split("/").at(-2) === step.nodeOf)
+          : rows.find((each) => each.activityWords === "Not found");
+
+      if (row === undefined)
+        throw new Error(`${entry.place} ${entry.state}: no node for the step ${JSON.stringify(step)}`);
+      await navigateCluster(frame, treeAddressOf("cluster" in entry.way ? entry.way.cluster : undefined, row.id));
+    } else if ("click" in step) {
+      await rootOf(frame, entry)
+        .getByRole(step.click.role as "button", { name: step.click.name, exact: true })
+        .click();
+    } else {
+      await frame.page().keyboard.press(step.key);
+    }
+  }
+
+  const root = rootOf(frame, entry);
+
+  await root.waitFor({ state: "visible", timeout: 60 * 1000 });
+  return root;
+}
+
+function escaped(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// How many times each part of an entry is there, or the titles of the columns of its list (P9).
+export async function readParts(root: Locator, parts: readonly Part[]): Promise<FoundPart[]> {
+  const found: FoundPart[] = [];
+
+  for (const part of parts) {
+    if ("columns" in part) {
+      const titles = await root
+        .locator(".TableHead .TableCell")
+        .evaluateAll((heads) => heads.map((head) => (head.textContent ?? "").trim()).filter((title) => title !== ""));
+
+      found.push({ label: "the columns", titles, expected: part.columns });
+    } else if ("testId" in part) {
+      found.push({ label: `the element ${part.testId}`, count: await root.getByTestId(part.testId).count() });
+    } else if ("text" in part) {
+      found.push({
+        label: `the text "${part.text}"`,
+        count: await root.getByText(new RegExp(`^${escaped(part.text)}`)).count(),
+      });
+    } else {
+      found.push({
+        label: `the ${part.role} "${part.name}"`,
+        count: await root.getByRole(part.role as "button", { name: part.name, exact: true }).count(),
+      });
+    }
+  }
+  return found;
+}
+
+// The checks of an entry, once it is open and its parts are there (P9 to P11): what each reader read, and the problems
+// of each rule that the catalog gives it, with "nothing read" for a reader that read none. The references are
+// followed by `followReferences`, apart, since each opens another page. Every problem names the entry.
+export async function checkEntry(
+  target: WalkTarget,
+  entry: Entry,
+  root: Locator,
+  options: {
+    readonly since: number;
+    readonly responses: (since: number) => Response[];
+    readonly width: number;
+    // How many errors the session had collected before the entry opened; those after it are the entry's.
+    readonly errorsBefore: number;
+  },
+): Promise<{ problems: string[]; measured: string[]; read: Record<string, number> }> {
+  const where = `${entry.place} ${entry.state}`;
+  const problems: string[] = [];
+  const measured: string[] = [];
+  const read: Record<string, number> = {};
+  const has = (rule: Rule) => entry.rules.includes(rule);
+  const count = (rule: string, number: number) => {
+    read[rule] = number;
+    problems.push(...nothingRead(where, rule, number));
+  };
+
+  problems.push(...partProblems(where, await readParts(root, entry.parts)));
+  problems.push(...failedRequestProblems(where, options.responses(options.since), entry.expects));
+  problems.push(
+    ...(await target.session.errors()).slice(options.errorsBefore).map((error) => `${where}: an error: ${error}`),
+  );
+
+  if (has("nested-links")) {
+    const controls = await readControls(root);
+
+    count("nested-links", controls.length);
+    problems.push(...nestedLinkProblems(where, controls));
+  }
+
+  const isList = entry.place === "clusters" || entry.place === "cluster-tree";
+
+  if (isList && (has("empty-cells") || has("raw-digits") || has("tooltips") || has("overlap"))) {
+    const list = entry.place === "clusters" ? root.locator(".ItemListLayout") : treeOf(target.frame);
+    const scroller =
+      entry.place === "clusters" ? root.locator(".ItemListLayout .items").first() : listOf(treeOf(target.frame));
+    const { read: rows, windows, last } = await readEveryRow(list, scroller);
+    const columns: readonly string[] = entry.place === "clusters" ? CLUSTERS_COLUMN_IDS : TREE_COLUMNS;
+
+    if (has("empty-cells")) {
+      count("empty-cells", rows.cells.filter((cell) => cell.column !== null).length);
+      problems.push(...emptyCellProblems(where, rows.cells, columns));
+      if (entry.place === "clusters")
+        problems.push(...rowCountProblems(where, rows.rows.length, await readHeader(target.frame)));
+      else problems.push(...treeWindowProblems(where, windows, last));
+    }
+    if (has("raw-digits")) {
+      count("raw-digits", rows.texts.length);
+      problems.push(...rawDigitProblems(where, rows.texts));
+    }
+    if (has("one-line")) {
+      const layout = await readLayout(list);
+
+      count("one-line", layout.cells.length);
+      problems.push(...lineProblems(where, layout.cells), ...partsProblems(layout.marks));
+    }
+    // The tooltip of each cell that is cut, at the small size of P12 alone, read by a hover, as the sessions of the tree
+    // read it (`tooltipLines`); a cell with none is a cell with an empty tooltip.
+    if (has("tooltips") && options.width <= 1024) {
+      const cut = rows.cut.filter((cell) => cell.cut);
+      const read: CutCell[] = [];
+
+      for (const cell of cut) {
+        const [, column, row] = /^the cell (.+) of (.+)$/.exec(cell.where) ?? [];
+        const rowOf = list
+          .locator(".TableRow")
+          .filter({ has: target.frame.locator(`[data-capi-cluster="${row}"]`) })
+          .or(list.locator(`.TableRow[id="${row}"]`));
+        const lines = await tooltipLines(
+          target.frame,
+          target.session.window,
+          rowOf
+            .first()
+            .locator(":scope > .TableCell")
+            .nth(columns.indexOf(column ?? "")),
+        ).catch(() => [] as string[]);
+
+        read.push({ ...cell, tooltip: lines.join(" ") });
+      }
+      count("tooltips", rows.cut.length);
+      problems.push(...tooltipProblems(where, read));
+    }
+    if (has("overlap")) {
+      count("overlap", rows.boxes.length);
+      problems.push(...overlapProblems(where, rows.boxes));
+    }
+  } else if (has("empty-rows") || has("raw-digits") || has("overlap")) {
+    const details = await readDetailsRows(root);
+
+    if (has("empty-rows")) {
+      count("empty-rows", details.rows.length);
+      problems.push(...emptyRowProblems(where, details.rows));
+    }
+    if (has("raw-digits")) {
+      count("raw-digits", details.texts.length);
+      problems.push(...rawDigitProblems(where, details.texts));
+    }
+    if (has("overlap")) {
+      count("overlap", details.boxes.length);
+      problems.push(...overlapProblems(where, details.boxes));
+    }
+  }
+  if (has("overlap")) {
+    const widths = await readWidths(
+      target.frame,
+      entry.place === "cluster-tree" ? listOf(treeOf(target.frame)) : undefined,
+    );
+    const overflow = overflowProblems(where, options.width, widths);
+
+    problems.push(...overflow.problems);
+    measured.push(...overflow.measured);
+  }
+  if (has("empty-state")) {
+    const empty =
+      entry.place === "clusters"
+        ? await root.getByText("No items found.", { exact: true }).count()
+        : await root
+            .getByTestId("capi-tree-matches")
+            .filter({ hasText: /^0 nodes match$/ })
+            .count();
+
+    count("empty-state", empty);
+    // The tree says that no node matches, with the count of its search (SPEC-0005, P15), and holds no row.
+    if (entry.place === "cluster-tree") {
+      const rows = await treeOf(target.frame).locator('[role="row"][id]').count();
+
+      if (rows > 0) problems.push(`${where}: a search that matches nothing leaves ${rows} rows`);
+    }
+  }
+  if (has("colors") || has("contrast")) {
+    const marks = await readMarks(root);
+
+    if (has("colors")) {
+      count("colors", marks.colors.length);
+      problems.push(...colorProblems(where, marks.colors));
+    }
+    if (has("contrast")) {
+      const contrast = contrastProblems(where, target.theme, marks.contrast);
+
+      count("contrast", marks.contrast.length);
+      problems.push(...contrast.problems);
+      measured.push(...contrast.measured);
+    }
+  }
+  return { problems, measured, read };
+}
+
+// Follows every reference of the details of an entry, each from the entry opened again, and judges what it opened
+// (P10): the object that it named, and no state of an object that is not found.
+export async function followReferences(
+  target: WalkTarget,
+  entry: Entry,
+  responses: (since: number) => Response[],
+): Promise<{ problems: string[]; followed: number }> {
+  const where = `${entry.place} ${entry.state}`;
+  const problems: string[] = [];
+  const references = await readReferences(await openEntry(target, entry));
+
+  for (const [index, reference] of references.entries()) {
+    const root = index === 0 ? rootOf(target.frame, entry) : await openEntry(target, entry);
+    const since = Date.now();
+    const control =
+      reference.tag === "a"
+        ? root.locator("a[href]").filter({ hasText: reference.text }).first()
+        : root.locator(`button[data-capi-opens="${reference.opens}"]`).first();
+
+    await control.click();
+    await until(`the reference "${reference.text}" to open what it names`, async () => {
+      const shown = await readOpened(target.frame, 0);
+
+      return reference.tag === "a" ? shown.hostTitle !== undefined : shown.page !== "" && shown.params !== undefined;
+    });
+
+    const opened = await readOpened(
+      target.frame,
+      responses(since).filter((response) => response.status === 404).length,
+    );
+    const kubeDetails =
+      reference.tag === "a" && URL.canParse(reference.href, "https://host")
+        ? (new URL(reference.href, "https://host").searchParams.get("kube-details") ?? "")
+        : "";
+
+    problems.push(
+      ...openedProblems(
+        where,
+        reference.tag === "a"
+          ? { tag: "a", text: reference.text, kubeDetails }
+          : { tag: "button", text: reference.text, opens: reference.opens },
+        opened,
+      ),
+    );
+  }
+  return { problems, followed: references.length };
 }
