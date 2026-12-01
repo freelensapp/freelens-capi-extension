@@ -48,7 +48,7 @@ import {
   recordRequests,
   selectNamespaces,
 } from "./extension-helpers";
-import { detailsOf, expandAll, openTree, rowInView, settledRows, TREE_PAGE, tooltipLines } from "./tree-page";
+import { detailsOf, expandAll, openTree, rowInView, settledRows, TREE_PAGE, tooltipLines, treeOf } from "./tree-page";
 
 import type { Frame, Locator } from "playwright";
 
@@ -300,20 +300,46 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
       const start = Date.now();
       const page = await openPage();
 
-      await causeInDetails(page);
-      await openTree(frame, HEALTHY, HEALTHY_CLUSTER);
+      // The details over the page, by a click on the name of healthy, and from their row Tree the tree of the Cluster:
+      // the details take the source of the page, which holds the read, and the tree takes the read in the run in which
+      // the page lets it go (SPEC-0006, P20, H17). `openTree` goes through the page of the tree with no Cluster, which
+      // holds no read, so the read would end there and the tree would build it again.
+      await rowOfHealthy(page).getByTestId("capi-cluster-name").locator("button").click();
+
+      const details = frame.getByTestId("capi-cluster-details");
+
+      await details.getByTestId("capi-details-stale").first().waitFor(viewTimeout);
+      await details.getByTestId("capi-details-section-tree").waitFor(viewTimeout);
+      await details.getByTestId("capi-details-open-tree").click();
+      await treeOf(frame)
+        .locator('[role="row"][aria-level] [data-testid="capi-tree-activity"]')
+        .first()
+        .waitFor(viewTimeout);
       // The Deployment with no label of a provider, 12 s after the session made it, is in no row and no tooltip.
       await new Promise((resolve) => setTimeout(resolve, 12_000));
       expect(await frame.getByText(UNLABELLED_DEPLOYMENT).count()).toBe(0);
 
-      const requests = deploymentRequests(
-        (recorder?.requests() ?? []).filter((request) => request.at >= start && request.url.includes("/api-kube/")),
+      const recorded = (recorder?.requests() ?? []).filter(
+        (request) => request.at >= start && request.url.includes("/api-kube/"),
       );
+      const requests = deploymentRequests(recorded);
+      // Each request for Deployments that the step counts, with its time and its address, which a failure prints.
+      const counted = recorded
+        .filter((request) => {
+          const { lists, watches } = deploymentRequests([request]);
+
+          return lists.length + watches.length > 0;
+        })
+        .map(
+          (request) =>
+            `${new Date(request.at).toISOString()}, ${request.at - start} ms into the step: ${request.method} ${request.url}`,
+        );
+      const said = `the requests for Deployments of the step:\n${counted.join("\n") || "none"}\n`;
 
       // The read of the providers holds over every navigation: one list and one watch, each with the selector.
-      expect(requests.lists).toHaveLength(1);
-      expect(requests.watches).toHaveLength(1);
-      expect(requests.withoutSelector).toEqual([]);
+      expect(requests.lists, said).toHaveLength(1);
+      expect(requests.watches, said).toHaveLength(1);
+      expect(requests.withoutSelector, said).toEqual([]);
       await navigateCluster(frame, TREE_PAGE);
       expect(await opened().session.errors()).toEqual([]);
     },

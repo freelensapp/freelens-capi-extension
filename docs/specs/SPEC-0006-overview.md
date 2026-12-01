@@ -3872,7 +3872,13 @@ the milestone:
   events in the namespaces of the filter, and the filter of the case held the
   namespace of `healthy`; it does not wait for no notice, as the state between
   two steps does, since the notice of the read that is not followed is there
-  until the frame is loaded again.
+  until the frame is loaded again. Step 3 of the session of the controllers
+  reaches the tree from the row Tree of the details over the page, as a person
+  does: `openTree`, which it called, goes through the page of the tree with no
+  Cluster, which holds no read ("Who holds it"), so the read ended there and the
+  tree built it again, with a second list, as this spec says. A failure of the
+  step prints each request for Deployments that it counted, with its time and
+  its address.
 
 Left to a later run, and not reached by this pull request: case 14, whose parts
 need a frame for an identity that may not list the namespaces and the
