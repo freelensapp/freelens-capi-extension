@@ -1643,6 +1643,16 @@ describe("the row Tenant of a KamajiControlPlane (SPEC-0028, P17)", () => {
     expect(within(row).queryByRole("link")).toBeNull();
   });
 
+  it("the kind not read in that namespace for another reason than a refusal: Not read and the answer of the cluster, with no permission", () => {
+    const failed = { refused: false, message: "the server is currently unable to handle the request" };
+    const row = tenantRow({ tenants: "served", failures: { tenantControlPlanes: [failed] } });
+
+    expect(valueOf(row)).toBe(
+      `Not read. Its kind could not be read in the namespace of the control plane.${failed.message}`,
+    );
+    expect(within(row).queryByRole("link")).toBeNull();
+  });
+
   it("no such tenant in that namespace, which was read: its kind and its name as text, and the reason", () => {
     const objects = kamajiObjects((object) => {
       // The owner references of the tenant taken out by the case: a TenantControlPlane that the provider did not make.

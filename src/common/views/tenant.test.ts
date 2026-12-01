@@ -338,8 +338,16 @@ describe("the words of the row Tenant (SPEC-0028, P17)", () => {
     expect(tenantWords({ state: "not-served", from: "discovery" })).toBe(
       "This cluster serves no TenantControlPlane at kamaji.clastix.io/v1alpha1, as its discovery lists the kinds that it serves: its definitions are not listed here.",
     );
-    expect(tenantWords({ state: "not-read", failures: [] })).toBe(
+    // The permission when an answer is a refusal, as the notice of the kind says it, and the reason alone for any other
+    // failure, a refresh that failed among them.
+    expect(tenantWords({ state: "not-read", failures: [{ refused: false, message: "503" }, REFUSED] })).toBe(
       "Not read. Its kind could not be read in the namespace of the control plane: reading it takes get, list and watch on tenantcontrolplanes of kamaji.clastix.io in that namespace.",
+    );
+    expect(tenantWords({ state: "not-read", failures: [{ refused: false, message: "503" }] })).toBe(
+      "Not read. Its kind could not be read in the namespace of the control plane.",
+    );
+    expect(tenantWords({ state: "not-read", failures: [] })).toBe(
+      "Not read. Its kind could not be read in the namespace of the control plane.",
     );
     expect(tenantWords({ state: "not-found", name: "x" })).toBe(
       "No TenantControlPlane of this control plane is in its namespace, which was read.",

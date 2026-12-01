@@ -165,7 +165,9 @@ export function tenantRowOf(
   return { state: "found", name, selfLink: tenantSelfLink(namespace, name) };
 }
 
-// The words of a row Tenant that is text (P17), each a whole sentence, the name of the package in the text itself.
+// The words of a row Tenant that is text (P17), each a whole sentence, the name of the package in the text itself. A
+// read that failed says the permission that it takes when an answer is a refusal, as a reference that cannot be read
+// and the notice of the kind say it (SPEC-0004, P18), and its reason alone otherwise.
 export function tenantWords(row: Exclude<TenantRow, { readonly state: "pending" | "found" }>): string {
   switch (row.state) {
     case "elsewhere":
@@ -177,7 +179,9 @@ export function tenantWords(row: Exclude<TenantRow, { readonly state: "pending" 
         ? `This cluster serves no ${TENANT_KIND} at ${TENANT_API_VERSION}.`
         : `This cluster serves no ${TENANT_KIND} at ${TENANT_API_VERSION}, as its discovery lists the kinds that it serves: its definitions are not listed here.`;
     case "not-read":
-      return `Not read. Its kind could not be read in the namespace of the control plane: reading it takes ${TENANT_PERMISSION} in that namespace.`;
+      return row.failures.some((failure) => failure.refused)
+        ? `Not read. Its kind could not be read in the namespace of the control plane: reading it takes ${TENANT_PERMISSION} in that namespace.`
+        : "Not read. Its kind could not be read in the namespace of the control plane.";
     case "not-found":
       return `No ${TENANT_KIND} of this control plane is in its namespace, which was read.`;
   }

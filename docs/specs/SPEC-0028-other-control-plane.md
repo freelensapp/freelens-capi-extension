@@ -3417,11 +3417,12 @@ these were decided while implementing it:
 - Decided while implementing: the words of the row are those of `tenantWords`
   of `src/common/views/tenant.ts`, one whole sentence or two for each case that
   is text. A tenant not found is `TenantControlPlane <name>.`, then its reason.
-  A read that failed is "Not read.", the kind, the permission, and then the
-  message of each answer of the cluster, each on a line of its own. The link is
-  to the address of P17, written from the group, the version, the namespace
-  and the name of the tenant (decided while fixing the findings of its review,
-  below).
+  A read that failed is "Not read.", the kind, the permission when an answer
+  is a refusal (decided while fixing the findings of its review, below), and
+  then the message of each answer of the cluster, each on a line of its own.
+  The link is to the address of P17, written from the group, the version, the
+  namespace and the name of the tenant (decided while fixing the findings of
+  its review, below).
 - Decided while implementing: in the details of the node of a
   KamajiControlPlane the row Tenant is one of its facts, after its counters, its
   versions and whether it is ready by its contract, and before the link to its
@@ -3557,6 +3558,16 @@ these were decided while implementing it:
   `/apis/kamaji.clastix.io/v1alpha1/namespaces/<namespace>/tenantcontrolplanes/<name>`,
   the address from which the host writes it: the text written is the same, so
   the link is unchanged, and no field beyond those of P16 is read.
+- Decided while fixing the findings of its review: the row Tenant of a read
+  that failed says the permission that the read takes only when an answer is
+  a refusal, and its reason alone for any other failure, a refresh that failed
+  among them, as the notice of the kind and the section Status beside the row
+  say it, where until then it said the permission for any failure. P17 asks
+  for "the reason and the permission", "as a reference that cannot be read
+  says it" (SPEC-0004, P18), and does not tell a refusal from another failure:
+  a reference whose definition is refused says the permission, and one whose
+  definition could not be read for another reason says its reason alone, and
+  the row says it so.
 
 The first revision of this draft took the facts of the first probe of the
 provider, L1 to L20, and of the probe of the host, H1 to H11, and the two
