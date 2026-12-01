@@ -367,7 +367,7 @@ describe("the rows of the list (P7 to P12)", () => {
     expect(within(read).getByTestId("capi-cluster-version").textContent).toBe("v1.36.4");
   });
 
-  it("read the TenantControlPlanes through the store of the host, a dependent store of the list, only while the Kamaji extension is enabled, and link the tenant in the details over the list (SPEC-0028, P16, P17)", async () => {
+  it("read the TenantControlPlanes through the store of the host, a dependent store of the list, only while the Kamaji extension is enabled, and link the tenant in the details over the list while the store holds it (SPEC-0028, P16, P17)", async () => {
     const NAME = "freelens-capi-kamaji-healthy";
     const objects = fixtureSet("kamaji-healthy");
     const stores = serve(undefined, [...DEFINITIONS, KAMAJI_CONTROL_PLANES, TENANT_CONTROL_PLANES]);
@@ -404,6 +404,16 @@ describe("the rows of the list (P7 to P12)", () => {
     expect(tenants.loadAll.mock.calls.map(([options]) => options?.namespaces)).toEqual([[NAME]]);
     expect(within(tenant()).getByRole("link").textContent).toBe(NAME);
     expect(tenant().textContent).toBe(`TenantTenantControlPlane ${NAME}`);
+
+    // The row follows the TenantControlPlane in the store, as a watch changes it, with no index of the page built
+    // again: once it is gone, the reason, and the link once it is back.
+    act(() => tenants.set([]));
+    expect(within(tenant()).queryByRole("link")).toBeNull();
+    expect(tenant().textContent).toBe(
+      `TenantTenantControlPlane ${NAME}. No TenantControlPlane of this control plane is in its namespace, which was read.`,
+    );
+    act(() => tenants.set(held("TenantControlPlane")));
+    expect(within(tenant()).getByRole("link").textContent).toBe(NAME);
 
     // Disabled: it leaves the stores of the list, and the row turns to its text.
     act(() => host.disableExtension(KAMAJI_EXTENSION_NAME));
