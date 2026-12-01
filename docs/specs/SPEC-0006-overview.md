@@ -4198,3 +4198,17 @@ and not by the maintainer, each for the review of the milestone:
   copying a group at each object. The unit case of 200 Clusters and 2,200
   Machines counts the evaluations through the function that it gives the
   evaluation in slices, in the place of a spy on `statusOf`.
+- **The cases of what needs a look that change a set.** The case that removes
+  the pause of the Cluster of `paused` also writes what its controller writes
+  once it reconciles, the observed generation of the Cluster and of its
+  conditions, without which the Cluster reads Older generation and needs a
+  look; the case that makes the Machine of the MachinePool of `machine-pools`
+  `Ready` also writes the available replicas of the MachinePool, whose health
+  rests on them (SPEC-0003, P10). The unit bullet assumes those writes and
+  does not say them.
+- **The empty words of a panel.** "None in any namespace" whenever the filter
+  selects every namespace, whatever their number, "None in this namespace"
+  for one and "None in these namespaces" for several (H4).
+- **A control plane whose definition cannot be read.** Every object that the
+  references of its Clusters name is Not read, with the reason of the
+  definition, in the group Not read of its panel.
