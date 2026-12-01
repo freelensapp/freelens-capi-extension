@@ -4057,7 +4057,11 @@ and not by the maintainer, each for the review of the milestone:
   `True`, as for a Deployment scaled to none. A provider whose Deployments
   are held back takes the `Ready` of its object of the operator from
   `controllers`, as `controllersOf` gives it, with no disagreement to say.
-- **The notices of the part.** `providersNotices` gives one notice for each
+- **The notices of the part.** `providersNotices` of `overview-providers.ts`,
+  and not `read-state.ts`, whose notices stand over a list or a tree, which no
+  source of the read of the providers gives, holds the notice of the part of
+  the providers for `inventory`, `deployments` and `controllers` alike, which
+  the unit bullet of `read-state.test.ts` names; it gives one notice for each
   source of the read, the inventory first: one that could not be read, with
   the message of each answer and, for a refusal alone, the permission, `list`
   and `watch` on its resource over the whole cluster with `list` on
