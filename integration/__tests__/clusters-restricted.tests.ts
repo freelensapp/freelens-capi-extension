@@ -58,6 +58,7 @@ import {
   CONTROLLERS_NAMESPACE,
   CORE_DEPLOYMENT,
   controllerDeployments,
+  staleCauseOf,
   statusProblems,
 } from "./controllers-deployments";
 import { refusalsNotSeen } from "./expected-refusals";
@@ -228,6 +229,8 @@ const PROVIDERS_IN_TWO_PAGE_OVER_THE_CLUSTER: Access = {
   providers: { scope: "namespaces", namespaces: [HEALTHY, CONTROLLERS_NAMESPACE] },
 };
 const DEPLOYMENTS: Kind = { group: "apps", version: "v1", plural: "deployments" };
+// The cause of the mark of the Deployment of `cluster-api` of SPEC-0006, P21, as every view words it (P20).
+const CORE_CAUSE = "Controller not available, cluster-api: MinimumReplicasUnavailable";
 const CLUSTER_SELF_LINK = (namespace: string, name: string) =>
   `/apis/cluster.x-k8s.io/v1beta2/namespaces/${namespace}/clusters/${name}`;
 
@@ -1227,11 +1230,29 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     expect(await details.getByTestId("capi-details-health-stale").count()).toBe(0);
   }
 
-  // Whether the row of the Cluster of healthy on the page carries the word stale.
-  async function healthyStale(page: Locator): Promise<boolean> {
-    const row = page
+  // The row of the Cluster of healthy on the page.
+  function rowOfHealthy(page: Locator): Locator {
+    return page
       .locator(".TableRow")
       .filter({ has: opened().frame.getByTestId("capi-cluster-name").getByText(HEALTHY_CLUSTER, { exact: true }) });
+  }
+
+  // The mark Controller not available and the time of the read that is not followed, in a view of details: the cause
+  // next to the health with "read once at" and that time, and the line that says that the read is not followed.
+  async function expectReadOnce(details: Locator) {
+    await expect
+      .poll(async () => (await details.getByTestId("capi-details-stale").allTextContents()).join("\n"), viewTimeout)
+      .toContain(CORE_CAUSE);
+
+    const once = (await details.getByTestId("capi-read-once").allTextContents()).join("\n");
+
+    expect(once).toMatch(/read once at \S.*, not followed/);
+    await details.getByTestId("capi-details-providers-not-followed").first().waitFor(viewTimeout);
+  }
+
+  // Whether the row of the Cluster of healthy on the page carries the word stale.
+  async function healthyStale(page: Locator): Promise<boolean> {
+    const row = rowOfHealthy(page);
 
     await row.getByTestId("capi-cluster-health").waitFor(viewTimeout);
     return (await row.getByTestId("capi-cluster-stale").count()) > 0;
@@ -1317,6 +1338,11 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     "case 13: the read of the providers granted over the whole cluster, which the host does not follow, keeps its mark with its time under the notice for the controllers, until a view reads it anew (SPEC-0006, P20; H22)",
     async () => {
       const { session, frame } = opened();
+      const leftOutBefore = session.refusalsLeftOut().length;
+      // The details of the host over the page list the events of the namespace of the filter as they open, which the
+      // identity may list in `default` alone, as in case 12.
+      const events = [`/api/v1/namespaces/${HEALTHY}/events`];
+      const stop = expectRefusals(events);
 
       try {
         await makeControllers();
@@ -1327,14 +1353,57 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await expect.poll(() => healthyStale(page), viewTimeout).toBe(true);
         await page.getByTestId("capi-notice-providers-not-followed").waitFor(viewTimeout);
 
+        // The row, with the time of the read in the tooltip of its mark, after the time at which the cause began.
+        const rowLines = await tooltipLines(
+          frame,
+          session.window,
+          rowOfHealthy(page).getByTestId("capi-cluster-condition"),
+        );
+        const inRow = staleCauseOf(rowLines);
+
+        expect(inRow?.words, rowLines.join("\n")).toBe(CORE_CAUSE);
+        expect(inRow?.readOnce, rowLines.join("\n")).toBeTruthy();
+
         const details = await detailsOfHealthy(page);
 
-        expect(await details.getByTestId("capi-details-stale").first().textContent()).toContain(
-          "Controller not available, cluster-api: MinimumReplicasUnavailable",
-        );
-        expect(await details.getByTestId("capi-read-once").count()).toBeGreaterThan(0);
-        await details.getByTestId("capi-details-providers-not-followed").waitFor(viewTimeout);
+        await expectReadOnce(details);
         await closeDetails(details);
+
+        // The panel in the details of the host, which takes the source of the page.
+        await navigateCluster(
+          frame,
+          `?kube-details=${encodeURIComponent(CLUSTER_SELF_LINK(HEALTHY, HEALTHY_CLUSTER))}`,
+        );
+        await expectReadOnce(frame.locator(":root"));
+        // The list of the events ends before the frame leaves the page.
+        await expect
+          .poll(() => refusalsNotSeen(events, session.refusalsLeftOut().slice(leftOutBefore)), viewTimeout)
+          .toEqual([]);
+
+        // The tree: the notice of the read that is not followed over it, the mark on the node of the Cluster with the
+        // time of the read in its tooltip, and the details of that node.
+        const tree = await openTree(frame, HEALTHY, HEALTHY_CLUSTER);
+
+        await frame.getByTestId("capi-notice-providers-not-followed").waitFor(viewTimeout);
+
+        const rootLines = await tooltipLines(
+          frame,
+          session.window,
+          rowOf(tree, `cluster.x-k8s.io/Cluster/${HEALTHY_CLUSTER}`).getByTestId("capi-tree-condition"),
+        );
+        const inTree = staleCauseOf(rootLines);
+
+        expect(inTree?.words, rootLines.join("\n")).toBe(CORE_CAUSE);
+        expect(inTree?.readOnce, rootLines.join("\n")).toBeTruthy();
+        await navigateCluster(
+          frame,
+          treeAddress(HEALTHY, HEALTHY_CLUSTER, `cluster.x-k8s.io/Cluster/${HEALTHY_CLUSTER}`),
+        );
+        await expectReadOnce(detailsOf(frame));
+
+        // Back to the page, which takes the read anew, as a view that mounts takes a read that is not followed.
+        await openPage();
+        await expect.poll(() => healthyStale(page), viewTimeout).toBe(true);
 
         // The Deployment of cluster-api deleted: nothing follows the read, so the mark stays.
         cluster.kubectl([
@@ -1368,6 +1437,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await reloadClusterFrame(session, frame);
         expect(await session.errors()).toEqual([]);
       } finally {
+        stop();
         removeObjects(cluster, CONTROLLERS_NAMESPACE);
       }
     },
