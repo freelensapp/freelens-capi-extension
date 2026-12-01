@@ -628,7 +628,18 @@ extension that the profile of Freelens dev has, and leaves none.
   `integration/__tests__/clusters-restricted.tests.ts`, opens the same page as a
   second identity that it makes on that cluster, which may read part of it, and
   the page of the tree of the Cluster of `healthy`, and deletes it at its end
-  ("Safety"). The session of the tree,
+  ("Safety"). The session of the controllers,
+  `integration/__tests__/controllers.tests.ts`, makes through the scripts, in a
+  namespace of its own, `freelens-capi-controllers`, three Deployments that
+  pull no image, one of `cluster-api` whose Pod no node takes, one of
+  `bootstrap-kubeadm` scaled to none and one with no label of a provider,
+  checks the status that the cluster wrote on each, then the mark Controller not
+  available on the page of the Clusters, its details, the panel in the details
+  of the host and the tree, one list and one watch of the Deployments, each
+  with the selector of the label of a provider, the mark that follows a scale
+  and a deletion, and the requests of the frame, and deletes the namespace at
+  its end, also when a step failed (SPEC-0006, P21; "The Deployments of the
+  session of the controllers"). The session of the tree,
   `integration/__tests__/cluster-tree.tests.ts`, opens the tree of the Cluster
   of every state, with its expansion, its details, its keys, its states that are
   not the happy one and its search, reads it in the tree of accessibility of
@@ -1040,7 +1051,20 @@ it, and it follows these rules:
   with those of the providers of the fixtures; read by their names, the
   definitions are those of the control plane and of the infrastructure cluster
   that the Clusters name, and those of the infrastructure machines and of their
-  templates that the tree of `healthy` reads. A step that refuses a kind
+  templates that the tree of `healthy` reads. The kinds of the read of the
+  providers, the Deployments and the seven kinds of the Cluster API Operator,
+  which every view reads over the whole cluster (SPEC-0006, P3, P20), are no
+  kinds of the page: a step grants them apart, over the whole cluster or in
+  some namespaces, and by default nowhere but the Deployments of `default`,
+  which the start page reads, so that the read is refused over the whole
+  cluster in every case and in the namespaces of the filter that its second
+  load reads; the session leaves those refusals out from the frame of the
+  identity for its whole length, on any page, by the address of each list and,
+  for the Deployments, by the selector of the label of a provider, since that
+  read follows the filter and reads again at each mount of a view. Cases 12,
+  13 and 15 make the Deployments of the session of the controllers, and grant
+  the read nowhere, over the whole cluster, and in the namespaces of `healthy`
+  and of those Deployments. A step that refuses a kind
   in a namespace that the frame read before loads the frame again, which then
   keeps no version from which a watch of that namespace would start, so that
   the only reads refused are the lists and the gets that its cases expect,
@@ -1072,6 +1096,28 @@ it, and it follows these rules:
   fixtures were applied, and fails at its start, saying so: apply them again
   first, `pnpm e2e:fixtures:up all`. In CI neither happens: the profile is
   fresh, and no results of a run before are kept.
+
+### The Deployments of the session of the controllers
+
+The session of the controllers (SPEC-0006, P21), and cases 12, 13 and 15 of
+the restricted session, make on the cluster of the definitions, through the
+scripts, with `applyObjects` and `removeObjects`, in
+`freelens-capi-controllers`, a namespace of the scripts that no state holds,
+three Deployments with the label `test-environment.freelens.app/session`:
+`capi-controller-manager`, with the label of `cluster-api` and one replica whose
+Pod a node selector that no node carries keeps unscheduled;
+`capi-kubeadm-bootstrap-controller-manager`, with the label of
+`bootstrap-kubeadm`, scaled to none; and `freelens-capi-unlabelled`, with no
+label of a provider (`integration/__tests__/controllers-deployments.ts`). No Pod
+of them is ever scheduled, so they pull no image and need no network. The
+cluster writes their status itself, which the session reads back before it
+reads a view: `Available` `False` with `MinimumReplicasUnavailable` for the
+first, `Available` `True` with no available replica for the second (SPEC-0006,
+H20); another status fails the session there. While they stand, the Deployment
+of `cluster-api` marks every object of the core in every namespace, so no other
+session reads the expectations of the fixtures meanwhile: the sessions of the
+tier run one at a time. Each removes the namespace at its end, also when a step
+failed, and the session of the controllers checks that it is gone.
 
 ### The Kamaji extension and the requests of the frame
 

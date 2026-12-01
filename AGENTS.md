@@ -264,8 +264,9 @@ src/
   renderer/reads/                # How a view reads the stores of the host: the adapter of each store, the reads of a
                                  #   mount, the stores of the page, the definitions, the context of the frame, and the
                                  #   stores of its own that a view of one Cluster reads outside the page, with the
-                                 #   kinds of that view, the details or the tree, and what a view reads of the host
-                                 #   before it reads a TenantControlPlane of Kamaji (SPEC-0028, P15, P16)
+                                 #   kinds of that view, the details or the tree, what a view reads of the host
+                                 #   before it reads a TenantControlPlane of Kamaji (SPEC-0028, P15, P16), and the read
+                                 #   of the providers, one for the frame, which every view holds (SPEC-0006, P3, P20)
   renderer/components/           # ErrorBoundary and its registration wrappers, ErrorPage, the marks of state, notices
   renderer/icons/                # The icon of the root entry of the sidebar
   common/parsers/                # The parsers of the status model (SPEC-0003), each with its unit test
@@ -276,12 +277,15 @@ src/
                                  #   state and the sections of the details, and the tree of a Cluster, its rows, its
                                  #   address, its cells, its keys, the details of its nodes, the annotations that they
                                  #   show, the selector of a ClusterResourceSet, the names of the variables, and the
-                                 #   tenant of a KamajiControlPlane with its row (SPEC-0028, P14, P17), each tested
+                                 #   tenant of a KamajiControlPlane with its row (SPEC-0028, P14, P17), and what the
+                                 #   read of the providers holds, with the lines that the details say of it
+                                 #   (SPEC-0006, P20), each tested
 test/freelens-extensions.ts      # Runtime stub of @freelensapp/extensions for Vitest
 test/status-objects.ts           # The objects of the fixtures of SPEC-0002 that the unit tests of the model start from
 test/fixture-sets.ts             # The fixtures of SPEC-0002, read from their files for the unit tests of the views
 test/host-stores.ts              # Stores and APIs of the host on the stub, for the unit tests of the pages
 test/status-views.ts             # The model read with the context that a view builds from a set of objects
+test/provider-sources.ts         # What the read of the providers holds, as plain data, for the unit tests (SPEC-0006)
 test/tree-sources.ts             # The reads of the tree of a Cluster over a set of objects, for the tests of the tree
 test/environment.test.ts         # Unit tests of the scripts of the test environment
 test/kamaji-describe.test.ts     # The row of `clusterctl describe cluster` of each Kamaji set against the details
@@ -290,6 +294,7 @@ test/restricted-access.test.ts   # Unit tests of the second identity of the rest
 test/expected-refusals.test.ts   # Unit tests of the refusals that a session expects and leaves out of its errors
 test/real-project-checks.test.ts # Unit tests of what the sessions of the real tier compare
 test/large-cluster.test.ts       # Unit tests of the large Cluster of the session of the tree (SPEC-0005, P22)
+test/controllers-deployments.test.ts # Unit tests of the Deployments of the session of the controllers (SPEC-0006, P21)
 test/request-checks.test.ts      # Unit tests of what the sessions decide of the requests of the renderer: those of
                                  #   `kamaji.clastix.io` and those that read a Secret (SPEC-0028, "Safety")
 test/definition-fields.test.ts   # Unit tests of what the sessions read of a definition, with a jsonpath and no schema
@@ -414,6 +419,31 @@ kinds of the view are a parameter of that read: the details and the panel pass
 those of SPEC-0004, and the tree of a Cluster its own, with the kinds of a
 provider that the references of what it read name and its ClusterClass in the
 namespace that the class reference of its Cluster names (SPEC-0005, P6).
+
+The read of the providers (SPEC-0006, P3, P20) is one object for the frame of a
+cluster, `ProvidersRead` of `src/renderer/reads/providers-read.ts`, which the
+page of the Clusters and `start` of the read of one Cluster hold while they are
+mounted, and which the last of them lets go by a microtask. It builds, once the
+host has registered the API of the Clusters at `v1beta2`, one
+`ProviderObjectStore` for each kind of the Cluster API Operator that the cluster
+serves, with the API that the host registered for it, and one store of the
+Deployments that carry the label `cluster.x-k8s.io/provider`, of a class of its
+own whose getter `query` gives that selector to the list, on an API built with
+the `KubeApi` of the extension API and `autoRegister` false, given an own
+property `getWatchUrl` that adds the selector to the watch: the `KubeApi` of the
+extension API returns an object of the class of the host, so a method of a
+subclass would never be called. The model of those Deployments,
+`ProviderDeployment` of `src/renderer/api/context/context-models.ts`, keeps of
+each its name, its namespace, its `uid`, its `resourceVersion`, its `selfLink`,
+its labels, its `Available` condition and the counts of its replicas, and
+nothing else: its constructor hands its parent those alone. It has no `crd`, is
+not in `customResources`, and nothing registers its stores. Those two modules
+alone name the kind, the group or the APIs of the host of the Deployments,
+which `src/renderer/read-only.test.ts` checks. The stub of the SDK builds its
+`KubeApi` as the host does, a function that returns an object of a class of its
+own, `StubKubeApi`, with a `getWatchUrl` that builds the address as the host
+builds it, so that a unit case fails on a selector given in a way that the host
+would not call.
 
 `src/renderer/index.tsx` registers the page of the Clusters (`clusterPages`)
 and its sidebar entries (`clusterPageMenus`), and the page of the tree of a
@@ -1349,6 +1379,41 @@ logged by either process:
   expanded; and, after S2, in its frame, the definition of the DevMachines
   refused, their nodes not read and the node of their kind, then given, their
   rows. The refusals of these cases are left out on the page of the tree alone.
+  The read of the providers, which every view makes over the whole cluster and,
+  after a refusal there, in the namespaces of the filter (SPEC-0006, P3), is
+  granted to the identity apart from the kinds of the page, and by default
+  nowhere but the Deployments of `default`: the session leaves its refusals out
+  for its whole length, from the frame of the identity, on any page, by the
+  address of each list and, for the Deployments, by the selector of the label
+  of a provider (`refusedProviderReads` of `restricted-access.ts`). Cases 12, 13
+  and 15 (SPEC-0006, "With a restricted identity") make the Deployments of the
+  session of the controllers and remove them at their end: the read refused,
+  with every view whole, no mark, no notice over the list or the tree, and the
+  line of the refusal in the details and in the panel; the read granted over the
+  whole cluster and not followed, its mark kept with its time under the notice
+  for the controllers until a view reads it anew; and the read granted in the
+  namespaces of `healthy` and of the Deployments alone, read with the filter
+  after the refusal over the whole cluster, its mark followed.
+- `controllers.tests.ts` is the session of the controllers (SPEC-0006, P21),
+  on the cluster of the definitions with the namespaces of `healthy` and of
+  `no-status` selected. It makes through the scripts, with `applyObjects`, in
+  `freelens-capi-controllers`, the three Deployments of
+  `controllers-deployments.ts`, one of `cluster-api` whose Pod no node takes,
+  one of `bootstrap-kubeadm` scaled to none and one with no label of a
+  provider, and fails before it reads a view when the status that the cluster
+  wrote on them is not the one of SPEC-0006, H20. It checks the mark Controller
+  not available of the Cluster of `healthy`, `cluster-api` and the reason that
+  the cluster wrote, in its row, in its details over the page, in the panel in
+  the details of the host, on its node and those of its Machines in the tree,
+  and in the details of a node, and that of a KubeadmConfig, with the reason
+  that no replica runs; one list and one watch of the Deployments, each with the
+  selector, from the page through its details to the tree, and the Deployment
+  with no label in no view; the mark that stays, its reason now that no replica
+  runs, as the Deployment of `cluster-api` is scaled to none, and leaves as it
+  is deleted, with no reload; and that every request of the frame to the API of
+  the cluster is a GET, and every request for Deployments carries the selector.
+  Its end, also when a step failed, deletes the namespace and checks that it is
+  gone. The checks of the overview join it with the third part of SPEC-0006.
 - `cluster-tree.tests.ts` is the session of the tree of a Cluster (SPEC-0005,
   "Tests", "In Freelens, on the definitions and the fixtures"), at 1280 by 900
   CSS pixels: the tree of the Cluster of every state, opened by its address,
