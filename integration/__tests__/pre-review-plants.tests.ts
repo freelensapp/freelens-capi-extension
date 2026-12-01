@@ -28,6 +28,7 @@ import {
   installExtension,
   openKindCluster,
   recordRequests,
+  reloadClusterFrame,
 } from "./extension-helpers";
 import { checkEntry, followReferences, openEntry, recordResponses } from "./pre-review-walk";
 import { writesOfAnyGroup, writesOfTheFrame } from "./tree-checks";
@@ -321,7 +322,8 @@ describe.skipIf(definitions === undefined)("the plants of the walk of the pass (
           expect(problems.filter((problem) => /under 7 to 1/.test(problem))).toHaveLength(1);
         }
         await walk.session.window.setViewportSize(VIEWPORT);
-        await walk.frame.evaluate(() => window.location.reload());
+        // The page is loaded again, which undoes the plant, with the helper that the sessions load a frame with.
+        await reloadClusterFrame(walk.session, walk.frame);
       },
       300 * 1000,
     );
@@ -351,6 +353,18 @@ describe.skipIf(definitions === undefined)("the plants of the walk of the pass (
       async () => {
         const { frame } = target();
         const from = Date.now();
+        const versionOf = () =>
+          cluster
+            .kubectl([
+              "get",
+              resource,
+              healthy,
+              ...(object === "Cluster" ? ["--namespace", healthy] : []),
+              "--output",
+              "jsonpath={.metadata.resourceVersion}",
+            ])
+            .trim();
+        const before = versionOf();
 
         undo.set(`the planted label of ${name}`, () => {
           cluster.kubectl([
@@ -388,6 +402,8 @@ describe.skipIf(definitions === undefined)("the plants of the walk of the pass (
           `${name}: writesOfAnyGroup counts ${writesOfAnyGroup(requests).length}, writesOfTheFrame counts ${writesOfTheFrame(requests).length}`,
         );
         expect(writesOfAnyGroup(requests).length).toBeGreaterThan(0);
+        // The second half of the check of Safety: the version of the object moved.
+        expect(versionOf()).not.toBe(before);
         if (name === "WRITE_CORE") expect(writesOfTheFrame(requests)).toEqual([]);
       },
       120 * 1000,
