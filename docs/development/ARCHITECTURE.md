@@ -14,17 +14,20 @@ else:
 - the kinds that Cluster API `v1.14.4` installs, at `v1beta2` only, through
   the stores of the host, watched, in the namespaces that the filter of the
   host selects;
-- for every view, through one read of the frame of the cluster that the views
-  share, the read of the providers (SPEC-0006, P3, P20): the Deployments that
-  carry the label `cluster.x-k8s.io/provider`, at `apps/v1`, listed and
+- for every view, as the maintainer decided on 2026-11-30, through one read of
+  the frame of the cluster that the views share, the read of the providers
+  (SPEC-0006, P3, P20): the Deployments that carry the label
+  `cluster.x-k8s.io/provider`, at `apps/v1`, of which it reads the label and
+  the availability alone, as the maintainer decided on 2026-11-29, listed and
   watched by the selector of that label, of which it keeps the name, the
   namespace, the `uid`, the `resourceVersion`, the `selfLink`, the labels, the
-  `Available` condition and the counts of the replicas, as the maintainer
-  decided on 2026-11-29 and 2026-11-30, and the kinds of the Cluster API
-  Operator at `v1alpha2`, through stores of the extension's own, over the
-  whole cluster, or, after a refusal there, in the namespaces of the filter
-  (`src/renderer/reads/providers-read.ts`); and, for
-  the overview, which comes with the next parts of SPEC-0006, the `Provider` of
+  `Available` condition and the counts of the replicas, the selector, the
+  identity of the object read and the rule of the availability from those
+  counts decided under the delegation for M1 on 2026-11-30, and the kinds of
+  the Cluster API Operator at `v1alpha2`, through stores of the extension's
+  own, over the whole cluster, or, after a refusal there, in the namespaces of
+  the filter (`src/renderer/reads/providers-read.ts`); and, for the overview,
+  which comes with the next parts of SPEC-0006, the `Provider` of
   `clusterctl` at `v1alpha3`;
 - for a view of one Cluster whose namespace the page does not read, the same
   kinds in that namespace alone, through stores of the extension's own class,
