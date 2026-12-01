@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations";
 import { CAPTURE, fixtureSet, STATES } from "../../../test/fixture-sets";
+import { providerDeployment, providersOf, REFUSAL, source } from "../../../test/provider-sources";
 import { outlineText, treeSourceOf } from "../../../test/tree-sources";
 import { buildTree, compareText, evaluateTree, indexTree } from "./cluster-tree";
 import { StatusMemo } from "./context";
@@ -570,6 +571,23 @@ describe("the search (P15)", () => {
 
     return [...(found?.matches ?? [])].map((id) => outlineText(view.tree.nodes.get(id) as TreeNode)).sort();
   }
+
+  it("finds the rows stale for Controller not available from a Deployment that is not available, and none with the read refused (SPEC-0006, P20)", () => {
+    const down = providerDeployment("capi-controller-manager", "capi-system", "cluster-api", "False");
+    const stale = matched(stateView("healthy", { providers: providersOf(source("deployments", [down])) }), "stale");
+
+    expect(matched(stateView("healthy", { providers: providersOf(source("deployments", [])) }), "stale")).toEqual([]);
+    expect(stale).toContain("Cluster freelens-capi-healthy");
+    expect(stale).toContain("Machine freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg");
+    expect(
+      matched(
+        stateView("healthy", {
+          providers: providersOf(source("deployments", [], { state: "held", failures: [REFUSAL] })),
+        }),
+        "stale",
+      ),
+    ).toEqual([]);
+  });
 
   it("shows the nodes that match and the nodes above them, expanded, and counts the matches", () => {
     const view = searchable();

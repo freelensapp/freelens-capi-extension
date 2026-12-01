@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations";
 import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
+import { providerDeployment, providersOf, REFUSAL, source } from "../../../test/provider-sources";
 import { resolved, treeSourceOf } from "../../../test/tree-sources";
 import { parseConditionMessage } from "../parsers/condition-message";
 import { annotationsOf } from "./annotations";
@@ -116,6 +117,37 @@ function factOf(details: NodeDetails, name: string): Fact | undefined {
 
 const machine = (name: string) => `cluster.x-k8s.io/Machine/${name}`;
 const WORKER = "freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg";
+
+// The cases of SPEC-0006, "Tests", "Unit", `node-details.test.ts` (P20): the details of a node with the read of the
+// providers, the cause Controller not available with the provider and its reason for a Deployment that is not
+// available, and, with the read refused, no mark and the note that the availability of the controller is not known.
+describe("the read of the providers in the details of a node (SPEC-0006, P20)", () => {
+  const down = providerDeployment("capi-controller-manager", "capi-system", "cluster-api", "False");
+
+  it("say the cause Controller not available with the provider and its reason, from a Deployment that is not available", () => {
+    const details = detailsOf(
+      stateView("healthy", { providers: providersOf(source("deployments", [down])) }),
+      machine(WORKER),
+    );
+
+    expect(details.status?.health.stale).toContainEqual(
+      expect.objectContaining({ cause: "Controller not available", detail: "cluster-api: MinimumReplicasUnavailable" }),
+    );
+  });
+
+  it("give no mark with the read refused, and the note that the availability of the controller is not known", () => {
+    const view = stateView("healthy", {
+      providers: providersOf(source("deployments", [], { state: "held", failures: [REFUSAL] })),
+    });
+    const details = detailsOf(view, machine(WORKER));
+
+    expect(details.status?.health.stale.map((cause) => cause.cause)).not.toContain("Controller not available");
+    expect(view.statuses.get(machine(WORKER))?.status.notes).toContainEqual({
+      code: "controller-unknown",
+      provider: "cluster-api",
+    });
+  });
+});
 
 describe("the sections of the details of a node (P17)", () => {
   const view = stateView("healthy");

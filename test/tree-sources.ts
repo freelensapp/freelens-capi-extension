@@ -14,6 +14,7 @@ import type { OutlineRow } from "../integration/__tests__/tree-expectations";
 import type { ClusterObject, KubeObjectData } from "../src/common/status/index";
 import type { ClusterTree, TreeNode } from "../src/common/views/cluster-tree";
 import type { ContextObjects, KindObjects, ProviderKindObjects } from "../src/common/views/context";
+import type { ProvidersObjects } from "../src/common/views/providers";
 import type { ReadEvent, ReadFailure, ReadsState } from "../src/common/views/read-state";
 import type { ResolvedReference } from "../src/common/views/references";
 import type { TenantGate } from "../src/common/views/tenant";
@@ -106,6 +107,9 @@ export interface TreeSourceOptions {
     readonly failures?: readonly ReadFailure[];
     readonly refresh?: ReadFailure;
   };
+  // What the read of the providers holds (SPEC-0006, P20), which gives `controllers`; none by default, which the model
+  // notes as not read.
+  readonly providers?: ProvidersObjects;
 }
 
 // The key of the store of the TenantControlPlanes, the base of their API at `v1alpha1`.
@@ -252,6 +256,7 @@ export function treeSourceOf(objects: readonly KubeObjectData[], options: TreeSo
     clusters: of<ClusterObject>("cluster.x-k8s.io/Cluster"),
     objects: {
       reads,
+      ...(options.providers === undefined ? {} : { providers: options.providers }),
       machines: of("cluster.x-k8s.io/Machine"),
       machineSets: of("cluster.x-k8s.io/MachineSet"),
       machineDeployments: of("cluster.x-k8s.io/MachineDeployment"),
