@@ -1,6 +1,6 @@
 # SPEC-0028: Clusters with another control plane, proven with Kamaji
 
-- **Status:** Approved
+- **Status:** Verified
 - **Milestone:** `M1` (see [ROADMAP.md](../development/ROADMAP.md))
 - **Reviewed project:** Cluster API `v1.14.4`, commit
   `4356c154f4a76b8939748ef7ebc2d0793ffe47e8`; the Kamaji control plane provider
@@ -3575,6 +3575,16 @@ these were decided while implementing it:
   fixtures", 2) names the session of the tree, which installs no Kamaji
   extension and so reads none: there the check could not fail. The session of
   the tree still compares that tree whole with the expected one.
+- Verified on 2026-12-01: the three pull requests of the spec, the captures of
+  the Kamaji states (#32), the Kamaji sets with the corrections of the views
+  (#35) and the tenant with the session of the two extensions together (#37),
+  are merged, and every job of CI ran green on `main` after them, the sessions
+  in Freelens 2.1.0 included: on the fixtures of every state, the nine Kamaji
+  states among them, with the second identity, and beside the Kamaji
+  extension. The check of the themes, in the freelens and the High Contrast
+  themes of 2.1.0, dark and light, is recorded with the screenshots of #35 and
+  #37. Each planted run of the sessions failed where it should, in the run of
+  the branch of the screenshots of #37. The spec has no other manual check.
 
 The first revision of this draft took the facts of the first probe of the
 provider, L1 to L20, and of the probe of the host, H1 to H11, and the two
