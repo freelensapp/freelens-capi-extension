@@ -152,6 +152,16 @@ function permissionLine(sources: readonly ProviderSource[], what: string): strin
   return `${what} takes list and watch on ${resourcesOf(sources)}, over the whole cluster, with list on namespaces.`;
 }
 
+// The message of a source that could not be read, one whatever the number of namespaces that its loads refused (P20): the
+// refusal over the whole cluster that the load of the namespaces of the filter followed, where that load was refused
+// too, else the first failure that holds it back.
+function heldMessage(source: ProviderSource): string[] {
+  const after = source.cover?.over === "namespaces" ? source.cover.after : [];
+  const first = after.length > 0 && source.failures.every((failure) => failure.refused) ? after[0] : source.failures[0];
+
+  return first === undefined ? [] : [first.message];
+}
+
 // A line of the details of a Cluster or of a node about the read of the providers (P20), after the notes of the model:
 // its sentence, with `TIME` where the time of the read goes, the message of each answer as the cluster wrote it, and
 // the time.
@@ -163,9 +173,9 @@ export interface ProvidersLine {
   readonly at: number | undefined;
 }
 
-// The lines of the details, once for all the sources of a kind of line: those that could not be read, those that are
-// not followed, and those that did not cover the whole cluster, with the refusal over the whole cluster that the load of
-// the namespaces of the filter followed.
+// The lines of the details, once for all the sources of a kind of line: those that could not be read, with the message
+// of each once, those that are not followed, and those that did not cover the whole cluster, with the refusal over the
+// whole cluster that the load of the namespaces of the filter followed.
 export function providersLines(providers: ProvidersObjects): ProvidersLine[] {
   const lines: ProvidersLine[] = [];
   const held = providers.sources.filter((source) => source.state === "held");
@@ -178,7 +188,7 @@ export function providersLines(providers: ProvidersObjects): ProvidersLine[] {
     lines.push({
       id: "providers:held",
       text: `The ${nounsOf(held)} could not be read, so the availability of the controllers of their providers is not known.`,
-      messages: held.flatMap((source) => source.failures.map((failure) => failure.message)),
+      messages: [...new Set(held.flatMap(heldMessage))],
       lines: refused ? [permissionLine(held, "Reading them")] : [],
       at: undefined,
     });

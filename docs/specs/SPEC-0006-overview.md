@@ -3830,11 +3830,17 @@ the milestone:
   its notice says both, with the earlier of the two times.
 - **The lines of the details.** One line for each case that applies, each once
   for every source that it concerns, after the notes of the model, in the row
-  Notes: a source that could not be read, with the message of each answer and,
-  for a refusal, the permission; a read that is not followed, with its time; and
-  a read that did not cover the whole cluster, with the namespaces that it read,
-  or that it read none, the refusal over the whole cluster that it followed, and
-  the permission that covers the rest.
+  Notes: a source that could not be read, with one message for each source and
+  each message once, whatever the number of namespaces that its loads refused,
+  and, for a refusal, the permission; a read that is not followed, with its
+  time; and a read that did not cover the whole cluster, with the namespaces
+  that it read, or that it read none, the refusal over the whole cluster that it
+  followed, and the permission that covers the rest. The message of a source
+  that could not be read is the refusal over the whole cluster that the load of
+  the namespaces of the filter followed, where that load was refused too, else
+  the first failure that holds it back: decided while fixing the reviews of this
+  pull request, after the first version gave one message for each namespace
+  refused.
 - **The stub of the SDK.** Beside its `KubeApi`, a function that returns an
   object of a class of its own, as this spec asks: the APIs built with
   `autoRegister` false are kept apart from those that it registers; a load that

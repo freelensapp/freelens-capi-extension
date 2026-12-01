@@ -124,11 +124,26 @@ describe("the read of the providers as a whole", () => {
 });
 
 describe("the lines of the details (P20)", () => {
-  it("say a refusal once, with which read, the message of each answer and the permission", () => {
+  // A refusal of the load of one namespace, after the refusal over the whole cluster, as the cluster words it.
+  const refusedIn = (namespace: string) => ({
+    refused: true,
+    message: `deployments.apps is forbidden: User "reader" cannot list resource "deployments" in API group "apps" in the namespace "${namespace}"`,
+  });
+  const OPERATOR_REFUSAL = {
+    refused: true,
+    message:
+      'coreproviders.operator.cluster.x-k8s.io is forbidden: User "reader" cannot list resource "coreproviders" in API group "operator.cluster.x-k8s.io" at the cluster scope',
+  };
+
+  it("say a refusal once, with which read, the message of each source once, whatever the namespaces refused, and the permission", () => {
     const lines = providersLines(
       providersOf(
-        source("deployments", [], { state: "held", failures: [REFUSAL] }),
-        source("CoreProvider", [], { state: "held", failures: [REFUSAL] }),
+        source("deployments", [], {
+          state: "held",
+          cover: { over: "namespaces", namespaces: ["capi-system", "default"], after: [REFUSAL] },
+          failures: [refusedIn("capi-system"), refusedIn("default")],
+        }),
+        source("CoreProvider", [], { state: "held", failures: [OPERATOR_REFUSAL] }),
       ),
     );
 
@@ -136,7 +151,7 @@ describe("the lines of the details (P20)", () => {
       {
         id: "providers:held",
         text: "The Deployments of the providers and CoreProviders could not be read, so the availability of the controllers of their providers is not known.",
-        messages: [REFUSAL.message, REFUSAL.message],
+        messages: [REFUSAL.message, OPERATOR_REFUSAL.message],
         lines: [
           "Reading them takes list and watch on deployments of apps and on coreproviders of operator.cluster.x-k8s.io, over the whole cluster, with list on namespaces.",
         ],
@@ -145,9 +160,13 @@ describe("the lines of the details (P20)", () => {
     ]);
   });
 
-  it("say a failure with its message and no permission", () => {
+  it("say a failure with its message, each message once, and no permission", () => {
+    const timeout = { refused: false, message: "timeout" };
     const [line] = providersLines(
-      providersOf(source("deployments", [], { state: "held", failures: [{ refused: false, message: "timeout" }] })),
+      providersOf(
+        source("deployments", [], { state: "held", failures: [timeout] }),
+        source("CoreProvider", [], { state: "held", failures: [timeout] }),
+      ),
     );
 
     expect(line.messages).toEqual(["timeout"]);
