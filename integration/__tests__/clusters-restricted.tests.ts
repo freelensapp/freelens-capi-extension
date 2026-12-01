@@ -104,7 +104,17 @@ import {
 } from "./restricted-access";
 import { EXPECTED_TREES, outlineRows, RESTRICTED_TREES, TENANT_NOT_ENABLED } from "./tree-expectations";
 import { outlineOfRows, outlineTextOf } from "./tree-outline";
-import { detailsOf, expandAll, openTree, rowOf, settledRows, TREE_PAGE, tooltipLines, treeAddress } from "./tree-page";
+import {
+  detailsOf,
+  expandAll,
+  openTree,
+  rowOf,
+  settledRows,
+  TREE_PAGE,
+  titleOf,
+  tooltipLines,
+  treeAddress,
+} from "./tree-page";
 
 import type { Frame, Locator } from "playwright";
 
@@ -217,6 +227,7 @@ const PROVIDERS_IN_TWO_PAGE_OVER_THE_CLUSTER: Access = {
   scope: "cluster",
   providers: { scope: "namespaces", namespaces: [HEALTHY, CONTROLLERS_NAMESPACE] },
 };
+const DEPLOYMENTS: Kind = { group: "apps", version: "v1", plural: "deployments" };
 const CLUSTER_SELF_LINK = (namespace: string, name: string) =>
   `/apis/cluster.x-k8s.io/v1beta2/namespaces/${namespace}/clusters/${name}`;
 
@@ -1195,6 +1206,27 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     return details;
   }
 
+  // The one line of the refusal of the read of the providers in details, after their notes (SPEC-0006, P20): once, with
+  // the message of an answer to that read as the cluster wrote it, and the permission, `list` and `watch` on
+  // `deployments` of `apps` and on the kinds of `operator.cluster.x-k8s.io`; and no mark Controller not available.
+  async function expectRefusalLine(details: Locator, messages: readonly string[]) {
+    const line = details.getByTestId("capi-details-providers-held");
+
+    await line.first().waitFor(viewTimeout);
+    expect(await line.count()).toBe(1);
+
+    const text = (await line.textContent()) ?? "";
+
+    expect(
+      messages.some((message) => text.includes(message)),
+      `the line says ${text}, and none of ${messages.join("; ")}`,
+    ).toBe(true);
+    for (const words of ["list and watch on", "deployments of apps", "of operator.cluster.x-k8s.io"]) {
+      expect(text).toContain(words);
+    }
+    expect(await details.getByTestId("capi-details-health-stale").count()).toBe(0);
+  }
+
   // Whether the row of the Cluster of healthy on the page carries the word stale.
   async function healthyStale(page: Locator): Promise<boolean> {
     const row = page
@@ -1223,6 +1255,11 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await makeControllers();
 
         const page = await startStep(PROVIDERS_REFUSED, { reload: true });
+        // The messages of the refusals of the read of the Deployments, over the whole cluster and in the namespaces of
+        // the filter, as the cluster writes them for the identity, once the access of the case is granted.
+        const messages = [undefined, HEALTHY, PAUSED].map((namespace) =>
+          refusalMessage(listPath(DEPLOYMENTS, namespace)),
+        );
 
         await selectNamespaces(frame, [HEALTHY, PAUSED]);
         await expect.poll(() => listedNames(page), viewTimeout).toEqual([HEALTHY_CLUSTER, PAUSED_CLUSTER].sort());
@@ -1232,12 +1269,10 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         // The details over the page: the note of each controller that is not known, and the one line of the refusal.
         const details = await detailsOfHealthy(page);
 
-        await details.getByTestId("capi-details-providers-held").waitFor(viewTimeout);
-        expect(await details.getByTestId("capi-details-providers-held").count()).toBe(1);
+        await expectRefusalLine(details, messages);
         expect(await details.getByTestId("capi-details-notes").textContent()).toContain(
           "The availability of the controller of cluster-api is not known.",
         );
-        expect(await details.getByTestId("capi-details-health-stale").count()).toBe(0);
         await closeDetails(details);
 
         // The panel in the details of the host.
@@ -1245,7 +1280,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
           frame,
           `?kube-details=${encodeURIComponent(CLUSTER_SELF_LINK(HEALTHY, HEALTHY_CLUSTER))}`,
         );
-        await frame.getByTestId("capi-details-providers-held").first().waitFor(viewTimeout);
+        await expectRefusalLine(frame.locator(":root"), messages);
         // The lists of the events end before the frame leaves the page.
         await expect
           .poll(() => refusalsNotSeen(events, session.refusalsLeftOut().slice(leftOutBefore)), viewTimeout)
@@ -1256,6 +1291,18 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
 
         expect(rows.filter((row) => row.stale)).toEqual([]);
         expect(await tree.locator('[data-testid^="capi-notice-"]').count()).toBe(0);
+
+        // The details of its node, and of the node of a Machine, opened over the tree at their address, with the same
+        // line.
+        const machine = rows.find((row) => row.id.startsWith("cluster.x-k8s.io/Machine/"));
+
+        for (const node of [`cluster.x-k8s.io/Cluster/${HEALTHY_CLUSTER}`, machine?.id ?? ""]) {
+          const [, kind, name] = node.split("/");
+
+          await navigateCluster(frame, treeAddress(HEALTHY, HEALTHY_CLUSTER, node));
+          await expect.poll(() => titleOf(detailsOf(frame)), viewTimeout).toBe(`${kind}: ${name}`);
+          await expectRefusalLine(detailsOf(frame), messages);
+        }
         await leaveTree();
         expect(await session.errors()).toEqual([]);
       } finally {
@@ -1392,7 +1439,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await closeDetails(held);
         expect(await healthyStale(every)).toBe(false);
         await settle(every);
-        expectRefusalsSeen([listPath({ group: "apps", version: "v1", plural: "deployments" })], leftOutBefore);
+        expectRefusalsSeen([listPath(DEPLOYMENTS)], leftOutBefore);
         expect(await session.errors()).toEqual([]);
       } finally {
         stop();
