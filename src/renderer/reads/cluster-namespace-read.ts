@@ -97,6 +97,7 @@ import {
 import { DefinitionReads } from "./definitions";
 import { storeKey } from "./page-reads";
 import { ProviderObjectStore } from "./provider-object-store";
+import { providersObjects } from "./providers-read";
 import { StoreAdapter } from "./store-adapter";
 import { tenantApi, tenantGate } from "./tenant-reads";
 
@@ -480,8 +481,8 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
       machinePools: this.#modelObjects(models.machinePools),
       healthChecks: this.#modelObjects(models.healthChecks),
       clusterClasses: this.#modelObjects(models.clusterClasses),
-      // No kind of the operator, which a view of one Cluster does not read: the model notes the availability of the
-      // controllers as not read.
+      // The read of the providers, which `start` holds, as every view of the frame does (SPEC-0006, P20).
+      providers: providersObjects(),
       controlPlanes: this.#providerObjects(this.#providers("controlPlaneRef")),
       infrastructures: this.#providerObjects(this.#providers("infrastructureRef")),
       ...(this.viewKinds.references === "tree"

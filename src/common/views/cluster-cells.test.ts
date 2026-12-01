@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CAPTURE, fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
+import { READ_NO_DEPLOYMENT } from "../../../test/provider-sources";
 import { parseConditionMessage } from "../parsers/condition-message";
 import { ACTIVITY_NAMES } from "../status/activity";
 import {
@@ -71,7 +72,7 @@ function rowOf(
     machinePools: { key: "MachinePool", items: items("MachinePool") },
     healthChecks: { key: "MachineHealthCheck", items: items("MachineHealthCheck") },
     clusterClasses: { key: "ClusterClass", items: items("ClusterClass") },
-    operator: [],
+    providers: READ_NO_DEPLOYMENT,
     controlPlanes: new Map([
       [
         "controlplane.cluster.x-k8s.io/KubeadmControlPlane",
@@ -377,6 +378,30 @@ describe("the health (P12)", () => {
         since: { state: "written", text: "2025-12-31T23:40:00Z" },
       },
     ]);
+  });
+
+  it("names the provider and the reason of Controller not available, and the time of a read that is not followed (SPEC-0006, P20)", () => {
+    const status = {
+      ...rowOf("healthy").status,
+      freshness: [
+        {
+          cause: "Controller not available",
+          provider: "cluster-api",
+          since: { state: "absent" },
+          reason: "no replica runs",
+        } as const,
+      ],
+    };
+
+    expect(healthCell(status).stale).toEqual([
+      { cause: "Controller not available", detail: "cluster-api: no replica runs", since: undefined },
+    ]);
+    expect(healthCell(status, 5_000).stale).toEqual([
+      { cause: "Controller not available", detail: "cluster-api: no replica runs", since: undefined, readOnce: 5_000 },
+    ]);
+    expect(
+      rowCells({ ...rowOf("healthy"), status, controllersReadOnce: 5_000 }).health.stale.map((cause) => cause.readOnce),
+    ).toEqual([5_000]);
   });
 
   it("sorts worst first: Unhealthy, Degraded, Unknown, Healthy, then no health (P28)", () => {

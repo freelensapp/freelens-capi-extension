@@ -52,6 +52,7 @@ import {
   tenantKind,
   uniqueStores,
 } from "../reads/page-stores";
+import { providersObjects } from "../reads/providers-read";
 import styles from "./clusters-page.module.scss";
 import { TREE_PAGE } from "./page-ids";
 
@@ -243,7 +244,8 @@ function contextObjectsOf(
     machinePools: objectsOf(context.machinePools),
     healthChecks: objectsOf(context.healthChecks),
     clusterClasses: objectsOf(context.clusterClasses),
-    operator: context.operator.map((kind) => objectsOf(kind)),
+    // The read of the providers, which every view of the frame shares (SPEC-0006, P20).
+    providers: providersObjects(),
     controlPlanes: providerObjectsOf(controlPlanes),
     infrastructures: providerObjectsOf(infrastructures),
     ...(tenants === undefined ? {} : { tenants: { gate: tenants.gate, ...objectsOf(tenants) } }),

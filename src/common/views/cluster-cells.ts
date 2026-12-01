@@ -403,11 +403,14 @@ export interface FreshnessCause {
   readonly cause: string;
   readonly detail: string | undefined;
   readonly since: Time | undefined;
+  // For Controller not available from a read of the providers that the host does not follow, the time of that read,
+  // which the views say as "read once at", with the date component of the host (SPEC-0006, P20).
+  readonly readOnce?: number;
 }
 
 const HEALTH_ORDER = ["Unhealthy", "Degraded", "Unknown", "Healthy"] as const;
 
-function causeOf(mark: FreshnessMark): FreshnessCause {
+function causeOf(mark: FreshnessMark, readOnce: number | undefined): FreshnessCause {
   switch (mark.cause) {
     case "Paused":
       return { cause: mark.cause, detail: undefined, since: timeOf(mark.since) };
@@ -417,8 +420,14 @@ function causeOf(mark: FreshnessMark): FreshnessCause {
         detail: `generation ${mark.generation}, observed ${mark.observedGeneration}`,
         since: undefined,
       };
+    // The provider and the reason that the mark carries (SPEC-0006, P10, P20).
     case "Controller not available":
-      return { cause: mark.cause, detail: mark.provider, since: timeOf(mark.since) };
+      return {
+        cause: mark.cause,
+        detail: mark.reason === undefined ? mark.provider : `${mark.provider}: ${mark.reason}`,
+        since: timeOf(mark.since),
+        ...(readOnce === undefined ? {} : { readOnce }),
+      };
     case "Workload cluster unreachable":
       return { cause: mark.cause, detail: undefined, since: timeOf(mark.since) };
   }
@@ -441,11 +450,13 @@ function healthTone(status: ObjectStatus, word: string): Tone {
   }
 }
 
-export function healthCell(status: ObjectStatus): HealthCell {
+// The health of an object, with the time of a read of the providers that the host does not follow, for the cause
+// Controller not available (SPEC-0006, P20).
+export function healthCell(status: ObjectStatus, controllersReadOnce?: number): HealthCell {
   const { health } = status;
   const note = status.notes.find((entry) => entry.code === "machine-pools-unknown");
   const poolsUnknown = note?.code === "machine-pools-unknown" ? note.count : 0;
-  const stale = status.freshness.map(causeOf);
+  const stale = status.freshness.map((mark) => causeOf(mark, controllersReadOnce));
 
   if (health.health === "none") {
     return { mark: undefined, none: health.because, stale, poolsUnknown, sort: HEALTH_ORDER.length };
@@ -567,11 +578,12 @@ export function rowCells(row: {
   readonly pending: boolean;
   readonly poolsWithoutMachines: number;
   readonly controlPlane?: ControlPlaneOfRow;
+  readonly controllersReadOnce?: number;
 }): RowCells {
   const version = versionCell(row.cluster, row.controlPlane);
   const clusterClass = classCell(row.cluster);
   const activity = activityCell(row.status);
-  const health = healthCell(row.status);
+  const health = healthCell(row.status, row.controllersReadOnce);
 
   return {
     controlPlane: countersCell(row.cluster, "controlPlane", 0, controlPlaneUnitOf(row.cluster, row.controlPlane)),
