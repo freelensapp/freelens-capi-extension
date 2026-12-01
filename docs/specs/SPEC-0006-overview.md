@@ -3865,7 +3865,14 @@ the milestone:
   `default` alone, for the start page of the host: case 12, which opens them
   over the page with the namespaces of `healthy` and of `paused` selected,
   expects those two lists refused, on the page, and waits for both before the
-  frame leaves the page.
+  frame leaves the page. The end of case 13 selects `default` alone before it
+  loads the frame again, as every other load of the frame in the session does:
+  a frame that starts on the address of a page of the extension shows the start
+  page of the host, whose overview of the workloads reads its kinds and the
+  events in the namespaces of the filter, and the filter of the case held the
+  namespace of `healthy`; it does not wait for no notice, as the state between
+  two steps does, since the notice of the read that is not followed is there
+  until the frame is loaded again.
 
 Left to a later run, and not reached by this pull request: case 14, whose parts
 need a frame for an identity that may not list the namespaces and the

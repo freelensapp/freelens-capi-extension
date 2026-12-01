@@ -1310,7 +1310,13 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await expect.poll(() => healthyStale(again), viewTimeout).toBe(false);
 
         // The read refused again, in a frame loaded again, so that the notice of a read that is not followed, which
-        // stays until a view reads anew, does not reach the next case.
+        // stays until a view reads anew, does not reach the next case. The filter goes to `default` alone first, as
+        // `startStep` leaves it: the frame starts on the address of the page, which the host takes to its start page,
+        // whose overview of the workloads reads its kinds and the events in the namespaces of the filter, which the
+        // identity may read in `default` alone (`START_PAGE_RULES` of `restricted-access.ts`). `settle` would wait
+        // for that notice to go.
+        await selectNamespaces(frame, ["default"]);
+        await again.locator(".NoItems").waitFor(viewTimeout);
         await grant(PROVIDERS_REFUSED);
         await reloadClusterFrame(session, frame);
         expect(await session.errors()).toEqual([]);
