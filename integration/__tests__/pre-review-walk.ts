@@ -116,9 +116,13 @@ export interface ListRead {
 export async function readListRows(list: Locator): Promise<ListRead> {
   return list.evaluate((element) => {
     // A head of a list of the host carries the id of its column; one of the tree, its title alone.
-    const heads = [...element.querySelectorAll(".TableHead .TableCell")].map(
-      (head) => head.id || (head.textContent ?? "").trim() || null,
-    );
+    const heads = [...element.querySelectorAll(".TableHead .TableCell")].map((head) => {
+      const copy = head.cloneNode(true) as Element;
+
+      // The icon of a sort holds the name of its glyph as text, and the handle of a resize holds none.
+      for (const icon of copy.querySelectorAll(".Icon, .resize-handle")) icon.parentNode?.removeChild(icon);
+      return head.id || (copy.textContent ?? "").trim() || null;
+    });
     const read = {
       rows: [] as string[],
       cells: [] as Cell[],
@@ -174,10 +178,7 @@ export async function readListRows(list: Locator): Promise<ListRead> {
 // Every row of a list, not those in view (P10): the list is scrolled from its top to its end by less than its height,
 // each window of rows read as it is drawn, and then scrolled back to its top. It gives the rows read once each, in
 // their order, the windows, and the row drawn last with the list at its end.
-export async function readEveryRow(
-  list: Locator,
-  scroller: Locator,
-): Promise<{ read: ListRead; windows: string[][]; last: string }> {
+export async function readEveryRow(list: Locator): Promise<{ read: ListRead; windows: string[][]; last: string }> {
   const windows: string[][] = [];
   const seen = new Set<string>();
   const merged = {
@@ -187,13 +188,27 @@ export async function readEveryRow(
     cut: [] as CutCell[],
     texts: [] as Text[],
   };
+  // Scrolls the element of the list that scrolls, the list itself or the first element in it that does, by a step, to
+  // the top first, and says whether it was at its end; then waits two frames, in which the list draws its window.
+  const scroll = (to: "top" | "step") =>
+    list.evaluate(async (element, how) => {
+      const scroller =
+        [element, ...element.querySelectorAll("*")].find(
+          (each) =>
+            each.scrollHeight > each.clientHeight + 1 && ["auto", "scroll"].includes(getComputedStyle(each).overflowY),
+        ) ?? element;
+      let end = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1;
 
-  await scroller.evaluate((element) => {
-    element.scrollTop = 0;
-  });
+      if (how === "top") {
+        scroller.scrollTop = 0;
+        end = false;
+      } else if (!end) scroller.scrollTop += Math.max(1, Math.floor(scroller.clientHeight * 0.8));
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return end;
+    }, to);
+
+  await scroll("top");
   for (let guard = 0; guard < 500; guard++) {
-    await list.page().waitForTimeout(0);
-
     const now = await readListRows(list);
 
     windows.push([...now.rows]);
@@ -208,21 +223,30 @@ export async function readEveryRow(
     );
     merged.cut.push(...now.cut.filter((cell) => !merged.cut.some((each) => each.where === cell.where)));
     merged.texts.push(...now.texts.filter((text) => !merged.texts.some((each) => each.where === text.where)));
-
-    const atEnd = await scroller.evaluate((element) => {
-      if (element.scrollTop + element.clientHeight >= element.scrollHeight - 1) return true;
-      element.scrollTop += Math.max(1, Math.floor(element.clientHeight * 0.8));
-      return false;
-    });
-
-    if (atEnd) break;
+    if (await scroll("step")) break;
   }
 
-  const last = windows.at(-1)?.at(-1) ?? "";
+  // The row drawn last with the list scrolled to its very end, by the bottom of its box, which the last window read has
+  // to end on (P10).
+  const last = await list.evaluate(async (element) => {
+    const scroller =
+      [element, ...element.querySelectorAll("*")].find(
+        (each) =>
+          each.scrollHeight > each.clientHeight + 1 && ["auto", "scroll"].includes(getComputedStyle(each).overflowY),
+      ) ?? element;
 
-  await scroller.evaluate((element) => {
-    element.scrollTop = 0;
+    scroller.scrollTop = scroller.scrollHeight;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+    const rows = [...element.querySelectorAll(".TableRow")].sort(
+      (one, other) => one.getBoundingClientRect().bottom - other.getBoundingClientRect().bottom,
+    );
+    const row = rows.at(-1);
+
+    return row?.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ?? row?.id ?? "";
   });
+
+  await scroll("top");
   return { read: merged, windows, last };
 }
 
@@ -563,7 +587,13 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
   for (const step of entry.steps) {
     if ("expandAll" in step) await expandAll(treeOf(frame));
     else if ("search" in step) {
-      await rootOf(frame, entry).locator('input[placeholder^="Search"]').first().fill(step.search);
+      const root = rootOf(frame, entry);
+      const rows = entry.place === "clusters" ? root.locator(".TableRow") : root.locator('[role="row"][id]');
+
+      await root.locator('input[placeholder^="Search"]').first().fill(step.search);
+      // The search of a list of the host filters a moment after its input changes: the walk waits for what a search
+      // that matches nothing shows, no row (SPEC-0004, "Notes and deviations").
+      await until(`the search "${step.search}" to leave no row`, async () => (await rows.count()) === 0);
     } else if ("nodeOf" in step || "nodeNotFound" in step) {
       const tree = treeOf(frame);
 
@@ -590,6 +620,11 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
   const root = rootOf(frame, entry);
 
   await root.waitFor({ state: "visible", timeout: 60 * 1000 });
+  // The parts of the entry, each at least once, before any check reads the page: every wait is for the expected
+  // content, never for a time.
+  await until(`the parts of ${entry.place} ${entry.state}`, async () =>
+    (await readParts(root, entry.parts)).every((part) => ("count" in part ? part.count > 0 : part.titles.length > 0)),
+  );
   return root;
 }
 
@@ -603,9 +638,16 @@ export async function readParts(root: Locator, parts: readonly Part[]): Promise<
 
   for (const part of parts) {
     if ("columns" in part) {
-      const titles = await root
-        .locator(".TableHead .TableCell")
-        .evaluateAll((heads) => heads.map((head) => (head.textContent ?? "").trim()).filter((title) => title !== ""));
+      const titles = await root.locator(".TableHead .TableCell").evaluateAll((heads) =>
+        heads
+          .map((head) => {
+            const copy = head.cloneNode(true) as Element;
+
+            for (const icon of copy.querySelectorAll(".Icon, .resize-handle")) icon.parentNode?.removeChild(icon);
+            return (copy.textContent ?? "").trim();
+          })
+          .filter((title) => title !== ""),
+      );
 
       found.push({ label: "the columns", titles, expected: part.columns });
     } else if ("testId" in part) {
@@ -666,10 +708,8 @@ export async function checkEntry(
   const isList = entry.place === "clusters" || entry.place === "cluster-tree";
 
   if (isList && (has("empty-cells") || has("raw-digits") || has("tooltips") || has("overlap"))) {
-    const list = entry.place === "clusters" ? root.locator(".ItemListLayout") : treeOf(target.frame);
-    const scroller =
-      entry.place === "clusters" ? root.locator(".ItemListLayout .items").first() : listOf(treeOf(target.frame));
-    const { read: rows, windows, last } = await readEveryRow(list, scroller);
+    const list = entry.place === "clusters" ? root.locator(".ItemListLayout").first() : treeOf(target.frame);
+    const { read: rows, windows, last } = await readEveryRow(list);
     const columns: readonly string[] = entry.place === "clusters" ? CLUSTERS_COLUMN_IDS : TREE_COLUMNS;
 
     if (has("empty-cells")) {
@@ -799,12 +839,31 @@ export async function followReferences(
         ? root.locator("a[href]").filter({ hasText: reference.text }).first()
         : root.locator(`button[data-capi-opens="${reference.opens}"]`).first();
 
+    const address = await target.frame.evaluate(() => window.location.href);
+
     await control.click();
+    // What a reference opens, each by what shows it: the details of the host, for a link, with their title or the
+    // words of a load that failed; the details of a Cluster by their title; a node by the row that the tree makes
+    // active; the tree by its rows; and the page of the Clusters. A wait that ends with nothing is judged as it is.
     await until(`the reference "${reference.text}" to open what it names`, async () => {
       const shown = await readOpened(target.frame, 0);
+      const moved = (await target.frame.evaluate(() => window.location.href)) !== address;
+      const what = reference.tag === "a" ? "a" : reference.opens.split(":")[0];
 
-      return reference.tag === "a" ? shown.hostTitle !== undefined : shown.page !== "" && shown.params !== undefined;
-    });
+      if (shown.states.length > 0) return true;
+      switch (what) {
+        case "a":
+          return (shown.hostTitle ?? "") !== "" || /Resource loading has failed/.test(shown.hostText ?? "");
+        case "cluster":
+          return moved && shown.title.startsWith("Cluster: ");
+        case "node":
+          return moved && shown.activeRow !== undefined;
+        case "tree":
+          return moved && (await target.frame.locator('[role="row"][id]').count()) > 0;
+        default:
+          return moved;
+      }
+    }).catch(() => undefined);
 
     const opened = await readOpened(
       target.frame,
