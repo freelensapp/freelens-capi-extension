@@ -1373,13 +1373,24 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
 
         await selectNamespaces(frame, []);
         await expect.poll(() => listedNames(every), viewTimeout).toContain(HEALTHY_CLUSTER);
-        expect(await healthyStale(every)).toBe(false);
 
+        // The details first, and the row after them: the load that the change of the filter starts has ended once the
+        // details say the refusal and no longer the namespace that the read of the frame as it started reached,
+        // `default`, which `startStep` selected; read before, the row would show what that earlier read holds.
         const held = await detailsOfHealthy(every);
 
-        await held.getByTestId("capi-details-providers-held").waitFor(viewTimeout);
+        await expect
+          .poll(
+            async () => ({
+              held: await held.getByTestId("capi-details-providers-held").count(),
+              cover: await held.getByTestId("capi-details-providers-cover").count(),
+            }),
+            viewTimeout,
+          )
+          .toEqual({ held: 1, cover: 0 });
         expect(await held.getByTestId("capi-details-health-stale").count()).toBe(0);
         await closeDetails(held);
+        expect(await healthyStale(every)).toBe(false);
         await settle(every);
         expectRefusalsSeen([listPath({ group: "apps", version: "v1", plural: "deployments" })], leftOutBefore);
         expect(await session.errors()).toEqual([]);
