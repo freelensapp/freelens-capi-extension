@@ -198,3 +198,23 @@ export const EXPECTED_REASONS: Readonly<Record<string, readonly string[]>> = {
 };
 
 // The groups of the numbers and what needs a look (SPEC-0006, P4, P5).
+//
+// The panel of the Clusters of a state, each group with its count, as `<words> <count>`: a Cluster that is deleting
+// within its 15 minutes has no health (SPEC-0003, "The rule every kind follows"), and that of `healthy` is Healthy with
+// no mark (SPEC-0003, "The fixtures of SPEC-0002 give these results").
+export const EXPECTED_CLUSTER_PANELS: Readonly<Record<string, readonly string[]>> = {
+  deleting: ["With no health 1"],
+  healthy: ["Healthy 1"],
+};
+
+// The Clusters that need a look on a state, by `<namespace>/<name>`, by the rule of P5 from the results of SPEC-0003
+// and SPEC-0028: the pause of a Cluster alone and a deletion within its 15 minutes are no reason, a Degraded control
+// plane past its threshold is one (SPEC-0028, P1, `kamaji-version-refused`), and so is a Machine with no Node, Unknown,
+// and its MachineSet, Unhealthy (SPEC-0003, `machine-without-node`).
+export const EXPECTED_LOOKS: Readonly<Record<string, readonly string[]>> = {
+  deleting: [],
+  healthy: [],
+  "kamaji-version-refused": ["freelens-capi-kamaji-version-refused/freelens-capi-kamaji-version-refused"],
+  "machine-without-node": ["freelens-capi-without-node/freelens-capi-without-node"],
+  paused: [],
+};

@@ -18,111 +18,15 @@
 
 import { headlineOf } from "./cluster-cells";
 import { noteWords } from "./cluster-details";
+import { groupId, groupNamed, groupOfStatus, needsLook, OVERVIEW_GROUPS, stuckDeletion } from "./overview-counts";
 
 import type { Activity, FreshnessMark, Issue, ObjectStatus, WeightedCondition } from "../status/index";
+import type { GroupWords, OverviewGroup, OverviewObject } from "./overview-counts";
 
-// The groups of P4
+// The groups of P4, the rule of P5 for one object and the objects that they read are those of the numbers of the
+// overview (`overview-counts.ts`).
 
-// The groups of the numbers of P4, from healthy to failing, as the cards of the host order their statuses (H3): the
-// words of each, its id for the address, the variable of the token of its mark, `transparent` for the group with no
-// health (SPEC-0003, P31), and the tone of the card.
-export const OVERVIEW_GROUPS = [
-  { words: "Healthy", token: "var(--colorOk)", tone: "healthy" },
-  { words: "Healthy, stale", token: "var(--colorVague)", tone: "neutral" },
-  { words: "With no health", token: "transparent", tone: "neutral" },
-  { words: "Not found", token: "var(--colorVague)", tone: "neutral" },
-  { words: "Not read", token: "var(--colorVague)", tone: "neutral" },
-  { words: "Unknown", token: "var(--colorVague)", tone: "neutral" },
-  { words: "Degraded, in progress", token: "var(--colorInfo)", tone: "neutral" },
-  { words: "Unhealthy, in progress", token: "var(--colorInfo)", tone: "neutral" },
-  { words: "Degraded", token: "var(--colorWarning)", tone: "neutral" },
-  { words: "With no health, past its threshold", token: "var(--colorWarning)", tone: "neutral" },
-  { words: "Degraded, past its threshold", token: "var(--colorWarning)", tone: "neutral" },
-  { words: "Unhealthy, past its threshold", token: "var(--colorWarning)", tone: "failing" },
-  { words: "Unhealthy", token: "var(--colorError)", tone: "failing" },
-] as const;
-
-export type OverviewGroup = (typeof OVERVIEW_GROUPS)[number];
-export type GroupWords = OverviewGroup["words"];
-
-// The id of a group in the address: its words in lower case, the commas dropped and the spaces made hyphens, as
-// `unhealthy-in-progress` (P4).
-export function groupId(words: GroupWords): string {
-  return words.toLowerCase().replaceAll(",", "").replaceAll(" ", "-");
-}
-
-function groupNamed(words: GroupWords): OverviewGroup {
-  return OVERVIEW_GROUPS.find((group) => group.words === words) as OverviewGroup;
-}
-
-// The Deleting of an object that has no health, in the tone of a warning: past its 15 minutes, or Blocked (SPEC-0003,
-// D2, P31).
-function stuckDeletion(status: ObjectStatus): Activity | undefined {
-  return status.activities.state === "read"
-    ? status.activities.activities.find((activity) => activity.name === "Deleting" && activity.tone === "warning")
-    : undefined;
-}
-
-// The group of P4 of an object that the model evaluated: its health and the tone of its mark.
-export function groupOfStatus(status: ObjectStatus): GroupWords {
-  const { health, tone, freshness } = status;
-
-  switch (health.health) {
-    case "none":
-      return stuckDeletion(status) === undefined ? "With no health" : "With no health, past its threshold";
-    case "Healthy":
-      return freshness.length > 0 ? "Healthy, stale" : "Healthy";
-    case "Unknown":
-      return "Unknown";
-    case "Degraded":
-      return tone.tone === "progress"
-        ? "Degraded, in progress"
-        : tone.tone === "warning"
-          ? "Degraded, past its threshold"
-          : "Degraded";
-    case "Unhealthy":
-      return tone.tone === "progress"
-        ? "Unhealthy, in progress"
-        : tone.tone === "warning"
-          ? "Unhealthy, past its threshold"
-          : "Unhealthy";
-  }
-}
-
-// The objects
-
-// An object of the overview as "Why" reads it.
-export interface ReasonObject {
-  readonly kind: string;
-  readonly name: string;
-  readonly namespace: string;
-  // The Cluster that holds it, `<namespace>/<name>`, or the Cluster itself.
-  readonly cluster: string;
-  readonly read: // Its result waits for an input.
-    | { readonly state: "pending" }
-    | { readonly state: "read"; readonly status: ObjectStatus; readonly pausedByAnnotation: boolean }
-    // A reference that the overview cannot read, or whose object it does not find, with the reason in the words of
-    // SPEC-0004, P18.
-    | { readonly state: "not read" | "not found"; readonly reason: string };
-}
-
-// Whether an object needs a look (P5): its health is Unhealthy, Degraded or Unknown; its health has a mark of
-// freshness other than Paused; it is paused by its own annotation; it has no health and its Deleting is past its
-// threshold, or Blocked; or the overview cannot read it, or does not find it. The other activities are no reason: the
-// overview shows them apart (P9).
-export function needsLook(object: ReasonObject): boolean {
-  const { read } = object;
-
-  if (read.state === "pending") return false;
-  if (read.state !== "read") return true;
-
-  const { health, freshness } = read.status;
-
-  if (health.health === "Unhealthy" || health.health === "Degraded" || health.health === "Unknown") return true;
-  if (freshness.some((mark) => mark.cause !== "Paused")) return true;
-  if (read.pausedByAnnotation) return true;
-  return health.health === "none" && stuckDeletion(read.status) !== undefined;
-}
+export type ReasonObject = OverviewObject;
 
 // What a health rests on
 

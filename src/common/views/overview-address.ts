@@ -24,6 +24,7 @@
 // deviations", `treeParams`).
 
 import { detailsAddressOf, parseDetailsAddress } from "./details-address";
+import { groupId, OVERVIEW_GROUPS } from "./overview-counts";
 
 import type { DetailsAddress } from "./details-address";
 
@@ -44,24 +45,11 @@ export const SHOW_KINDS = [
 
 export type ShowKind = (typeof SHOW_KINDS)[number];
 
-// The ids of the thirteen groups of P4, each its words in lower case, the commas dropped and the spaces made hyphens.
-export const GROUP_IDS = [
-  "healthy",
-  "healthy-stale",
-  "with-no-health",
-  "not-found",
-  "not-read",
-  "unknown",
-  "degraded-in-progress",
-  "unhealthy-in-progress",
-  "degraded",
-  "with-no-health-past-its-threshold",
-  "degraded-past-its-threshold",
-  "unhealthy-past-its-threshold",
-  "unhealthy",
-] as const;
+// The ids of the thirteen groups of P4, each its words in lower case, the commas dropped and the spaces made hyphens,
+// from the groups of the numbers of the overview.
+export const GROUP_IDS: readonly string[] = OVERVIEW_GROUPS.map((group) => groupId(group.words));
 
-export type GroupId = (typeof GROUP_IDS)[number];
+export type GroupId = string;
 
 // A group of "Why" as the address names it (P8): its kind, the id of its group of P4, and what its health rests on,
 // one part or more, as a condition gives its type, its status and its reason.
