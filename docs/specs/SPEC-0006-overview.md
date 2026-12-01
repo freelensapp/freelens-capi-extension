@@ -3791,7 +3791,12 @@ the milestone:
   words of the kind, of its group and of its resource come from its `kind` and
   its `apiBase`, so that the check of "Safety" finds their literals in the two
   modules that it allows alone. That check comes with this pull request, with
-  the read that it checks.
+  the read that it checks. Beyond the words of "Safety", it also refuses outside
+  those two modules the model class of the host, `Renderer.K8sApi.Deployment`,
+  whose `apiBase` reaches the store of the host through `apiManager.getStore`,
+  and the names `ProviderDeployment` and `providerDeploymentApi`, with which a
+  module could build another API of the Deployments: decided while fixing the
+  reviews of this pull request.
 - **When the read starts.** Once the host has registered the API of the
   Clusters at `v1beta2`, the condition by which the views tell the state in which
   they evaluate the model (SPEC-0004, P20), and with the store of each kind of the

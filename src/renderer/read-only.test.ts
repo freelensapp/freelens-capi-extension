@@ -152,15 +152,20 @@ const READS_ELSEWHERE = new RegExp(
 );
 
 // The Deployments (SPEC-0006, "Safety"): no module but `providers-read.ts` and the module of the model
-// `ProviderDeployment` holds the literal of the kind, "Deployment", the literal of the group, "apps" or "apps/v1", or the
-// names under which the extension API exports the API and the store of the Deployments of the host. The words that name
-// the kind and its permission to the user are built from the descriptor of the model, and the field `deployments` of the
-// MachineDeployments, which the views name, is no literal of the kind.
+// `ProviderDeployment` holds the literal of the kind, "Deployment", the literal of the group, "apps" or "apps/v1", the
+// names under which the extension API exports the API and the store of the Deployments of the host, or its model class,
+// `Renderer.K8sApi.Deployment`, whose `apiBase` reaches the store of the host through `apiManager.getStore`; and no
+// module but those two names the model of the extension or the function that builds its API, with which a module could
+// build another API of the Deployments. The words that name the kind and its permission to the user are built from the
+// descriptor of the model, and the field `deployments` of the MachineDeployments, which the views name, is no literal of
+// the kind.
 const DEPLOYMENTS = new RegExp(
   [
     "[\"'`]Deployment[\"'`]",
     "[\"'`]apps(?:\\/v1)?[\"'`]",
     "\\b(?:deploymentApi|deploymentStore|DeploymentApi|DeploymentStore)\\b",
+    "\\bK8sApi\\.Deployment\\b",
+    "\\b(?:ProviderDeployment|providerDeploymentApi)\\b",
   ].join("|"),
 );
 const DEPLOYMENT_MODULES = [
@@ -284,6 +289,9 @@ describe("the Deployments, read by the read of the providers alone (SPEC-0006, S
     ["const store = Renderer.K8sApi.deploymentStore;"],
     ["const { DeploymentApi } = Renderer.K8sApi;"],
     ["if (group === 'apps') return;"],
+    ["const store = Renderer.K8sApi.apiManager.getStore(Renderer.K8sApi.Deployment.apiBase);"],
+    ['import { ProviderDeployment } from "../api/context/context-models";'],
+    ['import { providerDeploymentApi } from "../reads/providers-read";'],
   ])("finds a planted line: %s", (line) => {
     expect(DEPLOYMENTS.test(line)).toBe(true);
   });
@@ -292,6 +300,8 @@ describe("the Deployments, read by the read of the providers alone (SPEC-0006, S
     ["const deployments = index.deploymentsByCluster;"],
     ["class MachineDeploymentStore extends Renderer.K8sApi.KubeObjectStore {}"],
     ['const words = "Deployments of the providers";'],
+    ["class ProviderDeploymentStore extends Renderer.K8sApi.KubeObjectStore {}"],
+    ["const deployments = Renderer.K8sApi.MachineDeployment;"],
   ])("finds no word of the views: %s", (line) => {
     expect(DEPLOYMENTS.test(line)).toBe(false);
   });
