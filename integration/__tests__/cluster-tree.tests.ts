@@ -61,6 +61,7 @@ import {
   appReady,
   connectApp,
   disconnectKindCluster,
+  expectNoKamajiExtension,
   extensionPageAddress,
   hostLists,
   installExtension,
@@ -404,6 +405,8 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
     await session.window.setViewportSize(VIEWPORT);
     recorder = recordRequests(session.window);
     await installExtension(session);
+    // This session installs no Kamaji extension, and fails at once when the profile holds one (SPEC-0028, P17).
+    await expectNoKamajiExtension(session);
     frame = await openKindCluster(session);
     // The window of the checks of the requests of Kamaji and of the Secrets starts once the frame shows a tree: as a
     // cluster opens, the host restores the last page that the frame showed, which another session may have left on a

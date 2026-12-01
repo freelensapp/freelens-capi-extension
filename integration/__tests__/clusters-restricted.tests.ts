@@ -60,6 +60,7 @@ import {
   catalogLists,
   connectApp,
   disconnectCluster,
+  expectNoKamajiExtension,
   extensionPageAddress,
   installExtension,
   navigateCluster,
@@ -535,6 +536,8 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
 
     session = await connectApp();
     await installExtension(session);
+    // This session installs no Kamaji extension, and fails at once when the profile holds one (SPEC-0028, P17).
+    await expectNoKamajiExtension(session);
 
     const app = session;
 

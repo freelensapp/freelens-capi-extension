@@ -786,6 +786,30 @@ export async function setExtensionEnabled({ window }: AppSession, name: string, 
 }
 
 /**
+ * The Kamaji extension of the organization, by the name of its package
+ * (SPEC-0028, P15).
+ */
+export const KAMAJI_EXTENSION = "@freelensapp/kamaji-extension";
+
+/**
+ * Fails, saying so, when the Extensions page lists the Kamaji extension. A
+ * session that installs none expects the row Tenant of an extension that is
+ * not enabled and no request of `kamaji.clastix.io` (SPEC-0028, P16, P17),
+ * which an installation that the profile holds would change: one installed by
+ * hand, or one left by a run of the session of the two extensions together
+ * that was stopped before its end.
+ */
+export async function expectNoKamajiExtension({ window }: AppSession) {
+  const row = await extensionRow(window, KAMAJI_EXTENSION);
+
+  if (await row.count()) {
+    throw new Error(
+      `The profile of Freelens holds the Kamaji extension, ${KAMAJI_EXTENSION}: this session expects none installed, for the row Tenant of an extension that is not enabled and for no request of kamaji.clastix.io. Uninstall it from the Extensions page, and run the session again.`,
+    );
+  }
+}
+
+/**
  * Uninstalls an extension by its name from the Extensions page, when the page
  * lists it.
  */

@@ -64,6 +64,7 @@ import {
   extensionProvenance,
   installExtension,
   installExtensionFile,
+  KAMAJI_EXTENSION,
   navigateCluster,
   openExtensionPage,
   openKindCluster,
@@ -90,7 +91,7 @@ const followTimeout = { timeout: 20 * 1000 };
 // The time that the session holds the Kamaji extension disabled, in which a request of Kamaji would show.
 const DISABLED_FOR = 5 * 1000;
 
-const KAMAJI = "@freelensapp/kamaji-extension";
+const KAMAJI = KAMAJI_EXTENSION;
 // The page of the tenants of the Kamaji extension (kamaji-extension:src/renderer/index.tsx:26-31).
 const TENANTS_PAGE = "kamaji-tenants-page";
 const PAGE = extensionPageAddress("clusters");

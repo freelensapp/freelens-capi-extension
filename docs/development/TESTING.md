@@ -1120,4 +1120,8 @@ pure functions with unit cases:
 Run locally, the session of the two extensions together needs what the session
 of the Clusters needs, and the network, for the package of the Kamaji extension,
 which the scripts keep in their cache of the downloads. It uninstalls any
-installation of the Kamaji extension that the profile has, and leaves none.
+installation of the Kamaji extension that the profile has, and leaves none. The
+sessions of the Clusters and of the tree and the restricted session, which
+install no Kamaji extension, fail at their start, saying so, when the profile
+holds one, installed by hand or left by a run of that session that was stopped
+before its end.

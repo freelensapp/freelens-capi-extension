@@ -1701,7 +1701,9 @@ any installation of the Sveltos extension that the profile has, and leaves none.
 The session of the two extensions together needs what the session of the
 Clusters needs, and the network at its first run, for the package of the Kamaji
 extension, which the scripts keep in their cache; it uninstalls any installation
-of the Kamaji extension that the profile has, and leaves none.
+of the Kamaji extension that the profile has, and leaves none. The sessions of
+the Clusters and of the tree and the restricted session fail at their start,
+saying so, when the profile holds the Kamaji extension.
 
 ## Checking the Extension in Freelens Dev
 
