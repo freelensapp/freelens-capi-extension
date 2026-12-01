@@ -1,0 +1,2940 @@
+# SPEC-0007: The pass before a milestone review
+
+- **Status:** Approved
+- **Milestone:** `M1` (see [ROADMAP.md](../development/ROADMAP.md))
+- **Reviewed project:** Cluster API `v1.14.4`, commit
+  `4356c154f4a76b8939748ef7ebc2d0793ffe47e8`
+- **Freelens:** 2.1.0, tag `v2.1.0`
+- **Dependencies:** [SPEC-0002](SPEC-0002-test-environment.md),
+  [SPEC-0004](SPEC-0004-clusters.md) and
+  [SPEC-0005](SPEC-0005-cluster-tree.md), verified on `main`: the pass runs on
+  the two tiers of the first, with the sessions and on the views of the other
+  two; [SPEC-0028](SPEC-0028-other-control-plane.md), verified, its three
+  pull requests on `main` (the third at `97458e4`, P8), whose nine states
+  are among those that the pass opens (P7). SPEC-0006, the overview of a
+  management cluster, approved on `main` at `ed3ba24` and not implemented
+  yet, is no dependency: its page enters the pass as P17 says
+- **Approval:** Approved on 2026-12-01 under the maintainer's delegation for
+  the work inside M1, after three rounds of independent review and a probe of
+  its facts in Freelens 2.1.0 ("Facts probed in Freelens", F1 to F6, F8 to
+  F13 and F15 to F17); the pass in Freelens dev built from the tag `v2.1.0`,
+  the decisions under the delegation in a section of its report, and the
+  report kept as an artifact of CI for 30 days and brought to the review of
+  M1 on a private page, as the maintainer decided on 2026-12-01 ("Notes and
+  deviations"); it is reviewed with the rest of M1 at its review
+
+## Goal
+
+The maintainer sits down to the review of a milestone with a report in hand: a
+script has opened every view of the milestone in Freelens, in a dark and then
+in a light theme, on the demo cluster and, for the states that the demo does
+not hold, on the cluster of the definitions; it has checked what a machine can
+check, photographed what it opened, and listed what is left to judgment. One
+command does it, `pnpm pre-review`, and TRY-IT.md walks the same path by hand.
+On the clusters, the walk only reads ("Safety").
+
+## Upstream reference
+
+The sources were read at the tag and commit of each. They are a reference for
+what the pass must do and for the domain: no code, text or style is copied
+from them.
+
+| Source                               | At                        | Read for                                                                                                                                                                                                                              |
+| ------------------------------------ | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `freelensapp/freelens-extension-kit` | `v0.1.7`                  | What the pass does, where it runs, what its report holds and what the review asks next: `docs/review.md`, `docs/testing.md`, `docs/process.md`, `docs/design.md`, `docs/safety.md`, `docs/specs.md`, `templates/pre-review-report.md` |
+| `freelensapp/freelens`               | `v2.1.0`, `c4700f9`       | The themes of the host, the preferences that choose one, and what an extension reads of the active theme                                                                                                                              |
+| `kubernetes-sigs/cluster-api`        | `v1.14.4`, `4356c154f4a7` | `clusterctl describe cluster`, which the sessions of the real tier compare the views with (SPEC-0004, "With the real project"; SPEC-0005, "With the real project")                                                                    |
+| This repository                      | `main` at `ab0a489`       | The test environment, the sessions in Freelens, the workflows and the documents that the pass reuses                                                                                                                                  |
+
+As in the earlier specs, a path with the prefix `freelens:` is in Freelens at
+`v2.1.0`, and `kit` is the Freelens extension kit at `v0.1.7`, the version
+that this repository follows (AGENTS.md:119-120). A path with no prefix is a
+file of this repository, with the lines that it has on `main` at `ab0a489`,
+but for one file: the session of the two extensions of SPEC-0028, P18,
+`integration/__tests__/clusters-kamaji.tests.ts`, which came to `main` after
+`ab0a489`, with the third pull request of SPEC-0028, is read at `97458e4`.
+A path with the prefix `vitest:` is in the package of Vitest 5.1.1 that the
+lockfile of this repository installs (package.json:103;
+pnpm-lock.yaml:1771), under `node_modules/vitest/`. This spec cites no path
+of Cluster API. A section of a spec or of a document is cited by its title.
+
+What the kit asks, in its words, and where:
+
+- The pass is a script, in a real Freelens, before every milestone review. It
+  runs with `pnpm pre-review`, on the demo cluster of `pnpm demo:up`. In a
+  dark theme and then in a light one, it opens every page and the details of
+  every object of the demo cluster, with a screenshot of each; asserts on the
+  page the rules of the design that can be checked there; opens every write
+  dialog and closes it without confirming; and compares what the views say
+  with what the cluster says. It takes the list of the views from the
+  registrations of the extension. It ends with a report, from the template,
+  which is in the maintainer's hands before the review (kit,
+  `docs/review.md`, "The pre-review pass").
+- In CI the pass is one more suite of the views, taken by the same rule; it is
+  run in full, with its report and its screenshots, before the review of a
+  milestone (kit, `docs/testing.md`, "What runs when").
+- The report is written by the pass and by nobody by hand; a check is a
+  sentence that names the view and the rule; a failed check keeps what was
+  expected and what was found; "For human judgment" is written with the
+  checks, not after a run; the report and the screenshots hold synthetic data
+  only (kit, `templates/pre-review-report.md`, "Rules").
+- `docs/development/TRY-IT.md` is the walkthrough and the path of the review,
+  in six parts, the fifth of which is the pass that precedes a review (kit,
+  `docs/review.md`, "The demo cluster and its walkthrough").
+- At the review the maintainer walks every view that the milestone introduced,
+  in a dark and in a light theme, with the report in hand, and the session
+  covers judgment, the "for human judgment" list and what cannot be automated
+  (kit, `docs/process.md`, "Milestone review").
+
+## Scope
+
+Included:
+
+- The command `pnpm pre-review`, which the kit names (kit, `docs/testing.md`,
+  "Commands") and SPEC-0002 left to this spec (SPEC-0002, "Scope"): its
+  arguments, what it needs, where it runs and how long it may take (P1 to P4).
+- The walk: two sessions of the integration tests that open every view of M1
+  in every state that reading alone reaches, on the demo cluster and on the
+  cluster of the definitions (P5 to P8), with the checks that a script can
+  make (P9 to P11).
+- The screenshots: the themes, the sizes of the window, the names of the
+  files, where they are kept and for how long (P3, P12, P13).
+- The report, from the template of the kit (P14).
+- The walkthrough of the demo in TRY-IT.md for M1, and how the pass proves
+  that its steps still hold (P15).
+- How a failure of a view is told apart from a failure of the environment
+  (P16).
+- The pass in CI: as a suite of the views on every pull request, and in full
+  when it is dispatched (P4).
+- How the later milestones extend the pass (P17).
+- Safety, and the tests of the pass itself.
+- The documents that the pass changes, in the pull request that changes what
+  they say (kit, `docs/process.md`, "The loop"): TESTING.md, TRY-IT.md,
+  AGENTS.md, the row of the roadmap, and the sentences of SPEC-0004, SPEC-0005
+  and SPEC-0028 that hand their check of the themes to this pass ("Changes to
+  the approved specs").
+
+Excluded:
+
+- The review itself, which the maintainer holds in a real Freelens, and its
+  outcome, which is recorded in the specs involved (kit, `docs/process.md`,
+  "Milestone review").
+- Any view. This spec adds no page, no panel and no menu item, and changes
+  what no view shows. A defect that the pass finds is fixed through the loop,
+  with a test that fails without the fix (kit, `docs/testing.md`,
+  "Non-regression policy").
+- The states that reading alone does not reach, and what proves each instead
+  (P7).
+- The screenshots and the video of the README, which are those of the release:
+  SPEC-0027 (ROADMAP.md:96).
+- The write dialogs. M1 registers no menu item and no action
+  (src/renderer/index.tsx:96-98), so the third step of the kit has nothing to
+  open; the first write spec, SPEC-0018, adds it (P17).
+
+Left to the pass of M2 and of the later milestones, which extend this spec
+and do not rewrite it (P17):
+
+- M2: the views of every kind, SPEC-0008 to SPEC-0017. Each adds its entries
+  to the catalog of the walk in the pull request of its sessions, and a test
+  fails until it has.
+- M3: every write dialog, opened and closed without confirming, with the
+  proof that nothing was written, which SPEC-0018 sets for all of them.
+- M4: the pass before `1.0.0`, with the extension installed from its
+  official package, where the exit of M4 tries it (ROADMAP.md:98-99):
+  SPEC-0027 says how. The packaged release of Freelens is tried there, at
+  the release, as for every extension, and the pass before the review of M1
+  runs in Freelens dev built from the tag `v2.1.0`, as the maintainer
+  decided on 2026-12-01 ("Notes and deviations").
+
+## The host and the repository, as read
+
+What the pass needs of the host and of the harness, each with the line that
+shows it: H1 to H10 are facts of Freelens at `v2.1.0`, read in its source,
+and R1 to R16 facts of this repository. What no spec settled and no line
+shows is under "Facts probed in Freelens", F1 to F17: each says what was
+tried and what it showed, and the rule that stands on it (kit,
+`docs/specs.md`, "Evidence").
+
+The files of Freelens whose paths do not fit in a line are cited by their
+name:
+
+| File                                                         | Path                                                                                                               |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `freelens:vars.ts`                                           | `packages/core/src/common/vars.ts`                                                                                 |
+| `freelens:preference-descriptors.injectable.ts`              | `packages/core/src/features/user-preferences/common/preference-descriptors.injectable.ts`                          |
+| `freelens:preferences-helpers.ts`                            | `packages/core/src/features/user-preferences/common/preferences-helpers.ts`                                        |
+| `freelens:high-contrast.theme.yaml`                          | `packages/core/src/features/theme/files/common/high-contrast.theme.yaml`                                           |
+| `freelens:freelens.theme.yaml`                               | `packages/core/src/features/theme/files/common/freelens.theme.yaml`                                                |
+| `freelens:zoom/register-injectables.ts`                      | `packages/core/src/features/application-menu/main/menu-items/view/zoom/register-injectables.ts`                    |
+| `freelens:lens-renderer-extension.ts`                        | `packages/core/src/extensions/lens-renderer-extension.ts`                                                          |
+| `freelens:page-registration.ts`                              | `packages/core/src/renderer/routes/page-registration.ts`                                                           |
+| `freelens:cluster-page-menu.ts`                              | `packages/core/src/renderer/components/layout/cluster-page-menu.ts`                                                |
+| `freelens:kube-object-detail-registration.ts`                | `packages/core/src/renderer/components/kube-object-details/kube-object-detail-registration.ts`                     |
+| `freelens:kube-object-menu-registration.ts`                  | `packages/core/src/renderer/components/kube-object-menu/kube-object-menu-registration.ts`                          |
+| `freelens:content.tsx`                                       | `packages/core/src/renderer/components/item-object-list/content.tsx`                                               |
+| `freelens:column-resize-storage.injectable.ts`               | `packages/core/src/renderer/components/item-object-list/column-resize-storage/storage.injectable.ts`               |
+| `freelens:table-cell.tsx`                                    | `packages/core/src/renderer/components/table/table-cell.tsx`                                                       |
+| `freelens:directory-for-user-data.injectable.ts`             | `packages/core/src/common/app-paths/directory-for-user-data/directory-for-user-data.injectable.ts`                 |
+| `freelens:home-directory-path.injectable.ts`                 | `packages/core/src/common/os/home-directory-path.injectable.ts`                                                    |
+| `freelens:drawer-item.scss`                                  | `packages/core/src/renderer/components/drawer/drawer-item.scss`                                                    |
+| `freelens:table.scss`                                        | `packages/core/src/renderer/components/table/table.scss`                                                           |
+| `freelens:badge.module.scss`                                 | `packages/core/src/renderer/components/badge/badge.module.scss`                                                    |
+| `freelens:for-extension.ts`                                  | `packages/core/src/renderer/routes/for-extension.ts`                                                               |
+| `freelens:extension-sidebar-item-registrator.injectable.tsx` | `packages/core/src/renderer/components/layout/extension-sidebar-item-registrator.injectable.tsx`                   |
+| `freelens:add-metrics-route.injectable.ts`                   | `packages/core/src/main/routes/metrics/add-metrics-route.injectable.ts`                                            |
+| `freelens:theme-variant.tsx`                                 | `packages/core/src/features/preferences/renderer/preference-items/personalization/theme-variant/theme-variant.tsx` |
+| `freelens:get-electron-theme.injectable.ts`                  | `packages/core/src/main/electron-app/features/get-electron-theme.injectable.ts`                                    |
+| `freelens:app-paths-channel.ts`                              | `packages/core/src/common/app-paths/app-paths-channel.ts`                                                          |
+| `freelens:setup-app-paths.injectable.ts`                     | `packages/core/src/main/app-paths/setup-app-paths.injectable.ts`                                                   |
+| `freelens:initialize-state.injectable.ts`                    | `packages/core/src/renderer/utils/create-storage/initialize-state.injectable.ts`                                   |
+| `freelens:app.scss`                                          | `packages/core/src/renderer/components/app.scss`                                                                   |
+| `freelens:select.scss`                                       | `packages/core/src/renderer/components/select/select.scss`                                                         |
+| `freelens:input.scss`                                        | `packages/core/src/renderer/components/input/input.scss`                                                           |
+| `freelens:icon.scss`                                         | `packages/ui-components/icon/src/icon.scss`                                                                        |
+| `freelens:maybe-link.tsx`                                    | `packages/core/src/renderer/components/maybe-link/maybe-link.tsx`                                                  |
+| `freelens:link.tsx`                                          | `packages/routing/src/link.tsx`                                                                                    |
+| `freelens:header.tsx`                                        | `packages/core/src/renderer/components/item-object-list/header.tsx`                                                |
+
+- **H1.** Freelens 2.1.0 has eight built-in themes, each with a dark and a
+  light variant: `freelens`, `ayu`, `ayu-mirage`, `dracula`, `graphite`,
+  `catppuccin`, `solarized` and `high-contrast`. `freelens` is the default,
+  and the theme that every other takes the tokens it leaves out from; the
+  other built-in themes set every token (freelens:docs/themes.md:126-143).
+- **H2.** The user picks a theme in Preferences, Personalization, and can
+  import more: an imported theme is a file in the `themes` directory of the
+  user data directory, picked up also while Freelens runs
+  (freelens:docs/themes.md:3-5, 269-275).
+- **H3.** The preference `theme` holds the `metadata.name` of the theme,
+  `freelens` when it is not set, and `themeVariant` one of `system`, `dark`
+  and `light`, `system` when it is not set (freelens:vars.ts:8-9;
+  freelens:preference-descriptors.injectable.ts:102-109;
+  freelens:preferences-helpers.ts:169).
+- **H4.** `Renderer.Theme.activeTheme` describes the active theme in the
+  variant in use: `name` is its `metadata.name`, the same in both variants,
+  `type` tells dark from light, and `isDefault` is set for the default theme
+  alone (freelens:docs/themes.md:282-285).
+- **H5.** The theme `high-contrast` states a contrast of its own: "text at
+  the WCAG AAA contrast and borders at 3:1"
+  (freelens:high-contrast.theme.yaml:30).
+- **H6.** A renderer extension of 2.1.0 has nineteen fields of
+  registrations, from `globalPages` to `kubeObjectHandlers` and
+  `customResources` (freelens:lens-renderer-extension.ts:60-77, 85). A page
+  is told by its `id` (freelens:page-registration.ts:13-18), and an entry of
+  the sidebar by its own `id` and that of its parent
+  (freelens:cluster-page-menu.ts:15-17). An id names a registration within
+  its field alone: a page and an entry of the sidebar can share one, as
+  `clusters` is both here (R7). Both ids are optional
+  (freelens:page-registration.ts:18; freelens:cluster-page-menu.ts:16). A
+  page with no `id` takes the address of the extension itself, and is the
+  page that an entry of the sidebar with no target opens
+  (freelens:page-registration.ts:15-16; freelens:for-extension.ts:11-19);
+  an entry of the sidebar with no `id` takes the id of the extension itself
+  (freelens:extension-sidebar-item-registrator.injectable.tsx:46-48). Two
+  registrations of one field with no id would share that address or that
+  id. A panel in the details and a menu item have no id: each is its
+  `kind`, its `apiVersions` and its components
+  (freelens:kube-object-detail-registration.ts:26-32;
+  freelens:kube-object-menu-registration.ts:30-35).
+- **H7.** In a list of the host whose table has an id, a drag of the edge of
+  a column changes the width of every other column too, and its end saves
+  the width of every column of the table in the storage `column-resizes`,
+  by the id of the table and of the column; the list loads them again when
+  it mounts (freelens:content.tsx:124, 136-148, 234-262;
+  freelens:column-resize-storage.injectable.ts:10-22). The reset is a
+  double click on the edge, and it drops the width of that one column, from
+  the list and from the storage (freelens:table-cell.tsx:120-123;
+  freelens:content.tsx:150-161). The storage of a frame of a cluster is a
+  file of the profile, named by the id of the cluster
+  (freelens:initialize-state.injectable.ts:28-36; F8).
+- **H8.** Freelens takes `FREELENS_INTEGRATION_TESTING_DIR` as the folder of
+  its user data and of its home only when the value starts with the
+  temporary directory as `os.tmpdir()` gives it; otherwise it starts on its
+  real profile, with no word
+  (freelens:directory-for-user-data.injectable.ts:16-22;
+  freelens:home-directory-path.injectable.ts:16-22).
+- **H9.** The word of a mark has no color of its own: the stylesheet of the
+  marks sets a border and a background
+  (src/renderer/components/marks.module.scss:32-39), and the badge of the
+  host sets no color of the text (freelens:badge.module.scss:24, 35). It
+  inherits the color of where it stands: in the value of a row of the
+  details `--drawerItemValueColor` (freelens:drawer-item.scss:31), in a
+  selected row of a table
+  `--tableSelectedRowColor` (freelens:table.scss:39). In `freelens` dark
+  those are `#a0a0a0` and `#ffffff`, where `textColorPrimary` is `#8e9297`;
+  in `freelens` light they are `#555555` and `#222222`, and
+  `textColorPrimary` `#555555` (freelens:freelens.theme.yaml:21, 51, 96, 196,
+  226, 271). The views select no row, so the second is never met (F9).
+- **H10.** The host serves the API of a cluster to the frame of that
+  cluster under `/api-kube/`, and its own routes under `/api/`
+  (freelens:vars.ts:15-16). One of them is `POST /api/metrics`, which the
+  main process answers with the metrics that it asks the Prometheus of the
+  cluster for, by the queries in the body of the request
+  (freelens:add-metrics-route.injectable.ts:84-100, 161-162).
+- **R1.** A session attaches to Freelens dev, the application started with
+  `pnpm dev` from a checkout of Freelens, over the Chrome DevTools Protocol,
+  at `http://127.0.0.1:9223` unless `FREELENS_CDP_URL` names another address,
+  and drives its renderer with Playwright
+  (`integration/__tests__/extension-helpers.ts`:6-10, 30-32). No session starts
+  or stops the application.
+- **R2.** In CI the workflow owns the application. It checks Freelens out at
+  the tag of its matrix, `v2.1.0` alone, into `freelens/`, which `.gitignore`
+  leaves out (.gitignore:20); builds what `pnpm dev` needs; seeds a fresh
+  profile in `FREELENS_INTEGRATION_TESTING_DIR`, which the application takes
+  only under the temporary directory of the system (H8), with the kubeconfigs
+  that it syncs; and starts `pnpm dev` under `xvfb-run`, waiting 900 seconds
+  at most for the endpoint (.github/workflows/integration-tests.yaml:27,
+  152-157, 276-320). The job of the real project does the same with the
+  kubeconfig of the cluster of the real project alone
+  (.github/workflows/test-environment.yaml:416-446).
+- **R3.** Two sessions take screenshots today, and only when
+  `TEST_SCREENSHOTS_DIR` names a folder, each of the root window. The session
+  of the tree writes `tree-<name>.png`: the trees of `rolling-out`,
+  `deleting` and `no-status` with every node expanded, `deleting` as it
+  opens, four states that are not the happy one, and the details of a Machine
+  of `rolling-out` (`integration/__tests__/cluster-tree.tests.ts`:177, 272-280,
+  512, 707, 1004, 1013, 1022, 1036, 1578). The restricted session writes
+  `restricted-tree-restricted.png` and `restricted-tree-partial.png`
+  (`integration/__tests__/clusters-restricted.tests.ts`:207-208, 361-370, 850,
+  886). No session photographs the page of the Clusters, its details or the
+  panel in the details of the host.
+- **R4.** With `TEST_THEME` and `TEST_THEME_VARIANT` set, the session of the
+  tree checks, in the root frame and in the frame of the cluster, that
+  `Renderer.Theme.activeTheme` gives that name and that type, and that the
+  body carries the class `theme-light` for a light type alone
+  (`integration/__tests__/cluster-tree.tests.ts`:457-485). The theme itself is
+  set in the profile before the application starts, by the preferences
+  `theme` and `themeVariant` of H3 (SPEC-0005, "Notes and deviations").
+- **R5.** No job of `main` takes a screenshot. The integration workflow has
+  one job of tests for each release of its matrix, sets none of the three
+  variables of R3 and R4, and uploads nothing
+  (.github/workflows/integration-tests.yaml:22-27, 353-360). The screenshots
+  of SPEC-0005 came from a branch made for them, which is no part of the
+  repository: one job for each of four themes, `freelens` and
+  `high-contrast`, each dark and light, their screenshots uploaded as
+  artifacts of the run, as the kit has it, and shown in a comment of the
+  pull request (SPEC-0005, "Manual verification", "Notes and deviations";
+  kit, `docs/testing.md`, "What runs when"). SPEC-0004 has every pull
+  request of a view record the check of the themes with its screenshots,
+  naming no theme and no machine (SPEC-0004, "Manual verification"), and
+  SPEC-0028 takes its screenshots from a machine at hand that runs the
+  application or from such a branch (SPEC-0028, "Manual verification").
+- **R6.** The two sessions of the tree alone give the window a size: 1280 by
+  900 pixels, and 1024 by 900 for the narrow step of the tree
+  (`integration/__tests__/cluster-tree.tests.ts`:144-145, 391, 540;
+  `integration/__tests__/cluster-tree-real.tests.ts`:156). The sessions of the
+  Clusters and the restricted session set none, and take the size that the
+  window has.
+- **R7.** The extension registers two pages, `clusters` and `cluster-tree`;
+  the root entry of the sidebar and its one child; one panel in the details
+  of the host, for Cluster at `v1beta2`; no menu item; and `Cluster` in
+  `customResources`, which draws nothing and keeps the kind out of the tree
+  of custom resources of the host (src/renderer/index.tsx:39-46, 53-68,
+  73-89, 94, 96-98; src/renderer/pages/page-ids.ts:9-11;
+  freelens:lens-renderer-extension.ts:79-85). The template wraps in an
+  error boundary also the fields that it does not use yet, the preferences
+  and the items of the workloads overview (src/renderer/index.tsx:30-33;
+  src/renderer/components/error-boundary.tsx:8-9, 40-41).
+- **R8.** Outside CI a session skips with a warning when Freelens dev does
+  not answer or its cluster cannot be reached; with `CI` set it fails
+  (`integration/__tests__/extension-helpers.ts`:143-150; AGENTS.md:1582-1585).
+- **R9.** The times of the fixtures move to the moment of their apply, and
+  the marks that the sessions check hold for 25 minutes after it, so the
+  integration workflow applies the fixtures last, once Freelens dev answers
+  (.github/workflows/integration-tests.yaml:328-333; AGENTS.md:1604-1611).
+- **R10.** The kind clusters of the scripts have different names and can be
+  up at the same time, and the demo is the cluster of the real project
+  (TESTING.md:202-203).
+- **R11.** Two sessions of the real tier compare the views with
+  `clusterctl describe cluster` and write nothing:
+  `integration/__tests__/clusters-real.tests.ts` and
+  `integration/__tests__/cluster-tree-real.tests.ts` (TESTING.md:546-556,
+  574-585).
+- **R12.** The sessions read their configuration from variables, each of
+  which counts only when it holds a value (AGENTS.md:1571-1590):
+  `FREELENS_CDP_URL`, the endpoint of R1; `FREELENS_MAIN_LOG`, the log of
+  the main process, without which only the errors of the renderer are
+  checked; `TEST_KIND_CLUSTER_NAME`, the kind cluster, whose context
+  `kind-<name>` every kubectl call of a session names, `kind` by default
+  (`integration/__tests__/extension-helpers.ts`:30-40, 1181-1187); and
+  `TEST_FIXTURE_STATE`, `TEST_RESTRICTED_KUBECONFIG_FOLDER`,
+  `TEST_SCREENSHOTS_DIR`, `TEST_THEME`, `TEST_THEME_VARIANT` and the
+  variables of the planted runs. The workflows set the cluster to
+  `freelens-capi-definitions` and to `freelens-capi-management`, and give
+  kubectl the kubeconfig of the scripts through `KUBECONFIG`
+  (.github/workflows/integration-tests.yaml:357;
+  .github/workflows/test-environment.yaml:466; AGENTS.md:1573-1575). The
+  restricted session skips outside CI when
+  `TEST_RESTRICTED_KUBECONFIG_FOLDER` names no folder that the profile
+  syncs (`integration/__tests__/clusters-restricted.tests.ts`:224-237).
+- **R13.** The details draw a reference to an object of the host as a link,
+  with `MaybeLink` of the host (src/renderer/details/object-details.tsx:43,
+  290-292), and a reference that opens something of the extension as a
+  `button`, with `TextButton`
+  (src/renderer/details/cluster-details-v1beta2.tsx:146-160); a reference
+  whose target does not exist is text. The name of a row of the page of the
+  Clusters carries its Cluster in `data-capi-cluster`
+  (src/renderer/pages/clusters-page-v1beta2.tsx:633). An object that is
+  not found, not read or not valid is a state of the page, each with its
+  test id: `capi-details-not-found` and `capi-details-not-read`
+  (src/renderer/details/cluster-details-v1beta2.tsx:1069, 1075),
+  `capi-details-invalid`
+  (src/renderer/details/cluster-details-drawer.tsx:110),
+  `capi-tree-not-found` (src/renderer/pages/cluster-tree-page.tsx:515),
+  `capi-tree-details-absent` and `capi-tree-details-invalid`
+  (src/renderer/details/tree-details-drawer.tsx:102, 164); the sessions read
+  them (`integration/__tests__/cluster-tree.tests.ts`:1014-1046).
+- **R14.** The page of the Clusters is the list layout of the host, with the
+  table id that its widths are saved by, no selection, and ten columns with
+  the ids `name`, `namespace`, `control-plane`, `workers`, `version`,
+  `cluster-class`, `activity`, `condition`, `status` and `age`
+  (src/renderer/pages/clusters-page-v1beta2.tsx:93-102, 590, 601). Its rows
+  keep an empty cell of the menu, which lines them up with the header,
+  where the host always renders one (DESIGN.md:308-312); its session and its
+  unit cases assert that empty cell
+  (`integration/__tests__/clusters.tests.ts`:1217;
+  src/renderer/pages/clusters-page-v1beta2.test.tsx:172, 187).
+- **R15.** The configurations of the integration tests set no order of the
+  files (vitest.integration.config.ts:14-29), and Vitest 5.1.1 orders them
+  by the results that it cached of the last run, and a file with no result
+  by its size, the larger first
+  (vitest:dist/chunks/index.ER9afepi.js:7911-7934). In the
+  step of the tests of the integration workflow every session of the first
+  tier runs in one invocation, with a limit of 1500 seconds, and took 7.8
+  minutes (.github/workflows/integration-tests.yaml:348-354).
+- **R16.** `writesOfTheFrame` keeps the requests that are not a GET to the
+  groups that the tree reads alone: those under `/apis/` of
+  `cluster.x-k8s.io` and its subgroups, and of `apiextensions.k8s.io`
+  (`integration/__tests__/tree-checks.ts`:208-220, 556-560).
+
+### Facts probed in Freelens
+
+F1 to F6, F8 to F13 and F15 to F17 were probed on 2026-12-01 in Freelens dev
+2.1.0, built from the tag `v2.1.0` (`c4700f9`), with the extension at `ab0a489`,
+on the demo cluster, on a Linux machine under `xvfb-run -a` as the workflows
+start the application (.github/workflows/integration-tests.yaml:310). Each is
+written below with what was tried, what it showed and the rule that stands on it
+(kit, `docs/specs.md`, "Evidence"). Where the probe did not reach a part of a
+fact, that part has a rule that runs on its own and gives a result, as P16 says
+of every fact. F7 is a measure, which the pull requests take, and F14 is read in
+part, the rest in the second pull request; each has its fallback written now.
+
+- **F1. The theme changed in the running application. Holds.** With a
+  cluster open, five choices through Preferences, Personalization (H2),
+  each a click on the tile of a theme and on the radio of its variant
+  (freelens:theme-variant.tsx:29-40): the root frame and the frame of the
+  cluster both took the theme and the variant in 79 to 188 ms, read by
+  `Renderer.Theme.activeTheme`, the class of the body and two tokens, with
+  no load of either frame, the same `timeOrigin` and the same mark in each
+  before the first choice and after the last.
+  Proposed: the pass does not use it yet, and keeps one start of the
+  application for each theme, the theme and the variant written in the
+  profile before it starts (P3). The reasons: that is the way of the
+  sessions of the approved specs and of the jobs of CI (R4, R5); a start
+  for each theme tries the profile, the start and the end of the
+  application in every theme (P2); and a theme changed in place would walk
+  the second theme in an application whose profile the first walk had
+  used. F1 is recorded for a later revision, which may use it to shorten a
+  run.
+- **F2. What the variant `system` resolves to.** Under `xvfb-run -a`, with
+  its screen of 1280 by 1024, a profile that sets neither `theme` nor
+  `themeVariant` (H3) started in `freelens` light in both frames, and
+  `prefers-color-scheme: dark` was false: the host resolves `system` from
+  what Electron says of the desktop
+  (freelens:get-electron-theme.injectable.ts:16), and under Xvfb no desktop
+  says dark. A runner of GitHub and a workstation were
+  not probed. Proposed, on every machine: the pass never relies on
+  `system`. It writes both preferences in every profile that it makes (P2),
+  and where a suite of a pull request runs with a profile that sets none,
+  the variant that the frame shows is read and logged, never assumed (P4,
+  P9).
+- **F3. A viewport of 1920 by 1080. Holds.** Under `xvfb-run -a`, with a
+  screen of 1280 by 1024, `setViewportSize` at 1920 by 1080, as the
+  sessions set their sizes (`integration/__tests__/cluster-tree.tests.ts`:391),
+  gave a screenshot of the root window of 1920 by 1080, whole, with the
+  status bar of the host at its foot; the window of Electron kept its own
+  size. The large size is an emulation of the
+  viewport, and needs no screen of that size. A workstation whose screen is
+  smaller was not probed. Proposed, on every machine: the size of each
+  screenshot of the large size is read back from its file, and one that is
+  not 1920 by 1080 is a failure of the environment, exit 2, never `not run`
+  (P12, P16).
+- **F4. The registrations from the frame. Does not hold.** The frame of a
+  cluster offers no API and no global that lists an extension or its
+  registrations: its one global of the extension API holds `Common`, `Renderer`
+  and the libraries, and none of them lists the extensions. The registrations
+  were read only through the internal fiber of React of a mounted page of this
+  extension, which reaches the running instance because the extension passes it
+  to its pages as a prop (src/renderer/index.tsx:58, 65). The spec rejects that
+  read: it is no API of the host, it needs a page of the extension mounted, and
+  a page that stopped passing the prop would make the read fail, not the check.
+  So the rule is the unit test that ties the catalog to the registrations (P5).
+- **F5. The form of the colors. Holds.** In the frame of a cluster,
+  `getComputedStyle` gives, in the four themes of P3 alike: the word and the
+  border of a mark as `rgb(r, g, b)`; the background of a mark of a mixed tone
+  as `color(srgb r g b / 0.2)`, the channels as fractions of 1, the token at
+  that alpha and composed over nothing; the background of a mark of the tone of
+  Unknown as `rgb(r, g, b)`, the token itself; a token read on the root element
+  as the string that the theme writes, such as `#4caf50`, since the host sets
+  the tokens inline there; and a token read through an element made for it, with
+  `color: var(--colorOk)`, as `rgb(r, g, b)`. There is no token of the focus.
+  The checks of the colors are written on these forms (P10, P11).
+- **F6. The end of Freelens dev. Holds on Linux.** Started with `setsid xvfb-run
+  -a corepack pnpm dev`, so that it had a session and a process group of its
+  own, the tree spanned two groups in that session: turbo runs its task in a
+  group of its own, which held the dev server, Electron and the proxy of the
+  cluster. `kill -TERM` to the group that the script made ended every process of
+  the session, in both groups, in about one second, twice, and then nothing
+  answered on the endpoint. The proxy of a cluster held the socket of the
+  endpoint too, which it inherited from Electron, so the endpoint is free only
+  once the proxies are gone. Two things stayed, outside the tree: the session
+  bus and the accessibility bus of the user, which Electron had activated
+  through the systemd of the user; and the folder `/tmp/xvfb-run.<random>` of
+  each start, which xvfb-run does not remove when it is ended by a signal. On
+  macOS, `pgrep` has no option `-s` and `ps` gives every process the session 0,
+  as tried on macOS (Darwin 25.6): no tool there reads the session of a process.
+  The rule is that of P2: the end by the process group, and what is left read by
+  the session on Linux, and on macOS from the processes that descend from the
+  one that the command started, recorded by their parent ids before the end.
+- **F7. How long a start and a walk take on a workstation.** A measure,
+  which the pull requests take. Until they do, the limits of P2, ceilings
+  taken from the workflows, are the rule, and a limit that is reached is a
+  failure of the environment (P16). The pull requests measure the times and
+  revise the limits, as the workflows revise theirs (TESTING.md:631-638).
+- **F8. The drag, the reset and the storage. Holds, with a change.** On the page
+  of the Clusters, a drag of the edge of a column through the protocol, with the
+  mouse of Playwright, resized the list, and a double click on an edge gave that
+  one column back (H7). The storage of the widths is the file `<user
+  data>/lens-local-storage/<id of the cluster>.json` of the profile
+  (freelens:initialize-state.injectable.ts:28-36), under the key
+  `column-resizes`, by the id of the table, `clusterApiClustersTable`, and of
+  the column, in flex factors and not in pixels. The end of a drag saved all ten
+  columns, those whose width had not changed too, and a reset dropped one. After
+  a drag and ten resets, every width was the one read before the drag, to a
+  tenth of a pixel, also once the page was opened again, and the entry of the
+  table in the file was `{}`. The check of the resize stands on these (P10).
+- **F9. The color of the word of a mark where it stands. Holds.** In 47
+  marks of each of the four themes of P3, the word had the color of the
+  element that holds the mark: `--textColorPrimary` in a row of the list
+  and of the tree, the active row of the tree included, and in a cell of
+  the table of the parts of the panel; `--drawerItemValueColor` in the
+  value of a row of the details and of the panel. No
+  row of the views is ever selected: with the details of a Cluster open, no
+  row carries `selected`, `aria-selected` or `active`, so the color of a
+  selected row of H9 is never met. A hovered row changes its background
+  alone, to `--tableBgcSelected`, and not the color of its words.
+- **F10. Where Tab stops in the page of the Clusters.** From the body of the
+  frame, one Tab at a time until the focus left it, in `freelens` dark and light
+  and in `high-contrast` light, the same 37 stops: the menu of the cluster in
+  the sidebar and two stops for each of its 13 entries; the filter of namespaces
+  of the host; its search; its icon `link_off`; the names of the rows, which are
+  the extension's; then the dock of the host. The heads of the columns take no
+  Tab: their `tabIndex` is -1, by the design of the host. The host shows the
+  focus of its controls in forms of its own, none of them an outline: a ring of
+  1 pixel in `--primary` on the control of the select around the filter
+  (freelens:select.scss:44-46), a line of 2 pixels under the search, drawn by
+  the `::after` of its label (freelens:input.scss:21-25), a ring of 2 pixels
+  drawn as a shadow on the icon (freelens:icon.scss:129-131), and nothing on the
+  sidebar. The name of a row shows it with the outline of the extension,
+  `outline: 2px solid` in `--primary`. The keyboard path stands on these (P11);
+  it runs on the demo cluster, so F10 is a fact of the second pull request.
+- **F11. The user data directory that the application took. Holds.** In the root
+  frame, which has Node, `require("electron").ipcRenderer.invoke("app-paths")`
+  asks the main process for the paths that it set at its start
+  (freelens:app-paths-channel.ts:11), and gave as `userData` the folder of
+  `FREELENS_INTEGRATION_TESTING_DIR` joined with `FreelensDev`, the name of
+  Freelens dev (freelens:setup-app-paths.injectable.ts:28-37). The check of the
+  profile stands on it (P2).
+- **F12. The Clusters of the demo after `pnpm demo:up`. Does not hold.**
+  Read every 5 seconds for 13 minutes from the end of `pnpm demo:up`, and
+  on their rows of the page from 264 seconds after it: `freelens-capi-md`
+  did not change, Healthy and Idle; `freelens-capi-mp` was Degraded from
+  the first reading and never Idle, its activity Provisioning from its
+  creation and, from 247 seconds after the end, Remediating Blocked too,
+  for good. Its MachinePool has no network add-on, so its Nodes never
+  become ready (TRY-IT.md:102-106), its health check finds the Machine of
+  its control plane unhealthy, and a control plane of one replica cannot
+  be remediated. So the walk waits for the health of
+  each Cluster alone (P6).
+- **F13. A frame open for a walk. Holds.** A frame of the cluster open for 25
+  minutes got no response of 400 or more, to a watch that the host started again
+  or to any other request, but the two 404 that F17 asked for. The host ends
+  every watch at its `timeoutSeconds` of 600 and starts it again about a second
+  later, and ends the watches of a page at each change of page or filter;
+  Chromium reports each of those ends as a request that failed,
+  `net::ERR_ABORTED`, 221 times in that session. So no response of 400 or more
+  is expected (P9), and an `ERR_ABORTED` is no failed request. How a frame that
+  lost its cluster while kubectl still answers shows was not probed: P16 gives
+  the rule that holds for it.
+- **F14. What Vitest 5.1.1 gives a reporter.** Read in part, in its source:
+  Vitest serializes an error from a worker as a plain object of its own and
+  inherited properties
+  (vitest:dist/chunks/source-map.DPHGMWvM.js:862-881), so a
+  `TargetRefusal`, which sets no `name` (e2e/scripts/commands.mts:319),
+  reaches a reporter with the name "Error", and its class shows only as the
+  name of its constructor (same file, :838). What a reporter gets of a case
+  of `it.runIf` and of `describe.skipIf`, and of a file whose import
+  throws, is read by the second pull request, which writes the reporter.
+  The scripts throw a plain `Error` when a command does not complete or
+  fails (e2e/scripts/commands.mts:255, 260; for kubectl, :2036), which
+  reaches a reporter as "Error" too. Proposed, the fallback, which runs on
+  its own: every class of an error of the environment that a session can
+  throw sets its `name` to the name of the class, a failed command of the
+  scripts gets a class of its own, `CommandFailure`, and the reporter
+  classes an error by its `name` alone (P16).
+- **F15. The requests that are not a GET that the frames send on their own.
+  Probed.** For a whole session of 25 minutes, through the opening of the
+  cluster, the pages and the details of the extension and of the host, the tree,
+  five changes of the theme, the drag and the resets, every request of the root
+  page and its frames that was not a GET was recorded: one, `POST
+  /api/metrics?start=<s>&end=<s>&step=60`, on the host of the frame of the
+  cluster, sent once as the frame opened, by the overview of the cluster, its
+  first page; a second session met the same one, once. No review of access and
+  no other request that is not a GET came from either frame. That request is the
+  route of the host for the metrics (H10), not the API of the cluster, which the
+  host serves under `/api-kube/` ("Safety").
+- **F16. The page of the tree at 1024 pixels. Holds.** At 1024 by 900, on
+  the tree of `freelens-capi-md`, the document of the frame did not scroll
+  sideways, and the list of the tree, the virtual list of the host, did, by
+  7 pixels as it opened and by 15 with every node expanded: the minimum
+  widths of its columns (src/renderer/pages/cluster-tree.module.scss:89-125)
+  make it, which SPEC-0005 keeps on purpose (SPEC-0005, "Notes and
+  deviations"). At 1280 by 900 no element scrolled.
+  So the list of the tree at 1024 is out of the rule of no horizontal
+  scroll, by design (P10).
+- **F17. The details of the host for an object that does not exist.
+  Probed.** Two addresses of the extension whose parameter of the details
+  of the host named a DevCluster and a Cluster that do not exist: the
+  drawer of the host opened with an empty title and the words
+  `Resource loading has failed:` followed by the message of the cluster,
+  `... "<name>" not found`, after one GET answered 404, with no
+  notification. Those are the states of an object not
+  found in the details of the host (P10), and the 404 is a failed request
+  of P9 that no entry expects.
+
+## Design
+
+### No view
+
+This spec adds no view, as SPEC-0002 added none (SPEC-0002, "Design"), so
+the question of a standard or an ad hoc view has no answer here, and nothing
+of DESIGN.md changes. The pass is what checks the views of the other specs
+against the kit and against DESIGN.md.
+
+### What the pass reuses
+
+The pass builds nothing that exists. What it takes, and from where:
+
+| What exists                                                                                                                            | Where                                                                                                                                                                                     | What the pass does with it                                                                                                                                                                                                                                                                              |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The demo cluster                                                                                                                       | `pnpm demo:up` (package.json:62; e2e/scripts/commands.mts:1352-1370; TRY-IT.md:38-74)                                                                                                     | Walks it. Never creates it and never writes to it                                                                                                                                                                                                                                                       |
+| The cluster of the definitions and the fixtures of every state                                                                         | `pnpm e2e:cluster:up:definitions`, `pnpm e2e:fixtures:up` (package.json:53, 59; TESTING.md:67-96)                                                                                         | Walks the states that the demo does not hold                                                                                                                                                                                                                                                            |
+| The checks of the target before every request                                                                                          | `openRealProject`, `openDefinitions` (e2e/scripts/commands.mts:1967-2053)                                                                                                                 | Every read that a session of the pass makes of a cluster goes through them                                                                                                                                                                                                                              |
+| Connecting to the application, installing the checkout, opening a cluster by its name, a page by its address, the filter of namespaces | `connectApp`, `installExtension`, `openCluster`, `navigateCluster`, `openExtensionPage`, `selectNamespaces` (`integration/__tests__/extension-helpers.ts`:511, 651, 798, 968, 1200, 1209) | Uses them as they are                                                                                                                                                                                                                                                                                   |
+| The errors of both processes, and an expected one left out narrowly                                                                    | `AppSession` (`integration/__tests__/extension-helpers.ts`:107-141); `integration/__tests__/expected-refusals.ts:22-48`                                                                   | The first two checks of every entry (P9)                                                                                                                                                                                                                                                                |
+| The requests of a frame, and the writes among them to the groups of the tree                                                           | `recordRequests` (`integration/__tests__/extension-helpers.ts`:1241); `writesOfTheFrame` (`integration/__tests__/tree-checks.ts`:558)                                                     | The record of the requests of the walk. `writesOfTheFrame` counts the groups of the tree alone (R16), so the walk counts every request that is not a GET with a wider function beside it ("Safety")                                                                                                     |
+| A cell on one line, and the parts of a cell apart                                                                                      | `lineProblems`, `partsProblems` (`integration/__tests__/tree-checks.ts`:139, 178)                                                                                                         | Checks of the lists and of the tree (P10), on the cells that the reader of each list gives them. The session of the Clusters measures its cells with code of its own (`integration/__tests__/clusters.tests.ts`:1161-1167), so for the list of the host the pass reuses the functions and not a measure |
+| The tree of a Cluster as a session reads it, and a tooltip                                                                             | `openTree`, `expandAll`, `tooltipLines` (`integration/__tests__/tree-page.ts`:88, 223, 313)                                                                                               | Opens the trees, and reads a value that is cut (P10)                                                                                                                                                                                                                                                    |
+| The case of the theme, and the screenshot of the root window                                                                           | `integration/__tests__/cluster-tree.tests.ts`:272-280, 457-485                                                                                                                            | Moved to a helper, `integration/__tests__/theme-shots.ts`, that the session of the tree, the restricted session and the walk use (P1, P8)                                                                                                                                                               |
+| The lists of the host for a kind, where the panel opens                                                                                | `hostLists` (`integration/__tests__/extension-helpers.ts`:1166)                                                                                                                           | Opens the list of the host for `clusters.cluster.x-k8s.io`, and in it the details of the host with the panel (P7)                                                                                                                                                                                       |
+| The comparisons with `clusterctl describe cluster`                                                                                     | The two sessions of R11                                                                                                                                                                   | Run as they are in the full pass: the fourth step of the kit (P8)                                                                                                                                                                                                                                       |
+| Restricted and Partial, with a second identity                                                                                         | `integration/__tests__/clusters-restricted.tests.ts` (TESTING.md:983-1003)                                                                                                                | Run as it is in the full pass (P8)                                                                                                                                                                                                                                                                      |
+| The profile of Freelens dev with its kubeconfigs                                                                                       | .github/workflows/integration-tests.yaml:286-296                                                                                                                                          | The same file, with the two preferences of H3 (P2)                                                                                                                                                                                                                                                      |
+| The steps that build and start Freelens dev in CI                                                                                      | .github/workflows/integration-tests.yaml:38-320; .github/workflows/test-environment.yaml:164-446                                                                                          | Copied into the workflow of the pass, as the second took them from the first (TESTING.md:664-665, 681-683)                                                                                                                                                                                              |
+
+### The command
+
+**P1.** Proposed: the pass has three parts, each a file of the kind that its
+job needs.
+
+- **The walk**: two sessions of the integration tests,
+  `integration/__tests__/pre-review.tests.ts` on the cluster of the
+  definitions and `integration/__tests__/pre-review-real.tests.ts` on the
+  demo cluster. They open what the catalog lists and check it; under the
+  command (P2) they also photograph what they open and write the outcome of
+  every check, as records (P13).
+- **The catalog, the checks and the report**: modules with no effect,
+  `e2e/scripts/pre-review-catalog.mts` (P5),
+  `e2e/scripts/pre-review-checks.mts`, the functions that judge what a
+  reader read (P9 to P11), and `e2e/scripts/pre-review-report.mts` (P14).
+- **The command**: `e2e/scripts/pre-review.mts`, which `pnpm pre-review`
+  runs, with the reporter that it gives Vitest,
+  `e2e/scripts/pre-review-reporter.mts` (P16).
+
+"The modules of the walk", wherever this spec says so, are these paths and
+no other: the two sessions; `integration/__tests__/pre-review-walk.ts`, what
+both share, the loop over the entries, the readers of the page and the
+writer of the records; `integration/__tests__/theme-shots.ts`, the case of
+the theme and the screenshot of the window, which the session of the tree
+and the restricted session use too (P8); and the catalog and the checks.
+The command and the reporter are not among them: the command applies the
+fixtures, through the scripts ("Safety"). The planted cases of "Seen
+failing" live in a session of their own,
+`integration/__tests__/pre-review-plants.tests.ts`, which is no module of
+the walk and which the command never runs.
+
+The reasons:
+
+- The kit asks for both a command and a suite of CI "taken by the same rule"
+  (kit, `docs/testing.md`, "What runs when"). Two sessions are that suite
+  with no new rule: the glob of `pnpm test:integration` collects the first
+  (vitest.integration.config.ts:18), and the second joins the sessions of
+  the real tier (vitest.integration.config.ts:5-9), so each runs where the
+  sessions of its tier run.
+- The command is an entry of its own, not a command of `environment.mts`: a
+  command of the scripts holds the lock of the state folder for its whole
+  run (TESTING.md:840-841; e2e/scripts/commands.mts:2348), and the sessions
+  of the pass take that lock themselves, through `openRealProject` and
+  `openDefinitions`, as a session of the real tier does (TESTING.md:487-497;
+  e2e/scripts/commands.mts:1910).
+- The modules with no effect live in `e2e/scripts/` because the sessions
+  import from there already
+  (`integration/__tests__/cluster-tree.tests.ts`:137) and the command cannot
+  import from a session; `tsc -p e2e/scripts` and the unit tests of `test/`
+  cover them (package.json:69; TESTING.md:19-20).
+- The plants are apart so that the unit check that the modules of the walk
+  send no write does not meet a write planted on purpose, and so that no
+  planted case is ever a case of a session that the command runs ("Safety";
+  "Seen failing").
+
+**P2.** Proposed: the command has three forms.
+
+```text
+pnpm pre-review [--theme <name>:<variant>]... [--cluster <cluster>]...
+                [--freelens <folder>] [--output <folder>] [--walk-only]
+                [--sizes <all|base>]
+pnpm pre-review walk --attach <endpoint> --profile <folder>
+                --theme <name>:<variant> --cluster <cluster>
+                --output <folder> [--freelens <folder>] [--walk-only]
+                [--sizes <all|base>]
+pnpm pre-review report <folder>... [--output <folder>]
+```
+
+| Argument                   | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                            | When it is not given                                                                                                                                                                                                    |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--theme <name>:<variant>` | A theme of the host by its `metadata.name`, and `dark` or `light`. May be given more than once in the first form                                                                                                                                                                                                                                                                                                                   | The four themes of P3, in their order                                                                                                                                                                                   |
+| `--cluster <cluster>`      | `demo` or `definitions`. May be given more than once in the first form                                                                                                                                                                                                                                                                                                                                                             | Both                                                                                                                                                                                                                    |
+| `--freelens <folder>`      | A checkout of Freelens at a release that `engines.freelens` admits (package.json:15-18), with its dependencies installed and its resources built, as the workflow prepares it (.github/workflows/integration-tests.yaml:152-267). The first form starts the application from it; both forms of a walk read its version, its tag and its commit for the report, which says whether that commit is the one of the tag `v2.1.0` (P14) | `freelens/` in the checkout of the extension, where the workflows have it (R2)                                                                                                                                          |
+| `--output <folder>`        | Where the screenshots, the records and the report go (P13)                                                                                                                                                                                                                                                                                                                                                                         | The first form: a new folder of the run, outside the repository (P13). The second form must be given it. The third: the folder that it was given, when it was given one; with more than one it must be given `--output` |
+| `--walk-only`              | Leaves out the sessions of the views that the full pass runs beside the walk (P8). Their rows are `not run`, so the run ends with 3 at best (P16)                                                                                                                                                                                                                                                                                  | They run                                                                                                                                                                                                                |
+| `--sizes <all\|base>`      | Whether a walk takes the small and the large size of P12 beside 1280 by 900: `all`, or `base` for 1280 alone. A run in which no walk of a cluster takes `all` is narrowed by it (P16)                                                                                                                                                                                                                                              | The first form: `all` in the first theme of its run and `base` in the others. The second form: `base`                                                                                                                   |
+| `--attach <endpoint>`      | The second form alone: the endpoint of an application that the command did not start, which it then drives. The report says so (P14)                                                                                                                                                                                                                                                                                               | The second form does not run: no form attaches to an application that no argument named                                                                                                                                 |
+| `--profile <folder>`       | The second form alone: the folder that whoever started that application gave it as its profile                                                                                                                                                                                                                                                                                                                                     | The second form does not run                                                                                                                                                                                            |
+
+The first form is the pass on a workstation, and the full pass when it is
+given no `--theme`, no `--cluster` and no `--walk-only`. It owns the
+application, since a theme is set before the application starts (R4):
+
+1. It checks what it needs, below. A need of the whole run that is not met
+   stops it, with exit 2. A cluster that is not up leaves its own walks
+   `not run`, with the command that brings it up, and the walks of the other
+   cluster run: a working tier is not discarded because another prerequisite
+   failed (kit, `docs/testing.md`, "Checks worth trusting"); that run ends
+   with 3 at best (P16). In the second form, whose run is one walk, a
+   cluster that is not up is a need of the whole run, and exit 2. It reads
+   the commit of the checkout and whether its tree is clean, for the report
+   (P14).
+2. It builds the extension with `pnpm build`, as the workflow does before
+   its sessions (.github/workflows/integration-tests.yaml:104-117).
+3. For each theme, a dark variant before a light one (kit, `docs/review.md`,
+   "The pre-review pass"):
+   1. it makes a fresh profile, in a folder of its own under the temporary
+      directory of the system (R2), readable by the user alone, with a copy
+      of the kubeconfig of the scripts for each cluster of the run, the
+      folder of the restricted session, which the profile syncs and which
+      is empty until that session writes its kubeconfig there
+      (.github/workflows/integration-tests.yaml:286-296; TESTING.md:1016-1024),
+      and the preferences `theme` and `themeVariant` (H3);
+   2. it starts Freelens dev from the checkout of Freelens with that
+      profile, in a session and a process group of its own, as `setsid`
+      gives them (F6), on Linux under `xvfb-run -a` as the workflows start
+      it (.github/workflows/integration-tests.yaml:310), its output in a
+      file that the sessions read as the main log (R12), with
+      `TURBO_LOG_ORDER=stream` in its environment, on a workstation as in
+      CI, and waits for its endpoint. In GitHub Actions turbo holds the
+      output of a task until the task ends, and `dev` never ends, so
+      without it the main log stays empty (AGENTS.md:1527-1529); the
+      workflows set it in the step of the start
+      (.github/workflows/integration-tests.yaml:318;
+      .github/workflows/test-environment.yaml:444), which the job of the
+      first form does not run (P4). Proposed: a main log that holds no line
+      when the endpoint answers is a failure of the environment, exit 2,
+      since the first check of P9 would read nothing of the main process;
+   3. before anything else, it reads from the application which profile it
+      took, and stops with exit 2, ending the application, if it is not the
+      one that the command made ("The profile that the application took",
+      below);
+   4. when the run walks the cluster of the definitions and that cluster is
+      up, it applies the fixtures of every state (P6), and otherwise
+      applies nothing;
+   5. it runs the sessions of the cluster of the definitions and then those
+      of the demo cluster, in the order of "The order of the sessions",
+      below, each with the variables of "The variables", below;
+   6. it ends the application ("The end of the application", below) and
+      removes the profile, with its copies of the kubeconfigs.
+4. It writes the report (P14), prints its path and its first lines, and
+   exits as P16 says.
+
+The second form is one walk against an application that the command did not
+start, in the theme that its profile has: steps 3.3 and 3.5 alone, for one
+theme and one cluster. It exists for the workflow of the pass, where the
+workflow owns the application (R2; P4), and it runs only when `--attach`
+names the endpoint and `--profile` the folder: on a workstation the
+endpoint of the sessions is the Freelens dev of the developer, with the
+catalog that the developer gave it (AGENTS.md:1592-1596), and a form that
+attached to whatever answers there would photograph it into a folder made
+to be handed over (kit, `docs/safety.md`, "Browser automation"). It makes
+the same check of the profile as the first form, against `--profile`. It
+fails, as a failure of the environment, when the active theme is not the
+one that it was given (R4). It does not build: it says in its records that
+it found `dist/` built (P14). It writes records and no report.
+
+The third form writes one report from the folders of several walks, and
+starts nothing.
+
+**The profile that the application took.** Freelens uses the folder of
+`FREELENS_INTEGRATION_TESTING_DIR` only when its value starts with the
+temporary directory as the application itself reads it, and otherwise
+starts on its real profile, with no word (H8). A folder given by another
+spelling of that directory, a resolved link or another `TMPDIR`, would
+start Freelens dev on the profile of the developer, with the kubeconfigs
+that it syncs: what the kit forbids (kit, `docs/safety.md`, "Browser
+automation"). So the command makes the folder from the temporary directory
+as its own process reads it, never resolved, gives the application its own
+environment, and still checks. Before anything else, in the root frame, it
+reads the user data directory that the application took with
+`require("electron").ipcRenderer.invoke("app-paths")`, and stops with exit 2
+unless its `userData` is the folder of the pass joined with `FreelensDev`,
+the name of Freelens dev (F11). The check stands on what the main process
+set at its start, and not on what the application lists, so a profile of a
+developer that syncs the same clusters cannot pass it.
+
+**The end of the application.** The command sends `TERM` to the process
+group that it made, then waits, within a minute, until no process of the
+session of that group is left, read by the session and not by the group
+(`pgrep -s` on Linux): turbo runs the dev server, Electron and the proxies
+in a group of its own inside that session, and the signal to the first
+group ended both on Linux (F6). On macOS no tool reads the session of a
+process (F6), so the command records, before the end, every process that
+descends from the one that it started, and waits until none of them is
+left. Then it checks that nothing answers on the endpoint, which the proxy
+of a cluster holds too until it is gone (F6). A process that is left after
+that is a failure of the environment, exit 2, which names it, on Linux and
+on macOS alike; on macOS the end is not probed, and the rule is the same,
+with no `xvfb-run`. Proposed: on macOS the descendants are computed by a
+pure function from a listing of `ps` with the id and the parent id of each
+process, with its unit case ("Tests"), so that the rule is tried on every
+pull request. No job of CI runs the first form on macOS (P4), so the first
+full pass on macOS is where that end runs first, and the report of that
+pass records what it found (P14). Two things that the start leaves are no
+process of the session:
+
+- the session bus and the accessibility bus of the user, which Electron
+  may activate through the systemd of the user (F6). They are not of the
+  tree of the command, serve every application of the user, and stay: the
+  command stops nothing that it did not start;
+- the folder `/tmp/xvfb-run.<random>` of the start, on Linux, which
+  xvfb-run does not remove when a signal ends it (F6). Proposed: the
+  command removes the one that its own start made, found by name, as the
+  one folder of xvfb-run that is there after the start and was not before
+  it; with none or more than one new, it removes none and the report says
+  so. The reason for that choice over ending the application first so that
+  xvfb-run removes its folder itself: the probe saw the folder stay after
+  the signal, and did not try an end of the application that leaves
+  xvfb-run to finish on its own, so the removal by name stands on what was
+  seen, and it removes no folder of another start of xvfb-run.
+
+**The order of the sessions.** The command runs one file in each invocation
+of Vitest, one after the other, in an order that it fixes; it never gives
+Vitest two files to order (R15).
+
+| Cluster         | Order                                                                                                                                                 | Why                                                                                                                                                                                                                                                     |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The definitions | `pre-review.tests.ts`; then, unless `--walk-only`, `clusters-restricted.tests.ts`; then the session of the two extensions, `clusters-kamaji.tests.ts` | The walk has the whole window of the fixtures, which the command applied just before it (P6). It runs before the session that installs the Kamaji extension, so that it sees the row Tenant as text (P7), and before any session that a limit could cut |
+| The demo        | `pre-review-real.tests.ts`; then, unless `--walk-only`, `clusters-real.tests.ts`; then `cluster-tree-real.tests.ts`                                   | The walk first, as above; the two sessions of R11 in the order of their specs                                                                                                                                                                           |
+
+**The variables.** The sessions run as they are, so the command gives each
+one every variable that it reads (R12): it sets each of them, or removes it
+from the environment of the session, as the table says, so that none is
+left to the environment of the person, and a session is never skipped for
+a variable that the command did not set.
+
+| Variable                                            | Who reads it                                                                                                                                 | On the cluster of the definitions                                                                                                                                                                                                                      | On the demo cluster                      |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| `FREELENS_CDP_URL`                                  | Every session (R1)                                                                                                                           | The endpoint of the application that the command started, or that of `--attach`                                                                                                                                                                        | The same                                 |
+| `FREELENS_MAIN_LOG`                                 | Every session, for the errors of the main process (R12)                                                                                      | The file of the output of the application. In the second form it is taken from the environment of the command, which does not run without it: the first check of P9 is of both processes                                                               | The same                                 |
+| `TEST_KIND_CLUSTER_NAME`                            | Every session, which opens `kind-<name>` (R12)                                                                                               | `freelens-capi-definitions`                                                                                                                                                                                                                            | `freelens-capi-management`               |
+| `KUBECONFIG`                                        | The kubectl calls of the sessions (R12)                                                                                                      | The copy of the kubeconfig of the scripts for that cluster, in the profile                                                                                                                                                                             | The copy for the demo cluster            |
+| `TEST_RESTRICTED_KUBECONFIG_FOLDER`                 | The restricted session, which skips without it (R12)                                                                                         | The folder of the profile that the profile syncs (step 3.1)                                                                                                                                                                                            | Not set: no session of the demo reads it |
+| `TEST_FIXTURE_STATE`                                | The session of the fixtures alone                                                                                                            | Not set: the command does not run that session                                                                                                                                                                                                         | Not set                                  |
+| `TEST_SCREENSHOTS_DIR`                              | The walk, the restricted session and the session of the two extensions (R3)                                                                  | The folder of the theme in the output (P12)                                                                                                                                                                                                            | The same                                 |
+| `TEST_THEME`, `TEST_THEME_VARIANT`                  | The case of the theme (R4)                                                                                                                   | The theme of the walk                                                                                                                                                                                                                                  | The same                                 |
+| `TEST_PRE_REVIEW_RECORDS`                           | The walk: where it appends its records (P13). With it the walk knows that it runs under the command, and makes the check of the resize (P10) | The file of the records of that walk                                                                                                                                                                                                                   | The same                                 |
+| `TEST_PRE_REVIEW_SIZES`                             | The walk (P12)                                                                                                                               | `all` or `base`, from `--sizes`                                                                                                                                                                                                                        | The same                                 |
+| `CI`                                                | Every session: with it a session that cannot run fails, often as its file is imported, and without it skips (R8)                             | Removed, in every form, also in a job of CI, where the runner sets it: a session that cannot reach its environment then skips, as it does outside CI, and P16 classes that skip as a failure of the environment, exit 2, never as `not run` by request | The same                                 |
+| The variables of the planted runs, `TEST_PLANT_...` | The planted branches of the sessions; none of the sessions that the command runs registers a case on one (P8)                                | Never set, and the command does not start when one holds a value                                                                                                                                                                                       | The same                                 |
+| `TURBO_LOG_ORDER`                                   | No session: turbo, as Freelens dev starts (AGENTS.md:1527-1529)                                                                              | `stream`, on the start of the application (step 3.2), on a workstation as in CI; the second form starts nothing                                                                                                                                        | The same                                 |
+
+What the command needs:
+
+| Need                                                                   | How it is checked                                                                                                                                                                                                                                                      | When it is not met                                                                                                                                                                                       |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A local Docker that runs Linux containers                              | The check of the scripts (TESTING.md:865-870)                                                                                                                                                                                                                          | A failure of the environment (P16)                                                                                                                                                                       |
+| The demo cluster, with its providers at the pins, and its two Clusters | `openRealProject`, which refuses a real project without the providers of the pins (e2e/scripts/commands.mts:1967-1981); then the two Clusters of the demo, read through the scripts by their names, as `pnpm demo:up` checks them (e2e/scripts/commands.mts:1353-1357) | Its walks are `not run`, the report says "Run `pnpm demo:up`", and the walks of the other cluster run; in the second form, exit 2. A demo without its Clusters is never read as a failed check of a view |
+| The cluster of the definitions                                         | `openDefinitions` (e2e/scripts/commands.mts:2020-2053)                                                                                                                                                                                                                 | Its walks are `not run`, the report says "Run `pnpm e2e:cluster:up:definitions`", and the walks of the other cluster run                                                                                 |
+| The checkout of Freelens of `--freelens`                               | Its version, read from the checkout, against `engines.freelens`                                                                                                                                                                                                        | The pass does not start                                                                                                                                                                                  |
+| No application on the endpoint, in the first form                      | A request to the endpoint before the first start                                                                                                                                                                                                                       | The pass does not start: it never drives an application that it did not start, with clusters that it does not know                                                                                       |
+| On Linux, a sandbox that Electron can use                              | By the start itself. The workflows make the sandbox helper of Electron of the checkout setuid root, with `sudo`, in the step that starts the application (.github/workflows/integration-tests.yaml:302-309); the command never runs `sudo`                             | The application does not start: a failure of the environment, which quotes those two commands for the person to run                                                                                      |
+| The tools of the demo: Node.js, pnpm, kind, kubectl                    | As `pnpm demo:up` checks them (TRY-IT.md:13-36)                                                                                                                                                                                                                        | A failure of the environment                                                                                                                                                                             |
+
+That the two Clusters of the demo have settled is no need of the command:
+`pnpm demo:up` ends when the first reports `Available` `True`
+(TRY-IT.md:47-48), and the walk waits for each before it opens it (P6).
+
+The network, form by form:
+
+- With `--walk-only`, and the downloads of the scripts in place from
+  `pnpm demo:up`, the command needs no network: the walk downloads nothing.
+  Without those downloads `openRealProject` fetches the pinned files that it
+  reads and checks them against their pins
+  (e2e/scripts/commands.mts:1983-1988).
+- The full pass needs the network the first time on a machine, and not
+  after: the session of the two extensions installs the Kamaji extension
+  from the file of its package on the npm registry, which the scripts
+  download once and check against its pin (SPEC-0028, P18). The sessions of
+  R11 run the pinned clusterctl of those downloads with no check for a
+  newer release (TESTING.md:546-550).
+- The command itself, the catalog, the report and the third form reach no
+  network.
+
+How long it may take. The limits are ceilings, taken from the workflows
+until the runs give their own (F7): 15 minutes for a start of Freelens dev,
+the 900 seconds of R2; 25 minutes for the sessions of the cluster of the
+definitions, the limit of the step of the tests of the integration workflow
+and the window of the marks of the fixtures
+(.github/workflows/integration-tests.yaml:354; R9); 40 minutes for those of
+the demo cluster, the limit of the step of the sessions of the real tier
+(.github/workflows/test-environment.yaml:463). So the start and the sessions
+of a theme have 80 minutes at most, and those of the four themes 5 hours and
+20 minutes if every limit were reached. Beside them are the build, once,
+and in each theme the apply of the fixtures and the end of the application,
+for which the workflows give no limit to take: the first runs give them one
+(F7). What the runs took in CI says how far below that a pass should stay:
+the job of the integration tests took 10 minutes with every session of the
+first tier, and a job of the real project 8 to 10 with sessions that
+settled at once, and 22 when its sessions waited their polls
+(.github/workflows/integration-tests.yaml:29-30; TESTING.md:671-674). A limit
+that is reached is a failure of the environment (P16).
+
+**P3.** The pass walks four themes of Freelens 2.1.0, in this order:
+`freelens` dark, `freelens` light, `high-contrast` dark and `high-contrast`
+light.
+
+- `freelens`, in both variants, is the dark theme and then the light one of
+  the kit and of the exit of M1 (kit, `docs/review.md`, "The pre-review
+  pass"; ROADMAP.md:48-50). It is the default theme (H1): what a user sees
+  who chose nothing.
+- A theme that is not the default is checked too where the host lets its
+  user add themes, as Freelens does from 2.1.0 (kit, `docs/design.md`,
+  "Theme"; H2). SPEC-0004 asks the check "in a theme that is not the
+  default, such as the high contrast theme of 2.1.0" (SPEC-0004, "The
+  theme"), and SPEC-0005 and SPEC-0028 took their screenshots in the
+  `freelens` and the High Contrast themes of 2.1.0, dark and light
+  (SPEC-0005, "Manual verification"; SPEC-0028, "Manual verification").
+  Each of the three leaves that check to this pass, "until the pass before
+  the review of M1 runs it" (their "Manual verification"). So the pass
+  takes the same one, and its screenshots compare with theirs.
+- Among the seven themes that are not the default, High Contrast is the one
+  that states a contrast of its own (H5): a color that the extension
+  authored, an accent derived from the wrong token or a fallback made for
+  one theme shows there the most. Like the other six it sets every token
+  (H1), so it tries what any of them would.
+- The other six are not walked. Each theme more is a start of the
+  application, a walk and a set of screenshots more for the maintainer to
+  read, and none of them adds a mechanism to what `high-contrast` tries.
+
+Proposed: `--theme` takes any theme by its name, so that one of the other
+six, or the theme that a report of a user names, is walked with the same
+command; the command holds no list of the themes of the host, as an
+extension assumes none (kit, `docs/design.md`, "Theme"). A name that the
+host does not have is caught by the case of the theme (R4), since Freelens
+falls back to the default theme (freelens:docs/themes.md:277-278). A run
+whose themes do not hold the four above is not the full pass, and ends with
+3 at best (P16).
+
+The theme is set in the profile before the application starts, one start for
+each theme (R4), the way that the runs of SPEC-0005 proved. Both frames
+follow a theme changed in the running application (F1); the pass does not
+use that yet, for the reasons that F1 gives, and a later revision may.
+Every profile that the pass makes holds both preferences, so no walk relies
+on what `system` resolves to on its machine (F2).
+
+**P4.** Proposed: where the pass runs.
+
+- **On a workstation with Docker**, in full, with the first form of P2: on
+  Linux or macOS, as the demo (TRY-IT.md:15). Proposed: on Linux under
+  `xvfb-run -a` as the workflows start the application
+  (.github/workflows/integration-tests.yaml:310), with a display or
+  without, so that a run on a workstation is the run of CI and its window
+  is not on the screen of the person (F3, F6); on macOS with its display.
+- **In CI, as a suite**, with no screenshot (R5), no record and no report, in
+  the theme that the profile of the job has, which sets none, with its sync
+  entries alone (.github/workflows/integration-tests.yaml:286-296): the walk
+  reads the theme and the variant that the frame shows and logs them, and
+  assumes neither (F2). `pre-review.tests.ts` runs in the job of the integration
+  tests, on every pull request and every push to `main`
+  (.github/workflows/integration-tests.yaml:3-10, 353-360), and
+  `pre-review-real.tests.ts` in the job of the real project, whose paths gain
+  the files of the pass, on `main` and every night
+  (.github/workflows/test-environment.yaml:14-53). This is the pass as "one more
+  suite of the views, taken by the same rule" (kit, `docs/review.md`, "The
+  pre-review pass"). There the walk shares the application, the profile and the
+  step with the other sessions, in the order that Vitest picks (R15), so two
+  things differ from the walk under the command: the resize of a column does not
+  run (P10), and a group of entries that would be opened past the window of the
+  fixtures fails its case, naming the window, where under the command it is
+  `not run` (P6). The step of the tests has 1500 seconds, which is also the
+  window, and takes 7.8 minutes today
+  (.github/workflows/integration-tests.yaml:348-354): the first pull request
+  measures what the walk adds and revises the limit of the step, or gives the
+  walk a step of its own after an apply of the fixtures, if the measure asks it
+  (F7).
+- **In CI, in full**, in a workflow of its own,
+  `.github/workflows/pre-review.yaml`, which runs when it is dispatched, and
+  on a pull request that changes the workflow or the command. It has a walk
+  for each theme and each cluster, eight in all, in seven jobs: those of
+  the cluster of the definitions on `ubuntu-24.04-arm`, as the integration
+  tests, and those of the demo cluster on `ubuntu-24.04`, as the real
+  project (.github/workflows/integration-tests.yaml:31;
+  .github/workflows/test-environment.yaml:149).
+
+The jobs of the workflow of the pass:
+
+- **Six jobs of a walk.** Each takes the steps of its model up to the
+  start of Freelens dev, with the theme of the job and both of its
+  preferences in the profile (F2), applies the fixtures where its cluster
+  is that of the definitions (P6), and runs the second form of P2, with
+  `--attach`, `--profile` and the checkout of Freelens of the job. The
+  jobs of the demo cluster leave out two steps of their model, "Bring the
+  real project up again" and "Run the tests of the real tier", which write
+  to the cluster of the real project
+  (.github/workflows/test-environment.yaml:247-257): the pass never writes
+  to the demo cluster ("Safety").
+- **One job of the first form.** The job of `freelens` on the cluster of
+  the definitions does not start the application in a step: after the
+  steps that prepare the checkout of Freelens and the sandbox helper
+  (.github/workflows/integration-tests.yaml:152-267, 305-309), it runs the
+  first form of P2 with two themes, `freelens` dark and then `freelens`
+  light, and its one cluster; the command starts the application with
+  `TURBO_LOG_ORDER=stream`, as the step of the start of the workflow does
+  (P2). So the profile of each theme, the start, the
+  check of the profile, the end of the application, the removal of the
+  profile and a start after an end are tried by CI on every run of the
+  workflow, and not once on a workstation: "nothing is verified only once"
+  (kit, `docs/testing.md`, "Non-regression policy"), and "a local run is
+  evidence for a pull request, not a status" (kit, `docs/process.md`,
+  "Rules on top of the loop"). It keeps one cluster, so its run is narrowed
+  by its arguments and ends with 3 at best, as the job of a walk may (P16).
+  A dispatch that asks for one `freelens` variant alone gives it that one.
+- **The sizes are taken once for each cluster.** On every run, a dispatch
+  too, the first walk that the run asks of each cluster, whatever its
+  theme and whichever job runs it, takes `--sizes all`: `freelens` dark on
+  a pull request, and the first theme that a dispatch asks when it leaves
+  that one out. The job of the first form gives it by its default, which
+  takes the sizes in the first theme of its run (P2), and a job of a walk
+  by the argument, as the unit case says ("Tests"); every other walk takes
+  `--sizes base`. The third form judges the rules of the sizes over its
+  folders as one run, so a rule of the small or the large size has run on a
+  cluster when one walk of that cluster took them, the `--sizes base` of
+  the other walks narrows nothing, and a run of a pull request, which asks
+  every walk, can end with 0 (P16).
+- **Every job uploads its folder whatever its walk did**, also when the
+  walk failed or its step was cut by its limit: the records are appended as
+  they are made (P13).
+- **The last job** runs whatever the others did. It downloads the folders
+  that exist and writes the report with the third form, which it gives the
+  walks that the run asked: the themes, the clusters and `--walk-only` of
+  the dispatch, or the full pass on a pull request (P2). A walk that was
+  asked and whose folder is missing is a walk that the environment failed,
+  exit 2 (P16). The job puts the first lines of the report and the failed
+  checks in the summary of the run, uploads the report and the screenshots
+  as one artifact, kept 30 days (P13), and is red or green as P16 says.
+- **The dispatch has three inputs**, the themes, the clusters and whether to
+  leave out the sessions of P8, each with the full pass as its default. A
+  dispatch that narrows one is "incomplete by request" for the rows that
+  its inputs left out, and for those alone (P16).
+
+The reasons for the third:
+
+- **Dispatched, on `main`, at the commit to review.** The review comes after
+  the closure step (kit, `docs/process.md`, "Milestone review"), when that
+  commit is on `main`. A run of CI ties the report to a commit and to a
+  clean checkout that anyone can read, which a workstation does not: "a
+  local run is evidence for a pull request, not a status" (kit,
+  `docs/process.md`, "Rules on top of the loop").
+- **Not on a tag.** Tags are created by the tag workflow of the template
+  alone (kit, `docs/process.md`, "Working agreements"), for a release, and
+  no tag marks the end of a milestone: M1 has no release of its own
+  (ROADMAP.md:21-23).
+- **Not on a schedule.** Its checks already run as suites, on every pull
+  request and on `main`, those of the demo cluster every night too, and a
+  screenshot that nobody looks at proves nothing (kit, `docs/testing.md`,
+  "What runs when").
+- **On a pull request that changes it.** GitHub dispatches a workflow only
+  once its file is on the default branch (TESTING.md:693-694), so the pull
+  request that adds the workflow could not try it otherwise, and a session in
+  Freelens runs in CI on its branch before the diff is reviewed (kit,
+  `docs/testing.md`, "What runs when").
+- **A workflow of its own, with the steps copied.** As
+  `test-environment.yaml` took its steps from `integration-tests.yaml`
+  (TESTING.md:664-665, 681-683). The harness is that of the template (kit,
+  `docs/testing.md`), and this spec does not reshape it.
+- **It also serves the pull request of a view.** The kit takes the
+  screenshots of a view in each theme from a machine at hand that runs the
+  application, and from CI when none does: a run dispatched on a branch
+  made for them, deleted once they are read (kit, `docs/testing.md`, "What
+  runs when"). With this workflow on `main`, the run is dispatched on the
+  branch of the pull request itself, and no branch is made. That does not
+  reach a pull request from a fork, whose branch is not in the repository:
+  for one the way of the kit stays, a branch made for it and deleted after
+  ("Notes and deviations").
+
+### The catalog of the walk
+
+**P5.** Proposed: what the walk opens is data, in
+`e2e/scripts/pre-review-catalog.mts`: one entry for each thing that it opens,
+and nothing else decides what the walk does.
+
+Two words, each with one meaning in this spec. A **view** is a registration
+of the extension that draws something: a page, a panel in the details of
+the host, a menu item, an entry of the sidebar. A **place** is where an
+entry opens a state: `sidebar`, `clusters`, `cluster-details`,
+`host-details`, `cluster-tree` or `node-details` for M1. A view can have
+more than one place: the page `clusters` has the list and the drawer of the
+details. The rows of the report and the names of the files go by place
+(P12, P14); the tie to the registrations goes by view.
+
+An entry holds:
+
+- `view`: the one registration that it belongs to, named by its field and
+  by what a registration of that field holds (H6). Proposed: a page by
+  `clusterPages` and its `id`, such as `clusterPages` `clusters`; an entry
+  of the sidebar by `clusterPageMenus`, its own `id` and the `id` of its
+  parent, such as `clusterPageMenus` `clusters` under `cluster-api`, so
+  that it is never taken for the page of the same id (R7); a panel or a
+  menu item by its field, its `kind` and its `apiVersions`, since neither
+  has an id, and by its place among those of the same kind and versions
+  when there are two. A page or an entry of the sidebar with no `id` is
+  named by its field and no id, which is what the host gives it: the
+  address or the id of the extension itself (H6). Since two of one field
+  with no id would share them, the case of the registrations fails on a
+  second one, naming the field;
+- `place`: where it opens its state, one of the names above;
+- `state`: what it is opened on: an object of the demo, a state of the
+  fixtures, or a state that is not the happy one, by its name;
+- `cluster`: `demo` or `definitions`;
+- how it is opened: the address of the page with its parameters, the
+  namespaces of the filter, and the steps after it, each a click on an
+  element found by its exact name, or a key;
+- `parts`: what must be there, each by its role and its name or its text;
+- the rules of P10 and P11 that apply to it, and, for a rule that reads
+  elements, that there is something to read (P10);
+- `window`: whether what it shows depends on the window of the fixtures
+  (P6);
+- `expects`: the refusals that it expects, as the sessions name theirs
+  (`integration/__tests__/expected-refusals.ts`:22); none unless it says so;
+- `shots`: the screenshots that it takes and at which sizes (P12);
+- `judgment`: what the pass looked at there and cannot decide (P14);
+- `walkthrough`: for an entry of the demo, that a step of TRY-IT.md marks
+  it (P15).
+
+Beside the entries the catalog holds three lists: for each place, whether
+it is opened on every state of the fixtures, which for M1 the page of the
+Clusters, through its one entry `every-state`, the details of a Cluster and
+the tree are (P7); the states that no walk reaches, each with the test that
+proves it (P7); and the fields of the registrations that it knows, below.
+
+The kit takes the list of the views from the registrations of the extension,
+not from a list of the pass, "so that a new view is covered without anyone
+remembering to add it" (kit, `docs/review.md`, "The pre-review pass"). A
+registration says that a page or a panel exists (R7). It does not say which
+objects and which states are worth opening in it, nor how a state is reached.
+So the views come from the registrations, what to open in each comes from the
+catalog, and a test fails when the two disagree: new cases of
+`src/renderer/index.test.tsx`, which builds the extension on the stub of the
+SDK and already imports what the sessions open
+(src/renderer/index.test.tsx:8, 55-59), check that
+
+- every field of the registrations of the extension that is not empty is a
+  field that the catalog knows. A renderer extension of 2.1.0 has nineteen
+  fields of registrations (H6), and the case reads them from the extension
+  that it built, not from a list of three: a later spec that registers a
+  status bar item, a preference or an item of the workloads overview, which
+  the template of this repository already wraps (R7), fails the case until the
+  catalog knows the field. The catalog knows a field in one of two ways: as
+  one whose registrations are views, with how each is told, or as one that
+  draws nothing, with the reason, as `customResources` is for M1 (R7);
+- every registration of a field whose registrations are views has at least
+  one entry: for M1 the two pages, the panel and the two entries of the
+  sidebar (R7);
+- no entry names a registration that is not there;
+- every state of the fixtures (`statesOf`, e2e/scripts/sets.mts:33) is
+  opened by every place that the catalog lists as opened on every state.
+
+A pull request that registers a view with no entry does not pass its unit
+tests, which is the aim of the kit by another way; "Notes and deviations"
+lists the departure. The walk does not read the registrations in the frame:
+the host offers no way to, and the internal fiber of React, which reaches
+them, is a read that this spec rejects, since it is no API of the host
+(F4). The unit test is the rule.
+
+**P6.** Proposed: the fixtures and their window, and the demo settled.
+
+In the first form of P2 the command applies the fixtures of every state,
+with `pnpm e2e:fixtures:up all`, before the sessions of the cluster of the
+definitions in each theme, once the application answers, as the integration
+workflow applies them as its last step before its tests (R9). For the second
+form the workflow of the pass applies them in a step of its own, as the
+integration workflow does. The reasons:
+
+- The times of the fixtures move to the moment of their apply, and a mark of
+  a state in flight holds for a bounded time (R9; kit, `docs/design.md`,
+  "Status"). A screenshot of `provisioning` taken an hour after the apply
+  shows another state than the one that its file is named for.
+- Four walks last longer than the window of 25 minutes.
+
+The apply is a write of the command, made by the scripts of the environment
+on the cluster that they created; "Safety" lists it with the others.
+
+The window is checked through the walk, not at its start alone. The session
+of the tree checks it once, before a first step that comes first
+(`integration/__tests__/cluster-tree.tests.ts`:148, 376-385); the walk
+photographs to its end, so a walk that passed the 25 minutes on the way
+would photograph another state than the one that a file is named for, with
+no check failing.
+
+- Before each group of entries that depend on the window (P5), a group being
+  the entries of one place, the walk reads through the scripts when the
+  Clusters of the fixtures were created, as the session of the tree does.
+- If the group cannot end inside the window, by the time that the slowest
+  group has taken so far, none of its entries is opened: each is `not run`,
+  "the fixtures are past their window", and never photographed. The entries
+  that do not depend on the window, such as an address with no Cluster,
+  still run. The run is then incomplete (P16).
+- In the suite of a pull request, which has no report, such a group fails
+  its case, naming the window, as the session of the tree fails (P4).
+- If the measures of F7 show that the walk of one theme does not fit the
+  window, the walk on the cluster of the definitions is split in two
+  invocations, each after an apply of its own, in the pull request that
+  measured it; no other rule changes.
+
+On the demo cluster nothing is applied, and its Clusters may still move
+when `pnpm demo:up` ends: it ends when the first reports `Available` `True`
+(TRY-IT.md:47-48), `freelens-capi-mp` is Degraded only while the project
+writes its `Available` as `True`, and the activities are in flight while a
+Cluster is provisioning (TRY-IT.md:102-106). `freelens-capi-mp` is never
+Idle: its activity stays Provisioning, and from about four minutes after
+`pnpm demo:up` ends it is Remediating Blocked too, since its control plane
+of one replica cannot be remediated (F12). So, once for each Cluster of the
+demo in each walk, before the first entry that opens it, the walk waits for
+its health alone, read in its row of the page: `freelens-capi-md` Healthy
+and `freelens-capi-mp` Degraded, for five minutes at most, the limit of the
+sessions of R11 (TESTING.md:554-556). Then it opens the Cluster in the
+state that it found, and says which: the report gives the health and the
+activities of each, under "Measured", beside what TRY-IT.md describes
+(P14). A Cluster that did not reach its health in the limit is no failed
+check: the checks of the walk do not depend on its state, the file is named
+for the Cluster and not for a state (P12), and the sessions of R11 are where
+a view that disagrees with the project fails.
+
+### The views and their states
+
+**P7.** The walk opens every view of M1 in every state that reading alone
+reaches: on the demo cluster what the demo holds, and on the cluster of the
+definitions what exists only as a fixture, or as an address.
+
+| Place                                                                                   | On the demo cluster                                                                                                                                                                                      | On the cluster of the definitions                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The entries of the sidebar, "Cluster API", with its icon, and its child (SPEC-0004, P4) | The sidebar of the cluster with the entry expanded                                                                                                                                                       | None                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| The page of the Clusters, `clusters` (SPEC-0004, "The list")                            | The namespace `default`: `freelens-capi-md` and `freelens-capi-mp`, each in the state that P6 waits for (TRY-IT.md:96-111)                                                                               | The namespaces of every state selected, one Cluster for each state (TRY-IT.md:149-164), the nine Kamaji states among them (SPEC-0028, P1, P19); Empty, with the filter on a namespace that holds no Cluster, which the session finds by reading; a search that matches nothing                                                                                                                                                                                                                         |
+| The details of a Cluster, the drawer of that page (SPEC-0004, "The details")            | Both Clusters (TRY-IT.md:112-123)                                                                                                                                                                        | The Cluster of every state; the address of a Cluster that is not found, and an address that names no Cluster (SPEC-0004, "The states that are not the happy one")                                                                                                                                                                                                                                                                                                                                      |
+| The panel in the details of the host, registered for `Cluster` (SPEC-0004, P16)         | Both Clusters, from the list of the host for `clusters.cluster.x-k8s.io` (TRY-IT.md:124-129), which `hostLists` opens ("What the pass reuses")                                                           | The Clusters of `healthy`, of `deleting` and of `kamaji-healthy`, the last for the row Tenant, which SPEC-0028 puts in the panel too (SPEC-0028, P17)                                                                                                                                                                                                                                                                                                                                                  |
+| The page of the tree of a Cluster, `cluster-tree` (SPEC-0005)                           | The tree of each Cluster, as it opens and with every node expanded (TRY-IT.md:171-189); on `freelens-capi-md` also the search with words that match, with its count, and the refresh (TRY-IT.md:196-199) | The tree of the Cluster of every state, as it opens; those of `rolling-out`, `deleting` and `no-status` also with every node expanded, from their top, as SPEC-0005 photographed them; a search that matches nothing; the page with no Cluster named, an address with no Cluster, and a Cluster that is not found (SPEC-0005, P19)                                                                                                                                                                     |
+| The details of a node, the drawer of the tree (SPEC-0005, P17)                          | Every node of both trees, checked; one node of each kind in each tree photographed (P12)                                                                                                                 | What the demo does not hold, and what SPEC-0005 photographed: a Machine of `rolling-out` (SPEC-0005, "Manual verification"); the IPAddressClaim of `no-status` and its address (TRY-IT.md:215-219); a node that is not found of `deleting`; a Machine of `remediation`; the control plane of `kamaji-healthy`, with its row Tenant as text once the third part of SPEC-0028 is on `main` (SPEC-0028, P17); the details of a node that is not in the tree, and an address with no node (SPEC-0005, P19) |
+| The overview of a management cluster (SPEC-0006, approved, not implemented yet)         | Its page and its parts, from the pull request of P17                                                                                                                                                     | The same                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+
+Proposed, where the specs of the views name the states and not which of
+them a pass opens: the panel is opened on `healthy`, on `deleting` and on
+`kamaji-healthy`, a Cluster with every part, one whose parts are going and
+one with a control plane of another provider, and the details of a node on
+the kinds and the states that the demo does not hold. The page of the
+Clusters, its details and the tree are opened on every state.
+
+No screenshot that an approved spec asks is lost. The session of the tree
+takes nine today (R3), and the walk takes each of them, the details of a
+Machine of `rolling-out` and the trees from their top included (P12), under
+the command, which the second pull request brings; that session stops
+photographing in the same pull request, and not before (P8).
+
+SPEC-0028 left to this spec whether the pass runs on the cluster of the
+definitions too, where the review looks at the Kamaji Clusters (SPEC-0028,
+P19). It does, for every state of the fixtures and not for those of Kamaji
+alone: the demo holds two Clusters, one Healthy and one Degraded, and every
+other state that the views tell apart exists as a fixture alone
+(TRY-IT.md:149-153).
+
+The states that no walk opens, which the catalog lists with their proof, and
+the report under its checks (P14):
+
+| State                                                                | Why reading alone does not reach it                                                  | What proves it                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Restricted and Partial, on the page of the Clusters and on the tree  | They need a second identity, which a session makes on the cluster of the definitions | The restricted session, run beside the walk (P8)                                                                                                                                                                                                                                                                                                                                                      |
+| The row Tenant as a link, with the details of the host of the tenant | It needs the Kamaji extension installed beside this one                              | The session of the two extensions (SPEC-0028, P18), on `main` at `97458e4`, run beside the walk (P8)                                                                                                                                                                                                                                                                                                  |
+| Checking                                                             | It lasts a moment                                                                    | The unit cases of the pages (src/renderer/pages/clusters-page-v1beta2.test.tsx:957; src/renderer/pages/cluster-tree-page.test.tsx:344)                                                                                                                                                                                                                                                                |
+| Loading                                                              | It lasts a moment                                                                    | The unit cases of the spinner: in the place of the marks whose inputs are still loading (src/renderer/pages/clusters-page-v1beta2.test.tsx:365), in the place of the tree until its first load has ended (src/renderer/pages/cluster-tree-page.test.tsx:377), and in the details while the Clusters of their namespace are not read (src/renderer/details/cluster-details-v1beta2.test.tsx:418, 1320) |
+| Not installed, and an older Cluster API                              | Both clusters of the pass serve Clusters at `v1beta2`                                | The unit cases of Checking, which are titled for these two also. A cluster without Cluster API enters the pass if a later spec gives the test environment one (P17)                                                                                                                                                                                                                                   |
+| Failed, a refresh that failed, Stale, Not followed                   | They need an API server that fails, or a list that the host does not follow          | The unit cases and the sessions of their specs (SPEC-0004, "Tests"; SPEC-0005, "Tests")                                                                                                                                                                                                                                                                                                               |
+| A render error                                                       | It needs a defect                                                                    | The cases of the error boundary (src/renderer/index.test.tsx:115, 173, 210)                                                                                                                                                                                                                                                                                                                           |
+
+A proof is a test file and a case that the file holds, or it is pending:
+a session that an approved spec gives and that is not on `main` yet. A unit
+case fails on a file or a case that is not there, and on a proof that is
+still listed as pending once its file exists ("Tests").
+
+**P8.** Proposed: the full pass runs four sessions of the views beside the
+walk, as they are, each in an invocation of its own and in the order of P2,
+and each of their cases becomes a row of the report under its own name
+(P14):
+
+- on the demo cluster, the two sessions of R11: they are the fourth step of
+  the kit, what the views say against what the tool of the project says (kit,
+  `docs/testing.md`, "Domain correctness"), and they write nothing;
+- on the cluster of the definitions, the restricted session, for Restricted
+  and Partial. It gains the screenshots of those two states on the page of
+  the Clusters, next to those of the tree that it takes today (R3). It writes
+  its second identity to that cluster, through the scripts, and deletes it,
+  and it writes the kubeconfig of that identity, with its token, in the
+  folder that the profile syncs (TESTING.md:983-1003, 1016-1024);
+- on the cluster of the definitions, the session of the two extensions of
+  SPEC-0028, P18, for the row Tenant as a link. It
+  keeps the screenshots that SPEC-0028 gives it, of the row Tenant as a link
+  and of the details of the host of the tenant (SPEC-0028, "Manual
+  verification"), under its own names. It installs the Kamaji extension in
+  the application, from a package that the scripts download, and it sets a
+  label on the TenantControlPlane of `kamaji-healthy`, an object of the
+  fixtures, with kubectl, and removes it (SPEC-0028, P18): "Safety" lists
+  both.
+
+`--walk-only` leaves them out, and the report then says of each of their
+rows that it was not run (P14). The command reads the outcome of every case
+from the file of the reporter of the pass (P16). The reasons, and what
+stays out:
+
+- These sessions exist, hold their own safety rules, and reach what the walk
+  cannot. Running them is reuse; a second way to a second identity would be a
+  rebuild.
+- The session of the tree is not among them. Every screenshot that it takes
+  today is of a state that reading reaches (R3), and the walk takes every one
+  of them under the command (P7), so the session stops photographing in the
+  second pull request, which brings the command, and not before: one file
+  has one source, and between the first pull request and the second the
+  session still takes its nine. It keeps every check and its own planted
+  runs, and the case of the theme and the screenshot of the window move, in
+  the first pull request, to a helper that it shares with the walk and the
+  restricted session (P1). SPEC-0005 gave the session its screenshots
+  "until the pass before the review of M1 runs it" (SPEC-0005, "Manual
+  verification").
+- The session of S6 is not among them either: it writes a label on
+  `freelens-capi-md` (TESTING.md:587-591), and the pass never writes to the
+  demo cluster ("Safety").
+- No session that the command runs registers a planted case: a unit case
+  reads the files that the command names and fails on one that registers a
+  case on a variable of a planted run ("Seen failing"). At `97458e4` one
+  does: the session of the two extensions registers its planted read of the
+  Secrets as a case of its own, on `TEST_PLANT_SECRET_READ`
+  (clusters-kamaji.tests.ts:651-658), and plants the read of the
+  TenantControlPlanes as a branch inside the case of its step 6, on
+  `TEST_PLANT_TENANT_READ` (:621-629). Proposed: the first pull request
+  makes the first a branch inside the case of step 7, which it plants for,
+  as the second is ("Changes to the approved specs"), so that a normal run
+  registers no planted case and skips nothing; a case registered and not
+  run would be a skip, exit 2 (P16). The reason for changing the session
+  over a rule of the reporter: a rule that left such a case out of the rows
+  would hide a skip, which the reporter cannot tell from a session that
+  lost its environment. The other three sessions that the command runs
+  register none (clusters-restricted.tests.ts, clusters-real.tests.ts and
+  cluster-tree-real.tests.ts at `97458e4`: no `runIf` and no `skipIf` but
+  the `describe.skipIf` of each). The sessions of the page of the Clusters
+  and of the tree register such cases (clusters.tests.ts:1700;
+  cluster-tree.tests.ts:1592), and two more each at `97458e4`, from the third
+  pull request of SPEC-0028; the command runs neither.
+
+### What "checked" means
+
+A check is one sentence that names the place and the rule (kit,
+`templates/pre-review-report.md`, "Rules"), and a walk reports every check
+that failed, not the first alone (kit, `docs/testing.md`, "Checks worth
+trusting"): a failed check is recorded with what was expected and what was
+found, the walk goes on to the next entry, and its case fails at its end.
+Every wait is for the expected content, never for a fixed time, and a hover
+or a click waits until the host has applied the input before it: the search
+of a list of the host filters a moment after its input changes (kit,
+`docs/testing.md`, "Checks worth trusting"; SPEC-0004, "Notes and
+deviations").
+
+Proposed: a check counts what it read. Each check is two parts: a reader,
+which takes cells, rows, links, marks or controls from the page, and a
+function with no effect, which judges what the reader gave it. The record of
+a check holds how many elements its reader read, and on an entry that the
+catalog gives a rule, a reader that read none is a failed check, "nothing
+read". The reason: every rule of P10 is of the form "no cell is ...", and a
+reader that finds no cell would hold on any page; the unit cases try the
+functions on boxes and texts made by hand, and never the readers ("Seen
+failing").
+
+**P9.** On every entry, the walk checks five things.
+
+| Check                                  | Rule                                                                                                                                                                                                                   | How it is read                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No error of the page                   | No error in either process while the entry is open (kit, `docs/testing.md`, "Layers")                                                                                                                                  | The errors of the session (`integration/__tests__/extension-helpers.ts`:107-141). An expected one is left out narrowly (kit, `docs/testing.md`, "Checks worth trusting"): the refusals that the entry names, and the repeated key that the list of the host logs for a custom resource with no details panel open (`integration/__tests__/extension-helpers.ts`:72-88; TESTING.md:638-646)                                                                                                                                                                                                                                   |
+| No failed request that is not expected | A view reads its state from the status of an answer (kit, `docs/design.md`, "States that are not the happy one"), so an answer that failed and that no entry expects is a defect or a failure of the environment (P16) | Every response to a request of the frame to the API of the cluster with a status of 400 or more, against `expects` (`integration/__tests__/expected-refusals.ts`:22-48). The walk is an administrator on both clusters, so an entry expects none unless it says so; a frame open for 25 minutes gets none from the watches that the host starts again (F13). A request that Chromium reports as `net::ERR_ABORTED` is no failed request: the host ends every watch at its timeout and at each change of page or filter (F13). The GET answered 404 of the details of the host for an object that does not exist is one (F17) |
+| The parts present                      | The parts that its spec gives the place                                                                                                                                                                                | Each part of the entry found once, by its role and its name. For a list, the titles of its columns in their order: for the page of the Clusters those of R14, for the tree those that its session reads (`integration/__tests__/cluster-tree.tests.ts`:150-151)                                                                                                                                                                                                                                                                                                                                                              |
+| The theme applied                      | The walk is in the theme that it was given                                                                                                                                                                             | The case of R4, which reads H4, in both frames, once for each walk. In the suite of a pull request, whose profile sets no theme, it reads and logs the theme and the variant that the frame shows, and asserts neither (F2)                                                                                                                                                                                                                                                                                                                                                                                                  |
+| No write                               | No frame sends a request that is not a GET, on any path of the host of the frame, but the one request of the metrics of the host, `POST /api/metrics` (H10; F15)                                                       | "Safety", the second proof                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+
+**P10.** On the entries that each rule applies to, the walk asserts the
+rules of the kit that a page shows (kit, `docs/review.md`, "The pre-review
+pass"; `docs/design.md`).
+
+| Rule                                                                                                                                                                                                                                        | Entries                                                                                                                           | How it is read                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A reference to an object is a link, or plain text when its target does not exist, and never a link that fails; every link navigates without a load error                                                                                    | The details of a Cluster, the panel and the details of a node, on the demo cluster and on `healthy` and `deleting`                | Every reference of the details, told from any other control as "A reference", below, says, is followed; the walk asserts that what opened is the object that the reference named and that no state of an object that is not found shows; then it comes back                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| No link is nested in a link                                                                                                                                                                                                                 | Every entry                                                                                                                       | No `a` and no `button` inside an `a` or a `button`, in the subtree of the extension                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| No cell of a column of a list is empty: a missing value says so                                                                                                                                                                             | The page of the Clusters, the tree                                                                                                | The cells of the columns of each list, named by their ids or their titles, of every row of the list, as "The cells of a list", below, says: their text, or the accessible name of a cell that holds an icon alone                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| No row of the details is empty: an optional row is hidden, and a value that has to show as absent says "N/A" (kit, `docs/design.md`, "Details")                                                                                             | The details of a Cluster, the panel, the details of a node                                                                        | The value of every row                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Quantities are humanized, never raw runs of digits                                                                                                                                                                                          | Every entry                                                                                                                       | No word of a cell or of a value is raw, as "A raw run of digits", below, defines it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| The columns of a list can be resized                                                                                                                                                                                                        | The page of the Clusters, the one list of the host among the views (SPEC-0004, "The list"), on one entry, under the command alone | "The resize of a column", below: after every screenshot of its entry the edge of the head of a column is dragged, the widths read before and after, and every column that the storage then holds for the table given back (F8)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| A filter that matches nothing shows the empty state of the host, not a blank area (kit, `docs/review.md`, "The pre-review pass")                                                                                                            | The page of the Clusters; the search of the tree                                                                                  | A search for a word that no row holds. In the list of the host: the element that the host renders for a list with no item, with its words "No items found." (freelens:content.tsx:457-479). In the tree, which is a view of the extension: no row, and the sentence that its spec gives a search with no match (SPEC-0005, P15)                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| A cell is one line, and the parts of a cell stand apart (kit, `docs/design.md`, "Lists")                                                                                                                                                    | The page of the Clusters, the tree                                                                                                | `lineProblems` and `partsProblems`, at 2 pixels (`integration/__tests__/tree-checks.ts`:139, 172, 178), on the cells that the reader of each list gives them ("What the pass reuses")                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| A long value is truncated, and has a tooltip (kit, `docs/design.md`, "Lists")                                                                                                                                                               | The page of the Clusters, the tree, at the small size of P12                                                                      | Every cell whose content is wider than its box has a tooltip that is not empty (`integration/__tests__/tree-page.ts`:313). What a tooltip says is its view's: that of a name is the name and the role, that of the replicas a line for each counter (`integration/__tests__/cluster-tree.tests.ts`:517-525, 668-670), and the sessions of the views assert it. Whether it carries the value whole is under "For human judgment"                                                                                                                                                                                                                                                                                                                                       |
+| Rows and their parts do not overlap (kit, `docs/design.md`, "How it is enforced"), and a view holds at a small and at a large window, with nothing that overflows it (kit, `docs/design.md`, "Interaction and performance", "Ad hoc views") | Every entry, at every size that the walk takes (P12)                                                                              | The boxes of the cells of a row, of the label and of the value of a row of the details, and of the parts of a header do not intersect. The document of the frame has no horizontal scroll at any size, nor the list of the tree at 1280 and above. At 1024 the list of the tree scrolls sideways by the minimum widths of its columns, by the design of SPEC-0005, so the rule does not apply to it there, and its overflow in pixels is written under "Measured" (F16)                                                                                                                                                                                                                                                                                               |
+| No color is authored by the extension: a state takes the token of its tone (kit, `docs/design.md`, "Status", "Theme"; SPEC-0004, P21)                                                                                                       | Every entry with a mark, in every theme                                                                                           | In the forms of F5: the border of a mark, `rgb()`, equals the token of its tone read through an element made for it in the same frame; the background of a mark of a mixed tone, `color(srgb r g b / a)`, has the channels of that token, times 255, and the alpha 0.2, and that of a mark of the tone of Unknown is the token itself; the word, `rgb()`, equals the color that the element that holds the mark computes, `--textColorPrimary` in a list and in the tree and `--drawerItemValueColor` in a value of the details (H9; F5, F9). No row of the views is selected, and a hovered row changes its background alone (F9). `src/renderer/styles.test.ts:93` already fails on a color written in a stylesheet; this check is the same rule seen in each theme |
+
+Proposed, where the kit gives a rule and no measure, or no way to read it:
+
+- **A reference.** The views draw a reference to an object in one of two
+  ways, and plain text is the third (R13). A link to the details of the
+  host is the `a` with an `href` that `MaybeLink` of the host draws. What
+  opens something of the extension is the `button` that `TextButton` draws,
+  the one `button` that the details render. Proposed: `TextButton` says
+  what it opens in an attribute, `data-capi-opens`, as the name of a row
+  already says its Cluster in `data-capi-cluster` (R13): `cluster` with the
+  address of the details, `node` with the id of the node, `tree` with the
+  address of the Cluster, or `page`. It changes nothing that a view shows.
+  So a reference is an `a` with an `href`, or a `button` with that
+  attribute, in the subtree of the details of the extension, or, for the
+  panel, in the subtree of the panel alone, and not in the rest of the
+  details of the host, which hold links of the host; no other control is
+  one, not the close icon, a sort, an expander or the refresh.
+- **What opened.** For an `a`: the details of the host, over those of the
+  extension, their title ending in the name that the link shows, and the
+  parameter of the address for the details of the host equal to that of
+  the `href`, as the session of the tree reads them for a DevMachine
+  (`integration/__tests__/cluster-tree.tests.ts`:938-957). For `cluster`: the
+  details of the extension, titled "Cluster: <name>", with the parameter
+  `details` of the page at the address named. For `node`: the page of the
+  tree with the details of that node, the parameter `details` at its id
+  and its row in the tree. For `tree`: the page of the tree of that
+  Cluster, by its title. And in every case none of the states of an object
+  that is not found, each by the test id that the sessions read (R13):
+  `capi-details-not-found`, `capi-details-not-read`, `capi-details-invalid`,
+  `capi-tree-not-found`, `capi-tree-details-absent` and
+  `capi-tree-details-invalid`; and, for an `a`, none of the states of an
+  object not found of the details of the host: a title that is empty, the
+  words "Resource loading has failed:" with "not found", and a GET of the
+  frame answered 404, which is also a failed request of P9 (F17). The
+  reason: a link of the extension to an object that does not exist opens a
+  state of the page, with no error and no failed request, since the views
+  find absence by reading lists
+  (`integration/__tests__/cluster-tree.tests.ts`:1014-1046). "No error" would
+  pass on the very defect that the rule names.
+- **Which entries.** The references are followed on the demo cluster and on
+  two states of the fixtures, `healthy`, where every target exists, and
+  `deleting`, where some do not (TRY-IT.md:215-217) and must be text:
+  every reference of every state would be the same doors again.
+- **The cells of a list.** On the page of the Clusters the rule reads the cells
+  of its ten columns, those of the domain and those of state
+  (src/renderer/pages/clusters-page-v1beta2.tsx:90), by their place under the
+  heads with the ids `name`, `namespace`, `control-plane`, `workers`, `version`,
+  `cluster-class`, `activity`, `condition`, `status` and `age` (R14). It never
+  reads the cell of the menu, which the page keeps empty on purpose so that the
+  rows line up with the header, nor a cell of the selection, which the page does
+  not have (R14): the rule holds on `main` as the session asserts the page
+  today. In the tree it reads the seven columns of its session
+  (`integration/__tests__/cluster-tree.tests.ts`:150-151), where no cell is
+  empty (src/common/views/tree-cells.ts:8-9).
+- **Every row, not those in view.** Both lists draw only the rows in their
+  window. The reader scrolls each list from its top to its end and reads every
+  row as it is drawn, as the session of the tree reads every row of a tree
+  (`integration/__tests__/tree-page.ts`:210-211;
+  `integration/__tests__/cluster-tree.tests.ts`:497-499), and the check fails
+  when the rows that it read are fewer than the list has. Proposed: on the page
+  of the Clusters the count is the one that the header of the list of the host
+  states, the number of "N items", or the first number of "Filtered: N / M" when
+  a filter is on (freelens:header.tsx:56-69). The tree states none
+  (src/renderer/pages/cluster-tree-page.tsx:1030-1038), and its session compares
+  its rows with an outline written for each state of the fixtures
+  (`integration/__tests__/cluster-tree.tests.ts`:497-505), which the demo does
+  not have. So on the tree the reader scrolls by less than its height, and the
+  check fails when a window of rows shares no row with the one before it, or
+  when the last row that it read is not the one drawn last with the list at its
+  end; the number of rows read is written in the record. It then scrolls back to
+  the top.
+- **A raw run of digits.** The text of a cell or of a value is split at
+  white space. A word is raw when it is six digits or more and nothing
+  else, or six digits or more followed by letters alone, a unit: `1234567`
+  and `1234567s` are raw. A word that holds digits among letters, hyphens,
+  dots or colons is not: a name, a version, a digest, an address, a time
+  of day. No count that a view of M1 shows on these clusters reaches six
+  digits, and a time in seconds or a size in bytes does.
+- **The resize of a column.** A drag of the edge of a column changes the
+  width of every other column and, at its end, the host saves the widths of
+  the table in its storage, by the id of the table and of the column, and
+  loads them again at the next mount (H7). The page of the Clusters gives
+  its list an id (R14), so a width that the walk left would be in every
+  later screenshot of that page and in front of every later session. So
+  the check runs on one entry of the page, after the last screenshot of
+  that entry at every size. It reads the widths of every column, drags one
+  edge through the protocol, and reads that the width of that column
+  changed (F8). The end of the drag saves every column of the table, all
+  ten, those whose width did not change too, and the reset of the host, a
+  double click on an edge, drops one column alone (H7; F8). So the walk
+  gives back every column that the storage then holds for the table, each
+  by its own reset: all ten after any drag. Then it reads that every width
+  is the one read before the drag, to a tenth of a pixel, and that the
+  storage holds no width of the walk, which it proves by reading the file
+  of the storage, `<user data>/lens-local-storage/<id of the cluster>.json`,
+  from the user data directory that the application reported (P2) and the
+  id of the cluster that its catalog gives: the entry
+  `clusterApiClustersTable` of the key `column-resizes` is `{}` (F8). A
+  width that does not come back, or a storage that is not `{}`, is a
+  failure of the environment, and the walk ends (P16): no session after it
+  is given a resized list.
+- **Not in the suite of a pull request.** There the walk shares one
+  application and one profile with the session of the Clusters and the
+  restricted session, in an order that Vitest picks (R15), and those
+  sessions measure the cells of that list. So the resize runs under the
+  command alone, where the walk runs first and the profile goes at the end
+  of its theme (P2): a pull request never leaves a session a list that
+  another session dragged. It is the one check of the walk that the suite
+  leaves out.
+- **Overlap.** Two boxes overlap when they share more than a pixel, since
+  the boxes that a page gives are rounded.
+
+"Where it can be measured" is the limit of the two rules on text: a script
+reads boxes and widths. It does not read whether a word that fits is the
+right word, or whether a line that is cut can still be understood: that is
+under "For human judgment" (P14).
+
+**P11.** Proposed: the contrast, and the keyboard.
+
+The kit asks no contrast ratio: no document and no template of the kit names
+one. It asks that words and icons carry the meaning without the color (kit,
+`docs/design.md`, "Status"), which a mark of the extension does by its word.
+So the pass fails on no ratio of its own making, and measures one thing: the
+word of a mark, in the color that it inherits where it stands (H9), on the
+background of the mark. For every tone but one that background is made by
+the extension, a `color-mix` over the token of the tone (SPEC-0004, P21;
+src/renderer/components/marks.module.scss:32-35). For the tone of Unknown
+it is the token itself, the background that the host gives every badge
+(src/renderer/components/marks.module.scss:37-39; SPEC-0004, P21): there
+the ratio is the theme's own, and no doing of the extension.
+
+- In every theme the pass computes the ratio for every mark that it opens,
+  its background, which the frame gives uncomposed as
+  `color(srgb r g b / 0.2)` (F5), composed by the script over the
+  background of the element under the mark, and writes the lowest of each
+  theme in the report, under "Measured", with the mark and the entry that
+  gave it (P14).
+- In `high-contrast` it fails on a mark of a mixed tone whose ratio is
+  under 7 to 1: that theme states that its text is at the WCAG AAA contrast
+  (H5), and a background of the extension that broke it would break what
+  its user chose the theme for.
+- A mark of the tone of Unknown is measured and never failed: its ratio is
+  written apart, under "Measured", as a ratio of the theme. A contrast that
+  is low on a token of the host alone is said to the maintainer as of the
+  theme, and is no failed check of a view.
+
+The reason for measuring more than the kit asks: SPEC-0004 chose the form of
+a mark from contrasts computed by hand on the dark variant of the default
+theme (SPEC-0004, P21), and nothing has computed the contrast of a mark as
+it is drawn, in any theme, since.
+
+The keyboard path follows "Controls are reachable and operable from the
+keyboard. Focus is visible and comes back after a dialog" (kit,
+`docs/design.md`, "Interaction and performance"), on one entry of each
+place on the demo cluster, in every theme, since a ring of focus is a
+color. It is checked on the controls of the extension, those that the
+extension renders and styles, each read where the view draws its focus,
+and on no other:
+
+| Place                                                      | The controls of the extension                                        | Where the view draws the focus                                                                                                                                                                                                     |
+| ---------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The page of the Clusters                                   | The name of each row                                                 | On the `button` in the cell `capi-cluster-name` itself, `outline: 2px solid` in `--primary` (src/renderer/pages/clusters-page-v1beta2.tsx:629-640; src/renderer/pages/clusters-page.module.scss:148; F10)                          |
+| The details of a Cluster, the panel, the details of a node | The `TextButton` of the details, the `button` of "A reference" (P10) | On that `button` itself (src/renderer/details/cluster-details.module.scss:45; src/renderer/styles.test.ts:163-173)                                                                                                                 |
+| The page of the tree                                       | The tree, one stop                                                   | Not on the element `capi-tree`, which holds the focus (role `treegrid`, `tabIndex` 0), but on the row of its active node (src/renderer/pages/cluster-tree-page.tsx:1031-1038; src/renderer/pages/cluster-tree.module.scss:183-189) |
+
+- Tab, pressed from the first element of the page until the focus leaves
+  the frame of the cluster, stops on each of those controls that is not
+  disabled. The tree is one stop: its keys are those of SPEC-0005, P18,
+  which its session checks and the pass does not repeat; the names and the
+  expanders of its rows take no Tab, by that rule.
+- Each of those controls, with the focus, shows it where the table says:
+  an outline that is drawn, in the token of the theme that the views give
+  it (SPEC-0004, "Notes and deviations"; src/renderer/styles.test.ts:163-168),
+  read in the forms of F5, on the element itself for a name and a
+  `TextButton`, and on the row of the active node for the tree.
+- Enter on the name of a row opens its details; Escape closes them, and the
+  focus is back on the name that opened them (SPEC-0004, P15). In the tree,
+  Escape closes the details of a node and the focus is back on the element
+  of the tree (SPEC-0005, P17, P18).
+
+The controls of the host inside a view are left to the host: the filter of
+namespaces, the search and the heads of the columns of the page of the
+Clusters, the list layout of the host; the search and the refresh of the
+tree, which are the `SearchInput` and the `Icon` of the host
+(src/renderer/pages/cluster-tree-page.tsx:113-119, 605-627); and every `a`
+of a reference, which the `MaybeLink` of the host draws
+(src/renderer/details/object-details.tsx:43, 290-292;
+src/renderer/details/cluster-details-v1beta2.tsx:198, 556). The host takes
+the outline away from every element (freelens:app.scss:64-75) and shows the
+focus of its controls in forms of its own, none an outline: a ring on the
+control of a select, a line under a search, a shadow on an icon
+(freelens:select.scss:44-46; freelens:input.scss:21-25;
+freelens:icon.scss:129-131; F10). The walk records where Tab stops among
+them and how each shows its focus, as found, and the report writes it under
+"Measured" (P14); no check of the pass fails on them, and the eye judges
+them at the review. Whether the focus that the host draws on a link of the
+details is enough is said to the maintainer there, and if it is a defect
+of the views, it is fixed first, through the loop ("The plan of the pull
+requests"). Where Tab stops in the page of the Clusters, and how the host
+draws each focus there, is F10; the keyboard path runs on the demo cluster,
+in the second pull request.
+
+That the extension adds no global key binding, and that a view stays
+coherent when the user zooms, the walk does not check: the zoom is an item
+of the menu of the application
+(freelens:zoom/register-injectables.ts:10-13), which belongs to the main
+process, where the protocol does not reach (AGENTS.md:1681-1682). Both are
+under "For human judgment".
+
+### What "photographed" means
+
+**P12.** Proposed: which screenshots, at which sizes, under which names.
+
+- **Of what.** Of the root window, as the sessions take theirs today (R3):
+  the sidebar and the frame of the cluster, what the maintainer sees.
+- **When.** Once the parts of the entry are there and its waits have ended,
+  and before every check that changes what the page shows: a hover, a
+  search, a scroll of a list, a link that is followed, the keyboard path
+  and the resize of a column all run after the last screenshot of their
+  entry. What is fixed for a screenshot: the pointer away from the rows, no
+  tooltip open, and every list at its top, as the session of the tree
+  scrolls a tree to its top before it photographs it
+  (`integration/__tests__/cluster-tree.tests.ts`:511-512; SPEC-0005, "Manual
+  verification").
+- **Which entries.** Every entry of P7, in every theme of P3. One departure
+  from the kit, which asks a screenshot of the details of every object of
+  the demo cluster: the walk opens and checks the details of every node of
+  both trees of the demo, and photographs one node of each kind in each
+  tree, the first in the order of the tree. Two nodes of one kind have the
+  same parts, and a screenshot is there to be looked at (kit,
+  `docs/testing.md`, "What runs when").
+- **Which sizes.** 1280 by 900 for every entry, the size that the sessions
+  of the tree give the window (R6). For the pages alone, the page of the
+  Clusters and the tree, also 1024 by 900, the small size of the session of
+  the tree (R6), and 1920 by 1080, a large one, since "a view holds at a
+  small and at a large desktop window" (kit, `docs/design.md`, "Interaction
+  and performance"). A layout does not follow a theme, so these two are
+  taken once for each cluster, and `--sizes` says in which walk (P2): by
+  default the first form takes them in the first theme of its run, and the
+  second form takes the size of 1280 alone, so that in the workflow only
+  the walks of the first theme that the run asks take them, one on each
+  cluster (P4). The rules of P10 that read the small size, or every size,
+  run in the walks that take those sizes, and a run in which no walk of a
+  cluster took them is narrowed (P16). The large size is an emulation of
+  the viewport, which needs no screen of that size (F3). Proposed: on every
+  machine, the size of each screenshot of the large size is read back from
+  its file, and one that is not 1920 by 1080 is a failure of the
+  environment, exit 2, never `not run` (F3; P16).
+- **Which names.** One folder for each theme, `<theme>-<variant>/`, and in
+  it `<place>-<state>[-<part>][-<width>].png`. `<place>` is the place of
+  the entry (P5): `sidebar`, `clusters`, `cluster-details`, `host-details`,
+  `cluster-tree` or `node-details`. `<state>` is `demo-md` or `demo-mp` for
+  an object of the demo, the name of a state of the fixtures, such as
+  `rolling-out` or `kamaji-healthy`, `every-state` for the page with the
+  namespaces of every state selected, or the name of a state that is not
+  the happy one, such as `empty`, `no-match`, `not-found` or
+  `no-cluster-named`; for the sidebar, which shows no object, it is `demo`,
+  the cluster that it is opened on. `<part>` is `expanded`, the kind of a
+  node, `search` for the tree with words that match, or `refreshed` for the
+  tree after its refresh.
+  `<width>` is `1024` or `1920`, and absent at 1280. So
+  `high-contrast-light/cluster-tree-deleting-expanded.png` and
+  `freelens-dark/clusters-every-state-1024.png`. A name holds lower case
+  letters, digits and hyphens alone, comes from one function of the catalog,
+  is unique in it, and is the same from a run to the next, so that two runs
+  compare file by file. The template names a file `<theme>-<view>.png`
+  (kit, `templates/pre-review-report.md`); a folder for each theme and the
+  state in the name are a departure from it, which "Notes and deviations"
+  lists.
+- **Those of the sessions of P8.** They keep the names that their sessions
+  give them (R3; SPEC-0028, "Manual verification"), in the folder of their
+  theme, and the size that the window has: the restricted session and the
+  session of the two extensions set none (R6). The report gives the size
+  of every file, read from the file (P14), so that a screenshot that is
+  not at 1280 by 900 says so.
+
+**P13.** Proposed: where the screenshots, the records and the report are
+kept, and for how long.
+
+- **Never in the repository.** The kit keeps the screenshots of a check with
+  its pull request and uploads those of CI as artifacts of a run (kit,
+  `docs/design.md`, "How it is enforced"; `docs/testing.md`, "What runs
+  when"); it puts none of them in the repository. The pictures of the README
+  are another thing, with SPEC-0027. Every form refuses an output folder
+  inside the checkout.
+- **On a workstation.** By default a new folder for each run, named by its
+  time in UTC and its commit, under
+  `$XDG_STATE_HOME/freelens-capi-extension-pre-review`, or under
+  `~/.local/state` without that variable: beside the state folder of the
+  scripts (TESTING.md:835-836) and never inside it, which the command
+  refuses too. The state folder holds the kubeconfigs of the clusters
+  (TESTING.md:837-839), and what is handed to someone has to be a folder
+  that holds none. The command deletes no run, and `pnpm e2e:cluster:down`
+  touches none; the person removes a run once the outcome of its review is
+  recorded in the specs (kit, `docs/process.md`, "Milestone review").
+- **In CI.** The folder of each job is an artifact of its run, and the last
+  job uploads one, `pre-review-<commit>`, with the report and every
+  screenshot. As the maintainer decided on 2026-12-01, the report and the
+  screenshots stay as that artifact of the run of CI for 30 days, and at
+  the review of M1 they are brought to the maintainer on a private page.
+  Proposed: the workflow sets the 30 days on the upload itself, so that they
+  do not hang on a default of the repository, and a review that falls after
+  them dispatches the pass again. The summary of the run carries the first
+  lines of the report and the failed checks, so that a reader needs no
+  download to know the outcome. A folder of a workstation is evidence for a
+  pull request, and never what a review reads (P4).
+- **The files of a walk.** In the folder of its theme, beside the
+  screenshots, a walk leaves two files, each named for its cluster, so that
+  the two walks of one theme share no name: `<cluster>.records.jsonl`, one
+  line for each check of each entry, with what its reader read and what was
+  found, appended as it is made and closed by a last line that says how the
+  walk ended (P16); and `<cluster>.sessions.jsonl`, the lines of the
+  reporter for the sessions of P8 (P16), closed too by a last line, which
+  the command appends after the last session that it runs on that cluster
+  and which names the sessions that it ran. Two runs of one theme and one
+  cluster are in two folders of two runs, and the third form says which it
+  took (P16).
+- **Where the third form writes.** `report.md` goes where `--output` says.
+  Given one folder and no `--output` it writes in that folder; given more
+  than one it does not run without `--output` (P2).
+- **Cleaned as the report is.** A record quotes what a check found, and an
+  error of the page can carry a path of the machine: Freelens dev serves
+  its modules under `/@fs/`, by their absolute paths
+  (`integration/__tests__/expected-refusals.ts`:113-119), so an error that a
+  record quotes can hold the home of the user (kit, `docs/safety.md`,
+  "Browser automation"). So every line of the records and of the file of
+  the reporter goes through the one function that cleans the report (P14)
+  before it is written in the folder: the reporter writes outside the
+  folder, in the profile, and the command writes the cleaned lines. A unit
+  case scans a folder for the path of the checkout, of the home and of the
+  temporary directory ("Tests").
+- **What a folder never holds.** The state folder, a kubeconfig, the
+  profile, or the main log: only the lines of the log that an error of a
+  check quotes, cleaned (kit, `docs/safety.md`, "Data of real
+  environments", "Browser automation"). TESTING.md says that no workflow
+  uploads a file of a cluster but the captures of Kamaji
+  (TESTING.md:706-710); the pull request of the workflow adds what the pass
+  uploads to that sentence.
+
+### The report
+
+**P14.** The report is `report.md`, written by
+`e2e/scripts/pre-review-report.mts` from the records of the walks and from
+the catalog, in the form of the template (kit,
+`templates/pre-review-report.md`). The first form writes it in the folder of
+the run, and the third where `--output` says (P2). Nobody fills it in by
+hand.
+
+| Part of the template | What fills it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Date                 | The time in UTC at which the first walk started and the last one ended                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Extension            | The version of `package.json` and the commit of the checkout; when its tree was not clean, that the pass ran with changes that are in no commit, since what was tested is what is in the commit (kit, `docs/testing.md`, "Checks worth trusting"); and whether the command built `dist/` from that commit, as the first form does, or found it built, as the second does, which it then says and does not check                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Freelens             | The version, the tag and the commit of the checkout of Freelens of `--freelens`, which both forms of a walk read (P2), and whether that commit is the one of the tag `v2.1.0`; that the application is Freelens dev (R1); and, for a walk of the second form, that the command attached to an application that it did not start, at the endpoint that `--attach` named                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Cluster              | The demo cluster with Cluster API at the release of the pins and its providers (e2e/scripts/commands.mts:1975-1981), and the cluster of the definitions with the states that were applied                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Verdict              | One of the four of P16, in the first lines: "Every automated check passed", "FAILED", "The environment failed" or "Incomplete", each with its number and, when more than one holds, all of them                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Checks               | Proposed: the rows come from the catalog, not from the records: one row for each place and each rule of P9 to P11 that the catalog gives it, over every theme and every size that the rule applies to, as a sentence: "The page of the Clusters: no cell of a column of the list is empty". The records fill the rows, and a rule that no walk ran is a row `not run` with its reason, so a run cannot end with 0 for lack of a row. Then the rows of the sessions of P8, from the catalog too: the command knows from the order of P2 which sessions each walk runs (none with `--walk-only`), and gives one row for each case of each, under the name of the case; a session with no line of its own in `<cluster>.sessions.jsonl`, or a file of the sessions with no closing line (P13), is a failure of the environment, exit 2, never a row left out (P16) |
+| Screenshots          | The files, by the folder of their theme (P12), each with its size in pixels                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| For human judgment   | The `judgment` of the catalog, place by place, and nothing that a run measured                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+
+Proposed: the outcome of a row. A row is one place and one rule over every
+entry, every theme and every size that the rule applies to, and it has one
+of three outcomes, the first that holds:
+
+- `FAILED:` when the rule failed anywhere, with a line for each entry that
+  failed it: the theme, the state, what was expected and what was found;
+  and, when it also did not run somewhere, a line that says where and why;
+- `not run:` when it failed nowhere and did not run somewhere: the themes,
+  the entries or the sizes that it lacks, each with its reason, and then
+  where it held. A row that ran in part is never `passed`: one that held in
+  three themes and did not run in the fourth reads "not run: `high-contrast`
+  light, the environment failed; held in 3 of 4 themes";
+- `passed`, when it held everywhere that it applies: with the number of
+  themes and of entries, and the number of elements that its reader read,
+  cells, rows, links, marks or controls. A check that read nothing where
+  the catalog says there is something to read is a failed check, "nothing
+  read" (P10), so `passed` always counts what was read.
+
+A row of a case of a session of P8 is `passed`, `FAILED:` with the errors
+of the case, or `not run:`; a planted case is no row ("Seen failing").
+
+Proposed: six additions to the form of the template, each for a rule of
+the kit that the form has no place for.
+
+- **Two more verdicts.** The template has two, every automated check
+  passed or the number of checks that failed (kit,
+  `templates/pre-review-report.md`, "Report"). The pass adds "The
+  environment failed" and "Incomplete", the four of P16, since a run in
+  which a view could not be judged, or in which something was not run, is
+  neither of the two.
+
+- **A third outcome, `not run: <reason>`.** The template has `passed` and
+  `FAILED`. A check that did not run is neither: "a test that was not run
+  is unverified, not passed" (kit, `docs/testing.md`, "Checks worth
+  trusting"). A report with one such row does not say that every automated
+  check passed, and its command does not exit with 0 (P16).
+- **A list "Not opened"**, after the table of the checks: the states of P7
+  that no walk reaches, each with what proves it, from the catalog. The
+  maintainer then knows what no screenshot shows, and can ask to see it.
+- **The themes and the sizes walked**, in the head, after "Cluster": a
+  report of two themes must not read as one of four.
+- **A list "Measured"**, after the screenshots: what a run measured and the pass
+  does not judge. The lowest ratio of a mark in each theme, with the mark and
+  the entry that gave it, and apart from it the ratio of the tone of Unknown,
+  which is the theme's own (P11); the color that the word of a mark inherits in
+  each place and each theme (F9); the health and the activities that the walk
+  found of each Cluster of the demo, beside what TRY-IT.md describes (P6; F12);
+  where Tab stopped among the controls of the host in each place, and how each
+  showed its focus (P11; F10); the overflow in pixels of the list of the tree at
+  1024 (P10; F16); the variant that a profile with no theme showed, where one
+  ran (F2); on macOS, the descendants that the end of the application
+  recorded and whether one was left (P2; F6); and how long each walk took
+  (F7). The template has "For human judgment" written with the checks, not
+  after a run (kit,
+  `templates/pre-review-report.md`, "Rules"), so a measure of a run cannot go
+  there.
+- **A section "Decisions under the delegation"**, last. The kit has the
+  decisions taken under a delegation listed "in the report of the milestone" for
+  the maintainer to confirm, and at the review the maintainer confirms the specs
+  approved under it and the decisions listed in the report, or reopens them
+  (kit, `docs/process.md`, "Delegation for a milestone", "Milestone review");
+  the report that the review has in hand is the report of the pass (same
+  section, step 1). The maintainer decided on 2026-12-01 that the decisions
+  taken under the delegation, of SPEC-0002 to SPEC-0005 and SPEC-0028, go in a
+  section of the report of the milestone, each with the link to its spec ("Notes
+  and deviations"). Proposed: how the writer fills it, since nobody fills the
+  report by hand. It reads the specs of the repository at the commit of the run,
+  and takes each spec of the milestone whose "Approval" says that it was
+  approved under the delegation: today those six, as their approvals say
+  (SPEC-0002, SPEC-0003, SPEC-0004, SPEC-0005, SPEC-0006 and SPEC-0028,
+  "Approval"), and a spec approved under it later, such as this one, with no
+  change to the writer. For each it writes the line of its approval, whole,
+  which also names what the maintainer decided in it, and then its
+  decisions, each a rule that the spec marks "Proposed:" or "Decided:", with
+  the link to the spec at the commit of the run. A mark is told from a mention
+  of the word by where it stands: a paragraph or an item of a list that starts
+  with a bold number and the mark, such as "**P6.** Proposed:", or with the mark
+  itself; and, since the specs also mark a rule inside an item, as this one does
+  under P10, a sentence of a paragraph or of an item that starts with the mark.
+  The word anywhere else, inside a sentence that explains the marks, in quotes
+  or in a cell of a table, is a mention, and is not listed. A numbered mark is
+  listed by its number and its first sentence; a mark with no number by the
+  title of its section and its first sentence, the one that starts with the
+  mark. A spec of the milestone that marks no rule is listed with its approval
+  and the words "no rule is marked: the spec as a whole". The reason: the specs
+  already keep their decisions, as SPEC-0003 names D1 to D4 in its approval and
+  marks "Decided:" a rule decided under the delegation (SPEC-0003, "Approval",
+  "Design"), so the section copies them and keeps no second list that could
+  drift.
+
+A row is one place and one rule, not one entry and one rule: four themes, a
+hundred entries and a dozen rules would make a table that nobody reads. The
+records keep every check of every entry, for whoever wants one.
+
+Nothing of the machine goes into the report, into the records or into the
+file of the reporter (P13): one function replaces the path of the checkout,
+of the home of the user and of the temporary directory with a word in every
+line that is written, and a unit case scans a report and a folder for them
+("Tests"; kit, `docs/safety.md`, "Browser automation").
+
+What a person still has to judge, which the catalog holds for M1 and the
+report lists, written with the checks and not after a run (kit,
+`templates/pre-review-report.md`, "Rules"):
+
+- of every view, whether it is the best possible view for its task (kit,
+  `docs/process.md`, "Milestone review");
+- the words: the titles, the words of the states, the sentences of the
+  states that are not the happy one, whether a value that is cut at 1024
+  pixels can still be understood, and whether the tooltip of a value that
+  is cut says the whole of it;
+- whether the state of a Cluster shows at a glance in the list and in the
+  tree; the order and the widths of the columns; the balance and the density
+  of the details;
+- the icon of the sidebar, in a dark and in a light theme (kit,
+  `docs/design.md`, "Navigation");
+- the marks in High Contrast, with the ratios under "Measured";
+- the controls of the host inside the views, the filter, the search and
+  the heads of the columns of a list of the host, the search and the
+  refresh of the tree, and the links of the details: whether the keyboard
+  reaches them and how they show the focus is the host's, and the pass
+  leaves it to the eye, with where Tab stopped under "Measured" (P11);
+- what no screenshot shows: that a view follows the cluster with no flicker
+  and no jump, that Loading keeps a stable layout, that a view stays
+  coherent when the user zooms, and that no key of the extension shadows one
+  of the host;
+- what the views say of Cluster API beyond the rows that the sessions
+  compare with `clusterctl`, which the reviewer of the domain checks (kit,
+  `docs/process.md`, "Milestone review");
+- TRY-IT.md: that what each step tells its reader to look at is there, and
+  that what it says the view does still holds (P15);
+- the states of the list "Not opened";
+- every screenshot: each is looked at (kit, `docs/testing.md`, "What runs
+  when").
+
+### The walkthrough of the demo
+
+**P15.** `docs/development/TRY-IT.md` is the path of the review, in the six
+parts of the kit (kit, `docs/review.md`, "The demo cluster and its
+walkthrough"). Where it stands, and what M1 still needs:
+
+| Part of the kit                             | In TRY-IT.md today                                          | What M1 adds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. What the machine needs                   | TRY-IT.md:13-36                                             | The checkout of Freelens that the pass starts, and on Linux its sandbox helper (P2)                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| 2. How to bring the demo cluster up         | TRY-IT.md:38-74                                             | Nothing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| 3. How to install the extension in Freelens | TRY-IT.md:76-88                                             | How to change the theme, in Preferences, Personalization (H2), since the review walks every view in a dark and in a light theme (kit, `docs/process.md`, "Milestone review")                                                                                                                                                                                                                                                                                                                                          |
+| 4. The walk through the views               | The Clusters, TRY-IT.md:90-164; the tree, TRY-IT.md:166-219 | The marks of the steps, below; the activities of `freelens-capi-mp`, which TRY-IT.md:102-106 leaves to "Idle once a Cluster has settled": it is never Idle, but Provisioning, and Remediating Blocked too from about four minutes after `pnpm demo:up` ends, since its control plane of one replica cannot be remediated (F12), in the second pull request; the Kamaji Clusters, on the cluster of the definitions (SPEC-0028, P19), and the overview (SPEC-0006), each with the pull request of its view             |
+| 5. The pass that precedes a review          | A sentence that leaves it to this spec, TRY-IT.md:10-11     | "The pass before a review": the command and what it needs (P2), how long it may take, where the report is (P13), how to read its first lines, its checks, its lists "Not opened", "Measured" and "For human judgment" and its section of the decisions under the delegation (P14), that the report and the screenshots are an artifact of the run of CI, kept 30 days, and are brought to the maintainer at the review of M1 on a private page (P13), and that the review then follows part 4 with the report in hand |
+| 6. How to tear everything down              | TRY-IT.md:221-232                                           | That the folders of the pass are left in place (P13)                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+
+Proposed: the pass proves that every step of part 4 that opens something
+in Freelens still opens it, by tying the document to the catalog with
+marks, and the catalog to the application by the walk. It reads no
+sentence of the document.
+
+- **A mark for each step that the walk opens.** A step of a section "Walk
+  through ..." carries, on a line of its own before it, one comment for
+  each entry of the catalog that the walk opens for it, which names the
+  entry: `<!-- pre-review: clusters demo-md -->`, the place and the state
+  of the entry. A comment shows nothing in the rendered page. The tie is
+  the mark and nothing else: the test never reads the words that a step
+  quotes, since a step quotes in the same marks what the application shows
+  and what it does not, a label as `key=value`, a placeholder, a path or a
+  command (TRY-IT.md:110, 113, 137-141).
+- **A step that opens nothing** is marked too, with why:
+  `<!-- pre-review: none, clusterctl -->` for the steps that run
+  `clusterctl` (TRY-IT.md:130-148, 200-214). For those the test checks
+  instead that every flag that they pass is one that the sessions of R11
+  pass, read where the sessions take them: the flags of the step of the
+  tree from `TREE_FLAGS`
+  (`integration/__tests__/real-project-checks.ts`:140-146), and the
+  `--kubeconfig` of the demo cluster, which both steps pass (TRY-IT.md:140,
+  209), from the wrapper of the scripts, which adds it to every call
+  (e2e/scripts/commands.mts:378-381; TESTING.md:574-578).
+- **The unit test**, `test/pre-review-walkthrough.test.ts`, reads TRY-IT.md
+  and fails on a mark that names no entry of the catalog; on an entry of
+  the demo that no step marks; on a numbered step of part 4 with no mark;
+  and on a `pnpm` command anywhere in the document, in a step or not, that
+  is neither a script of `package.json` nor `pnpm install` (TRY-IT.md:41).
+  The names of the clusters and the paths of their kubeconfigs are those of
+  the scripts (e2e/scripts/commands.mts:1352-1370).
+- **The walk** then opens each marked entry in Freelens and finds its
+  parts (P9): an entry whose way in or whose parts are gone fails the walk,
+  and with it the step that marks it.
+
+On `main` the steps and their entries are these: the page, the details, the
+details of Freelens and every state of the walk of the Clusters
+(TRY-IT.md:96-129, 149-164), and the way in, the rows, the details and the
+keys, the search and the refresh, and every state of the walk of the tree
+(TRY-IT.md:171-199, 215-219), each with the entries of P7 for its place; and
+the two steps of `clusterctl`, marked as opening nothing.
+
+What the pass does not prove of the document, part by part, which the
+report leaves to the person who reviews, under "For human judgment" (P14):
+
+- **Parts 1 to 3**: that a person can follow them on a machine of their
+  own. The walk installs the checkout as part 3 says, through the Extensions
+  page (`integration/__tests__/extension-helpers.ts`:651; AGENTS.md:1657-1661),
+  but it gets its kubeconfigs from a profile seeded for it (P2), not from
+  the Kubeconfig Syncs of the preferences.
+- **Part 4, what to look at.** A step tells its reader what to look at, and
+  the pass does not read that it is there: the words of the states, Healthy,
+  Degraded and Idle (TRY-IT.md:102-106), the row Tree (TRY-IT.md:172),
+  Workers, Add-ons and Health checks (TRY-IT.md:179-182), Other objects
+  (TRY-IT.md:218-219). The walk asserts the value of no mark, and the
+  sessions of the views, which do, are tied to their specs and not to this
+  document.
+- **Part 4, what a step says the view does**, beyond what P7 and P11
+  check, which open the search with words that match and the refresh of the
+  tree, and press Escape on the details with the focus coming back: no
+  checkbox and no menu, the search by label, health or version
+  (TRY-IT.md:109-111), the two other ways to close the details
+  (TRY-IT.md:123), the keys of the tree (TRY-IT.md:193-195), what the count
+  of the search says and what the refresh changes (TRY-IT.md:196-199), the
+  place of the panel (TRY-IT.md:127-129). A behavior that goes while its
+  entry still opens leaves the pass green.
+- **Part 5**: the pass does not run itself from the document; the unit test
+  holds its command to a script of `package.json`.
+- **Part 6**: that `pnpm demo:down` leaves what the document says, which
+  the tests of the scripts cover and the pass does not.
+
+### A failed check, a failed environment, an incomplete run
+
+**P16.** Proposed: every form of the command ends in one of four ways, and
+says which. They are written here once: the report, the workflow and the
+tests use these four and define no other.
+
+| Exit | Name        | Meaning                                                               | The first lines of the report                                                                                 |
+| ---- | ----------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| 0    | Passed      | Every check passed, and none was left out                             | "Every automated check passed"                                                                                |
+| 1    | Failed      | The pass judged, and a check of a view failed                         | "FAILED", the number of checks that failed, each with its detail                                              |
+| 2    | Environment | Something that is no view failed, and kept the pass from judging      | "The environment failed", what failed and where, the checks that ran before it, and `not run` for every other |
+| 3    | Incomplete  | Nothing failed, and at least one row was not run, whatever the reason | "Incomplete", the number of rows that were not run, each with its reason                                      |
+
+When more than one holds, the exit is the first of 2, 1, 3 and 0 that does,
+and the first lines of the report name every one that does: a failed check
+beside a failed environment exits with 2 and shows both. The reason for the
+fourth: "a test that was not run is unverified, not passed" (kit,
+`docs/testing.md`, "Checks worth trusting"). A run in which nothing failed
+and something was left out is neither a pass nor a failure, and an exit that
+could be read as either would be read as the better one.
+
+A row is `not run`, and a run in which nothing failed is incomplete, when
+
+- an argument asked for less than the full pass of P2: `--theme` without one
+  of the four themes of P3, `--cluster` without one of the two clusters,
+  `--walk-only`, or `--sizes base` in a run in which no walk of a cluster
+  takes the other sizes (P12);
+- a cluster was not up while the walks of the other ran (P2);
+- an entry depends on the window of the fixtures and would have been opened
+  past it (P6).
+
+Proposed: no fact leaves a row `not run`. At the approval each rule stands
+on the facts of its probe, or its fallback becomes the rule (kit,
+`docs/specs.md`, "Evidence"), so every fallback that remains is a rule that
+runs on its own and gives a result, and a check that would have no result
+leaves the catalog for "For human judgment", recorded under "Notes and
+deviations". With the probe of F1 to F17 no check leaves: F3, F5, F8 and
+F16 stand on the probe, and the parts that it did not reach each have such
+a rule, which "Facts probed in Freelens" gives with its fact: F2 on a runner
+and on a workstation, both preferences written in every profile and the
+variant read and logged where a suite has none; F3 on a smaller screen, the
+size read back from the file, exit 2; F6 on macOS, the end of P2, a process
+of the session left being exit 2; F13 for a frame that lost its cluster,
+the two questions below; F7, the ceilings of P2; F14, the classes by their
+`name`, below.
+
+What each form can give:
+
+| Form                                 | Judged on                                                                                      | 0                                                                                                             | 1   | 2                                                                                                        | 3                                                                  |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | --- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| The first, the pass on a workstation | Every theme and every cluster that it was given                                                | Only with the four themes of P3, both clusters, the sizes taken and no `--walk-only`                          | Yes | Yes                                                                                                      | Yes: also every run that an argument narrowed                      |
+| The second, one walk                 | Its one theme and its one cluster, which are its task and no subset                            | Every check of that walk passed and none was left out                                                         | Yes | Yes: also a cluster that is not up (P2)                                                                  | Yes: `--walk-only`, `--sizes base`, an entry past the window       |
+| The third, the report                | Every folder that it was given, as one run, against the walks that it was told were asked (P4) | Only when the folders hold the four themes of P3 on both clusters, the sizes taken on each, and every row ran | Yes | Yes: also folders that it cannot read, of two commits, or a walk that was asked and that no folder holds | Yes: also a theme or a cluster of the full pass that was not asked |
+
+In the workflow of the pass (P4) a job of a walk is red on 1 and on 2 and
+green on 0 and on 3: whether the whole is incomplete is judged once, by the
+last job. The last job runs whatever the others did, writes the report with
+the third form, given the walks that the run asked (P4), and is red on 1 and
+on 2; a walk that was asked and that no folder holds is 2. On 3 it is red
+too, unless every row that was not run was left out by the inputs of the
+dispatch; then it is green, and the first lines of the report say
+"Incomplete by request" and which themes, clusters or sessions the inputs
+left out. "By request" covers those rows alone: a row `not run` for any
+other reason, a window passed, a cluster that was not up, a session of P8
+that left no line, keeps the last job red. A run that a pull request starts
+has no inputs, so there a 3 is red.
+
+A failure is of the environment by where it is raised, never by its text:
+
+- **Before a walk**: a need of the whole run that is not met (P2), or an
+  application that did not take the profile of the pass (P2).
+- **In a walk, by the harness**: the application that does not answer; the
+  catalog of Freelens that does not list the cluster; the frame of the
+  cluster that does not start; the extension that is not installed and
+  enabled; the entry of the sidebar that the sessions wait for before they
+  open a page (`integration/__tests__/extension-pages.ts`:51-57); a namespace
+  of the fixtures that is missing; a theme that is not the one of the walk
+  (R4); a width of a column that the walk could not give back, or a
+  storage of the widths that is not `{}` after the resets (P10; F8); a
+  screenshot of the large size that is not 1920 by 1080 (P12; F3). The
+  walk ends there: nothing after it can be judged.
+- **In a walk, behind a check**: when one of the first two checks of P9
+  fails, the walk asks two things before it records the failure. Through
+  the scripts, whether the target still passes their checks and answers a
+  read; and in the application, whether the frame still has its cluster, as
+  the harness checks it when it opens one. If either says no, the failure
+  is recorded as one of the environment and the walk ends: a kind cluster
+  that stopped answering, or a proxy of the host that lost it while kubectl
+  still answers, is not a defect of a view. If both say yes it is a failed
+  check of a view, and the walk goes on to the next entry. How a frame that
+  lost its cluster while kubectl still answers shows was not probed (F13).
+  Proposed, the rule that holds for it: the second question is the check
+  that the harness makes when it opens a cluster, made again, and a frame
+  that passes it is taken as one that has its cluster. A frame that lost
+  its cluster in a way that this check does not see then gives a failed
+  check of a view, exit 1, never a pass, with its errors and its requests
+  in the record, so the person sees the cause and runs the walk again.
+- **A limit of P2 that is reached.** In the workflow the limit is that of a
+  step, which ends the walk with no last word. So a walk appends each record
+  as it is made (P13), the step that uploads its folder runs whatever the
+  walk did, and a folder whose records have no closing line is a walk that
+  was cut: the third form reads it as a failure of the environment.
+- **A session that skips, and a file that fails as it is imported.**
+  Outside CI a session skips with a warning when the application, its
+  cluster or the folder of the second identity cannot be reached; with `CI`
+  set it throws instead, often while its file is imported, with no case
+  reported (R8). Proposed: the command runs every session with `CI`
+  removed from its environment, in every form (P2), so that a session that
+  cannot reach its environment skips, as it does outside CI. The command
+  gives every session that it runs all that the session reads (P2), so
+  under the command a case that was skipped is `not run` and a failure of
+  the environment, exit 2, never `not run` by request; and a file that
+  fails as it is imported, with no case reported, is exit 2 as well. A skip
+  never reads as a pass, nor as a run that is only incomplete. Proposed,
+  for the same reason: a session that the order of P2 gives a walk and
+  that has no line of its own in `<cluster>.sessions.jsonl`, or a file of
+  the sessions with no closing line, is exit 2 as well (P13, P14).
+
+Everything else is a failed check of a view: a part that is missing, a rule
+of P10 that does not hold, a ratio of P11, an error or a failed request with
+the cluster answering in both ways, a comparison of R11 that still differs
+after its five minutes (TESTING.md:554-556).
+
+Proposed: how the class of a failure crosses from a session to the command.
+The helpers raise a failure of the environment with an error of a class of
+their own, `EnvironmentFailure`, as the scripts raise a `TargetRefusal` for
+a target that their checks refuse (TESTING.md:494-496), which counts as one,
+and, from the second pull request, a `CommandFailure` for a command that
+does not complete or fails, which counts as one too (F14).
+It crosses by the name of the class, in two ways:
+
+- the walk writes its own records (P13), and a record of a failure holds
+  the name of the class of its error;
+- the sessions of P8 run as they are, so the command gives Vitest a reporter
+  of the pass, `e2e/scripts/pre-review-reporter.mts`, chosen on the command
+  line as the workflows choose theirs
+  (.github/workflows/integration-tests.yaml:354). It writes one line for
+  each case: its file, its name, whether it passed, failed or was skipped,
+  and the name of the class of each of its errors. A `TargetRefusal`, a
+  `CommandFailure` or an `EnvironmentFailure` in a session of P8, such as a
+  clusterctl that does not run or an identity that cannot be made, is then
+  a failure of the environment and no failed check of a view. Vitest gives
+  a reporter an error of a worker as a plain object, whose `name` is
+  "Error" for a class that sets none (F14). So every class of an error of
+  the environment that a session can throw sets its `name` to the name of
+  the class:
+  `EnvironmentFailure`, new, from the start; `TargetRefusal` of the
+  scripts (e2e/scripts/commands.mts:319); and `CommandFailure`, new, which
+  the scripts throw where they throw a plain `Error` today, when a command
+  does not complete or fails (e2e/scripts/commands.mts:255, 260, 2036). The
+  last two are a change in `e2e/scripts/`, in the second pull request, each with
+  its unit case ("Changes to the approved specs"). The reporter classes an
+  error by its `name` alone: a known name is a failure of the environment,
+  and an error of a name that it does not know is a failed check, exit 1,
+  never a pass.
+
+What is known of Freelens dev stays with the helpers: a frame for which
+Chromium refused modules of the dev server is loaded again once, and its
+refusals are left out once it rendered (SPEC-0005, "Notes and deviations";
+`integration/__tests__/expected-refusals.ts`:125). A second failure of the
+frame is of the environment. The command retries no check: the sessions are
+deterministic, and a failure is not retried
+(.github/workflows/integration-tests.yaml:347).
+
+After an exit with 2 the person repairs the environment and runs again the
+walks that did not end, with `--theme` and `--cluster`: that run is narrowed
+by its arguments, so it ends with 3 at best. The third form then writes one
+report from the folders of both runs, where `--output` says (P2). When two
+folders hold a walk of the same theme and the same cluster, the one that
+started later replaces the other whole, never row by row, and the head of
+the report says that the walk was run again, with both times. Folders of
+two commits are refused.
+
+### The later milestones
+
+**P17.** Proposed: a later milestone extends the pass through the catalog
+and through a note here, and this spec is not written again.
+
+- **A view.** A spec of a view, from SPEC-0006 on, lists under its "Tests"
+  the entries that it adds to the catalog, with their parts, their
+  screenshots and their questions for human judgment, and adds them in the
+  pull request of its sessions. The cases of P5 fail until it has: for a
+  page, a panel or a menu item that is registered with no entry, and for a
+  state of the fixtures that a view does not open. SPEC-0006 and SPEC-0028
+  were written before this spec: of the pull request of a view and that of
+  the walk, the one that lands second adds the entries, and its unit tests
+  say so.
+- **A cluster.** If a later spec gives the test environment another kind
+  cluster, such as one without Cluster API, `cluster` gains a value, the
+  needs of P2 a row, and the list "Not opened" loses the states that it
+  reaches.
+- **A write dialog.** From M3 the catalog has entries for the dialogs, which
+  the walk opens and closes without confirming (kit, `docs/review.md`, "The
+  pre-review pass"). SPEC-0018 sets how, with the ground rules of every
+  write, and how the pass proves that nothing was written. The pass never
+  confirms a dialog.
+- **A rule.** A rule of the kit or of DESIGN.md that a script can read
+  becomes a row of P10, in the pull request of the spec that brings it,
+  after it was seen failing once.
+- **A finding.** What a full pass or a review finds, and a script can
+  assert, becomes a check of the walk or a case of the session of its view,
+  in the pull request that fixes it (kit, `docs/review.md`, "The pre-review
+  pass"; `docs/testing.md`, "Non-regression policy").
+- **A release of Freelens.** When `engines.freelens` admits another
+  release, the matrix of the workflows gains it
+  (.github/workflows/integration-tests.yaml:22-27), the workflow of the pass
+  with them, and the themes of P3 are read again in its source: H1 is a
+  fact of 2.1.0.
+- **A review.** The outcome of each review is recorded under "Notes and
+  deviations" of this spec and of the specs of its milestone: the date, the
+  role, the commit, the verdict of the pass and that of the review (kit,
+  `docs/process.md`, "Milestone review").
+
+### Safety
+
+The walk of the pass writes to no cluster, and it runs on clusters that the
+scripts created. What it reads: what the views of M1 read, through the
+connection of the host (SPEC-0004, "What the view reads"; SPEC-0005, "What
+the tree reads"), and, through the scripts, the namespaces, the Clusters and
+the versions of the objects of the fixtures. It sends no write, through
+Freelens or through kubectl. The one thing that it changes is in the
+application, and it gives it back: the width of a column (below). What the
+command writes and downloads beside the walk is listed whole, below: on the
+clusters, all of it on the cluster of the definitions and none on the demo
+cluster.
+
+- **Only clusters that the scripts created.** Every read that a session
+  makes of a cluster goes through `openRealProject` or `openDefinitions`,
+  which check the target before every request: one context, an API server
+  on a loopback address, and the node that the scripts recorded as theirs
+  (TESTING.md:851-861). A session opens a cluster by its exact name (kit,
+  `docs/safety.md`, "Browser automation";
+  `integration/__tests__/extension-helpers.ts`:798). The pass is never pointed
+  at a real cluster: its tool sends screenshots and page content to whoever
+  reads the report (kit, `docs/safety.md`, "Browser automation").
+- **Only an application with the profile of the pass.** In the first form
+  the command starts the application on a profile of its own, which syncs
+  the kubeconfigs of the scripts alone, never drives an application that it
+  did not start, and checks before anything else that the application took
+  that profile and no other, since Freelens falls back to its real profile
+  with no word (H8; P2). The second form drives an application that it did
+  not start only when `--attach` names it, makes the same check against
+  `--profile`, and the report says that it attached (P2, P14). No form
+  attaches to whatever answers on the endpoint: a development profile syncs
+  no kubeconfig of the user unless one was added
+  (freelens:preference-descriptors.injectable.ts:232-235), and on a
+  workstation one may have been (AGENTS.md:1592-1596).
+- **The walk sends no write, proven three ways.**
+  1. In the sources: a unit test reads the modules of the walk, by the paths
+     of P1, and fails on a call of kubectl with a verb other than `get`, on
+     an import of what applies or removes objects
+     (e2e/scripts/commands.mts:2187-2196), and on a call of the API of the
+     host that is no read, as `src/renderer/read-only.test.ts:105-126` reads
+     the modules of the views. The planted cases are in a session that is
+     no module of the walk (P1), so the test does not meet the writes that
+     they plant. It reads those paths and not the helpers that they import,
+     such as `extension-helpers.ts`, `tree-page.ts` and `tree-checks.ts`,
+     which the second proof covers when the walk runs.
+  2. In the application: the requests of the frames are recorded for the
+     whole walk (`recordRequests`), and its last check fails on every
+     request of the frames that is not a GET, on any path of the host of
+     the frame, but one. Proposed: the check of today does less.
+     `writesOfTheFrame` counts the requests that are not a GET to the groups
+     of the tree alone, those of `cluster.x-k8s.io` and
+     `apiextensions.k8s.io` (R16); a write to the core API, to
+     `kamaji.clastix.io` or to any other group passes it, and the walk goes
+     further than the tree: it follows links into the details of the host,
+     and opens the Kamaji states. So the first pull request adds a second
+     function to `integration/__tests__/tree-checks.ts`, which counts every
+     request of the frames that is not a GET, on any path of the host of
+     the frame, and the walk uses that one; the session of the tree keeps
+     its own, as its spec has it. The one request left out, by its method
+     and its path, its query ignored, is `POST /api/metrics`, which the host
+     sends once as the frame of a cluster opens (F15). It is no write to a
+     cluster: its path is a route of the host, under `/api/`, while the host
+     serves the API of the cluster under `/api-kube/`, and the main process
+     answers it with the metrics that it asks the Prometheus of the cluster
+     for, by the queries in its body, which is a read (H10). No other
+     request that is not a GET came from the frames in 25 minutes of a
+     session that went through every place of the walk, no review of
+     access among them (F15), so nothing else is left out. The check is
+     seen failing on a write planted to the core API ("Seen failing").
+  3. On the cluster of the definitions: the version of every object of the
+     fixtures is read before and after the walk and has to be the same, as
+     the session of the tree reads them
+     (`integration/__tests__/cluster-tree.tests.ts`:253-270, 1620-1637);
+     nothing reconciles there (TESTING.md:90-94), so a version that moved is
+     a write. The demo cluster has no such proof, since its controllers
+     write its objects all the time (TESTING.md:554-556): there the first
+     two hold.
+- **What the walk changes in the application, and gives back.** One thing:
+  the check of the resize drags the edge of a column of the page of the
+  Clusters, which the host saves in its storage of the widths, in the
+  profile (H7). It gives back every column that the storage then holds for
+  the table, all ten after any drag, each with the reset of the host, and
+  reads that the widths are back and that the entry of the table in the
+  file of the storage is `{}` (F8); when it cannot, the walk ends as a
+  failure of the environment (P10, P16). It changes nothing of a
+  cluster. Beside it the walk does what
+  every session does to the application: it installs the checkout, opens a
+  cluster and sets the filter of namespaces (AGENTS.md:1592-1596), all in a
+  profile that goes at the end of the theme.
+- **What the command writes and downloads, and where.**
+
+  | What                                                                        | Where                                                                                                                                         | By whom, and what is left                                                                                                                                                                      |
+  | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | The fixtures of every state                                                 | The cluster of the definitions                                                                                                                | The command, through the scripts (P6). They stay, as after `pnpm e2e:fixtures:up`                                                                                                              |
+  | The second identity: its namespace, its account and its bindings            | The cluster of the definitions                                                                                                                | The restricted session, through the scripts, which deletes them at its end (TESTING.md:983-1003)                                                                                               |
+  | The kubeconfig of the second identity, with a token that lasts an hour      | The folder of the profile that the profile syncs, readable by the user alone                                                                  | The restricted session (TESTING.md:1016-1024). It goes with the profile                                                                                                                        |
+  | A label on the TenantControlPlane of `kamaji-healthy`, set and then removed | The cluster of the definitions, on an object of the fixtures                                                                                  | The session of the two extensions, with kubectl, which records both by the version of the answer (SPEC-0028, P18)                                                                              |
+  | The package of the Kamaji extension                                         | Downloaded from the npm registry and checked against its pin; kept by the scripts, with a `.sha256` beside it (SPEC-0028, P18)                | The session of the two extensions, the first time on a machine. It stays with the downloads of the scripts                                                                                     |
+  | A copy of the package of the Kamaji extension, with its `.sha256`           | A folder of its own under the temporary directory of the machine, `freelens-capi-kamaji-<random>` (clusters-kamaji.tests.ts:135-136, 331-333) | The session of the two extensions, from which the host installs it; the session removes the folder at its end (:378-381)                                                                       |
+  | The Kamaji extension, installed and then removed                            | The profile of the application                                                                                                                | The session of the two extensions (SPEC-0028, P18). It goes with the profile                                                                                                                   |
+  | The pinned files that `openRealProject` reads, when the downloads lack them | The downloads of the state folder of the scripts                                                                                              | The scripts, checked against their pins (e2e/scripts/commands.mts:1983-1988)                                                                                                                   |
+  | The lock of the state folder                                                | The state folder of the scripts                                                                                                               | Every session that opens a cluster through the scripts, for the time of a call (e2e/scripts/commands.mts:1910)                                                                                 |
+  | The local repository and the configuration of clusterctl                    | The state folder of the scripts                                                                                                               | The sessions of R11, which delete them and write them again at the first describe of each session (e2e/scripts/commands.mts:137-138, 562-572, 1985-1987). They stay                            |
+  | The main log of the application                                             | The profile, in the first form                                                                                                                | The first form, the output of Freelens dev. It goes with the profile; only the lines that an error of a check quotes reach the folder of the run, cleaned (P13)                                |
+  | The raw lines of the reporter                                               | The profile                                                                                                                                   | The reporter of the pass (P13). In the first form they go with the profile; in the second they stay in the folder of `--profile`, which the command does not remove, and the report says where |
+  | The folder `/tmp/xvfb-run.<random>` of a start, on Linux                    | The temporary directory                                                                                                                       | `xvfb-run`, in the first form. The command removes the one that its start made, found by name (P2; F6)                                                                                         |
+  | The limits of inotify, raised until the next restart, on Linux              | The machine                                                                                                                                   | `openRealProject`, as `pnpm demo:up` does, with `sudo -n`, or it says that it could not (e2e/scripts/commands.mts:1972; TRY-IT.md:31-36)                                                       |
+  | `dist/`                                                                     | The checkout                                                                                                                                  | The first form, by `pnpm build`                                                                                                                                                                |
+  | The profile, with its copies of the kubeconfigs                             | The temporary directory                                                                                                                       | The first form, which removes it at the end of each theme                                                                                                                                      |
+  | The folder of the run: screenshots, records, report                         | Outside the repository (P13)                                                                                                                  | The command. It stays until the person removes it                                                                                                                                              |
+
+  To the demo cluster the command writes nothing. `--walk-only` leaves the
+  sessions of P8 out: the writes to a cluster are then the fixtures alone,
+  and the command downloads nothing when the downloads of the scripts are
+  in place (P2).
+- **The profile is removed.** With its copies of the kubeconfigs and the
+  kubeconfig of the second identity, readable by the user alone while it
+  lives, also when a walk failed; a removal that failed is reported, not
+  passed over (kit, `docs/safety.md`, "Development and tests").
+- **The processes.** The command ends the application that it started, and
+  no other: the process group that it made, and then no process of its
+  session left, the proxies of the clusters included, which hold the socket
+  of the endpoint too (P2; F6). The session bus and the accessibility bus of
+  the user, which Electron may activate through the systemd of the user,
+  are not of that tree, serve every application of the user, and stay
+  (F6). A session that closes its browser closes its connection alone
+  (AGENTS.md:1635-1639).
+- **Synthetic data only.** Both clusters hold what the scripts made, so the
+  report and the screenshots carry no data of a real environment (kit,
+  `templates/pre-review-report.md`, "Rules"; `docs/safety.md`, "Data of real
+  environments"). The walk exports no storage state of the application, and
+  no entry of the catalog is a Secret (kit, `docs/safety.md`, "Browser
+  automation"). The records, the file of the reporter and the report are
+  cleaned of the paths of the machine (P13). The demo publishes the load
+  balancers of its workload clusters on every address of the machine
+  (TRY-IT.md:70-74): the pass changes nothing of that, and TRY-IT.md keeps
+  its warning.
+- **In CI.** The workflow of the pass has the permissions of the
+  integration workflow, `contents: read`
+  (.github/workflows/integration-tests.yaml:12-13), uploads the folders of
+  the walks alone, and keeps the artifact of the report and the screenshots
+  30 days (P13). For the section of the decisions the third form reads the
+  specs of the checkout of the run, and nothing more (P14).
+
+## Tests
+
+### Unit
+
+`pnpm test:unit` runs them (TESTING.md:19-20). Every function of the pass
+that judges is a function with no effect, and each has a case that it holds
+on and a case that it fails on (kit, `docs/testing.md`, "Checks worth
+trusting"). The readers that take cells, links and marks from a page are
+not functions with no effect: the planted runs try them ("Seen failing").
+
+- `test/pre-review-catalog.test.ts`: the catalog as data. Every entry has
+  its view, its place, its state, its cluster, its way in, at least one part
+  and a name for each screenshot; the names are unique, of lower case
+  letters, digits and hyphens, and the same at each call; every state of the
+  fixtures is opened by each place that the catalog lists as opened on
+  every state, the page of the Clusters, its details and the tree (P5);
+  every proof of the list "Not opened" names a test file that exists and a
+  case that the file holds, or is pending with the rule that brings it, and
+  a pending proof whose file exists fails (P7).
+- `src/renderer/index.test.tsx`, new cases: the registrations against the
+  catalog (P5): as they are on `main`, no problem, the entry of the sidebar
+  `clusters` under `cluster-api` told from the page `clusters`; with a page
+  more, with a panel of another kind or of other versions, with a second
+  menu item of one kind, each reported by its field and what tells it; with
+  a page with no id, named by its field and no id, and a second one,
+  reported by its field; with a field that the catalog does not know and
+  that is not empty, a status bar item, reported by the name of the field;
+  with an entry whose registration is gone, reported too.
+- `test/pre-review-checks.test.ts`: the functions of P9 to P11, on boxes,
+  texts and colors as a reader gives them. A link in a link. A cell of a
+  column with no text, one with an icon that has a name, and the empty cell
+  of the menu, which is no cell of a column. A reader that read nothing on
+  an entry with something to read. A row of the details with no value. The
+  words `123456`, `1234567s`, `12345`, a name and a digest that hold six
+  digits. A cell that is cut with a tooltip, and one with none. Two boxes
+  that share more than a pixel, and two that touch. A page wider than its
+  window; the list of the tree at 1024 wider than its box by 7 pixels,
+  which is no failure and is measured, and the document wider than the
+  window at 1024, which fails (F16). Rows read that are fewer than the
+  header of the list states; windows of the tree that share no row, and a
+  last row that was not reached. The widths of the columns before a drag
+  and after the resets, the same to a tenth of a pixel and not; a storage
+  whose entry for the table is `{}`, and one that still holds a column
+  (F8). What opened after a reference: the object named, another object,
+  each state of an object that is not found of the extension, and the
+  details of the host with an empty title and "Resource loading has
+  failed: ... not found" (F17). In the forms of F5: the border of a mark,
+  `rgb()`, that is the token of its tone read through an element, and one
+  that is another color; a background `color(srgb r g b / 0.2)` with the
+  channels of the token, and one with others; a word in the color of what
+  holds it, and one in another. The ratio of black on white,
+  21 to 1; that of a word on a background at 20 percent of a token over the
+  color under it (src/renderer/components/marks.module.scss:34); a mark of
+  a mixed tone at 7 to 1 in `high-contrast`, one under it, and one of the
+  tone of Unknown under it, which is measured and does not fail. A control
+  of the extension that Tab did not reach, one with no outline, the tree
+  with its outline on the row of its active node and none on the element
+  that holds the focus, which holds, and a control of the host with
+  neither, which is no failure and is measured. A failed request that an
+  entry expects, one that none does, and an `ERR_ABORTED` of a watch, which
+  is none (F13). A request that is not a GET on a path of the API of the
+  cluster, of the core API or of any group, and one on another path of the
+  host of the frame, each counted; `POST /api/metrics` with any query, not
+  counted, and a `POST` on another path under `/api/`, counted (F15).
+- `test/pre-review-report.test.ts`: the writer (P14). The head from the facts of
+  a run, with a tree that was not clean, with a walk that attached, and with
+  `dist/` found built. A row that passed, with its counts and what was read; one
+  that failed in two entries, each on a line with what was expected and what was
+  found; one that was not run, with its reason; one that held in three themes
+  and did not run in the fourth, which is `not run`; one that failed in a theme
+  and did not run in another, which is `FAILED` with both. The four verdicts of
+  P16 in the first lines, and two that hold together. The rows of "Checks" from
+  the catalog: with no record at all, every row of the catalog is there and
+  `not run` with its reason; a rule of the small size that one walk of each
+  cluster took is run, and one that no walk of a cluster took is `not run`. The
+  rows of the sessions of P8 from the lines of the reporter, a skipped case as
+  `not run`. "Not opened" and "For human judgment" written from the catalog with
+  no record at all, and "Measured" from the records alone, with the Tab stops of
+  the host. The head with the tag and the commit of Freelens, and a commit that
+  is not that of `v2.1.0`, said. The screenshots by theme with their sizes, and
+  a report of two themes that says two. Records and lines of the reporter that
+  quote the path of the checkout, of the home, of the temporary directory and a
+  path under `/@fs/` give a folder and a report that hold none. Two folders of
+  one theme and one cluster: the later one whole, said in the head. Records with
+  no closing line: the environment failed. Records of two commits are refused.
+  The section of the decisions under the delegation, from the specs of the
+  repository as they are: SPEC-0002 to SPEC-0005 and SPEC-0028, each with the
+  line of its approval and its rules marked "Proposed:" or "Decided:", each with
+  the link to its spec at the commit; SPEC-0001, which the maintainer approved,
+  left out; and on copies changed for the test, a spec whose approval names the
+  delegation added, one that marks no rule listed as a whole, one whose approval
+  no longer names it left out, a sentence that mentions the word "Proposed:" not
+  listed, a mark with no number listed by its section and its first sentence,
+  and a mark that starts a sentence inside an item listed. The third form given
+  the walks that a dispatch asked: a walk asked with no folder gives 2; every
+  row `not run` left out by the inputs gives "Incomplete by request"; one more
+  `not run` for another reason gives "Incomplete".
+- `test/pre-review-command.test.ts`: what the command decides, with no
+  effect (P2, P13, P16). The themes when none is given, a dark variant
+  before a light one; a theme with no variant, refused. The profile of a
+  theme: its sync entries and the two preferences of H3, in a folder that
+  starts with the temporary directory as the process reads it. The folder
+  of a run, and the refusal of one inside the checkout or inside the state
+  folder of the scripts. The sessions of each cluster in their order, one
+  file for each invocation, with and without `--walk-only`. The variables
+  of each tier, each of R12 with a value or a reason to have none, `CI`
+  removed even when the command was given it, and the refusal to start
+  with a variable of a planted run set. The profile taken: a `userData`
+  that is the folder of the pass joined with `FreelensDev`, and one that is
+  not, which gives 2 (F11). The end: the processes of the session read
+  after the signal, none left, and one left, which gives 2 and names it
+  (F6); the folder of `xvfb-run` found as the one new after the start, and
+  none or two new, which removes none (P2). The descendants on macOS, by a
+  pure function from a listing of `ps` of ids and parent ids: none left,
+  one left, which gives 2 and names it, and a grandchild counted among
+  them (P2). `TURBO_LOG_ORDER=stream` in the environment of every start of
+  Freelens dev, and a main log with no line when the endpoint answers,
+  which gives 2 (P2). The second form without
+  `--attach`, without `--profile` or without the main log, refused, and
+  with a cluster that is not up, 2.
+  The third form with two folders and no `--output`, refused. The sizes of
+  each walk from `--sizes` and its defaults. The exit from the outcomes,
+  for each form, as the two tables of P16 give it: 0, 1, 2 and 3; a skipped
+  case gives 2; a failed check and a failure of the environment give 2,
+  with both in the first lines; nothing failed and a row not run gives 3; a
+  run narrowed by an argument, `--sizes base` in a run in which no walk of a
+  cluster takes the other sizes among them, never gives 0. No file that the
+  command names registers a planted case (P8). The sessions of each walk
+  from the order of P2, none with `--walk-only`, each a row; a session with
+  no line of its own in the file of the sessions, and a file of the
+  sessions with no closing line, each giving 2 (P13, P14, P16).
+- `test/pre-review-reporter.test.ts`: the reporter of the pass (P16), on
+  cases made for it: a case that passed, one that failed with an
+  `EnvironmentFailure`, one with a `TargetRefusal`, one with a
+  `CommandFailure`, each classed by the
+  `name` that its class sets, one with an error of a name that the reporter
+  does not know, a failed check, one skipped, and a file whose import
+  throws with no case, a failure of the environment; each line with its
+  file, its name, its state and the names of the errors (F14). With it, a
+  case of the tests of the scripts that a `TargetRefusal` has the `name`
+  `TargetRefusal`, and cases that a command that fails and one that does
+  not complete each throw a `CommandFailure`, with the `name`
+  `CommandFailure` and the message of today.
+- `test/pre-review-walkthrough.test.ts`: TRY-IT.md against the catalog and
+  the scripts (P15), on the document as it is and on copies changed for the
+  test: a mark that names no entry, an entry of the demo that no step
+  marks, a step of part 4 with no mark, a `pnpm` command anywhere in the
+  document that is neither a script nor `pnpm install`, a flag of
+  `clusterctl` that is neither in `TREE_FLAGS` nor added by the wrapper of
+  the scripts. `pnpm install` in the document as it is holds.
+- `test/pre-review-read-only.test.ts`: the modules of the walk, by the
+  paths of P1, read only ("Safety"), each pattern of the check tried on a
+  line written for it, as `src/renderer/read-only.test.ts:170` tries its
+  own; and the session of the plants is not among the paths that it reads.
+- `test/environment.test.ts`, new cases: the workflow of the pass (P4). It
+  takes the version of kind where the integration workflow pins it
+  (TESTING.md:21-22); has a walk for each theme of P3 and each cluster, in
+  seven jobs, the two of `freelens` on the cluster of the definitions in
+  the one job of the first form; gives `--sizes all` to the walk of the
+  first theme asked on each cluster alone; leaves out the two steps of the
+  real project that write; has the permissions `contents: read`; uploads
+  the folder of every job whatever its walk did, and the folders of the
+  walks alone; gives the third form the walks that the run asked; keeps the
+  artifact of the last job 30 days, set on its upload (P13); runs its
+  last job whatever the others did; and runs when it is dispatched and on a
+  pull request of its own paths, never on a push, on a tag or on a
+  schedule.
+
+### In Freelens, on the definitions and the fixtures
+
+`integration/__tests__/pre-review.tests.ts`, which `pnpm test:integration`
+runs, on the cluster of the definitions with the fixtures of every state.
+
+1. It connects to the application, installs the checkout and opens the
+   cluster by its name. Expected: no error in either process; the theme of
+   the walk in both frames, when the walk names one (R4).
+2. For each entry of the catalog on this cluster, in its order: before a
+   group that depends on the window, the check of P6; then it opens the
+   entry, waits for its parts, takes its screenshots when it runs under
+   the command, and makes the checks of P9 to P11 that apply to it.
+   Expected: every check holds on `main`, the empty cell of the menu of the
+   page of the Clusters included; every reader read what the catalog says
+   is there. It asserts the value of no mark: those belong to the sessions
+   of the views.
+3. Under the command alone, the resize of a column, after the screenshots
+   of its entry. Expected: the width changes; after the reset of every
+   column that the storage holds, every width is back to a tenth of a
+   pixel, and the entry of the table in the file of the storage is `{}`
+   (P10; F8).
+4. Last, the check of "Safety". Expected: no request of the frames to the
+   API of the cluster that is not a read, of any group, and every object of
+   the fixtures at the version that it had.
+
+### With the real project
+
+`integration/__tests__/pre-review-real.tests.ts`, which
+`pnpm test:integration:real-project` runs, on the demo cluster: the same
+steps on the entries of the demo, after the wait of P6 for each Cluster,
+with every reference of the details followed and the keyboard path of P11.
+Expected: every check holds; each reference opened the object that it
+named; no request of the frames that is not a read. In the full pass the
+two sessions of R11 run after it and give the rows of the domain (P8).
+
+### The full pass
+
+Each form is run where it can be seen whole.
+
+- **The first form on a workstation**, in the second pull request:
+  `pnpm pre-review` with the four themes and both clusters. When no machine
+  at hand runs the application, the second pull request says so, records
+  the first form as not run, and the third, whose workflow runs it in a job
+  on every run with two themes, a start after an end among them, is where
+  it is first seen (P4): a test that was not run is unverified, not
+  passed.
+- **The workflow of the pass**, in the third pull request, on the pull
+  request that adds it: the seven jobs, one of them with the first form
+  and two themes, and the report of the last.
+
+Expected of both: the first lines "Every automated check passed", every row
+run, every screenshot of the catalog in every theme, and exit 0. No fact
+leaves a row `not run` (P16). The session of the two extensions is on `main`
+at `97458e4`, and it registers no planted case once the first pull request
+has changed it (P8; "Changes to the approved specs"): before that change a
+full pass would skip its planted case and exit with 2. The pull request
+states the durations, and the limits of P2 are revised from them (F7).
+
+### Seen failing
+
+A new check is run once against the broken case before it is trusted, and
+the line that was broken on purpose is printed (kit, `docs/testing.md`,
+"Checks worth trusting"). The unit cases above hold a failing case for
+every function that judges. They do not try the readers: a function fed
+boxes made by hand says nothing of the reader that takes them from a page,
+and a reader that finds nothing passes every rule of the form "no ...". So
+every rule of P9 to P11 that reads the page has a plant, and three rules
+hold for all of them.
+
+- **A plant changes the page itself**, as the session of the tree plants
+  its own (AGENTS.md:1357-1363): it removes an element, empties one, moves
+  one, or sets a style on the element itself, through the frame. It never
+  adds a stylesheet that finds its element by the selector of the check: a
+  check that read the wrong element would then fail with the plant and
+  pass without it, and prove nothing. Where the defect is one that the view
+  decides, such as where a link leads or a color written in a stylesheet,
+  the plant is a build of the extension made for it, from a change that is
+  no part of the pull request, as SPEC-0028 sees its focus fail "on a
+  build whose details give no focus back"
+  (docs/specs/SPEC-0028-other-control-plane.md:2669-2670).
+- **A plant finds what it changes by another way than the reader of its
+  check**: by the test ids that the sessions of the views use for that
+  element, where the reader goes by role, by column or by `data-tone`.
+- **A planted case is no case of the walk.** The plants live in
+  `integration/__tests__/pre-review-plants.tests.ts` (P1), each case set by
+  a variable that counts only when it holds a value, as those of the
+  session of the tree (AGENTS.md:1585-1590). In a normal run of the suite
+  its cases are skipped, as the planted cases of the sessions are today
+  (`integration/__tests__/cluster-tree.tests.ts`:1592;
+  `integration/__tests__/clusters.tests.ts`:1700). The command never runs
+  that file and does not start with one of its variables set (P2), so a
+  planted case is no row of a report, and its being skipped is never
+  `not run`. Each planted case opens one entry, plants, runs the reader and
+  the function of its check on it, and expects the check to fail with the
+  words of the plant; it undoes what it planted by loading the page again.
+
+The plants, each a variable `TEST_PLANT_...` of that session:
+
+| Plant                             | What it changes in the page                                                                                                                                                                                                                                             | The check that must fail                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `COLOR`                           | A build whose word of a mark takes a fixed color written in its stylesheet, the value that the word has in a list in `freelens` dark, `#8e9297` (H9)                                                                                                                    | One theme to a run. Run in `freelens` light, the check of the colors of P10 fails on every mark of a list, and the ratio of P11 falls; run in `freelens` dark, it holds, which the run shows too. The default theme gives its text different colors in its two variants (H9). This is the defect that the kit calls a fallback for one theme only (kit, `docs/design.md`, "Forbidden"). The unit test of the stylesheets fails on that build too (src/renderer/styles.test.ts:93): the plant is there to see the check of the walk fail |
+| `BORDER`                          | The border of a mark gets a color that is no token                                                                                                                                                                                                                      | The border of P10                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `MISSING_PART`                    | The row Tree of the details of a Cluster is removed from the page                                                                                                                                                                                                       | The parts of P9, on that entry, naming the row; and the keyboard path of P11, which no longer reaches its button                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `EMPTY_CELL`                      | The text of the cell Version of one row of the page of the Clusters is removed                                                                                                                                                                                          | The cells of P10, naming the row and the column, while the cell of the menu stays empty and does not fail                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `EMPTY_ROW`                       | The value of a row of the details is removed                                                                                                                                                                                                                            | The rows of the details of P10                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `NESTED_LINK`                     | A reference of the details is moved into another                                                                                                                                                                                                                        | No link in a link                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `RAW_DIGITS`                      | The text of a cell is set to `1234567s`                                                                                                                                                                                                                                 | Quantities are humanized                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `DEAD_LINK`                       | A build whose details draw the link of a reference to an object that does not exist, the name of its target changed where the view computes it, as SPEC-0028 plants a build                                                                                             | What a reference opened, which must fail on the states of F17, an empty title and "Resource loading has failed: ... not found", and on the GET answered 404 as a failed request of P9, both seen in the planted run                                                                                                                                                                                                                                                                                                                     |
+| `NO_RESET`                        | Under the conditions of the resize, the reset is skipped after the drag                                                                                                                                                                                                 | The width that is not back and the storage that holds the columns: a failure of the environment, and the walk ends. The plant then resets every column that the storage holds itself, and the run reads the entry of the table `{}` (F8)                                                                                                                                                                                                                                                                                                |
+| `MISSING_ROW`                     | A build of the page of the Clusters whose list renders one row fewer than the Clusters that it holds, the row of one Cluster left out where the view builds its rows, as `DEAD_LINK` and `COLOR` are planted builds; never rows removed from the page, which React owns | Every row: the rows read are fewer than the header of the list states                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `NO_ENTER` and `NO_FOCUS_BACK`    | A listener on the name of a row stops the key Enter before the view gets it; a build whose details give no focus back on Escape, as SPEC-0028 plants it                                                                                                                 | Enter opens the details, and the focus comes back on the name that opened them, of P11                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `NO_EMPTY_STATE`                  | The element of the empty state is removed after a search that matches nothing                                                                                                                                                                                           | The empty state of P10                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `TWO_LINES` and `PARTS_TOGETHER`  | A cell is given a height of two lines; two parts of a cell are moved onto each other                                                                                                                                                                                    | One line, and parts apart                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `NO_TOOLTIP`                      | The tooltip of a cell that is cut is removed                                                                                                                                                                                                                            | A long value has a tooltip                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `OVERLAP` and `OVERFLOW`          | The value of a row of the details is moved over its label; an element of the page is given a width wider than the window                                                                                                                                                | Nothing overlaps, and nothing overflows                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `LOW_CONTRAST`                    | In `high-contrast`, the background of a mark of a mixed tone is set near the color of its word; and that of a mark of Unknown too                                                                                                                                       | The 7 to 1 of P11 on the first, and not on the second, which is measured alone                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `NO_OUTLINE`                      | The outline of the name of a row is taken away as a style of its own                                                                                                                                                                                                    | The focus that is drawn, of P11                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `PAGE_ERROR` and `FAILED_REQUEST` | The frame logs an error; the frame asks the API of the cluster for a kind that it does not serve                                                                                                                                                                        | The first two checks of P9; and, with the cluster answering in both ways, a failed check of a view and no failure of the environment (P16)                                                                                                                                                                                                                                                                                                                                                                                              |
+| `WRITE`                           | A label on the Cluster of `healthy`, through the API of the host in the frame, removed at the end through the scripts, as the session of the tree plants it (`integration/__tests__/cluster-tree.tests.ts`:1592-1619)                                                   | The last check, twice: a request that is not a read, and a version that moved                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `WRITE_CORE`                      | A label on the Namespace of `healthy`, through the API of the host in the frame, a request to the core API, removed at the end through the scripts                                                                                                                      | The last check, on the request. The run prints that `writesOfTheFrame` of today counts none for it: the write that the check of the two groups would have passed                                                                                                                                                                                                                                                                                                                                                                        |
+
+The two writes are planted on the cluster of the definitions alone. The
+plants that write to no cluster run on the demo cluster too, on one entry
+each, with `TEST_KIND_CLUSTER_NAME` naming it (R12), since the walk of the
+demo has its own wiring of the readers, of the recorder and of the keyboard
+path. The plants of the keyboard path, `NO_OUTLINE`, `NO_ENTER`,
+`NO_FOCUS_BACK` and the keyboard half of `MISSING_PART`, run on the demo
+cluster alone, where the keyboard path runs, so they are seen in the second
+pull request (F10).
+
+They are run in the pull request that adds their check, on a machine at
+hand that runs the application, or in CI from a branch that is no part of
+the pull request, as the session of the tree ran the plants of its page
+from the branch of its screenshots (AGENTS.md:1362-1363).
+
+And four of the command, each seen once: with nothing answering on the
+endpoint of `--attach`, the second form exits with 2 and leaves records
+whose last line says that the environment failed, from which the third form
+writes a report with every row `not run`; with a theme that the host does
+not have, the walk ends at the case of the theme, with 2; with an
+application started on another profile, the first form stops at the check
+of the profile, with 2, before it opens a cluster; and with `--walk-only`
+on a run where every check holds, exit 3 and "Incomplete".
+
+The session of the two extensions keeps its two plants, each now a branch
+inside the case that it plants for (P8): its planted run with
+`TEST_PLANT_SECRET_READ` set must fail on the check of the Secrets of its
+step 7, "The frame read a Secret", and on nothing else, which the first pull
+request records ("Changes to the approved specs").
+
+A planted run is written down as seen failing only once it has run and
+failed where it should; until then the notes of the pull request say that
+it is still to be seen (kit, `docs/testing.md`, "Checks worth trusting").
+The log of each, with its planted line, goes to the reviewer of the diff
+(kit, `docs/review.md`, "The independent reviewer").
+
+### Manual verification
+
+The pass takes the place of the check of the themes that the specs of the
+views recorded by hand ("Changes to the approved specs"). Two checks stay
+with a person.
+
+1. Before a report is handed over, the contributor looks at every screenshot
+   of the run (kit, `docs/testing.md`, "What runs when"). Expected: each
+   shows the entry of its name, in the theme of its folder, settled, with no
+   spinner and no tooltip, its lists at their top and no column dragged. A
+   defect that only a screenshot shows gets a check of the walk that fails
+   on it, then its fix. The look at every screenshot of the first full pass
+   is recorded under "Notes and deviations" at the closure, with its date
+   and its commit, since a spec is Verified when its manual checks are
+   recorded (kit, `docs/specs.md`, "Statuses").
+2. The review of the milestone, which is no test of this spec: its outcome
+   is recorded here, with date, role and verdict (P17).
+
+## The plan of the pull requests
+
+The draft is reviewed by a session with none of its author's context, and
+the facts of Freelens were probed before the approval, all of F1 to F17 but
+the measure F7 and F14, which the second pull request reads in Vitest
+("Facts probed in Freelens"; kit, `docs/review.md`, "The independent
+reviewer"). The spec is then approved in the pull request
+that introduces it, which moves the row of the roadmap to `Draft` and then
+to `Approved` (kit, `docs/process.md`, "The loop"). Then three pull
+requests, each a slice that is tested on its own and leaves every job of CI
+green.
+
+| Pull request                                                | What it adds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Facts that it rests on                                                        | What keeps CI green                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Documents that it completes                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. The walk on the cluster of the definitions               | The catalog with the entries of M1 on that cluster; the functions of P9 to P11 and their readers; `pre-review.tests.ts` and the session of the plants; the attribute of `TextButton` (P10); the wide check of the requests in `tree-checks.ts` ("Safety"); the helper of the case of the theme and of the screenshot, which the session of the tree shares and through which it keeps taking its nine screenshots (P8); the planted read of the Secrets of the session of the two extensions as a branch of the case of its step 7 (P8); the unit tests of the catalog, of the checks, of the registrations and of the reads                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | F2, F3, F4, F5, F7, F8, F9, F13, F15, F16, F17                                | The new session runs in the job of the integration tests of the pull request itself, in the theme of its profile, with no screenshot and no resize, its length measured against the limit of the step (P4); the unit tests in theirs; `tsc -p integration` and `tsc -p e2e/scripts`; knip, whose globs hold the new files (knip.jsonc:24, 34). A change under `e2e/scripts/` also starts both jobs of the test environment and the check of the pins (.github/workflows/test-environment.yaml:26; .github/workflows/e2e-pins-check.yaml:17), which must stay green. The plants of the walk are seen failing, but those of the keyboard path, which the second pull request sees; and the planted run of the session of the two extensions with `TEST_PLANT_SECRET_READ` fails on the check of the Secrets of its step 7 | TESTING.md: the row of the pass in "Layers", the sessions that `pnpm test:integration` runs, a section for the walk and its plants, "Continuous integration". AGENTS.md, "Workflows": the sessions and their variables. The notes of SPEC-0004, SPEC-0005 and SPEC-0028 ("Changes to the approved specs"), and the comment of the plants of the session of the two extensions. The roadmap: "In PR, the first of three"           |
+| 2. The walk on the demo cluster, the command and the report | The entries of the demo in the catalog and the marks of TRY-IT.md (P15); `pre-review-real.tests.ts`, among the sessions of the real tier, with the paths of `test-environment.yaml`; `pre-review.mts`, `pre-review-report.mts` with the section of the decisions under the delegation (P14), `pre-review-reporter.mts` and the script `pre-review` of `package.json`; the `name` of the classes of the errors of the environment, `TargetRefusal` of the scripts among them, and `CommandFailure`, the class of a failed command of the scripts, each with its unit case (P16; F14); the start of the application with `TURBO_LOG_ORDER=stream`, and the end on macOS from a listing of `ps`, with its unit case (P2); the two screenshots more of the restricted session (P8); the end of the screenshots of the session of the tree, which the walk takes over under the command (P8); the keyboard path and its plants, on the demo cluster (P11); the unit tests of the report, of the command, of the reporter and of the walkthrough; the first full pass on a workstation, or the record that it was not run ("The full pass") | F1, F2, F6, F7, F10, F11, F12, F14                                            | The new session runs in the job of the real project, which the paths of the pull request start; the restricted session, changed, runs in the job of the integration tests; the unit tests. The four planted runs of the command and the plants of the keyboard path are seen failing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | TRY-IT.md: the marks, part 5, the theme, what the pass leaves, and the activities of `freelens-capi-mp`, never Idle (P15; F12). TESTING.md: `pnpm pre-review` in "Commands", the session in "Tests of the real tier", what the command writes and downloads in "Safety". AGENTS.md: "Common Commands" and the scripts. The notes of SPEC-0004 and SPEC-0005 for the restricted session. The roadmap: "In PR, the second of three" |
+| 3. The full pass in CI                                      | `.github/workflows/pre-review.yaml`, with its job of the first form and the 30 days of its artifact (P13); the cases of `test/environment.test.ts` for it; the first full run in CI, on the pull request itself                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | None. The third part of SPEC-0028 is on `main` at `97458e4` ("The full pass") | The workflow runs on the pull request, by its own paths, ends with 0, and its report is in the pull request; the limits of P2 are revised from its durations                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | TESTING.md, "Continuous integration", with the sentence on what a workflow uploads. AGENTS.md, "Workflows". The notes of SPEC-0004, SPEC-0005 and SPEC-0028 ("Changes to the approved specs"). The roadmap: "In PR, the third of three"; this spec: Implemented                                                                                                                                                                   |
+
+What a probe or the first run of a check finds wrong in a view is fixed
+first, in a pull request of its own through the loop, with the check as the
+test that fails without the fix (kit, `docs/testing.md`, "Non-regression
+policy"): a pull request of this plan does not land with a check that it
+knows to fail.
+
+After the third merge comes the closure: the runs of `main` are checked,
+the workflow of the pass is dispatched once on `main`, every screenshot of
+that run is looked at and the look recorded ("Manual verification"), and a
+small follow-up moves the row of the roadmap to `Done` and this spec to
+Verified (kit, `docs/process.md`, "The loop").
+
+The pass before the review of M1 is no pull request of this spec. It is
+dispatched on `main` once every row of M1 is `Done`, the overview of
+SPEC-0006 and the three parts of SPEC-0028 included, each with its entries
+in the catalog (P17), and after the closure of the last (kit,
+`docs/process.md`, "Milestone review"). It runs in Freelens dev built from
+the tag `v2.1.0`; its report and its screenshots stay as an artifact of
+the run for 30 days, and at the review of M1 they are brought to the
+maintainer on a private page, as the maintainer decided on 2026-12-01
+("Notes and deviations"). Proposed: a review that falls after those 30
+days dispatches it again (P13).
+
+## Changes to the approved specs
+
+Each is made in its spec, under "Notes and deviations", in the pull request
+that needs it, and the description of that pull request calls it out (kit,
+`docs/specs.md`, "Evidence"). Every change to a session of an approved spec
+is in this list.
+
+- **SPEC-0004, SPEC-0005 and SPEC-0028, "Manual verification".** Each keeps
+  the check of the themes of its views with its pull requests "until the
+  pass before the review of M1 runs it (SPEC-0007)": SPEC-0005 and
+  SPEC-0028 show the screenshots in a comment of the pull request, and
+  SPEC-0004 records them with it. From the third pull request of this spec,
+  the check of the themes of a pull request that touches a view is a run of
+  the workflow of the pass, dispatched on its branch, or the way of the kit
+  for a pull request from a fork (P4).
+- **SPEC-0005, "Tests" and "Manual verification": the session of the
+  tree.** In the first pull request the case of the theme and the
+  screenshot move to a helper that it imports (P1), and it still takes its
+  nine screenshots. In the second, which brings the command, it takes no
+  screenshot any longer: the walk takes each of its nine under the
+  command, the details of a Machine of `rolling-out` and the trees from
+  their top included (P7, P12). Its checks, its planted runs and its case
+  of the theme stay.
+- **SPEC-0004, P23, and SPEC-0005, "With a restricted identity": the
+  restricted session.** It gains two screenshots, of Restricted and of
+  Partial on the page of the Clusters, and takes its four through the
+  shared helper (P8). In the second pull request, which completes the notes
+  of both specs.
+- **SPEC-0004, P18, and SPEC-0005, P5 and P17: `TextButton`.** It gains the
+  attribute that says what it opens (P10). No view shows anything else, and
+  the unit cases of the details assert the attribute. In the first pull
+  request.
+- **SPEC-0005, "Safety": `integration/__tests__/tree-checks.ts`.** It gains
+  the function that counts a request that is not a read to any group
+  ("Safety"). `writesOfTheFrame` and the session of the tree do not change.
+  In the first pull request.
+- **SPEC-0028, P18: the session of the two extensions.** Proposed: its
+  planted read of the Secrets, a case of its own on `TEST_PLANT_SECRET_READ`
+  at `97458e4` (`integration/__tests__/clusters-kamaji.tests.ts`:651-658),
+  becomes a branch at the start of the case of its step 7, the check of the
+  Secrets that it plants for (:660), as the read of the TenantControlPlanes
+  is a branch of the case of step 6 on `TEST_PLANT_TENANT_READ` (:621-629),
+  and the comment of its plants says so (:44-46). A normal run then
+  registers no planted case and skips nothing (P8, P16). The planted run
+  with `TEST_PLANT_SECRET_READ` set must still fail, on the check of the
+  Secrets of step 7 alone ("The frame read a Secret"), and the pull request
+  records that run ("Seen failing"). Nothing else of it changes: the full
+  pass runs it with its screenshots and its writes (P8). In the first pull
+  request. No other session that the command runs registers a planted case
+  (P8), so no other spec changes for it.
+- **SPEC-0028, P19**, which leaves to this spec whether the pass runs on
+  the cluster of the definitions too: it does (P7).
+- **SPEC-0002, "Scope"**, which leaves the pass to a spec of its own:
+  nothing of it changes, and `pnpm pre-review` joins its commands in
+  TESTING.md.
+- **SPEC-0002: `TargetRefusal` and `CommandFailure`.** The class of the
+  scripts (e2e/scripts/commands.mts:319) sets its `name` to the name of the
+  class, so that the reporter of the pass classes it by that name (P16;
+  F14). Proposed: a class beside it, `CommandFailure`, with its `name`, is
+  what the scripts throw where they throw a plain `Error` today, when a
+  command does not complete or fails (e2e/scripts/commands.mts:255, 260,
+  2036), so that the reporter classes a failed command as a failure of the
+  environment by its `name` (P16). It extends `Error` and keeps the
+  message, so a caller that catches an `Error` gets what it gets today. No
+  script changes what it does. In the second pull request, each with its
+  unit case.
+
+## Notes and deviations
+
+Filled during implementation. What the draft already knows:
+
+Where the pass departs from the kit, and why.
+
+| The kit                                                                                                                                                                | This pass                                                                                                                                                                                          | Why                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The pass runs in a real Freelens (kit, `docs/review.md`)                                                                                                               | In Freelens dev built from the tag `v2.1.0` (R1)                                                                                                                                                   | It is the harness of every session of this extension, as the template has it, and the kit puts the pass on "the same machinery" (kit, `docs/testing.md`, "Layers"). As the maintainer decided on 2026-12-01: the first decision below                                                                                                                                                               |
+| It runs on the demo cluster                                                                                                                                            | On the demo cluster, and on the cluster of the definitions                                                                                                                                         | The demo holds two Clusters; every other state exists as a fixture alone (P7)                                                                                                                                                                                                                                                                                                                       |
+| It takes the list of the views from the registrations                                                                                                                  | The views from the registrations, what to open in each from a catalog, and a test that fails when they disagree, on any field of the registrations (P5)                                            | A registration names no object, no state and no way to reach one                                                                                                                                                                                                                                                                                                                                    |
+| A screenshot of the details of every object of the demo                                                                                                                | Every object checked; one node of each kind photographed                                                                                                                                           | A screenshot is there to be looked at (P12)                                                                                                                                                                                                                                                                                                                                                         |
+| It opens every write dialog                                                                                                                                            | None in M1                                                                                                                                                                                         | M1 registers no action (R7); from M3 (P17)                                                                                                                                                                                                                                                                                                                                                          |
+| The report has a head, one table with two outcomes, and two lists (kit, `templates/pre-review-report.md`)                                                              | Two more verdicts, a third outcome, the themes and the sizes walked in the head, the lists "Not opened" and "Measured", and the section "Decisions under the delegation": the six additions of P14 | A run that could not be judged or was not whole is neither of the two verdicts of the template; a check that was not run is not passed; the maintainer has to know what no screenshot shows; a measure of a run is not written with the checks; the decisions under the delegation go in the report of the milestone, as the maintainer decided on 2026-12-01 (P14, P16; the second decision below) |
+| A screenshot is `<theme>-<view>.png` (kit, `templates/pre-review-report.md`)                                                                                           | A folder for each theme, and in it `<place>-<state>...png`                                                                                                                                         | A view is opened in many states, and two runs compare folder by folder (P12)                                                                                                                                                                                                                                                                                                                        |
+| The screenshots of a view in each theme come from a machine at hand, or from CI on a branch made for them and deleted after (kit, `docs/testing.md`, "What runs when") | From a machine at hand with `pnpm pre-review`, or from the workflow of the pass dispatched on the branch of the pull request; for a pull request from a fork, the way of the kit                   | The workflow is on `main`, so no branch is made for a branch of the repository (P4)                                                                                                                                                                                                                                                                                                                 |
+| A check is seen failing once                                                                                                                                           | Every rule that reads the page has a plant that changes the page                                                                                                                                   | A reader that finds nothing would pass ("Seen failing")                                                                                                                                                                                                                                                                                                                                             |
+
+Where the kit is silent, which is said here so that the kit can settle it
+(kit, `AGENTS.md`, "Rules that hold at every step"): it asks no contrast
+ratio (P11); it gives a run two outcomes, and none for a run in which
+nothing failed and something was not run (P16); it does not say how the
+report reaches the maintainer, or for how long it is kept, which the third
+decision below settles for this extension (P13); and its template of the
+report has no place for the decisions that it lists "in the report of the
+milestone", which the second decision below settles (P14).
+
+Decisions of the maintainer. The draft asked three questions, each with a
+default that it took meanwhile, and the maintainer answered them on
+2026-12-01, each with the option that its question proposed. Each answer
+below is first written as it was decided; what follows it, the sources and
+what it changes, is the draft's. Of the defaults of the draft, the first is
+what was decided; the second had kept the list in the specs alone; the
+third had the artifact of CI as what the review reads, with no private
+page.
+
+1. **The packaged release.** Decided by the maintainer on 2026-12-01: the pass
+   before the review of M1 runs in Freelens dev built from the tag `v2.1.0`; the
+   packaged release of Freelens is tried at the release, in M4, as for every
+   extension. The sources that the draft gave for its default: the kit has the
+   pass on "the same machinery on the demo cluster", and the row "Integration in
+   Freelens" runs on "the harness of the template" (kit, `docs/testing.md`,
+   "Layers"); the harness of this repository is Freelens dev over the protocol
+   (TESTING.md:14; R1); and the roadmap puts the official package at the exit of
+   M4 (ROADMAP.md:98-99), where P17 leaves it to SPEC-0027. The review itself is
+   held in a real Freelens (kit, `docs/process.md`, "Milestone review"). What it
+   changes: nothing of P2 to P16; the scope says where the packaged release is
+   tried ("Scope"), and the plan when the pass before the review of M1 runs
+   ("The plan of the pull requests").
+2. **The decisions under the delegation.** Decided by the maintainer on
+   2026-12-01: the decisions taken under the delegation, of SPEC-0002 to
+   SPEC-0005 and SPEC-0028, go in a section of the report of the milestone, each
+   with the link to its spec. The sources: the kit has them listed "in the
+   report of the milestone" for the maintainer to confirm at the review (kit,
+   `docs/process.md`, "Delegation for a milestone", "Milestone review"), and the
+   five specs record their approval under the delegation (SPEC-0002 to SPEC-0005
+   and SPEC-0028, "Approval"). What it changes: P14 gains the section and the
+   way the writer fills it from the specs, which is proposed; the unit cases of
+   the writer gain it ("Tests"); the second pull request writes it; TRY-IT.md
+   says how to read it (P15).
+3. **Where the report stays.** Decided by the maintainer on 2026-12-01: the
+   report and the screenshots stay as an artifact of the run of CI for 30 days,
+   and at the review of M1 they are brought to the maintainer on a private page.
+   The sources: the kit uploads the screenshots of CI as artifacts of a run
+   (kit, `docs/testing.md`, "What runs when"), and says that the report is in
+   the maintainer's hands before the review (kit, `docs/review.md`, "The
+   pre-review pass"). What it changes: P13 says it, and P15 has TRY-IT.md say
+   it; the workflow sets the 30 days on the upload ("Tests"), and a review that
+   falls after them dispatches the pass again, which the draft proposes (P13);
+   the pass before the review of M1 is dispatched so that its artifact is in its
+   30 days at the review ("The plan of the pull requests").
+
+The facts F1 to F6, F8 to F13 and F15 to F17 were probed before the
+approval, and each is written above with what was tried and what it
+showed, and the rule that stands on it; F7 is measured by the pull
+requests, and F14 was read in part and is read whole in the second. No rule
+that waits for a probe is left waiting at the approval (kit,
+`docs/specs.md`, "Evidence"): the parts that the probe did not reach each
+have a rule that runs on its own (P16).
+
+The second revision of the draft, after the second round of review and the
+probe of its facts on a Linux machine under `xvfb-run`. The probe settled
+the facts that it reached: each is now written as a fact, and none says
+what holds "until probed". F4 and F12 did not hold: the unit test of the
+registrations is the rule (P5), and the walk waits for the health of each
+Cluster of the demo alone, once in each walk, since `freelens-capi-mp` is
+never Idle, which TRY-IT.md is corrected to say (P6, P15). F8 held with a
+change: every column that the storage holds is given back, all ten after
+any drag, and the storage is read from its file (P10). F11 gave the check
+of the profile (P2); F6 the end of the application by the session of its
+process group, the folder of `xvfb-run` removed by name and the buses of
+the user left (P2, "Safety"); F15 the second proof of "reads only", every
+request that is not a GET but the one of the metrics of the host
+("Safety"); F2, F3, F5, F9, F10, F13, F16 and F17 the rules of P3, P4 and
+P9 to P12. F1 held and is not used yet, for the reasons that it gives. No
+row is left `not run` by a fact, and no check left the catalog for "For
+human judgment": every fallback that remains runs on its own (P16). The
+second round changed the keyboard path, which reads the controls of the
+extension where the views draw their focus and measures those of the host
+without failing on them (P11); `CI`, removed from the sessions, so that a
+session that cannot run skips and is a failure of the environment (P2,
+P16); how a registration is named, with no id among them (P5); the
+screenshots of the session of the tree, kept until the second pull request
+(P8); the rows of the report, from the catalog, and the sizes, taken once
+for each cluster (P4, P12, P14); the dispatch of a subset (P4, P16); the
+planted builds of `DEAD_LINK` and `COLOR`, and the plants of every row and
+of the keys ("Seen failing"); the marks of the decisions under the
+delegation (P14); the job of the first form, with two themes (P4); the
+`name` of the classes of the errors of the environment (P16; F14); and the
+minor points of both reviews. Each fact of the probe is written whole,
+with what was tried and what was seen, and cites no file outside the
+repository (kit, `docs/specs.md`, "Evidence").
+
+The third revision of the draft, after the third review. The session of the
+two extensions came to `main` at `97458e4`, and the draft reads it there
+("Upstream reference"). It registered a planted case, which every full pass
+would have skipped and counted as a failure of the environment, so the
+first pull request makes it a branch of the case that it plants for, as
+its other plant already is, and lists the change with its planted run (P8;
+"Changes to the approved specs"); the other sessions that the command runs
+register none. The rows of the sessions of P8 come from the order of P2,
+and their file has a closing line (P13, P14, P16); a failed command of the
+scripts gets a class of its own, `CommandFailure` (F14, P16); the command
+starts Freelens dev with `TURBO_LOG_ORDER=stream` (P2, P4); the first walk
+asked of each cluster takes the sizes on every run, a dispatch too (P4);
+the descendants on macOS come from a listing of `ps` by a function with a
+unit case, and the first full pass on macOS is where that end is first
+seen (P2, P14); `MISSING_ROW` is a planted build ("Seen failing"); the
+installed Vitest has a prefix of its own ("Upstream reference"); and
+"Safety" lists the temporary folder of the package of the Kamaji
+extension. Each rule added is "Proposed:" with its reason.
+
+The reviews of the milestones are recorded here, each with its date, its
+role, its commit, the verdict of the pass and that of the review (P17).
