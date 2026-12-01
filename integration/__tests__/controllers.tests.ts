@@ -24,7 +24,7 @@
 // The checks of the overview come with the pull request that brings it (SPEC-0006, "Notes and deviations"). The end of
 // the session, also when a step failed, deletes the namespace of the Deployments and checks that it is gone.
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { applyObjects, openDefinitions, removeObjects } from "../../e2e/scripts/commands.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
 import {
@@ -48,7 +48,7 @@ import {
   recordRequests,
   selectNamespaces,
 } from "./extension-helpers";
-import { detailsOf, expandAll, openTree, settledRows, TREE_PAGE, tooltipLines } from "./tree-page";
+import { detailsOf, expandAll, openTree, rowInView, settledRows, TREE_PAGE, tooltipLines } from "./tree-page";
 
 import type { Frame, Locator } from "playwright";
 
@@ -151,7 +151,16 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
     removeObjects(cluster, CONTROLLERS_NAMESPACE);
     applyObjects(cluster, CONTROLLERS_NAMESPACE, controllerDeployments());
     // The status that the cluster wrote on each Deployment, before a view is read: a change of Kubernetes shows here.
-    await expect.poll(() => statusProblems(deploymentsJson()), { timeout: 120 * 1000, interval: 1000 }).toEqual([]);
+    // `vi.waitFor`, since Vitest refuses `expect.poll` in a hook.
+    await vi.waitFor(
+      () => {
+        const problems = statusProblems(deploymentsJson());
+
+        if (problems.length > 0)
+          throw new Error(`The cluster has not written the status of H20: ${problems.join("; ")}`);
+      },
+      { timeout: 120 * 1000, interval: 1000 },
+    );
 
     session = await connectApp();
     recorder = recordRequests(session.window);
@@ -251,7 +260,7 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
       const rootLines = await tooltipLines(
         frame,
         opened().session.window,
-        tree.locator(`[id$="${ROOT}"]`).getByTestId("capi-tree-condition"),
+        (await rowInView(tree, ROOT)).getByTestId("capi-tree-condition"),
       );
 
       expect(rootLines.join("\n")).toContain(`Stale: ${CAUSE}`);
@@ -259,7 +268,7 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
       const configLines = await tooltipLines(
         frame,
         opened().session.window,
-        tree.locator(`[id$="${configs[0].id}"]`).getByTestId("capi-tree-condition"),
+        (await rowInView(tree, configs[0].id)).getByTestId("capi-tree-condition"),
       );
 
       expect(configLines.join("\n")).toContain(`Stale: ${BOOTSTRAP}`);
@@ -337,10 +346,11 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
     stepTimeout,
   );
 
-  it("step 5: sends no request but a GET to the API of the cluster, and no request for Deployments without the selector", () => {
-    const requests = (recorder?.requests() ?? []).filter(
-      (request) => request.at >= from && request.url.includes("/api-kube/"),
-    );
+  it("step 5: sends no request but a GET to the groups that the views read, and no request for Deployments without the selector", () => {
+    // The groups of Cluster API and of its providers, of the definitions, and `apps` of the Deployments (SPEC-0006,
+    // "Safety").
+    const groups = /\/api-kube\/apis\/(?:[^/]*cluster\.x-k8s\.io|apiextensions\.k8s\.io|apps)\//;
+    const requests = (recorder?.requests() ?? []).filter((request) => request.at >= from && groups.test(request.url));
 
     expect(
       requests.filter((request) => request.method !== "GET").map((request) => `${request.method} ${request.url}`),
