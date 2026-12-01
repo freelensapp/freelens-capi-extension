@@ -4074,3 +4074,81 @@ and not by the maintainer, each for the review of the milestone:
   each with the tooltip that the providers are read only where the cluster
   serves the Clusters at `v1beta2` (P15), the rows coming from the
   definitions alone.
+- **What is changing.** `src/common/views/overview-changes.ts` takes the
+  Clusters of the rows of the list with their results, never the `items` of a
+  store (P3), and gives the rows of P9, eight at first and a count of the
+  rest, and, with `changesNextAt`, the earliest instant that a result names,
+  at which the overview evaluates the model again (P13), so that a row that
+  passes its threshold moves then and not before. Where the spec is silent:
+  the tooltip of an activity gives the length of its threshold in seconds,
+  which the page words as a duration of the host, and for Blocked, Unknown and
+  Paused that it has none; the cell Through names where the model reads an
+  activity of the Cluster itself, "From its condition" and its type, "From its
+  deletion timestamp", "From spec.paused", "From the annotation
+  cluster.x-k8s.io/paused", or both; rows of one start come by the namespace
+  and the name of their Cluster, then by the order of the closed set; Rollout
+  paused comes after Paused, in the tone terminated. What the spec gets wrong:
+  the cell Through of P9 says that the own Provisioning of a Cluster shows that
+  the Cluster has written no `ControlPlaneInitialized` yet, which never shows:
+  the model gives a Cluster its own Provisioning only while that condition is
+  `False`, reads the activity Unknown while none is written, and gives
+  Provisioning through a part where one provisions
+  (`src/common/status/activity.ts:565-577`); the module has no words for it,
+  and a case holds what the model does.
+- **Why.** `src/common/views/overview-reasons.ts` groups the objects that need
+  a look, read as plain data with their results, or with the reason of
+  SPEC-0004, P18 for one that the overview cannot read, which the caller gives.
+  What the spec gets wrong, and the rule taken: the first point of P8 says that
+  a group rests on the condition that sums its objects up, while its own unit
+  case puts the KamajiControlPlane of `kamaji-version-refused`, whose summary
+  `Available` is `True`, in a group that rests on `TenantControlPlaneCreated
+  False Pending`; a Degraded health whose summary is `True` rests on the first
+  issue that the model gives it, a condition by its type, its status and its
+  reason, a Machine as "Machine with" and its condition, a MachinePool and a
+  resource by their state. Where the spec is silent: "the groups of one tone"
+  are those of one token of P4, ranked as the groups of P4 meet them from the
+  last, error, warning, info, vague, `transparent`, ok, then by the number of
+  their objects, their kind, their words and the words of their group; the
+  words of SPEC-0005, P10 without their numbers, as "Machines available of the
+  replicas" and "Targets healthy of those expected", and a summary that is not
+  written as its type and "not written"; a health stale with nothing else to
+  look at rests on the causes of its marks, each once, and a pause by its own
+  annotation with no mark on "Paused"; a stuck deletion on "Deleting Blocked"
+  or "Deleting past its threshold", with the condition that it comes from; the
+  tooltip names each object `<namespace>/<name>`, sorted, with the headline of
+  the condition that its group rests on, else its message, else its reason;
+  the part waits while an object waits for an input, and an object of a kind
+  with no status is in the group with no health. Left unsaid by the spec: P5
+  lets a deleting object with the mark Older generation need a look, as the
+  KamajiControlPlane of `kamaji-deleting`, in the group with no health, which
+  the expectations of that state will say.
+- **The filter.** `src/common/views/overview-filter.ts` reads what the other
+  parts computed of each Cluster, its result, whether it needs a look, the
+  kinds of the numbers of which it holds an object that needs a look, the
+  groups of "Why" that hold one of its objects and the providers that serve
+  it, and gives the Clusters that each value keeps, the counts, with the
+  spinner while a Cluster that they count waits, and the buttons. A word of
+  health is matched whole; `changing` reads the activities that hold, which
+  never hold Idle or Unknown; and `stale` keeps a mark Paused. Where the spec
+  is silent: the words of the button of a value that a card, a group or a
+  provider set, "With Machines that need a look", "That need a look
+  themselves" for the Clusters, "With" and the kind of a group with its words,
+  and "Served by" and the label of a provider; and a value that names no list
+  presses "Need a look".
+- **The numbers, what needs a look and the slices.**
+  `src/common/views/overview-counts.ts` holds the thirteen groups of P4,
+  which "Why" and the address read, the rule of P5 for one object and for the
+  Clusters, the six panels, and the slices and the passes of P12. Where the
+  spec is silent: a panel waits whole while an object that it counts waits for
+  an input; the share that the card calls healthy counts Healthy alone;
+  neither Healthy nor "Healthy, stale" says a stale count after its words, and
+  every other group says it, Unknown among them; the functions that choose
+  what a panel counts give identities, the control planes by the reference of
+  a Cluster read, the MachineDeployments, the MachinePools and the Machines by
+  the label `cluster.x-k8s.io/cluster-name` of a Cluster read, the
+  ClusterClasses by the class reference of the topology, in the namespace of
+  the Cluster where it names none, and the page turns each into its object,
+  or into Not read or Not found (SPEC-0004, P18); the state of the passes is
+  pure, a change during a pass marking one more pass, at most one waiting,
+  and the page queues each slice after a frame; a slice holds whole Clusters
+  until it holds the 200 Machines that P12 proposes, or they run out.

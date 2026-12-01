@@ -282,9 +282,10 @@ src/
                                  #   show, the selector of a ClusterResourceSet, the names of the variables, and the
                                  #   tenant of a KamajiControlPlane with its row (SPEC-0028, P14, P17), what the
                                  #   read of the providers holds, with the lines that the details say of it
-                                 #   (SPEC-0006, P20), and the functions of the overview: its address and the rows
-                                 #   of its providers, of "Why" and of "What is changing" (SPEC-0006, P2, P8 to P10),
-                                 #   each tested
+                                 #   (SPEC-0006, P20), and the functions of the overview: its address, its numbers
+                                 #   and what needs a look, the evaluation in slices, the filter of its list, and the
+                                 #   rows of "Why", of "What is changing" and of its providers (SPEC-0006, P2 to P5,
+                                 #   P7 to P10, P12), each tested
 test/freelens-extensions.ts      # Runtime stub of @freelensapp/extensions for Vitest
 test/status-objects.ts           # The objects of the fixtures of SPEC-0002 that the unit tests of the model start from
 test/fixture-sets.ts             # The fixtures of SPEC-0002, read from their files for the unit tests of the views
