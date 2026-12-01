@@ -77,13 +77,13 @@ export const REFUSAL: ReadFailure = {
     'deployments.apps is forbidden: User "reader" cannot list resource "deployments" in API group "apps" at the cluster scope',
 };
 
-// A Deployment of a provider, in the status that the cluster writes: `Available` with its status, its reason and its
-// transition, and the count of its available replicas, which an absent count leaves out (H20).
+// A Deployment of a provider, in the status that the cluster writes: `Available` with its status, `Unknown` among them,
+// its reason and its transition, and the count of its available replicas, which an absent count leaves out (H20).
 export function providerDeployment(
   name: string,
   namespace: string,
   provider: string | undefined,
-  available: "True" | "False" | undefined,
+  available: "True" | "False" | "Unknown" | undefined,
   options: { availableReplicas?: number; reason?: string; since?: string; resourceVersion?: string } = {},
 ): KubeObjectData {
   return {

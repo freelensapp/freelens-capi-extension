@@ -339,6 +339,8 @@ describe("the model of the Deployments of the providers", () => {
       updatedReplicas: 1,
       readyReplicas: 1,
       availableReplicas: 1,
+      unavailableReplicas: 1,
+      terminatingReplicas: 1,
       conditions: [
         {
           type: "Available",
@@ -374,6 +376,8 @@ describe("the model of the Deployments of the providers", () => {
         updatedReplicas: 1,
         readyReplicas: 1,
         availableReplicas: 1,
+        unavailableReplicas: 1,
+        terminatingReplicas: 1,
         conditions: [
           {
             type: "Available",

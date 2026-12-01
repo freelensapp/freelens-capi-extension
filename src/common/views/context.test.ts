@@ -574,6 +574,28 @@ describe("the controllers, from the read of the providers (SPEC-0006, P10, P20)"
     });
   });
 
+  it("say each reason once for one provider, and take an `Available` `Unknown` as not known, never not available (P10)", () => {
+    const one = providerDeployment("a", "capi-system", "cluster-api", "True", {
+      availableReplicas: 1,
+      since: "2026-12-01T08:00:00Z",
+    });
+    const down = providerDeployment("c", "capi-system", "cluster-api", "False", { since: "2026-12-01T07:00:00Z" });
+    const downToo = providerDeployment("g", "capi-system", "cluster-api", "False", { since: "2026-12-01T08:00:00Z" });
+    const statusUnknown = providerDeployment("h", "capi-system", "cluster-api", "Unknown", {
+      reason: "DeadlineExceeded",
+      since: "2026-12-01T06:00:00Z",
+    });
+
+    // One provider, several Deployments: each reason once.
+    expect(contextWith(providersOf(source("deployments", [downToo, down]))).context.controllers).toEqual({
+      "cluster-api": { available: false, since: "2026-12-01T07:00:00Z", reason: "MinimumReplicasUnavailable" },
+    });
+    // `Available` with another status than `True` or `False` is not known.
+    expect(contextWith(providersOf(source("deployments", [one, statusUnknown]))).context.controllers).toEqual({
+      "cluster-api": { available: "unknown" },
+    });
+  });
+
   it("take the Deployment over the object of the operator of the same provider", () => {
     const scaled = providerDeployment("capi-controller-manager", "capi-system", "cluster-api", "True");
     const { context } = contextWith(
