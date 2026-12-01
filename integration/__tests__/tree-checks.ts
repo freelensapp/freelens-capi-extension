@@ -8,7 +8,8 @@
 // the counts of the rows against the expectations written by hand, the lines of the cells of a row, the first rows that
 // the page draws against the answers to its lists, the node that a key makes active and the scroll that a move leaves,
 // the first row in view and the scroll at which rows go above it, the rows of the tree in the tree of accessibility of
-// Chromium, and the requests of the frame that write. Each returns
+// Chromium, and the requests of the frame that write, to the groups of the tree and, for the walk of the pass before a
+// milestone review, to any group (SPEC-0007, "Safety"). Each returns
 // what differs, empty when nothing does, so that a session reports every difference of a step at once. Its name does
 // not match `*.tests.ts`, so Vitest does not collect it as a session.
 
@@ -558,6 +559,23 @@ export interface Sent {
 // them (SPEC-0005, "Safety"; SPEC-0004, "Notes and deviations").
 export function writesOfTheFrame(requests: readonly Sent[]): Sent[] {
   return requests.filter((request) => readsAGroupOfTheTree(request.url) && request.method !== "GET");
+}
+
+// The one request of the frames that is not a GET and is no write to a cluster: the route of the host for the metrics,
+// under `/api/`, which the host sends once as the frame of a cluster opens and answers with what it asks the
+// Prometheus of the cluster for, a read, while it serves the API of the cluster under `/api-kube/` (SPEC-0007, "Safety";
+// H10; F15).
+const METRICS_ROUTE = "/api/metrics";
+
+// Every request of the frames that is not a GET, to any group and on any path of the host of the frame, but `POST
+// /api/metrics`, told by its method and its path, its query ignored: the check of "Safety" of the walk of the pass
+// before a milestone review, which follows links into the details of the host and opens the Kamaji states, so that a
+// write to the core API or to any other group fails it (SPEC-0007, "Safety", the second proof). `writesOfTheFrame`
+// counts the groups of the tree alone, and the session of the tree keeps it, as its spec has it.
+export function writesOfAnyGroup(requests: readonly Sent[]): Sent[] {
+  return requests.filter(
+    (request) => request.method !== "GET" && !(request.method === "POST" && pathOf(request.url) === METRICS_ROUTE),
+  );
 }
 
 // The lists and the gets of the tree of a Cluster of a namespace that the frame sent, by their addresses, to which no

@@ -33,6 +33,7 @@ import {
   treeWindowProblems,
   widthProblems,
 } from "../e2e/scripts/pre-review-checks.mts";
+import { writesOfAnyGroup, writesOfTheFrame } from "../integration/__tests__/tree-checks";
 
 import type { FocusControl, MarkColors, MarkContrast, Opened } from "../e2e/scripts/pre-review-checks.mts";
 
@@ -468,5 +469,40 @@ describe("the keyboard (P11)", () => {
       problems: [],
       measured: [`${WHERE}: the control of the host the search: Tab stops on it, its focus a line of 2 px under it`],
     });
+  });
+});
+
+describe("the requests that are not a GET, to any group (Safety; F15)", () => {
+  const frame = "https://0123abcd.renderer.freelens.app";
+
+  it("count a request that is not a GET to the API of the cluster, of the core API or of any group, and on another path of the host of the frame", () => {
+    const requests = [
+      { method: "PATCH", url: `${frame}/api-kube/apis/cluster.x-k8s.io/v1beta2/namespaces/a/clusters/b` },
+      { method: "PATCH", url: `${frame}/api-kube/api/v1/namespaces/freelens-capi-healthy` },
+      { method: "DELETE", url: `${frame}/api-kube/apis/kamaji.clastix.io/v1alpha1/namespaces/a/tenantcontrolplanes/b` },
+      { method: "POST", url: `${frame}/api-kube/apis/authorization.k8s.io/v1/selfsubjectaccessreviews` },
+      { method: "PUT", url: `${frame}/version` },
+    ];
+
+    expect(writesOfAnyGroup(requests)).toEqual(requests);
+    // The check of the groups of the tree passes the write to the core API, and those of the other groups but its own:
+    // the write that the wide check is there for (WRITE_CORE).
+    expect(writesOfTheFrame(requests).map((request) => request.method)).toEqual(["PATCH", "DELETE"]);
+  });
+
+  it("leave out POST /api/metrics with any query, and count a POST on another path under /api/, and no GET", () => {
+    expect(
+      writesOfAnyGroup([
+        { method: "POST", url: `${frame}/api/metrics?start=1764619200&end=1764622800&step=60` },
+        { method: "POST", url: `${frame}/api/metrics` },
+        { method: "GET", url: `${frame}/api-kube/api/v1/namespaces/a/secrets` },
+      ]),
+    ).toEqual([]);
+    expect(writesOfAnyGroup([{ method: "POST", url: `${frame}/api/metrics/other` }])).toEqual([
+      { method: "POST", url: `${frame}/api/metrics/other` },
+    ]);
+    expect(writesOfAnyGroup([{ method: "PUT", url: `${frame}/api/metrics` }])).toEqual([
+      { method: "PUT", url: `${frame}/api/metrics` },
+    ]);
   });
 });
