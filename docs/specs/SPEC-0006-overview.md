@@ -3774,13 +3774,13 @@ On 2026-12-01, after the fourth review of this draft:
 
 The first pull request, the read of the providers and `controllers` on the views
 that exist. It brings what point 1 of the plan lists, but case 14 of the
-restricted session and the part of case 15 with every namespace selected (below).
-The rules of the facts that the probe settled are those that the code takes,
-with no fallback, as this spec says: the selector in the list, through the getter
-`query` of the store, and in the watch, through an own property `getWatchUrl` of
-the API (H15); and the release of the read by a microtask, in the one function
-that the effects call, `holdProvidersRead` (H17). Decided while implementing, and
-not by the maintainer, each for the review of the milestone:
+restricted session (below). The rules of the facts that the probe settled are
+those that the code takes, with no fallback, as this spec says: the selector in
+the list, through the getter `query` of the store, and in the watch, through an
+own property `getWatchUrl` of the API (H15); and the release of the read by a
+microtask, in the one function that the effects call, `holdProvidersRead` (H17).
+Decided while implementing, and not by the maintainer, each for the review of
+the milestone:
 
 - **Where the model lives.** `ProviderDeployment` is in
   `src/renderer/api/context/context-models.ts`, where this spec puts its unit
@@ -3849,7 +3849,10 @@ not by the maintainer, each for the review of the milestone:
   between two cases; the expectations of a case keep their pages. Case 13 ends
   with the read refused again in a frame loaded again, so that its notice does
   not reach the next case; case 15 expects the refusals of the kinds of the page
-  in the namespace of the Deployments, which no access grants.
+  in the namespace of the Deployments, which no access grants, and its part with
+  every namespace selected grants the kinds of the views over the whole cluster,
+  with the same grant of the read, since the identity of its first part may not
+  list the Clusters there, and its page would show no row.
 - **The Deployments of P21.** The one with no label of a provider is scaled to
   none too, so that no Pod of the three is ever made but that of `cluster-api`,
   which no node takes; their containers name an image that is never pulled.
@@ -3861,8 +3864,7 @@ Left to a later run, and not reached by this pull request: case 14, whose parts
 need a frame for an identity that may not list the namespaces and the
 accessible namespaces of a cluster set in the profile of Freelens dev, which no
 session of this repository makes yet (the facts that no probe reached, 4); the
-part of case 15 with every namespace selected, whose page of the Clusters the
-identity of the case may not read over the whole cluster; the runs that show the
+runs that show the
 checks of cases 12, 13 and 15 failing on a planted run; and the times of P21 on a
 runner. No session of this pull request was run before CI: the machine where it
 was written runs no session in Freelens.

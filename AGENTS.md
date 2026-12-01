@@ -1393,7 +1393,9 @@ logged by either process:
   whole cluster and not followed, its mark kept with its time under the notice
   for the controllers until a view reads it anew; and the read granted in the
   namespaces of `healthy` and of the Deployments alone, read with the filter
-  after the refusal over the whole cluster, its mark followed.
+  after the refusal over the whole cluster, its mark followed, and, with every
+  namespace selected, which the host reads over the whole cluster, no mark and
+  the refusal in the details.
 - `controllers.tests.ts` is the session of the controllers (SPEC-0006, P21),
   on the cluster of the definitions with the namespaces of `healthy` and of
   `no-status` selected. It makes through the scripts, with `applyObjects`, in

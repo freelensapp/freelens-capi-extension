@@ -211,6 +211,12 @@ const PROVIDERS_IN_TWO: Access = {
   ...PROVIDERS_REFUSED,
   providers: { scope: "namespaces", namespaces: [HEALTHY, CONTROLLERS_NAMESPACE] },
 };
+// The same grant of the read, with every kind of the views over the whole cluster, for the part of case 15 with every
+// namespace selected, whose page the identity of its first part may not list over the whole cluster.
+const PROVIDERS_IN_TWO_PAGE_OVER_THE_CLUSTER: Access = {
+  scope: "cluster",
+  providers: { scope: "namespaces", namespaces: [HEALTHY, CONTROLLERS_NAMESPACE] },
+};
 const CLUSTER_SELF_LINK = (namespace: string, name: string) =>
   `/apis/cluster.x-k8s.io/v1beta2/namespaces/${namespace}/clusters/${name}`;
 
@@ -1302,7 +1308,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
   );
 
   it(
-    "case 15: the read of the providers granted in the namespaces of healthy and of the Deployments alone, refused over the whole cluster, reads them with the filter and gives the mark, followed (SPEC-0006, P3, P20)",
+    "case 15: the read of the providers granted in the namespaces of healthy and of the Deployments alone, refused over the whole cluster, reads them with the filter and gives the mark, followed, and, with every namespace selected, gives none (SPEC-0006, P3, P20)",
     async () => {
       const { session, frame } = opened();
       const leftOutBefore = session.refusalsLeftOut().length;
@@ -1337,6 +1343,24 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         ]);
         await expect.poll(() => healthyStale(page), viewTimeout).toBe(false);
         await settle(page);
+
+        // Every namespace selected: the host reads them over the whole cluster in one request, refused, so no second
+        // load is made, and no view carries the mark; the details say the refusal. The kinds of the page are granted
+        // over the whole cluster for this part, since the identity of the first part may not list the Clusters there.
+        await makeControllers();
+
+        const every = await startStep(PROVIDERS_IN_TWO_PAGE_OVER_THE_CLUSTER, { reload: true });
+
+        await selectNamespaces(frame, []);
+        await expect.poll(() => listedNames(every), viewTimeout).toContain(HEALTHY_CLUSTER);
+        expect(await healthyStale(every)).toBe(false);
+
+        const held = await detailsOfHealthy(every);
+
+        await held.getByTestId("capi-details-providers-held").waitFor(viewTimeout);
+        expect(await held.getByTestId("capi-details-health-stale").count()).toBe(0);
+        await closeDetails(held);
+        await settle(every);
         expectRefusalsSeen([listPath({ group: "apps", version: "v1", plural: "deployments" })], leftOutBefore);
         expect(await session.errors()).toEqual([]);
       } finally {
