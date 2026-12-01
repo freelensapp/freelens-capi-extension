@@ -22,8 +22,9 @@
 // 4. live: the Deployment of `cluster-api` scaled to none keeps the mark, its reason now that no replica runs, in the
 //    row, the details and the node, and, deleted, takes it away from them, with no reload: no list of the Deployments
 //    after the first mark of the step;
-// 5. the check of "Safety": every request of the frame to the API of the cluster is a GET, a list or a watch, and every
-//    request for Deployments carries the selector.
+// 5. the check of "Safety": every request of the frame to the groups that the views read is a GET, a list or a watch,
+//    and every request for Deployments carries the selector; the host itself posts its reviews of access. The session
+//    records its own writes, made through the scripts and never from the frame, each with its time, and prints them.
 //
 // The checks of the overview come with the pull request that brings it (SPEC-0006, "Notes and deviations"). The end of
 // the session, also when a step failed, deletes the namespace of the Deployments and checks that it is gone.
@@ -110,6 +111,13 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
   // The moment from which the frame shows a page of the extension, before which the host may show the page that it
   // restored as the cluster opened, whose requests are its own.
   let from = 0;
+  // The writes of the session, each made through the scripts and never from the frame, with its time and what it
+  // wrote, which step 5 prints beside its check of the requests of the frame (SPEC-0006, P21, step 5).
+  const writes: string[] = [];
+
+  function wrote(what: string) {
+    writes.push(`${new Date().toISOString()}: ${what}`);
+  }
 
   function opened(): { session: AppSession; frame: Frame } {
     if (!session || !frame) throw new Error("The cluster is not open");
@@ -171,7 +179,13 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
   beforeAll(async () => {
     // What a run that was killed left goes first.
     removeObjects(cluster, CONTROLLERS_NAMESPACE);
+    wrote(`deleted the namespace ${CONTROLLERS_NAMESPACE}, if a run that was killed left it`);
     applyObjects(cluster, CONTROLLERS_NAMESPACE, controllerDeployments());
+    wrote(
+      `applied ${controllerDeployments()
+        .map((deployment) => deployment.metadata.name)
+        .join(", ")} in ${CONTROLLERS_NAMESPACE}`,
+    );
     // The status that the cluster wrote on each Deployment, before a view is read: a change of Kubernetes shows here.
     // `vi.waitFor`, since Vitest refuses `expect.poll` in a hook.
     await vi.waitFor(
@@ -443,6 +457,7 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
         "--replicas",
         "0",
       ]);
+      wrote(`scaled ${CORE_DEPLOYMENT} to no replica`);
       await expect
         .poll(() => scaledDownProblems(deploymentsJson()), { timeout: 120 * 1000, interval: 1000 })
         .toEqual([]);
@@ -472,6 +487,7 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
 
       // Deleted: the mark leaves the node and the details of the node, open, and then the row of the page.
       cluster.kubectl(["delete", "deployments.apps", CORE_DEPLOYMENT, "--namespace", CONTROLLERS_NAMESPACE, "--wait"]);
+      wrote(`deleted ${CORE_DEPLOYMENT}`);
       await expect
         .poll(
           async () => ({
@@ -499,7 +515,10 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
     stepTimeout,
   );
 
-  it("step 5: sends no request but a GET to the groups that the views read, and no request for Deployments without the selector", () => {
+  it("step 5: sends no request but a GET to the groups that the views read, and no request for Deployments without the selector, the writes of the session made through the scripts", () => {
+    // The writes of the session, through the scripts, which the requests of the frame below never include.
+    console.log(`The writes of the session, through the scripts:\n${writes.join("\n")}`);
+
     // The groups of Cluster API and of its providers, of the definitions, and `apps` of the Deployments (SPEC-0006,
     // "Safety").
     const groups = /\/api-kube\/apis\/(?:[^/]*cluster\.x-k8s\.io|apiextensions\.k8s\.io|apps)\//;
