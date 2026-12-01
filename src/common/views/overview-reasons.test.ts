@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import { EXPECTED_REASONS } from "../../../integration/__tests__/overview-expectations";
-import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
+import { CAPTURE, fixtureSet, STATES } from "../../../test/fixture-sets";
 import { ObjectSet, path } from "../../../test/status-views";
 import { pausedByAnnotation } from "./cluster-tree";
 import {
@@ -82,6 +82,46 @@ describe("the groups of Why, on the states of the fixtures", () => {
       expect(reasons.groups.map(written)).toEqual(expected);
     });
   }
+
+  it("are written for every state of the fixtures, and for no other", () => {
+    expect(Object.keys(EXPECTED_REASONS).sort()).toEqual([...STATES].sort());
+  });
+
+  it("put a deletion past its 15 minutes in the group with no health past its threshold, resting on its stage, as on deleting a quarter of an hour later", () => {
+    const set = setOf("deleting");
+    const later = CAPTURE + (15 * 60 + 14) * 1000;
+    const deleting = set.objects
+      .filter((object) => object.kind === "Cluster" || object.kind === "MachineDeployment")
+      .map((object): ReasonObject => {
+        const read = reasonObject(set, object);
+
+        return read.read.state === "read"
+          ? { ...read, read: { ...read.read, status: set.statusOf(object, later) } }
+          : read;
+      });
+
+    expect(reasonsOf(deleting).groups.map(written)).toEqual([
+      "Cluster | With no health, past its threshold | Deleting past its threshold, from Deleting True WaitingForWorkersDeletion | 1 | 1",
+      "MachineDeployment | With no health, past its threshold | Deleting past its threshold, from Deleting True Deleting | 1 | 1",
+    ]);
+    // Within its 15 minutes, the same deletion needs no look.
+    expect(reasonsOf(objectsOf(set, ["Cluster", "MachineDeployment"])).groups).toEqual([]);
+  });
+
+  it("wait while an object waits for an input, the groups made of the others", () => {
+    const set = setOf("machine-without-node");
+    const waiting: ReasonObject = {
+      kind: "Machine",
+      name: "waiting",
+      namespace: "freelens-capi-machine-without-node",
+      cluster: "freelens-capi-machine-without-node/freelens-capi-machine-without-node",
+      read: { state: "pending" },
+    };
+    const reasons = reasonsOf([...objectsOf(set), waiting]);
+
+    expect(reasons.pending).toBe(true);
+    expect(reasons.groups.map(written)).toEqual(EXPECTED_REASONS["machine-without-node"]);
+  });
 });
 
 describe("what a group rests on", () => {

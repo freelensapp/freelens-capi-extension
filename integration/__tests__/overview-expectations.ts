@@ -184,17 +184,120 @@ export const EXPECTED_CHANGES: Readonly<Record<string, ChangeExpectation>> = {
 // `Available` `True`, its Upgrading refused for good, in the tone of a warning (SPEC-0028, P1). On
 // `machine-without-node` the Machine that no Node reaches reads Unknown from its `Ready` `Unknown`, and its MachineSet
 // counts no Machine available of its replicas.
+//
+// The other states, from the rows of SPEC-0003, "The fixtures of SPEC-0002 give these results", at the capture, where
+// the 30 minutes of each Cluster keep every activity in the tone of progress (SPEC-0003, P2), and from the summaries
+// and the reasons that the sets write; an object that the table of SPEC-0003 does not name, such as a MachineSet or a
+// KubeadmControlPlane beside the parts that it lists, by the rule of its kind: a health Degraded rests on the first
+// issue that the model gives it, a MachineSet and a MachinePool on their replicas, and a result that has no status
+// on its summary, not written (P8). `without-topology` has none, every summary `True`. On `kamaji-deleting` the
+// KamajiControlPlane is deleting within its 15 minutes, with no health, and keeps the mark Older generation, which P5
+// counts as a reason to look whatever the health, so that it is in the group with no health, resting on that mark.
 export const EXPECTED_REASONS: Readonly<Record<string, readonly string[]>> = {
   deleting: [],
   healthy: [],
+  "kamaji-deleting": ["KamajiControlPlane | With no health | Older generation | 1 | 1"],
+  "kamaji-healthy": [],
+  "kamaji-not-ready": [
+    "KamajiControlPlane | Unhealthy | Available False NotAvailable | 1 | 1",
+    "Cluster | Unhealthy, in progress | Available False NotAvailable | 1 | 1",
+    "MachineDeployment | Unhealthy, in progress | Available False NotAvailable | 1 | 1",
+    "MachineSet | Unhealthy, in progress | Machines available of the replicas | 1 | 1",
+    "Machine | Unknown | Ready Unknown ReadyUnknown | 1 | 1",
+  ],
+  "kamaji-paused": [],
+  "kamaji-provisioning": [
+    "Cluster | Unhealthy, in progress | Available False NotAvailable | 1 | 1",
+    "KamajiControlPlane | Unknown | Available not written | 1 | 1",
+  ],
+  "kamaji-scaling": [
+    "Cluster | Unhealthy | Available False NotAvailable | 1 | 1",
+    "KamajiControlPlane | Unhealthy | Available False NotAvailable | 1 | 1",
+  ],
+  "kamaji-sleeping": [
+    "KamajiControlPlane | Unhealthy | Available False NotAvailable | 1 | 1",
+    "Cluster | Unhealthy, in progress | Available False NotAvailable | 1 | 1",
+    "MachineDeployment | Unhealthy, in progress | Available False NotAvailable | 1 | 1",
+    "MachineSet | Unhealthy, in progress | Machines available of the replicas | 1 | 1",
+    "Machine | Unknown | Ready Unknown ReadyUnknown | 1 | 1",
+  ],
+  "kamaji-upgrading": [],
   "kamaji-version-refused": [
     "KamajiControlPlane | Degraded, past its threshold | TenantControlPlaneCreated False Pending | 1 | 1",
+  ],
+  "machine-pool-without-machines": [
+    "Cluster | Degraded, in progress | ControlPlaneMachinesReady False NotReady | 1 | 1",
+    "KubeadmControlPlane | Degraded, in progress | MachinesReady False NotReady | 1 | 1",
+    "Machine | Unhealthy, in progress | Ready False NotReady | 1 | 1",
+    "MachinePool | Unknown | This MachinePool has no Machines: its counters count the instances of its provider, whatever the readiness of their Nodes. | 1 | 1",
+  ],
+  "machine-pools": [
+    "Machine | Unhealthy, in progress | Ready False NotReady | 2 | 1",
+    "Cluster | Degraded, in progress | ControlPlaneMachinesReady False NotReady | 1 | 1",
+    "KubeadmControlPlane | Degraded, in progress | MachinesReady False NotReady | 1 | 1",
+    "MachinePool | Unhealthy, in progress | Machines available of the replicas | 1 | 1",
   ],
   "machine-without-node": [
     "MachineSet | Unhealthy, in progress | Machines available of the replicas | 1 | 1",
     "Machine | Unknown | Ready Unknown ReadyUnknown | 1 | 1",
   ],
+  "no-status": [
+    "Cluster | Unknown | Available not written | 1 | 1",
+    "ClusterClass | Unknown | VariablesReady not written | 1 | 1",
+    "DevCluster | Unknown | Ready not written | 1 | 1",
+    "KubeadmControlPlane | Unknown | Available not written | 1 | 1",
+    "Machine | Unknown | Ready not written | 1 | 1",
+    "MachineDeployment | Unknown | Available not written | 1 | 1",
+    "MachineHealthCheck | Unknown | Targets healthy of those expected | 1 | 1",
+    "MachinePool | Unknown | Machines available of the replicas | 1 | 1",
+    "MachineSet | Unknown | Machines available of the replicas | 1 | 1",
+  ],
   paused: [],
+  provisioning: [
+    "Machine | Unhealthy, in progress | Ready False NotReady | 2 | 1",
+    "Cluster | Unhealthy, in progress | Available False NotAvailable | 1 | 1",
+    "KubeadmControlPlane | Unhealthy, in progress | Available False NotAvailable | 1 | 1",
+    "MachineDeployment | Unhealthy, in progress | Available False NotAvailable | 1 | 1",
+    "MachineSet | Unhealthy, in progress | Machines available of the replicas | 1 | 1",
+  ],
+  remediation: [
+    "MachineHealthCheck | Degraded | Machine with HealthCheckSucceeded False HasRemediateAnnotation | 1 | 1",
+    "Cluster | Unhealthy, in progress | Available False NotAvailable | 1 | 1",
+    "Machine | Unhealthy, in progress | Ready False NotReady | 1 | 1",
+    "MachineDeployment | Unhealthy, in progress | Available False NotAvailable | 1 | 1",
+    "MachineSet | Unhealthy, in progress | Machines available of the replicas | 1 | 1",
+  ],
+  "rolling-out": [
+    "Cluster | Degraded, in progress | WorkerMachinesReady False NotReady | 1 | 1",
+    "Machine | Unhealthy, in progress | Ready False NotReady | 1 | 1",
+    "MachineDeployment | Degraded, in progress | MachinesReady False NotReady | 1 | 1",
+    "MachineSet | Unhealthy, in progress | Machines available of the replicas | 1 | 1",
+  ],
+  "scaling-down": [
+    "Cluster | Degraded, in progress | WorkerMachinesReady False NotReady | 1 | 1",
+    "MachineDeployment | Degraded, in progress | MachinesReady False NotReady | 1 | 1",
+    "MachineSet | Degraded, in progress | MachinesReady False NotReady | 1 | 1",
+  ],
+  "scaling-up": [
+    "Machine | Unhealthy, in progress | Ready False NotReady | 2 | 1",
+    "Cluster | Unhealthy, in progress | Available False NotAvailable | 1 | 1",
+    "KubeadmControlPlane | Degraded, in progress | EtcdClusterHealthy False NotHealthy | 1 | 1",
+    "MachineDeployment | Unhealthy, in progress | Available False NotAvailable | 1 | 1",
+    "MachineSet | Unhealthy, in progress | Machines available of the replicas | 1 | 1",
+  ],
+  "scaling-up-held": [
+    "Cluster | Unhealthy, in progress | Available False NotAvailable | 1 | 1",
+    "KubeadmControlPlane | Degraded, in progress | MachinesReady False NotReady | 1 | 1",
+    "Machine | Unhealthy, in progress | Ready False NotReady | 1 | 1",
+    "MachineDeployment | Unhealthy, in progress | Available False NotAvailable | 1 | 1",
+    "MachineSet | Unhealthy, in progress | Machines available of the replicas | 1 | 1",
+  ],
+  upgrading: [
+    "Cluster | Degraded, in progress | ControlPlaneMachinesReady False NotReady | 1 | 1",
+    "KubeadmControlPlane | Degraded, in progress | MachinesReady False NotReady | 1 | 1",
+    "Machine | Unhealthy, in progress | Ready False NotReady | 1 | 1",
+  ],
+  "without-topology": [],
 };
 
 // The groups of the numbers and what needs a look (SPEC-0006, P4, P5).
