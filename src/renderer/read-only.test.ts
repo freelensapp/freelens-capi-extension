@@ -102,10 +102,25 @@ const READS_LAST_APPLIED = new RegExp(
 );
 
 // The Secrets (SPEC-0028, "Safety"): no module of the views names the API of Secrets of the host, `secretsApi`, or its
-// store, nor requests the plural `secrets`, as a segment of an address or as the name of a resource. The views read no
-// Secret: not the kubeconfig of another cluster that a KamajiControlPlane names, and not the Secrets that the provider
-// and Kamaji make for a Cluster and a tenant (SPEC-0001, A3).
-const SECRETS = /\b(?:secretsApi|secretsStore|secretApi|secretStore)\b|(?:\/|["'`])secrets(?:\/|["'`]|\b)/;
+// store; nor the model of a Secret that the extension API exports, `Secret`, whose `apiBase` is the address of the
+// Secrets of the whole cluster, or the class of its API, `SecretApi`, through the namespace of that API, destructured
+// from it, by that address or built; nor the kind `Secret` as a text, as `getApiByKind` or a predicate on the kind of
+// an API takes it; nor the link of the host to the details of a Secret, `LinkToSecret`; nor requests the plural
+// `secrets`, as a segment of an address or as the name of a resource. The views read no Secret: not the kubeconfig of
+// another cluster that a KamajiControlPlane names, and not the Secrets that the provider and Kamaji make for a Cluster
+// and a tenant (SPEC-0001, A3).
+const SECRETS = new RegExp(
+  [
+    "\\b(?:secretsApi|secretsStore|secretApi|secretStore)\\b",
+    "\\bK8sApi\\s*\\.\\s*Secret(?:Api)?\\b",
+    "[{,]\\s*Secret(?:Api)?\\s*[,}:]",
+    "\\bSecret(?:Api)?\\s*\\.\\s*apiBase\\b",
+    "\\bnew\\s+Secret(?:Api)?\\b",
+    "[\"'`]Secret[\"'`]",
+    "\\bLinkToSecret\\b",
+    "(?:\\/|[\"'`])secrets(?:\\/|[\"'`]|\\b)",
+  ].join("|"),
+);
 
 // The four names under `spec.deployment.externalClusterReference` of a KamajiControlPlane name the Secret of the
 // kubeconfig of another cluster and its namespace (SPEC-0028, K3, P14): no module of the views reads or declares one,
@@ -245,6 +260,15 @@ describe("the patterns of the check, each on a line written for it", () => {
     ['const api = apiManager.getApi((each) => each.apiBase.endsWith("/secrets"));'],
     ['const resource = "secrets";'],
     ["const list = await request(`/api/v1/secrets`);"],
+    ["const store = Renderer.K8sApi.apiManager.getStore(Renderer.K8sApi.Secret.apiBase);"],
+    ["const api = new Renderer.K8sApi.SecretApi({ objectConstructor });"],
+    ["const { Secret } = Renderer.K8sApi;"],
+    ["const { SecretApi: Api, apiManager } = Renderer.K8sApi;"],
+    ["const store = apiManager.getStore(Secret.apiBase);"],
+    ["const api = new SecretApi({ objectConstructor });"],
+    ['const api = Renderer.K8sApi.apiManager.getApiByKind("Secret", "v1");'],
+    ["const api = apiManager.getApi((each) => each.kind === 'Secret');"],
+    ["const { LinkToSecret } = Renderer.Component;"],
   ])("finds the API of Secrets, or a request of the plural secrets, in %s", (line) => {
     expect(SECRETS.test(line)).toBe(true);
   });
@@ -253,6 +277,8 @@ describe("the patterns of the check, each on a line written for it", () => {
     ["// The views never read their Secrets, nor the Secret that the field names."],
     ["const kubeconfigSecrets = 0;"],
     ['const words = "never their Secrets";'],
+    ["// What is no node (P8): the tree reads no Secret, ConfigMap, MachineDrainRule, Node, remediation request,"],
+    ['paths = [v1beta1 ? "status.ready" : "status.initialization.dataSecretCreated"];'],
   ])("finds none in %s", (line) => {
     expect(SECRETS.test(line)).toBe(false);
   });

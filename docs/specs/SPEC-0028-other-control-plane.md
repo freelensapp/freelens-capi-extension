@@ -3538,6 +3538,15 @@ these were decided while implementing it:
   that the step of the Kamaji Clusters closed the details after a `blur()` of
   the search, went with the row Tenant in that step: it clicks in the details,
   where the search lies under them, as step 2 does, through one helper of both.
+- Decided while fixing the findings of its review: the check of the Secrets
+  also finds the other ways to them that the extension API gives, which the
+  item above did not name: the model of a Secret that it exports, `Secret`,
+  whose `apiBase` is the address of the Secrets of the whole cluster, and the
+  class of its API, `SecretApi`, through the namespace of that API,
+  destructured from it, by that address or built; the kind `Secret` as a text,
+  as `getApiByKind` or a predicate on the kind of an API takes it; and the link
+  of the host to the details of a Secret, `LinkToSecret`. Each has a line of
+  its own among the patterns of the check.
 
 The first revision of this draft took the facts of the first probe of the
 provider, L1 to L20, and of the probe of the host, H1 to H11, and the two
