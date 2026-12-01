@@ -55,8 +55,7 @@ import { CLUSTERS_PERMISSION } from "../../common/views/cluster-view";
 import { poolsWithoutMachinesOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf } from "../../common/views/details-address";
 import { nodeDetailsOf, subjectNodes } from "../../common/views/node-details";
-import { readOnceAt } from "../../common/views/providers";
-import { treeNotices } from "../../common/views/read-state";
+import { readOnceAt, treeNotices } from "../../common/views/read-state";
 import { parseNodeAddress, parseTreeCluster, treeParams } from "../../common/views/tree-address";
 import { COLUMN_TITLES, searchWordsOf, TREE_COLUMNS, treeCellsOf } from "../../common/views/tree-cells";
 import {

@@ -29,7 +29,8 @@
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
 import { useEffect, useRef } from "react";
-import { providersLines, readOnceAt } from "../../common/views/providers";
+import { providersLines } from "../../common/views/providers";
+import { readOnceAt } from "../../common/views/read-state";
 import { ErrorBoundary } from "../components/error-boundary";
 import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";

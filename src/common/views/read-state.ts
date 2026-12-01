@@ -553,9 +553,11 @@ function contextNotice(descriptor: KindDescriptor, reads: KindReads, lines: read
   };
 }
 
-// The time of a read of the providers that the host does not follow (SPEC-0006, P20): the earliest of its sources that
-// were read over the whole cluster and are not followed; undefined while every source is followed.
-function providersReadOnce(providers: ProvidersObjects | undefined): number | undefined {
+// The time of a read of the providers that the host does not follow (SPEC-0006, P20), the one function that computes it
+// for the notices, the tooltips and the lines of the details: the earliest of its sources that were read over the whole
+// cluster and are not followed, the Deployments and the kinds of the operator alike; undefined while every source is
+// followed.
+export function readOnceAt(providers: ProvidersObjects | undefined): number | undefined {
   const times = (providers?.sources ?? []).flatMap((source) =>
     source.state === "read" && source.notFollowed && source.readAt !== undefined ? [source.readAt] : [],
   );
@@ -592,7 +594,7 @@ export function treeNotices(
   kinds: readonly (KindDescriptor & { readonly key: string })[],
   providers?: ProvidersObjects,
 ): Notice[] {
-  const once = providersReadOnce(providers);
+  const once = readOnceAt(providers);
 
   return [
     ...kinds.flatMap((descriptor) => {
@@ -690,7 +692,7 @@ export function listNotices(
   // A list that the host read once over the whole cluster and does not follow (P34), and a read of the providers that it
   // does not follow, in one notice with that of the list when the list is not followed either (SPEC-0006, P20).
   const last = reads.last;
-  const once = providersReadOnce(providers);
+  const once = readOnceAt(providers);
 
   if (last !== undefined && isNotFollowed(state, clusters.key)) {
     overList.push({

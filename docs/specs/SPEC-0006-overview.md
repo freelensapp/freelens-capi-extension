@@ -3834,10 +3834,13 @@ the milestone:
   available are joined with a semicolon, each reason once, in the order of their
   names.
 - **The time of a read that is not followed.** The earliest of the sources read
-  once over the whole cluster. The list and the details of a Cluster take it
-  from the row of the Cluster (`controllersReadOnce`), the tree and the details
-  of a node from the read of the frame. Where the list is not followed either,
-  its notice says both, with the earlier of the two times.
+  once over the whole cluster, the Deployments and the kinds of the operator
+  alike, which one function computes for the notices, the tooltips and the
+  lines of the details (`readOnceAt` of `src/common/views/read-state.ts`). The
+  list and the details of a Cluster take it from the row of the Cluster
+  (`controllersReadOnce`), the tree and the details of a node from the read of
+  the frame. Where the list is not followed either, its notice says both, with
+  the earlier of the two times.
 - **The lines of the details.** One line for each case that applies, each once
   for every source that it concerns, after the notes of the model, in the row
   Notes: a source that could not be read, with one message for each source and

@@ -821,6 +821,28 @@ describe("the read of the providers in the notices of a list and of a tree (SPEC
     expect(treeNotices(read, [clusters], once)).toEqual([notice]);
   });
 
+  it("gives the notice at the earliest time of the sources not followed, a kind of the operator alone among them, and at the earlier of the two times in one notice with the list", () => {
+    const two = providersOf(
+      source("deployments", [], { notFollowed: true, readAt: 5_000 }),
+      source("CoreProvider", [], { notFollowed: true, readAt: 3_000 }),
+    );
+    const operatorAlone = providersOf(
+      source("deployments", []),
+      source("CoreProvider", [], { notFollowed: true, readAt: 4_000 }),
+    );
+    const earlier = providersOf(source("deployments", [], { notFollowed: true, readAt: 1_500 }));
+    const notice = (at: number) => [expect.objectContaining({ id: "providers:not-followed", at })];
+
+    expect(listNotices(read, clusters, [], 2, two).overList).toEqual(notice(3_000));
+    expect(treeNotices(read, [clusters], two)).toEqual(notice(3_000));
+    expect(listNotices(read, clusters, [], 2, operatorAlone).overList).toEqual(notice(4_000));
+    expect(treeNotices(read, [clusters], operatorAlone)).toEqual(notice(4_000));
+    // The list was read at 2_000, the controllers before it.
+    expect(listNotices(notFollowedList, clusters, [], 2, earlier).overList).toEqual([
+      expect.objectContaining({ id: "list:not-followed", at: 1_500 }),
+    ]);
+  });
+
   it("gives one notice with that of the list where the list is not followed either", () => {
     const once = providersOf(source("deployments", [], { notFollowed: true, readAt: 5_000 }));
     const { overList } = listNotices(notFollowedList, clusters, [], 2, once);

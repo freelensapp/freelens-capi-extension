@@ -40,8 +40,8 @@
 
 import { conditionsOf, statusOf } from "../status/index";
 import { countOf, fieldsOf, labelOf, listOf, nameOf, namespaceOf, ownersOf, textOf, versionOf } from "./objects";
-import { PROVIDER_LABEL, providersReadEnded, providersVersion, readOnceAt } from "./providers";
-import { namespaceRead } from "./read-state";
+import { PROVIDER_LABEL, providersReadEnded, providersVersion } from "./providers";
+import { namespaceRead, readOnceAt } from "./read-state";
 import { classReferenceOf, contractReferenceOf } from "./references";
 
 import type {

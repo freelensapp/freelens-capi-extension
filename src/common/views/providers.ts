@@ -15,7 +15,7 @@
 // whole cluster; and the notice of SPEC-0004, P34 over a list and a tree for a read that is not followed. A refusal
 // gives no notice over a list or a tree: it takes no row, and the model notes the controllers that it does not know.
 
-import { isNotFollowed, TIME } from "./read-state";
+import { isNotFollowed, readOnceAt, TIME } from "./read-state";
 
 import type { KubeObjectData } from "../status/index";
 import type { KindDescriptor, ReadFailure, ReadsState } from "./read-state";
@@ -123,15 +123,6 @@ export function providersVersion(providers: ProvidersObjects): string {
       return `${source.key}:${source.state}:${cover}:${source.notFollowed ? `once@${source.readAt}` : "followed"}:${objects.join(",")}`;
     })
     .join("|");
-}
-
-// The time of the read that is not followed, the earliest of its sources; undefined while every source is followed.
-export function readOnceAt(providers: ProvidersObjects): number | undefined {
-  const times = providers.sources.flatMap((source) =>
-    source.notFollowed && source.readAt !== undefined ? [source.readAt] : [],
-  );
-
-  return times.length === 0 ? undefined : Math.min(...times);
 }
 
 // The words of the permission that a source takes, built from its descriptor (SPEC-0006, "Safety"): `list` and `watch`
