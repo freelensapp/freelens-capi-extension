@@ -552,8 +552,9 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
           await session.window.mouse.move(5, 5);
 
           // The details of the node of the KamajiControlPlane: the row Tenant as the text of an extension not enabled,
-          // with the name of its package and no link, since this session installs no Kamaji extension; the tree, which
-          // is the expected one, holds no node of its TenantControlPlane (SPEC-0028, P13, P17).
+          // with the name of its package and no link, since this session installs no Kamaji extension (SPEC-0028,
+          // P17). Its tree reads no TenantControlPlane, so that a row of one could not show here: the session of the
+          // two extensions together, whose tree reads them, checks that it holds none (P13).
           await rowInView(tree, `controlplane.cluster.x-k8s.io/KamajiControlPlane/${name}`);
           await clickName(tree, `controlplane.cluster.x-k8s.io/KamajiControlPlane/${name}`);
 
@@ -566,9 +567,6 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
             problems.push(`kamaji-healthy: the row Tenant of its control plane is ${await tenant.textContent()}`);
           }
           if ((await tenant.locator("a").count()) !== 0) problems.push("kamaji-healthy: the row Tenant holds a link");
-          if (rows.some((row) => outlineTextOf(row).includes("TenantControlPlane"))) {
-            problems.push("kamaji-healthy: the tree holds a row of a TenantControlPlane");
-          }
           await session.window.keyboard.press("Escape");
           await detailsClosed();
         }

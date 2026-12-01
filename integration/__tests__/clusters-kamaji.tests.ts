@@ -76,7 +76,8 @@ import {
 import { KAMAJI_GROUP, kamajiRequests, requestLines, requestsBetween, secretRequests } from "./request-checks";
 import { writesOfTheFrame } from "./tree-checks";
 import { TENANT_NOT_ENABLED, TREE_CLUSTERS } from "./tree-expectations";
-import { detailsOf as nodeDetailsOf, openTree, titleOf, until } from "./tree-page";
+import { outlineTextOf } from "./tree-outline";
+import { expandAll, detailsOf as nodeDetailsOf, openTree, settledRows, titleOf, until } from "./tree-page";
 
 import type { Frame, Locator } from "playwright";
 
@@ -446,12 +447,11 @@ describe.skipIf(definitions === undefined)("the Clusters with the Kamaji extensi
   );
 
   it(
-    "links the tenant from the details of the node of the KamajiControlPlane in the tree, as SPEC-0005 settles its links to the details of the host (3; P13, P17)",
+    "links the tenant from the details of the node of the KamajiControlPlane in the tree, as SPEC-0005 settles its links to the details of the host, in a tree that holds no row of a TenantControlPlane (3; P13, P17)",
     async () => {
       const { frame } = opened();
       const keyboard = frame.page().keyboard;
-
-      await openTree(frame, NAMESPACE, NAME, { details: CONTROL_PLANE_NODE });
+      const tree = await openTree(frame, NAMESPACE, NAME, { details: CONTROL_PLANE_NODE });
 
       const drawer = nodeDetailsOf(frame);
 
@@ -496,6 +496,15 @@ describe.skipIf(definitions === undefined)("the Clusters with the Kamaji extensi
       await hostDetails.waitFor({ state: "detached", ...viewTimeout });
       await until("the details of the node to close", async () => (await titleOf(drawer)) === null);
       expect(addressOf()).toMatchObject({ cluster: ADDRESS, details: "", kubeDetails: "" });
+
+      // The tree, which reads the TenantControlPlanes in this session alone, holds no row of one, nor of their kind,
+      // every node expanded (P13).
+      await expandAll(tree);
+      expect(
+        (await settledRows(tree))
+          .filter((row) => row.id.includes(KAMAJI_GROUP) || outlineTextOf(row).includes("TenantControlPlane"))
+          .map((row) => `${row.id}: ${outlineTextOf(row)}`),
+      ).toEqual([]);
       expect(await opened().session.errors()).toEqual([]);
     },
     240 * 1000,

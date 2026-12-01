@@ -642,7 +642,9 @@ extension that the profile of Freelens dev has, and leaves none.
   against, next to this checkout; follows the link of the row Tenant to the
   details of the host of the TenantControlPlane of `kamaji-healthy`, from the
   details of its Cluster and from the node of its control plane in the tree,
-  where the panel of the Kamaji extension follows the section of the resource;
+  where the panel of the Kamaji extension follows the section of the resource,
+  and checks that the tree, the one that reads the TenantControlPlanes, holds
+  no row of one;
   reads the page of the tenants of that extension; sets a label on that
   TenantControlPlane, which the details of the host follow, and removes it; and
   disables and enables the Kamaji extension, the row turning to its text and

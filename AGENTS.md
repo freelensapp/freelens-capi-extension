@@ -1355,10 +1355,10 @@ logged by either process:
   every node expanded, against the expected trees of `tree-expectations.ts` and
   the marks of SPEC-0003, the replicas and the version of the node of the
   KamajiControlPlane of `kamaji-healthy` among them, and the row Tenant of its
-  details as the text of an extension that is not enabled, with no row of a
-  TenantControlPlane in its tree (SPEC-0028, P10, P11, P13, P17), with
-  the parts of each cell of marks, its marks, its notes and its spinners, at
-  least 2 px apart, read from the boxes of their elements, and, 1024 px wide,
+  details as the text of an extension that is not enabled (SPEC-0028, P10, P11,
+  P17), with the parts of each cell of marks, its marks, its notes and its
+  spinners, at least 2 px apart, read from the boxes of their elements, and,
+  1024 px wide,
   the rows of `rolling-out` on one line, read from the lines that the browser
   gives each text of their cells and not from the scroll height of a cell, which
   a mark of state exceeds on one line, with their names whole or cut with an
@@ -1409,10 +1409,12 @@ logged by either process:
   Escape closes both, clears both parameters and leaves the focus on the name
   of the Cluster in the list; the same from the details of the node of the
   KamajiControlPlane in the tree, as far as SPEC-0005 settles its links to the
-  details of the host; that the page of the tenants of the Kamaji extension, at
-  the address of that extension, lists the tenant, by the cell of its name;
-  that a label which it sets on the TenantControlPlane with a merge patch, and
-  its removal, reach the details of the host with no reload, the row Tenant
+  details of the host, the tree holding no row of a TenantControlPlane, every
+  node expanded (SPEC-0028, P13); that the page of the tenants of the Kamaji
+  extension, at the address of that extension, lists the tenant, by the cell
+  of its name; that a label which it sets on the TenantControlPlane with a
+  merge patch, and its removal, reach the details of the host with no reload,
+  the row Tenant
   still a link, with no watch of `kamaji.clastix.io` or of `cluster.x-k8s.io`
   failed (`recordWatchFailures`); and that the row turns to its text when the
   Kamaji extension is disabled on the Extensions page and back to the link when

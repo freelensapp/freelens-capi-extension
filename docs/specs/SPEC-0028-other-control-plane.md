@@ -3568,6 +3568,13 @@ these were decided while implementing it:
   a reference whose definition is refused says the permission, and one whose
   definition could not be read for another reason says its reason alone, and
   the row says it so.
+- Decided while fixing the findings of its review: the check that the tree of
+  `kamaji-healthy` holds no row of a TenantControlPlane is in step 3 of the
+  session of P18, the one session whose tree reads the TenantControlPlanes,
+  every node expanded, where "Tests" ("In Freelens, on the definitions and the
+  fixtures", 2) names the session of the tree, which installs no Kamaji
+  extension and so reads none: there the check could not fail. The session of
+  the tree still compares that tree whole with the expected one.
 
 The first revision of this draft took the facts of the first probe of the
 provider, L1 to L20, and of the probe of the host, H1 to H11, and the two
