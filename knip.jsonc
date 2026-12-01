@@ -21,6 +21,7 @@
     // pull requests; until then only their tests reach them. The page removes
     // these entries
     "src/common/views/overview-address.ts!",
+    "src/common/views/overview-changes.ts!",
     "src/common/views/overview-providers.ts!"
   ],
   "project": [
