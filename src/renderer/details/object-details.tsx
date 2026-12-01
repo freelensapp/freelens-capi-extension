@@ -88,7 +88,9 @@ function MetadataSection({ details, openNode }: { details: NodeDetails; openNode
               {owner.node === undefined ? (
                 owner.name
               ) : (
-                <TextButton onOpen={() => openNode(owner.node as string)}>{owner.name}</TextButton>
+                <TextButton onOpen={() => openNode(owner.node as string)} opens={`node:${owner.node as string}`}>
+                  {owner.name}
+                </TextButton>
               )}
             </p>
           ))}
@@ -113,7 +115,9 @@ function PlaceSection({ details, openNode }: { details: NodeDetails; openNode: (
         {of === undefined ? null : (
           <>
             {" of "}
-            <TextButton onOpen={() => openNode(of.node)}>{of.text}</TextButton>
+            <TextButton onOpen={() => openNode(of.node)} opens={`node:${of.node}`}>
+              {of.text}
+            </TextButton>
           </>
         )}
         {place.under === undefined ? null : `, under ${place.under}`}
@@ -277,7 +281,9 @@ function FactValue({
         <>
           {fact.links.map((link) => (
             <div key={`${link.node}-${link.field ?? ""}`} data-testid="capi-node-link">
-              <TextButton onOpen={() => openNode(link.node)}>{link.text}</TextButton>
+              <TextButton onOpen={() => openNode(link.node)} opens={`node:${link.node}`}>
+                {link.text}
+              </TextButton>
               {link.field === undefined ? null : `, by ${link.field}`}
             </div>
           ))}

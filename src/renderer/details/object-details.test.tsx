@@ -263,6 +263,10 @@ describe("the details of a node (P17)", () => {
     const machineSet = `cluster.x-k8s.io/MachineSet/${HEALTHY}-md-0-m9x7h-m5gtb`;
 
     expect(valueOf("capi-node-place")).toBe(`Machine of MachineSet ${HEALTHY}-md-0-m9x7h-m5gtb, by its controller`);
+    // Each button says the node that it opens (SPEC-0007, P10).
+    expect(within(screen.getByTestId("capi-node-place")).getByRole("button").getAttribute("data-capi-opens")).toBe(
+      `node:${machineSet}`,
+    );
     fireEvent.click(within(screen.getByTestId("capi-node-place")).getByRole("button"));
     expect(openNode).toHaveBeenLastCalledWith(machineSet);
 
@@ -275,6 +279,10 @@ describe("the details of a node (P17)", () => {
     const objects = within(rowNamed("Objects")).getAllByRole("button");
 
     expect(objects.map((button) => button.textContent)).toEqual([`DevMachine ${WORKER}`, `KubeadmConfig ${WORKER}`]);
+    expect(objects[0].getAttribute("data-capi-opens")).toBe(
+      `node:infrastructure.cluster.x-k8s.io/DevMachine/${WORKER}`,
+    );
+    expect(within(owner).getByRole("button").getAttribute("data-capi-opens")).toBe(`node:${machineSet}`);
     fireEvent.click(objects[0]);
     expect(openNode).toHaveBeenLastCalledWith(`infrastructure.cluster.x-k8s.io/DevMachine/${WORKER}`);
     expect(host.navigate).not.toHaveBeenCalled();

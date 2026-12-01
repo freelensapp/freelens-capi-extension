@@ -872,6 +872,41 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
     expect(openTree).toHaveBeenCalledWith("freelens-capi-healthy", "freelens-capi-healthy");
   });
 
+  // SPEC-0007, P10: every button of the details says in `data-capi-opens` what it opens, and a click on it opens that.
+  it("say what each button of the details opens, in its attribute, and open that on a click (SPEC-0007, P10)", () => {
+    for (const state of ["healthy", "deleting", "rolling-out"]) {
+      const openCluster = vi.fn();
+      const openTree = vi.fn();
+      const objects = objectsOfStates([state]);
+      const cluster = clusterOf(objects);
+      const { unmount } = viewOf(sourceOf(objects), cluster, true, openCluster, openTree);
+      const buttons = [...document.querySelectorAll<HTMLButtonElement>(`button.${styles.textButton}`)];
+
+      expect(buttons.length, state).toBeGreaterThan(1);
+      for (const button of buttons) {
+        const opens = button.getAttribute("data-capi-opens") ?? "";
+        const [what, ...rest] = opens.split(":");
+        const target = rest.join(":");
+
+        openCluster.mockClear();
+        openTree.mockClear();
+        fireEvent.click(button);
+        if (what === "tree") {
+          expect(openTree, `${state}: ${opens}`).toHaveBeenCalledWith(...target.split("/"));
+        } else if (what === "node") {
+          expect(openTree, `${state}: ${opens}`).toHaveBeenCalledWith(cluster.getNs(), cluster.getName(), target);
+        } else {
+          expect(what, `${state}: ${button.textContent}`).toBe("cluster");
+          expect(openCluster, `${state}: ${opens}`).toHaveBeenCalledWith(...target.split("/"));
+        }
+      }
+      expect(screen.getByTestId("capi-details-open-tree").getAttribute("data-capi-opens")).toBe(
+        `tree:${cluster.getNs()}/${cluster.getName()}`,
+      );
+      unmount();
+    }
+  });
+
   it("leave the row Tree out of the details of the root of the tree, which the tree is under (SPEC-0005, P3)", () => {
     const objects = objectsOfStates(["healthy"]);
     const cluster = clusterOf(objects);

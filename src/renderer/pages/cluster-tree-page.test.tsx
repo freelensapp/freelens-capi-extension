@@ -330,6 +330,10 @@ describe("the page and its parameters (P1, P2)", () => {
       "This page shows the tree of one Cluster, which the details of that Cluster open, from their row Tree. Open the page of the Clusters",
     );
     expect(screen.getByRole("heading").textContent).toBe("Cluster Tree");
+    // The button says that it opens the page of the Clusters (SPEC-0007, P10).
+    expect(within(screen.getByTestId("capi-tree-no-cluster")).getByRole("button").getAttribute("data-capi-opens")).toBe(
+      "page",
+    );
     fireEvent.click(within(screen.getByTestId("capi-tree-no-cluster")).getByRole("button"));
     expect(host.navigateExtension.mock.calls.map(([page]) => page)).toEqual(["clusters"]);
     unmount();
@@ -551,6 +555,7 @@ describe("the states of the tree (P13, P19)", () => {
     expect(state.textContent).toBe(
       "No Cluster freelens-capi-healthy/freelens-capi-other is in the namespace freelens-capi-healthy, which was read. Open the page of the Clusters",
     );
+    expect(within(state).getByRole("button").getAttribute("data-capi-opens")).toBe("page");
     fireEvent.click(within(state).getByRole("button"));
     expect(host.navigateExtension.mock.calls.map(([page]) => page)).toEqual(["clusters"]);
     expect(screen.queryByTestId("capi-tree")).toBeNull();
