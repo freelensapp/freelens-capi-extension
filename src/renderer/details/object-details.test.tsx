@@ -29,6 +29,8 @@ import { ObjectDetails } from "./object-details";
 
 import type { Renderer as Extensions } from "@freelensapp/extensions";
 
+import type { IObservableArray } from "mobx";
+
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { TreeSourceOptions } from "../../../test/tree-sources";
 import type { KubeObjectData } from "../../common/status/index";
@@ -488,7 +490,16 @@ describe("the row Tenant in the details of the node of a KamajiControlPlane (SPE
     expect(within(row).queryByRole("link")).toBeNull();
   });
 
-  it("in the page of the tree: text while the Kamaji extension is not enabled, the link once it is, text again once disabled, with no reload", async () => {
+  // The page of the tree of kamaji-healthy, on the stub of the host, its details open on the node of the
+  // KamajiControlPlane; its TenantControlPlane given the selfLink that the host writes.
+  const settle = async () => {
+    for (let turn = 0; turn < 8; turn++) await act(async () => undefined);
+  };
+  const tenant = () =>
+    [...screen.getByTestId("capi-tree-details").querySelectorAll<HTMLElement>("[data-drawer-item]")].find(
+      (item) => item.querySelector("[data-drawer-item-name]")?.textContent === "Tenant",
+    );
+  const openTreePage = async () => {
     const value = (initial: string) => {
       const box = observable.box(initial);
 
@@ -500,9 +511,6 @@ describe("the row Tenant in the details of the node of a KamajiControlPlane (SPE
         return object as unknown as KubeObject;
       }),
     );
-    const settle = async () => {
-      for (let turn = 0; turn < 8; turn++) await act(async () => undefined);
-    };
 
     serve(undefined, [...DEFINITIONS, DEV_CLUSTERS, ...DEV_DEFINITIONS, KAMAJI_CONTROL_PLANES, TENANT_CONTROL_PLANES]);
     for (const api of [...Object.values(TREE_APIS), TENANT_API]) host.registerApi(api);
@@ -521,12 +529,12 @@ describe("the row Tenant in the details of the node of a KamajiControlPlane (SPE
       />,
     );
     await settle();
+  };
+
+  it("in the page of the tree: text while the Kamaji extension is not enabled, the link once it is, text again once disabled, with no reload", async () => {
+    await openTreePage();
 
     const drawer = () => within(screen.getByTestId("capi-tree-details"));
-    const tenant = () =>
-      [...screen.getByTestId("capi-tree-details").querySelectorAll<HTMLElement>("[data-drawer-item]")].find(
-        (item) => item.querySelector("[data-drawer-item-name]")?.textContent === "Tenant",
-      );
     const ofKamaji = () =>
       (host.builtStores as { api: { apiBase: string } }[]).filter((store) =>
         store.api.apiBase.includes("kamaji.clastix.io"),
@@ -552,6 +560,32 @@ describe("the row Tenant in the details of the node of a KamajiControlPlane (SPE
     await settle();
     expect(tenant()?.textContent).toContain("@freelensapp/kamaji-extension, which is not enabled here");
     expect(within(tenant() as HTMLElement).queryByRole("link")).toBeNull();
+    expect(Common.logger.error).not.toHaveBeenCalled();
+  });
+
+  it("in the page of the tree: the row follows its tenant in the store of the tree, text once the tenant leaves the store and the link once it is back, with no other store changing", async () => {
+    await openTreePage();
+    act(() => host.enableExtension(KAMAJI_EXTENSION_NAME));
+    await settle();
+    expect(within(tenant() as HTMLElement).getByRole("link").textContent).toBe(NAME);
+
+    // The one store of the TenantControlPlanes that the page built, as a watch changes it.
+    const store = (host.builtStores as { api: { apiBase: string }; items: IObservableArray<unknown> }[])
+      .filter((each) => each.api.apiBase === TENANT_API.apiBase)
+      .at(-1);
+    const held = [...(store?.items ?? [])];
+
+    expect(held).toHaveLength(1);
+    act(() => runInAction(() => store?.items.replace([])));
+    await settle();
+    expect(tenant()?.textContent).toBe(
+      `TenantTenantControlPlane ${NAME}. No TenantControlPlane of this control plane is in its namespace, which was read.`,
+    );
+    expect(within(tenant() as HTMLElement).queryByRole("link")).toBeNull();
+
+    act(() => runInAction(() => store?.items.replace(held)));
+    await settle();
+    expect(within(tenant() as HTMLElement).getByRole("link").textContent).toBe(NAME);
     expect(Common.logger.error).not.toHaveBeenCalled();
   });
 });

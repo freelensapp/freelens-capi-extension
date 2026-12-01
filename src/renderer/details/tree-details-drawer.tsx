@@ -88,8 +88,11 @@ type BodyProps = Omit<TreeDetailsDrawerProps, "close" | "address"> & {
 };
 
 // What the drawer shows of the node of the address, computed here, inside the error boundary of the drawer: the
-// spinner, that the node is not in the tree, the details of the root, or those of the node (P17, P19).
-function DrawerBody({ address, contentOf, namespace, name, source, host, links, openNode }: BodyProps) {
+// spinner, that the node is not in the tree, the details of the root, or those of the node (P17, P19). An observer:
+// the details follow what they read as they render, and the row Tenant reads the items of the store of the
+// TenantControlPlanes, which no index of the tree holds, so that the tree does not render again when they change
+// (SPEC-0028, P13, P17).
+const DrawerBody = observer(({ address, contentOf, namespace, name, source, host, links, openNode }: BodyProps) => {
   const content = contentOf();
 
   switch (content.state) {
@@ -113,7 +116,7 @@ function DrawerBody({ address, contentOf, namespace, name, source, host, links, 
     case "node":
       return <ObjectDetails details={content.details} host={host} links={links} openNode={openNode} />;
   }
-}
+});
 
 export const TreeDetailsDrawer = observer((props: TreeDetailsDrawerProps) => {
   const { address, close, ...body } = props;
