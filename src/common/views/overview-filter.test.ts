@@ -12,9 +12,16 @@ import { describe, expect, it } from "vitest";
 import { CAPTURE_TIME } from "../../../e2e/scripts/fixtures.mts";
 import { fixtureSet, STATES } from "../../../test/fixture-sets";
 import { ObjectSet } from "../../../test/status-views";
-import { parseShow } from "./overview-address";
+import { pausedByAnnotation } from "./cluster-tree";
+import { parseShow, showValueOf } from "./overview-address";
+import { clustersThatNeedALook, needsLook } from "./overview-counts";
 import { countOf, filterButtons, filteredClusters, keeps } from "./overview-filter";
+import { reasonsOf } from "./overview-reasons";
 
+import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
+import type { KubeObjectData } from "../status/index";
+import type { ShowKind } from "./overview-address";
+import type { OverviewObject } from "./overview-counts";
 import type { FilterCluster } from "./overview-filter";
 
 const NOW = Date.parse(CAPTURE_TIME);
@@ -163,5 +170,86 @@ describe("the buttons of the filter", () => {
     expect(buttons[0].pressed).toBe(false);
     expect(filterButtons(parseShow("health:Unknown"), EVERY).find((button) => button.pressed)?.words).toBe("Unknown");
     expect(filterButtons(parseShow("holds:MachineSet"), EVERY)[0].pressed).toBe(true);
+  });
+});
+
+describe("the filter on what the other parts computed", () => {
+  // The kinds that the overview looks at (P5), and the panel of the numbers of each that has one (P4).
+  const PANELS: Readonly<Record<string, ShowKind | undefined>> = {
+    Cluster: "Cluster",
+    KubeadmControlPlane: "ControlPlane",
+    KamajiControlPlane: "ControlPlane",
+    MachineDeployment: "MachineDeployment",
+    MachinePool: "MachinePool",
+    MachineSet: undefined,
+    Machine: "Machine",
+    MachineHealthCheck: undefined,
+    DevCluster: undefined,
+    ClusterClass: "ClusterClass",
+  };
+
+  // The Cluster of a state with what the numbers, what needs a look and "Why" compute of the objects of its set.
+  function factsOf(state: string): { cluster: FilterCluster; reasons: ReturnType<typeof reasonsOf> } {
+    const set = new ObjectSet(state, fixtureSet(state));
+    const objects = set.objects
+      .filter((object) => Object.hasOwn(PANELS, object.kind))
+      .map((object): OverviewObject => {
+        const holder: KubeObject = set.clusterOf(object) ?? object;
+
+        return {
+          kind: object.kind,
+          name: object.metadata.name,
+          namespace: object.metadata.namespace ?? "",
+          cluster: `${holder.metadata.namespace}/${holder.metadata.name}`,
+          read: {
+            state: "read",
+            status: set.statusOf(object, NOW),
+            pausedByAnnotation: pausedByAnnotation(object as unknown as KubeObjectData),
+          },
+        };
+      });
+    const [cluster] = set.ofKind("Cluster");
+    const id = `${cluster.metadata.namespace}/${cluster.metadata.name}`;
+    const reasons = reasonsOf(objects);
+    const look = clustersThatNeedALook(objects);
+    const holds = [
+      ...new Set(
+        objects.flatMap((object) => {
+          const panel = PANELS[object.kind];
+
+          return panel !== undefined && object.cluster === id && needsLook(object) ? [panel] : [];
+        }),
+      ),
+    ];
+
+    return {
+      cluster: {
+        id,
+        status: set.statusOf(cluster, NOW),
+        needsLook: look.pending ? undefined : look.clusters.includes(id),
+        holds,
+        reasons: reasons.groups.filter((group) => group.clusters.includes(id)).map((group) => group.id),
+        providers: [],
+      },
+      reasons,
+    };
+  }
+
+  it("keeps the Cluster of machine-without-node for the groups of Why that hold its objects, for its Machines and as one that needs a look, and that of healthy for none", () => {
+    const { cluster, reasons } = factsOf("machine-without-node");
+    const { cluster: healthy } = factsOf("healthy");
+
+    expect(reasons.groups.length).toBeGreaterThan(0);
+    for (const group of reasons.groups) {
+      const value = parseShow(`reason:${group.id}`);
+
+      expect(showValueOf(value), group.id).toBe(`reason:${group.id}`);
+      expect(keeps(value, cluster), group.id).toBe(true);
+      expect(keeps(value, healthy), group.id).toBe(false);
+    }
+    expect(keeps(parseShow("holds:Machine"), cluster)).toBe(true);
+    expect(keeps(parseShow(""), cluster)).toBe(true);
+    expect(keeps(parseShow(""), healthy)).toBe(false);
+    expect(keeps(parseShow("holds:Machine"), healthy)).toBe(false);
   });
 });
