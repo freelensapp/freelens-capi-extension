@@ -2994,9 +2994,13 @@ that spec. Decided while implementing, each where the spec is silent:
   hundredth.
 - The namespace that holds no Cluster, for the entry `empty`, is read on the
   cluster as the walk starts, `default` when it holds none.
-- The session of the plants opens nothing unless the variable of a plant is
-  set. `COLOR`, `DEAD_LINK` and `MISSING_ROW` run the check on the build that
-  the application has, set only on the build made for each.
+- The session of the plants opens nothing unless the variable of one of its
+  plants is set, `TEST_PLANT_<NAME>` with the names of the table of "Seen
+  failing". `TEST_PLANT_WRITE` is also the variable of the planted write of
+  the sessions of the Clusters and of the tree, so a run with it set plants a
+  write in each, which each must see. `COLOR`, `DEAD_LINK` and
+  `MISSING_ROW` run the check on the build that the application has, set
+  only on the build made for each.
 - The unit test that the walk only reads lists `pre-review-real.tests.ts`
   among the modules of the walk as pending, and fails once it is there until
   it leaves the list.
