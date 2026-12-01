@@ -174,3 +174,27 @@ export const EXPECTED_CHANGES: Readonly<Record<string, ChangeExpectation>> = {
   "without-topology": NONE,
 };
 
+// The groups of "Why" (SPEC-0006, P8).
+//
+// For each state written so far, the groups of "Why" at the capture, worst first, each
+// `<kind> | <group of P4> | <what its health rests on> | <objects> | <Clusters>`, every provider available. `healthy`
+// has none, every object Healthy; `deleting` none, its Cluster deleting within its 15 minutes, which has no health and
+// needs no look (SPEC-0003, P31); `paused` none, its objects paused by their Cluster, which is no reason (P5). On
+// `kamaji-version-refused` the KamajiControlPlane is Degraded from `TenantControlPlaneCreated` `False` `Pending` with
+// `Available` `True`, its Upgrading refused for good, in the tone of a warning (SPEC-0028, P1). On
+// `machine-without-node` the Machine that no Node reaches reads Unknown from its `Ready` `Unknown`, and its MachineSet
+// counts no Machine available of its replicas.
+export const EXPECTED_REASONS: Readonly<Record<string, readonly string[]>> = {
+  deleting: [],
+  healthy: [],
+  "kamaji-version-refused": [
+    "KamajiControlPlane | Degraded, past its threshold | TenantControlPlaneCreated False Pending | 1 | 1",
+  ],
+  "machine-without-node": [
+    "MachineSet | Unhealthy, in progress | Machines available of the replicas | 1 | 1",
+    "Machine | Unknown | Ready Unknown ReadyUnknown | 1 | 1",
+  ],
+  paused: [],
+};
+
+// The groups of the numbers and what needs a look (SPEC-0006, P4, P5).
