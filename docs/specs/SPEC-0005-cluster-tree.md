@@ -3982,3 +3982,24 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
   every kind; and the note of "Notes and deviations" on `firstLoadsEnded`, whose
   first loads now count those of the read of the providers that tell the
   controllers.
+- Amended by SPEC-0007, in its first pull request, as its "Changes to the
+  approved specs" says:
+  - P5 and P17: `TextButton` says what it opens in the attribute
+    `data-capi-opens`, `node:<id>` in the details of a node and `page` for the
+    button "Open the page of the Clusters" of the page of the tree (SPEC-0007,
+    P10). No view shows anything else; the unit cases of the details of a node
+    and of the page assert it.
+  - "Safety": `integration/__tests__/tree-checks.ts` gains `writesOfAnyGroup`,
+    which counts every request of the frames that is not a GET, to any group
+    and on any path of the host of the frame, but `POST /api/metrics`, told by
+    its method and its path (SPEC-0007, "Safety"; F15). `writesOfTheFrame` and
+    the check of "Safety" of the session of the tree do not change.
+  - "Tests" and "Manual verification": the case of the theme and the
+    screenshot of the root window of the session of the tree move to
+    `integration/__tests__/theme-shots.ts`, which the walk of the pass shares
+    (SPEC-0007, P1, P8). The session imports it and still takes its nine
+    screenshots, under the same names, until the second pull request of
+    SPEC-0007. Decided while implementing: in a run that names no theme, the
+    case reads and logs the theme that each frame shows and asserts nothing of
+    it, as SPEC-0007, P9 has the walk do (F2), where it returned at once
+    before; in a run that names one, it checks what it checked.

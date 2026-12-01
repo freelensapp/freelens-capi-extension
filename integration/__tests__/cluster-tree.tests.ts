@@ -50,7 +50,6 @@
 // (SPEC-0028, P13, P16, P17, "Safety"). TEST_PLANT_TENANT_READ lists the TenantControlPlanes of the namespace of
 // `kamaji-healthy` from the frame, and TEST_PLANT_SECRET_READ its Secrets: the runs that show those checks failing.
 
-import { mkdirSync } from "node:fs";
 import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { applyObjects, openDefinitions, removeObjects } from "../../e2e/scripts/commands.mts";
@@ -72,6 +71,7 @@ import {
 } from "./extension-helpers";
 import { LARGE_NAMESPACE, largeCluster } from "./large-cluster";
 import { KAMAJI_GROUP, kamajiRequests, requestLines, requestsBetween, secretRequests } from "./request-checks";
+import { checkTheme, makeScreenshotsFolder, shoot } from "./theme-shots";
 import {
   accessibilityOfTree,
   expansionProblems,
@@ -184,7 +184,6 @@ interface RowLayout {
 const states = statesOf(["all"]);
 const namespaces = states.map((state) => state.namespace);
 const repository = path.resolve(import.meta.dirname, "..", "..");
-const folder = process.env.TEST_SCREENSHOTS_DIR || undefined;
 
 // The namespace and the name of the Cluster of a state.
 function clusterOf(state: string): { namespace: string; name: string } {
@@ -283,14 +282,10 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
     );
   }
 
-  // Takes a screenshot of the root window into the folder of the screenshots, when there is one.
+  // Takes a screenshot of the root window into the folder of the screenshots, when there is one, through the helper
+  // that the walk of the pass before a milestone review shares (SPEC-0007, P1, P8).
   async function shot(name: string) {
-    if (folder === undefined) return;
-
-    const file = path.join(folder, `tree-${name}.png`);
-
-    await opened().session.window.screenshot({ path: file });
-    console.log(`screenshot ${file}`);
+    await shoot(opened().session.window, `tree-${name}.png`);
   }
 
   // Waits until a drawer of the host has ended its slide, its right edge at the right edge of the frame.
@@ -399,7 +394,7 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
     }
     // A namespace of the large Cluster that a run that was killed left.
     removeObjects(cluster, LARGE_NAMESPACE);
-    if (folder !== undefined) mkdirSync(folder, { recursive: true });
+    makeScreenshotsFolder();
     before = versionsOfFixtures();
     session = await connectApp();
     await session.window.setViewportSize(VIEWPORT);
@@ -477,32 +472,12 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
 
   it("applies the theme and the variant that the profile names, in the root frame and in that of the cluster (the theme)", async () => {
     const { session, frame } = opened();
-    const theme = process.env.TEST_THEME || undefined;
-    const variant = process.env.TEST_THEME_VARIANT || undefined;
 
-    if (theme === undefined && variant === undefined) {
-      console.log("TEST_THEME and TEST_THEME_VARIANT are not set: the theme is not checked");
-      return;
-    }
-    for (const [where, page] of [
+    // The case of the theme, shared with the walk of the pass before a milestone review (SPEC-0007, P1, P8).
+    await checkTheme([
       ["the root frame", session.window],
       ["the frame of the cluster", frame],
-    ] as const) {
-      const active = await page.evaluate(() => {
-        const current = globalThis.FreelensExtensionApi.Renderer?.Theme.activeTheme.get();
-
-        return {
-          name: current?.name,
-          type: current?.type,
-          light: document.body.classList.contains("theme-light"),
-        };
-      });
-
-      console.log(`${where}: the theme ${active.name}, ${active.type}`);
-      if (theme !== undefined) expect(active.name, where).toBe(theme);
-      if (variant !== undefined) expect(active.type, where).toBe(variant);
-      expect(active.light, where).toBe(active.type === "light");
-    }
+    ]);
   });
 
   it(
