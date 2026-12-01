@@ -1,0 +1,451 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+// The read of the providers (SPEC-0006, P3, P20): what tells whether the controller of each provider runs, read once
+// for every view of the frame of a cluster, the page of the Clusters, its details, the panel in the details of the host
+// and the tree of a Cluster, so that the mark Controller not available of SPEC-0003 reads the same on every view, as
+// the maintainer decided on 2026-11-30. It reads, over the whole cluster and whatever namespaces the filter selects:
+//
+// - the Deployments that carry the label `cluster.x-k8s.io/provider`, as the maintainer decided on 2026-11-29, through
+//   the model `ProviderDeployment`, which keeps of each what SPEC-0006, P3 lists and nothing else, an API built with
+//   the `KubeApi` of the extension API and `autoRegister` false, given once it is built an own property `getWatchUrl`
+//   that adds the selector of that label to the query of the method of the host, and a store of the extension's own
+//   class whose getter `query` gives the same selector to its list. The `KubeApi` of the extension API builds an
+//   object of the class of the host, so a method declared by a class that extends it would never be called, and an own
+//   property is the one way in which the watch carries the selector (H13, H15). No Deployment without the label
+//   reaches the store, and no rule lists or watches every Deployment, as decided under the delegation for M1 on
+//   2026-11-30;
+// - the seven kinds of the Cluster API Operator that the cluster serves, each through a store of the extension's own
+//   class built with the API that the host registered for it, with no selector.
+//
+// It starts once the host has registered the API of the Clusters at v1beta2, the one state in which a view evaluates
+// the model (SPEC-0004, P20), with the stores of the kinds that the cluster serves alone. Each store loads the
+// namespaces that the frame knows, which the host reads over the whole cluster in one request where it knows more than
+// one and the user set no accessible namespaces, else namespace by namespace, or not at all where it knows none (H13).
+// A load over the whole cluster that the cluster refuses is followed by a second load of the same store in the
+// namespaces of the filter, unless the host would read those over the whole cluster again, as decided under the
+// delegation for M1 on 2026-11-30 and 2026-12-01; the read then follows the filter, loading the namespaces now selected
+// at each change of it. Each load is given the handler of its failure, and the read knows a refusal from that handler
+// alone, the code 403 of its answer, never from the store or the promise (H16). After its loads, the read subscribes
+// each store, under an `AbortController` of the read, which the read aborts as the last view lets it go. The stores are
+// never registered with the host, so that the stores that the host keeps stay its own.
+//
+// One read for the frame: the module keeps it, and `holdProvidersRead`, for an effect of a view, takes it, building it
+// when no view holds it, and returns the function that lets it go. The last holder lets it go at the end of the task in
+// which it unmounts, by a microtask, so that the two pages of a navigation, and the two runs of an effect that Freelens
+// dev renders in `React.StrictMode`, keep one read (H17). A holder that takes the read while a source is held back after
+// a failure, or is not followed, reads that source anew, and no other, what was read standing until the new read ends.
+
+import { Renderer } from "@freelensapp/extensions";
+import { observable, reaction, runInAction } from "mobx";
+import { NO_PROVIDERS, PROVIDER_LABEL, providersReadEnded, sourceOf } from "../../common/views/providers";
+import { failureOf, NO_READS, reduceReads } from "../../common/views/read-state";
+import { Cluster } from "../api/cluster/cluster-v1beta2";
+import { OPERATOR_MODELS, ProviderDeployment } from "../api/context/context-models";
+import { storeKey } from "./page-reads";
+import { ProviderObjectStore } from "./provider-object-store";
+import { StoreAdapter } from "./store-adapter";
+
+import type { KubeObjectData } from "../../common/status/index";
+import type { ProvidersObjects, SourceRecord } from "../../common/views/providers";
+import type { KindDescriptor, ReadEvent, ReadFailure, ReadsState } from "../../common/views/read-state";
+import type { HostStore, Load, ReadStore, ReadsListener } from "./store-adapter";
+
+type HostObject = Renderer.K8sApi.KubeObject;
+type HostApi = ConstructorParameters<typeof ProviderObjectStore>[0];
+type FrameContext = InstanceType<typeof ProviderObjectStore>["context"];
+
+// A store of the read, as it reads it: through an adapter, its items, and the context of the frame.
+type OwnStore = HostStore<HostObject> & { readonly items: readonly HostObject[]; readonly context: FrameContext };
+
+// The store of the Deployments of the providers: its list carries the selector of the label of a provider (H13, H15).
+class ProviderDeploymentStore extends Renderer.K8sApi.KubeObjectStore<ProviderDeployment> {
+  get query(): Renderer.K8sApi.KubeApiQueryParams {
+    return { labelSelector: PROVIDER_LABEL };
+  }
+}
+
+// The API of the Deployments of the providers, built with `autoRegister` false, so that the host registers it nowhere
+// and the API that it keeps for the Deployments stays its own, and given an own property `getWatchUrl` that calls the
+// method of the host with the selector added to its query, which `watch` then calls (H13, H15).
+export function providerDeploymentApi(): Renderer.K8sApi.KubeApi<ProviderDeployment> {
+  const api = new Renderer.K8sApi.KubeApi<ProviderDeployment>({
+    objectConstructor: ProviderDeployment,
+    autoRegister: false,
+  });
+  const watchUrlOfHost = api.getWatchUrl.bind(api);
+
+  api.getWatchUrl = (namespace, query = {}) => watchUrlOfHost(namespace, { ...query, labelSelector: PROVIDER_LABEL });
+  return api;
+}
+
+// The kind, the group and the resource of the Deployments of the providers, from the base of their model, for the
+// words of a refusal and of a permission (SPEC-0006, "Safety").
+function deploymentsDescriptor(): KindDescriptor {
+  const [, , group, , resource] = ProviderDeployment.apiBase.split("/");
+
+  return { kind: ProviderDeployment.kind, noun: "Deployments of the providers", resource, group, feeds: "deployments" };
+}
+
+// A source that the read needs: its descriptor, its API and the class of its store.
+interface Needed {
+  readonly descriptor: KindDescriptor;
+  readonly api: HostApi;
+  readonly Store: new (api: HostApi) => OwnStore;
+}
+
+// A store of the read, with the adapter through which it loads it and the cycle of loads that runs.
+interface Built extends Needed {
+  readonly store: OwnStore;
+  readonly key: string;
+  readonly adapter: StoreAdapter;
+  cycle: AbortController | undefined;
+}
+
+const NO_RECORD: SourceRecord = { firstReadEnded: false, refusedOverCluster: undefined };
+
+// The failures of a load over the whole cluster that the cluster refused: one answer, a refusal (H16).
+function refusalOverCluster(reads: ReadsState, key: string): readonly ReadFailure[] | undefined {
+  const last = reads.kinds[key]?.last;
+
+  return last?.overWholeCluster && last.failures.length > 0 && last.failures.every((failure) => failure.refused)
+    ? last.failures
+    : undefined;
+}
+
+export class ProvidersRead implements ReadsListener {
+  readonly #state = observable.box<ReadsState>(NO_READS, { deep: false });
+  readonly #records = observable.box<Readonly<Record<string, SourceRecord>>>({}, { deep: false });
+  readonly #built = observable.array<Built>([], { deep: false });
+  readonly #byAdapter = new WeakMap<ReadStore, Built>();
+  readonly #now: () => number;
+  #controller: AbortController | undefined;
+  #deploymentApi: HostApi | undefined;
+  #stopReactions: (() => void) | undefined;
+  #nextLoad = 0;
+  holders = 0;
+
+  constructor(now: () => number = Date.now) {
+    this.#now = now;
+  }
+
+  get reads(): ReadsState {
+    return this.#state.get();
+  }
+
+  // The stores that the read has built and reads, which the tests read.
+  get stores(): readonly OwnStore[] {
+    return this.#built.map((built) => built.store);
+  }
+
+  // What the read holds, for the context of every view.
+  objects(): ProvidersObjects {
+    const records = this.#records.get();
+
+    return {
+      sources: this.#built.map((built) =>
+        sourceOf(
+          built.descriptor,
+          built.key,
+          this.reads,
+          built.store.items as unknown as readonly KubeObjectData[],
+          records[built.key] ?? NO_RECORD,
+        ),
+      ),
+    };
+  }
+
+  // The sources that the read needs: none before the host has registered the API of the Clusters at v1beta2; then the
+  // Deployments, and each kind of the operator for which the host registered an API, which a kind that the cluster
+  // does not serve has not (P3).
+  #needed(): { readonly served: boolean; readonly operator: readonly Needed[] } {
+    const served = Renderer.K8sApi.apiManager.getApiByKind(Cluster.kind, Cluster.crd.apiVersions[0]) !== undefined;
+
+    return {
+      served,
+      operator: served
+        ? OPERATOR_MODELS.flatMap((model): Needed[] => {
+            const api = Renderer.K8sApi.apiManager.getApiByKind(model.kind, model.crd.apiVersions[0]);
+
+            return api === undefined
+              ? []
+              : [
+                  {
+                    descriptor: {
+                      kind: model.kind,
+                      noun: `${model.kind}s`,
+                      resource: model.crd.plural,
+                      group: model.crd.apiVersions[0].split("/")[0],
+                      feeds: "controllers",
+                    },
+                    api: api as unknown as HostApi,
+                    Store: ProviderObjectStore as unknown as Needed["Store"],
+                  },
+                ];
+          })
+        : [],
+    };
+  }
+
+  #build(needed: Needed): Built {
+    const found = this.#built.find((built) => built.api === needed.api);
+
+    if (found !== undefined) return found;
+
+    const store = new needed.Store(needed.api);
+    const adapter = new StoreAdapter(store, this, () => 0);
+    const built: Built = { ...needed, store, key: storeKey(store), adapter, cycle: undefined };
+
+    this.#byAdapter.set(adapter, built);
+    runInAction(() => this.#built.push(built));
+    return built;
+  }
+
+  #record(key: string, change: Partial<SourceRecord>): void {
+    runInAction(() => {
+      const records = this.#records.get();
+
+      this.#records.set({ ...records, [key]: { ...(records[key] ?? NO_RECORD), ...change } });
+    });
+  }
+
+  // A cycle of loads of a store, then its subscription: from the start, its load of the namespaces that the frame
+  // knows, then, after a refusal over the whole cluster, its load of the namespaces of the filter (P3); at a change of
+  // the filter, after such a refusal, its load of the namespaces now selected. A cycle that starts ends the one before,
+  // its loads and its watches; what that one read stands until the new one ends.
+  #cycle(built: Built, from: "start" | "filter"): void {
+    built.cycle?.abort();
+
+    const cycle = new AbortController();
+    const { signal } = cycle;
+    const read = this.#controller;
+    const context = built.store.context;
+    const load = (namespaces: readonly string[]) =>
+      built.adapter.loadAll({ namespaces: [...namespaces], reqInit: { signal }, onLoadFailure: () => undefined });
+
+    if (read === undefined) return;
+    read.signal.addEventListener("abort", () => cycle.abort(), { signal });
+    built.cycle = cycle;
+    void (async () => {
+      if (from === "start") {
+        await load(context.allNamespaces);
+        if (signal.aborted) return;
+        this.#record(built.key, { refusedOverCluster: refusalOverCluster(this.reads, built.key) });
+      }
+
+      const refused = this.#records.get()[built.key]?.refusedOverCluster;
+      const filter = [...context.contextNamespaces];
+
+      // The second load, in the namespaces of the filter, where the host reads them namespace by namespace; at a
+      // change of the filter, the namespaces now selected, which the host reads over the whole cluster again where the
+      // filter selects every namespace that it knows, so that the source stays refused (P3).
+      if (refused !== undefined && filter.length > 0 && (from === "filter" || !context.isLoadingAll(filter))) {
+        await load(filter);
+        if (signal.aborted) return;
+        if (this.reads.kinds[built.key]?.last?.overWholeCluster) {
+          this.#record(built.key, { refusedOverCluster: refusalOverCluster(this.reads, built.key) });
+        }
+      }
+      this.#record(built.key, { firstReadEnded: true });
+
+      const unsubscribe = built.adapter.subscribe({ onLoadFailure: () => undefined, abortController: cycle });
+
+      signal.addEventListener("abort", unsubscribe, { once: true });
+    })();
+  }
+
+  // Starts the read, for the first holder.
+  start(): void {
+    const controller = new AbortController();
+
+    this.#controller = controller;
+
+    let running = new Set<Built>();
+    const stopStores = reaction(
+      () => this.#needed(),
+      ({ served, operator }) => {
+        if (served) this.#deploymentApi ??= providerDeploymentApi() as unknown as HostApi;
+
+        const needs: Needed[] =
+          served && this.#deploymentApi !== undefined
+            ? [
+                {
+                  descriptor: deploymentsDescriptor(),
+                  api: this.#deploymentApi,
+                  Store: ProviderDeploymentStore as unknown as Needed["Store"],
+                },
+                ...operator,
+              ]
+            : [];
+        const needed = new Set(needs.map((need) => this.#build(need)));
+
+        // A store that the read no longer needs, as one built on an API that the host replaced, stops, and the read
+        // forgets it, as the stores of the new APIs start.
+        for (const built of running) {
+          if (needed.has(built)) continue;
+          built.cycle?.abort();
+          runInAction(() => this.#built.replace(this.#built.filter((each) => each !== built)));
+        }
+        running = new Set([...running].filter((built) => needed.has(built)));
+        for (const built of needed) {
+          if (running.has(built)) continue;
+          running.add(built);
+          this.#cycle(built, "start");
+        }
+      },
+      { fireImmediately: true },
+    );
+    // A source refused over the whole cluster follows the filter, from the namespaces of the frame of any store.
+    const stopFilter = reaction(
+      () => [...(this.#built[0]?.store.context.contextNamespaces ?? [])].join(","),
+      () => {
+        const records = this.#records.get();
+
+        for (const built of this.#built) {
+          if (records[built.key]?.refusedOverCluster !== undefined && records[built.key]?.firstReadEnded) {
+            this.#cycle(built, "filter");
+          }
+        }
+      },
+    );
+
+    this.#stopReactions = () => {
+      stopStores();
+      stopFilter();
+    };
+  }
+
+  // A holder takes the read while it runs: a source held back, or not followed, is read anew, and no other (P20).
+  takenAnew(): void {
+    const { sources } = this.objects();
+
+    for (const built of this.#built) {
+      const source = sources.find((each) => each.key === built.key);
+
+      if (source !== undefined && (source.state === "held" || source.notFollowed)) this.#cycle(built, "start");
+    }
+  }
+
+  // Ends the read, for the last holder: every load and every watch.
+  stop(): void {
+    this.#stopReactions?.();
+    this.#stopReactions = undefined;
+    this.#controller?.abort();
+    this.#controller = undefined;
+  }
+
+  #dispatch(event: ReadEvent): void {
+    runInAction(() => this.#state.set(reduceReads(this.#state.get(), event)));
+  }
+
+  #keyOf(store: ReadStore): string {
+    return this.#byAdapter.get(store)?.key ?? storeKey(store);
+  }
+
+  // The read records, as a load starts, whether the host reads its namespaces over the whole cluster, as the store
+  // reads it then (H13; SPEC-0004, P34).
+  loadStarted(store: ReadStore, namespaces: readonly string[]): Load {
+    const context = this.#byAdapter.get(store)?.store.context;
+    const load: Load = {
+      id: ++this.#nextLoad,
+      namespaces,
+      overWholeCluster: store.api.isNamespaced && (context?.isLoadingAll([...namespaces]) ?? false),
+    };
+
+    this.#dispatch({ type: "load-started", kind: this.#keyOf(store), id: load.id, namespaces });
+    return load;
+  }
+
+  loadFailed(store: ReadStore, load: Load, error: unknown): void {
+    this.#dispatch({ type: "load-failed", kind: this.#keyOf(store), id: load.id, failure: failureOf(error) });
+  }
+
+  // As a load ends, whether the host follows it: a load over the whole cluster only while its global watch is enabled
+  // (H13, H22).
+  loadEnded(store: ReadStore, load: Load): void {
+    const context = this.#byAdapter.get(store)?.store.context;
+
+    this.#dispatch({
+      type: "load-ended",
+      kind: this.#keyOf(store),
+      id: load.id,
+      overWholeCluster: load.overWholeCluster,
+      followed: context?.isGlobalWatchEnabled() ?? false,
+      at: this.#now(),
+    });
+  }
+
+  loadAborted(store: ReadStore, load: Load): void {
+    this.#dispatch({ type: "load-aborted", kind: this.#keyOf(store), id: load.id });
+  }
+
+  refreshFailed(store: ReadStore, error: unknown): void {
+    this.#dispatch({ type: "refresh-failed", kind: this.#keyOf(store), failure: failureOf(error), at: this.#now() });
+  }
+
+  reloadStarted(store: ReadStore): void {
+    this.#dispatch({ type: "reload-started", kind: this.#keyOf(store) });
+  }
+
+  reloadEnded(store: ReadStore): void {
+    this.#dispatch({ type: "reload-ended", kind: this.#keyOf(store) });
+  }
+}
+
+// The one read of the frame, while a view holds it.
+const current = observable.box<ProvidersRead | undefined>(undefined, { deep: false });
+
+// Takes the read of the providers, for an effect of a view, and returns the function that lets it go. The read is
+// built and started when no view holds it; the last holder lets it go by a microtask, which ends it only if no view
+// holds it then (H17).
+export function holdProvidersRead(now?: () => number): () => void {
+  let read = current.get();
+
+  if (read === undefined) {
+    const built = new ProvidersRead(now);
+
+    runInAction(() => current.set(built));
+    built.holders++;
+    built.start();
+    read = built;
+  } else {
+    read.holders++;
+    read.takenAnew();
+  }
+
+  const held = read;
+  let released = false;
+
+  return () => {
+    if (released) return;
+    released = true;
+    held.holders--;
+    queueMicrotask(() => {
+      if (held.holders > 0 || current.get() !== held) return;
+      held.stop();
+      runInAction(() => current.set(undefined));
+    });
+  };
+}
+
+// The read that a view holds, which the tests read; undefined while none does.
+export function heldProvidersRead(): ProvidersRead | undefined {
+  return current.get();
+}
+
+// What the read holds, for the context of a view: no source while no view holds it.
+export function providersObjects(): ProvidersObjects {
+  return current.get()?.objects() ?? NO_PROVIDERS;
+}
+
+// Whether the first read of every source has ended, for the tree, which shows no row before (P20).
+export function providersFirstReadEnded(): boolean {
+  return providersReadEnded(providersObjects());
+}
+
+// Reads anew a source held back, or not followed, for the refresh of the tree (P20; SPEC-0005, P23).
+export function readProvidersAnew(): void {
+  current.get()?.takenAnew();
+}

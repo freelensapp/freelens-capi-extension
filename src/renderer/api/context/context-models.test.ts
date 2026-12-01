@@ -20,6 +20,7 @@ import {
   MachineHealthCheck,
   MachinePool,
   MachineSet,
+  ProviderDeployment,
   RuntimeExtensionProvider,
   TREE_MODELS,
 } from "./context-models";
@@ -305,5 +306,104 @@ describe("the models of the tree (SPEC-0005, P6)", () => {
     const patches: ClusterClass["spec"]["patches"] = undefined;
 
     expect([variables, patches]).toEqual([undefined, undefined]);
+  });
+});
+
+// The model of the Deployments of the providers (SPEC-0006, "Tests", "Unit", `context-models.test.ts`, P3): built from a
+// Deployment with a template of its Pods, the annotation that `kubectl apply` writes and three conditions, it keeps
+// what P3 lists, and nothing else. It is the case that can fail on a `spec` or a template kept, which the check of the
+// modules cannot ("Safety").
+describe("the model of the Deployments of the providers", () => {
+  const applied = {
+    apiVersion: "apps/v1",
+    kind: "Deployment",
+    metadata: {
+      name: "capi-controller-manager",
+      namespace: "capi-system",
+      uid: "uid-capi",
+      resourceVersion: "7",
+      selfLink: "/apis/apps/v1/namespaces/capi-system/deployments/capi-controller-manager",
+      generation: 2,
+      labels: { "cluster.x-k8s.io/provider": "cluster-api", control: "manager" },
+      annotations: { "kubectl.kubernetes.io/last-applied-configuration": '{"spec":{"template":{}}}' },
+      managedFields: [{ manager: "kubectl", operation: "Apply" }],
+      ownerReferences: [{ kind: "Something", name: "owner" }],
+    },
+    spec: {
+      replicas: 1,
+      template: { spec: { containers: [{ name: "manager", image: "registry/manager:v1", args: ["--flag"] }] } },
+    },
+    status: {
+      observedGeneration: 2,
+      replicas: 1,
+      updatedReplicas: 1,
+      readyReplicas: 1,
+      availableReplicas: 1,
+      conditions: [
+        {
+          type: "Available",
+          status: "True",
+          reason: "MinimumReplicasAvailable",
+          message: "Deployment has minimum availability.",
+          lastTransitionTime: "2026-11-30T10:00:00Z",
+          lastUpdateTime: "2026-11-30T10:00:00Z",
+        },
+        { type: "Progressing", status: "True", reason: "NewReplicaSetAvailable" },
+        { type: "ReplicaFailure", status: "False", reason: "Created" },
+      ],
+    },
+  };
+
+  it("keeps its identity, its labels, its Available and the counts of its replicas, and nothing else", () => {
+    const object = new ProviderDeployment(applied as never);
+
+    expect({ ...object, spec: object.spec }).toEqual({
+      apiVersion: "apps/v1",
+      kind: "Deployment",
+      metadata: {
+        name: "capi-controller-manager",
+        namespace: "capi-system",
+        uid: "uid-capi",
+        resourceVersion: "7",
+        selfLink: "/apis/apps/v1/namespaces/capi-system/deployments/capi-controller-manager",
+        labels: { "cluster.x-k8s.io/provider": "cluster-api", control: "manager" },
+      },
+      spec: undefined,
+      status: {
+        replicas: 1,
+        updatedReplicas: 1,
+        readyReplicas: 1,
+        availableReplicas: 1,
+        conditions: [
+          {
+            type: "Available",
+            status: "True",
+            reason: "MinimumReplicasAvailable",
+            lastTransitionTime: "2026-11-30T10:00:00Z",
+          },
+        ],
+      },
+    });
+    expect(JSON.stringify(object)).not.toContain("template");
+    expect(JSON.stringify(object)).not.toContain("last-applied-configuration");
+    expect(JSON.stringify(object)).not.toContain("managedFields");
+  });
+
+  it("keeps no status for a Deployment that has none yet", () => {
+    const { status: _status, ...created } = applied;
+    const object = new ProviderDeployment(created as never);
+
+    expect(object.status).toBeUndefined();
+    expect(object.getName()).toBe("capi-controller-manager");
+  });
+
+  it("is a kind of apps/v1 with no `crd`, so that nothing registers it and it is in no `customResources`", () => {
+    expect([ProviderDeployment.kind, ProviderDeployment.namespaced, ProviderDeployment.apiBase]).toEqual([
+      "Deployment",
+      true,
+      "/apis/apps/v1/deployments",
+    ]);
+    expect(Object.hasOwn(ProviderDeployment, "crd")).toBe(false);
+    expect(CONTEXT_MODELS).not.toContain(ProviderDeployment as never);
   });
 });
