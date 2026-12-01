@@ -4025,13 +4025,52 @@ and not by the maintainer, each for the review of the milestone:
   is the core, as C2 gives the core its name alone. The column Controller is
   the entry of `controllers` for the label, so that the part and the marks
   never disagree, the spinner while `controllers` is not given yet, and "Not
-  known" with one of three reasons: nothing that was read names it, a source
-  of the read held back or not read, or a Deployment of the label that writes
-  no `Available`. What the spec gets wrong: the column Contract shows "the
-  contract versions that the labels of its definitions declare, `v1beta2` and
-  `v1beta1`, as the parser reads them", but the parser of SPEC-0003 gives the
-  newest contract of a definition alone; the rows give, for each provider,
-  the contracts that the parser gives its definitions, so a definition that
-  declares both shows `v1beta2`, and a definition that declares `v1beta1`
-  alone shows `v1beta1`. Listing every contract that a definition declares
-  takes a function of the parser of its own, which the rest of P10 decides.
+  known" with one of five reasons: nothing that was read names it, a source
+  of the read held back or not read, a Deployment of the label that writes no
+  `Available`, a read that did not cover the whole cluster, with the
+  namespaces that it covered, or none, and a cluster that does not serve the
+  Clusters at `v1beta2`.
+- **Every contract that a definition declares.** The column Contract shows
+  "the contract versions that the labels of its definitions declare,
+  `v1beta2` and `v1beta1`, as the parser reads them", where the parser of
+  SPEC-0003, `parseContractLabel`, gives the newest contract of a definition
+  alone, for the version of a reference. `contractsDeclared` of
+  `overview-providers.ts` reads the labels that the parser names, through its
+  `CONTRACT_LABELS`, and gives every contract whose label holds a value,
+  `v1beta2` first; the parser is unchanged. So a definition that declares both
+  shows both, and the core, whose definitions carry no contract label, none.
+- **The version and its activities.** The model of SPEC-0003, P14, through
+  `statusOf` with the time of the evaluation alone, which the rule of a kind
+  of the operator needs, gives the activities of the object of the operator:
+  Upgrading follows the version, from the inventory or from
+  `status.installedVersion`; while the object is Provisioning the column
+  shows `Provisioning` and its `spec.version`, "No version is installed yet."
+  in its tooltip, or `Provisioning` alone, "No version is installed, and none
+  is set yet."; the version of the inventory comes first, as P10 orders them.
+- **The source of the column Controller.** Each row gives, for the tooltip,
+  each Deployment of its label with its name, its namespace, the status of
+  its `Available`, its available replicas, an absent count being none (H20),
+  and whether no replica runs; its object of the operator with its kind, its
+  name, the status of its `Ready` and the word of its health by the model;
+  and whether the two disagree: the Deployments, which win, available while
+  the object reads `Ready` `False`, or not available while it reads `Ready`
+  `True`, as for a Deployment scaled to none. A provider whose Deployments
+  are held back takes the `Ready` of its object of the operator from
+  `controllers`, as `controllersOf` gives it, with no disagreement to say.
+- **The notices of the part.** `providersNotices` gives one notice for each
+  source of the read, the inventory first: one that could not be read, with
+  the message of each answer and, for a refusal alone, the permission, `list`
+  and `watch` on its resource over the whole cluster with `list` on
+  `namespaces`, or the same in every accessible namespace of the cluster set
+  in Freelens, the namespaces of the providers among them, as what a user may
+  be granted; one read once and not followed, with the time of the read; one
+  read namespace by namespace, in the namespaces that it read or in none, with
+  the refusal over the whole cluster that it followed and the permission that
+  covers the rest. A kind that the cluster does not serve has no source and
+  so no notice, as P15 asks.
+- **A cluster that does not serve the Clusters at `v1beta2`.** The input of
+  the rows says whether the cluster serves them, and where it does not, every
+  row has its Version and its Namespace N/A and its Controller "Not known",
+  each with the tooltip that the providers are read only where the cluster
+  serves the Clusters at `v1beta2` (P15), the rows coming from the
+  definitions alone.
