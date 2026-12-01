@@ -15,8 +15,10 @@
 //    all of them, which the step compares; and a KubeadmConfig of a Machine, an object of `bootstrap-kubeadm`, with the
 //    reason that no replica runs;
 // 3. one read, by the selector: from the page of the Clusters through its details to the tree, one list and one watch of
-//    the Deployments, each with the selector of the label of a provider; the tree open with the nodes of the objects
-//    that the marks make stale expanded; the Deployment with no label of a provider in no row and no tooltip;
+//    the Deployments, each with the selector of the label of a provider, so that the Deployment with no label of a
+//    provider never reaches the frame, which no view of this pull request could show, since none names a Deployment
+//    and one with no label gives no controller; and the tree open with the nodes of the objects that the marks make
+//    stale expanded;
 // 4. live: the Deployment of `cluster-api` scaled to none keeps the mark, its reason now that no replica runs, and,
 //    deleted, takes it away, with no reload;
 // 5. the check of "Safety": every request of the frame to the API of the cluster is a GET, a list or a watch, and every
@@ -38,7 +40,6 @@ import {
   scaledDownProblems,
   staleCauseOf,
   statusProblems,
-  UNLABELLED_DEPLOYMENT,
 } from "./controllers-deployments";
 import {
   appReady,
@@ -370,9 +371,15 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
         0,
       );
       expect(hiddenStaleProblems(atFirst, every)).toEqual([]);
-      // The Deployment with no label of a provider, 12 s after the session made it, is in no row and no tooltip.
-      await new Promise((resolve) => setTimeout(resolve, 12_000));
-      expect(await frame.getByText(UNLABELLED_DEPLOYMENT).count()).toBe(0);
+
+      // The watch starts once the first load of the read has ended: the count waits for it, with no fixed wait.
+      await expect
+        .poll(
+          () =>
+            deploymentRequests((recorder?.requests() ?? []).filter((request) => request.at >= start)).watches.length,
+          viewTimeout,
+        )
+        .toBeGreaterThan(0);
 
       const recorded = (recorder?.requests() ?? []).filter(
         (request) => request.at >= start && request.url.includes("/api-kube/"),
@@ -391,7 +398,11 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
         );
       const said = `the requests for Deployments of the step:\n${counted.join("\n") || "none"}\n`;
 
-      // The read of the providers holds over every navigation: one list and one watch, each with the selector.
+      // The read of the providers holds over every navigation: one list and one watch, each with the selector, which
+      // the cluster answers with the Deployments that carry the label of a provider alone, so the Deployment with no
+      // label never reaches the frame. No view of this pull request names a Deployment, and one with no label gives no
+      // controller, so no check of a row or a tooltip could fail on it; the part of the providers of the overview,
+      // which names Deployments, checks it with the third pull request (SPEC-0006, "Notes and deviations").
       expect(requests.lists, said).toHaveLength(1);
       expect(requests.watches, said).toHaveLength(1);
       expect(requests.withoutSelector, said).toEqual([]);
