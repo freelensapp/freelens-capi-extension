@@ -376,6 +376,20 @@ describe("the state of a source", () => {
     expect(source("deployments")?.items).toHaveLength(1);
   });
 
+  it("is pending for a kind of the operator until its first read has ended, and the read with it, as for the Deployments", async () => {
+    const release = host.deferLoadsOf(APIS.coreProviders.apiBase);
+
+    hold();
+    await settled();
+    expect(source("deployments")?.state).toBe("read");
+    expect(source("controllers")?.state).toBe("pending");
+    expect(providersFirstReadEnded()).toBe(false);
+    release();
+    await settled();
+    expect(source("controllers")?.state).toBe("read");
+    expect(providersFirstReadEnded()).toBe(true);
+  });
+
   it("is pending until its first read has ended, and the read with it", async () => {
     const release = host.deferLoads();
 
@@ -466,6 +480,29 @@ describe("a refusal over the whole cluster", () => {
       },
     });
     expect(source("deployments")?.items).toHaveLength(1);
+  });
+
+  it("leaves the source pending through the load of the namespaces of the filter that follows it, and the read with it (P20)", async () => {
+    const built = host.builtStores.length;
+    const releaseFirst = host.deferLoadsOf(DEPLOYMENTS);
+
+    hold();
+    await settled();
+    // The load over the whole cluster ends, refused; the load of the namespaces of the filter waits.
+    releaseFirst();
+
+    const releaseSecond = host.deferLoadsOf(DEPLOYMENTS);
+
+    await settled();
+    expect(deploymentStore(built).loadAll.mock.calls).toHaveLength(2);
+    expect(source("deployments")?.state).toBe("pending");
+    expect(source("controllers")?.state).toBe("read");
+    expect(providersFirstReadEnded()).toBe(false);
+    releaseSecond();
+    await settled();
+
+    expect(source("deployments")?.state).toBe("read");
+    expect(providersFirstReadEnded()).toBe(true);
   });
 
   it("is followed by no load more where the filter selects every namespace that the frame knows, and stays refused, with no subscription", async () => {
