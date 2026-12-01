@@ -3797,17 +3797,17 @@ the milestone:
   and the names `ProviderDeployment` and `providerDeploymentApi`, with which a
   module could build another API of the Deployments: decided while fixing the
   reviews of this pull request.
-- **When the read starts.** Once the host has registered the API of the
-  Clusters at `v1beta2`, the condition by which the views tell the state in which
-  they evaluate the model (SPEC-0004, P20), and with the store of each kind of the
+- **When the read starts.** Once the host has registered the API of the Clusters
+  at `v1beta2`, the condition by which the views tell the state in which they
+  evaluate the model (SPEC-0004, P20), and with the store of each kind of the
   operator for which the host registered an API.
 - **A refusal over the whole cluster.** A load over the whole cluster whose
-  failures are all refusals. At a change of the filter, a source refused over the
-  whole cluster loads the namespaces now selected, also when the filter selects
-  every namespace that the frame knows: the host then reads them over the whole
-  cluster in one request, refused again, so that the source is held back as
-  refused and keeps nothing of the namespaces that the filter left; one request
-  more than the least, for no state of its own.
+  failures are all refusals. At a change of the filter, a source refused over
+  the whole cluster loads the namespaces now selected, also when the filter
+  selects every namespace that the frame knows: the host then reads them over
+  the whole cluster in one request, refused again, so that the source is held
+  back as refused and keeps nothing of the namespaces that the filter left; one
+  request more than the least, for no state of its own.
 - **The subscription.** Each store is subscribed after its loads, unless the
   last of them was refused over the whole cluster: every list gives the API of
   the host a version of the whole cluster, the list of a namespace included,
@@ -3817,19 +3817,19 @@ the milestone:
   of some namespaces, the host watches those whose list gave it a version.
 - **Read anew.** A holder that takes the read while a source is held back, or is
   not followed, reads that source with the whole of its loads, the one over the
-  whole cluster first; while the second load that follows a new refusal runs, the
-  source reads as held back by that refusal, for that moment. A holder that
-  takes the read in the task in which a source was read anew reads nothing
-  anew: the second run of an effect that Freelens dev renders in
-  `React.StrictMode` takes the read in the task of the first, while the release
-  of the first is pending, which it cancels, and a second read would end the
-  first and ask again. Decided while fixing the reviews of this pull request.
+  whole cluster first; while the second load that follows a new refusal runs,
+  the source reads as held back by that refusal, for that moment. A holder that
+  takes the read in the task in which a source was read anew reads nothing anew:
+  the second run of an effect that Freelens dev renders in `React.StrictMode`
+  takes the read in the task of the first, while the release of the first is
+  pending, which it cancels, and a second read would end the first and ask
+  again. Decided while fixing the reviews of this pull request.
 - **Not given yet.** A source is pending until its first loads have ended, the
   second load after a refusal among them; a source built later, on an API that
-  the host registers later, is pending until its own have, and the marks wait for
-  it then. A context that gives no read of the providers at all, as a unit case
-  builds one, gives no `controllers`, which the model notes as not read; before
-  the read has built its stores, `controllers` is not given yet.
+  the host registers later, is pending until its own have, and the marks wait
+  for it then. A context that gives no read of the providers at all, as a unit
+  case builds one, gives no `controllers`, which the model notes as not read;
+  before the read has built its stores, `controllers` is not given yet.
 - **One provider, several Deployments.** The reasons of those that are not
   available are joined with a semicolon, each reason once, in the order of their
   names.
@@ -3860,23 +3860,23 @@ the milestone:
   the context of the frame reads over the whole cluster is one request, which a
   failure of the namespace `""` fails; the objects of a list are built with the
   class of the objects of its API; the label selector of the query of a store
-  keeps what the list gives; and the loads of one API can be held, so that a case
-  makes the read of the providers end last.
+  keeps what the list gives; and the loads of one API can be held, so that a
+  case makes the read of the providers end last.
 - **The restricted session.** The seven kinds of the operator and the
   Deployments are granted apart from the kinds of the page, by default nowhere
   but the Deployments of `default`, which the start page reads; so in every case
   but 13 and 15 the read is refused over the whole cluster and in each namespace
   of the filter but `default` for the Deployments. The session leaves those
-  refusals out for its whole length, from the frame of the identity, on any page,
-  by the address of each list and, for the Deployments, by the selector, since
-  that read follows the filter and reads again at each mount of a view, also
-  between two cases; the expectations of a case keep their pages. Case 13 ends
-  with the read refused again in a frame loaded again, so that its notice does
-  not reach the next case; case 15 expects the refusals of the kinds of the page
-  in the namespace of the Deployments, which no access grants, and its part with
-  every namespace selected grants the kinds of the views over the whole cluster,
-  with the same grant of the read, since the identity of its first part may not
-  list the Clusters there, and its page would show no row.
+  refusals out for its whole length, from the frame of the identity, on any
+  page, by the address of each list and, for the Deployments, by the selector,
+  since that read follows the filter and reads again at each mount of a view,
+  also between two cases; the expectations of a case keep their pages. Case 13
+  ends with the read refused again in a frame loaded again, so that its notice
+  does not reach the next case; case 15 expects the refusals of the kinds of the
+  page in the namespace of the Deployments, which no access grants, and its part
+  with every namespace selected grants the kinds of the views over the whole
+  cluster, with the same grant of the read, since the identity of its first part
+  may not list the Clusters there, and its page would show no row.
 - **The Deployments of P21.** The one with no label of a provider is scaled to
   none too, so that no Pod of the three is ever made but that of `cluster-api`,
   which no node takes; their containers name an image that is never pulled.
@@ -3905,13 +3905,11 @@ the milestone:
   its address.
 
 Left to a later run, and not reached by this pull request: case 14, whose parts
-need a frame for an identity that may not list the namespaces and the
-accessible namespaces of a cluster set in the profile of Freelens dev, which no
-session of this repository makes yet (the facts that no probe reached, 4); the
-runs that show the
-checks of cases 12, 13 and 15 failing on a planted run; and the times of P21 on a
-runner. No session of this pull request was run before CI: the machine where it
-was written runs no session in Freelens.
+need a frame for an identity that may not list the namespaces and the accessible
+namespaces of a cluster set in the profile of Freelens dev, which no session of
+this repository makes yet (the facts that no probe reached, 4); the runs that
+show the checks of cases 12, 13 and 15 failing on a planted run; and the times
+of P21 on a runner. No session of this pull request was run before CI.
 
 Waiting on other work. The cases and the steps that read the Kamaji states need
 the nine sets and the corrections of the views, P9 to P13, of the second pull
