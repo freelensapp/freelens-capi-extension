@@ -174,12 +174,22 @@ export interface ProviderOperatorLine {
   readonly health: string;
 }
 
+// Why the column Namespace is N/A (P10): no object that the read of the providers holds names the provider; the read
+// could not hold them, with the resources of the sources held back, whose permission the tooltip gives; or the cluster
+// does not serve the Clusters at v1beta2, where the providers are not read (P15).
+export type ProviderNamespaceWhy =
+  | { readonly why: "no-object" }
+  | { readonly why: "not-read"; readonly resources: readonly string[] }
+  | { readonly why: "clusters-not-served" };
+
 export interface ProviderRow {
   readonly label: string;
   readonly type: ProviderType;
   readonly version: ProviderVersion;
   // The namespace of its object of the inventory, else of its object of the operator, else of its Deployment.
   readonly namespace: string | undefined;
+  // Why it is N/A; undefined while a namespace is given.
+  readonly namespaceWhy: ProviderNamespaceWhy | undefined;
   readonly kinds: ProviderKinds;
   // The contracts that the labels of its definitions declare, newest first; none for the core (R1.17).
   readonly contracts: readonly ContractVersion[];
@@ -401,17 +411,19 @@ export function providerRows(input: ProvidersPartInput): ProviderRow[] {
     );
     const deploymentLines = ownDeployments.map(deploymentLineOf);
     const ready = object === undefined ? undefined : readyOf(object);
+    const namespace =
+      input.servesClusters === false
+        ? undefined
+        : ((entry === undefined ? undefined : namespaceOf(entry)) ??
+          (object === undefined ? undefined : namespaceOf(object)) ??
+          (ownDeployments[0] === undefined ? undefined : namespaceOf(ownDeployments[0])));
 
     return {
       label,
       type,
       version,
-      namespace:
-        input.servesClusters === false
-          ? undefined
-          : ((entry === undefined ? undefined : namespaceOf(entry)) ??
-            (object === undefined ? undefined : namespaceOf(object)) ??
-            (ownDeployments[0] === undefined ? undefined : namespaceOf(ownDeployments[0]))),
+      namespace,
+      namespaceWhy: namespace === undefined ? namespaceWhyOf(input) : undefined,
       kinds:
         input.definitions.state === "not-listed"
           ? { state: "na", why: "not-listed" }
@@ -439,6 +451,86 @@ export function providerRows(input: ProvidersPartInput): ProviderRow[] {
     (one, other) =>
       PROVIDER_TYPES.indexOf(one.type) - PROVIDER_TYPES.indexOf(other.type) || one.label.localeCompare(other.label),
   );
+}
+
+// Why no object names the namespace of a provider: the cluster does not serve the Clusters at v1beta2; a source of the
+// read held back, the inventory among them, which could have named it; else nothing that the read holds names it.
+function namespaceWhyOf(input: ProvidersPartInput): ProviderNamespaceWhy {
+  const { sources, inventory } = input.providers;
+  const held = [...sources, ...(inventory === undefined ? [] : [inventory])].filter(
+    (source) => source.state === "held",
+  );
+
+  if (input.servesClusters === false) return { why: "clusters-not-served" };
+  if (held.length > 0)
+    return { why: "not-read", resources: held.map((source) => `${source.resource} of ${source.group}`) };
+  return { why: "no-object" };
+}
+
+// The words of the column Namespace and of the tooltip of an N/A (P10, P15).
+export function namespaceWords(row: ProviderRow): { readonly text: string; readonly tooltip: string | undefined } {
+  if (row.namespace !== undefined) return { text: row.namespace, tooltip: undefined };
+  switch (row.namespaceWhy?.why) {
+    case "not-read":
+      return {
+        text: "N/A",
+        tooltip: `The objects that would name its namespace could not be read: reading them takes list and watch on ${row.namespaceWhy.resources.join(", ")} over the whole cluster, with list on namespaces.`,
+      };
+    case "clusters-not-served":
+      return { text: "N/A", tooltip: "The providers are read only where the cluster serves the Clusters at v1beta2." };
+    default:
+      return { text: "N/A", tooltip: "No object that the read of the providers holds names this provider." };
+  }
+}
+
+// The words of the column Clusters (P10): the number of the Clusters that the provider serves, every Cluster for the
+// core; N/A, with its tooltip, for another provider that no field of a Cluster that the overview reads names.
+export function clustersWords(row: ProviderRow): { readonly text: string; readonly tooltip: string | undefined } {
+  if (row.clusters.length === 0 && row.type !== "CoreProvider") {
+    return { text: "N/A", tooltip: "No field of a Cluster that the overview reads names a kind of this provider." };
+  }
+  return { text: String(row.clusters.length), tooltip: undefined };
+}
+
+// The words of the column Kinds (P10): the number of its definitions, its tooltip each kind with its group, its served
+// versions and its storage version; N/A where the definitions could not be listed, with the permission, `list` on
+// `customresourcedefinitions`, in every row, or where no definition that the cluster serves carries its label.
+export function kindsWords(row: ProviderRow): { readonly text: string; readonly tooltip: readonly string[] } {
+  switch (row.kinds.state) {
+    case "known":
+      return {
+        text: String(row.kinds.kinds.length),
+        tooltip: row.kinds.kinds.map(
+          (kind) =>
+            `${kind.kind} of ${kind.group}, served ${kind.served.join(", ") || "at no version"}, stored ${kind.storage ?? "at no version"}`,
+        ),
+      };
+    case "na":
+      return {
+        text: "N/A",
+        tooltip: [
+          row.kinds.why === "not-listed"
+            ? "The definitions could not be listed: reading them takes list on customresourcedefinitions of apiextensions.k8s.io."
+            : "No definition that the cluster serves carries the label of this provider.",
+        ],
+      };
+  }
+}
+
+// The words of the column Contract (P10): the contracts that the labels of its definitions declare; N/A as for the
+// kinds where they are N/A, and for the core, whose definitions carry no contract label (R1.17), or a provider whose
+// definitions declare none.
+export function contractWords(row: ProviderRow): { readonly text: string; readonly tooltip: readonly string[] } {
+  if (row.kinds.state === "na") return { text: "N/A", tooltip: kindsWords(row).tooltip };
+  if (row.contracts.length > 0) return { text: row.contracts.join(", "), tooltip: [] };
+  return {
+    text: "N/A",
+    tooltip: [
+      row.type === "CoreProvider"
+        ? "The definitions of the core carry no contract label."
+        : "No definition of this provider declares a contract.",
+    ],
+  };
 }
 
 // The words of the column Version and of its tooltip (P10, P15).

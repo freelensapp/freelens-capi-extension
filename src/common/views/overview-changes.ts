@@ -20,6 +20,7 @@
 
 import { PAUSED_ANNOTATION } from "./cluster-details";
 import { fieldsOf, textOf } from "./objects";
+import { groupOfStatus } from "./overview-counts";
 import { ACTIVITY_ORDER } from "./words";
 
 import type {
@@ -32,6 +33,7 @@ import type {
   ObjectStatus,
 } from "../status/index";
 import type { Time } from "./cluster-cells";
+import type { GroupWords } from "./overview-counts";
 
 // The rows that the part shows before the button that shows in the list every Cluster that is changing (P9).
 export const CHANGE_ROWS_SHOWN = 8;
@@ -67,6 +69,9 @@ export interface ChangeRow {
   readonly since: Time | undefined;
   readonly threshold: ChangeThreshold;
   readonly through: ChangeThrough;
+  // The group of P4 of its Cluster, from the result of the evaluation, so that it moves with the row as an activity
+  // passes its threshold, at that instant and not before (P4, P13).
+  readonly group: GroupWords;
 }
 
 export interface ChangeRows {
@@ -174,6 +179,7 @@ export function changeRowsOf(clusters: readonly EvaluatedCluster[]): ChangeRow[]
     const metadata = fieldsOf(cluster.metadata);
     const name = textOf(metadata?.name) ?? "";
     const namespace = textOf(metadata?.namespace) ?? "";
+    const group = groupOfStatus(status);
 
     for (const activity of status.activities.activities) {
       ranked.push({
@@ -186,6 +192,7 @@ export function changeRowsOf(clusters: readonly EvaluatedCluster[]): ChangeRow[]
           since: timeOf(activity),
           threshold: thresholdOf(activity),
           through: throughOf(cluster, activity),
+          group,
         },
         rank: rankOf(activity),
         start: instantOf(activity),

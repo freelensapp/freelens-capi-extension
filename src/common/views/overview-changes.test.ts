@@ -291,6 +291,40 @@ describe("a row that passes its threshold", () => {
     expect(order(evaluate(passes ?? 0))).toEqual(["Deleting warning", "Scaling down progress"]);
   });
 
+  it("gives each row the group of P4 of its Cluster at that time, which moves at the instant that the results name and not before", () => {
+    // The groups that SPEC-0003 gives the Clusters ("The fixtures of SPEC-0002 give these results"): that of
+    // `deleting` has no health while it deletes, its Deleting in the tone terminated within its 15 minutes and of a
+    // warning past them; that of `scaling-down` is Degraded from `WorkerMachinesReady`, in the tone of progress at the
+    // capture and of a warning past 15 minutes from the transition of `ScalingDown`.
+    const groups = (state: string, now: number) => [
+      ...new Set(changeRowsOf(clustersOf(setOf(state), now)).map((row) => row.group)),
+    ];
+
+    expect(groups("deleting", CAPTURE)).toEqual(["With no health"]);
+    expect(groups("deleting", PAST)).toEqual(["With no health, past its threshold"]);
+    expect(groups("scaling-down", CAPTURE)).toEqual(["Degraded, in progress"]);
+    expect(groups("scaling-down", PAST)).toEqual(["Degraded, past its threshold"]);
+
+    // The results as the overview keeps them, evaluated again only once the time that one names has come.
+    const set = setOf("deleting");
+    const memo = new StatusMemo();
+    const groupAt = (now: number) =>
+      changeRowsOf(
+        set.ofKind("Cluster").map((cluster) => {
+          const data = cluster as unknown as KubeObjectData;
+          const context = set.contextOf(cluster, now);
+
+          return { cluster: data, status: memo.status(data, context, contextKeyOf(data, context, "controllers")) };
+        }),
+      ).map((row) => row.group);
+    const first = groupAt(CAPTURE);
+    const passes = changesNextAt(clustersOf(set, CAPTURE)) ?? 0;
+
+    expect(first).toEqual(["With no health"]);
+    expect(groupAt(passes - 1)).toEqual(["With no health"]);
+    expect(groupAt(passes)).toEqual(["With no health, past its threshold"]);
+  });
+
   it("names no instant where no result depends on time", () => {
     expect(changesNextAt(clustersOf(setOf("healthy"), CAPTURE))).toBeUndefined();
   });
