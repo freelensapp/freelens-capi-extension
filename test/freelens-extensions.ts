@@ -150,6 +150,23 @@ export const host = {
   // While set, a `loadAll` of a store of the extension's own class waits for it before it reads, as a list of the
   // host waits for its answer; `deferLoads` sets it and gives the function that lets the loads end.
   loadGate: undefined as Promise<void> | undefined,
+  // The same for the stores of one API alone, by its base, as the read of the providers that a case makes end last
+  // (SPEC-0006, P20); `deferLoadsOf` sets it.
+  loadGates: new Map<string, Promise<void>>(),
+  deferLoadsOf(apiBase: string): () => void {
+    let release = () => undefined as void;
+
+    host.loadGates.set(
+      apiBase,
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
+    return () => {
+      host.loadGates.delete(apiBase);
+      release();
+    };
+  },
   deferLoads(): () => void {
     let release = () => undefined as void;
 
@@ -184,6 +201,7 @@ export const host = {
     host.hideDetails.mockClear();
     host.drawnRows = undefined;
     host.loadGate = undefined;
+    host.loadGates.clear();
   },
   registerApi(api: StubApi, store?: unknown) {
     runInAction(() => host.apis.set(api.apiBase, api));
@@ -297,6 +315,10 @@ class KubeObjectStore {
 
   readonly loadAll = vi.fn(async (opts?: { namespaces?: string[]; onLoadFailure?: (error: unknown) => void }) => {
     if (host.loadGate !== undefined) await host.loadGate;
+
+    const gate = host.loadGates.get(this.api.apiBase ?? "");
+
+    if (gate !== undefined) await gate;
 
     const data = host.cluster.get(this.api.apiBase ?? "");
     const namespaces = opts?.namespaces ?? [];

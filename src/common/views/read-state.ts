@@ -17,6 +17,8 @@
 // failure: the message of each answer, shown as the cluster wrote it, says where, and the page counts the failures of
 // a load against its namespaces.
 
+import type { ProvidersObjects } from "./providers";
+
 // A failure, as the page shows it.
 export interface ReadFailure {
   // The answer was a refusal: the `Status` of Kubernetes with the code 403.
@@ -551,22 +553,58 @@ function contextNotice(descriptor: KindDescriptor, reads: KindReads, lines: read
   };
 }
 
+// The time of a read of the providers that the host does not follow (SPEC-0006, P20): the earliest of its sources that
+// were read over the whole cluster and are not followed; undefined while every source is followed.
+function providersReadOnce(providers: ProvidersObjects | undefined): number | undefined {
+  const times = (providers?.sources ?? []).flatMap((source) =>
+    source.state === "read" && source.notFollowed && source.readAt !== undefined ? [source.readAt] : [],
+  );
+
+  return times.length === 0 ? undefined : Math.min(...times);
+}
+
+const FOLLOWS_WHOLE_CLUSTER =
+  "Freelens follows a read over the whole cluster only for a user who may watch every resource of the core group over the whole cluster.";
+
+// The notice of a read of the providers that the host does not follow, over a list or a tree (SPEC-0006, P20, as
+// SPEC-0004, P34 says it of a list): the marks Controller not available come from what was read, at its time. A refusal
+// of that read gives no notice over a list or a tree: it takes no row, and the details say it.
+function providersNotice(at: number): Notice {
+  return {
+    id: "providers:not-followed",
+    tone: "info",
+    title: `The controllers of the providers were read once, at ${TIME}, over the whole cluster, and are not followed`,
+    messages: [],
+    lines: [
+      "The marks Controller not available come from that read: a change reaches them when a view of this cluster opens again.",
+      FOLLOWS_WHOLE_CLUSTER,
+    ],
+    at,
+  };
+}
+
 // The notices that the tree of a Cluster shows above it (SPEC-0005, P19, "Partial", "A refresh that failed"): one for
 // each kind that it reads and holds back, after a load or a refresh that failed, with the message of each answer, the
-// permission it takes, the nodes it leaves unread and the inputs of the model it leaves out. The Clusters are said in
-// the place of the tree.
+// permission it takes, the nodes it leaves unread and the inputs of the model it leaves out, and the one of a read of
+// the providers that the host does not follow (SPEC-0006, P20). The Clusters are said in the place of the tree.
 export function treeNotices(
   state: ReadsState,
   kinds: readonly (KindDescriptor & { readonly key: string })[],
+  providers?: ProvidersObjects,
 ): Notice[] {
-  return kinds.flatMap((descriptor) => {
-    const notice =
-      descriptor.feeds === "rows"
-        ? undefined
-        : contextNotice(descriptor, kindOf(state, descriptor.key), treeLines(descriptor));
+  const once = providersReadOnce(providers);
 
-    return notice === undefined ? [] : [notice];
-  });
+  return [
+    ...kinds.flatMap((descriptor) => {
+      const notice =
+        descriptor.feeds === "rows"
+          ? undefined
+          : contextNotice(descriptor, kindOf(state, descriptor.key), treeLines(descriptor));
+
+      return notice === undefined ? [] : [notice];
+    }),
+    ...(once === undefined ? [] : [providersNotice(once)]),
+  ];
 }
 
 // What the page draws of the reads of its list: a notice in the place of the rows, when no row is listed, the notices
@@ -582,6 +620,7 @@ export function listNotices(
   clusters: KindDescriptor & { readonly key: string },
   context: readonly (KindDescriptor & { readonly key: string })[],
   rows: number,
+  providers?: ProvidersObjects,
 ): ListNotices {
   const reads = kindOf(state, clusters.key);
   const outcome = listOutcome(state, clusters.key);
@@ -648,22 +687,34 @@ export function listNotices(
     if (notice !== undefined) overList.push(notice);
   }
 
-  // A list that the host read once over the whole cluster and does not follow (P34).
+  // A list that the host read once over the whole cluster and does not follow (P34), and a read of the providers that it
+  // does not follow, in one notice with that of the list when the list is not followed either (SPEC-0006, P20).
   const last = reads.last;
+  const once = providersReadOnce(providers);
 
   if (last !== undefined && isNotFollowed(state, clusters.key)) {
     overList.push({
       id: "list:not-followed",
       tone: "info",
-      title: `This list was read once, at ${TIME}, over the whole cluster, and is not followed`,
+      title:
+        once === undefined
+          ? `This list was read once, at ${TIME}, over the whole cluster, and is not followed`
+          : `This list and the controllers of the providers were read once, at ${TIME}, over the whole cluster, and are not followed`,
       messages: [],
       lines: [
         "A change reaches it when the namespace filter changes or the page opens again.",
         "Freelens follows a list read over the whole cluster only for a user who may watch every resource of the core group over the whole cluster.",
         "A selection that leaves out a namespace is read and watched namespace by namespace.",
+        ...(once === undefined
+          ? []
+          : [
+              "The marks Controller not available come from the read of the controllers, which the filter does not change.",
+            ]),
       ],
-      at: last.endedAt,
+      at: once === undefined ? last.endedAt : Math.min(last.endedAt, once),
     });
+  } else if (once !== undefined) {
+    overList.push(providersNotice(once));
   }
 
   const failedRead = outcome.state !== "read" && outcome.state !== "loading";

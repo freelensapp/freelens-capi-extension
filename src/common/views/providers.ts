@@ -189,7 +189,7 @@ export function providersLines(providers: ProvidersObjects): ProvidersLine[] {
       text: `The controllers of the providers were read once, at ${TIME}, over the whole cluster, and are not followed.`,
       messages: [],
       lines: [
-        "Freelens follows a read over the whole cluster only for a user who may watch every resource of the core group over the whole cluster.",
+        "A change reaches them when a view of this cluster opens again. Freelens follows a read over the whole cluster only for a user who may watch every resource of the core group over the whole cluster.",
       ],
       at: readOnceAt({ sources: once }),
     });

@@ -35,7 +35,7 @@ import { detailsAddressOf, parseDetailsAddress } from "../../common/views/detail
 import { isListReady, isLoaded, listNotices } from "../../common/views/read-state";
 import { treeParams } from "../../common/views/tree-address";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
-import { Instant, MarkLine, MarkNote, MarksCell, MarkView } from "../components/marks";
+import { Instant, MarkLine, MarkNote, MarksCell, MarkView, ReadOnce } from "../components/marks";
 import { NoticeView } from "../components/notice";
 import { ClusterDetailsDrawer } from "../details/cluster-details-drawer";
 import { publishPageSource } from "../reads/cluster-source";
@@ -52,7 +52,7 @@ import {
   tenantKind,
   uniqueStores,
 } from "../reads/page-stores";
-import { providersObjects } from "../reads/providers-read";
+import { holdProvidersRead, providersObjects } from "../reads/providers-read";
 import styles from "./clusters-page.module.scss";
 import { TREE_PAGE } from "./page-ids";
 
@@ -206,7 +206,6 @@ function pageKinds(items: readonly Cluster[], clusterStore: PageStore, definitio
     context.kubeadmControlPlanes,
     context.healthChecks,
     context.clusterClasses,
-    ...context.operator,
     ...controlPlanes.values(),
     ...infrastructures.values(),
     ...(tenants === undefined ? [] : [tenants]),
@@ -425,6 +424,7 @@ function HealthView({ cell }: { cell: RowCells["health"] }) {
               <Instant since={cause.since} />
             </>
           )}
+          <ReadOnce at={cause.readOnce} />
         </div>
       ))}
       {cell.poolsUnknown === 0 ? null : <div>{poolsWords(cell.poolsUnknown)}</div>}
@@ -511,6 +511,7 @@ const ClustersList = observer(({ clusterStore, details, extension }: ClustersLis
     { ...clustersKind(clusterStore), key: clustersKey },
     noticeKindsOf(kinds, clusterStore),
     items.length,
+    providersObjects(),
   );
   const ready = isListReady(state, clustersKey, items.length);
   const header = !ready ? "none" : notices.notCounted ? "not-counted" : "count";
@@ -541,6 +542,9 @@ const ClustersList = observer(({ clusterStore, details, extension }: ClustersLis
 
   // The reads of the page, for the panel in the details of the host, while the page is mounted (P16).
   useEffect(() => publishPageSource(source), [source]);
+
+  // The read of the providers, which every view of the frame holds while it is mounted (SPEC-0006, P20).
+  useEffect(() => holdProvidersRead(), []);
 
   // A store that leaves the set of the page loses what it loaded (P19).
   useEffect(() => model.reads.retain(layoutKey.split(" ")), [model, layoutKey]);

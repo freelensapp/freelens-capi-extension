@@ -132,3 +132,14 @@ export function operatorObject(
     },
   } as KubeObjectData;
 }
+
+// The stores of the extension's own class that a view builds itself, without those of the read of the providers, which
+// every view holds while it is mounted, and which the module of the read builds and keeps (SPEC-0006, P20): the
+// Deployments of the providers and the kinds of the operator.
+export function withoutProvidersRead<T>(stores: readonly T[]): T[] {
+  return stores.filter((store) => {
+    const base = (store as { readonly api?: { readonly apiBase?: string } }).api?.apiBase ?? "";
+
+    return base !== "/apis/apps/v1/deployments" && !base.startsWith("/apis/operator.cluster.x-k8s.io/");
+  });
+}

@@ -29,7 +29,9 @@
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
 import { useEffect, useRef } from "react";
+import { providersLines, readOnceAt } from "../../common/views/providers";
 import { ErrorBoundary } from "../components/error-boundary";
+import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
 import { ClusterView } from "./cluster-details-v1beta2";
 import { ObjectDetails } from "./object-details";
@@ -113,8 +115,20 @@ const DrawerBody = observer(({ address, contentOf, namespace, name, source, host
     }
     case "root":
       return <ClusterView source={source} namespace={namespace} name={name} host={host} metadata={true} inTree />;
-    case "node":
-      return <ObjectDetails details={content.details} host={host} links={links} openNode={openNode} />;
+    case "node": {
+      // The read of the providers of the frame, which the details of a node say after their notes (SPEC-0006, P20).
+      const providers = providersObjects();
+
+      return (
+        <ObjectDetails
+          details={content.details}
+          host={host}
+          links={links}
+          openNode={openNode}
+          providers={{ lines: providersLines(providers), readOnce: readOnceAt(providers) }}
+        />
+      );
+    }
   }
 });
 

@@ -48,11 +48,14 @@ import { CLUSTERS_PERMISSION, clusterViewOf } from "../../common/views/cluster-v
 import { clusterPartsOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf } from "../../common/views/details-address";
 import { nameOf, namespaceOf } from "../../common/views/objects";
+import { providersLines } from "../../common/views/providers";
+import { TIME } from "../../common/views/read-state";
 import { TENANT_KIND, tenantWords } from "../../common/views/tenant";
 import { ErrorBoundary } from "../components/error-boundary";
-import { Duration, Instant, MarkNote, MarkView } from "../components/marks";
+import { Duration, Instant, MarkNote, MarkView, ReadOnce } from "../components/marks";
 import { CLUSTER_VIEW_KINDS, ClusterNamespaceRead } from "../reads/cluster-namespace-read";
 import { mountedPageSource, readsNamespace } from "../reads/cluster-source";
+import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
 
 import type { ReactNode } from "react";
@@ -81,6 +84,7 @@ import type {
 } from "../../common/views/cluster-details";
 import type { ClusterViewState, Holds } from "../../common/views/cluster-view";
 import type { ClusterParts } from "../../common/views/context";
+import type { ProvidersLine } from "../../common/views/providers";
 import type { TenantRow } from "../../common/views/tenant";
 import type { Cluster } from "../api/cluster/cluster-v1beta2";
 import type { ClusterSource } from "../reads/cluster-source";
@@ -389,14 +393,48 @@ export function IssuesRow({ issues }: { issues: StatusSection["issues"] }) {
   );
 }
 
-export function NotesRow({ notes }: { notes: readonly string[] }) {
-  if (notes.length === 0) return null;
+// A line of the read of the providers, after the notes (SPEC-0006, P20): its sentence, the time of a read that is not
+// followed in the date component of the host, the message of each answer as the cluster wrote it, and the permission.
+function ProvidersLineView({ line }: { line: ProvidersLine }) {
+  const [before, after] = line.text.split(TIME);
+
+  return (
+    <div className={styles.note} data-testid={`capi-details-${line.id.replace(":", "-")}`}>
+      <p>
+        {after === undefined ? (
+          line.text
+        ) : (
+          <>
+            {before}
+            {line.at === undefined ? null : <LocaleDate date={new Date(line.at)} />}
+            {after}
+          </>
+        )}
+      </p>
+      {line.messages.map((message, index) => (
+        <p key={`message-${index}`} className={styles.message}>
+          {message}
+        </p>
+      ))}
+      {line.lines.map((text) => (
+        <p key={text}>{text}</p>
+      ))}
+    </div>
+  );
+}
+
+// The notes of the model, and after them the lines of the read of the providers, once (SPEC-0006, P20).
+export function NotesRow({ notes, lines = [] }: { notes: readonly string[]; lines?: readonly ProvidersLine[] }) {
+  if (notes.length === 0 && lines.length === 0) return null;
   return (
     <DrawerItem name="Notes" data-testid="capi-details-notes">
       {notes.map((note) => (
         <p key={note} className={styles.note}>
           {note}
         </p>
+      ))}
+      {lines.map((line) => (
+        <ProvidersLineView key={line.id} line={line} />
       ))}
     </DrawerItem>
   );
@@ -422,7 +460,15 @@ export function FailureRows({ failure }: { failure: StatusSection["failure"] }) 
   );
 }
 
-function StatusView({ details, links }: { details: ClusterDetails; links: MessageLinks }) {
+function StatusView({
+  details,
+  links,
+  providers,
+}: {
+  details: ClusterDetails;
+  links: MessageLinks;
+  providers: readonly ProvidersLine[];
+}) {
   const status = details.status;
   const { health, summary } = status;
 
@@ -497,6 +543,7 @@ function StatusView({ details, links }: { details: ClusterDetails; links: Messag
               {` ${cause.cause}`}
               {cause.detail === undefined ? "" : `, ${cause.detail}`}
               <Since since={cause.since} lasting />
+              <ReadOnce at={cause.readOnce} />
             </div>
           ))}
           {status.reads.map((view) => (
@@ -514,7 +561,7 @@ function StatusView({ details, links }: { details: ClusterDetails; links: Messag
         </DrawerItem>
       )}
       {details.pending ? null : <IssuesRow issues={status.issues} />}
-      {details.pending ? null : <NotesRow notes={status.notes} />}
+      {details.pending ? null : <NotesRow notes={status.notes} lines={providers} />}
       {status.phase === undefined ? null : (
         <DrawerItem name="Phase" data-testid="capi-details-phase">
           {status.phase.written}
@@ -1232,7 +1279,7 @@ const ClusterContent = observer(({ source, namespace, name, cluster, host, metad
         </Section>
       )}
       <Section host={host} resetKey={cluster}>
-        <StatusView details={details} links={links} />
+        <StatusView details={details} links={links} providers={providersLines(providersObjects())} />
       </Section>
       {details.controlPlane === undefined ? null : (
         <Section host={host} resetKey={cluster}>

@@ -92,6 +92,7 @@ import { TextButton } from "../details/cluster-details-v1beta2";
 import { hostDetailsOpen } from "../details/host-details";
 import { TreeDetailsDrawer } from "../details/tree-details-drawer";
 import { ClusterNamespaceRead, TREE_VIEW_KINDS } from "../reads/cluster-namespace-read";
+import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-tree.module.scss";
 import { availability, availabilityWords } from "./clusters-page-v1beta2";
 import { CLUSTERS_PAGE, TREE_PAGE } from "./page-ids";
@@ -699,7 +700,7 @@ const TreeContent = observer((props: TreeContentProps) => {
         );
   const active =
     found === undefined ? undefined : activeOf(found, rows, page.active ?? found.root.id, matched, page.activeAbove);
-  const notices = shown ? treeNotices(read.reads, read.kinds()) : [];
+  const notices = shown ? treeNotices(read.reads, read.kinds(), providersObjects()) : [];
   const next = [...statuses.values()]
     .map((status) => status.status.changesAt)
     .filter((instant): instant is number => instant !== undefined && instant > now)

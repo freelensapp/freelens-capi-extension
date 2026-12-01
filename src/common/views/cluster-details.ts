@@ -448,6 +448,7 @@ function statusSection(
   status: ObjectStatus,
   conditions: ConditionsResult,
   reads: readonly ReadFailureView[],
+  controllersReadOnce: number | undefined,
 ): StatusSection {
   const cell = activityCell(status);
   const views = activityViews(cluster, status, cell);
@@ -458,7 +459,7 @@ function statusSection(
   const failure = status.notes.find((note) => note.code === "deprecated-failure");
 
   return {
-    health: healthCell(status),
+    health: healthCell(status, controllersReadOnce),
     restsOn: restsOn?.condition,
     restsOnType: restsOn?.type,
     toneSource: toneSourceOf(status),
@@ -906,7 +907,7 @@ export function clusterDetailsOf(
     readClusters,
     readObjects: readObjectsOf(index, cluster),
     pending: row.pending,
-    status: statusSection(cluster, row.status, row.conditions, failures),
+    status: statusSection(cluster, row.status, row.conditions, failures, row.controllersReadOnce),
     controlPlane: controlPlaneSection(cluster, parts, index, row.conditions),
     workers: workersSection(cluster, parts),
     infrastructure: infrastructureSection(cluster, parts, index),

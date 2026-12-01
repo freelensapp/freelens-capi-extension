@@ -16,6 +16,7 @@ import {
   serve,
   TREE_APIS,
 } from "../../../test/host-stores";
+import { withoutProvidersRead } from "../../../test/provider-sources";
 import { readRows } from "../../../test/tree-read-rows";
 import { objectsOfStates } from "../../../test/view-sources";
 import { TreeBuilds } from "../../common/views/cluster-tree";
@@ -1771,7 +1772,9 @@ describe("the reads of the page (P6, P23)", () => {
     expect(refresh().getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByTestId("capi-tree-refresh-tooltip").textContent).toBe(REFRESH_WAIT);
 
-    const stores = host.builtStores.slice(built) as OwnStore[];
+    // The stores of the tree, but those of the read of the providers, which are read and followed, and which the
+    // refresh reads again only when they are held back or not followed (SPEC-0006, P20).
+    const stores = withoutProvidersRead(host.builtStores.slice(built)) as OwnStore[];
     const loads = () => stores.map((store) => store.loadAll.mock.calls.length);
     const first = loads();
 
@@ -1843,5 +1846,75 @@ describe("the reads of the page (P6, P23)", () => {
     await settle();
 
     expect(refresh().dataset.disabled).toBeUndefined();
+  });
+});
+
+// The cases of SPEC-0006, "Tests", "Unit", the views (P20), on the tree: the page shows the spinner of the host in the
+// place of its rows until the first read of the providers has ended too; with that read ending last, after every load
+// of the tree, the expansion at first is computed then, as the expectations of the tree give it; with the read refused,
+// the tree shows as soon as the refusal has come; and a read that the host does not follow gives its notice over the
+// tree, and the line in the details of a node.
+describe("the read of the providers on the tree (SPEC-0006, P20; SPEC-0005, P13, as amended)", () => {
+  const DEPLOYMENTS = "/apis/apps/v1/deployments";
+  const ROLLING = "freelens-capi-rolling-out";
+
+  it("waits for the read of the providers, then computes the expansion at first once, as the expectations of the tree give it", async () => {
+    serveTree(objectsOfStates(["rolling-out"]));
+    host.cluster.set(DEPLOYMENTS, { items: [], failures: [] });
+
+    const release = host.deferLoadsOf(DEPLOYMENTS);
+
+    render(pageOf(paramsOf(`${ROLLING}/${ROLLING}`)));
+    await settle();
+
+    // The loads of the tree have ended; the read of the providers has not: no row yet.
+    expect(screen.queryByTestId("capi-tree-rows")).toBeNull();
+    expect(tableProps().every((props) => props.items.length === 0)).toBe(true);
+
+    release();
+    await settle();
+
+    expect(rowIds()).toEqual(readRows("rolling-out", { expansion: "first" }).rows.map((row) => row.id));
+  });
+
+  it("shows the tree as soon as a refusal of the read of the providers has come, with no notice over it", async () => {
+    const refusal = new Error(`Failed to load ${DEPLOYMENTS}`, {
+      cause: { kind: "Status", message: "deployments.apps is forbidden", reason: "Forbidden", code: 403 },
+    });
+
+    serveTree(objectsOfStates(["healthy"]));
+    host.cluster.set(DEPLOYMENTS, {
+      items: [],
+      failures: [
+        { namespace: "", error: refusal },
+        { namespace: "default", error: refusal },
+      ],
+    });
+    runInAction(() => {
+      host.context.allNamespaces = ["capi-system", "default"];
+      host.context.isLoadingAll = (namespaces: string[]) => namespaces.includes("capi-system");
+    });
+    render(pageOf(paramsOf()));
+    await settle();
+
+    expect(rowIds()[0]).toBe(ROOT);
+    expect(screen.queryAllByTestId(/^capi-notice-/)).toEqual([]);
+  });
+
+  it("gives its notice over the tree, and the line in the details of a node, for a read that the host does not follow", async () => {
+    serveTree(objectsOfStates(["healthy"]));
+    host.cluster.set(DEPLOYMENTS, { items: [], failures: [] });
+    runInAction(() => {
+      host.context.allNamespaces = ["capi-system", "default"];
+      host.context.isLoadingAll = (namespaces: string[]) => namespaces.includes("capi-system");
+      host.context.isGlobalWatchEnabled = () => false;
+    });
+    render(pageOf(paramsOf(ADDRESS, DEPLOYMENT)));
+    await settle();
+
+    expect(screen.getByTestId("capi-notice-providers-not-followed").textContent).toMatch(
+      /The controllers of the providers were read once, at .+, over the whole cluster, and are not followed/,
+    );
+    expect(screen.getByTestId("capi-details-providers-not-followed")).toBeDefined();
   });
 });

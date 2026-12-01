@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { providersOf, REFUSAL, source } from "../../../test/provider-sources";
 import {
   failureOf,
   firstLoadsEnded,
@@ -773,5 +774,64 @@ describe("the TenantControlPlanes of Kamaji, which feed `tenant` (SPEC-0028, P13
 
     expect(namespaceRead(state, TENANTS, "a").state).toBe("held");
     expect(namespaceRead(state, TENANTS, "b").state).toBe("read");
+  });
+});
+
+// The cases of SPEC-0006, "Tests", "Unit", `read-state.test.ts` (P3, P15, P20): the value `deployments` of `KindFeeds`;
+// no notice over the list or the tree for a source of the read of the providers that was refused or that failed, the
+// kinds of the operator included, and none for one read namespace by namespace; while a source of that read is not
+// followed, the notice of SPEC-0004, P34 for the controllers among those of the list and of the tree, with the time of
+// the read, in one notice with that of the list where the list is not followed either.
+describe("the read of the providers in the notices of a list and of a tree (SPEC-0006, P20)", () => {
+  const read = run([FILTER_AB, ...load(CLUSTERS, 1, ["a", "b"])]);
+  const notFollowedList = run([
+    { type: "filter-changed", namespaces: ["a", "b"], selectedAll: true },
+    ...load(CLUSTERS, 1, ["a", "b"], [], { overWholeCluster: true, followed: false, at: 2_000 }),
+  ]);
+
+  it("gives no notice over a list or a tree for a source refused or failed, a kind of the operator among them", () => {
+    const refused = providersOf(
+      source("deployments", [], { state: "held", failures: [REFUSAL] }),
+      source("CoreProvider", [], { state: "held", failures: [FAILED] }),
+    );
+
+    expect(listNotices(read, clusters, [], 2, refused).overList).toEqual([]);
+    expect(treeNotices(read, [clusters], refused)).toEqual([]);
+  });
+
+  it("gives none for a source read namespace by namespace, after a refusal over the whole cluster or not", () => {
+    const partial = providersOf(
+      source("deployments", [], { cover: { over: "namespaces", namespaces: ["capi-system"], after: [REFUSAL] } }),
+    );
+
+    expect(listNotices(read, clusters, [], 2, partial).overList).toEqual([]);
+    expect(treeNotices(read, [clusters], partial)).toEqual([]);
+  });
+
+  it("gives the notice of a read that is not followed, with its time, over a list and a tree", () => {
+    const once = providersOf(source("deployments", [], { notFollowed: true, readAt: 5_000 }));
+    const [notice] = listNotices(read, clusters, [], 2, once).overList;
+
+    expect(notice).toMatchObject({
+      id: "providers:not-followed",
+      tone: "info",
+      title: `The controllers of the providers were read once, at ${TIME}, over the whole cluster, and are not followed`,
+      at: 5_000,
+    });
+    expect(treeNotices(read, [clusters], once)).toEqual([notice]);
+  });
+
+  it("gives one notice with that of the list where the list is not followed either", () => {
+    const once = providersOf(source("deployments", [], { notFollowed: true, readAt: 5_000 }));
+    const { overList } = listNotices(notFollowedList, clusters, [], 2, once);
+
+    expect(overList.map((notice) => notice.id)).toEqual(["list:not-followed"]);
+    expect(overList[0].title).toBe(
+      `This list and the controllers of the providers were read once, at ${TIME}, over the whole cluster, and are not followed`,
+    );
+    expect(overList[0].at).toBe(2_000);
+    expect(listNotices(notFollowedList, clusters, [], 2).overList[0].title).toBe(
+      `This list was read once, at ${TIME}, over the whole cluster, and is not followed`,
+    );
   });
 });

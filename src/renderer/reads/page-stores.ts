@@ -4,8 +4,9 @@
  */
 
 // The stores that the page of the Clusters reads (SPEC-0004, "What the view reads", P1 to P3, P19): the store of the
-// host for the Clusters, those of the kinds of the context that the cluster serves, those of the operator included
-// (P2), each reached through its model, and those of the kinds of control plane and of infrastructure cluster that the
+// host for the Clusters, those of the kinds of the context that the cluster serves, each reached through its model,
+// but the seven kinds of the operator, which the read of the providers reads for every view of the frame (SPEC-0006,
+// P3, P20), and those of the kinds of control plane and of infrastructure cluster that the
 // references of the Clusters name, at the version that the contract of their definition gives (P3), found by kind and
 // version among the APIs that the host registers; the details show the infrastructure cluster. A kind that the
 // cluster does not serve has no API, which the page tells with no request. Each store of the host comes once, however
@@ -23,7 +24,6 @@ import {
   MachineHealthCheck,
   MachinePool,
   MachineSet,
-  OPERATOR_MODELS,
 } from "../api/context/context-models";
 import { tenantApi, tenantGate } from "./tenant-reads";
 
@@ -55,7 +55,6 @@ const CONTEXT_KINDS: readonly (readonly [ContextModel, string, KindFeeds])[] = [
   [KubeadmControlPlane, "KubeadmControlPlanes", "parts"],
   [MachineHealthCheck, "MachineHealthChecks", "health-checks"],
   [ClusterClass, "ClusterClasses", "cluster-class"],
-  ...OPERATOR_MODELS.map((model) => [model, `${model.kind}s`, "controllers"] as const),
 ];
 
 // The store of the host for a model, when the host registered its API: `getStore()` throws for a kind that the
@@ -98,29 +97,20 @@ export interface ContextKinds {
   readonly kubeadmControlPlanes: ReadKind;
   readonly healthChecks: ReadKind;
   readonly clusterClasses: ReadKind;
-  readonly operator: readonly ReadKind[];
 }
 
 export function contextKinds(): ContextKinds {
-  const [
-    machines,
-    machineSets,
-    machineDeployments,
-    machinePools,
-    kubeadmControlPlanes,
-    healthChecks,
-    clusterClasses,
-    ...operator
-  ] = CONTEXT_KINDS.map(([model, noun, feeds]) =>
-    descriptorOf(
-      storeOfModel(model),
-      model.kind,
-      noun,
-      feeds,
-      model.crd.apiVersions[0].split("/")[0],
-      model.crd.plural,
-    ),
-  );
+  const [machines, machineSets, machineDeployments, machinePools, kubeadmControlPlanes, healthChecks, clusterClasses] =
+    CONTEXT_KINDS.map(([model, noun, feeds]) =>
+      descriptorOf(
+        storeOfModel(model),
+        model.kind,
+        noun,
+        feeds,
+        model.crd.apiVersions[0].split("/")[0],
+        model.crd.plural,
+      ),
+    );
 
   return {
     machines,
@@ -130,7 +120,6 @@ export function contextKinds(): ContextKinds {
     kubeadmControlPlanes,
     healthChecks,
     clusterClasses,
-    operator,
   };
 }
 

@@ -42,8 +42,11 @@
 // state of the reads tells from a first load. It forgets the definitions whose read was refused or failed, and asks
 // for those again.
 //
-// It reads no kind of the operator, which the page reads in the namespaces of the filter (P2), and the details read no
-// ClusterClass in another namespace than that of their Cluster (SPEC-0001, R3.12): the model notes them.
+// It reads no kind of the operator and no Deployment itself: `start` holds the read of the providers of the frame,
+// which every view of the frame shares and from which the context takes `controllers` (SPEC-0006, P20), and its first
+// loads count the first read of that read, so that the tree computes its expansion once `controllers` is given. The
+// details read no ClusterClass in another namespace than that of their Cluster (SPEC-0001, R3.12): the model notes
+// it.
 //
 // For a Cluster whose control plane reference names a KamajiControlPlane, while the Kamaji extension is enabled and the
 // cluster serves the kind, it reads the TenantControlPlanes of Kamaji in the namespace of the Cluster, for the row
@@ -97,7 +100,7 @@ import {
 import { DefinitionReads } from "./definitions";
 import { storeKey } from "./page-reads";
 import { ProviderObjectStore } from "./provider-object-store";
-import { providersObjects } from "./providers-read";
+import { holdProvidersRead, providersFirstReadEnded, providersObjects, readProvidersAnew } from "./providers-read";
 import { StoreAdapter } from "./store-adapter";
 import { tenantApi, tenantGate } from "./tenant-reads";
 
@@ -598,9 +601,12 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
     return [...models, ...providers, ...tenants].filter((kind) => !seen.has(kind.key) && Boolean(seen.add(kind.key)));
   }
 
-  // Whether the first loads of the view have ended (SPEC-0005, P13): the first load of its store of Clusters has ended,
-  // loaded or failed, and so has the first load of every other store that the view reads, and every reference to a kind
-  // of a provider has been resolved, or cannot be; the tree shows no row before. The view builds its store of Clusters
+  // Whether the first loads of the view have ended (SPEC-0005, P13, as amended by SPEC-0006): the first load of its
+  // store of Clusters has ended, loaded or failed, and so has the first load of every other store that the view reads,
+  // every reference to a kind of a provider has been resolved, or cannot be, and the first read of every source of the
+  // read of the providers that tells the controllers has ended, loaded, refused or failed, the load of the namespaces
+  // of the filter that follows a refusal over the whole cluster among it (SPEC-0006, P20); the tree shows no row
+  // before. The view builds its store of Clusters
   // in `start`, once the host has registered the API of the Clusters, so they have not ended before the read starts,
   // nor while the host has registered no API, as while it checks (P19) and the view has no store yet. Once they have
   // all ended, they stay so for the life of the read: a load that starts later, of a kind that a reference names later,
@@ -613,7 +619,8 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
       firstLoadsEnded(
         this.reads,
         this.#stores.map((built) => storeKey(built.store)),
-      );
+      ) &&
+      providersFirstReadEnded();
     return this.#firstLoadsEnded;
   }
 
@@ -704,8 +711,10 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
     this.#restart?.();
   }
 
-  // The reads of the view, for an effect of the view, which ends them on its cleanup.
+  // The reads of the view, for an effect of the view, which ends them on its cleanup, with the read of the providers,
+  // which it holds meanwhile (SPEC-0006, P20).
   start(): () => void {
+    const releaseProviders = holdProvidersRead();
     // The filter follows the namespace of the class that the tree reads (SPEC-0005, P6). It is followed before the
     // stores start, since a load can end within the call that starts it.
     const stopFilter = reaction(
@@ -772,6 +781,8 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
     );
 
     this.#restart = () => {
+      // A source of the read of the providers held back, or not followed, is read again with the view (SPEC-0006, P20).
+      readProvidersAnew();
       this.definitions.forgetFailures();
       running = new Map(
         [...running].map(([built, stop]) => {
@@ -790,6 +801,7 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
       controller.abort();
       for (const stop of running.values()) stop();
       running.clear();
+      releaseProviders();
     };
   }
 

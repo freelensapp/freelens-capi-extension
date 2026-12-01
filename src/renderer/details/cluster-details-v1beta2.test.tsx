@@ -16,11 +16,13 @@ import {
   TENANT_CONTROL_PLANES,
   TREE_APIS,
 } from "../../../test/host-stores";
+import { withoutProvidersRead } from "../../../test/provider-sources";
 import { hostObjects, keyOf, objectsOfStates, RESOLVED, sourceOf } from "../../../test/view-sources";
 import { parseConditionMessage } from "../../common/parsers/condition-message";
 import { clusterPartsOf, indexContext, StatusMemo } from "../../common/views/context";
 import { reduceReads } from "../../common/views/read-state";
 import { publishPageSource } from "../reads/cluster-source";
+import { heldProvidersRead } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
 import { ClusterPanel, ClusterView } from "./cluster-details-v1beta2";
 
@@ -1500,7 +1502,7 @@ describe("the panel in the details of the host (P16, P31)", () => {
 
       await act(async () => undefined);
 
-      const own = host.builtStores.slice(built) as {
+      const own = withoutProvidersRead(host.builtStores.slice(built)) as {
         api: { apiBase: string };
         loadAll: ReturnType<typeof vi.fn>;
         subscribe: ReturnType<typeof vi.fn>;
@@ -1508,9 +1510,14 @@ describe("the panel in the details of the host (P16, P31)", () => {
 
       expect(own.map((store) => store.api.apiBase)).toContain(APIS.clusters.apiBase);
       expect(screen.getByTestId("capi-details-section-status")).toBeDefined();
-      // The kinds of the operator are not read for the view, and the model notes the controllers as not read.
+      // The view holds the read of the providers, which reads, where the frame knows one namespace, that namespace
+      // alone: the model notes the controllers that it does not know, and the line after the notes says what the read
+      // covered (SPEC-0006, P20).
       expect(screen.getByTestId("capi-details-notes").textContent).toContain(
-        "Not read, so not given to the status model: the availability of the controllers of its providers.",
+        "The availability of the controller of cluster-api is not known.",
+      );
+      expect(screen.getByTestId("capi-details-providers-cover").textContent).toContain(
+        "The controllers of the providers were read in the namespace default alone",
       );
       for (const store of own) expect(store.loadAll.mock.calls[0][0].namespaces).toEqual(["freelens-capi-healthy"]);
       expect(host.registerStore).not.toHaveBeenCalled();
@@ -1532,6 +1539,106 @@ describe("the panel in the details of the host (P16, P31)", () => {
 // host at `v1alpha1`, whose click stops there; text in every other case, the name of the package in the text of an
 // extension not enabled; the spinner while it loads; and the row that follows the Kamaji extension enabled and disabled
 // with no remount.
+// The cases of SPEC-0006, "Tests", "Unit", the views (P20): the panel in the details of the host, with no page that
+// covers its namespace, reads its Cluster through stores of its own, and holds the read of the providers meanwhile,
+// so that it gives the mark Controller not available as every view does, and says a refusal of that read after its
+// notes, once.
+describe("the panel in the details of the host, with the read of the providers (SPEC-0006, P20)", () => {
+  const DEPLOYMENTS = "/apis/apps/v1/deployments";
+
+  function deploymentOf(available: "True" | "False") {
+    return {
+      apiVersion: "apps/v1",
+      kind: "Deployment",
+      metadata: {
+        name: "capi-controller-manager",
+        namespace: "capi-system",
+        uid: "uid-capi-controller-manager",
+        resourceVersion: "1",
+        selfLink: "/apis/apps/v1/namespaces/capi-system/deployments/capi-controller-manager",
+        labels: { "cluster.x-k8s.io/provider": "cluster-api" },
+      },
+      status: {
+        conditions: [
+          {
+            type: "Available",
+            status: available,
+            reason: "MinimumReplicasUnavailable",
+            lastTransitionTime: "2025-12-31T23:30:00Z",
+          },
+        ],
+      },
+    };
+  }
+
+  async function panelWith(deployments: object[], failures: { namespace: string; error: unknown }[] = []) {
+    const objects = objectsOfStates(["healthy"]);
+    const known = ["capi-system", "default", "freelens-capi-healthy"];
+
+    serve();
+    runInAction(() => {
+      host.context.allNamespaces = known;
+      host.context.contextNamespaces = ["default"];
+      host.context.isLoadingAll = (namespaces: string[]) => known.every((namespace) => namespaces.includes(namespace));
+    });
+    for (const api of Object.values(APIS)) {
+      host.cluster.set(api.apiBase, { items: objects.filter((object) => object.kind === api.kind), failures: [] });
+    }
+    host.cluster.set(DEPLOYMENTS, { items: deployments, failures });
+
+    const cluster = objects.find((object) => object.kind === "Cluster") as HostObject;
+    const view = render(
+      <ClusterPanel
+        object={cluster as unknown as Cluster}
+        extension={EXTENSION}
+        openCluster={vi.fn()}
+        openTree={vi.fn()}
+      />,
+    );
+
+    for (let turn = 0; turn < 6; turn++) await act(async () => undefined);
+    return view;
+  }
+
+  it("names the cause, the provider and the reason next to the health for a Deployment of cluster-api not available", async () => {
+    await panelWith([deploymentOf("False")]);
+
+    expect(screen.getByTestId("capi-details-health-stale")).toBeDefined();
+    expect(screen.getByTestId("capi-details-stale").textContent).toContain(
+      "Controller not available, cluster-api: MinimumReplicasUnavailable",
+    );
+  });
+
+  it("says the refusal of the read once after its notes, and marks nothing", async () => {
+    const refusal = new Error(`Failed to load ${DEPLOYMENTS}`, {
+      cause: { kind: "Status", message: "deployments.apps is forbidden", reason: "Forbidden", code: 403 },
+    });
+
+    await panelWith(
+      [deploymentOf("False")],
+      [
+        { namespace: "", error: refusal },
+        { namespace: "default", error: refusal },
+      ],
+    );
+
+    expect(screen.queryByTestId("capi-details-health-stale")).toBeNull();
+    expect(screen.getAllByTestId("capi-details-providers-held")).toHaveLength(1);
+    expect(screen.getByTestId("capi-details-notes").textContent).toContain(
+      "The availability of the controller of cluster-api is not known.",
+    );
+  });
+
+  it("holds the read while it is mounted, through the read of its Cluster, and lets it go as it unmounts", async () => {
+    const { unmount } = await panelWith([deploymentOf("False")]);
+
+    expect(heldProvidersRead()).toBeDefined();
+    unmount();
+    await act(async () => undefined);
+    expect(heldProvidersRead()).toBeUndefined();
+  });
+});
+
 describe("the row Tenant of a KamajiControlPlane (SPEC-0028, P17)", () => {
   const NAME = "freelens-capi-kamaji-healthy";
   const SELF_LINK = `/apis/kamaji.clastix.io/v1alpha1/namespaces/${NAME}/tenantcontrolplanes/${NAME}`;
@@ -1791,8 +1898,10 @@ describe("the row Tenant of a KamajiControlPlane (SPEC-0028, P17)", () => {
     // but those of the TenantControlPlanes, one for each time that the extension was enabled.
     expect(screen.getByTestId("capi-cluster-details-view")).toBe(view);
     expect(screen.getByTestId("capi-details-section-control-plane")).toBe(section);
-    expect((host.builtStores.slice(built) as { api: { apiBase: string } }[]).map((store) => store.api.apiBase)).toEqual(
-      [TENANT_API.apiBase, TENANT_API.apiBase],
-    );
+    expect(
+      (withoutProvidersRead(host.builtStores.slice(built)) as { api: { apiBase: string } }[]).map(
+        (store) => store.api.apiBase,
+      ),
+    ).toEqual([TENANT_API.apiBase, TENANT_API.apiBase]);
   });
 });
