@@ -3859,6 +3859,13 @@ the milestone:
   Step 3 of the session starts from the page of the tree with no Cluster, which
   holds no read, so that the one list and the one watch that it counts are made
   in the step.
+- **What the first run in CI found.** The details of the host list the events
+  of each namespace of the filter as they open, for the section of the events
+  that they show for every object, and the identity may list the events in
+  `default` alone, for the start page of the host: case 12, which opens them
+  over the page with the namespaces of `healthy` and of `paused` selected,
+  expects those two lists refused, on the page, and waits for both before the
+  frame leaves the page.
 
 Left to a later run, and not reached by this pull request: case 14, whose parts
 need a frame for an identity that may not list the namespaces and the

@@ -1209,6 +1209,15 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     "case 12: the read of the providers refused, with the Deployments of SPEC-0006, P21 standing, leaves every view whole, with no mark, no notice over the list or the tree, and the line of the refusal in the details (SPEC-0006, P20)",
     async () => {
       const { session, frame } = opened();
+      const leftOutBefore = session.refusalsLeftOut().length;
+      // The details of the host over the page show the events of their object, for which they list the events of each
+      // namespace of the filter, as they open (freelens:packages/core/src/renderer/components/kube-object-details/kube-object-detail-items/implementations/kube-event-detail-item.injectable.ts:12-22;
+      // freelens:packages/core/src/renderer/components/events/kube-event-details.tsx:53-55;
+      // freelens:packages/core/src/renderer/kube-watch-api/kube-watch-api.ts:170;
+      // freelens:packages/core/src/renderer/components/events/store.ts:32), which the identity may list in `default`
+      // alone, for the start page of the host: the case expects those two lists refused, on the page.
+      const events = [HEALTHY, PAUSED].map((namespace) => `/api/v1/namespaces/${namespace}/events`);
+      const stop = expectRefusals(events);
 
       try {
         await makeControllers();
@@ -1237,6 +1246,10 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
           `?kube-details=${encodeURIComponent(CLUSTER_SELF_LINK(HEALTHY, HEALTHY_CLUSTER))}`,
         );
         await frame.getByTestId("capi-details-providers-held").first().waitFor(viewTimeout);
+        // The lists of the events end before the frame leaves the page.
+        await expect
+          .poll(() => refusalsNotSeen(events, session.refusalsLeftOut().slice(leftOutBefore)), viewTimeout)
+          .toEqual([]);
 
         // The tree, every node, with no mark of a controller and no notice for the refusal.
         const { tree, rows } = await treeOfHealthy(EXPECTED_TREES.healthy);
@@ -1246,6 +1259,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await leaveTree();
         expect(await session.errors()).toEqual([]);
       } finally {
+        stop();
         removeObjects(cluster, CONTROLLERS_NAMESPACE);
       }
     },
