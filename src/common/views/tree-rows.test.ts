@@ -589,6 +589,17 @@ describe("the search (P15)", () => {
     ).toEqual([]);
   });
 
+  it("finds the rows stale from what a read that did not cover the whole cluster read, after a refusal there (SPEC-0006, P20)", () => {
+    const down = providerDeployment("capi-controller-manager", "capi-system", "cluster-api", "False");
+    const partial = source("deployments", [down], {
+      cover: { over: "namespaces", namespaces: ["capi-system"], after: [REFUSAL] },
+    });
+
+    expect(matched(stateView("healthy", { providers: providersOf(partial) }), "stale")).toContain(
+      "Cluster freelens-capi-healthy",
+    );
+  });
+
   it("shows the nodes that match and the nodes above them, expanded, and counts the matches", () => {
     const view = searchable();
     const found = search(view, "m5gtb-2xxxg");

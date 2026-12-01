@@ -660,6 +660,21 @@ describe("the read of the providers in the details of a Cluster (SPEC-0006, P20)
     );
   });
 
+  it("give the mark from what a read that did not cover the whole cluster read, after a refusal there", () => {
+    const down = providerDeployment("capi-controller-manager", "capi-system", "cluster-api", "False");
+    const details = detailsOf(["healthy"], undefined, {
+      providers: providersOf(
+        source("deployments", [down], {
+          cover: { over: "namespaces", namespaces: ["capi-system"], after: [REFUSAL] },
+        }),
+      ),
+    });
+
+    expect(details.status?.health.stale).toContainEqual(
+      expect.objectContaining({ cause: "Controller not available", detail: "cluster-api: MinimumReplicasUnavailable" }),
+    );
+  });
+
   it("give no mark with the read refused, and the note that the availability of the controller is not known", () => {
     const details = detailsOf(["healthy"], undefined, {
       providers: providersOf(source("deployments", [], { state: "held", failures: [REFUSAL] })),
