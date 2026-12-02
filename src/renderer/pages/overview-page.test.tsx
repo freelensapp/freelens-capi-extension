@@ -864,6 +864,26 @@ describe("an error in one part (P15)", () => {
 // The two cases of `overview-counts.test.ts` that the second pull request left to the page, which need its computation
 // (SPEC-0006, "Notes and deviations"): they are here, with the page that computes.
 describe("the computation of the page (P3, P12; H19)", () => {
+  it("evaluates no Machine, MachineSet or MachineHealthCheck before the slices run, and draws the panels of the kinds evaluated first", async () => {
+    const evaluated = vi.mocked(statusOf);
+
+    evaluated.mockClear();
+    await opened(["healthy", "rolling-out"]);
+
+    const kinds = new Set(evaluated.mock.calls.map(([object]) => (object as { kind?: string }).kind ?? ""));
+
+    // No slice ran: the Machines, their sets and their health checks wait for them (P12).
+    expect(tasks.length).toBeGreaterThan(0);
+    expect([...kinds].filter((kind) => ["Machine", "MachineSet", "MachineHealthCheck"].includes(kind))).toEqual([]);
+    expect(kinds).toContain("Cluster");
+    expect(screen.getByTestId("capi-overview-panel-Cluster-title").textContent).toBe("Clusters (2)");
+    expect(screen.getByTestId("capi-overview-panel-ControlPlane-title").textContent).toBe("Control planes (2)");
+    expect(screen.getByTestId("capi-overview-panel-MachineDeployment-title").textContent).toBe(
+      "MachineDeployments (2)",
+    );
+    expect(screen.getByTestId("capi-overview-panel-Machine-spinner")).toBeDefined();
+  });
+
   it("evaluates again, for a change of one Machine, that Machine and the objects whose context holds it, and no other, and computes the groups, the filter and the rows for that change and never at a render", async () => {
     const details = param();
     const { stores } = await opened(["healthy"], param(), details);
