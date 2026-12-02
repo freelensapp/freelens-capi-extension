@@ -235,7 +235,11 @@ function walksOf(folders: readonly string[], walkOnly: boolean, commit: string):
           records,
           sessions: sessions.filter((line): line is SessionLine => !("type" in line)),
           sessionsEnd: sessions.find((line): line is SessionsEnd => "type" in line && line.type === "end"),
-          expectedSessions: sessionsOf(cluster, walkOnly).slice(1),
+          // The sessions that the command ran beside the walk, from the closing line of their file, which a run with
+          // `--walk-only` closes with none; else those of the order of P2.
+          expectedSessions:
+            sessions.find((line): line is SessionsEnd => "type" in line && line.type === "end")?.sessions ??
+            sessionsOf(cluster, walkOnly).slice(1),
           started: records.find((record) => record.type === "end")?.started ?? "",
         };
         const key = `${theme.name} ${cluster}`;
@@ -282,6 +286,15 @@ async function startFreelens(
 
   while (!(await answers(ENDPOINT))) {
     if (child.exitCode !== null || Date.now() > deadline) {
+      // What the start left is ended with it, by its process group.
+      // Never a group of id 0, which is that of the command itself.
+      if (child.pid !== undefined && child.pid > 0) {
+        try {
+          process.kill(-child.pid, "SIGTERM");
+        } catch {
+          // The group is gone already.
+        }
+      }
       throw new EnvironmentStop(
         linux
           ? "Freelens dev did not start; on Linux its sandbox helper must be setuid root: sudo chown root:root and sudo chmod 4755 on node_modules/electron/dist/chrome-sandbox of the checkout"
@@ -302,6 +315,9 @@ async function startFreelens(
 // endpoint must not answer. The folder of `xvfb-run` that its start made is removed by name. What is left is a failure
 // of the environment, which it names.
 async function endFreelens(pid: number, xvfbBefore: readonly string[]): Promise<string[]> {
+  // With no id of the start, `pgrep -s 0` would read the session of the command itself.
+  if (pid <= 0) return ["The start of the application gave no process id, so its end could not be read"];
+
   const linux = platform() === "linux";
   const recorded = linux
     ? []
@@ -317,10 +333,13 @@ async function endFreelens(pid: number, xvfbBefore: readonly string[]): Promise<
           spawnSync("ps", ["-A", "-o", "pid=", "-o", "ppid="], { encoding: "utf8" }).stdout,
         );
 
-  try {
-    process.kill(-pid, "SIGTERM");
-  } catch {
-    // The group is gone already.
+  // Never a group of id 0, which is that of the command itself.
+  if (pid > 0) {
+    try {
+      process.kill(-pid, "SIGTERM");
+    } catch {
+      // The group is gone already.
+    }
   }
 
   const deadline = Date.now() + 60 * 1000;
@@ -443,7 +462,7 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
         .filter((cluster) => up.get(cluster) === undefined)
         .map((cluster) => `${themeFolder(theme)} ${cluster}`),
     ),
-    narrowed: [...narrowedBy(args), ...notUp, ...environment],
+    narrowed: [...narrowedBy(args), ...notUp],
     built: "built",
     freelens: facts,
     walkOnly: args.walkOnly,
@@ -554,6 +573,7 @@ function report(
     built: run.built,
     freelens: run.freelens ?? { version: "unknown", commit: "unknown", v210: false },
     states: ["every state of the fixtures"],
+    environment: run.environment,
     themes: [...new Set(walks.map((each) => each.theme))],
     sizes: Object.fromEntries(walks.map((each) => [`${each.theme} ${each.cluster}`, "as recorded"])),
     asked: run.asked,

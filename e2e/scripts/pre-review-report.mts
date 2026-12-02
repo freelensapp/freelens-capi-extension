@@ -121,6 +121,8 @@ export interface RunFacts {
   readonly byRequest?: boolean;
   // The walks that were run again, with the times of both.
   readonly runAgain?: readonly string[];
+  // What failed in the environment outside a walk, such as a process that the end of the application left (P2).
+  readonly environment?: readonly string[];
 }
 
 // The paths of a machine that no line of a folder or of the report holds (P13).
@@ -417,6 +419,7 @@ export function writeReport(
         : [];
     }),
     ...sessions.environment,
+    ...(facts.environment ?? []),
   ];
   const all = [...rows, ...sessions.rows];
   const failed = all.filter((row) => row.outcome === "FAILED");

@@ -265,6 +265,19 @@ describe("the report (P14, P16)", () => {
     expect(cleanLine("/home/someone/work", { ...PATHS, checkout: "/home/someone/work/capi" })).toBe("<home>/work");
   });
 
+  it("give a failure of the environment outside a walk, a process that the end of the application left, in the first lines with 2", () => {
+    const { text, exit } = writeReport(
+      { ...FACTS, environment: ["The end of the application left the processes 4321"] },
+      [held("freelens-dark"), held("freelens-light")],
+      [],
+      PATHS,
+      SMALL,
+    );
+
+    expect(exit).toBe(2);
+    expect(text.split("\n")[2]).toBe("**The environment failed: The end of the application left the processes 4321**");
+  });
+
   it("refuse records of two commits", () => {
     const { refused, exit } = writeReport(
       FACTS,
