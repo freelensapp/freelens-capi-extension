@@ -332,6 +332,41 @@ export async function readHeader(frame: Frame): Promise<string> {
   return ((await info.count()) > 0 ? await info.textContent() : await header.textContent())?.trim() ?? "";
 }
 
+// The parts of each header in a subtree, each header a group of boxes, which do not overlap (P10): the header of a list
+// of the host, its title, its count, its filters and its search (freelens:header.tsx:85-90); the header of the page of
+// the tree, its title, its search, its count of matches and its refresh, the first element of the page
+// (src/renderer/pages/cluster-tree-page.tsx:598-627); and the title of a drawer, its text and its icons
+// (freelens:drawer.tsx:218-224). A part is an element drawn with a width and a height.
+export async function readHeaderParts(root: Locator): Promise<Box[][]> {
+  return root.evaluate((element) => {
+    const headers = [
+      ...element.querySelectorAll(".ItemListLayout .header, .drawer-title"),
+      ...(element.getAttribute("data-testid") === "capi-tree-page" && element.firstElementChild !== null
+        ? [element.firstElementChild]
+        : []),
+    ];
+
+    return headers.map((header) =>
+      [...header.children].flatMap((part) => {
+        const box = part.getBoundingClientRect();
+        const text = (part.textContent ?? "").trim().slice(0, 40);
+
+        return box.width === 0 || box.height === 0
+          ? []
+          : [
+              {
+                name: `the part "${text === "" ? part.tagName.toLowerCase() : text}" of the header`,
+                left: box.left,
+                top: box.top,
+                right: box.right,
+                bottom: box.bottom,
+              },
+            ];
+      }),
+    );
+  });
+}
+
 // The rows of the details in a subtree, each by the text of its label and of its value (P10), with their boxes. The boxes
 // are those of the rows that the views of the extension draw: the rows of the labels, the annotations and the
 // finalizers that the metadata of the host draws itself, `.DrawerItem.labelsOnly`, pull their value over the column of
@@ -740,9 +775,17 @@ export async function checkEntry(
   }
 
   const isList = entry.place === "clusters" || entry.place === "cluster-tree";
+  const list = entry.place === "clusters" ? root.locator(".ItemListLayout").first() : treeOf(target.frame);
+  // The boxes of the rule of overlap: the cells of each row of a list, or the label and the value of each row of the
+  // details, and the parts of each header (P10).
+  const groups: (readonly Box[])[] = [];
 
-  if (isList && (has("empty-cells") || has("raw-digits") || has("tooltips") || has("overlap"))) {
-    const list = entry.place === "clusters" ? root.locator(".ItemListLayout").first() : treeOf(target.frame);
+  // A page of the tree in a state that is not the happy one draws no tree, and its header alone is read.
+  if (
+    isList &&
+    (has("empty-cells") || has("raw-digits") || has("tooltips") || has("overlap")) &&
+    (await list.count()) > 0
+  ) {
     const { read: rows, windows, last } = await readEveryRow(list);
     const columns: readonly string[] = entry.place === "clusters" ? CLUSTERS_COLUMN_IDS : TREE_COLUMNS;
 
@@ -792,11 +835,8 @@ export async function checkEntry(
       count("tooltips", rows.cut.length);
       problems.push(...tooltipProblems(where, read));
     }
-    if (has("overlap")) {
-      count("overlap", rows.boxes.length);
-      problems.push(...overlapProblems(where, rows.boxes));
-    }
-  } else if (has("empty-rows") || has("raw-digits") || has("overlap")) {
+    groups.push(...rows.boxes);
+  } else if (!isList && (has("empty-rows") || has("raw-digits") || has("overlap"))) {
     const details = await readDetailsRows(root);
 
     if (has("empty-rows")) {
@@ -807,12 +847,13 @@ export async function checkEntry(
       count("raw-digits", details.texts.length);
       problems.push(...rawDigitProblems(where, details.texts));
     }
-    if (has("overlap")) {
-      count("overlap", details.boxes.length);
-      problems.push(...overlapProblems(where, details.boxes));
-    }
+    groups.push(...details.boxes);
   }
   if (has("overlap")) {
+    groups.push(...(await readHeaderParts(root)));
+    count("overlap", groups.length);
+    problems.push(...overlapProblems(where, groups));
+
     const widths = await readWidths(
       target.frame,
       entry.place === "cluster-tree" ? listOf(treeOf(target.frame)) : undefined,

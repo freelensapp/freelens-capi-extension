@@ -3041,6 +3041,13 @@ readers, under the delegation for M1:
   right edge at that of the window, as the session of the tree waits for one: a
   drawer of the host enters from `translateX(100%)`, and the width of the
   document measured during the slide held the part still out of the window.
+- The parts of a header are three headers: that of a list of the host, its
+  title, its count, its filters and its search; that of the page of the tree,
+  its first element; and the title of a drawer, its text and its icons. Each
+  is a group of boxes of the rule of overlap, beside the cells of each row and
+  the label and the value of each row of the details, and the rule counts the
+  groups that it read. A page of the tree that draws no tree has its header
+  read alone.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on
