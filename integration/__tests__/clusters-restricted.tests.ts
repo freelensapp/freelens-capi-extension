@@ -657,6 +657,14 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
       },
       { timeout: 120 * 1000, interval: 1000 },
     );
+    // The accessible namespaces of the cluster emptied before it opens, or the session fails here, saying why.
+    try {
+      await emptyAccessibleNamespaces(app);
+    } catch (error) {
+      throw new Error(
+        `The accessible namespaces of ${IDENTITY.context} could not be emptied in its settings: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
     frame = await openCluster(session, IDENTITY.context);
     frameHost = new URL(frame.url()).host;
     // The read of the providers, which every view makes, is refused over the whole cluster in every case, and in each
@@ -697,6 +705,8 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
       const app = session;
 
       await attempt(() => disconnectCluster(app, IDENTITY.context), undefined);
+      // Again at the end, also when the second part of case 14 could not empty them.
+      await attempt(() => emptyAccessibleNamespaces(app), undefined);
       await attempt(() => app.close(), undefined);
     }
     await attempt(() => rmSync(file, { force: true }), undefined);
@@ -2036,18 +2046,29 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
   // The settings of the cluster of the identity in the root window, its section Namespace, where Accessible Namespaces
   // lists the namespaces that the host takes for the cluster before it tries to list them (host,
   // `main/cluster/cluster-connection.injectable.ts:648-651`), each written to the profile as it is added or removed.
-  async function accessibleNamespaces(): Promise<{ input: Locator; items: () => Promise<string[]>; list: Locator }> {
-    const { window } = opened().session;
+  // The cluster is the one of that name whose kubeconfig is the file of the identity, never another of the same name.
+  async function accessibleNamespaces(
+    app: AppSession,
+  ): Promise<{ input: Locator; items: () => Promise<string[]>; list: Locator }> {
+    const { window } = app;
+    const files = [
+      file,
+      ...(folder !== undefined && existsSync(folder) ? [path.join(realpathSync(folder), IDENTITY.file)] : []),
+    ];
     const id = await window.evaluate(
-      (name) =>
+      ({ name, files }) =>
         globalThis.FreelensExtensionApi.Renderer?.Catalog.catalogEntities
           .getItemsForApiKind("entity.k8slens.dev/v1alpha1", "KubernetesCluster")
-          .find((entity) => entity.getName() === name)
+          .find(
+            (entity) =>
+              entity.getName() === name &&
+              files.includes((entity.spec as { kubeconfigPath?: string }).kubeconfigPath ?? ""),
+          )
           ?.getId(),
-      IDENTITY.context,
+      { name: IDENTITY.context, files },
     );
 
-    if (id === undefined) throw new Error(`The catalog does not list ${IDENTITY.context}`);
+    if (id === undefined) throw new Error(`The catalog does not list ${IDENTITY.context} from the file ${file}`);
     await navigate(window, `/entity/${id}/settings`);
     await window.getByTestId("namespace-tab").click();
     await window.getByTestId("namespace-header").waitFor(viewTimeout);
@@ -2063,6 +2084,28 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     };
   }
 
+  // Empties the accessible namespaces of the cluster of the identity, which the profile keeps: a run killed in the second
+  // part of case 14 can leave the namespace of healthy there, which the host would then take for the cluster in every
+  // case of a later run (host, `main/cluster/cluster-connection.injectable.ts:648-651`).
+  async function emptyAccessibleNamespaces(app: AppSession): Promise<void> {
+    const settings = await accessibleNamespaces(app);
+
+    for (let left = (await settings.items()).length; left > 0; left -= 1) {
+      await settings.list.locator(".el-item .el-value-remove .Icon").first().click();
+    }
+    // `vi.waitFor`, since the hooks call it, where Vitest refuses `expect.poll`.
+    await vi.waitFor(
+      async () => {
+        const items = await settings.items();
+
+        if (items.length > 0) {
+          throw new Error(`The accessible namespaces of ${IDENTITY.context} still list ${items.join(", ")}`);
+        }
+      },
+      { timeout: viewTimeout.timeout, interval: 500 },
+    );
+  }
+
   it(
     "case 14, second part: the namespace of healthy among the accessible namespaces of the cluster in its settings, for an identity that may not list the namespaces, reads the providers in that namespace alone, which the part of the providers and the details of healthy say (SPEC-0006, P3, P20; H13)",
     async () => {
@@ -2074,7 +2117,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
       try {
         // The cluster of the first file, disconnected by the first part, with the access of that part: the namespace of
         // healthy added to its accessible namespaces, which the host takes as it connects it.
-        const settings = await accessibleNamespaces();
+        const settings = await accessibleNamespaces(session);
 
         await settings.input.fill(HEALTHY);
         await settings.input.press("Enter");
@@ -2106,13 +2149,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
           await disconnectCluster(session, IDENTITY.context);
         } finally {
           stop();
-
-          const settings = await accessibleNamespaces();
-
-          for (let left = (await settings.items()).length; left > 0; left -= 1) {
-            await settings.list.locator(".el-item .el-value-remove .Icon").first().click();
-          }
-          await expect.poll(settings.items, viewTimeout).toEqual([]);
+          await emptyAccessibleNamespaces(session);
         }
       }
     },

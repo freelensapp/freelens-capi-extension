@@ -4821,3 +4821,11 @@ narrow review of what the pull request writes:
   not find. Step 1 of the run of the session alone saw rows of the list drawn
   while the counts of the filter still waited (P12; H8), where the CI at the
   same head did not: a race of the page, left to the main session.
+- **The accessible namespaces of the cluster of the identity.** The profile
+  keeps them, under an id that the next run gets again, so a run killed in the
+  second part of case 14 could leave the namespace of `healthy` there, and the
+  host would read that namespace alone in every case of a later run. The
+  restricted session empties them in its settings before it opens the cluster,
+  and fails there, saying why, when it cannot; it empties them again at its
+  end; and it finds the settings by the cluster of that name whose kubeconfig
+  is the file of the identity, never by the name alone.
