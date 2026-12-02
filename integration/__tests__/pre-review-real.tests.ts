@@ -47,6 +47,7 @@ import {
   followReferences,
   openEntry,
   photograph,
+  readMarks,
   recordResponses,
   recordsFile,
   writeRecord,
@@ -54,6 +55,7 @@ import {
 import { requestLines } from "./request-checks";
 import { checkTheme } from "./theme-shots";
 import { writesOfAnyGroup } from "./tree-checks";
+import { allRows, detailsOf, expandAll, treeOf } from "./tree-page";
 
 import type { Frame } from "playwright";
 
@@ -383,6 +385,79 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
       limit * 1000 + 2 * SETTLE_MILLISECONDS,
     );
   }
+
+  // Every node of both trees, checked (P7): the walk opens above the first node of each kind, photographed; here the
+  // details of every node that the tree draws with every node expanded, an object of Cluster API or of a provider, each
+  // by the address of the tree that names it, with the checks of the details of a node but the references, which the
+  // entries above follow, and the colors and the contrast where the details draw a mark. No screenshot is taken.
+  it(
+    "opens the details of every node of both trees of the demo and checks each (3; P7, P9, P10)",
+    async () => {
+      await driving;
+
+      const problems: string[] = [];
+      let checkedNodes = 0;
+
+      for (const state of Object.keys(DEMO_CLUSTERS)) {
+        const base = entries.find((entry) => entry.place === "node-details" && entry.state === state);
+        const tree = entries.find(
+          (entry) => entry.place === "cluster-tree" && entry.state === state && entry.shots[0]?.part === "expanded",
+        );
+
+        if (base === undefined || tree === undefined || environmentFailure !== undefined) continue;
+        await settle(base);
+        await openEntry(target(), tree);
+        await expandAll(treeOf(opened().frame));
+
+        // The rows of objects, by their ids, `<group>/<kind>/<name>`: not the rows of a kind or of an entry of a set.
+        const ids = (await allRows(treeOf(opened().frame)))
+          .map((row) => row.id)
+          .filter((id) => !id.includes(":") && id.split("/").length >= 3);
+
+        for (const id of ids) {
+          const node: Entry = {
+            ...base,
+            way: { page: "cluster-tree", cluster: DEMO_CLUSTERS[state], details: id },
+            steps: [],
+            // A part that names the node in the problems of its checks and in its records, with no screenshot.
+            shots: [{ part: id, widths: [] }],
+            rules: base.rules.filter((rule) => !["references", "keyboard", "colors", "contrast"].includes(rule)),
+          };
+          const since = Date.now();
+          const errorsBefore = (await opened().session.errors()).length;
+
+          try {
+            const root = await openEntry(target(), node);
+            const marked = (await readMarks(detailsOf(opened().frame))).length > 0;
+            const checked = await checkEntry(
+              target(),
+              marked ? { ...node, rules: [...node.rules, "colors", "contrast"] } : node,
+              root,
+              {
+                since,
+                responses: (from) => responses?.responses(from) ?? [],
+                width: VIEWPORT.width,
+                errorsBefore,
+              },
+            );
+
+            checkedNodes++;
+            problems.push(...checked.problems);
+            recordChecks(node, checked.read, checked.byRule);
+          } catch (error) {
+            problems.push(
+              `${state} ${id}: the details did not open: ${error instanceof Error ? error.message : error}`,
+            );
+          }
+        }
+      }
+      console.log(`the details of ${checkedNodes} nodes of the trees of the demo checked`);
+      writeRecord({ type: "measured", text: `the details of ${checkedNodes} nodes of the trees of the demo checked` });
+      if (environmentFailure === undefined) expect(checkedNodes).toBeGreaterThan(0);
+      expect(problems).toEqual([]);
+    },
+    PLACES_SECONDS * 1000,
+  );
 
   it("sends no request but a GET from the frames, to any group, but the one of the metrics of the host (4; Safety)", async () => {
     await driving;
