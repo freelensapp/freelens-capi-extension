@@ -611,10 +611,13 @@ describe("the tree that clusterctl describe cluster prints with every row of an 
 // row with the first four columns, the next version, which may hold spaces, left out.
 describe("the providers that clusterctl upgrade plan prints", () => {
   it("reads the rows of each table, and nothing before its header or after it", () => {
+    // The standard output of clusterctl v1.14.4 (cmd/clusterctl/cmd/upgrade_plan.go): the words on cert-manager, then
+    // a table for each contract, under its line; "Checking new release availability..." goes to its standard error.
     const output = [
-      "Checking new release availability...",
+      "Cert-Manager is already up to date",
       "",
-      "Latest release available for the v1beta2 API Version of Cluster API (contract):",
+      "",
+      "Latest release available for the v1beta2 Cluster API contract version:",
       "",
       "NAME                    NAMESPACE                           TYPE                     CURRENT VERSION   NEXT VERSION",
       "cluster-api             capi-system                         CoreProvider             v1.12.0           Already up to date",
@@ -634,5 +637,18 @@ describe("the providers that clusterctl upgrade plan prints", () => {
       },
     ]);
     expect(upgradePlanRows("No provider\n")).toEqual([]);
+  });
+
+  it("reads a row whose cells a terminal colored as its words alone, and leaves out a line of the table with fewer than four cells", () => {
+    const output = [
+      "NAME                    NAMESPACE                           TYPE                     CURRENT VERSION   NEXT VERSION",
+      "\u001b[1mcluster-api\u001b[0m             capi-system                         CoreProvider             \u001b[32mv1.12.0\u001b[0m           Already up to date",
+      "bootstrap-kubeadm       capi-kubeadm-bootstrap-system",
+      "",
+    ].join("\n");
+
+    expect(upgradePlanRows(output)).toEqual([
+      { name: "cluster-api", namespace: "capi-system", type: "CoreProvider", version: "v1.12.0" },
+    ]);
   });
 });
