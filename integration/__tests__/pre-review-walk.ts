@@ -1594,12 +1594,11 @@ function viewportOf(width: ShotWidth): { width: number; height: number } {
 export async function photograph(
   target: WalkTarget,
   entry: Entry,
-): Promise<{ environment: string[]; files: number; overflow: { problems: string[]; measured: string[] } }> {
+): Promise<{ environment: string[]; overflow: { problems: string[]; measured: string[] } }> {
   const window = target.session.window;
   const environment: string[] = [];
   const overflow = { problems: [] as string[], measured: [] as string[] };
   const treeList = listOf(treeOf(target.frame));
-  let files = 0;
 
   for (const shot of entry.shots) {
     for (const width of shot.widths) {
@@ -1624,16 +1623,19 @@ export async function photograph(
         overflow.problems.push(...found.problems);
         overflow.measured.push(...found.measured);
       }
-      if (at === undefined) continue;
+      // Under the command a screenshot that is not taken, its folder not named, is a failure of the environment (P12).
+      if (at === undefined) {
+        environment.push(`${entryName(entry)}: no screenshot ${file} was taken: TEST_SCREENSHOTS_DIR names no folder`);
+        continue;
+      }
 
       const size = pngSize(readFileSync(at));
 
-      files++;
       writeRecord({ type: "shot", file, width: size?.width ?? 0, height: size?.height ?? 0 });
       if (width === 1920) environment.push(...largeSizeProblems(file, size));
     }
   }
   await window.setViewportSize(viewportOf(1280));
   await slid(target.frame);
-  return { environment, files, overflow };
+  return { environment, overflow };
 }
