@@ -166,7 +166,13 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
   // Waits for the health of the Cluster of an entry of the demo, once in the walk, in its row of the page of the
   // Clusters, and says what it found, the health and the activities of its row (P6; F12).
   async function settle(entry: Entry): Promise<void> {
-    const state = entry.state;
+    // An entry of the demo as a whole, the sidebar or the page of the Clusters, waits for both Clusters (P6; F12).
+    for (const state of entry.state in DEMO_CLUSTERS ? [entry.state] : Object.keys(DEMO_CLUSTERS)) {
+      await settleCluster(state);
+    }
+  }
+
+  async function settleCluster(state: string): Promise<void> {
     const address = DEMO_CLUSTERS[state];
 
     if (address === undefined || settled.has(state)) return;
