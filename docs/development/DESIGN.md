@@ -849,7 +849,11 @@ the way from it to the objects behind it, as the overview does (SPEC-0006):
   the list, and a read that is not followed is said there and over the list,
   as SPEC-0004, P34 says it of a list. The namespace filter of the host stands
   once in the header of the page, for every part but the providers, and the
-  header of the list leaves its own out (SPEC-0006, P3, P6, P20).
+  header of the list leaves its own out (SPEC-0006, P3, P6, P20). A part of the
+  providers with no row says in one sentence, in the place of its table, what
+  it looked for and that it found nothing, never a table with a header and no
+  row, as where Cluster API is not installed (SPEC-0006, P15, "Notes and
+  deviations", the fix round of the fourth pull request).
 - **The numbers.** One panel for each kind, its objects counted once, by the
   groups of "Words", as the user chose for the overviews of the host,
   `Common.App.Preferences.getOverviewStyle()` read in an observer: the

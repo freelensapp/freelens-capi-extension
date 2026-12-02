@@ -259,6 +259,13 @@ describe("the states that are not the happy one (P15)", () => {
     expect(state.textContent).toContain("This cluster serves no kind of the Cluster API Operator.");
     expect(screen.getByTestId("capi-overview-providers")).toBeDefined();
     expect(heldProvidersRead()).toBeUndefined();
+    // No definition carries the label of a provider: the part says what it looked for in the place of its rows, never
+    // an empty table (P15).
+    expect(screen.queryAllByTestId("capi-overview-provider")).toHaveLength(0);
+    expect(screen.getByTestId("capi-overview-providers-none").textContent).toBe(
+      "No provider was found: no definition carries the label cluster.x-k8s.io/provider, and no Provider of clusterctl, provider of the Cluster API Operator or Deployment with that label was read.",
+    );
+    expect(within(screen.getByTestId("capi-overview-providers")).queryByText("Provider")).toBeNull();
   });
 
   it("says, when the definitions could not be listed, so with the message of the answer and the permission, in the place of the kinds of the operator and of the providers, never an empty part", async () => {
