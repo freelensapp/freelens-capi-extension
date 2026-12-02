@@ -27,9 +27,11 @@ jobs:
           - freelens_version: v2.1.0
 
     # Limits from the durations of the runs (SPEC-0004, "Notes and deviations"):
-    # the job took 10 minutes in CI, its step of the tests 7.8.
+    # the job took 10 minutes in CI, its step of the tests 7.8; the step of the
+    # large management cluster adds its own limit of 35 minutes (SPEC-0006,
+    # P17), which the job makes room for.
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
+    timeout-minutes: 100
 
     env:
       DO_NOT_TRACK: "1"
@@ -98,6 +100,12 @@ jobs:
 
       - name: Create the cluster of the definitions
         run: pnpm e2e:cluster:up:definitions
+
+      # The kind cluster with no definition of Cluster API, at the Kubernetes of
+      # the cluster of the definitions, whose image that cluster pulled: the
+      # last step of the session of the overview opens it (SPEC-0006, P18).
+      - name: Create the cluster with no definition of Cluster API
+        run: pnpm e2e:cluster:up:bare
 
       # The tests install this checkout in place, so Freelens loads the
       # extension from dist/.
@@ -276,22 +284,26 @@ jobs:
       # FREELENS_INTEGRATION_TESTING_DIR gives Freelens dev a fresh profile; the
       # app accepts it only under the system's temporary directory. A dev
       # profile syncs no kubeconfig by default, so the profile is seeded with
-      # two sync entries: a copy of the kubeconfig of the scripts, which holds
-      # the cluster of the definitions alone, and the folder of the restricted
-      # session, empty and readable by the runner user alone, where that session
-      # writes the kubeconfig of its second identity, with its token, and
-      # deletes it at its end (SPEC-0004, P23). The app watches a folder only
-      # when it exists as it starts. The catalog then lists the cluster of the
-      # definitions, and the cluster of that identity while its file is there.
+      # three sync entries: a copy of the kubeconfig of the scripts, which holds
+      # the cluster of the definitions alone; a copy of the kubeconfig of the
+      # cluster with no definition of Cluster API (SPEC-0006, P18); and the
+      # folder of the restricted session, empty and readable by the runner user
+      # alone, where that session writes the kubeconfig of its second identity,
+      # with its token, and deletes it at its end (SPEC-0004, P23). The app
+      # watches a folder only when it exists as it starts. The catalog then
+      # lists the cluster of the definitions, the cluster with no definition,
+      # and the cluster of that identity while its file is there.
       - name: Seed the Freelens dev profile
         run: |
           kubeconfig="${RUNNER_TEMP}/freelens-capi-definitions.kubeconfig"
+          bare="${RUNNER_TEMP}/freelens-capi-bare.kubeconfig"
           restricted="${RUNNER_TEMP}/freelens-capi-restricted"
           cp "${XDG_STATE_HOME}/freelens-capi-extension/freelens-capi-definitions/kubeconfig" "$kubeconfig"
+          cp "${XDG_STATE_HOME}/freelens-capi-extension/freelens-capi-bare/kubeconfig" "$bare"
           mkdir -m 700 "$restricted"
           mkdir -p "${FREELENS_INTEGRATION_TESTING_DIR}/FreelensDev"
-          KUBECONFIG_FILE="$kubeconfig" RESTRICTED_FOLDER="$restricted" \
-            yq -n -o json '.preferences.syncKubeconfigEntries = [{"filePath": strenv(KUBECONFIG_FILE)}, {"filePath": strenv(RESTRICTED_FOLDER)}]' \
+          KUBECONFIG_FILE="$kubeconfig" BARE_FILE="$bare" RESTRICTED_FOLDER="$restricted" \
+            yq -n -o json '.preferences.syncKubeconfigEntries = [{"filePath": strenv(KUBECONFIG_FILE)}, {"filePath": strenv(BARE_FILE)}, {"filePath": strenv(RESTRICTED_FOLDER)}]' \
             > "${FREELENS_INTEGRATION_TESTING_DIR}/FreelensDev/lens-user-store.json"
           cat "${FREELENS_INTEGRATION_TESTING_DIR}/FreelensDev/lens-user-store.json"
         env:
@@ -349,7 +361,11 @@ jobs:
       # restricted session do (SPEC-0006, P21); and the session of the two
       # extensions together, which installs the Kamaji extension from the file
       # of its package, which the scripts download from the npm registry and
-      # check against its pin, and uninstalls it at its end (SPEC-0028, P18).
+      # check against its pin, and uninstalls it at its end (SPEC-0028, P18);
+      # and the session of the overview, which reads the fixtures of every
+      # state, writes a status on a worker Machine of healthy and undoes it,
+      # and opens last the cluster with no definition of Cluster API
+      # (SPEC-0006, "In Freelens").
       #
       # The tests are deterministic, so a failure is not retried. A failing view
       # costs one view timeout. The step took 7.8 minutes in CI, the large
@@ -364,6 +380,25 @@ jobs:
           TEST_KIND_CLUSTER_NAME: freelens-capi-definitions
           TEST_FIXTURE_STATE: healthy,kamaji-healthy
           TEST_RESTRICTED_KUBECONFIG_FOLDER: ${{ runner.temp }}/freelens-capi-restricted
+          KUBECONFIG: ${{ runner.temp }}/freelens-capi-definitions.kubeconfig
+
+      # The session of the large management cluster (SPEC-0006, P17), in a step
+      # of its own after the tests, also when they failed, as long as the run
+      # goes on: it makes 200 Clusters and 2,200 Machines through the scripts,
+      # in a namespace of its own, which it deletes at its end, and reads the
+      # namespace of its set alone, so the window of the marks of the fixtures
+      # does not bind it. Its limit is about three times the apply, the
+      # deletion and the session: the scripts applied 922 objects in 52.6 s and
+      # deleted them in 77.0 s (SPEC-0005, P22), so about 3,600 take about 3.5
+      # and 5 minutes, and the session about 3 more, about 11.5 minutes in all;
+      # the first run on a runner measures them, and the limit follows
+      # (SPEC-0006, "Notes and deviations").
+      - name: Run the session of the large management cluster
+        if: ${{ !cancelled() }}
+        run: timeout 2100 pnpm --color=always test:integration:large --reporter=verbose --reporter=github-actions --includeTaskLocation
+        env:
+          FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
+          TEST_KIND_CLUSTER_NAME: freelens-capi-definitions
           KUBECONFIG: ${{ runner.temp }}/freelens-capi-definitions.kubeconfig
 
       - name: Show Freelens dev output
