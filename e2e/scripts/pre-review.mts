@@ -58,6 +58,7 @@ import {
 } from "./pre-review-command.mts";
 import { cleanLine, writeReport } from "./pre-review-report.mts";
 import { stateFolder } from "./state.mts";
+import type { ChildProcess } from "node:child_process";
 
 import type { WalkCluster } from "./pre-review-catalog.mts";
 import type { Arguments, WalkPlace } from "./pre-review-command.mts";
@@ -276,13 +277,19 @@ function specsOf(): SpecText[] {
     .map((file) => ({ file: `docs/specs/${file}`, text: readFileSync(join(folder, file), "utf8") }));
 }
 
+// What the start of Freelens dev made: its child process, the folders of `xvfb-run` before it, and the folder of
+// `xvfb-run` that it made, once read (P2; F6).
+interface Started {
+  readonly child: ChildProcess;
+  readonly pid: number;
+  readonly xvfbBefore: readonly string[];
+  xvfbFolder?: string;
+}
+
 // Starts Freelens dev from its checkout with a profile, in a session and a process group of its own, on Linux under
-// `xvfb-run -a`, its output in the main log, with `TURBO_LOG_ORDER=stream`, and waits for its endpoint (P2; F6).
-async function startFreelens(
-  freelens: string,
-  profile: string,
-  mainLog: string,
-): Promise<{ pid: number; xvfbBefore: string[] }> {
+// `xvfb-run -a`, its output in the main log, with `TURBO_LOG_ORDER=stream` (P2; F6). The caller holds what it gives
+// from the spawn on, and ends it whatever comes after.
+function spawnFreelens(freelens: string, profile: string, mainLog: string): Started {
   const xvfbBefore = readdirSync(tmpdir()).filter((name) => name.startsWith("xvfb-run."));
   const output = openSync(mainLog, "a");
   const linux = platform() === "linux";
@@ -295,20 +302,17 @@ async function startFreelens(
 
   closeSync(output);
   child.unref();
+  return { child, pid: child.pid ?? 0, xvfbBefore };
+}
 
+// Waits for the endpoint of the application that a start made, within the limit of a start, and checks its main log
+// (P2; F6).
+async function waitForStart(started: Started, mainLog: string): Promise<void> {
+  const linux = platform() === "linux";
   const deadline = Date.now() + START_LIMIT;
 
   while (!(await answers(ENDPOINT))) {
-    if (child.exitCode !== null || Date.now() > deadline) {
-      // What the start left is ended with it, by its process group.
-      // Never a group of id 0, which is that of the command itself.
-      if (child.pid !== undefined && child.pid > 0) {
-        try {
-          process.kill(-child.pid, "SIGTERM");
-        } catch {
-          // The group is gone already.
-        }
-      }
+    if (started.child.exitCode !== null || Date.now() > deadline) {
       throw new EnvironmentStop(
         linux
           ? "Freelens dev did not start; on Linux its sandbox helper must be setuid root: sudo chown root:root and sudo chmod 4755 on node_modules/electron/dist/chrome-sandbox of the checkout"
@@ -321,14 +325,15 @@ async function startFreelens(
   const problems = mainLogProblems(readFileSync(mainLog, "utf8"));
 
   if (problems.length > 0) throw new EnvironmentStop(problems.join("; "));
-  return { pid: child.pid ?? 0, xvfbBefore };
 }
 
 // Ends Freelens dev (P2; F6): `TERM` to its process group, then a wait, within a minute, until no process of its session
 // is left, read with `pgrep -s` on Linux, and on macOS until none of the descendants recorded before the end; then the
 // endpoint must not answer. The folder of `xvfb-run` that its start made is removed by name. What is left is a failure
 // of the environment, which it names.
-async function endFreelens(pid: number, xvfbBefore: readonly string[]): Promise<string[]> {
+async function endFreelens(started: Started): Promise<string[]> {
+  const { pid, xvfbBefore } = started;
+
   // With no id of the start, `pgrep -s 0` would read the session of the command itself.
   if (pid <= 0) return ["The start of the application gave no process id, so its end could not be read"];
 
@@ -422,29 +427,40 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
     const profile = mkdtempSync(join(tmpdir(), "freelens-capi-pre-review-"));
     const restricted = join(profile, "restricted");
     const kubeconfigs = new Map<WalkCluster, string>();
+    let started: Started | undefined;
 
-    mkdirSync(folder, { recursive: true });
-    mkdirSync(restricted, { mode: 0o700 });
-    for (const cluster of args.clusters) {
-      if (up.get(cluster) !== undefined) continue;
-
-      const copy = join(profile, `${cluster}.kubeconfig`);
-
-      copyFileSync(join(stateFolder(process.env, homedir()), kindClusterOf(cluster), "kubeconfig"), copy);
-      kubeconfigs.set(cluster, copy);
-    }
-
-    const store = profileOf(profile, theme, [...kubeconfigs.values()], restricted);
-    const problems = profileProblems(profile, tmpdir());
-
-    if (problems.length > 0) throw new EnvironmentStop(problems.join("; "));
-    mkdirSync(join(profile, "FreelensDev"), { recursive: true });
-    writeFileSync(store.file, JSON.stringify(store.store));
-
-    const mainLog = join(profile, "main.log");
-    const started = await startFreelens(freelens, profile, mainLog);
-
+    // From the profile on, whatever fails, the application that the start made is ended and the profile, with its
+    // copies of the kubeconfigs, removed.
     try {
+      mkdirSync(folder, { recursive: true });
+      mkdirSync(restricted, { mode: 0o700 });
+      for (const cluster of args.clusters) {
+        if (up.get(cluster) !== undefined) continue;
+
+        const copy = join(profile, `${cluster}.kubeconfig`);
+
+        copyFileSync(join(stateFolder(process.env, homedir()), kindClusterOf(cluster), "kubeconfig"), copy);
+        kubeconfigs.set(cluster, copy);
+      }
+
+      const store = profileOf(profile, theme, [...kubeconfigs.values()], restricted);
+      const problems = profileProblems(profile, tmpdir());
+
+      if (problems.length > 0) throw new EnvironmentStop(problems.join("; "));
+      mkdirSync(join(profile, "FreelensDev"), { recursive: true });
+      writeFileSync(store.file, JSON.stringify(store.store));
+
+      const mainLog = join(profile, "main.log");
+
+      // Nothing answers on the endpoint before a start: what the end of a theme before left is not driven (P2).
+      if (await answers(ENDPOINT)) {
+        throw new EnvironmentStop(
+          `An application answers on ${ENDPOINT} before the start of the theme ${themeFolder(theme)}`,
+        );
+      }
+      started = spawnFreelens(freelens, profile, mainLog);
+      await waitForStart(started, mainLog);
+
       const taken = profileTakenProblems(await userDataOf(ENDPOINT), profile);
 
       if (taken.length > 0) throw new EnvironmentStop(taken.join("; "));
@@ -474,7 +490,7 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
         });
       }
     } finally {
-      environment.push(...(await endFreelens(started.pid, started.xvfbBefore)));
+      if (started !== undefined) environment.push(...(await endFreelens(started)));
       rmSync(profile, { recursive: true, force: true });
     }
   }
