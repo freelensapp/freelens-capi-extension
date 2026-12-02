@@ -805,7 +805,7 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
           row = rows.find((each) =>
             "nodeOf" in step ? nodeKindOf(each.id) === step.nodeOf : each.activityWords === "Not found",
           );
-          seen = `the last look read ${rows.length} rows, the last ${rows.at(-1)?.id ?? "none"}`;
+          seen = `the last look read ${rows.length} rows, of the kinds ${[...new Set(rows.map((each) => nodeKindOf(each.id)))].filter((kind) => kind !== "").join(", ") || "none"}, the last ${rows.at(-1)?.id ?? "none"}`;
         } catch (error) {
           seen = `the last look failed: ${error instanceof Error ? error.message : String(error)}`;
           throw error;
