@@ -1548,11 +1548,12 @@ logged by either process:
   of a column run under the command of the pass, which the second part of
   SPEC-0007 brings. `pre-review-plants.tests.ts` holds its planted runs, each a
   case on a variable `TEST_PLANT_<NAME>` that the session of the plants alone
-  reads, all skipped in a normal run: each opens one entry, plants a defect in
-  the page by the test ids of the views, and expects the check to fail with its
-  words; `WRITE` and `WRITE_CORE` label the Cluster and the Namespace of
-  `healthy` through the API of the host, and its end removes the labels through
-  the scripts.
+  reads, all skipped in a normal run: each opens one entry, runs the check on
+  it, which must hold, plants a defect in the page by the test ids of the views,
+  on the element that the reader of the check reads, and expects the check to
+  fail with its words; `WRITE` and `WRITE_CORE` label the Cluster and the
+  Namespace of `healthy` through the API of the host, and its end removes the
+  labels through the scripts.
 
 The sessions of the real tier, `clusters-real.tests.ts`,
 `clusters-sveltos.tests.ts` and `cluster-tree-real.tests.ts`, open the cluster

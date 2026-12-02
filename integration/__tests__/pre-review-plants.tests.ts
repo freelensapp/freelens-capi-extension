@@ -56,84 +56,207 @@ function entryOf(place: string, state: string): Entry {
   return found;
 }
 
-// A plant: its variable, the entry that it opens, what it changes in the frame, and the words of the problem that the
-// check must find.
+// A plant: its variable, the entry that it opens, what it changes in the frame, which it gives in words, and the words
+// of the problem that the check must find, which the check must not find on the page before the plant.
 interface Plant {
   readonly name: string;
   readonly entry: Entry;
   readonly width?: number;
   readonly theme?: string;
-  readonly plant: (frame: Frame) => Promise<unknown>;
+  readonly plant: (frame: Frame) => Promise<string>;
   readonly words: RegExp;
+}
+
+// The plants on the rows of the list of the page of the Clusters, run in the frame (SPEC-0007, "Seen failing"). Each
+// finds the element that the reader of its check reads by the test ids that the sessions of the views use, in the first
+// row drawn that holds one, and changes that element. The list of the host draws only the rows in view, and the reader
+// of every row scrolls it to its end and back, so the plant follows its row: the frame plants again each row of it that
+// the list draws anew, until the frame is loaded again. It gives what it changed, in words, with the change itself.
+function plantOnRows(plant: string): string {
+  interface Target {
+    readonly cluster: string;
+    readonly find: (row: Element) => HTMLElement | null;
+    readonly change: (element: HTMLElement) => string;
+  }
+
+  const store = globalThis as unknown as { capiPlantObserver?: MutationObserver };
+  const page = () => document.querySelector('[data-testid="capi-clusters-page"]');
+  const rows = [...(page()?.querySelectorAll(".TableRow") ?? [])];
+  const drawn = (element: Element) => {
+    const box = element.getBoundingClientRect();
+
+    return box.width > 0 && box.height > 0;
+  };
+  const clusterOf = (row: Element) => row.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ?? "";
+  // The first element drawn in a row that a selector finds and that a test keeps.
+  const finder =
+    (selector: string, keep: (element: HTMLElement) => boolean = () => true) =>
+    (row: Element) =>
+      [...row.querySelectorAll<HTMLElement>(selector)].find((element) => drawn(element) && keep(element)) ?? null;
+  // The first row that holds what a target finds.
+  const first = (find: Target["find"], change: Target["change"]): Target => {
+    const row = rows.find((each) => find(each) !== null);
+
+    if (row === undefined) throw new Error(`${plant}: no row of the list drawn holds what the plant changes`);
+    return { cluster: clusterOf(row), find, change };
+  };
+  // The marks of a cell of marks, by the test ids of the marks of activity and of health.
+  const MARKS =
+    '[data-testid="capi-cluster-activity"], [data-testid="capi-cluster-health"], [data-testid="capi-cluster-stale"]';
+  const marksOf = (cell: Element | null) =>
+    [...(cell?.querySelectorAll<HTMLElement>(MARKS) ?? [])].filter((mark) => drawn(mark));
+  const toned = (mark: HTMLElement) => mark.hasAttribute("data-tone");
+  let targets: Target[];
+
+  switch (plant) {
+    case "BORDER":
+      // The first mark of health that carries a tone, which the reader of the marks reads: the N/A of a Cluster that is
+      // deleting carries none.
+      targets = [
+        first(finder('[data-testid="capi-cluster-health"]', toned), (mark) => {
+          mark.style.borderColor = "rgb(255, 0, 0)";
+          return "the border of the mark of health set to rgb(255, 0, 0)";
+        }),
+      ];
+      break;
+    case "EMPTY_CELL":
+      targets = [
+        first(finder('[data-testid="capi-cluster-version"]'), (version) => {
+          version.textContent = "";
+          return "the text of the cell Version removed";
+        }),
+      ];
+      break;
+    case "RAW_DIGITS":
+      targets = [
+        first(finder('[data-testid="capi-cluster-version"]'), (version) => {
+          version.textContent = "1234567s";
+          return "the text of the cell Version set to 1234567s";
+        }),
+      ];
+      break;
+    case "TWO_LINES":
+      // The button of the name holds its text and keeps it on one line itself (`white-space: nowrap`), so the plant
+      // lets that button wrap, one character wide.
+      targets = [
+        first(finder('[data-testid="capi-cluster-name"] button'), (button) => {
+          button.style.whiteSpace = "normal";
+          button.style.width = "1ch";
+          return "the button of the name let wrap, one character wide";
+        }),
+      ];
+      break;
+    case "PARTS_TOGETHER":
+      // The second mark of a cell that draws two, moved onto the first by the distance between their boxes.
+      targets = [
+        first(
+          (row) =>
+            [...row.querySelectorAll('[data-testid="capi-cluster-activities"], [data-testid="capi-cluster-condition"]')]
+              .map((cell) => marksOf(cell))
+              .find((marks) => marks.length >= 2)?.[1] ?? null,
+          (second) => {
+            const [one] = marksOf(second.parentElement);
+            const shift = second.getBoundingClientRect().left - one.getBoundingClientRect().left;
+
+            second.style.transform = `translateX(${-shift}px)`;
+            return `the mark "${(second.textContent ?? "").trim()}" moved ${shift.toFixed(1)} px back onto "${(one.textContent ?? "").trim()}"`;
+          },
+        ),
+      ];
+      break;
+    case "NO_TOOLTIP":
+      // The name made longer than its cell, which cuts it, and the badge that the tooltip of the host is bound to made
+      // deaf to the pointer, so that a hover of the cell shows no tooltip.
+      targets = [
+        first(finder('[data-testid="capi-cluster-name"]'), (badge) => {
+          const button = badge.querySelector("button");
+
+          if (button !== null) button.textContent = `${button.textContent ?? ""} ${"x".repeat(200)}`;
+          badge.style.pointerEvents = "none";
+          return "the name made 201 characters longer, and its badge deaf to the pointer";
+        }),
+      ];
+      break;
+    case "LOW_CONTRAST":
+      // A mark of a mixed tone and a mark of Unknown, each with the background set to the color of its word.
+      targets = [
+        first(
+          finder('[data-testid="capi-cluster-health"]', (mark) => toned(mark) && mark.dataset.tone !== "vague"),
+          (mark) => {
+            mark.style.backgroundColor = getComputedStyle(mark).color;
+            return "the background of a mark of health of a mixed tone set to the color of its word";
+          },
+        ),
+        first(
+          finder(MARKS, (mark) => mark.dataset.tone === "vague"),
+          (mark) => {
+            mark.style.backgroundColor = getComputedStyle(mark).color;
+            return "the background of a mark of Unknown set to the color of its word";
+          },
+        ),
+      ];
+      break;
+    default:
+      throw new Error(`${plant} is no plant on the rows of a list`);
+  }
+
+  const done: string[] = [];
+  const apply = () => {
+    for (const target of targets) {
+      const row = page()?.querySelector(`[data-capi-cluster="${target.cluster}"]`)?.closest(".TableRow");
+      const element = row ? target.find(row) : null;
+
+      if (element !== null && element.dataset.capiPlanted === undefined) {
+        element.dataset.capiPlanted = plant;
+        done.push(`${target.cluster}: ${target.change(element)}, by ${target.change.toString()}`);
+      }
+    }
+  };
+
+  apply();
+  store.capiPlantObserver?.disconnect();
+  store.capiPlantObserver = new MutationObserver(apply);
+  store.capiPlantObserver.observe(document.body, { childList: true, subtree: true });
+  return done.join("\n");
 }
 
 const PLANTS: readonly Plant[] = [
   {
     name: "BORDER",
     entry: entryOf("clusters", "every-state"),
-    plant: (frame) =>
-      frame.evaluate(() => {
-        (document.querySelector('[data-testid="capi-cluster-health"]') as HTMLElement).style.borderColor =
-          "rgb(255, 0, 0)";
-      }),
+    plant: (frame) => frame.evaluate(plantOnRows, "BORDER"),
     words: /the border rgb\(255, 0, 0\) is not the token of its tone/,
   },
   {
     name: "EMPTY_CELL",
     entry: entryOf("clusters", "every-state"),
-    plant: (frame) =>
-      frame.evaluate(() => {
-        (document.querySelector('[data-testid="capi-cluster-version"]') as HTMLElement).textContent = "";
-      }),
+    plant: (frame) => frame.evaluate(plantOnRows, "EMPTY_CELL"),
     words: /the cell version of the row .+ is empty/,
   },
   {
     name: "RAW_DIGITS",
     entry: entryOf("clusters", "every-state"),
-    plant: (frame) =>
-      frame.evaluate(() => {
-        (document.querySelector('[data-testid="capi-cluster-version"]') as HTMLElement).textContent = "1234567s";
-      }),
+    plant: (frame) => frame.evaluate(plantOnRows, "RAW_DIGITS"),
     words: /holds the raw quantity 1234567s/,
   },
   {
     name: "TWO_LINES",
     entry: entryOf("clusters", "every-state"),
-    plant: (frame) =>
-      frame.evaluate(() => {
-        const name = document.querySelector('[data-testid="capi-cluster-name"]') as HTMLElement;
-
-        name.style.whiteSpace = "normal";
-        name.style.width = "1ch";
-        name.style.display = "inline-block";
-      }),
+    plant: (frame) => frame.evaluate(plantOnRows, "TWO_LINES"),
     words: /on \d+ lines/,
   },
   {
     name: "PARTS_TOGETHER",
     entry: entryOf("clusters", "every-state"),
-    plant: (frame) =>
-      frame.evaluate(() => {
-        const marks = [...document.querySelectorAll('[data-testid="capi-cluster-activity"]')].find(
-          (mark) => mark.nextElementSibling !== null,
-        );
-
-        (marks?.nextElementSibling as HTMLElement).style.marginLeft = "-40px";
-      }),
-    words: /px after/,
+    plant: (frame) => frame.evaluate(plantOnRows, "PARTS_TOGETHER"),
+    // A part that starts before the end of the one before it: the room between them below zero.
+    words: /"[^"]*" -\d+(\.\d+)? px after "/,
   },
   {
     name: "NO_TOOLTIP",
     entry: entryOf("clusters", "every-state"),
     width: NARROW.width,
-    plant: (frame) =>
-      frame.evaluate(() => {
-        const name = document.querySelector('[data-testid="capi-cluster-name"]') as HTMLElement;
-
-        name.textContent = `${name.textContent} ${"x".repeat(200)}`;
-        name.setAttribute("title", "");
-        name.style.pointerEvents = "none";
-      }),
+    plant: (frame) => frame.evaluate(plantOnRows, "NO_TOOLTIP"),
     words: /is cut and has no tooltip/,
   },
   {
@@ -141,7 +264,14 @@ const PLANTS: readonly Plant[] = [
     entry: entryOf("clusters", "every-state"),
     plant: (frame) =>
       frame.evaluate(() => {
-        (document.querySelector('[data-testid="capi-clusters-page"]') as HTMLElement).style.minWidth = "5000px";
+        const page = document.querySelector<HTMLElement>('[data-testid="capi-clusters-page"]');
+
+        if (page === null) throw new Error("OVERFLOW: the page of the Clusters is not in the frame");
+        // The main layout of the host clips what overflows in its flow (`.contents`, `overflow: hidden`), which the
+        // width of the document never shows; out of the flow, as the drawer of the details is, the page widens it.
+        page.style.position = "absolute";
+        page.style.width = "5000px";
+        return "the page of the Clusters taken out of the flow, 5000 px wide";
       }),
     words: /the document is \d+ px wider than its window/,
   },
@@ -150,9 +280,12 @@ const PLANTS: readonly Plant[] = [
     entry: entryOf("clusters", "no-match"),
     plant: (frame) =>
       frame.evaluate(() => {
-        for (const element of document.querySelectorAll('[data-testid="capi-clusters-page"] *')) {
-          if (element.children.length === 0 && element.textContent?.trim() === "No items found.") element.remove();
-        }
+        // The empty state of the list of the host, by its class, as the sessions read it, never by its words.
+        const empty = document.querySelector('[data-testid="capi-clusters-page"] .NoItems');
+
+        if (empty === null) throw new Error("NO_EMPTY_STATE: the list shows no empty state");
+        empty.remove();
+        return "the empty state of the list removed";
       }),
     words: /empty-state: nothing read/,
   },
@@ -161,7 +294,11 @@ const PLANTS: readonly Plant[] = [
     entry: entryOf("cluster-details", "healthy"),
     plant: (frame) =>
       frame.evaluate(() => {
-        document.querySelector('[data-testid="capi-details-section-tree"]')?.remove();
+        const section = document.querySelector('[data-testid="capi-details-section-tree"]');
+
+        if (section === null) throw new Error("MISSING_PART: the details hold no row Tree");
+        section.remove();
+        return "the row Tree of the details removed";
       }),
     words: /the part the button "Open the tree of this Cluster" was found 0 times/,
   },
@@ -170,9 +307,11 @@ const PLANTS: readonly Plant[] = [
     entry: entryOf("cluster-details", "healthy"),
     plant: (frame) =>
       frame.evaluate(() => {
-        const value = document.querySelector('[data-testid="capi-details-tree"] > .value') as HTMLElement;
+        const value = document.querySelector<HTMLElement>('[data-testid="capi-details-tree"] > .value');
 
+        if (value === null) throw new Error("EMPTY_ROW: the details hold no value of the row Tree");
         value.replaceChildren();
+        return "the value of the row Tree emptied";
       }),
     words: /the row Tree of the details has no value/,
   },
@@ -181,10 +320,18 @@ const PLANTS: readonly Plant[] = [
     entry: entryOf("cluster-details", "healthy"),
     plant: (frame) =>
       frame.evaluate(() => {
-        const link = document.querySelector('[data-testid="capi-details-control-plane-reference"] a');
+        // The infrastructure cluster of `healthy` is a link to the details of the host; its control plane, of Cluster
+        // API, is a button.
+        const link = document.querySelector('[data-testid="capi-details-infrastructure-reference"] a');
         const button = document.querySelector('[data-testid="capi-details-open-tree"]');
 
-        if (link && button) link.append(button);
+        if (link === null || button === null) {
+          throw new Error(
+            "NESTED_LINK: the details hold no link of the infrastructure cluster, or no button of the tree",
+          );
+        }
+        link.append(button);
+        return "the button of the row Tree moved into the link of the infrastructure cluster";
       }),
     words: /the button "Open the tree of this Cluster" is inside an a/,
   },
@@ -193,8 +340,11 @@ const PLANTS: readonly Plant[] = [
     entry: entryOf("cluster-details", "healthy"),
     plant: (frame) =>
       frame.evaluate(() => {
-        (document.querySelector('[data-testid="capi-details-tree"] > .value') as HTMLElement).style.transform =
-          "translateX(-200px)";
+        const value = document.querySelector<HTMLElement>('[data-testid="capi-details-tree"] > .value');
+
+        if (value === null) throw new Error("OVERLAP: the details hold no value of the row Tree");
+        value.style.transform = "translateX(-200px)";
+        return "the value of the row Tree moved 200 px over its label";
       }),
     words: /the label Tree and the value of Tree overlap/,
   },
@@ -202,16 +352,7 @@ const PLANTS: readonly Plant[] = [
     name: "LOW_CONTRAST",
     entry: entryOf("clusters", "every-state"),
     theme: "high-contrast",
-    plant: (frame) =>
-      frame.evaluate(() => {
-        const marks = [...document.querySelectorAll<HTMLElement>('[data-testid="capi-cluster-health"]')];
-        const mixed = marks.find((mark) => mark.getAttribute("data-tone") !== "vague");
-        const unknown = marks.find((mark) => mark.getAttribute("data-tone") === "vague");
-
-        for (const mark of [mixed, unknown]) {
-          if (mark) mark.style.backgroundColor = getComputedStyle(mark).color;
-        }
-      }),
+    plant: (frame) => frame.evaluate(plantOnRows, "LOW_CONTRAST"),
     words: /to 1, under 7 to 1/,
   },
   {
@@ -220,6 +361,7 @@ const PLANTS: readonly Plant[] = [
     plant: (frame) =>
       frame.evaluate(() => {
         console.error("pre-review planted error");
+        return "an error logged by the frame";
       }),
     words: /an error: .*pre-review planted error/,
   },
@@ -228,7 +370,9 @@ const PLANTS: readonly Plant[] = [
     entry: entryOf("clusters", "every-state"),
     plant: (frame) =>
       frame.evaluate(async () => {
-        await fetch("/api-kube/apis/pre-review.example.com/v1/nothings");
+        const answer = await fetch("/api-kube/apis/pre-review.example.com/v1/nothings");
+
+        return `a GET of a kind that the cluster does not serve, answered ${answer.status}`;
       }),
     words: /a request failed with 404/,
   },
@@ -293,24 +437,41 @@ describe.skipIf(definitions === undefined)("the plants of the walk of the pass (
       `plants ${plant.name} on ${plant.entry.place} ${plant.entry.state}, and its check fails`,
       async () => {
         const walk = target(plant.theme);
+        const width = plant.width ?? VIEWPORT.width;
+        const check = async (since: number, errorsBefore: number) =>
+          (
+            await checkEntry(walk, plant.entry, root, {
+              since,
+              responses: (from) => responses?.responses(from) ?? [],
+              width,
+              errorsBefore,
+            })
+          ).problems;
 
-        await walk.session.window.setViewportSize({ width: plant.width ?? VIEWPORT.width, height: VIEWPORT.height });
+        await walk.session.window.setViewportSize({ width, height: VIEWPORT.height });
+
+        const opened = Date.now();
+        const errorsAtOpen = (await walk.session.errors()).length;
+        const root = await openEntry(walk, plant.entry);
+        // First the page as it is: the check of the plant holds there, so that the plant alone makes it fail. It runs
+        // the reader of every row, which leaves the list at its top, and the plant follows.
+        const without = await check(opened, errorsAtOpen);
+
+        console.log(`${plant.name}, before the plant: ${without.join("\n")}`);
+        expect(
+          without.filter((problem) => plant.words.test(problem)),
+          `${plant.name}: the check fails on the page before the plant`,
+        ).toEqual([]);
 
         const since = Date.now();
         const errorsBefore = (await walk.session.errors()).length;
-        const root = await openEntry(walk, plant.entry);
 
-        await plant.plant(walk.frame);
-        console.log(`planted ${plant.name}: ${plant.plant.toString()}`);
+        // The line broken on purpose, in words and as the code that broke it.
+        console.log(`planted ${plant.name}: ${await plant.plant(walk.frame)}`);
 
-        const { problems } = await checkEntry(walk, plant.entry, root, {
-          since,
-          responses: (from) => responses?.responses(from) ?? [],
-          width: plant.width ?? VIEWPORT.width,
-          errorsBefore,
-        });
+        const problems = await check(since, errorsBefore);
 
-        console.log(`${plant.name}: ${problems.join("\n")}`);
+        console.log(`${plant.name}, after the plant: ${problems.join("\n")}`);
         expect(problems.some((problem) => plant.words.test(problem))).toBe(true);
         if (plant.name === "EMPTY_CELL")
           expect(problems.filter((problem) => /cell null|menu/.test(problem))).toEqual([]);

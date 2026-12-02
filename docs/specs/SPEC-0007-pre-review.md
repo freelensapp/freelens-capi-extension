@@ -3025,6 +3025,31 @@ that spec. Decided while implementing, each where the spec is silent:
   every row must fail, the rows read fewer than the header of the list
   states. Their cases, which ran the check on whatever build the application
   had, are gone.
+- Decided while fixing the reviews of this pull request, where six plants
+  could not fail or passed whatever they planted: each planted case runs the
+  readers and the functions of the checks of its entry twice, first on the
+  page as it is, where the words of its plant must not be found, then after
+  the plant, where they must, so that the plant alone fails its check. A
+  plant changes the element that the reader of its check reads, found by the
+  test ids of the sessions, never by the words that the reader looks for, and
+  fails its case, saying so, when that element is not there: `BORDER` and
+  `LOW_CONTRAST` a mark that carries a tone, the N/A of a Cluster that is
+  deleting carrying none; `PARTS_TOGETHER` the second of two marks drawn in
+  one cell, moved back onto the first by the distance between their boxes;
+  `NESTED_LINK` the link of the infrastructure cluster of `healthy`, whose
+  control plane, of Cluster API, is a button; `NO_EMPTY_STATE` the element of
+  the empty state of the list of the host, `.NoItems`, as the sessions find
+  it; `NO_TOOLTIP` the badge of a name, the name made longer than its cell and
+  the badge deaf to the pointer, which the tooltip of the host is bound to;
+  `TWO_LINES` the button of the name, which keeps its text on one line itself;
+  and `OVERFLOW` the page of the Clusters, taken out of the flow as the drawer
+  of the details is, since the main layout of the host clips what overflows
+  in its flow (`.contents`, `overflow: hidden`), which the width of the
+  document never shows. A plant on the rows of a list is applied after the
+  first run, whose reader of every row leaves the list at its top, and follows
+  its row: the frame plants again each row of it that the list draws anew,
+  until the frame is loaded again, since the list of the host draws only the
+  rows in view.
 - The unit test that the walk only reads lists `pre-review-real.tests.ts`
   among the modules of the walk as pending, and fails once it is there until
   it leaves the list.
