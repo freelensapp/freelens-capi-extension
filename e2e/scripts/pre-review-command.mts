@@ -11,6 +11,7 @@
 // failed, which it only listens for. `pre-review.mts` is the entry that `pnpm pre-review` runs, and the one module of
 // the command that acts.
 
+import { realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import type { ChildProcess } from "node:child_process";
 
@@ -245,6 +246,17 @@ export function realFolderOf(folder: string, real: (path: string) => string | un
     if (found !== undefined) return join(found, ...rest.reverse());
     if (dirname(at) === at) return folder;
     rest.push(basename(at));
+  }
+}
+
+// The real path of a path that is there, as the file system names it, or none: the native call gives the case of its
+// names as they are on disk, which the one of JavaScript keeps as typed on a file system that ignores the case, such as
+// that of macOS, so that a case variant of the checkout or of the state folder is refused as the folder itself (P13).
+export function realPathOf(path: string): string | undefined {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return undefined;
   }
 }
 

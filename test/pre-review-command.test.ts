@@ -2,8 +2,9 @@
 // `pre-review-command.test.ts`; P2, P13, P16).
 
 import { spawn, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   ArgumentRefusal,
@@ -25,6 +26,7 @@ import {
   profileProblems,
   profileTakenProblems,
   realFolderOf,
+  realPathOf,
   runFolderOf,
   sessionEnvironment,
   sessionsOf,
@@ -227,6 +229,31 @@ describe("the folders and the profile of a run (P2, P13)", () => {
     expect(profileTakenProblems(undefined, "/tmp/pass-1")).toHaveLength(1);
     expect(profileTakenProblems("/tmp/pass-1", "/tmp/pass-1")).toHaveLength(1);
     expect(profileTakenProblems("/tmp/pass-1/Freelens", "/tmp/pass-1")).toHaveLength(1);
+  });
+});
+
+describe("the folders as the file system names them (P13)", () => {
+  it("refuse a case variant of the checkout as the checkout itself where the file system ignores the case, as that of macOS does", () => {
+    const checkout = mkdtempSync(join(tmpdir(), "freelens-capi-pre-review-case-"));
+
+    try {
+      const real = realPathOf(checkout) as string;
+      const variant = join(dirname(checkout), basename(checkout).toUpperCase());
+
+      expect(realPathOf(join(checkout, "not-there"))).toBeUndefined();
+      if (existsSync(variant)) {
+        expect(realFolderOf(join(variant, "run"), realPathOf)).toBe(join(real, "run"));
+        expect(outputProblems(realFolderOf(join(variant, "run"), realPathOf), real, "/state")).toEqual([
+          "The folder of a run is never inside the checkout",
+        ]);
+      } else {
+        expect(realFolderOf(join(variant, "run"), realPathOf)).toBe(
+          join(realPathOf(dirname(checkout)) as string, basename(variant), "run"),
+        );
+      }
+    } finally {
+      rmSync(checkout, { recursive: true, force: true });
+    }
   });
 });
 

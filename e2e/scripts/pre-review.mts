@@ -51,6 +51,7 @@ import {
   profileProblems,
   profileTakenProblems,
   realFolderOf,
+  realPathOf,
   runFolderOf,
   sessionEnvironment,
   sessionsClosing,
@@ -116,15 +117,10 @@ function git(args: string[], cwd = ROOT): string {
   return result.status === 0 ? result.stdout.trim() : "";
 }
 
-// The real path of a folder, through its links, for the refusals of the output folder (P13).
+// The real path of a folder, through its links and as the file system names it, for the refusals of the output folder
+// (P13).
 function realOf(folder: string): string {
-  return realFolderOf(folder, (path) => {
-    try {
-      return realpathSync(path);
-    } catch {
-      return undefined;
-    }
-  });
+  return realFolderOf(folder, realPathOf);
 }
 
 async function answers(endpoint: string): Promise<boolean> {

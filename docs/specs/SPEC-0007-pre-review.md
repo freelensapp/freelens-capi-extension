@@ -3656,6 +3656,10 @@ commit of its own on the same branch:
   the virtual node of the add-ons and its kind is read from its address, which
   the case of every node opened, so the cause stays to be read in the next
   run.
+- The folders that the refusals compare are resolved with the native real
+  path, which gives the case of their names as they are on disk, so that on a
+  file system that ignores the case, such as that of macOS, a case variant of
+  the checkout or of the state folder is refused as the folder itself.
 
 What only CI shows of the fix round: every change to the walks, the sessions
 and the command, whose unit cases try their functions with no effect alone;
