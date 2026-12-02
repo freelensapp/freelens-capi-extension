@@ -4032,7 +4032,14 @@ and not by the maintainer, each for the review of the milestone:
   of the read held back or not read, a Deployment of the label that writes no
   `Available`, a read that did not cover the whole cluster, with the
   namespaces that it covered, or none, and a cluster that does not serve the
-  Clusters at `v1beta2`.
+  Clusters at `v1beta2`. Decided while fixing the second review, so that "Not
+  known" always says why, as P10 asks: where no Deployment of the label is
+  read and `controllers` takes the availability from the operator, two more
+  reasons, its object of the operator that writes no `Ready`, or a status of
+  it other than `True` and `False`, which the words give, and objects of the
+  operator of one label, as two in two namespaces, that do not agree on
+  `Ready`, which `controllers` reads as not known; so the column never shows
+  an availability not known without its reason.
 - **Every contract that a definition declares.** The column Contract shows
   "the contract versions that the labels of its definitions declare,
   `v1beta2` and `v1beta1`, as the parser reads them", where the parser of

@@ -323,6 +323,55 @@ describe("the column Controller", () => {
       label(providerRows(input({ controllers: { state: "pending", record: {} } })), "cluster-api")?.controller,
     ).toEqual({ state: "pending" });
   });
+
+  it("is Not known with why where no Deployment is read and the object of the operator writes no Ready, or another status of it", () => {
+    const controllerFrom = (object: KubeObjectData) =>
+      rowOf(
+        providerRows(
+          input({
+            providers: { sources: [source("deployments", []), source("controllers", [object])] },
+            // As `controllers` gives it: the `Ready` of the object, which it does not write, or writes `Unknown`.
+            controllers: { state: "given", record: { "cluster-api": { available: "unknown" } } },
+          }),
+        ),
+        "cluster-api",
+      )?.controller;
+    const none = controllerFrom(operatorObject("CoreProvider", "cluster-api", "capi-system", "v1.14.4", "v1.14.4", undefined));
+    const unknown = controllerFrom(
+      operatorObject("CoreProvider", "cluster-api", "capi-system", "v1.14.4", "v1.14.4", "Unknown"),
+    );
+
+    expect(none).toEqual({ state: "not-known", why: "no-ready" });
+    expect(none === undefined ? undefined : controllerWhy(none)).toBe(
+      "No Deployment of this provider was read, and its object of the Cluster API Operator writes no Ready yet.",
+    );
+    expect(unknown).toEqual({ state: "not-known", why: "no-ready", status: "Unknown" });
+    expect(unknown === undefined ? undefined : controllerWhy(unknown)).toBe(
+      "No Deployment of this provider was read, and its object of the Cluster API Operator writes Ready Unknown, neither True nor False.",
+    );
+  });
+
+  it("is Not known with why where no Deployment is read and two objects of the operator of one label do not agree", () => {
+    const objects = [
+      operatorObject("CoreProvider", "cluster-api", "capi-system", "v1.14.4", "v1.14.4", "True"),
+      operatorObject("CoreProvider", "cluster-api", "capi-other", "v1.14.4", "v1.14.4", "False"),
+    ];
+    const controller = rowOf(
+      providerRows(
+        input({
+          providers: { sources: [source("deployments", []), source("controllers", objects)] },
+          // As `controllers` gives it: two objects of one label that disagree leave the availability unknown.
+          controllers: { state: "given", record: { "cluster-api": { available: "unknown" } } },
+        }),
+      ),
+      "cluster-api",
+    )?.controller;
+
+    expect(controller).toEqual({ state: "not-known", why: "operators-disagree" });
+    expect(controller === undefined ? undefined : controllerWhy(controller)).toBe(
+      "No Deployment of this provider was read, and the objects of the Cluster API Operator that name it do not agree on Ready.",
+    );
+  });
 });
 
 describe("the Clusters that a provider serves", () => {

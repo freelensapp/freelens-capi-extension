@@ -143,15 +143,21 @@ export type ProviderKinds =
   | { readonly state: "known"; readonly kinds: readonly ProviderKind[] }
   | { readonly state: "na"; readonly why: "not-listed" | "no-definition" };
 
-// The column Controller: the spinner while `controllers` is not given yet; the availability that it gives the model;
-// or "Not known", always with why (P10): nothing that was read names it, over the whole cluster; a source of the read
-// held back; a Deployment of its label that writes no `Available`; the read did not cover the whole cluster, with the
+// The column Controller: the spinner while `controllers` is not given yet; the availability that it gives the model,
+// Available or Not available; or "Not known", always with why (P10): nothing that was read names it, over the whole
+// cluster; a source of the read held back; a Deployment of its label that writes no `Available`; with no Deployment of
+// its label read, its object of the operator that writes no `Ready`, or a status of it other than `True` and `False`,
+// or objects of the operator of its label that do not agree; the read did not cover the whole cluster, with the
 // namespaces that it covered; or the cluster does not serve the Clusters at v1beta2, where the providers are not read
 // (P15).
 export type ProviderController =
   | { readonly state: "pending" }
   | { readonly state: "known"; readonly availability: ControllerAvailability }
-  | { readonly state: "not-known"; readonly why: "no-object" | "not-read" | "no-condition" | "clusters-not-served" }
+  | {
+      readonly state: "not-known";
+      readonly why: "no-object" | "not-read" | "no-condition" | "operators-disagree" | "clusters-not-served";
+    }
+  | { readonly state: "not-known"; readonly why: "no-ready"; readonly status?: string }
   | { readonly state: "not-known"; readonly why: "not-covered"; readonly namespaces: readonly string[] };
 
 // A Deployment of a provider, as the tooltip of the column Controller names it: its name, its namespace, the status of
@@ -265,7 +271,12 @@ function clustersServed(type: ProviderType, kinds: readonly ProviderKind[], inpu
   }
 }
 
-function controllerOf(label: string, deploymentCount: number, input: ProvidersPartInput): ProviderController {
+function controllerOf(
+  label: string,
+  deployments: readonly ProviderDeploymentLine[],
+  objects: readonly KubeObjectData[],
+  input: ProvidersPartInput,
+): ProviderController {
   const { controllers } = input;
 
   if (input.servesClusters === false) return { state: "not-known", why: "clusters-not-served" };
@@ -284,8 +295,24 @@ function controllerOf(label: string, deploymentCount: number, input: ProvidersPa
     if (covered.length > 0) return { state: "not-known", why: "not-covered", namespaces: [...new Set(covered.flat())] };
     return { state: "not-known", why: "no-object" };
   }
-  if (availability.available === "unknown" && deploymentCount > 0) return { state: "not-known", why: "no-condition" };
-  return { state: "known", availability };
+  if (availability.available !== "unknown") return { state: "known", availability };
+  if (deployments.length > 0) return { state: "not-known", why: "no-condition" };
+  return operatorUnknown(objects);
+}
+
+// Why the objects of the operator of a provider whose Deployments the read does not hold leave its controller not
+// known, as `controllers` reads them (SPEC-0006, P10; SPEC-0003, P24): two of them, or more, whose `Ready` give
+// availabilities that do not agree; else an object that writes no `Ready`, or a status of it other than `True` and
+// `False`, given with it.
+function operatorUnknown(objects: readonly KubeObjectData[]): ProviderController {
+  const statuses = objects.map(readyOf);
+  const availabilities = new Set(statuses.map((status) => (status === "True" || status === "False" ? status : "")));
+
+  if (availabilities.size > 1) return { state: "not-known", why: "operators-disagree" };
+
+  const status = statuses.find((each) => each !== undefined);
+
+  return { state: "not-known", why: "no-ready", ...(status === undefined ? {} : { status }) };
 }
 
 function deploymentLineOf(deployment: KubeObjectData): ProviderDeploymentLine {
@@ -338,7 +365,7 @@ export function providerRows(input: ProvidersPartInput): ProviderRow[] {
   }
 
   const inventory = new Map(itemsOf(input.providers.inventory).map((entry) => [nameOf(entry) ?? "", entry]));
-  const operator = new Map<string, KubeObjectData>();
+  const operator = new Map<string, KubeObjectData[]>();
   const deployments = new Map<string, KubeObjectData[]>();
 
   for (const source of input.providers.sources) {
@@ -346,7 +373,7 @@ export function providerRows(input: ProvidersPartInput): ProviderRow[] {
       if (source.feeds === "controllers") {
         const label = operatorLabelOf(item);
 
-        if (label !== undefined && !operator.has(label)) operator.set(label, item);
+        if (label !== undefined) operator.set(label, [...(operator.get(label) ?? []), item]);
       } else if (source.feeds === "deployments") {
         const label = labelOf(item, PROVIDER_LABEL);
 
@@ -363,7 +390,8 @@ export function providerRows(input: ProvidersPartInput): ProviderRow[] {
   );
   const rows = [...labels].map((label): ProviderRow => {
     const entry = inventory.get(label);
-    const object = operator.get(label);
+    const objects = operator.get(label) ?? [];
+    const [object] = objects;
     const ownDeployments = [...(deployments.get(label) ?? [])].sort((one, other) =>
       (nameOf(one) ?? "").localeCompare(nameOf(other) ?? ""),
     );
@@ -431,7 +459,7 @@ export function providerRows(input: ProvidersPartInput): ProviderRow[] {
             ? { state: "na", why: "no-definition" }
             : { state: "known", kinds },
       contracts,
-      controller: controllerOf(label, ownDeployments.length, input),
+      controller: controllerOf(label, deploymentLines, objects, input),
       deployments: deploymentLines,
       operator:
         object === undefined || objectStatus === undefined
@@ -572,6 +600,12 @@ export function controllerWhy(controller: ProviderController): string | undefine
       return "The Deployments of the providers, or the kinds of the Cluster API Operator, could not be read.";
     case "no-condition":
       return "A Deployment of this provider writes no Available yet.";
+    case "no-ready":
+      return controller.status === undefined
+        ? "No Deployment of this provider was read, and its object of the Cluster API Operator writes no Ready yet."
+        : `No Deployment of this provider was read, and its object of the Cluster API Operator writes Ready ${controller.status}, neither True nor False.`;
+    case "operators-disagree":
+      return "No Deployment of this provider was read, and the objects of the Cluster API Operator that name it do not agree on Ready.";
     case "clusters-not-served":
       return "The providers are read only where the cluster serves the Clusters at v1beta2.";
     case "not-covered":
