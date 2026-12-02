@@ -89,6 +89,39 @@ describe("the large management cluster of the session of the overview (SPEC-0006
     expect(clusterName(LARGE_CLUSTERS)).toBe("freelens-capi-overview-200");
   });
 
+  it("names its own objects in the references inside the spec and the status of each copy, never the Cluster of healthy", () => {
+    const original = (fixtureSet("healthy") as Fields[]).find((object) => object.kind === "Cluster")?.metadata.name;
+
+    expect(original).toBeDefined();
+    for (const object of large.objects) {
+      const own = clusterOfObject(object);
+      const fields = object as Fields;
+
+      if (own === undefined) continue;
+      expect(JSON.stringify(fields.spec ?? {}), `${object.kind} ${object.metadata.name}`).not.toContain(original);
+      expect(JSON.stringify(fields.status ?? {}), `${object.kind} ${object.metadata.name}`).not.toContain(original);
+    }
+
+    const [first] = large.clusters;
+    const cluster = large.objects.find(
+      (object) => object.kind === "Cluster" && object.metadata.name === first,
+    ) as Fields;
+
+    expect(cluster.spec.controlPlaneRef.name.startsWith(first)).toBe(true);
+    expect(cluster.spec.infrastructureRef.name.startsWith(first)).toBe(true);
+    for (const kind of ["MachineDeployment", "MachineSet", "Machine"]) {
+      const named = large.objects.filter(
+        (object) => object.kind === kind && clusterOfObject(object) === first,
+      ) as Fields[];
+
+      expect(named.length, kind).toBeGreaterThan(0);
+      expect(
+        named.every((object) => object.spec.clusterName === first),
+        kind,
+      ).toBe(true);
+    }
+  });
+
   it("gives the counters of each Cluster its Machines: ten workers and one control plane Machine", () => {
     for (const name of [large.clusters[0], large.clusters[LARGE_CLUSTERS - 1]]) {
       const cluster = large.objects.find((object) => object.kind === "Cluster" && object.metadata.name === name) as
