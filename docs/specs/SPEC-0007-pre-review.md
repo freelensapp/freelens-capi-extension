@@ -3660,6 +3660,14 @@ commit of its own on the same branch:
   path, which gives the case of their names as they are on disk, so that on a
   file system that ignores the case, such as that of macOS, a case variant of
   the checkout or of the state folder is refused as the folder itself.
+- While the command holds an application that it started, from its spawn to
+  the end of its theme, Ctrl-C, a TERM and a closed terminal end the group of
+  the start while its leader is alive, remove the profile and end the run as
+  Incomplete, 3: the application runs in a session of its own, which those
+  signals do not reach, and Node would exit on them before the end of the
+  theme. A signal that comes while a session of Vitest runs is handled once
+  that session returns, since the command waits for it synchronously; Ctrl-C
+  reaches that session too.
 
 What only CI shows of the fix round: every change to the walks, the sessions
 and the command, whose unit cases try their functions with no effect alone;

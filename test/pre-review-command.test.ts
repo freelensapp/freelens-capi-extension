@@ -11,6 +11,8 @@ import {
   descendantsOf,
   exitOf,
   FULL_THEMES,
+  INTERRUPTS,
+  interruptOf,
   leftProblems,
   listingOf,
   mainLogProblems,
@@ -383,6 +385,13 @@ describe("the sessions and their variables (P2)", () => {
 });
 
 describe("the start and the end of the application (P2; F6)", () => {
+  it("end on Ctrl-C, a TERM or a closed terminal the group of the start while its leader is alive, never after, and the run as Incomplete", () => {
+    expect(INTERRUPTS).toEqual(["SIGINT", "SIGTERM", "SIGHUP"]);
+    expect(interruptOf(true, 4242)).toEqual({ group: -4242, exit: 3 });
+    expect(interruptOf(false, 4242)).toEqual({ group: undefined, exit: 3 });
+    expect(interruptOf(true, 0)).toEqual({ group: undefined, exit: 3 });
+  });
+
   it("name a listing of the processes that could not be read as a problem of the end, never a throw before its TERM", () => {
     const failed = spawnSync("freelens-capi-pre-review-no-such-ps", ["-A", "-o", "pid=", "-o", "ppid="], {
       encoding: "utf8",

@@ -501,6 +501,18 @@ export function leftProblems(left: readonly number[]): string[] {
   return left.length === 0 ? [] : [`The end of the application left the processes ${left.join(", ")}`];
 }
 
+// The signals that end a run from its terminal or its workstation, Ctrl-C, a TERM and a closed terminal, which the
+// command handles while it holds an application that it started: that application runs in a session of its own, which
+// they do not reach, and Node would exit on them before the end of the theme (P2).
+export const INTERRUPTS: readonly NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
+
+// What the command does on one of those signals while it holds an application that it started (P2, P16): TERM to the
+// group of the start while its leader is alive, never after, when its id could name a group that the command did not
+// start; the profile removed; and the exit of a run that did not end, that of Incomplete.
+export function interruptOf(alive: boolean, pid: number): { readonly group: number | undefined; readonly exit: Exit } {
+  return { group: alive && pid > 0 ? -pid : undefined, exit: 3 };
+}
+
 // The error of a spawn that failed, such as that of a command that the workstation does not have (`xvfb-run` on a Linux
 // without it), which the child emits once, after the spawn returned: listened for from the spawn on, so that the wait
 // for the start ends on it as a failure of the environment, within the `try` that holds the application, and never as

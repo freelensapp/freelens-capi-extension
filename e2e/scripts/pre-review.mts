@@ -35,6 +35,8 @@ import {
   ArgumentRefusal,
   descendantsOf,
   FULL_THEMES,
+  INTERRUPTS,
+  interruptOf,
   kindClusterOf,
   leftProblems,
   listingOf,
@@ -505,6 +507,26 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
     let started: Started | undefined;
     let failure: string | undefined;
     const begun = new Date().toISOString();
+    // While the command holds the application that it started: a signal ends its group while its leader is alive,
+    // removes the profile and ends the run as Incomplete, which the `finally` of the theme would not do (P2, P16).
+    const interrupted = (signal: NodeJS.Signals) => {
+      const held = started;
+      const { group, exit } = interruptOf(
+        held !== undefined && held.child.exitCode === null && held.child.signalCode === null,
+        held?.pid ?? 0,
+      );
+
+      if (group !== undefined) {
+        try {
+          process.kill(group, "SIGTERM");
+        } catch {
+          // The group is gone already.
+        }
+      }
+      rmSync(profile, { recursive: true, force: true });
+      console.error(`Error: the run was interrupted by ${signal}: the application was ended and its profile removed`);
+      process.exit(exit);
+    };
 
     // Each walk of the theme records its run as the theme starts, so that one that the environment cuts has it too.
     for (const cluster of args.clusters.filter((each) => up.get(each) === undefined)) {
@@ -550,6 +572,7 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
         );
       }
       started = spawnFreelens(freelens, profile, mainLog);
+      for (const signal of INTERRUPTS) process.on(signal, interrupted);
       await waitForStart(started, mainLog);
 
       const taken = profileTakenProblems(await userDataOf(ENDPOINT), profile);
@@ -588,6 +611,7 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
         if (started !== undefined) environment.push(...(await endFreelens(started)));
       } finally {
         rmSync(profile, { recursive: true, force: true });
+        for (const signal of INTERRUPTS) process.off(signal, interrupted);
       }
     }
     // A failure of the environment in a theme ends the run, and the report is written: each walk of the theme that has
