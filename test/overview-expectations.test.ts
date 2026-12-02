@@ -10,10 +10,24 @@ import {
   mergedReasons,
   parsedGroup,
   summedPanel,
+  whereOfReasons,
 } from "../integration/__tests__/overview-expectations";
 import { OVERVIEW_GROUPS } from "../src/common/views/overview-counts";
+import { COUNT_ORDER } from "../src/common/views/tree-rows";
 
 describe("the expectations of the session of the overview", () => {
+  it("write the counts of a kind in the cell Where in the order of the counts of the page, worst first", () => {
+    // Every word of the counts on the Machines of one Cluster, given in the reverse of the order of the page.
+    const words = [...COUNT_ORDER].reverse();
+    const rows = words.map(
+      (word, index) =>
+        `Machine | ${word === "with no health" || word === "not read" || word === "not found" ? word.charAt(0).toUpperCase() + word.slice(1) : word} | rests on ${index} | ${index + 1} | 1`,
+    );
+    const expected = [...COUNT_ORDER].map((word) => `${words.indexOf(word) + 1} ${word}`);
+
+    expect(whereOfReasons(rows)).toBe(`Machines: ${expected.join(", ")}`);
+  });
+
   it("write the groups of P4 in the order and with the tokens of the panels", () => {
     expect(GROUP_ORDER.map(([words, token]) => [words, token === "transparent" ? token : `var(--${token})`])).toEqual(
       OVERVIEW_GROUPS.map((group) => [group.words, group.token]),
