@@ -1739,17 +1739,16 @@ kubeconfig of the scripts for that cluster alone:
 The tests are deterministic, so nothing retries them: the config sets no
 `retry`, and the workflow runs the step once, under `timeout 1500`, the session
 of the large management cluster in a step of its own under `timeout 2100`, and
-the job of the real project its sessions under `timeout 2400`, limits set from the
-durations of the runs (docs/development/TESTING.md, "Continuous integration"):
-a step that reaches its limit fails, as a case that reaches its own does, and
-loses the report of the sessions after it, which a run of one file gives
-again. A retry
-repeats the same failure, and every view of a session waits its full timeout
-before it fails. The one exception is the cluster frame, which `openKindCluster`
-and `reloadClusterFrame` load a second time when it did not render and the dev
-file route of Freelens failed a request meanwhile, or Chromium refused requests
-of its modules for lack of resources (see below); that failure is of Freelens
-dev, not of a test.
+the job of the real project its sessions under `timeout 2400`, limits set from
+the durations of the runs (docs/development/TESTING.md, "Continuous
+integration"): a step that reaches its limit fails, as a case that reaches its
+own does, and loses the report of the sessions after it, which a run of one file
+gives again. A retry repeats the same failure, and every view of a session waits
+its full timeout before it fails. The one exception is the cluster frame, which
+`openKindCluster` and `reloadClusterFrame` load a second time when it did not
+render and the dev file route of Freelens failed a request meanwhile, or
+Chromium refused requests of its modules for lack of resources (see below); that
+failure is of Freelens dev, not of a test.
 
 The sessions reach the app through its renderer only; the main process, and
 with it the application menu, is out of reach of CDP. They navigate the root
@@ -1920,11 +1919,11 @@ reachable; in CI (`CI` set) the run fails instead, so that a mistake in the
 workflow does not turn into a silent skip. Beside them, `TEST_SCREENSHOTS_DIR`
 names a folder where the session of the tree, the session of the overview, the
 session of the controllers, the restricted session and the session of the two
-extensions together take the screenshots of the check of the themes, `TEST_THEME` and `TEST_THEME_VARIANT`
-the theme and the variant that the profile of the run names, which the sessions
-of the tree and of the overview check, and the
-variables of the planted runs of a session plant them; a variable counts only
-when it holds a value.
+extensions together take the screenshots of the check of the themes,
+`TEST_THEME` and `TEST_THEME_VARIANT` the theme and the variant that the profile
+of the run names, which the sessions of the tree and of the overview check, and
+the variables of the planted runs of a session plant them; a variable counts
+only when it holds a value.
 
 Run locally, the tests act on the profile of Freelens dev, `FreelensDev`, which
 is apart from that of an installed Freelens: they navigate its window, leave

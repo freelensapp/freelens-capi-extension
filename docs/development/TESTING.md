@@ -529,8 +529,8 @@ that holds a finalizer, after more than 13 minutes: the scripts remove the
 finalizers of a namespace in one run of kubectl, at most 15 minutes, and the
 hooks of the session have 25 minutes, the limits of the removal and of the
 deletion of the namespace with a minute more for each of the rest, until a run
-measures the removal. It selects that namespace alone, so it reads no fixture, and the window
-of their marks does not bind it. It runs through
+measures the removal. It selects that namespace alone, so it reads no fixture,
+and the window of their marks does not bind it. It runs through
 `vitest.integration-large.config.ts`, with `pnpm test:integration:large`, in a
 step of its own of the integration workflow, after the step of the tests;
 `pnpm test:integration` leaves it out. It records the time, the CPU of the
@@ -763,19 +763,18 @@ requests").
   holds that cluster alone, the kubeconfig of the cluster with no Cluster API,
   which it creates with `pnpm e2e:cluster:up:bare` (SPEC-0006, P18), and the
   folder of the restricted session, empty, readable by the runner user alone, in
-  `RUNNER_TEMP`, which `TEST_RESTRICTED_KUBECONFIG_FOLDER` names; and to which it
-  applies the
-  fixtures of every state, `pnpm e2e:fixtures:up all`, each in the namespace of
-  its state, once Freelens dev answers, as its last step before the tests: the
-  session of the Clusters checks the marks that the fixtures give within 25
-  minutes of their apply (SPEC-0004, P33, "Notes and deviations"). The session
-  of the fixtures, `integration/__tests__/fixtures.tests.ts`, opens that cluster
-  and checks that the host imports the extension in the frame of the cluster
-  with no error in either process, and that it lists every object of the sets of
-  the states that `TEST_FIXTURE_STATE` names, separated by commas, `healthy` and
-  `kamaji-healthy` in the workflow, `healthy` when it names none, each in the
-  list of its kind, by the cell of its name, each kind found through the kinds
-  that the scripts read on that cluster, the two of Kamaji among them
+  `RUNNER_TEMP`, which `TEST_RESTRICTED_KUBECONFIG_FOLDER` names; and to which
+  it applies the fixtures of every state, `pnpm e2e:fixtures:up all`, each in
+  the namespace of its state, once Freelens dev answers, as its last step before
+  the tests: the session of the Clusters checks the marks that the fixtures give
+  within 25 minutes of their apply (SPEC-0004, P33, "Notes and deviations"). The
+  session of the fixtures, `integration/__tests__/fixtures.tests.ts`, opens that
+  cluster and checks that the host imports the extension in the frame of the
+  cluster with no error in either process, and that it lists every object of the
+  sets of the states that `TEST_FIXTURE_STATE` names, separated by commas,
+  `healthy` and `kamaji-healthy` in the workflow, `healthy` when it names none,
+  each in the list of its kind, by the cell of its name, each kind found through
+  the kinds that the scripts read on that cluster, the two of Kamaji among them
   (SPEC-0028, "Tests"). The session of the Clusters,
   `integration/__tests__/clusters.tests.ts`, reads the fixtures of every state
   at once in the page of the extension, its details and the panel in the details
@@ -787,25 +786,25 @@ requests").
   the page of the tree of the Cluster of `healthy`, and deletes it at its end
   ("Safety"). The session of the controllers,
   `integration/__tests__/controllers.tests.ts`, makes through the scripts, in a
-  namespace of its own, `freelens-capi-controllers`, three Deployments that
-  pull no image, one of `cluster-api` whose Pod no node takes, one of
-  `bootstrap-kubeadm` scaled to none and one with no label of a provider,
-  checks the status that the cluster wrote on each, then the part of the
-  providers of the overview, Not available with the reason that the cluster
-  wrote or that no replica runs, each row naming its Deployment, the mark
-  Controller not available on the overview, the page of the Clusters, their
-  details, the panel in the details of the host and the tree, with the same
-  words, provider and time in each, the tree opening with every stale node
-  shown, one list and one watch of the Deployments from the overview on, each
-  with the selector of the label of a provider, the Deployment with no label in
-  no row of the part of the providers until the session gives it the label of a
-  provider, which brings a row that leaves with the label, the mark and the row
-  of the provider that follow a scale and a deletion with no list of the
-  Deployments meanwhile, and that every request of the frame to the
-  groups that the views read is a GET and every request for Deployments carries
-  the selector, beside its own writes, which it records and prints, and deletes
-  the namespace at its end, also when a step failed (SPEC-0006, P21; "The
-  Deployments of the session of the controllers"). The session of the tree,
+  namespace of its own, `freelens-capi-controllers`, three Deployments that pull
+  no image, one of `cluster-api` whose Pod no node takes, one of
+  `bootstrap-kubeadm` scaled to none and one with no label of a provider, checks
+  the status that the cluster wrote on each, then the part of the providers of
+  the overview, Not available with the reason that the cluster wrote or that no
+  replica runs, each row naming its Deployment, the mark Controller not
+  available on the overview, the page of the Clusters, their details, the panel
+  in the details of the host and the tree, with the same words, provider and
+  time in each, the tree opening with every stale node shown, one list and one
+  watch of the Deployments from the overview on, each with the selector of the
+  label of a provider, the Deployment with no label in no row of the part of the
+  providers until the session gives it the label of a provider, which brings a
+  row that leaves with the label, the mark and the row of the provider that
+  follow a scale and a deletion with no list of the Deployments meanwhile, and
+  that every request of the frame to the groups that the views read is a GET and
+  every request for Deployments carries the selector, beside its own writes,
+  which it records and prints, and deletes the namespace at its end, also when a
+  step failed (SPEC-0006, P21; "The Deployments of the session of the
+  controllers"). The session of the tree,
   `integration/__tests__/cluster-tree.tests.ts`, opens the tree of the Cluster
   of every state, with its expansion, its details, its keys, its states that are
   not the happy one and its search, reads it in the tree of accessibility of
@@ -834,33 +833,32 @@ requests").
   details of the host of the TenantControlPlane of `kamaji-healthy`, from the
   details of its Cluster and from the node of its control plane in the tree,
   where the panel of the Kamaji extension follows the section of the resource,
-  and checks that the tree, the one that reads the TenantControlPlanes, holds
-  no row of one;
-  reads the page of the tenants of that extension; sets a label on that
-  TenantControlPlane, which the details of the host follow, and removes it; and
-  disables and enables the Kamaji extension, the row turning to its text and
+  and checks that the tree, the one that reads the TenantControlPlanes, holds no
+  row of one; reads the page of the tenants of that extension; sets a label on
+  that TenantControlPlane, which the details of the host follow, and removes it;
+  and disables and enables the Kamaji extension, the row turning to its text and
   back in a frame that is not loaded again, with no request of
-  `kamaji.clastix.io` in between. It uninstalls the Kamaji extension at its
-  end, also when a step failed, after which the list of the enabled extensions
-  of Freelens 2.1.0 is without it, so that no session after it sees it
-  (SPEC-0028, P18). The walk of the pass before a milestone review,
+  `kamaji.clastix.io` in between. It uninstalls the Kamaji extension at its end,
+  also when a step failed, after which the list of the enabled extensions of
+  Freelens 2.1.0 is without it, so that no session after it sees it (SPEC-0028,
+  P18). The walk of the pass before a milestone review,
   `integration/__tests__/pre-review.tests.ts`, opens every entry of its catalog
-  on that cluster in the theme of the profile, with no screenshot and no
-  resize, and checks last that the frames sent no write, to any group, and that
-  every object of the fixtures kept its version ("The walk of the pass before a
-  milestone review"); the first run of its pull request measured it at about
-  two minutes, in a step of the tests of 774 seconds, which needs no other
-  limit (SPEC-0007, F7). The sessions of the Clusters and of the tree, and case
-  3 of the restricted session, install no Kamaji extension, and read the row
-  Tenant as the text of an extension that is not enabled ("Safety"). After the
-  step of the tests, a step of its own runs the session of the large management
-  cluster ("The large management cluster of the session of the overview") under
+  on that cluster in the theme of the profile, with no screenshot and no resize,
+  and checks last that the frames sent no write, to any group, and that every
+  object of the fixtures kept its version ("The walk of the pass before a
+  milestone review"); the first run of its pull request measured it at about two
+  minutes, in a step of the tests of 774 seconds, which needs no other limit
+  (SPEC-0007, F7). The sessions of the Clusters and of the tree, and case 3 of
+  the restricted session, install no Kamaji extension, and read the row Tenant
+  as the text of an extension that is not enabled ("Safety"). After the step of
+  the tests, a step of its own runs the session of the large management cluster
+  ("The large management cluster of the session of the overview") under
   `timeout 2100`, the 25 minutes of the hooks of the session, which apply and
   remove its 3,607 objects, with the start of the app and the session, which its
   first run measured at 50.2 s for the apply and 19 s for the steps; it runs
   also when the step of the tests failed, unless the run was cancelled. The job
-  has 100 minutes, room for both steps, and its step of the tests 25 minutes, the
-  window of the marks of the fixtures, limits set from the durations of the
+  has 100 minutes, room for both steps, and its step of the tests 25 minutes,
+  the window of the marks of the fixtures, limits set from the durations of the
   runs: in CI the job took 5 minutes, and its step of the tests 3.3, with a case
   that waited its 60 seconds, before the session of the tree; with it, the first
   run of its pull request took 10 minutes, and the step of the tests 7.8, three
@@ -868,14 +866,14 @@ requests").
   reaches its limit fails, as a case that reaches its own does, and loses the
   report of the sessions after it, which a run of one file gives again. The list
   of the host keys its columns by the names of the printer columns, and the
-  definitions of MachineDeployment and KubeadmControlPlane at `v1beta2` name two
-  columns `Available`, so React logs a repeated key in Freelens dev. The session
-  decides each such error as it arrives, on the address that the frame that
-  logged it had then: it leaves it out only when that address is the list of the
-  host for a custom resource, with no details panel open, and the key is a
-  column that the list repeats, as the host makes its columns from the
-  definition; any other repeated key counts (`AGENTS.md`). The session of the
-  template installs the extension, as before.
+  definitions of MachineDeployment and KubeadmControlPlane at
+  `v1beta2` name two columns `Available`, so React logs a repeated key in
+  Freelens dev. The session decides each such error as it arrives, on the
+  address that the frame that logged it had then: it leaves it out only when
+  that address is the list of the host for a custom resource, with no details
+  panel open, and the key is a column that the list repeats, as the host makes
+  its columns from the definition; any other repeated key counts (`AGENTS.md`).
+  The session of the template installs the extension, as before.
 - `test-environment.yaml`, when the scripts, the pins, the fixtures, the
   toolchain, the main process and the shared modules, `src/main/` and
   `src/common/`, which the tests and the sessions of the real tier load, the
@@ -1224,12 +1222,12 @@ through the scripts, with `openDefinitions`: the condition `Ready` of a worker
 Machine of `healthy` through the status subresource, which it undoes at the end
 of its step, also when a check failed, recording the version that the answer to
 each write gives, so that its check of "Safety" tells its writes from those of
-the frame (SPEC-0006, "In Freelens", 8). It reads the cluster with no Cluster API
-alone, and writes nothing there. The session of the large management cluster
+the frame (SPEC-0006, "In Freelens", 8). It reads the cluster with no Cluster
+API alone, and writes nothing there. The session of the large management cluster
 makes and deletes its set in `freelens-capi-overview-large`, and writes and
-undoes the condition `Ready` of one of its workers ("The large management cluster
-of the session of the overview"). The session of the overview on the real
-project writes nothing.
+undoes the condition `Ready` of one of its workers ("The large management
+cluster of the session of the overview"). The session of the overview on the
+real project writes nothing.
 
 ### The second identity of the restricted session
 
@@ -1288,8 +1286,8 @@ it, and it follows these rules:
   names the namespace of `healthy` in the context of the kubeconfig of the
   identity, which it writes again, with the read granted there alone, and the
   part and the details say what the read covered, the file written back without
-  the namespace at its end (SPEC-0006, "With a restricted identity"). A step that
-  refuses a kind in a namespace that the frame read before loads the frame
+  the namespace at its end (SPEC-0006, "With a restricted identity"). A step
+  that refuses a kind in a namespace that the frame read before loads the frame
   again, which then keeps no version from which a watch of that namespace would
   start, so that the only reads refused are the lists and the gets that its
   cases expect, which the session checks arrived, and never a watch (SPEC-0004,

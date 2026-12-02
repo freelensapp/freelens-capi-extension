@@ -3036,7 +3036,7 @@ gains those grants, and its unit test checks them (Unit):
   followed and whose mark leaves with no new mount (P15, P20).
 - Case 14, new, a read that did not cover the whole cluster. The identity of
   the session may list the namespaces
-  (`integration/__tests__/restricted-access.ts:236-237`), so the host reads
+  (`integration/__tests__/restricted-access.ts:299-306`), so the host reads
   over the whole cluster in every case above. This case takes that grant
   away and names the namespace of `healthy` in the context of its kubeconfig,
   with the read of the providers granted in that namespace alone: the frame
