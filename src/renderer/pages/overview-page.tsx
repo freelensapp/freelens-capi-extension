@@ -897,7 +897,14 @@ function ChangesView({
                 ) : row.since.state === "written" ? (
                   <LocaleDate date={row.since.text} />
                 ) : (
-                  "N/A"
+                  // A start that the parser reads as Unavailable (DESIGN.md, "Time and duration"; SPEC-0003, P30).
+                  <WithTooltip
+                    expandable={false}
+                    tooltip="The project wrote a time that is not valid."
+                    data-testid="capi-overview-change-since-na"
+                  >
+                    N/A
+                  </WithTooltip>
                 )}
               </TableCell>
               <TableCell className={styles.through}>

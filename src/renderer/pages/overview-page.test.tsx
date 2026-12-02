@@ -755,6 +755,36 @@ describe("the doors of What is changing and of a card (P4, P9, P11, P14)", () =>
 });
 
 describe("a row of What is changing (P9, P11)", () => {
+  it("says N/A in Since for a start that is not valid, with the tooltip that the project wrote a time that is not valid", async () => {
+    const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS]);
+    const [cluster] = ofKind<KubeObject>(fixtureSet("paused"), "Cluster");
+    const status = cluster.status as { conditions?: { type: string; lastTransitionTime?: string }[] };
+
+    hold(stores, ["paused"]);
+    stores.clusters?.set([
+      hostObject({
+        ...(cluster as unknown as Record<string, unknown>),
+        status: {
+          ...status,
+          conditions: (status.conditions ?? []).map((condition) =>
+            condition.type === "Paused" ? { ...condition, lastTransitionTime: "yesterday" } : condition,
+          ),
+        },
+      }),
+    ]);
+    select(["freelens-capi-paused"]);
+    render(pageOf());
+    await loadEvery(["freelens-capi-paused"]);
+    await loadEvery(["freelens-capi-paused"]);
+
+    const [row] = screen.getAllByTestId("capi-overview-change");
+
+    expect(within(row).getByTestId("capi-overview-change-since-na").textContent).toBe("N/A");
+    expect(within(row).getByTestId("capi-overview-change-since-na-tooltip").textContent).toBe(
+      "The project wrote a time that is not valid.",
+    );
+  });
+
   it("opens the details of its Cluster from a click anywhere on the row", async () => {
     const details = param();
 
