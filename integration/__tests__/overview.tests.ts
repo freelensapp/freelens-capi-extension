@@ -454,6 +454,45 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
     );
   }
 
+  // The definitions of each provider, by the label of a provider, as the session of the overview on the real project
+  // reads them: the number of its kinds, and its contracts, the versions of the contract labels that its definitions
+  // carry, newest first.
+  function definitionsByLabel(): Map<string, { kinds: number; contracts: string }> {
+    // The label of a provider and the two contract labels of each definition alone, never the whole definition with its
+    // schema (`definition-fields.ts`).
+    const lines = cluster
+      .kubectl([
+        "get",
+        "customresourcedefinitions.apiextensions.k8s.io",
+        "--selector",
+        "cluster.x-k8s.io/provider",
+        "--output",
+        'jsonpath={range .items[*]}{.metadata.labels.cluster\\.x-k8s\\.io/provider}{"\\t"}{.metadata.labels.cluster\\.x-k8s\\.io/v1beta2}{"\\t"}{.metadata.labels.cluster\\.x-k8s\\.io/v1beta1}{"\\n"}{end}',
+      ])
+      .split("\n")
+      .filter((line) => line.length > 0);
+    const byLabel = new Map<string, { kinds: number; contracts: Set<string> }>();
+
+    for (const line of lines) {
+      const [label = "", v1beta2 = "", v1beta1 = ""] = line.split("\t");
+      const entry = byLabel.get(label) ?? { kinds: 0, contracts: new Set<string>() };
+
+      entry.kinds += 1;
+      if (v1beta2 !== "") entry.contracts.add("v1beta2");
+      if (v1beta1 !== "") entry.contracts.add("v1beta1");
+      byLabel.set(label, entry);
+    }
+    return new Map(
+      [...byLabel].map(([label, entry]) => [
+        label,
+        {
+          kinds: entry.kinds,
+          contracts: ["v1beta2", "v1beta1"].filter((each) => entry.contracts.has(each)).join(", ") || "N/A",
+        },
+      ]),
+    );
+  }
+
   // The style of the overview, picked by its tile in the preferences of the root frame (H12), and the cluster shown
   // again, with no load of its frame (H2, H18).
   async function pickStyle(style: "charts" | "cards") {
@@ -1397,17 +1436,32 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       const labels = () => overview.getByTestId("capi-overview-provider-label").allTextContents();
 
       await expect.poll(labels, viewTimeout).toEqual(PROVIDERS);
+
+      const definitions = definitionsByLabel();
+      // The element of a cell of the row of a provider that carries its tooltip, by the place of the cell.
+      const cellOf = (label: string, place: number) =>
+        providerRow(label).locator(":scope > .TableCell").nth(place).locator("> *").first();
+
       for (const label of PROVIDERS) {
-        const [, type, version, namespace, kinds, , controller] = await cellsOf(label);
+        const [, type, version, namespace, kinds, contract, controller] = await cellsOf(label);
 
         expect(type, label).toBe(PROVIDER_TYPES[label]);
-        expect(Number(kinds), label).toBeGreaterThan(0);
+        // The kinds and the contracts of each from its definitions, read with the label of a provider (P10).
+        expect(Number(kinds), label).toBe(definitions.get(label)?.kinds ?? Number.NaN);
+        expect(contract, label).toBe(definitions.get(label)?.contracts ?? "");
         if (label === INVENTORY.label) {
           expect(version, label).toBe(INVENTORY.version);
           expect(namespace, label).toBe(clusterOf("no-status").namespace);
         } else {
+          // N/A, with why in the tooltip of each.
           expect(version, label).toBe("N/A");
           expect(namespace, label).toBe("N/A");
+          expect(await linesOf(cellOf(label, 2)), label).toEqual([
+            "No object of the inventory of clusterctl or of the Cluster API Operator names this provider.",
+          ]);
+          expect(await linesOf(cellOf(label, 3)), label).toEqual([
+            "No object that the read of the providers holds names this provider.",
+          ]);
         }
         expect(controller, label).toContain("Not known");
 
