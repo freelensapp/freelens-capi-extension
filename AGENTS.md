@@ -1529,8 +1529,9 @@ logged by either process:
   the cluster of the definitions (SPEC-0007, P5 to P11), with the namespaces
   of the fixtures of every state: it reads the theme of both frames, which it
   checks when `TEST_THEME` and `TEST_THEME_VARIANT` name one, then, in a case
-  for each place of its catalog, `e2e/scripts/pre-review-catalog.mts`, after a
-  check of the window of the fixtures, opens each entry, waits for its parts
+  for each place of its catalog, `e2e/scripts/pre-review-catalog.mts`, each
+  with a limit, the places sharing 13 minutes of the step, one at a time, after
+  a check of the window of the fixtures, opens each entry, waits for its parts
   and runs on it the readers of `pre-review-walk.ts` and the functions of
   `e2e/scripts/pre-review-checks.mts` that judge them, each rule on the
   entries that the catalog gives it: no error and no failed request, the

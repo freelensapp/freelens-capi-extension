@@ -3063,6 +3063,17 @@ that spec. Decided while implementing, each where the spec is silent:
   theme, never in the one that a plant names; `LOW_CONTRAST` fails at its
   start, naming the theme, when the frames do not show `high-contrast`, which
   the profile of its run sets.
+- Decided while fixing the reviews of this pull request: the limits of the
+  places fit the step of the tests together (P4). The step has 1500 seconds,
+  of which the sessions before and after the walk took 654 in the first run
+  of this pull request, and the walk 120, so the places share 13 minutes:
+  each has a minute and a share of the rest by its number of entries, 80,
+  238, 80, 272 and 108 seconds for the 70 entries of the places in their
+  order. A place opens no entry once it is 30 seconds from its limit, names
+  each entry that it did not open, and fails; a case that Vitest stops at
+  its limit opens no entry after it, and the next case and the end of the
+  walk start once its loop has ended, so that one loop at a time drives the
+  frame.
 - The unit test that the walk only reads lists `pre-review-real.tests.ts`
   among the modules of the walk as pending, and fails once it is there until
   it leaves the list.

@@ -58,11 +58,26 @@ const VIEWPORT = { width: 1280, height: 900 };
 // The minutes after the apply of the fixtures within which the marks of a state in flight hold (P6; R9).
 const WINDOW_MINUTES = 25;
 
+// The limits of the places fit the step of the tests of the integration workflow together (P4; F7): the step has 1500
+// seconds, the sessions before and after the walk took 654 of them in the first run of this pull request, and the walk
+// 120, so the places share 13 minutes, which leaves room for the start and the end of the walk. Each place has a minute,
+// and a share of the rest by its number of entries.
+const PLACES_SECONDS = 13 * 60;
+
+// The seconds that one entry may still take once its place stops opening entries: the longest wait of the readers of
+// an entry is a minute, and the first run opened and checked an entry in 6 seconds at most.
+const LAST_ENTRY_SECONDS = 30;
+
 const states = statesOf(["all"]);
 const everyState = states.map((state) => state.namespace);
 const healthy = states.find((state) => state.name === "healthy")?.namespace ?? "freelens-capi-healthy";
 const entries: readonly Entry[] = CATALOG.filter((entry) => entry.cluster === "definitions");
 const places: readonly Place[] = [...new Set(entries.map((entry) => entry.place))];
+
+// The limit of a place, in seconds: a minute, and its share of the rest by its number of entries.
+function limitOf(group: readonly Entry[]): number {
+  return 60 + Math.floor(((PLACES_SECONDS - 60 * places.length) * group.length) / entries.length);
+}
 
 async function open(): Promise<DefinitionsSession | undefined> {
   try {
@@ -89,6 +104,9 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
   let theme = "";
   // The longest that a group of entries took so far, in milliseconds (P6).
   let slowest = 0;
+  // The loop of the place that drives the frame, until it ends: a case that reaches its limit fails, and its loop opens
+  // no entry after it, but ends the one in flight, so the next case, and the end, start once it has ended.
+  let driving: Promise<void> = Promise.resolve();
 
   function opened(): { session: AppSession; frame: Frame } {
     if (!session || !frame) throw new Error("The cluster is not open");
@@ -175,6 +193,8 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
   }, 300 * 1000);
 
   afterAll(async () => {
+    await driving;
+
     const failures: unknown[] = [];
     const attempt = async <T>(step: () => T | Promise<T>, otherwise: T): Promise<T> => {
       try {
@@ -219,62 +239,94 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
 
   for (const place of places) {
     const group = entries.filter((entry) => entry.place === place);
+    const limit = limitOf(group);
 
     it(
-      `opens the entries of the place ${place}, ${group.length} of them, and checks each (2; P6, P9 to P11)`,
-      async () => {
-        const started = Date.now();
-        const problems: string[] = [];
-        const measured: string[] = [];
+      `opens the entries of the place ${place}, ${group.length} of them, and checks each, within ${limit} s (2; P6, P9 to P11)`,
+      async ({ signal }) => {
+        await driving;
 
-        if (group.some((entry) => entry.window)) {
-          const minutes = minutesSinceApply();
+        let ended = () => {};
 
-          if (!(minutes + slowest / 60000 <= WINDOW_MINUTES)) {
-            throw new Error(
-              `The fixtures are past their window: applied ${Math.round(minutes)} minutes ago, and the slowest group took ${Math.round(slowest / 1000)} s, where the marks hold for ${WINDOW_MINUTES} minutes after the apply. Apply them again with pnpm e2e:fixtures:up all`,
-            );
-          }
-        }
-        for (const entry of group) {
-          const where = `${entry.place} ${entry.state}`;
-          const since = Date.now();
-          const errorsBefore = (await opened().session.errors()).length;
+        driving = new Promise<void>((resolve) => {
+          ended = resolve;
+        });
+        try {
+          const started = Date.now();
+          // The loop opens no entry after this, so that the entry in flight ends within the limit of the place.
+          const deadline = started + (limit - LAST_ENTRY_SECONDS) * 1000;
+          const problems: string[] = [];
+          const measured: string[] = [];
 
-          try {
-            const root = await openEntry(target(), entry);
-            const checked = await checkEntry(target(), entry, root, {
-              since,
-              responses: (from) => responses?.responses(from) ?? [],
-              width: VIEWPORT.width,
-              errorsBefore,
-            });
+          if (group.some((entry) => entry.window)) {
+            const minutes = minutesSinceApply();
 
-            problems.push(...checked.problems);
-            measured.push(...checked.measured);
-            console.log(`${where}: read ${JSON.stringify(checked.read)}`);
-            if (entry.rules.includes("references")) {
-              const followed = await followReferences(target(), entry, (from) => responses?.responses(from) ?? []);
-
-              console.log(`${where}: ${followed.followed} references followed`);
-              if (followed.followed === 0) problems.push(`${where}: references: nothing read`);
-              problems.push(...followed.problems);
+            if (!(minutes + slowest / 60000 <= WINDOW_MINUTES)) {
+              throw new Error(
+                `The fixtures are past their window: applied ${Math.round(minutes)} minutes ago, and the slowest group took ${Math.round(slowest / 1000)} s, where the marks hold for ${WINDOW_MINUTES} minutes after the apply. Apply them again with pnpm e2e:fixtures:up all`,
+              );
             }
-          } catch (error) {
-            problems.push(
-              `${where}: the entry did not open: ${error instanceof Error ? error.message : String(error)}`,
-            );
           }
+          for (const [index, entry] of group.entries()) {
+            const where = `${entry.place} ${entry.state}`;
+
+            // A place that reached its limit, or the time after which its last entry would pass it, stops driving the
+            // frame, and names every entry that it did not open.
+            if (signal.aborted || Date.now() > deadline) {
+              problems.push(
+                ...group
+                  .slice(index)
+                  .map(
+                    (left) =>
+                      `${left.place} ${left.state}: not opened, the place took ${Math.round((Date.now() - started) / 1000)} s of its ${limit}`,
+                  ),
+              );
+              break;
+            }
+
+            const since = Date.now();
+            const errorsBefore = (await opened().session.errors()).length;
+
+            try {
+              const root = await openEntry(target(), entry);
+              const checked = await checkEntry(target(), entry, root, {
+                since,
+                responses: (from) => responses?.responses(from) ?? [],
+                width: VIEWPORT.width,
+                errorsBefore,
+              });
+
+              problems.push(...checked.problems);
+              measured.push(...checked.measured);
+              console.log(`${where}: read ${JSON.stringify(checked.read)}`);
+              if (entry.rules.includes("references")) {
+                const followed = await followReferences(target(), entry, (from) => responses?.responses(from) ?? []);
+
+                console.log(`${where}: ${followed.followed} references followed`);
+                if (followed.followed === 0) problems.push(`${where}: references: nothing read`);
+                problems.push(...followed.problems);
+              }
+            } catch (error) {
+              problems.push(
+                `${where}: the entry did not open: ${error instanceof Error ? error.message : String(error)}`,
+              );
+            }
+          }
+          for (const line of measured) console.log(`measured: ${line}`);
+          console.log(`the place ${place} took ${Math.round((Date.now() - started) / 1000)} s of its ${limit}`);
+          slowest = Math.max(slowest, Date.now() - started);
+          expect(problems).toEqual([]);
+        } finally {
+          ended();
         }
-        for (const line of measured) console.log(`measured: ${line}`);
-        slowest = Math.max(slowest, Date.now() - started);
-        expect(problems).toEqual([]);
       },
-      1200 * 1000,
+      limit * 1000,
     );
   }
 
-  it("sends no request but a GET from the frames, to any group, but the one of the metrics of the host, and leaves every object of the fixtures at its version (4; Safety)", () => {
+  it("sends no request but a GET from the frames, to any group, but the one of the metrics of the host, and leaves every object of the fixtures at its version (4; Safety)", async () => {
+    await driving;
+
     const requests = recorder?.requests() ?? [];
     const writes = writesOfAnyGroup(requests);
     const after = versionsOfFixtures();

@@ -655,7 +655,10 @@ requests").
   of the window of the fixtures, records every problem and fails the case at
   its end, and checks last that the frames sent no request but a GET, to any
   group, but `POST /api/metrics`, and that every object of the fixtures kept
-  its version.
+  its version. The places share 13 minutes of the 25 of the step, each a
+  minute and a share by its number of entries: a place opens no entry once it
+  is 30 seconds from its limit, names those that it did not open, and fails,
+  and one place at a time drives the frame.
   In the suite of a pull request it runs in the theme of the profile, at 1280 by
   900, the window 1024 px wide for the rule of the tooltips of an entry and
   given back after, and takes no screenshot and no resize of a column, which
