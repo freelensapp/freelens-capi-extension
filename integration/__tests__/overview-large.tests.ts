@@ -407,6 +407,24 @@ describe.skipIf(definitions === undefined)("the overview of a large management c
           ...["--output", "jsonpath={.metadata.resourceVersion}"],
         ]);
 
+      // Each write recorded with the version that its answer gives, which must not be the one before it, as step 8 of
+      // the session of the overview records its own (P17).
+      const versionOf = () =>
+        cluster
+          .kubectl([
+            ...["get", machines, worker ?? "", "--namespace", OVERVIEW_LARGE_NAMESPACE],
+            ...["--output", "jsonpath={.metadata.resourceVersion}"],
+          ])
+          .trim();
+      const recorded = (previous: string, version: string, what: string) => {
+        if (version === "" || version === previous) {
+          throw new Error(
+            `${what} gave the version ${version || "(none)"}, which it had before the write: the session cannot record its own write`,
+          );
+        }
+        return version;
+      };
+
       expect(at).toBeGreaterThanOrEqual(0);
       pending.set(`the condition Ready of ${worker}`, () => {
         setCondition(original);
@@ -414,7 +432,9 @@ describe.skipIf(definitions === undefined)("the overview of a large management c
       try {
         const wrote = Date.now();
 
-        console.log(`wrote the status of ${worker}, version ${setCondition({ ...original, ...NOT_READY }).trim()}`);
+        console.log(
+          `wrote the status of ${worker}, version ${recorded(versionOf(), setCondition({ ...original, ...NOT_READY }).trim(), "The status of the session")}`,
+        );
         // One Machine moves from Healthy to a group of an Unhealthy health, in progress, past its threshold or not (P4).
         await expect
           .poll(async () => (await panelOf("Machine")).groups, viewTimeout)
@@ -447,7 +467,9 @@ describe.skipIf(definitions === undefined)("the overview of a large management c
           await frame.evaluate(() => (globalThis as unknown as { capiLargeMark?: number }).capiLargeMark === 1),
         ).toBe(true);
       } finally {
-        console.log(`undid the status of ${worker}, version ${setCondition(original).trim()}`);
+        console.log(
+          `undid the status of ${worker}, version ${recorded(versionOf(), setCondition(original).trim(), "The undo of the status of the session")}`,
+        );
         pending.delete(`the condition Ready of ${worker}`);
       }
       await expect
