@@ -854,9 +854,11 @@ export async function checkEntry(
     count("overlap", groups.length);
     problems.push(...overlapProblems(where, groups));
 
+    // The list of the tree, where the page draws one: a state that is not the happy one draws none.
+    const treeList = listOf(treeOf(target.frame));
     const widths = await readWidths(
       target.frame,
-      entry.place === "cluster-tree" ? listOf(treeOf(target.frame)) : undefined,
+      entry.place === "cluster-tree" && (await treeList.count()) > 0 ? treeList : undefined,
     );
     const overflow = overflowProblems(where, options.width, widths);
 
