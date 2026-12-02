@@ -1400,7 +1400,18 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await selectNamespaces(frame, ["default"]);
         await page.locator(".NoItems").waitFor(viewTimeout);
         await grant(EVERY_DEFINITION_BY_NAME);
+
+        // The refused list of the definitions comes from the store that the sidebar of the new frame subscribes as it
+        // mounts, after the reload returns: the case waits for it before it stops leaving it out, as case 3 does.
+        const leftOutBeforeReload = session.refusalsLeftOut().length;
+
         await reloadClusterFrame(session, frame);
+        await expect
+          .poll(
+            () => refusalsNotSeen([DEFINITIONS_PATH], session.refusalsLeftOut().slice(leftOutBeforeReload)),
+            viewTimeout,
+          )
+          .toEqual([]);
         expect(await session.errors()).toEqual([]);
       } finally {
         stop();
