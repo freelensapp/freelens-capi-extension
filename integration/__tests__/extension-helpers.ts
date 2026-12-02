@@ -592,7 +592,7 @@ async function rootPage(browser: Browser): Promise<Page> {
  * extension API: the application menu, which the packaged-app tests click,
  * belongs to the main process, which CDP does not reach.
  */
-async function navigate(window: Page, url: string) {
+export async function navigate(window: Page, url: string) {
   console.log(`navigate to ${url}`);
   await window.evaluate((url) => {
     const renderer = globalThis.FreelensExtensionApi.Renderer;

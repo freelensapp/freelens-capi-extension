@@ -618,4 +618,20 @@ describe("the grants of cases 10, 11 and 14 of the restricted identity (SPEC-000
     expect(withNamespace.contexts[0].context.namespace).toBe(HEALTHY);
     expect(without.contexts[0].context).not.toHaveProperty("namespace");
   });
+
+  it("names the cluster, the user and the context of the second kubeconfig of case 14 by the name given, a cluster of its own in the catalog", () => {
+    const second = JSON.parse(
+      kubeconfigOf("https://127.0.0.1:1", "Y2E=", "token", HEALTHY, IDENTITY.namespacedContext),
+    );
+
+    expect(IDENTITY.namespacedContext).not.toBe(IDENTITY.context);
+    expect(IDENTITY.namespacedFile).not.toBe(IDENTITY.file);
+    expect(second.clusters.map((cluster: { name: string }) => cluster.name)).toEqual([IDENTITY.namespacedContext]);
+    expect(second.users.map((user: { name: string }) => user.name)).toEqual([IDENTITY.namespacedContext]);
+    expect(second.contexts[0]).toEqual({
+      name: IDENTITY.namespacedContext,
+      context: { cluster: IDENTITY.namespacedContext, user: IDENTITY.namespacedContext, namespace: HEALTHY },
+    });
+    expect(second["current-context"]).toBe(IDENTITY.namespacedContext);
+  });
 });

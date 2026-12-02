@@ -31,6 +31,10 @@ export const IDENTITY = {
   // of Freelens.
   context: "freelens-capi-restricted",
   file: "freelens-capi-restricted.kubeconfig",
+  // The second kubeconfig of case 14 of SPEC-0006, whose context names the namespace of healthy from its first write:
+  // a cluster of its own in the catalog, which the host connects first with that namespace (H13).
+  namespacedContext: "freelens-capi-restricted-namespaced",
+  namespacedFile: "freelens-capi-restricted-namespaced.kubeconfig",
   label: "test-environment.freelens.app/session",
   labelValue: "restricted",
 } as const;
@@ -534,16 +538,15 @@ export function refusedDefinitions(access: Access, names: readonly string[] = NA
 
 // The kubeconfig of the identity, as JSON, which a kubeconfig file may hold: one cluster, the API server of the
 // kubeconfig of the scripts verified with the authority that kind generated, one user with the token of the
-// identity, and one context of the name of the identity, which is current, and names a namespace when one is given, as
-// case 14 has it (SPEC-0006, "With a restricted identity"; H13).
+// identity, and one context of the name of the identity, or of the name given, which is current, and names a namespace
+// when one is given, as the second kubeconfig of case 14 has it (SPEC-0006, "With a restricted identity"; H13).
 export function kubeconfigOf(
   server: string,
   certificateAuthorityData: string,
   token: string,
   namespace?: string,
+  name: string = IDENTITY.context,
 ): string {
-  const name = IDENTITY.context;
-
   return `${JSON.stringify(
     {
       apiVersion: "v1",

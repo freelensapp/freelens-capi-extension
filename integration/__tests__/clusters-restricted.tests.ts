@@ -351,12 +351,15 @@ const definitions = (await appReady({ cluster: false })) ? await open() : undefi
 describe.skipIf(definitions === undefined)("the Clusters for a user who may read only part of the cluster", () => {
   const cluster = definitions as DefinitionsSession;
   const file = path.join(folder ?? "", IDENTITY.file);
+  // The second kubeconfig of case 14, which that case alone writes and removes.
+  const namespacedFile = path.join(folder ?? "", IDENTITY.namespacedFile);
   let session: AppSession | undefined;
   let frame: Frame | undefined;
   let frameHost = "";
   // The label of case 4, while it is set.
   let labelled: string | undefined;
-  // What the kubeconfig of the identity holds, which case 14 writes again with the namespace of its context.
+  // What the kubeconfig of the identity holds, which case 14 writes into a second file, with the namespace of its
+  // context.
   let kubeconfigParts: { server: string; certificateAuthorityData: string; token: string } | undefined;
 
   function opened(): { session: AppSession; frame: Frame } {
@@ -598,6 +601,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
   // Removes what a run that was killed left: the file, every object of RBAC of the session, and its namespace.
   function removeLeftovers() {
     rmSync(file, { force: true });
+    rmSync(namespacedFile, { force: true });
     for (const object of existingObjects()) deleteObject(object);
     cluster.kubectl(["delete", "namespace", IDENTITY.namespace, "--ignore-not-found", "--wait", "--timeout", "180s"], {
       timeout: 4 * 60 * 1000,
@@ -679,6 +683,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
       await attempt(() => app.close(), undefined);
     }
     await attempt(() => rmSync(file, { force: true }), undefined);
+    await attempt(() => rmSync(namespacedFile, { force: true }), undefined);
     await attempt(() => {
       for (const object of existingObjects()) deleteObject(object);
       cluster.kubectl(
@@ -690,7 +695,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     // What the session made is gone: the file, the objects of RBAC, and the namespace with its ServiceAccount.
     const left = await attempt(
       () => [
-        ...(existsSync(file) ? [file] : []),
+        ...[file, namespacedFile].filter((each) => existsSync(each)),
         ...existingObjects().map((object) => `${object.kind} ${object.namespace}/${object.name}`),
         ...cluster
           .kubectl(["get", "namespace", IDENTITY.namespace, "--ignore-not-found", "--output", "name"])
@@ -1901,30 +1906,51 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     stepTimeout,
   );
 
-  // Case 14 of SPEC-0006, "With a restricted identity", last, since it opens the cluster of the identity again with a
-  // kubeconfig of its own. Its second part, the accessible namespaces of the cluster set in Freelens, is not run: they
-  // are a setting of the cluster in the profile of Freelens, which the settings of the cluster in the root frame write,
-  // and no session of this repository drives them yet (SPEC-0006, "Notes and deviations", the fourth pull request).
+  // Case 14 of SPEC-0006, "With a restricted identity", last, since it opens a cluster of the identity of its own. Its
+  // second part, the accessible namespaces of the cluster set in Freelens, is not run: they are a setting of the cluster
+  // in the profile of Freelens, which the settings of the cluster in the root frame write, and no session of this
+  // repository drives them yet (SPEC-0006, "Notes and deviations", the fourth pull request).
   it(
     "case 14: an identity that may not list the namespaces, whose kubeconfig names the namespace of healthy, reads the providers in that namespace alone, which the part of the providers and the details of healthy say, every controller Not known with that reason (SPEC-0006, P3, P20; H13)",
     async () => {
       const { session } = opened();
       const parts = kubeconfigParts;
+      const first = { frame, frameHost };
 
       if (parts === undefined) throw new Error("The kubeconfig of the identity was not written");
 
-      // The list of the namespaces, which the identity may not make, on any page of its frame.
-      const stop = expectRefusals(["/api/v1/namespaces"], { anyPage: true });
+      // A second kubeconfig file in the folder that the profile syncs, whose context names the namespace of healthy
+      // from its first write: a cluster of its own in the catalog, for which the host makes the proxy kubeconfig, with
+      // that namespace, as it first connects it. The first file could not serve: the host copies the namespace of the
+      // context into the proxy kubeconfig of a cluster once, at its first connect, made in the hook of the session
+      // with no namespace, and keeps that file while the cluster stays in the catalog (SPEC-0006, "Notes and
+      // deviations", the fix round of the fourth pull request).
+      const stops: (() => void)[] = [];
 
       try {
         await settle(await openPage());
         await grant(NO_NAMESPACES);
         await disconnectCluster(session, IDENTITY.context);
-        writeFileSync(file, kubeconfigOf(parts.server, parts.certificateAuthorityData, parts.token, HEALTHY), {
-          mode: 0o600,
-        });
-        frame = await openCluster(session, IDENTITY.context);
+        writeFileSync(
+          namespacedFile,
+          kubeconfigOf(parts.server, parts.certificateAuthorityData, parts.token, HEALTHY, IDENTITY.namespacedContext),
+          { mode: 0o600 },
+        );
+        await expect.poll(() => catalogLists(session, IDENTITY.namespacedContext), { timeout: 120 * 1000 }).toBe(true);
+        frame = await openCluster(session, IDENTITY.namespacedContext);
         frameHost = new URL(frame.url()).host;
+        // The leave-outs of the session for the frame of the identity, registered again for the frame of this cluster:
+        // the read of the providers refused where this access refuses it, and the list of the namespaces, which the
+        // identity may not make, on any page.
+        stops.push(
+          session.expectRefusals(
+            refusedProviderReads(NO_NAMESPACES, [...NAMESPACES, CONTROLLERS_NAMESPACE]).map((refusal) => ({
+              frameHost,
+              ...refusal,
+            })),
+          ),
+          expectRefusals(["/api/v1/namespaces"], { anyPage: true }),
+        );
 
         // The part of the providers: read in the namespace of healthy alone, with the permission that covers the
         // rest, and every controller Not known with that reason.
@@ -1947,8 +1973,16 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await closeDetails(details);
         expect(await session.errors()).toEqual([]);
       } finally {
-        stop();
-        writeFileSync(file, kubeconfigOf(parts.server, parts.certificateAuthorityData, parts.token), { mode: 0o600 });
+        // The cluster of the second file disconnected before its refusals stop being left out, and the file removed,
+        // also when a check failed; the frame of the session is the first one again, whose cluster the end disconnects.
+        try {
+          await disconnectCluster(session, IDENTITY.namespacedContext);
+        } finally {
+          for (const stop of stops) stop();
+          rmSync(namespacedFile, { force: true });
+          frame = first.frame;
+          frameHost = first.frameHost;
+        }
       }
     },
     stepTimeout,
