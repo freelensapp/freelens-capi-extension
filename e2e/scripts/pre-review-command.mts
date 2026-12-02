@@ -497,6 +497,17 @@ export function listingOf(
       };
 }
 
+// What the end says of a start whose leader had ended before it (P2): the end recorded none of its processes, so none
+// that it may have left, an Xvfb, turbo or Vite, was checked or ended, which the report names as a failure of the
+// environment.
+export function endedBeforeProblems(alive: boolean): string[] {
+  return alive
+    ? []
+    : [
+        "The process that the command started had ended before the end of the application, so the processes of its start were neither checked nor ended",
+      ];
+}
+
 export function leftProblems(left: readonly number[]): string[] {
   return left.length === 0 ? [] : [`The end of the application left the processes ${left.join(", ")}`];
 }

@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
   ArgumentRefusal,
   descendantsOf,
+  endedBeforeProblems,
   exitOf,
   FULL_THEMES,
   INTERRUPTS,
@@ -385,6 +386,13 @@ describe("the sessions and their variables (P2)", () => {
 });
 
 describe("the start and the end of the application (P2; F6)", () => {
+  it("say when the process that the command started had ended before the end, its processes neither checked nor ended", () => {
+    expect(endedBeforeProblems(true)).toEqual([]);
+    expect(endedBeforeProblems(false)).toEqual([
+      "The process that the command started had ended before the end of the application, so the processes of its start were neither checked nor ended",
+    ]);
+  });
+
   it("end on Ctrl-C, a TERM or a closed terminal the group of the start while its leader is alive, never after, and the run as Incomplete", () => {
     expect(INTERRUPTS).toEqual(["SIGINT", "SIGTERM", "SIGHUP"]);
     expect(interruptOf(true, 4242)).toEqual({ group: -4242, exit: 3 });

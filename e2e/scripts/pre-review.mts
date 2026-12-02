@@ -34,6 +34,7 @@ import { openDefinitions, openRealProject } from "./commands.mts";
 import {
   ArgumentRefusal,
   descendantsOf,
+  endedBeforeProblems,
   FULL_THEMES,
   INTERRUPTS,
   interruptOf,
@@ -442,7 +443,7 @@ async function endFreelens(started: Started): Promise<string[]> {
 
   while (leftNow().length > 0 && Date.now() < deadline) await pause(1000);
 
-  for (const problem of leftProblems(leftNow())) problems.add(problem);
+  for (const problem of [...endedBeforeProblems(alive), ...leftProblems(leftNow())]) problems.add(problem);
   if (await answers(ENDPOINT)) problems.add(`Something still answers on ${ENDPOINT} after the end`);
   if (started.xvfbFolder !== undefined) {
     try {

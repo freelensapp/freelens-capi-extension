@@ -3673,6 +3673,10 @@ commit of its own on the same branch:
   that signalled it on a recorded process that still showed never ran, since
   the end records only while the leader is alive, and would have sent TERM to
   a reused id.
+- When the leader of the start had ended before the end, the end says that the
+  processes of its start were neither checked nor ended, a failure of the
+  environment: it recorded none of them, so an Xvfb, turbo or Vite that it
+  left would otherwise go unnoticed.
 
 What only CI shows of the fix round: every change to the walks, the sessions
 and the command, whose unit cases try their functions with no effect alone;
