@@ -638,8 +638,10 @@ the real project"; SPEC-0006, "With the real project").
   standard output, run by the scripts with the pinned clusterctl and the local
   repository of the scripts, with no network, is a row of the part of the
   providers with the same label, namespace, type and version, and the part has
-  no other; the kinds of each are the definitions that carry its label, its
-  controller is Available, and it serves both workload clusters; the Machines
+  no other; the kinds and the contracts of each are those of the definitions
+  that carry its label, its controller is Available since the transition that
+  the scripts read on its Deployment, and it serves both workload clusters; the
+  Machines
   of both Clusters in the numbers are those that `clusterctl describe cluster`
   prints of them, the Healthy ones those whose row shows `True`;
   `freelens-capi-mp` is among the Clusters that need a look and

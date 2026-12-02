@@ -4589,8 +4589,14 @@ and not by the maintainer, each for the review of the milestone:
   configuration, read from its standard output alone; the rows of its tables
   are read from the first four columns of the lines after a header, the next
   version, which may hold spaces, left out (`upgradePlanRows`, with its unit
-  case). The Machines of a group are compared for the group Healthy, the rows
-  whose cell STATUS is `True`, and for the total.
+  case). The kinds and the contracts of each row are compared with the
+  definitions that the scripts list with its label, the contracts as the
+  labels `cluster.x-k8s.io/v1beta2` and `cluster.x-k8s.io/v1beta1` of any of
+  them declare; the time of Available, which the date component of the host
+  writes as an instant of ISO 8601 with its offset, is parsed and compared with
+  the `lastTransitionTime` of the condition `Available` of a Deployment of the
+  provider, as the scripts read it. The Machines of a group are compared for the
+  group Healthy, the rows whose cell STATUS is `True`, and for the total.
 
 What the spec gets wrong or leaves unsaid, and the rule taken:
 
@@ -4607,10 +4613,6 @@ What the spec gets wrong or leaves unsaid, and the rule taken:
   limits of the times of the large management cluster from what it measures;
   no session of it ran before CI, so the steps record the times and assert the
   time of a view alone, and the limits follow the first run.
-- Step 1 of "With the real project" asks the time of the transition that the
-  scripts read on the Deployment of each provider; the column says its time in
-  the date component of the host, whose words follow the locale, so the session
-  checks that Available says a time, and does not compare it.
 - Case 11 assumes that the overview reaches its list in a frame whose host
   could not list the definitions; whether the host registers the API of the
   Clusters there, so that the page is not in a state before the list, is what

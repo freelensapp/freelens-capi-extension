@@ -1690,8 +1690,9 @@ kubeconfig of the scripts for that cluster alone:
   and their local repository, with no network, read from its standard output
   after the header of its table (`upgradePlanRows` of `real-project-checks.ts`),
   are the rows of the part of the providers, with their labels, namespaces,
-  types and versions, and no other row, each with the kinds of the definitions
-  of its label, Available, and serving both Clusters; the Machines in the
+  types and versions, and no other row, each with the kinds and the contracts of
+  the definitions of its label, Available since the transition that the scripts
+  read on its Deployment, and serving both Clusters; the Machines in the
   numbers are those that `clusterctl describe cluster` prints of both Clusters;
   `freelens-capi-mp` needs a look and `freelens-capi-md` does not; and no view
   carries the mark Controller not available; each side read again until they

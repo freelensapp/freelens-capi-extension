@@ -100,6 +100,7 @@ describe.skipIf(project === undefined)("the overview of the real project, agains
       version: string;
       namespace: string;
       kinds: string;
+      contract: string;
       controller: string;
       clusters: string;
     }[]
@@ -114,6 +115,7 @@ describe.skipIf(project === undefined)("the overview of the real project, agains
           version: cells[2] ?? "",
           namespace: cells[3] ?? "",
           kinds: cells[4] ?? "",
+          contract: cells[5] ?? "",
           controller: row.querySelector('[data-testid="capi-overview-controller"]')?.getAttribute("data-word") ?? "",
           clusters: cells[7] ?? "",
         };
@@ -121,22 +123,62 @@ describe.skipIf(project === undefined)("the overview of the real project, agains
     );
   }
 
-  // The definitions that carry the label of a provider, by its label, as the scripts list them.
-  function definitionsByLabel(): Map<string, number> {
-    const listed = real.kubectl([
-      "get",
-      "customresourcedefinitions.apiextensions.k8s.io",
-      "--selector",
-      PROVIDER_LABEL,
-      "--output",
-      `jsonpath={range .items[*]}{.metadata.labels.cluster\\.x-k8s\\.io/provider}{"\\n"}{end}`,
-    ]);
-    const counts = new Map<string, number>();
+  // The definitions that carry the label of a provider, by its label, as the scripts list them: how many, and the
+  // contracts that their labels declare, `v1beta2` first, as the column Contract gives them (P10).
+  function definitionsByLabel(): Map<string, { kinds: number; contracts: string }> {
+    const listed = JSON.parse(
+      real.kubectl([
+        "get",
+        "customresourcedefinitions.apiextensions.k8s.io",
+        "--selector",
+        PROVIDER_LABEL,
+        "--output",
+        "json",
+      ]),
+    ) as { items: { metadata: { labels?: Record<string, string> } }[] };
+    const byLabel = new Map<string, { kinds: number; contracts: Set<string> }>();
 
-    for (const label of listed.split("\n").filter((line) => line.length > 0)) {
-      counts.set(label, (counts.get(label) ?? 0) + 1);
+    for (const item of listed.items) {
+      const labels = item.metadata.labels ?? {};
+      const label = labels[PROVIDER_LABEL] ?? "";
+      const entry = byLabel.get(label) ?? { kinds: 0, contracts: new Set<string>() };
+
+      entry.kinds += 1;
+      for (const contract of ["v1beta2", "v1beta1"]) {
+        if ((labels[`cluster.x-k8s.io/${contract}`] ?? "") !== "") entry.contracts.add(contract);
+      }
+      byLabel.set(label, entry);
     }
-    return counts;
+    return new Map(
+      [...byLabel].map(([label, entry]) => [
+        label,
+        {
+          kinds: entry.kinds,
+          contracts: ["v1beta2", "v1beta1"].filter((each) => entry.contracts.has(each)).join(", ") || "N/A",
+        },
+      ]),
+    );
+  }
+
+  // The times at which the Deployments of a provider wrote their condition `Available`, as the scripts read them.
+  function availableSince(label: string): number[] {
+    const listed = JSON.parse(
+      real.kubectl([
+        "get",
+        "deployments.apps",
+        "--all-namespaces",
+        "--selector",
+        `${PROVIDER_LABEL}=${label}`,
+        "--output",
+        "json",
+      ]),
+    ) as { items: { status?: { conditions?: { type: string; lastTransitionTime?: string }[] } }[] };
+
+    return listed.items.flatMap((item) =>
+      (item.status?.conditions ?? [])
+        .filter((condition) => condition.type === "Available" && condition.lastTransitionTime !== undefined)
+        .map((condition) => Date.parse(condition.lastTransitionTime ?? "")),
+    );
   }
 
   beforeAll(async () => {
@@ -209,7 +251,8 @@ describe.skipIf(project === undefined)("the overview of the real project, agains
         .poll(async () => (await providerRows(overview)).map((row) => `${row.label} ${row.controller}`), settleTimeout)
         .toEqual((await providerRows(overview)).map((row) => `${row.label} Available`));
       for (const row of await providerRows(overview)) {
-        expect(Number(row.kinds), row.label).toBe(definitions.get(row.label) ?? 0);
+        expect(Number(row.kinds), row.label).toBe(definitions.get(row.label)?.kinds ?? 0);
+        expect(row.contract, row.label).toBe(definitions.get(row.label)?.contracts ?? "N/A");
         expect(row.clusters, row.label).toBe("2");
 
         const cell = overview
@@ -220,7 +263,12 @@ describe.skipIf(project === undefined)("the overview of the real project, agains
           .getByTestId("capi-overview-controller");
         const lines = await tooltipLines(opened().frame, opened().session.window, cell);
 
-        expect(lines[0], row.label).toMatch(/^Available, since \S/);
+        // The time of the transition, in the date component of the host, an instant of ISO 8601 with its offset, is
+        // that of the condition Available of a Deployment of the provider, as the scripts read it.
+        const since = /^Available, since (\S+)$/.exec(lines[0] ?? "")?.[1];
+
+        expect(since, `${row.label}: ${lines.join("\n")}`).toBeDefined();
+        expect(availableSince(row.label), row.label).toContain(Date.parse(since ?? ""));
       }
       expect(await opened().session.errors()).toEqual([]);
     },
