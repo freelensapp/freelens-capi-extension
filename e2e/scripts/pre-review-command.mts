@@ -1,0 +1,462 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+// What the command of the pass before a milestone review decides (SPEC-0007, P2, P13, P16), as functions with no
+// effect, which its unit cases try: its arguments in its three forms, the themes and the sizes of its walks, the
+// profile of a theme, the folder of a run, the order of the sessions of each cluster and the variables of each, the
+// check of the profile that the application took, the processes that its end leaves and the folder of `xvfb-run` that
+// its start made, the environment of the start, and the exit of a run from its outcomes. `pre-review.mts` is the entry
+// that `pnpm pre-review` runs, and the one module of the command that acts.
+
+import { isAbsolute, join, relative } from "node:path";
+
+import type { WalkCluster } from "./pre-review-catalog.mts";
+
+// A theme of the host by its `metadata.name`, and its variant (P3; H3).
+export interface Theme {
+  readonly name: string;
+  readonly variant: "dark" | "light";
+}
+
+// The four themes of the full pass, in their order (P3).
+export const FULL_THEMES: readonly Theme[] = [
+  { name: "freelens", variant: "dark" },
+  { name: "freelens", variant: "light" },
+  { name: "high-contrast", variant: "dark" },
+  { name: "high-contrast", variant: "light" },
+];
+
+// The two clusters of the full pass, the cluster of the definitions first (P2).
+export const FULL_CLUSTERS: readonly WalkCluster[] = ["definitions", "demo"];
+
+// Whether a walk takes the small and the large sizes of P12 beside 1280 by 900, or 1280 alone.
+export type Sizes = "all" | "base";
+
+// The arguments of the three forms (P2).
+export type Arguments =
+  | {
+      readonly form: "pass";
+      readonly themes: readonly Theme[];
+      readonly clusters: readonly WalkCluster[];
+      readonly freelens?: string;
+      readonly output?: string;
+      readonly walkOnly: boolean;
+      readonly sizes?: Sizes;
+    }
+  | {
+      readonly form: "walk";
+      readonly attach: string;
+      readonly profile: string;
+      readonly theme: Theme;
+      readonly cluster: WalkCluster;
+      readonly output: string;
+      readonly freelens?: string;
+      readonly walkOnly: boolean;
+      readonly sizes?: Sizes;
+    }
+  | { readonly form: "report"; readonly folders: readonly string[]; readonly output?: string };
+
+// An argument that the command refuses, with exit 2 before anything runs.
+export class ArgumentRefusal extends Error {
+  name = "ArgumentRefusal";
+}
+
+// A theme as `--theme` gives it, `<name>:<variant>`; one with no variant, or with another, is refused (P2).
+export function parseTheme(text: string): Theme {
+  const [name, variant, ...rest] = text.split(":");
+
+  if (name === undefined || name === "" || rest.length > 0 || (variant !== "dark" && variant !== "light")) {
+    throw new ArgumentRefusal(`--theme takes <name>:<variant>, the variant dark or light, not "${text}"`);
+  }
+  return { name, variant };
+}
+
+// The themes of a run in their order: those given, or the four of the full pass; each name in the order in which it was
+// first given, its dark variant before its light one (P2, P3).
+export function themesOf(given: readonly Theme[]): Theme[] {
+  if (given.length === 0) return [...FULL_THEMES];
+
+  const names = [...new Set(given.map((theme) => theme.name))];
+
+  return names.flatMap((name) =>
+    (["dark", "light"] as const)
+      .filter((variant) => given.some((theme) => theme.name === name && theme.variant === variant))
+      .map((variant) => ({ name, variant })),
+  );
+}
+
+function clusterOf(text: string): WalkCluster {
+  if (text !== "demo" && text !== "definitions") {
+    throw new ArgumentRefusal(`--cluster takes demo or definitions, not "${text}"`);
+  }
+  return text;
+}
+
+function sizesOf(text: string): Sizes {
+  if (text !== "all" && text !== "base") throw new ArgumentRefusal(`--sizes takes all or base, not "${text}"`);
+  return text;
+}
+
+// The arguments of a run, in its three forms (P2). The second form does not run without `--attach` and `--profile`,
+// nor with more than one theme or cluster; the third, given more than one folder, not without `--output`.
+export function parseArguments(argv: readonly string[]): Arguments {
+  const [first, ...others] = argv;
+  const form = first === "walk" || first === "report" ? first : "pass";
+  const rest = form === "pass" ? argv : others;
+  const values: Record<string, string[]> = {};
+  const folders: string[] = [];
+  let walkOnly = false;
+
+  for (let index = 0; index < rest.length; index++) {
+    const argument = rest[index];
+
+    if (argument === "--walk-only") {
+      walkOnly = true;
+      continue;
+    }
+    if (!argument.startsWith("--")) {
+      if (form !== "report") throw new ArgumentRefusal(`The argument "${argument}" is not one of the command`);
+      folders.push(argument);
+      continue;
+    }
+
+    const value = rest[index + 1];
+    const known = ["--theme", "--cluster", "--freelens", "--output", "--sizes", "--attach", "--profile"];
+
+    if (!known.includes(argument)) throw new ArgumentRefusal(`The argument ${argument} is not one of the command`);
+    if (value === undefined || value.startsWith("--")) throw new ArgumentRefusal(`${argument} takes a value`);
+    values[argument] = [...(values[argument] ?? []), value];
+    index++;
+  }
+
+  const one = (name: string) => {
+    const given = values[name] ?? [];
+
+    if (given.length > 1) throw new ArgumentRefusal(`${name} is given once`);
+    return given[0];
+  };
+  const sizes = one("--sizes");
+
+  if (form === "report") {
+    if (folders.length === 0) throw new ArgumentRefusal("The report takes the folders of the walks");
+    if (folders.length > 1 && one("--output") === undefined) {
+      throw new ArgumentRefusal("The report of more than one folder takes --output");
+    }
+    return { form, folders, output: one("--output") };
+  }
+  if (form === "walk") {
+    const attach = one("--attach");
+    const profile = one("--profile");
+    const theme = one("--theme");
+    const cluster = one("--cluster");
+    const output = one("--output");
+
+    if (attach === undefined) throw new ArgumentRefusal("A walk attaches only to the endpoint that --attach names");
+    if (profile === undefined) throw new ArgumentRefusal("A walk takes the profile of the application in --profile");
+    if (theme === undefined) throw new ArgumentRefusal("A walk takes its theme in --theme");
+    if (cluster === undefined) throw new ArgumentRefusal("A walk takes its cluster in --cluster");
+    if (output === undefined) throw new ArgumentRefusal("A walk takes its folder in --output");
+    return {
+      form,
+      attach,
+      profile,
+      theme: parseTheme(theme),
+      cluster: clusterOf(cluster),
+      output,
+      freelens: one("--freelens"),
+      walkOnly,
+      sizes: sizes === undefined ? undefined : sizesOf(sizes),
+    };
+  }
+  for (const name of ["--attach", "--profile"]) {
+    if (values[name] !== undefined) throw new ArgumentRefusal(`${name} belongs to the form walk`);
+  }
+  return {
+    form,
+    themes: themesOf((values["--theme"] ?? []).map(parseTheme)),
+    clusters:
+      values["--cluster"] === undefined
+        ? [...FULL_CLUSTERS]
+        : FULL_CLUSTERS.filter((cluster) => (values["--cluster"] ?? []).map(clusterOf).includes(cluster)),
+    freelens: one("--freelens"),
+    output: one("--output"),
+    walkOnly,
+    sizes: sizes === undefined ? undefined : sizesOf(sizes),
+  };
+}
+
+// The sizes of the walk of a theme: those given, else, in the first form, all in the first theme of its run and the
+// size of 1280 alone in the others, and in the second form the size of 1280 alone (P2, P12).
+export function walkSizes(form: "pass" | "walk", given: Sizes | undefined, themeIndex: number): Sizes {
+  if (given !== undefined) return given;
+  return form === "pass" && themeIndex === 0 ? "all" : "base";
+}
+
+// The folder of a theme in the folder of a run (P12).
+export function themeFolder(theme: Theme): string {
+  return `${theme.name}-${theme.variant}`;
+}
+
+// The folder of a run on a workstation, by default: its time in UTC and its commit, in
+// `freelens-capi-extension-pre-review` of `$XDG_STATE_HOME`, or of `~/.local/state` without it, beside the state folder
+// of the scripts and never inside it (P13).
+export function runFolderOf(
+  env: Record<string, string | undefined>,
+  home: string,
+  started: Date,
+  commit: string,
+): string {
+  const root =
+    env.XDG_STATE_HOME && isAbsolute(env.XDG_STATE_HOME) ? env.XDG_STATE_HOME : join(home, ".local", "state");
+  const time = started
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d+Z$/, "Z");
+
+  return join(root, "freelens-capi-extension-pre-review", `${time}-${commit.slice(0, 12)}`);
+}
+
+// Whether a folder is the other or inside it.
+function inside(folder: string, other: string): boolean {
+  const path = relative(other, folder);
+
+  return path === "" || (!path.startsWith("..") && !isAbsolute(path));
+}
+
+// The refusal of an output folder inside the checkout or inside the state folder of the scripts, which holds the
+// kubeconfigs of the clusters (P13); none for another.
+export function outputProblems(folder: string, checkout: string, state: string): string[] {
+  if (!isAbsolute(folder)) return [`The folder ${folder} is not an absolute path`];
+  if (inside(folder, checkout)) return ["The folder of a run is never inside the checkout"];
+  if (inside(folder, state)) return ["The folder of a run is never inside the state folder of the scripts"];
+  return [];
+}
+
+// The sessions that a walk of a cluster runs, in their order, one file in each invocation of Vitest (P2).
+export function sessionsOf(cluster: WalkCluster, walkOnly: boolean): string[] {
+  const walk = cluster === "definitions" ? "pre-review.tests.ts" : "pre-review-real.tests.ts";
+  const others =
+    cluster === "definitions"
+      ? ["clusters-restricted.tests.ts", "clusters-kamaji.tests.ts"]
+      : ["clusters-real.tests.ts", "cluster-tree-real.tests.ts"];
+
+  return [walk, ...(walkOnly ? [] : others)].map((file) => `integration/__tests__/${file}`);
+}
+
+// The name of a kind cluster of the scripts for a cluster of the walk (P2).
+export function kindClusterOf(cluster: WalkCluster): string {
+  return cluster === "definitions" ? "freelens-capi-definitions" : "freelens-capi-management";
+}
+
+// What the walk of a theme and a cluster gives every session that it runs (P2, "The variables").
+export interface WalkSetting {
+  readonly cluster: WalkCluster;
+  readonly endpoint: string;
+  readonly mainLog: string;
+  readonly kubeconfig: string;
+  // The folder of the restricted session that the profile syncs, on the cluster of the definitions alone.
+  readonly restricted?: string;
+  readonly screenshots: string;
+  readonly theme: Theme;
+  readonly records: string;
+  readonly sessions: string;
+  readonly sizes: Sizes;
+}
+
+// The environment of a session: that of the command, with every variable that a session reads set or removed, as the
+// table of P2 says, so that none is left to the environment of the person; `CI` removed in every form, so that a session
+// that cannot reach its environment skips (P16); and no variable of a planted run, with which the command does not start
+// (`plantedVariables`).
+export function sessionEnvironment(
+  env: Record<string, string | undefined>,
+  setting: WalkSetting,
+): Record<string, string> {
+  const kept = Object.fromEntries(
+    Object.entries(env).filter(
+      (entry): entry is [string, string] =>
+        entry[1] !== undefined &&
+        entry[0] !== "CI" &&
+        !entry[0].startsWith("TEST_") &&
+        !["FREELENS_CDP_URL", "FREELENS_MAIN_LOG", "KUBECONFIG"].includes(entry[0]),
+    ),
+  );
+
+  return {
+    ...kept,
+    FREELENS_CDP_URL: setting.endpoint,
+    FREELENS_MAIN_LOG: setting.mainLog,
+    TEST_KIND_CLUSTER_NAME: kindClusterOf(setting.cluster),
+    KUBECONFIG: setting.kubeconfig,
+    ...(setting.cluster === "definitions" && setting.restricted !== undefined
+      ? { TEST_RESTRICTED_KUBECONFIG_FOLDER: setting.restricted }
+      : {}),
+    TEST_SCREENSHOTS_DIR: setting.screenshots,
+    TEST_THEME: setting.theme.name,
+    TEST_THEME_VARIANT: setting.theme.variant,
+    TEST_PRE_REVIEW_RECORDS: setting.records,
+    TEST_PRE_REVIEW_SIZES: setting.sizes,
+    TEST_PRE_REVIEW_SESSIONS: setting.sessions,
+  };
+}
+
+// The variables of the planted runs that hold a value, with which the command does not start (P2, P8).
+export function plantedVariables(env: Record<string, string | undefined>): string[] {
+  return Object.entries(env)
+    .filter(([name, value]) => name.startsWith("TEST_PLANT_") && value !== undefined && value !== "")
+    .map(([name]) => name);
+}
+
+// The profile of a theme: the folder that the command makes under the temporary directory as its own process reads it,
+// never resolved (H8), and the user store of Freelens dev in it, with a sync entry for the copy of the kubeconfig of each
+// cluster of the run and for the folder of the restricted session, and the preferences `theme` and `themeVariant` (H3).
+export function profileOf(
+  folder: string,
+  theme: Theme,
+  kubeconfigs: readonly string[],
+  restricted: string,
+): { readonly file: string; readonly store: unknown } {
+  return {
+    file: join(folder, "FreelensDev", "lens-user-store.json"),
+    store: {
+      preferences: {
+        syncKubeconfigEntries: [...kubeconfigs, restricted].map((filePath) => ({ filePath })),
+        theme: theme.name,
+        themeVariant: theme.variant,
+      },
+    },
+  };
+}
+
+// Whether a profile folder starts with the temporary directory as the process reads it, which Freelens requires of
+// `FREELENS_INTEGRATION_TESTING_DIR` before it takes it (H8).
+export function profileProblems(folder: string, temporary: string): string[] {
+  return folder.startsWith(temporary) && folder !== temporary
+    ? []
+    : [`The profile ${folder} does not start with the temporary directory ${temporary}`];
+}
+
+// The check of the profile that the application took: its `userData` is the folder of the pass joined with
+// `FreelensDev`, the name of Freelens dev (F11); any other is a failure of the environment, exit 2 (P2).
+export function profileTakenProblems(userData: string | undefined, folder: string): string[] {
+  return userData === join(folder, "FreelensDev")
+    ? []
+    : [
+        `The application took the profile ${userData ?? "none"}, not the one of the pass, ${join(folder, "FreelensDev")}`,
+      ];
+}
+
+// The environment of a start of Freelens dev: that of the command, with the folder of the profile and
+// `TURBO_LOG_ORDER=stream`, on a workstation as in CI, without which turbo holds the output of `dev` until it ends (P2).
+export function startEnvironment(env: Record<string, string | undefined>, profile: string): Record<string, string> {
+  return {
+    ...Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined)),
+    FREELENS_INTEGRATION_TESTING_DIR: profile,
+    TURBO_LOG_ORDER: "stream",
+  };
+}
+
+// A main log that holds no line once the endpoint answers is a failure of the environment, since the first check of P9
+// would read nothing of the main process (P2).
+export function mainLogProblems(text: string): string[] {
+  return text.trim() === "" ? ["The main log holds no line once the endpoint answers"] : [];
+}
+
+// The processes of a listing of `ps -A -o pid= -o ppid=`, each with its parent.
+export function parseProcesses(listing: string): { readonly pid: number; readonly ppid: number }[] {
+  return listing
+    .split("\n")
+    .map((line) => line.trim().split(/\s+/).map(Number))
+    .filter((numbers) => numbers.length === 2 && numbers.every(Number.isInteger))
+    .map(([pid, ppid]) => ({ pid, ppid }));
+}
+
+// On macOS, where no tool reads the session of a process (F6), the processes that descend from the one that the command
+// started, its children and theirs, from a listing of `ps` (P2).
+export function descendantsOf(listing: string, root: number): number[] {
+  const processes = parseProcesses(listing);
+  const found = new Set<number>([root]);
+
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const each of processes) {
+      if (found.has(each.ppid) && !found.has(each.pid)) {
+        found.add(each.pid);
+        grew = true;
+      }
+    }
+  }
+  found.delete(root);
+  return [...found].sort((left, right) => left - right);
+}
+
+// The processes of the start that are left after the end: on Linux those of its session, as `pgrep -s` lists them, and
+// on macOS those recorded as its descendants before the end that a listing of `ps` still holds. Each left is a failure
+// of the environment, exit 2, which names it (P2).
+export function leftProblems(left: readonly number[]): string[] {
+  return left.length === 0 ? [] : [`The end of the application left the processes ${left.join(", ")}`];
+}
+
+export function stillThere(recorded: readonly number[], listing: string): number[] {
+  const now = new Set(parseProcesses(listing).map((each) => each.pid));
+
+  return recorded.filter((pid) => now.has(pid));
+}
+
+// The folder `xvfb-run.<random>` that the start made, on Linux: the one of that name in the temporary folder after the
+// start that was not there before it; with none or more than one new, none, and the report says so (P2).
+export function newXvfbFolder(
+  before: readonly string[],
+  after: readonly string[],
+): { readonly folder?: string; readonly note?: string } {
+  const made = after.filter((name) => /^xvfb-run\.[A-Za-z0-9]+$/.test(name) && !before.includes(name));
+
+  if (made.length === 1) return { folder: made[0] };
+  return { note: `${made.length === 0 ? "No" : made.length} folder of xvfb-run was made by the start: none removed` };
+}
+
+// How a run ends (P16): its exit and the names of every outcome that holds, the first of 2, 1, 3 and 0 that holds.
+export interface Outcomes {
+  readonly failed: number;
+  readonly environment: number;
+  readonly notRun: number;
+}
+
+export type Exit = 0 | 1 | 2 | 3;
+
+export const VERDICTS: Readonly<Record<Exit, string>> = {
+  0: "Every automated check passed",
+  1: "FAILED",
+  2: "The environment failed",
+  3: "Incomplete",
+};
+
+export function exitOf(outcomes: Outcomes): { readonly exit: Exit; readonly verdicts: readonly string[] } {
+  const holding: Exit[] = [
+    ...(outcomes.environment > 0 ? [2 as const] : []),
+    ...(outcomes.failed > 0 ? [1 as const] : []),
+    ...(outcomes.notRun > 0 ? [3 as const] : []),
+  ];
+  const exit = holding[0] ?? 0;
+
+  return { exit, verdicts: (holding.length === 0 ? [0 as const] : holding).map((each) => VERDICTS[each]) };
+}
+
+// Whether the arguments of a first form ask for less than the full pass, which then ends with 3 at best (P16): a theme
+// of the four missing, a cluster missing, `--walk-only`, or `--sizes base`, which no walk then takes the other sizes in.
+export function narrowedBy(args: Extract<Arguments, { form: "pass" }>): string[] {
+  const reasons: string[] = [];
+
+  for (const theme of FULL_THEMES) {
+    if (!args.themes.some((each) => each.name === theme.name && each.variant === theme.variant)) {
+      reasons.push(`the theme ${themeFolder(theme)} was not asked`);
+    }
+  }
+  for (const cluster of FULL_CLUSTERS) {
+    if (!args.clusters.includes(cluster)) reasons.push(`the cluster ${cluster} was not asked`);
+  }
+  if (args.walkOnly) reasons.push("--walk-only left out the sessions of the views");
+  if (args.sizes === "base") reasons.push("--sizes base: no walk took the small and the large sizes");
+  return reasons;
+}
