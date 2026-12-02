@@ -5,10 +5,12 @@
 
 // The planted runs of the walk of the pass before a milestone review on the cluster of the definitions (SPEC-0007,
 // "Seen failing"): each case, set by a variable `TEST_PLANT_<NAME>` that counts only when it holds a value, opens one
-// entry of the catalog, plants a defect in the page, runs the reader and the function of its check on it, and expects
-// the check to fail with the words of the plant; it undoes what it planted by loading the page again. A plant changes
-// the page itself, an element removed, emptied or moved, or a style set on the element, and finds what it changes by
-// the test ids that the sessions of the views use, never by the selector of the reader of its check. The planted
+// entry of the catalog and runs the readers and the functions of the checks on it twice, first on the page as it is,
+// where the words of the plant must not be found, then after it plants a defect in the page, where they must, so that
+// the plant alone fails its check; it undoes what it planted by loading the page again, also when the check did not
+// fail. A plant changes the page itself, an element removed, emptied or moved, or a style set on the element, and that
+// element is the one that the reader of its check reads, found by the test ids that the sessions of the views use,
+// never by the words that the reader looks for; a plant on the rows of a list follows its row. The planted
 // builds `COLOR`, `DEAD_LINK` and `MISSING_ROW` are no case of this session: each is a patch of the views, kept on the
 // throwaway branch that sees the plants fail, and the walk itself, `pre-review.tests.ts`, fails on the build made from
 // it (SPEC-0007, "Notes and deviations"). The plants of the keyboard path and `NO_RESET` run with the walk of the demo
