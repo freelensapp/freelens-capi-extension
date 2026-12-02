@@ -202,14 +202,20 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
   }
 
   beforeAll(async () => {
-    session = await connectApp();
-    await session.window.setViewportSize(VIEWPORT);
-    recorder = recordRequests(session.window);
-    responses = recordResponses(session.window);
-    await installExtension(session);
-    // The walk installs no Kamaji extension, as on the cluster of the definitions.
-    await expectNoKamajiExtension(session);
-    frame = await openKindCluster(session);
+    try {
+      session = await connectApp();
+      await session.window.setViewportSize(VIEWPORT);
+      recorder = recordRequests(session.window);
+      responses = recordResponses(session.window);
+      await installExtension(session);
+      // The walk installs no Kamaji extension, as on the cluster of the definitions.
+      await expectNoKamajiExtension(session);
+      frame = await openKindCluster(session);
+    } catch (error) {
+      // What keeps the walk from starting is a failure of its environment, which its closing line says (P16).
+      environmentFailure = `the start of the walk: ${error instanceof Error ? error.message : String(error)}`;
+      throw error;
+    }
   }, 300 * 1000);
 
   afterAll(async () => {
