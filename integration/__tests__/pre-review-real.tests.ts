@@ -83,6 +83,8 @@ const SETTLE_MILLISECONDS = 5 * 60 * 1000;
 // step of the job of the real project, which the two sessions after the walk share with it in the full pass.
 const PLACES_SECONDS = 15 * 60;
 const LAST_ENTRY_SECONDS = 30;
+// The seconds of the case of every node of both trees, with a deadline of its own as a place has.
+const EVERY_NODE_SECONDS = 5 * 60;
 
 const entries: readonly Entry[] = CATALOG.filter((entry) => entry.cluster === "demo");
 const places: readonly Place[] = [...new Set(entries.map((entry) => entry.place))];
@@ -437,73 +439,100 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
   // entries above follow, and the colors and the contrast where the details draw a mark. No screenshot is taken.
   it(
     "opens the details of every node of both trees of the demo and checks each (3; P7, P9, P10)",
-    async () => {
+    async ({ signal }) => {
       await driving;
 
+      let ended = () => {};
+
+      // One case drives the frame at a time, as the places do: the end of the walk waits for it (P6).
+      driving = new Promise<void>((resolve) => {
+        ended = resolve;
+      });
+
       const problems: string[] = [];
+      const begun = Date.now();
       let checkedNodes = 0;
 
-      for (const state of Object.keys(DEMO_CLUSTERS)) {
-        const base = entries.find((entry) => entry.place === "node-details" && entry.state === state);
-        const tree = entries.find(
-          (entry) => entry.place === "cluster-tree" && entry.state === state && entry.shots[0]?.part === "expanded",
-        );
+      try {
+        for (const state of Object.keys(DEMO_CLUSTERS)) {
+          const base = entries.find((entry) => entry.place === "node-details" && entry.state === state);
+          const tree = entries.find(
+            (entry) => entry.place === "cluster-tree" && entry.state === state && entry.shots[0]?.part === "expanded",
+          );
 
-        if (base === undefined || tree === undefined || environmentFailure !== undefined) continue;
-        await settle(base);
-        await openEntry(target(), tree);
-        await expandAll(treeOf(opened().frame));
+          if (base === undefined || tree === undefined || environmentFailure !== undefined) continue;
+          await settle(base);
+          await openEntry(target(), tree);
+          await expandAll(treeOf(opened().frame));
 
-        // The rows of objects, by their ids, `<group>/<kind>/<name>`: not the rows of a kind or of an entry of a set.
-        const ids = (await allRows(treeOf(opened().frame)))
-          .map((row) => row.id)
-          .filter((id) => !id.includes(":") && id.split("/").length >= 3);
+          // The rows of objects, by their ids, `<group>/<kind>/<name>`: not the rows of a kind or of an entry of a set.
+          const ids = (await allRows(treeOf(opened().frame)))
+            .map((row) => row.id)
+            .filter((id) => !id.includes(":") && id.split("/").length >= 3);
 
-        for (const id of ids) {
-          const node: Entry = {
-            ...base,
-            way: { page: "cluster-tree", cluster: DEMO_CLUSTERS[state], details: id },
-            steps: [],
-            // The parts of the details of a node of its kind, the view of a Cluster for the node of the Cluster.
-            parts: nodePartsOf(nodeKindOf(id)),
-            // A part that names the node in the problems of its checks and in its records, with no screenshot.
-            shots: [{ part: id, widths: [] }],
-            rules: base.rules.filter((rule) => !["references", "keyboard", "colors", "contrast"].includes(rule)),
-          };
-          const since = Date.now();
-          const errorsBefore = (await opened().session.errors()).length;
+          for (const [index, id] of ids.entries()) {
+            // A deadline of its own, as a place has, a moment before the limit of the case, and the walk ends on a
+            // failure of the environment (P16).
+            if (environmentFailure !== undefined) break;
+            if (signal.aborted || Date.now() > begun + (EVERY_NODE_SECONDS - LAST_ENTRY_SECONDS) * 1000) {
+              problems.push(
+                `${state}: ${ids.length - index} nodes not opened, the case took ${Math.round((Date.now() - begun) / 1000)} s of its ${EVERY_NODE_SECONDS}`,
+              );
+              break;
+            }
 
-          try {
-            const root = await openEntry(target(), node);
-            const marked = (await readMarks(detailsOf(opened().frame))).length > 0;
-            const checked = await checkEntry(
-              target(),
-              marked ? { ...node, rules: [...node.rules, "colors", "contrast"] } : node,
-              root,
-              {
-                since,
-                responses: (from) => responses?.responses(from) ?? [],
-                width: VIEWPORT.width,
-                errorsBefore,
-              },
-            );
+            const node: Entry = {
+              ...base,
+              way: { page: "cluster-tree", cluster: DEMO_CLUSTERS[state], details: id },
+              steps: [],
+              // The parts of the details of a node of its kind, the view of a Cluster for the node of the Cluster.
+              parts: nodePartsOf(nodeKindOf(id)),
+              // A part that names the node in the problems of its checks and in its records, with no screenshot.
+              shots: [{ part: id, widths: [] }],
+              rules: base.rules.filter((rule) => !["references", "keyboard", "colors", "contrast"].includes(rule)),
+            };
+            const since = Date.now();
+            const errorsBefore = (await opened().session.errors()).length;
 
-            checkedNodes++;
-            problems.push(...checked.problems);
-            recordChecks(node, checked.read, checked.byRule);
-          } catch (error) {
-            problems.push(
-              `${state} ${id}: the details did not open: ${error instanceof Error ? error.message : error}`,
-            );
+            try {
+              const root = await openEntry(target(), node);
+              const marked = (await readMarks(detailsOf(opened().frame))).length > 0;
+              const checked = await checkEntry(
+                target(),
+                marked ? { ...node, rules: [...node.rules, "colors", "contrast"] } : node,
+                root,
+                {
+                  since,
+                  responses: (from) => responses?.responses(from) ?? [],
+                  width: VIEWPORT.width,
+                  errorsBefore,
+                },
+              );
+
+              checkedNodes++;
+              problems.push(...checked.problems);
+              recordChecks(node, checked.read, checked.byRule);
+            } catch (error) {
+              const problem = `${state} ${id}: the details did not open: ${error instanceof Error ? error.message : error}`;
+
+              problems.push(problem);
+              if (error instanceof EnvironmentFailure) environmentFailure = error.message;
+              else recordThrown(node, "parts", [], problem);
+            }
           }
         }
+        console.log(`the details of ${checkedNodes} nodes of the trees of the demo checked`);
+        writeRecord({
+          type: "measured",
+          text: `the details of ${checkedNodes} nodes of the trees of the demo checked in ${Math.round((Date.now() - begun) / 1000)} s`,
+        });
+        if (environmentFailure === undefined) expect(checkedNodes).toBeGreaterThan(0);
+        expect(problems).toEqual([]);
+      } finally {
+        ended();
       }
-      console.log(`the details of ${checkedNodes} nodes of the trees of the demo checked`);
-      writeRecord({ type: "measured", text: `the details of ${checkedNodes} nodes of the trees of the demo checked` });
-      if (environmentFailure === undefined) expect(checkedNodes).toBeGreaterThan(0);
-      expect(problems).toEqual([]);
     },
-    PLACES_SECONDS * 1000,
+    EVERY_NODE_SECONDS * 1000,
   );
 
   it("sends no request but a GET from the frames, to any group, but the one of the metrics of the host (4; Safety)", async () => {

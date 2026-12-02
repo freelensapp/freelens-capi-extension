@@ -1647,9 +1647,10 @@ kubeconfig of the scripts for that cluster alone:
   each kind of each tree; runs on each the checks of the walk that the catalog
   gives it, follows every reference of the details, and runs the keyboard path
   on one entry of each place (`checkKeyboard`); and checks last that the frames
-  sent no request but a GET. Under the command it photographs and records as the
-  walk on the cluster of the definitions does, and opens and checks the details
-  of every node of both trees in a case of its own. It writes nothing. The
+  sent no request but a GET. In a case of its own, with a deadline of its own as
+  a place has, it opens and checks the details of every node of both trees; under
+  the command it also photographs and records as the walk on the cluster of the
+  definitions does. It writes nothing. The
   plants of its keyboard path, `NO_OUTLINE`, `NO_ENTER` and the keyboard half of
   `MISSING_PART`, are a part of `pre-review-plants.tests.ts` that a run on the
   demo cluster runs alone.
