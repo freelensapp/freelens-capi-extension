@@ -4466,6 +4466,12 @@ the milestone:
   owns, the control plane Machines of a Cluster that names no control plane
   among them, which the overview reads by their label in the slices alone, and
   gives it the context of the Cluster that it computed, once (P12).
+- **The Machines of a MachineHealthCheck.** A MachineHealthCheck takes the
+  Machines that its `status.targets` names in the order of its targets, each
+  once, as the tree gives them, so that it is evaluated under one key in both;
+  the overview finds them among the Machines labelled with the name of the
+  Cluster, which every Machine of a Cluster carries, and leaves out a target
+  with no such label, which the tree, finding it by its name, would give.
 
 What the third pull request leaves. Nothing of point 3 of the plan: the part of
 case 14 of the restricted session on the overview went to the fourth pull

@@ -123,6 +123,34 @@ describe("the objects of a Cluster (P4, P6)", () => {
     ).toEqual([]);
   });
 
+  it("give a MachineHealthCheck the Machines that its targets name in the order of its targets, as the tree gives them, so that it has one key", () => {
+    const objects = objectsOfStates(["healthy"]);
+    const checks = objects.filter((object) => object.kind === "MachineHealthCheck") as unknown as Fields[];
+    const check = checks.find((each) => (each.status?.targets ?? []).length > 1) as Fields;
+    const reversed = [...(check.status.targets as string[])].reverse();
+
+    check.status.targets = reversed;
+
+    const index = indexContext(sourceOf(objects).objects());
+    const cluster = objects.find((object) => object.kind === "Cluster") as unknown as ClusterObject;
+    const evaluated = vi.mocked(statusOf);
+
+    evaluated.mockClear();
+    clusterObjectsOf(index, cluster, CAPTURE, new StatusMemo());
+
+    // A MachineDeployment may share the name of the MachineHealthCheck: the call is found by both.
+    const calls = evaluated.mock.calls.filter(
+      ([object]) =>
+        (object as Fields).kind === "MachineHealthCheck" && (object as Fields).metadata?.name === check.metadata.name,
+    );
+    const call = calls[0];
+
+    expect(calls).toHaveLength(1);
+    const machines = (call?.[1] as { machines?: readonly Fields[] } | undefined)?.machines ?? [];
+
+    expect(machines.map((machine) => machine.metadata?.name)).toEqual(reversed);
+  });
+
   it("wait, a control plane whose Machines load and a class whose kind loads, so that the cell shows the spinner and the panel of the control planes waits", () => {
     const machines = named(clustersOf(["healthy"], { pending: ["machines"] }).clusters, "healthy");
     const classes = named(clustersOf(["healthy"], { pending: ["clusterClasses"] }).clusters, "healthy");

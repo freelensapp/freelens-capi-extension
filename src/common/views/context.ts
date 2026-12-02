@@ -1200,6 +1200,9 @@ export function clusterObjectsOf(
             return builder.part(set, builder.partContext(owned, base), owned);
           });
   const checksState = inputStateOf(reads, index.objects.healthChecks.key, namespace);
+  // The Machines of the Cluster by their name, from which a MachineHealthCheck takes those that its targets name, in
+  // the order of its targets, as the tree gives them, so that one object evaluated with one context has one key.
+  const byName = new Map(labelled.map((machine) => [nameOf(machine) ?? "", machine]));
   const healthChecks: readonly Part[] | InputState =
     checksState === "not-served"
       ? []
@@ -1216,7 +1219,11 @@ export function clusterObjectsOf(
                   ? []
                   : machinesState !== "given"
                     ? machinesState
-                    : labelled.filter((machine) => targets.has(nameOf(machine) ?? ""));
+                    : [...targets].flatMap((target) => {
+                        const machine = byName.get(target);
+
+                        return machine === undefined ? [] : [machine];
+                      });
 
               return builder.part(check, builder.partContext(named, base), named);
             });
