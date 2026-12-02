@@ -4338,12 +4338,15 @@ the milestone:
   queued with `requestAnimationFrame` and then a task of its own; the page
   takes the function that queues it as a prop, which the unit cases give.
 - **Once for each change.** The time of the evaluation changes with what the
-  results read and at the earliest time that a result names, and the parts are
-  computed again only when one of these changes: the indexes of the context, the
-  time, the passes ended, what the read of the providers holds, the inventory
-  among it, and the definitions; the rows that the filter keeps and its buttons
-  only when those parts or the value of `show` change. So a render that changes
-  no result, as the details opening over the page, computes none of them again.
+  results read, a Cluster itself among it, and at the earliest time that a
+  result names, and the parts are computed again only when one of these
+  changes: the indexes of the context, the identity and the version of every
+  Cluster of the list, which those indexes do not hold, the time, the passes
+  ended, what the read of the providers holds, the inventory among it, and the
+  definitions; the rows that the filter keeps and its buttons only when those
+  parts or the value of `show` change. So a render that changes no result, as
+  the details opening over the page, computes none of them again, and a change
+  of a Cluster alone starts a pass.
 - **The panels.** The panel of the control planes counts as read in part, or not
   counted, by the first kind of control plane whose read is not whole; that of
   the ClusterClasses counts the classes that the class references of the
