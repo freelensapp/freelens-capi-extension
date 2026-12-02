@@ -265,6 +265,41 @@ export interface WalkSetting {
   readonly sizes: Sizes;
 }
 
+// The endpoint of the application that the first form starts, which `pnpm dev` of Freelens opens (P2).
+export const PASS_ENDPOINT = "http://127.0.0.1:9223";
+
+// Where a walk of a theme and a cluster runs: the folder of its theme, the folder of its profile, its main log, the
+// copy of the kubeconfig of its cluster and the folder of the restricted session.
+export interface WalkPlace {
+  readonly theme: Theme;
+  readonly cluster: WalkCluster;
+  readonly sizes: Sizes;
+  readonly folder: string;
+  readonly profile: string;
+  readonly mainLog: string;
+  readonly kubeconfig: string;
+  readonly restricted?: string;
+  // The file of the lines of the reporter, fresh for each walk.
+  readonly sessions: string;
+}
+
+// What a walk gives every session that it runs, in a form (P2): the endpoint of the application that the first form
+// started, or in the second the one that `--attach` names, whose profile the command checked, never another.
+export function walkSettingOf(args: Extract<Arguments, { form: "pass" | "walk" }>, place: WalkPlace): WalkSetting {
+  return {
+    cluster: place.cluster,
+    endpoint: args.form === "walk" ? args.attach : PASS_ENDPOINT,
+    mainLog: place.mainLog,
+    kubeconfig: place.kubeconfig,
+    restricted: place.restricted,
+    screenshots: place.folder,
+    theme: place.theme,
+    records: join(place.folder, `${place.cluster}.records.jsonl`),
+    sessions: place.sessions,
+    sizes: place.sizes,
+  };
+}
+
 // The environment of a session: that of the command, with every variable that a session reads set or removed, as the
 // table of P2 says, so that none is left to the environment of the person; `CI` removed in every form, so that a session
 // that cannot reach its environment skips (P16); and no variable of a planted run, with which the command does not start

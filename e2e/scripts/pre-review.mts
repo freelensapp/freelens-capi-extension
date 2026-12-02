@@ -49,22 +49,24 @@ import {
   sessionEnvironment,
   sessionsOf,
   startEnvironment,
+  PASS_ENDPOINT,
   stillThere,
   themeFolder,
+  walkSettingOf,
   walkSizes,
 } from "./pre-review-command.mts";
 import { cleanLine, writeReport } from "./pre-review-report.mts";
 import { stateFolder } from "./state.mts";
 
 import type { WalkCluster } from "./pre-review-catalog.mts";
-import type { Arguments, Theme } from "./pre-review-command.mts";
+import type { Arguments, WalkPlace } from "./pre-review-command.mts";
 import type { RunFacts, SessionsEnd, SpecText, Walk, WalkRecord } from "./pre-review-report.mts";
 import type { SessionLine } from "./pre-review-reporter.mts";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
 // The reporter of the pass, by its absolute path, which Vitest loads as it is given (P16).
 const REPORTER = fileURLToPath(new URL("./pre-review-reporter.mts", import.meta.url));
-const ENDPOINT = "http://127.0.0.1:9223";
+const ENDPOINT = PASS_ENDPOINT;
 const MACHINE = { checkout: ROOT, home: homedir(), temporary: tmpdir() };
 // The ceilings of P2, taken from the workflows until the runs give their own (F7).
 const START_LIMIT = 15 * 60 * 1000;
@@ -438,12 +440,16 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
         const kubeconfig = kubeconfigs.get(cluster);
 
         if (kubeconfig === undefined) continue;
-        runWalk(theme, cluster, args.walkOnly, walkSizes("pass", args.sizes, index), {
+        runWalk(args, {
+          theme,
+          cluster,
+          sizes: walkSizes("pass", args.sizes, index),
           folder,
           profile,
           mainLog,
           kubeconfig,
           restricted,
+          sessions: join(profile, `${cluster}.sessions.jsonl`),
         });
       }
     } finally {
@@ -471,29 +477,11 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
   });
 }
 
-// One walk of a theme and a cluster against the application that answers on the endpoint: the sessions of the cluster
-// with their variables, the records of the walk appended in the folder of the theme (P2, P13).
-function runWalk(
-  theme: Theme,
-  cluster: WalkCluster,
-  walkOnly: boolean,
-  sizes: "all" | "base",
-  where: { folder: string; profile: string; mainLog: string; kubeconfig: string; restricted?: string },
-): void {
-  const env = sessionEnvironment(process.env, {
-    cluster,
-    endpoint: ENDPOINT,
-    mainLog: where.mainLog,
-    kubeconfig: where.kubeconfig,
-    restricted: where.restricted,
-    screenshots: where.folder,
-    theme,
-    records: join(where.folder, `${cluster}.records.jsonl`),
-    sessions: join(where.profile, `${cluster}.sessions.jsonl`),
-    sizes,
-  });
-
-  runSessions(cluster, walkOnly, env, where.folder);
+// One walk of a theme and a cluster against the application of its form, the one that the first form started or the
+// one that `--attach` names: the sessions of the cluster with their variables, the records of the walk appended in the
+// folder of the theme (P2, P13).
+function runWalk(args: Extract<Arguments, { form: "pass" | "walk" }>, place: WalkPlace): void {
+  runSessions(place.cluster, args.walkOnly, sessionEnvironment(process.env, walkSettingOf(args, place)), place.folder);
 }
 
 // The second form: one walk against an application that the command did not start (P2).
@@ -540,12 +528,16 @@ async function walk(args: Extract<Arguments, { form: "walk" }>): Promise<number>
   }
   const sizes = walkSizes("walk", args.sizes, 0);
 
-  runWalk(args.theme, args.cluster, args.walkOnly, sizes, {
+  runWalk(args, {
+    theme: args.theme,
+    cluster: args.cluster,
+    sizes,
     folder,
     profile: args.profile,
     mainLog,
     kubeconfig: join(stateFolder(process.env, homedir()), kindClusterOf(args.cluster), "kubeconfig"),
     restricted: process.env.TEST_RESTRICTED_KUBECONFIG_FOLDER,
+    sessions: join(args.profile, `${args.cluster}.sessions.jsonl`),
   });
 
   // The exit of the walk, judged on its one theme and its one cluster, as the report would judge them, with no report

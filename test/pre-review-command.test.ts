@@ -14,6 +14,7 @@ import {
   narrowedBy,
   newXvfbFolder,
   outputProblems,
+  PASS_ENDPOINT,
   parseArguments,
   parseTheme,
   plantedVariables,
@@ -26,6 +27,7 @@ import {
   startEnvironment,
   stillThere,
   themesOf,
+  walkSettingOf,
   walkSizes,
 } from "../e2e/scripts/pre-review-command.mts";
 
@@ -40,6 +42,19 @@ const SETTING = {
   records: "/tmp/pass/profile/definitions.records.jsonl",
   sessions: "/tmp/pass/profile/definitions.sessions.jsonl",
   sizes: "all" as const,
+};
+
+// Where the walk of `SETTING` runs, as the entry gives it to `walkSettingOf`.
+const PLACE = {
+  theme: SETTING.theme,
+  cluster: SETTING.cluster,
+  sizes: SETTING.sizes,
+  folder: SETTING.screenshots,
+  profile: "/tmp/pass/profile",
+  mainLog: SETTING.mainLog,
+  kubeconfig: SETTING.kubeconfig,
+  restricted: SETTING.restricted,
+  sessions: SETTING.sessions,
 };
 
 describe("the arguments of the command (P2)", () => {
@@ -240,6 +255,40 @@ describe("the sessions and their variables (P2)", () => {
       TEST_KIND_CLUSTER_NAME: "freelens-capi-management",
     });
     expect(sessionEnvironment({}, { ...SETTING, cluster: "demo" }).TEST_RESTRICTED_KUBECONFIG_FOLDER).toBeUndefined();
+  });
+
+  it("give the sessions of the first form the endpoint of the application that it started", () => {
+    const args = parseArguments(["--theme", "freelens:dark", "--cluster", "definitions"]);
+
+    if (args.form !== "pass") throw new Error("not the first form");
+
+    const setting = walkSettingOf(args, PLACE);
+
+    expect(setting).toEqual({
+      ...SETTING,
+      endpoint: PASS_ENDPOINT,
+      records: "/state/run/freelens-dark/definitions.records.jsonl",
+    });
+    expect(sessionEnvironment({ FREELENS_CDP_URL: "http://127.0.0.1:9333" }, setting).FREELENS_CDP_URL).toBe(
+      "http://127.0.0.1:9223",
+    );
+  });
+
+  it("give the sessions of the second form the endpoint of --attach, whose profile the command checked, never another", () => {
+    const args = parseArguments([
+      "walk",
+      ...["--attach", "http://127.0.0.1:9333", "--profile", "/tmp/its-profile"],
+      ...["--theme", "freelens:dark", "--cluster", "definitions", "--output", "/state/run"],
+    ]);
+
+    if (args.form !== "walk") throw new Error("not the second form");
+
+    const setting = walkSettingOf(args, PLACE);
+
+    expect(setting.endpoint).toBe("http://127.0.0.1:9333");
+    expect(sessionEnvironment({ FREELENS_CDP_URL: "http://127.0.0.1:9223" }, setting).FREELENS_CDP_URL).toBe(
+      "http://127.0.0.1:9333",
+    );
   });
 
   it("refuse to start with a variable of a planted run that holds a value", () => {
