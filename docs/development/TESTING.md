@@ -8,13 +8,13 @@ API behind it in [SPEC-0001](../specs/SPEC-0001-reconnaissance.md).
 
 ## Layers
 
-| Layer                   | Runs on                                                                  | Proves                                                                                                                 |
-| ----------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| Unit                    | Vitest, with the stub of `@freelensapp/extensions` of the template       | Pure functions: the status model, the parsers, and the checks and decisions of the scripts of the test environment     |
-| Integration in Freelens | The harness of the template: Freelens dev over CDP, a kind cluster       | That the extension installs and activates with no error in either process, and the views against the objects of a tier |
-| With the real project   | The second tier: Cluster API at the pinned release, with its controllers | What only a controller answers: that what the extension writes is accepted and acted on, and what real objects hold    |
-| Pre-review pass         | The demo cluster, before the review of a milestone                       | Every view in a dark and in a light theme, with its report (a spec of its own, in M1)                                  |
-| Manual                  | The maintainer, in a real Freelens                                       | What cannot be automated, and judgment                                                                                 |
+| Layer                   | Runs on                                                                  | Proves                                                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| Unit                    | Vitest, with the stub of `@freelensapp/extensions` of the template       | Pure functions: the status model, the parsers, and the checks and decisions of the scripts of the test environment         |
+| Integration in Freelens | The harness of the template: Freelens dev over CDP, a kind cluster       | That the extension installs and activates with no error in either process, and the views against the objects of a tier     |
+| With the real project   | The second tier: Cluster API at the pinned release, with its controllers | What only a controller answers: that what the extension writes is accepted and acted on, and what real objects hold        |
+| Pre-review pass         | The demo cluster and the cluster of the definitions, before a review     | Every view in every state that reading alone reaches, in a dark and in a light theme, checked, with its report (SPEC-0007) |
+| Manual                  | The maintainer, in a real Freelens                                       | What cannot be automated, and judgment                                                                                     |
 
 `pnpm test:unit` runs the unit tests: the files `src/**/*.test.{ts,tsx}` and
 `test/**/*.test.ts`. `test/environment.test.ts` tests the scripts of the test
@@ -58,7 +58,17 @@ that read a Secret, is tested by `test/request-checks.test.ts`, and what they
 read of a definition, with a jsonpath and no schema, by
 `test/definition-fields.test.ts` (SPEC-0028, "Safety", "Notes and deviations").
 The session of the two extensions together, with the Kamaji extension, runs
-with the others ("Continuous integration"). `pnpm test:real-project` runs the
+with the others ("Continuous integration"), and so does the walk of the pass
+before a milestone review on the cluster of the definitions,
+`integration/__tests__/pre-review.tests.ts`, whose session of the plants,
+`integration/__tests__/pre-review-plants.tests.ts`, skips every case unless the
+variable of a plant is set ("The walk of the pass before a milestone review").
+What the walk decides is tested with no app: its catalog by
+`test/pre-review-catalog.test.ts`, its checks by
+`test/pre-review-checks.test.ts`, that its modules send no write by
+`test/pre-review-read-only.test.ts`, and the tie of its catalog to the
+registrations of the extension by `src/renderer/index.test.tsx` (SPEC-0007,
+"Tests", "Unit"). `pnpm test:real-project` runs the
 tests of the real tier, and `pnpm test:integration:real-project` the sessions
 of the real tier in Freelens dev ("Tests of the real tier").
 
@@ -658,6 +668,86 @@ does not answer or the real project cannot be reached through the scripts; in
 CI it fails instead. Run locally, S6 uninstalls any installation of the Sveltos
 extension that the profile of Freelens dev has, and leaves none.
 
+## The walk of the pass before a milestone review
+
+The pass before a milestone review (SPEC-0007) opens every view of the
+milestone in every state that reading alone reaches, checks what a script can
+check, and, under its command, photographs what it opened and writes a report.
+Its first part, here, is the walk on the cluster of the definitions; the walk on
+the demo cluster, the command `pnpm pre-review` and the report come with the
+second, and the full pass in CI with the third (SPEC-0007, "The plan of the pull
+requests").
+
+- **The catalog**, `e2e/scripts/pre-review-catalog.mts`, is data: one entry for
+  each thing that the walk opens, by the registration that it belongs to, its
+  place, its state, its cluster, how it is opened, the parts that must be
+  there, the rules that apply to it, whether it depends on the window of the
+  fixtures, and the screenshots that the command takes of it (P5). It opens the
+  page of the Clusters with the namespaces of every state, the details of the
+  Cluster and the tree of every state, the panel in the details of the host on
+  `healthy`, `deleting` and `kamaji-healthy`, the trees that SPEC-0005
+  photographed with every node expanded, the details of the nodes that the demo
+  does not hold, and the states that are not the happy one (P7). It lists the
+  states that no walk reaches, each with the test that proves it, which its unit
+  test reads. The cases of `src/renderer/index.test.tsx` read the nineteen
+  fields of the registrations from the extension that they build and fail on a
+  field that the catalog does not know, on a registration with no entry and on
+  an entry with no registration: a pull request that registers a view adds its
+  entries. The entries of the sidebar, which the walk opens on the demo cluster
+  alone, are listed as pending until the second part brings them.
+- **The checks**, `e2e/scripts/pre-review-checks.mts`, are functions with no
+  effect that judge what a reader read (P9 to P11): failed requests, parts, a
+  link in a link, empty cells and rows, raw runs of digits, a value cut with no
+  tooltip, boxes that overlap and a page that overflows, the rows read against
+  the count of a list, the widths and the storage after a resize, what a
+  reference opened, the colors and the contrast of a mark, and the keyboard.
+  The check of the requests that are not a GET, to any group, is
+  `writesOfAnyGroup` of `integration/__tests__/tree-checks.ts` ("Safety").
+- **The readers**, in `integration/__tests__/pre-review-walk.ts` with the loop
+  over the entries, take cells, rows, links, marks and widths from the frame,
+  and change nothing that the page shows. A reader that read nothing, on an
+  entry that the catalog gives its rule, fails the check, "nothing read".
+- **The session**, `integration/__tests__/pre-review.tests.ts`, reads the theme
+  of both frames, checks it when the run names one
+  (`integration/__tests__/theme-shots.ts`, which the session of the tree
+  shares), opens the entries of each place in a case of its own, after a check
+  of the window of the fixtures, records every problem and fails the case at
+  its end, and checks last that the frames sent no request but a GET, to any
+  group, but `POST /api/metrics`, and that every object of the fixtures kept
+  its version. The places share 13 minutes of the 25 of the step, each a
+  minute and a share by its number of entries: a place opens no entry once it
+  is 30 seconds from its limit, names those that it did not open, and fails,
+  and one place at a time drives the frame.
+  In the suite of a pull request it runs in the theme of the profile, at 1280 by
+  900, the window 1024 px wide for the rule of the tooltips of an entry and
+  given back after, and takes no screenshot and no resize of a column, which
+  run under the command alone.
+- **The plants**, in `integration/__tests__/pre-review-plants.tests.ts`, each a
+  case set by a variable `TEST_PLANT_<NAME>`: `BORDER`, `EMPTY_CELL`,
+  `RAW_DIGITS`, `TWO_LINES`, `PARTS_TOGETHER`, `NO_TOOLTIP`, `OVERFLOW`,
+  `NO_EMPTY_STATE`, `MISSING_PART`, `EMPTY_ROW`, `NESTED_LINK`, `OVERLAP`,
+  `LOW_CONTRAST` (in `high-contrast`), `PAGE_ERROR`, `FAILED_REQUEST`, `WRITE`
+  and `WRITE_CORE`. Each opens one entry and runs the readers and the functions
+  of the checks on it twice: on the page as it is, where the words of the plant
+  must not be found, and after the plant, a defect in the page on the element
+  that the reader of its check reads, found by the test ids of the sessions of
+  the views, where they must; a plant on the rows of a list follows its row,
+  planted again each time the list draws it anew. The two writes label an
+  object of `healthy` through the API of the host in the frame, and the end of
+  the session removes the label through the scripts. The command never runs
+  this session (P1). The planted builds `COLOR`, `DEAD_LINK` and `MISSING_ROW`
+  are no case of it: each is a patch of the views on a branch made to see the
+  plants fail, and the walk itself fails on the build made from it (SPEC-0007,
+  "Notes and deviations"). The plants of the keyboard path and of the resize
+  come with the second part.
+- **Only reads.** `test/pre-review-read-only.test.ts` reads the modules of the
+  walk, by the paths of P1, and fails on a call of kubectl with a verb other
+  than `get` or with a verb that the call does not write, on kubectl run
+  through a process of its own, on a name of what applies or removes objects,
+  and on a call of the API of the host or a request that is no read, each
+  pattern tried on a line written for it; it does not read the session of the
+  plants.
+
 ## Continuous integration
 
 - `integration-tests.yaml`, on every pull request and push to `main`: the kind
@@ -747,11 +837,18 @@ extension that the profile of Freelens dev has, and leaves none.
   `kamaji.clastix.io` in between. It uninstalls the Kamaji extension at its
   end, also when a step failed, after which the list of the enabled extensions
   of Freelens 2.1.0 is without it, so that no session after it sees it
-  (SPEC-0028, P18). The sessions of the Clusters and of the tree, and case 3 of
-  the restricted session, install no Kamaji extension, and read the row Tenant
-  as the text of an extension that is not enabled ("Safety"). After the step of
-  the tests, a step of its own runs the session of the large management cluster
-  ("The large management cluster of the session of the overview") under
+  (SPEC-0028, P18). The walk of the pass before a milestone review,
+  `integration/__tests__/pre-review.tests.ts`, opens every entry of its catalog
+  on that cluster in the theme of the profile, with no screenshot and no
+  resize, and checks last that the frames sent no write, to any group, and that
+  every object of the fixtures kept its version ("The walk of the pass before a
+  milestone review"); the first run of its pull request measured it at about
+  two minutes, in a step of the tests of 774 seconds, which needs no other
+  limit (SPEC-0007, F7). The sessions of the Clusters and of the tree, and case
+  3 of the restricted session, install no Kamaji extension, and read the row
+  Tenant as the text of an extension that is not enabled ("Safety"). After the
+  step of the tests, a step of its own runs the session of the large management
+  cluster ("The large management cluster of the session of the overview") under
   `timeout 2100`, about three times the 3.5 minutes of the apply, the 5 of the
   deletion and the 3 of the session that the times of SPEC-0005, P22 give for
   its 3,604 objects, until its first run on a runner measures them; it runs also

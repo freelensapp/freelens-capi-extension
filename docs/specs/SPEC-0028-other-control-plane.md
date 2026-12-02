@@ -3586,6 +3586,20 @@ these were decided while implementing it:
   #37. Each planted run of the sessions failed where it should, in the run of
   the branch of the screenshots of #37. The spec has no other manual check.
 
+- Amended by SPEC-0007, in its first pull request, as its "Changes to the
+  approved specs" says of P18: the planted read of the Secrets of the session
+  of the two extensions, a case of its own on `TEST_PLANT_SECRET_READ`, is a
+  branch at the start of the case of step 7, the check of the Secrets that it
+  plants for, as the read of the TenantControlPlanes is a branch of the case
+  of step 6 on `TEST_PLANT_TENANT_READ`, and the comment of its plants says
+  so. A run with neither variable registers no planted case and skips
+  nothing, which the full pass needs (SPEC-0007, P8, P16). Nothing else of
+  the session changes. The planted run with `TEST_PLANT_SECRET_READ` set must
+  fail on the check of the Secrets of step 7 alone, "The frame read a
+  Secret": it is still to be seen, in CI from a branch that is no part of the
+  pull request, as the planted runs of the sessions were (SPEC-0007, "Seen
+  failing").
+
 The first revision of this draft took the facts of the first probe of the
 provider, L1 to L20, and of the probe of the host, H1 to H11, and the two
 reviews of the first draft, of 14 findings and of 25; the second took the facts

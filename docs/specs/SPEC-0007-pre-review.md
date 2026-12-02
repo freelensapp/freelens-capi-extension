@@ -2709,11 +2709,11 @@ to `Approved` (kit, `docs/process.md`, "The loop"). Then three pull
 requests, each a slice that is tested on its own and leaves every job of CI
 green.
 
-| Pull request                                                | What it adds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Facts that it rests on                                                        | What keeps CI green                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Documents that it completes                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. The walk on the cluster of the definitions               | The catalog with the entries of M1 on that cluster; the functions of P9 to P11 and their readers; `pre-review.tests.ts` and the session of the plants; the attribute of `TextButton` (P10); the wide check of the requests in `tree-checks.ts` ("Safety"); the helper of the case of the theme and of the screenshot, which the session of the tree shares and through which it keeps taking its nine screenshots (P8); the planted read of the Secrets of the session of the two extensions as a branch of the case of its step 7 (P8); the unit tests of the catalog, of the checks, of the registrations and of the reads                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | F2, F3, F4, F5, F7, F8, F9, F13, F15, F16, F17                                | The new session runs in the job of the integration tests of the pull request itself, in the theme of its profile, with no screenshot and no resize, its length measured against the limit of the step (P4); the unit tests in theirs; `tsc -p integration` and `tsc -p e2e/scripts`; knip, whose globs hold the new files (knip.jsonc:24, 34). A change under `e2e/scripts/` also starts both jobs of the test environment and the check of the pins (.github/workflows/test-environment.yaml:26; .github/workflows/e2e-pins-check.yaml:17), which must stay green. The plants of the walk are seen failing, but those of the keyboard path, which the second pull request sees; and the planted run of the session of the two extensions with `TEST_PLANT_SECRET_READ` fails on the check of the Secrets of its step 7 | TESTING.md: the row of the pass in "Layers", the sessions that `pnpm test:integration` runs, a section for the walk and its plants, "Continuous integration". AGENTS.md, "Workflows": the sessions and their variables. The notes of SPEC-0004, SPEC-0005 and SPEC-0028 ("Changes to the approved specs"), and the comment of the plants of the session of the two extensions. The roadmap: "In PR, the first of three"           |
-| 2. The walk on the demo cluster, the command and the report | The entries of the demo in the catalog and the marks of TRY-IT.md (P15); `pre-review-real.tests.ts`, among the sessions of the real tier, with the paths of `test-environment.yaml`; `pre-review.mts`, `pre-review-report.mts` with the section of the decisions under the delegation (P14), `pre-review-reporter.mts` and the script `pre-review` of `package.json`; the `name` of the classes of the errors of the environment, `TargetRefusal` of the scripts among them, and `CommandFailure`, the class of a failed command of the scripts, each with its unit case (P16; F14); the start of the application with `TURBO_LOG_ORDER=stream`, and the end on macOS from a listing of `ps`, with its unit case (P2); the two screenshots more of the restricted session (P8); the end of the screenshots of the session of the tree, which the walk takes over under the command (P8); the keyboard path and its plants, on the demo cluster (P11); the unit tests of the report, of the command, of the reporter and of the walkthrough; the first full pass on a workstation, or the record that it was not run ("The full pass") | F1, F2, F6, F7, F10, F11, F12, F14                                            | The new session runs in the job of the real project, which the paths of the pull request start; the restricted session, changed, runs in the job of the integration tests; the unit tests. The four planted runs of the command and the plants of the keyboard path are seen failing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | TRY-IT.md: the marks, part 5, the theme, what the pass leaves, and the activities of `freelens-capi-mp`, never Idle (P15; F12). TESTING.md: `pnpm pre-review` in "Commands", the session in "Tests of the real tier", what the command writes and downloads in "Safety". AGENTS.md: "Common Commands" and the scripts. The notes of SPEC-0004 and SPEC-0005 for the restricted session. The roadmap: "In PR, the second of three" |
-| 3. The full pass in CI                                      | `.github/workflows/pre-review.yaml`, with its job of the first form and the 30 days of its artifact (P13); the cases of `test/environment.test.ts` for it; the first full run in CI, on the pull request itself                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | None. The third part of SPEC-0028 is on `main` at `97458e4` ("The full pass") | The workflow runs on the pull request, by its own paths, ends with 0, and its report is in the pull request; the limits of P2 are revised from its durations                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | TESTING.md, "Continuous integration", with the sentence on what a workflow uploads. AGENTS.md, "Workflows". The notes of SPEC-0004, SPEC-0005 and SPEC-0028 ("Changes to the approved specs"). The roadmap: "In PR, the third of three"; this spec: Implemented                                                                                                                                                                   |
+| Pull request                                                | What it adds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Facts that it rests on                                                        | What keeps CI green                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Documents that it completes                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. The walk on the cluster of the definitions               | The catalog with the entries of M1 on that cluster; the functions of P9 to P11 and their readers, but those of the resize and of the keyboard path, which come with the second; `pre-review.tests.ts` and the session of the plants; the attribute of `TextButton` (P10); the wide check of the requests in `tree-checks.ts` ("Safety"); the helper of the case of the theme and of the screenshot, which the session of the tree shares and through which it keeps taking its nine screenshots (P8); the planted read of the Secrets of the session of the two extensions as a branch of the case of its step 7 (P8); the unit tests of the catalog, of the checks, of the registrations and of the reads                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | F2, F3, F4, F5, F7, F8, F9, F13, F15, F16, F17                                | The new session runs in the job of the integration tests of the pull request itself, in the theme of its profile, with no screenshot and no resize, its length measured against the limit of the step (P4); the unit tests in theirs; `tsc -p integration` and `tsc -p e2e/scripts`; knip, whose globs hold the new files (knip.jsonc:24, 34). A change under `e2e/scripts/` also starts both jobs of the test environment and the check of the pins (.github/workflows/test-environment.yaml:26; .github/workflows/e2e-pins-check.yaml:17), which must stay green. The plants of the walk are seen failing, but those of the keyboard path, which the second pull request sees; and the planted run of the session of the two extensions with `TEST_PLANT_SECRET_READ` fails on the check of the Secrets of its step 7 | TESTING.md: the row of the pass in "Layers", the sessions that `pnpm test:integration` runs, a section for the walk and its plants, "Continuous integration". AGENTS.md, "Workflows": the sessions and their variables. The notes of SPEC-0004, SPEC-0005 and SPEC-0028 ("Changes to the approved specs"), and the comment of the plants of the session of the two extensions. The roadmap: "In PR, the first of three"           |
+| 2. The walk on the demo cluster, the command and the report | The readers of the resize and of the keyboard path, whose functions the first brings (P10, P11); the entries of the demo in the catalog and the marks of TRY-IT.md (P15); `pre-review-real.tests.ts`, among the sessions of the real tier, with the paths of `test-environment.yaml`; `pre-review.mts`, `pre-review-report.mts` with the section of the decisions under the delegation (P14), `pre-review-reporter.mts` and the script `pre-review` of `package.json`; the `name` of the classes of the errors of the environment, `TargetRefusal` of the scripts among them, and `CommandFailure`, the class of a failed command of the scripts, each with its unit case (P16; F14); the start of the application with `TURBO_LOG_ORDER=stream`, and the end on macOS from a listing of `ps`, with its unit case (P2); the two screenshots more of the restricted session (P8); the end of the screenshots of the session of the tree, which the walk takes over under the command (P8); the keyboard path and its plants, on the demo cluster (P11); the unit tests of the report, of the command, of the reporter and of the walkthrough; the first full pass on a workstation, or the record that it was not run ("The full pass") | F1, F2, F6, F7, F10, F11, F12, F14                                            | The new session runs in the job of the real project, which the paths of the pull request start; the restricted session, changed, runs in the job of the integration tests; the unit tests. The four planted runs of the command and the plants of the keyboard path are seen failing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | TRY-IT.md: the marks, part 5, the theme, what the pass leaves, and the activities of `freelens-capi-mp`, never Idle (P15; F12). TESTING.md: `pnpm pre-review` in "Commands", the session in "Tests of the real tier", what the command writes and downloads in "Safety". AGENTS.md: "Common Commands" and the scripts. The notes of SPEC-0004 and SPEC-0005 for the restricted session. The roadmap: "In PR, the second of three" |
+| 3. The full pass in CI                                      | `.github/workflows/pre-review.yaml`, with its job of the first form and the 30 days of its artifact (P13); the cases of `test/environment.test.ts` for it; the first full run in CI, on the pull request itself                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | None. The third part of SPEC-0028 is on `main` at `97458e4` ("The full pass") | The workflow runs on the pull request, by its own paths, ends with 0, and its report is in the pull request; the limits of P2 are revised from its durations                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | TESTING.md, "Continuous integration", with the sentence on what a workflow uploads. AGENTS.md, "Workflows". The notes of SPEC-0004, SPEC-0005 and SPEC-0028 ("Changes to the approved specs"). The roadmap: "In PR, the third of three"; this spec: Implemented                                                                                                                                                                   |
 
 What a probe or the first run of a check finds wrong in a view is fixed
 first, in a pull request of its own through the loop, with the check as the
@@ -2936,6 +2936,373 @@ seen (P2, P14); `MISSING_ROW` is a planted build ("Seen failing"); the
 installed Vitest has a prefix of its own ("Upstream reference"); and
 "Safety" lists the temporary folder of the package of the Kamaji
 extension. Each rule added is "Proposed:" with its reason.
+
+The first pull request, the walk on the cluster of the definitions. It adds
+the catalog with the entries of M1 on that cluster, the functions of P9 to P11
+and their readers, but those of the resize and of the keyboard path,
+`pre-review.tests.ts`, the session of the plants, the
+attribute of `TextButton`, `writesOfAnyGroup` in `tree-checks.ts`, the helper
+of the case of the theme and of the screenshot, `theme-shots.ts`, the planted
+read of the Secrets of the session of the two extensions as a branch of its
+step 7, and the unit tests of the catalog, of the checks, of the registrations
+and of the reads, each case seen failing once against a broken line. Each
+change to a session or a view of an approved spec is recorded in the notes of
+that spec. Decided while implementing, each where the spec is silent:
+
+- Decided under the delegation for M1 on 2026-12-01, where the row of this pull
+  request in the plan said otherwise: the readers of the resize of a column and
+  of the keyboard path come with the second pull request, and the plan says so
+  now. In this one the resize runs only under the command and the keyboard path
+  only on the demo cluster, both of the second; their functions, and the unit
+  cases of those functions, are in this one.
+- The Cluster of a state is read from its namespace, which is named as its
+  Cluster (`states.mts`, `kamaji.mts`), so the catalog writes the address of
+  every Cluster with no effect.
+- The tie of P5 holds before the walk of the demo: the two entries of the
+  sidebar, which the walk opens on the demo cluster alone (P7), are listed as
+  pending in the catalog, with the pull request that brings them, and the case
+  of the registrations fails on a pending view that has an entry. The stub of
+  the SDK gains the nineteen fields of the registrations of the host, empty,
+  so that the case reads them from the extension that it builds.
+- A proof of "Not opened" names its case by the words of its title, which its
+  file must hold, and not by a line, which moves: the lines that P7 cites at
+  `ab0a489` had moved by `648bd75`. Failed, Stale, Not followed and a refresh
+  that failed are proven by named cases of the page of the Clusters, of its
+  cells and of the tree; Restricted and Partial by cases 1 and 5 of the
+  restricted session.
+- The names of the states that are not the happy one, beside `empty`,
+  `no-match`, `not-found` and `no-cluster-named`: `address-with-no-cluster`,
+  for the details and the tree, as the session of the tree names its
+  screenshot, and, for the details of a node, `not-in-tree` and
+  `address-with-no-node`. The part of a node is its kind in lower case, and
+  `not-found` for the node of `deleting` that is not found.
+- A rule that the catalog gives an entry is a rule with something to read
+  there, so the catalog holds no flag beside it (P5, P10). A part is an
+  element by its role and its name, an element whose text starts with words,
+  an element by the test id that the sessions of the views read (R13), or the
+  titles of the columns of a list.
+- `data-capi-opens` holds what a button opens and its target, split at the
+  first colon: `cluster:<namespace>/<name>`, `node:<id>`,
+  `tree:<namespace>/<name>`, and `page` alone.
+- `writesOfAnyGroup` leaves out a `POST` whose path is `/api/metrics`, on any
+  host, its query ignored, and counts every other request that is not a GET.
+- The case of the theme of `theme-shots.ts` reads and logs the theme of each
+  frame also in a run that names none, and asserts nothing then (F2); the
+  session of the tree, which returned at once before, takes it as it is
+  (SPEC-0005, "Notes and deviations").
+- The walk on this cluster is one case for each place, its entries in the
+  order of the catalog, and the check of the window runs before each case
+  whose entries depend on it, by the time that the slowest case took so far
+  (P6). The empty state of the search of the tree is its count, "0 nodes
+  match", with no row (SPEC-0005, P15). The tooltip of a cell that is cut is
+  read by a hover, as `tooltipLines` reads it, at the small size alone. The
+  background under a mark, for its ratio, is composed from the backgrounds of
+  the elements under it (`underOf`, below). Two colors are the same
+  when each channel is within one step of 255 and the alphas within a
+  hundredth.
+- The namespace that holds no Cluster, for the entry `empty`, is read on the
+  cluster as the walk starts, `default` when it holds none.
+- The session of the plants opens nothing unless the variable of one of its
+  plants is set, `TEST_PLANT_<NAME>` with the names of the table of "Seen
+  failing". `TEST_PLANT_WRITE` is also the variable of the planted write of
+  the sessions of the Clusters and of the tree, so a run with it set plants a
+  write in each, which each must see.
+- Decided while fixing the reviews of this pull request: the planted builds
+  `COLOR`, `DEAD_LINK` and `MISSING_ROW` are no case of the session of the
+  plants. Each is a patch file of the throwaway branch that sees the plants
+  of this pull request fail, applied to the views before the build, in a job
+  of its own, where the walk itself fails on the build made from it, as a
+  patch of the branch of the screenshots planted a page of SPEC-0005. `COLOR`
+  gives the rule of a mark with a tone, `.mark.mark[data-tone]` of
+  `src/renderer/components/marks.module.scss`, the color `#8e9297`: run in
+  `freelens` light, the colors of P10 must fail on the marks of the lists,
+  the word not the color of what holds it, and the unit test of the
+  stylesheets fails on that branch too. `DEAD_LINK` changes the name at the
+  end of the link that `selfLinkOf` of `src/common/views/cluster-details.ts`
+  gives a reference: what a reference opened must fail on the states of F17,
+  and the failed requests of P9 on the GET answered 404, on the entries whose
+  references the walk follows. `MISSING_ROW` hands `KubeObjectListLayout` of
+  `src/renderer/pages/clusters-page-v1beta2.tsx` every row but the first:
+  every row must fail, the rows read fewer than the header of the list
+  states. Their cases, which ran the check on whatever build the application
+  had, are gone.
+- Decided while fixing the reviews of this pull request, where six plants
+  could not fail or passed whatever they planted: each planted case runs the
+  readers and the functions of the checks of its entry twice, first on the
+  page as it is, where the words of its plant must not be found, then after
+  the plant, where they must, so that the plant alone fails its check. A
+  plant changes the element that the reader of its check reads, found by the
+  test ids of the sessions, never by the words that the reader looks for, and
+  fails its case, saying so, when that element is not there: `BORDER` and
+  `LOW_CONTRAST` a mark that carries a tone, the N/A of a Cluster that is
+  deleting carrying none; `PARTS_TOGETHER` the second of two marks drawn in
+  one cell, moved back onto the first by the distance between their boxes;
+  `NESTED_LINK` the link of the infrastructure cluster of `healthy`, whose
+  control plane, of Cluster API, is a button; `NO_EMPTY_STATE` the element of
+  the empty state of the list of the host, `.NoItems`, as the sessions find
+  it; `NO_TOOLTIP` the badge of a name, replaced by a copy of it that holds the
+  name made longer than its cell and carries no tooltip of the host;
+  `TWO_LINES` the button of the name, which keeps its text on one line itself;
+  and `OVERFLOW` the page of the Clusters, taken out of the flow as the drawer
+  of the details is, since the main layout of the host clips what overflows
+  in its flow (`.contents`, `overflow: hidden`), which the width of the
+  document never shows. A plant on the rows of a list is applied after the
+  first run, whose reader of every row leaves the list at its top, and follows
+  its row: the frame plants again each row of it that the list draws anew,
+  until the frame is loaded again, since the list of the host draws only the
+  rows in view.
+- Decided while fixing the reviews of this pull request: a planted case undoes
+  its plant, the size of the window and the page loaded again, also when its
+  check did not fail as it should, so that no plant reaches the next case; the
+  end of the session of the plants tries each of its steps whatever failed
+  before it, the undo of each write, the disconnect and the close, and fails
+  last with every step that failed; and the session expects no Kamaji
+  extension in the profile, as the walk does.
+- Decided while fixing the reviews of this pull request: the session of the
+  plants reads the theme that both frames show once the cluster is open, with
+  the case of the theme of the walk, and its checks judge the contrast in that
+  theme, never in the one that a plant names; `LOW_CONTRAST` fails at its
+  start, naming the theme, when the frames do not show `high-contrast`, which
+  the profile of its run sets.
+- Decided while fixing the reviews of this pull request: the limits of the
+  places fit the step of the tests together (P4). The step has 1500 seconds,
+  of which the sessions before and after the walk took 654 in the first run
+  of this pull request, and the walk 120, so the places share 13 minutes:
+  each has a minute and a share of the rest by its number of entries, 80,
+  235, 80, 269 and 114 seconds for the 71 entries of the places in their
+  order. A place opens no entry once it is 30 seconds from its limit, names
+  each entry that it did not open, and fails; a case that Vitest stops at
+  its limit opens no entry after it, and the next case and the end of the
+  walk start once its loop has ended, so that one loop at a time drives the
+  frame.
+- The unit test that the walk only reads lists `pre-review-real.tests.ts`
+  among the modules of the walk as pending, and fails once it is there until
+  it leaves the list.
+
+The first run in CI and the two reviews of this pull request found defects of
+the walk, none of the views of `main`, and each is fixed in the walk, never by
+a rule made looser. Decided while fixing the catalog, the checks and their
+readers, under the delegation for M1:
+
+- A part of a cell of marks is an element drawn with a width and a height, as
+  the session of the tree reads it: the badge of the host holds, after its
+  parts, an empty element of no height. Every problem of the parts names its
+  entry.
+- The count of the header of a list of the host is read from the element of
+  the count, `.info-panel`, and matched with no boundary after it: the host
+  draws the parts of its header with no space between them, "Workload
+  Clusters24 itemsNamespaces: ...".
+- The empty state of the list of the host is read where the sessions read it,
+  `.NoItems`, and its words are either of the two that the host draws there:
+  "No items found." with a filter on, followed in the same element by the link
+  "Reset filters?", and "Item list is empty" with none
+  (freelens:content.tsx:457-479). An exact match of "No items found." matched
+  neither (`emptyStateProblems`).
+- The rule of overlap reads the parts that the views of the extension draw.
+  The rows of the labels, the annotations and the finalizers that the metadata
+  of the host draws itself, `.DrawerItem.labelsOnly`, pull their value over the
+  column of the label by a negative margin, on purpose
+  (freelens:drawer-item.scss:53-57): they are left out of its boxes, and read by
+  the other rules of the details.
+- An entry is read once every drawer of the frame has ended its slide, its
+  right edge at that of the window, as the session of the tree waits for one: a
+  drawer of the host enters from `translateX(100%)`, and the width of the
+  document measured during the slide held the part still out of the window.
+- The parts of a header are three headers: that of a list of the host, its
+  title, its count, its filters and its search; that of the page of the tree,
+  its first element; and the title of a drawer, its text and its icons. Each
+  is a group of boxes of the rule of overlap, beside the cells of each row and
+  the label and the value of each row of the details, and the rule counts the
+  groups that it read. A page of the tree that draws no tree has its header
+  read alone.
+- The catalog gives each rule of P10 to every entry where the column
+  "Entries" gives it, with something to read there: the overlap and the
+  overflow to every entry, the states that are not the happy one, `empty` and
+  `no-match` among them; no link in a link to every entry whose view draws an
+  `a` or a `button`; the colors and the contrast to the details of a node that
+  draw a mark; the references to the details of a node of `deleting`. Seven
+  entries draw no `a` and no `button`, so the rule of nested links has nothing
+  to read there: `clusters empty`, a list with no row and no filter; the
+  search of the tree with no match, whose search and refresh are no `a` and no
+  `button`; and the details of a Cluster that is not found or whose address
+  names none, the tree whose address names no Cluster, and the details of a
+  node that is not in the tree or whose address names none, each a sentence
+  alone. The node of `deleting` that is not found has no status, and draws no
+  mark. A unit case writes the rules of each kind of entry from P10 apart from
+  the catalog, and fails when an entry carries another set.
+- The details of a node open the address of the IPAddressClaim of `no-status`
+  too, its IPAddress, which P7 names with the claim; its health is N/A, and it
+  draws no mark. A unit case pins the six nodes that P7 names, the Machine of
+  `remediation` among them.
+- One line, the colors and the contrast read every row of a list, window by
+  window as the reader of every row scrolls it, each cell and each mark once by
+  its row, and never the rows drawn once the list is back at its top alone. A
+  mark is told by its row, the Cluster of a row of the page, the id of a row of
+  the tree or the label of a row of the details, and by its place among the
+  marks of that row.
+- The rule of the tooltips runs in the suite of a pull request too, on the
+  entries that carry it: the walk makes the window 1024 px wide for the entry,
+  once, reads every row there, and gives the window back, so that the resize
+  of a column stays the one check that the suite leaves out (P10). A cell is
+  cut when the cell or an element in it, such as the badge of a name, clips
+  content wider than its box, as the sessions measure a name, and is hovered
+  on that element; the host wraps in `.content` the cells of the head alone.
+  The rule counts the cells that it judged, and writes under "Measured" how
+  many were cut. A cell whose tooltip has not shown 10 seconds after its hover
+  has none: the session of the tree saw 27 tooltips in 2.4 seconds in the
+  first run in CI, and a page with many cells cut and no tooltip would
+  otherwise take a view timeout for each.
+- The rule of the empty cells counts the cells that it judges, those under a
+  head whose id or title is one of its columns (`judgedCells`): a head renamed
+  out of them reads nothing, and fails, rather than passing cells that it never
+  judged.
+- The word of a mark is compared with the color of the element of the host
+  that holds it, read as the token of its place through an element made for
+  it, as the token of a tone is read: `--textColorPrimary` in a row of a list or
+  of the tree, and in a row of a table in the details, `--drawerItemValueColor`
+  in the value of a row of the details (F9). The element of the extension
+  around the mark, which the reader compared with before, takes a color
+  authored on it together with the word.
+- A reference to the tree is judged by the title of the page of the tree,
+  "Cluster Tree: <name>, <namespace>", beside the page and the parameter
+  `cluster` of its address.
+- A request of a frame that failed with no response is a failed request, but
+  one that Chromium reports as `net::ERR_ABORTED`, as P9 says; the recorder
+  kept its error, and the check had left out every one. No refusal expects
+  one, since a refusal is expected by its status.
+- A word of a text is judged raw without the punctuation around it, so that
+  "(1234567)", "1234567," and "1234567s)", as a tooltip writes them, are raw;
+  a unit may be in capitals, `2097152Ki`.
+- The unit test that the walk only reads also fails on a call of kubectl whose
+  verb is not written in the call, in a variable or in a spread of one, and on
+  kubectl run through a process of its own: a write of the session through
+  kubectl is no request of a frame, which the second proof records, and a
+  label on a namespace changes no object of the fixtures, which the check of
+  the versions reads.
+- A registration of a panel or a menu item is counted among those of its kind
+  and its versions by its whole name, so that a panel of `v1beta2` after one
+  of `v1beta2` and `v1beta1` is the first of its versions. A view listed as
+  pending that is not registered any longer is a problem of the registrations,
+  and the list of the pending views ends with the session of the walk of the
+  demo: a unit case fails once its file is there while a view is pending.
+- Loading is proven by the four cases that P7 cites, the two of the details
+  among them: "shows the spinner, never Unknown, in the place of the marks
+  whose inputs are still loading" was left out, and a unit case now names
+  each.
+- An entry is named in the problems of its checks by its place, its state and
+  the part that its screenshots name (`entryName`): the tree of a state as it
+  opens and with every node expanded, and the two nodes of `no-status`, are
+  told apart.
+- A link of the host followed from the details of a Cluster or of a node opens
+  its details over those of the extension, which stay open under them, by the
+  title that they had before the click; and a second reference with the same
+  text, or the same target, is followed through its own control, by its place
+  among those that share it.
+- The color under a mark, for its ratio, composes the backgrounds of the
+  elements under it that are not transparent, from the nearest, down to the
+  first that is opaque (`underOf`): one with an alpha lets the next show
+  through, where the reader took the nearest as opaque. White, the canvas of a
+  frame, is under them when none is opaque; whether a theme leaves a frame with
+  no opaque background is seen in the app alone.
+- AGENTS.md and TESTING.md say which checks the walk runs, each on the entries
+  that the catalog gives it, one line and the tooltips among them, and what
+  the test that the walk only reads fails on.
+- A value of a row of the details that a view leaves empty is a row with no
+  value, though the host draws a dash in it (freelens:drawer-item.scss:36-38):
+  the dash is the host's, and the rule asks the view to hide an optional row or
+  to say "N/A" (P10). The rule reads the text of the value, which holds no
+  dash.
+- Decided while making the plants agree with these readers: the badge of
+  `NO_TOOLTIP` is a copy, never a badge deaf to the pointer, and the plant
+  runs at the size of the walk. The walk hovers a cell that is cut on the
+  element that cuts it, by its test id, and waits for that element to receive
+  the pointer: a badge deaf to the pointer took no hover, and showed no tooltip
+  only once the bound of the tooltips had passed, while the hover went on
+  trying. The host binds the tooltip to the element of the badge, with
+  listeners of the pointer (freelens:tooltip.tsx:86-88), which a copy does not
+  carry. The check makes the window 1024 px wide for the rule of the tooltips
+  and gives it back, and the plant follows its row through both.
+- Decided while making the plants agree with these readers: every other plant
+  changes the element that the reader of its check reads now, and expects the
+  words that the check writes now, after the name of the entry, so no word of
+  a plant changed. `EMPTY_ROW` empties the value of the row Tree, which the
+  reader of the rows of the details reads as its text, with no dash; the marks
+  that `BORDER`, `LOW_CONTRAST` and `PARTS_TOGETHER` change are read window by
+  window by the reader of the marks, and by the reader of the parts among the
+  children of what holds them; and every name of the fixtures, which
+  `TWO_LINES` lets wrap, wraps at its hyphens. `OVERFLOW` stays planted out of
+  the flow, since this pull request adds no reader of the widths of a view.
+- Decided while making the plants agree with these readers: a second
+  reference with the same text, or the same target, needs no other change than
+  the one above on the links of the host, since the walk judges that what
+  opened is what the reference read names, the details of the host at the
+  address of its `href`, or the target of its `data-capi-opens`
+  (`openedProblems`): a control that is not the one read fails there.
+- Decided while fixing the wait for the slide of a drawer, which the walk in
+  the CI of this round waited for in vain on the places cluster-details and
+  host-details: the host keeps no closed drawer. `Animate` sets the class
+  `leave` on a drawer that closes and renders nothing at the end of its
+  slide, 100 ms; a drawer opened again within that slide cancels that end and
+  keeps `leave`, which comes after `enter` in the rules of the host, so the
+  drawer stays open out of the window, to its right
+  (freelens:animate.tsx:60-89; freelens:animate.scss:25-39). The walk opened
+  the details of an entry a few milliseconds after the address of its page
+  had closed them: the entries opened again to follow their references,
+  `healthy` and `deleting` of cluster-details and `healthy` of host-details,
+  and once `scaling-up-held`, had their own drawer kept out of the window,
+  and the wait ran out its 60 seconds. So the walk waits for every drawer to
+  leave before the address that opens the details, in the three ways that
+  close them first: the page of the Clusters, the list of the host and the
+  node of a step (`left`); and the wait for the slide still reads every
+  drawer, since each drawer that the frame then holds is open or sliding. A
+  wait that left out the drawers with `leave` would have had the walk read
+  details that the window does not show. The waits read the page, so they
+  have no unit case ("Seen failing"): only the walk in CI shows the drawers
+  leave and the details open, since no machine at hand runs Freelens.
+- Decided while taking `main` in, once the third pull request of SPEC-0006 had
+  brought the page of the overview and its entry of the sidebar there before
+  this one: P17 has a view add its entries in the pull request of its sessions,
+  and of that pull request and the one of the walk, the one that lands second.
+  The sessions of the overview come with the fourth pull request of SPEC-0006,
+  which lands after this one, so its page is listed as pending with that pull
+  request, and its entry of the sidebar, which the walk opens on the demo
+  cluster alone (P7), with the walk of the demo, as the other entries of the
+  sidebar. Since the session of the walk of the demo fails a unit case while a
+  view is pending, of the walk of the demo and the sessions of the overview, the
+  pull request that lands second leaves nothing pending. The case of the
+  registrations that names the pending views lists the four, and the case of a
+  page more names a page that is not registered.
+
+What the spec got wrong or left unsaid, beside the decisions above: R16 has
+`writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on
+`main` it keeps `kamaji.clastix.io` too, since SPEC-0028, so its gap is the
+core API and every other group, which `WRITE_CORE` shows. F14 stays with the
+second pull request, which writes the reporter. F7 is measured for the walk on
+this cluster by the first run of this pull request in CI, in the job of the
+integration tests on `ubuntu-24.04-arm` (P4): the step of the tests ran 774 of
+its 1500 seconds, of which the walk took about two minutes, from the start of
+its session to the end of its check of "Safety", at 1280 by 900 with no
+screenshot, no resize and no tooltip; its 70 entries opened in 8.9, 50.9,
+18.4, 20.9 and 8.4 seconds by place, with the 30 references that four of them
+followed. So the limit of the step needs no change, the walk needs no step of
+its own and no apply of its own (P4, P6), and the places share the room that
+the step leaves (the limits above). The second pull request measures the walk
+of the demo, the start of the application and the command.
+
+What this pull request leaves: the resize of a column, the screenshots and the
+sizes, which run under the command; the keyboard path and its plants, and
+`NO_RESET`, with the walk on the demo cluster; the entries of the demo and the
+marks of TRY-IT.md; `pre-review-real.tests.ts`, the command, the report and the
+reporter, the `name` of the classes of the errors of the environment and
+`CommandFailure`, the two screenshots more of the restricted session, the end of
+the screenshots of the session of the tree, and the unit tests of the report,
+of the command, of the reporter and of the walkthrough: the second pull
+request. The workflow of the pass and its first full run: the third. The
+planted runs of this one, the planted builds and the session of the two
+extensions with `TEST_PLANT_SECRET_READ` among them, are seen failing before
+it is merged, in CI from a throwaway branch that is no part of the pull
+request, made once the fixes of its reviews are in, since no machine at hand
+runs the application: until then they are not written down as seen failing.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

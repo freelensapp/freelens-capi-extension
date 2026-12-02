@@ -43,7 +43,9 @@
 //
 // With TEST_PLANT_TENANT_READ set, the session lists the TenantControlPlanes of the namespace from the frame while the
 // Kamaji extension is disabled, and with TEST_PLANT_SECRET_READ the Secrets of the namespace, each through the API of
-// the host: the runs that show the check of step 6 and the check of the Secrets of step 7 failing once. With
+// the host: the runs that show the check of step 6 and the check of the Secrets of step 7 failing once. Each plant is
+// a branch inside the case that it plants for, the first in that of step 6 and the second at the start of that of step
+// 7, so that a run with neither registers no planted case and skips nothing (SPEC-0007, P8). With
 // TEST_SCREENSHOTS_DIR set it takes the screenshots of the row Tenant as a link and of the details of the host of the
 // tenant over those of the extension, for the check of the themes.
 
@@ -648,16 +650,16 @@ describe.skipIf(definitions === undefined)("the Clusters with the Kamaji extensi
     300 * 1000,
   );
 
-  it.runIf(process.env.TEST_PLANT_SECRET_READ)(
-    "plants a list of the Secrets of the namespace from the frame of the cluster, which the check of the Secrets sees (7)",
-    async () => {
+  it("sends no request but a GET, a list or a watch, to the groups that the views read, kamaji.clastix.io among them, and none that reads a Secret, and leaves every object of the namespace at the version that it had or that a write of the session gave it (7; Safety)", async () => {
+    // The planted read of the Secrets is a branch of this case, which it plants for, as the read of the
+    // TenantControlPlanes is a branch of the case of step 6, so that a normal run registers no planted case and skips
+    // nothing (SPEC-0007, P8).
+    if (process.env.TEST_PLANT_SECRET_READ) {
       await opened().frame.evaluate(async (namespace) => {
         await globalThis.FreelensExtensionApi.Renderer?.K8sApi.secretsApi.list({ namespace });
       }, NAMESPACE);
-    },
-  );
+    }
 
-  it("sends no request but a GET, a list or a watch, to the groups that the views read, kamaji.clastix.io among them, and none that reads a Secret, and leaves every object of the namespace at the version that it had or that a write of the session gave it (7; Safety)", () => {
     const requests = recorder?.requests() ?? [];
     const writes = writesOfTheFrame(requests);
     const ofSecrets = secretRequests(requestsBetween(requests, safetyFrom));

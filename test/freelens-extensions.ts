@@ -1217,6 +1217,29 @@ export const Renderer = {
   LensExtension: class LensExtension {
     readonly name: string;
 
+    // The nineteen fields of the registrations of a renderer extension of 2.1.0, each empty until the extension fills
+    // it, as the host has them (freelens:packages/core/src/extensions/lens-renderer-extension.ts:60-85), so that the
+    // cases of the registrations read every field from the extension that they build (SPEC-0007, P5).
+    globalPages: unknown[] = [];
+    clusterPages: unknown[] = [];
+    clusterPageMenus: unknown[] = [];
+    clusterFrameComponents: unknown[] = [];
+    appPreferences: unknown[] = [];
+    appPreferenceTabs: unknown[] = [];
+    entitySettings: unknown[] = [];
+    statusBarItems: unknown[] = [];
+    kubeObjectDetailItems: unknown[] = [];
+    kubeObjectMenuItems: unknown[] = [];
+    kubeWorkloadsOverviewItems: unknown[] = [];
+    commands: unknown[] = [];
+    welcomeMenus: unknown[] = [];
+    catalogEntityDetailItems: unknown[] = [];
+    topBarItems: unknown[] = [];
+    additionalCategoryColumns: unknown[] = [];
+    customCategoryViews: unknown[] = [];
+    kubeObjectHandlers: unknown[] = [];
+    customResources: unknown[] = [];
+
     constructor(manifest: { name?: string } = {}) {
       this.name = manifest.name ?? "@freelensapp/capi-extension";
     }
