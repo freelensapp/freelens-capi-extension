@@ -133,14 +133,16 @@ function lastLayout(): LayoutProps {
   return calls[calls.length - 1][0] as unknown as LayoutProps;
 }
 
-async function loadEvery(namespaces: string[]) {
+async function loadEvery(namespaces: string[], onlyKinds?: string[]) {
   const props = lastLayout();
 
   await act(async () => {
     await Promise.all(
-      [props.store, ...props.dependentStores].map((adapter) =>
-        adapter.loadAll({ namespaces, reqInit: { signal: new AbortController().signal }, onLoadFailure: vi.fn() }),
-      ),
+      [props.store, ...props.dependentStores]
+        .filter((adapter) => onlyKinds === undefined || onlyKinds.includes(adapter.api.kind))
+        .map((adapter) =>
+          adapter.loadAll({ namespaces, reqInit: { signal: new AbortController().signal }, onLoadFailure: vi.fn() }),
+        ),
     );
   });
   // The read of the providers ends its first loads.
@@ -282,6 +284,33 @@ describe("the states of the reads of the Clusters (P15)", () => {
     expect(screen.getByTestId("capi-overview-providers")).toBeDefined();
     expect(screen.getByTestId("capi-overview-not-counted").textContent).toBe("not counted");
     expect(screen.getByText(/clusters\.cluster\.x-k8s\.io is forbidden/)).toBeDefined();
+  });
+
+  it("says Partial over the parts, and Not counted in the panel of the Machines, never a zero, when the Machines are refused in one namespace of two, which holds them back in both", async () => {
+    const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS]);
+    const refusal = new Error("Failed to load /apis/cluster.x-k8s.io/v1beta2/machines", {
+      cause: {
+        kind: "Status",
+        code: 403,
+        message:
+          'machines.cluster.x-k8s.io is forbidden: cannot list resource "machines" in the namespace "freelens-capi-rolling-out"',
+      },
+    });
+
+    hold(stores, ["healthy"]);
+    select(["freelens-capi-healthy", "freelens-capi-rolling-out"]);
+    if (stores.machines !== undefined) stores.machines.failures = [refusal];
+    render(pageOf());
+    await loadEvery(["freelens-capi-healthy", "freelens-capi-rolling-out"]);
+    await loadEvery(["freelens-capi-healthy", "freelens-capi-rolling-out"], ["DevCluster"]);
+    await runSlices();
+
+    expect(document.querySelector('[data-testid^="capi-notice-"]')?.textContent).toMatch(/Machines/);
+    // The store names no namespace in a failure, so the page holds the Machines back in both (SPEC-0004, P25).
+    expect(screen.getByTestId("capi-overview-panel-Machine-state").textContent).toBe(
+      'Not counted: machines.cluster.x-k8s.io is forbidden: cannot list resource "machines" in the namespace "freelens-capi-rolling-out" Reading them takes list and watch on machines of cluster.x-k8s.io.',
+    );
+    expect(screen.queryByTestId("capi-overview-panel-Machine-title")).toBeNull();
   });
 
   it("says, on a cluster that serves the Clusters at an older version alone, what the page of the Clusters says, with the providers from the definitions", () => {

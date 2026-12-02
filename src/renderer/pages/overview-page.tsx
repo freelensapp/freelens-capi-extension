@@ -61,7 +61,7 @@ import {
 } from "../../common/views/overview-providers";
 import { reasonsOf, shownReasons } from "../../common/views/overview-reasons";
 import { providersVersion } from "../../common/views/providers";
-import { isListReady, listNotices, listOutcome, TIME } from "../../common/views/read-state";
+import { isListReady, listNotices, listOutcome, namespaceRead, TIME } from "../../common/views/read-state";
 import { addressOf, treeParams } from "../../common/views/tree-address";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { ErrorBoundary } from "../components/error-boundary";
@@ -350,23 +350,28 @@ class OverviewModel extends ListModel {
 function panelReadOf(reads: ReadsState, kind: ReadKind | undefined): PanelRead {
   if (kind === undefined || kind.store === undefined) return { state: "not-served" };
 
-  const outcome = listOutcome(reads, storeKey(kind.store));
+  const key = storeKey(kind.store);
+  const outcome = listOutcome(reads, key);
 
-  switch (outcome.state) {
-    case "loading":
-      return { state: "loading" };
-    case "read":
-      return { state: "read" };
-    case "partial":
-      return { state: "in-part" };
-    case "restricted":
-    case "failed":
-      return {
-        state: "not-counted",
-        reason: outcome.failures[0]?.message ?? "",
-        permission: outcome.state === "restricted" ? `list and watch on ${kind.resource} of ${kind.group}` : "",
-      };
+  if (outcome.state === "loading") return { state: "loading" };
+
+  // The page holds a kind back in every namespace of a load that failed, since the store names no namespace in a
+  // failure (SPEC-0004, P25): what the panel counts is what the namespaces that are not held back gave.
+  const namespaces = reads.filter?.namespaces ?? [];
+  const held = namespaces.filter((namespace) => namespaceRead(reads, key, namespace).state === "held");
+  const failures = outcome.state === "read" ? [] : outcome.failures;
+
+  if (namespaces.length > 0 && held.length === namespaces.length) {
+    return {
+      state: "not-counted",
+      reason: failures[0]?.message ?? "",
+      permission:
+        failures.length > 0 && failures.every((failure) => failure.refused)
+          ? `list and watch on ${kind.resource} of ${kind.group}`
+          : "",
+    };
   }
+  return held.length > 0 || outcome.state === "partial" ? { state: "in-part" } : { state: "read" };
 }
 
 // The panels of the numbers, from the Clusters read, their objects, and how each kind was read (P4).
