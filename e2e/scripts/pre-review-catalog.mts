@@ -12,7 +12,9 @@
 //
 // This first part holds the entries of M1 on the cluster of the definitions. The entries of the demo cluster, the
 // sidebar among them, which the walk opens there alone (P7), come with the walk of the demo, and until then the views
-// that only they open are listed as pending, with the pull request that brings them (`PENDING_VIEWS`).
+// that only they open are listed as pending, with the pull request that brings them (`PENDING_VIEWS`). The page of the
+// overview of SPEC-0006 came to `main` before this part: its entries come with the pull request of its sessions (P17),
+// and it is listed as pending until then.
 //
 // A module with no effect: the sessions of the walk import it, as do its unit tests and the command of the pass.
 
@@ -529,16 +531,22 @@ export const CATALOG: readonly Entry[] = DEFINITIONS_ENTRIES;
 export const EVERY_STATE_PLACES: readonly Place[] = ["clusters", "cluster-details", "cluster-tree"];
 
 // The registrations that no entry opens yet, each with the pull request that brings its entries: the entries of the
-// sidebar, which the walk opens on the demo cluster alone (P7), come with the walk of the demo. The cases of the
-// registrations accept them with no entry, and fail on one of them that has an entry, or that is not registered; and
-// the list ends with the session of the walk of the demo, `PENDING_UNTIL`, whose file fails a unit case while a view is
-// pending.
+// sidebar, which the walk opens on the demo cluster alone (P7), come with the walk of the demo, and the page of the
+// overview with the pull request of its sessions, the fourth of SPEC-0006, which lands after this part (P17). The cases
+// of the registrations accept them with no entry, and fail on one of them that has an entry, or that is not registered;
+// and the list ends with the session of the walk of the demo, `PENDING_UNTIL`, whose file fails a unit case while a view
+// is pending, so that of the walk of the demo and the sessions of the overview, the pull request that lands second
+// leaves nothing pending.
 export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
 
 export const PENDING_VIEWS: Readonly<Record<string, string>> = {
   [viewName({ field: "clusterPageMenus", id: "cluster-api" })]:
     "The second pull request of SPEC-0007, the walk on the demo cluster",
   [viewName({ field: "clusterPageMenus", id: "clusters", parentId: "cluster-api" })]:
+    "The second pull request of SPEC-0007, the walk on the demo cluster",
+  [viewName({ field: "clusterPages", id: "overview" })]:
+    "The fourth pull request of SPEC-0006, the sessions of the overview, which add its entries (SPEC-0007, P17)",
+  [viewName({ field: "clusterPageMenus", id: "overview", parentId: "cluster-api" })]:
     "The second pull request of SPEC-0007, the walk on the demo cluster",
 };
 

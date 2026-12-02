@@ -385,11 +385,14 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
       "clusterPageMenus clusters under cluster-api",
     );
     expect(viewName({ field: "clusterPages", id: "clusters" })).toBe("clusterPages clusters");
-    // The two entries of the sidebar are opened on the demo cluster alone, whose entries come with the second pull
-    // request: pending until then, and no entry names them.
+    // The entries of the sidebar are opened on the demo cluster alone, whose entries come with the second pull
+    // request, and the page of the overview with the sessions of the overview, the fourth pull request of SPEC-0006
+    // (SPEC-0007, P17): pending until then, and no entry names them.
     expect(Object.keys(PENDING_VIEWS)).toEqual([
       "clusterPageMenus cluster-api",
       "clusterPageMenus clusters under cluster-api",
+      "clusterPages overview",
+      "clusterPageMenus overview under cluster-api",
     ]);
     expect(CATALOG.some((entry) => viewName(entry.view) in PENDING_VIEWS)).toBe(false);
   });
@@ -397,9 +400,9 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
   it("report a page more, by its field and its id", () => {
     const fields = fieldsOf(extension());
 
-    fields.clusterPages = [...fields.clusterPages, { id: "overview", components: {} }];
+    fields.clusterPages = [...fields.clusterPages, { id: "machines", components: {} }];
 
-    expect(registrationProblems(fields)).toEqual(["The registration clusterPages overview has no entry"]);
+    expect(registrationProblems(fields)).toEqual(["The registration clusterPages machines has no entry"]);
   });
 
   it("report a panel of another kind, and one of other versions, by its field, its kind and its versions", () => {

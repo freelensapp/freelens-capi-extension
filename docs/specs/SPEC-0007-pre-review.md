@@ -3258,6 +3258,19 @@ readers, under the delegation for M1:
   details that the window does not show. The waits read the page, so they
   have no unit case ("Seen failing"): only the walk in CI shows the drawers
   leave and the details open, since no machine at hand runs Freelens.
+- Decided while taking `main` in, once the third pull request of SPEC-0006 had
+  brought the page of the overview and its entry of the sidebar there before
+  this one: P17 has a view add its entries in the pull request of its sessions,
+  and of that pull request and the one of the walk, the one that lands second.
+  The sessions of the overview come with the fourth pull request of SPEC-0006,
+  which lands after this one, so its page is listed as pending with that pull
+  request, and its entry of the sidebar, which the walk opens on the demo
+  cluster alone (P7), with the walk of the demo, as the other entries of the
+  sidebar. Since the session of the walk of the demo fails a unit case while a
+  view is pending, of the walk of the demo and the sessions of the overview, the
+  pull request that lands second leaves nothing pending. The case of the
+  registrations that names the pending views lists the four, and the case of a
+  page more names a page that is not registered.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on
