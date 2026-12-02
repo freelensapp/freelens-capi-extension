@@ -1066,8 +1066,32 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       };
 
       expect(buttons.filter((button) => button.pressed).map((button) => button.value)).toEqual([""]);
-      expect(countOf("")).toBe(LOOKS.length);
-      expect(countOf("all")).toBe(states.length);
+
+      // Every button with the count that the expectations give: the Clusters that need a look; those of each health,
+      // from the groups of the panel of the Clusters, a stale Healthy among the Healthy ones and a Cluster with no health
+      // under no button; the stale ones; those that are changing, from the rows of "What is changing" at the capture;
+      // and every Cluster.
+      const clusterGroups = summedPanel("Cluster", STATES);
+      const ofHealth = (health: string) =>
+        clusterGroups
+          .filter((group) => group.words === health || group.words.startsWith(`${health},`))
+          .reduce((sum, group) => sum + group.count, 0);
+
+      expect(Object.fromEntries(buttons.map((button) => [button.value, countOf(button.value)]))).toEqual({
+        "": LOOKS.length,
+        "health:Unhealthy": ofHealth("Unhealthy"),
+        "health:Degraded": ofHealth("Degraded"),
+        "health:Unknown": ofHealth("Unknown"),
+        "health:Healthy": ofHealth("Healthy"),
+        stale: clusterGroups.reduce(
+          (sum, group) => sum + (group.words === "Healthy, stale" ? group.count : group.stale),
+          0,
+        ),
+        changing: new Set(
+          STATES.flatMap((state) => EXPECTED_CHANGES[state]?.capture ?? []).map((line) => line.split(" | ")[0]),
+        ).size,
+        all: states.length,
+      });
 
       // Every Cluster of the fixtures with "Every Cluster".
       await filterButton(overview, "all").click();
