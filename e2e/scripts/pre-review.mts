@@ -27,6 +27,7 @@ import {
 } from "node:fs";
 import { homedir, platform, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { openDefinitions, openRealProject } from "./commands.mts";
 import {
@@ -61,6 +62,8 @@ import type { RunFacts, SessionsEnd, SpecText, Walk, WalkRecord } from "./pre-re
 import type { SessionLine } from "./pre-review-reporter.mts";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
+// The reporter of the pass, by its absolute path, which Vitest loads as it is given (P16).
+const REPORTER = fileURLToPath(new URL("./pre-review-reporter.mts", import.meta.url));
 const ENDPOINT = "http://127.0.0.1:9223";
 const MACHINE = { checkout: ROOT, home: homedir(), temporary: tmpdir() };
 // The ceilings of P2, taken from the workflows until the runs give their own (F7).
@@ -194,16 +197,7 @@ function runSessions(cluster: WalkCluster, walkOnly: boolean, env: Record<string
     if (left <= 0) break;
     spawnSync(
       "pnpm",
-      [
-        "exec",
-        "vitest",
-        "run",
-        "--config",
-        config,
-        file,
-        "--reporter=./e2e/scripts/pre-review-reporter.mts",
-        "--reporter=default",
-      ],
+      ["exec", "vitest", "run", "--config", config, file, `--reporter=${REPORTER}`, "--reporter=default"],
       { cwd: ROOT, env, stdio: "inherit", timeout: left },
     );
   }
