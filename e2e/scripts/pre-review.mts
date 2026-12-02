@@ -37,6 +37,7 @@ import {
   FULL_THEMES,
   kindClusterOf,
   leftProblems,
+  MILESTONE,
   mainLogProblems,
   narrowedBy,
   newOutputProblems,
@@ -673,6 +674,7 @@ async function walk(args: Extract<Arguments, { form: "walk" }>): Promise<number>
   const commit = git(["rev-parse", "HEAD"]);
   const judged = writeReport(
     {
+      milestone: MILESTONE,
       extension: { version: "", commit, clean: true },
       built: "found",
       freelens: { version: "", commit: "", v210: false },
@@ -722,6 +724,7 @@ function report(
   }
 
   const facts: RunFacts = {
+    milestone: MILESTONE,
     extension: {
       version: (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version: string }).version,
       commit,

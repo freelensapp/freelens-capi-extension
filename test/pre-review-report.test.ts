@@ -28,6 +28,7 @@ const SMALL: readonly Entry[] = [
 ];
 
 const FACTS: RunFacts = {
+  milestone: "M1",
   extension: { version: "0.1.0", commit: "0123456789abcdef0123456789abcdef01234567", clean: true },
   built: "built",
   freelens: { version: "2.1.0", tag: "v2.1.0", commit: "c4700f9", v210: true },
@@ -528,7 +529,7 @@ describe("the decisions under the delegation (P14)", () => {
     .map((file) => ({ file: `docs/specs/${file}`, text: readFileSync(`docs/specs/${file}`, "utf8") }));
 
   it("list each spec of M1 approved under the delegation, with the line of its approval and its marked rules, each with the link to its spec at the commit; SPEC-0001 left out", () => {
-    const section = delegationSection(specs, "abc1234").join("\n");
+    const section = delegationSection(specs, "abc1234", "M1").join("\n");
 
     for (const spec of ["SPEC-0002", "SPEC-0003", "SPEC-0004", "SPEC-0005", "SPEC-0006", "SPEC-0007", "SPEC-0028"]) {
       expect(section).toMatch(
@@ -542,6 +543,9 @@ describe("the decisions under the delegation (P14)", () => {
     expect(section).toMatch(/SPEC-0002-test-environment\.md\)\n\n[^\n]+\n\nNo rule is marked: the spec as a whole\./);
     expect(section).toContain("Approved on 2026-11-22 under the maintainer's delegation");
     expect(section).toMatch(/\n- P1: Proposed: the pass has three parts, each a file of the kind that its job needs\./);
+    // The section of another milestone lists none of the specs of M1.
+    expect(delegationSection(specs, "abc1234", "M2").join("\n")).not.toMatch(/### \[SPEC-/);
+    expect(writeReport({ ...FACTS, milestone: "M2" }, [], specs, PATHS, SMALL).text).not.toMatch(/### \[SPEC-0007/);
   });
 
   it("list a spec whose approval names the delegation and one that marks no rule as a whole, leave out one whose approval no longer names it, and tell a mark from a mention", () => {
@@ -551,13 +555,12 @@ describe("the decisions under the delegation (P14)", () => {
     });
     const delegated = "Approved on 2026-12-02 under the maintainer's delegation for the work inside M1";
 
-    expect(delegationSection([spec(delegated, "Nothing is marked here.")], "c").join("\n")).toContain(
+    expect(delegationSection([spec(delegated, "Nothing is marked here.")], "c", "M1").join("\n")).toContain(
       "No rule is marked: the spec as a whole.",
     );
-    expect(delegationSection([spec("Approved by the maintainer on 2026-12-02", "Proposed: a rule.")], "c")).toEqual([
-      "## Decisions under the delegation",
-      "",
-    ]);
+    expect(
+      delegationSection([spec("Approved by the maintainer on 2026-12-02", "Proposed: a rule.")], "c", "M1"),
+    ).toEqual(["## Decisions under the delegation", ""]);
     expect(
       decisionsOf(
         '## Design\n\nA rule is marked with the word "Proposed:" where it starts.\n\n| Proposed: in a cell |\n\nProposed: a mark with no number. It has two sentences.\n\n**P3.** Decided: a numbered one. More.\n\n- An item. Proposed: a mark inside an item. After it.\n',

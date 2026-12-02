@@ -128,6 +128,8 @@ export interface Walk {
 
 // What the head of the report says of a run (P14).
 export interface RunFacts {
+  // The milestone that the pass comes before, whose specs approved under the delegation the report lists.
+  readonly milestone: string;
   readonly extension: { readonly version: string; readonly commit: string; readonly clean: boolean };
   readonly built: "built" | "found";
   readonly freelens: {
@@ -460,7 +462,7 @@ export function decisionsOf(text: string): string[] {
 // The section "Decisions under the delegation" (P14): each spec of the milestone whose approval says that it was
 // approved under the delegation, with the line of its approval and its decisions, each with the link to the spec at the
 // commit of the run; one that marks no rule listed as a whole.
-export function delegationSection(specs: readonly SpecText[], commit: string, milestone = "M1"): string[] {
+export function delegationSection(specs: readonly SpecText[], commit: string, milestone: string): string[] {
   const lines = ["## Decisions under the delegation", ""];
 
   for (const spec of specs) {
@@ -606,7 +608,7 @@ export function writeReport(
     "",
     ...(measured.length === 0 ? ["Nothing."] : measured),
     "",
-    ...delegationSection(specs, facts.extension.commit),
+    ...delegationSection(specs, facts.extension.commit, facts.milestone),
   ];
 
   return {
