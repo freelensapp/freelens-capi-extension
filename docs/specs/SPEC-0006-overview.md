@@ -3994,10 +3994,13 @@ and not by the maintainer, each for the review of the milestone:
   stops alone, its loads and its watch ended and the store forgotten, in the
   microtask of the release of the last holder that needs it, as the read
   itself does (H17): the two runs of an effect and a navigation from the
-  overview to itself keep one store and one list. A holder that does not need
-  the inventory never reads it anew, so that the page of the Clusters, which
+  overview to itself keep one store and one list. The inventory is never read
+  anew while no holder needs it, so that the page of the Clusters, which
   takes the read in the task in which the overview lets it go, sends no list
-  of the inventory for a store that stops at the end of that task.
+  of the inventory for a store that stops at the end of that task; while a
+  holder needs it, one that does not, as the details over the overview, takes
+  the read as any holder does, and a refused or a not followed inventory is
+  read anew with the other sources.
 - **The kinds of both lists.** `pageKinds` and `PageKinds` move unchanged from
   the page of the Clusters to `src/renderer/reads/page-stores.ts`, the items
   typed by the one field that they read, `spec`, and the page imports them;
