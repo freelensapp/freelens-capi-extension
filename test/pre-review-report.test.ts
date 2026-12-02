@@ -1,0 +1,329 @@
+// The writer of the report of the pass before a milestone review (SPEC-0007, "Tests", "Unit", `pre-review-report.test.ts`;
+// P14, P16), on records made for it and on the specs of the repository as they are.
+
+import { readdirSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { CATALOG } from "../e2e/scripts/pre-review-catalog.mts";
+import {
+  checkRows,
+  cleanLine,
+  decisionsOf,
+  delegationSection,
+  sessionRows,
+  writeReport,
+} from "../e2e/scripts/pre-review-report.mts";
+
+import type { Entry } from "../e2e/scripts/pre-review-catalog.mts";
+import type { RunFacts, Walk, WalkRecord } from "../e2e/scripts/pre-review-report.mts";
+
+const PATHS = { checkout: "/work/capi", home: "/home/someone", temporary: "/tmp" };
+
+// Two entries of the page of the Clusters on the cluster of the definitions, with the rule of the empty cells.
+const ENTRY = CATALOG.find((entry) => entry.place === "clusters" && entry.rules.includes("empty-cells")) as Entry;
+const SMALL: readonly Entry[] = [
+  { ...ENTRY, state: "every-state", rules: ["empty-cells"] },
+  { ...ENTRY, state: "no-match", rules: ["empty-cells"] },
+];
+
+const FACTS: RunFacts = {
+  extension: { version: "0.1.0", commit: "0123456789abcdef0123456789abcdef01234567", clean: true },
+  built: "built",
+  freelens: { version: "2.1.0", tag: "v2.1.0", commit: "c4700f9", v210: true },
+  states: ["healthy"],
+  themes: ["freelens-dark", "freelens-light"],
+  sizes: { "freelens-dark definitions": "all", "freelens-light definitions": "base" },
+  asked: ["freelens-dark definitions", "freelens-light definitions"],
+  narrowed: [],
+};
+
+const end: WalkRecord = { type: "end", how: "ended", started: "2026-12-02T10:00:00Z", ended: "2026-12-02T10:20:00Z" };
+
+function check(state: string, rule: string, problems: string[] = [], read = 10): WalkRecord {
+  return { type: "check", entry: `clusters ${state}`, place: "clusters", rule, read, problems };
+}
+
+function walk(theme: string, records: readonly WalkRecord[], overrides: Partial<Walk> = {}): Walk {
+  return {
+    theme,
+    cluster: "definitions",
+    commit: FACTS.extension.commit,
+    records,
+    sessions: [],
+    expectedSessions: [],
+    started: "2026-12-02T10:00:00Z",
+    ...overrides,
+  };
+}
+
+// Every check of P9 and the rule of the empty cells, held, on both entries.
+function held(theme: string): Walk {
+  return walk(theme, [
+    ...["every-state", "no-match"].flatMap((state) =>
+      ["errors", "requests", "parts", "theme", "writes", "empty-cells"].map((rule) => check(state, rule)),
+    ),
+    end,
+  ]);
+}
+
+describe("the rows of the checks (P14)", () => {
+  it("write a row that passed with its counts and what was read", () => {
+    const rows = checkRows([held("freelens-dark"), held("freelens-light")], FACTS.asked, SMALL);
+    const cells = rows.find(
+      (row) => row.sentence === "The page of the Clusters: no cell of a column of the list is empty",
+    );
+
+    expect(rows).toHaveLength(6);
+    expect(cells).toEqual({
+      sentence: "The page of the Clusters: no cell of a column of the list is empty",
+      outcome: "passed",
+      lines: ["2 themes, 4 checks of entries, 40 elements read"],
+    });
+  });
+
+  it("write a row that failed in two entries, each on a line with what was expected and what was found", () => {
+    const failing = walk("freelens-dark", [
+      check("every-state", "empty-cells", ["clusters every-state: the cell version of healthy is empty"]),
+      check("no-match", "empty-cells", ["clusters no-match: the cell age of paused is empty"]),
+      end,
+    ]);
+    const row = checkRows([failing, held("freelens-light")], FACTS.asked, SMALL).find((each) =>
+      each.sentence.endsWith("no cell of a column of the list is empty"),
+    );
+
+    expect(row?.outcome).toBe("FAILED");
+    expect(row?.lines).toEqual([
+      "freelens-dark: clusters every-state: the cell version of healthy is empty",
+      "freelens-dark: clusters no-match: the cell age of paused is empty",
+    ]);
+  });
+
+  it("write a row that held in one theme and did not run in the other as not run, and one that failed in a theme and did not run in another as FAILED with both", () => {
+    const cut = walk("freelens-light", [check("every-state", "empty-cells")]);
+    const notRun = checkRows([held("freelens-dark"), cut], FACTS.asked, SMALL).find((each) =>
+      each.sentence.endsWith("no cell of a column of the list is empty"),
+    );
+
+    expect(notRun?.outcome).toBe("not run");
+    expect(notRun?.lines).toEqual([
+      "freelens-light, clusters no-match: the walk was cut: its records have no closing line",
+      "held in 2 of 2 themes",
+    ]);
+
+    const failing = walk("freelens-dark", [check("every-state", "empty-cells", ["clusters every-state: empty"]), end]);
+    const both = checkRows([failing], FACTS.asked, SMALL).find((each) =>
+      each.sentence.endsWith("no cell of a column of the list is empty"),
+    );
+
+    expect(both?.outcome).toBe("FAILED");
+    expect(both?.lines).toContain("freelens-dark: clusters every-state: empty");
+    expect(both?.lines).toContain("not run: freelens-light, clusters every-state: no folder holds the walk");
+  });
+
+  it("give every row of the catalog with no record at all, each not run with its reason", () => {
+    const rows = checkRows([], ["freelens-dark definitions"]);
+
+    expect(rows.length).toBeGreaterThan(30);
+    expect(rows.every((row) => row.outcome === "not run")).toBe(true);
+    expect(rows[0].lines[0]).toMatch(/no folder holds the walk$/);
+  });
+});
+
+describe("the rows of the sessions of P8 (P14, P16)", () => {
+  it("write a case from its line, a skipped case as not run and a failure of the environment, and a session with no line or a file with no closing line as failures of the environment", () => {
+    const file = "integration/__tests__/clusters-restricted.tests.ts";
+    const lines = [
+      { file, name: "case 1", state: "passed" as const, errors: [], outcome: "passed" as const },
+      { file, name: "case 2", state: "skipped" as const, errors: [], outcome: "skipped" as const },
+      { file, name: "case 3", state: "failed" as const, errors: ["AssertionError"], outcome: "failed" as const },
+    ];
+    const { rows, environment } = sessionRows([
+      walk("freelens-dark", [end], {
+        sessions: lines,
+        expectedSessions: [file, "integration/__tests__/clusters-kamaji.tests.ts"],
+      }),
+    ]);
+
+    expect(rows.map((row) => row.outcome)).toEqual(["passed", "not run", "FAILED"]);
+    expect(environment).toEqual([
+      "freelens-dark definitions: the file of the sessions has no closing line",
+      `freelens-dark, ${file}: case 2: skipped`,
+      "freelens-dark definitions: integration/__tests__/clusters-kamaji.tests.ts left no line",
+    ]);
+  });
+});
+
+describe("the report (P14, P16)", () => {
+  it("write the head from the facts of a run, with a tree that was not clean, a walk that attached, dist/ found built and a commit that is not that of v2.1.0", () => {
+    const { text } = writeReport(
+      {
+        ...FACTS,
+        extension: { ...FACTS.extension, clean: false },
+        built: "found",
+        attached: "http://127.0.0.1:9223",
+        freelens: { version: "2.1.0", tag: undefined, commit: "abcdef0", v210: false },
+      },
+      [held("freelens-dark"), held("freelens-light")],
+      [],
+      PATHS,
+      SMALL,
+    );
+
+    expect(text).toContain("with changes that are in no commit");
+    expect(text).toContain("found built, and not checked");
+    expect(text).toContain("attached at http://127.0.0.1:9223, an application that the command did not start");
+    expect(text).toContain("not the commit of the tag v2.1.0");
+    expect(text).toContain("- Themes walked: 2, freelens-dark, freelens-light");
+  });
+
+  it("give the four verdicts of P16 in the first lines, and every one that holds", () => {
+    const verdict = (walks: readonly Walk[], facts: RunFacts = FACTS) =>
+      writeReport(facts, walks, [], PATHS, SMALL).text.split("\n")[2];
+
+    expect(verdict([held("freelens-dark"), held("freelens-light")])).toBe("**Every automated check passed**");
+    expect(
+      verdict([walk("freelens-dark", [check("every-state", "empty-cells", ["empty"]), end]), held("freelens-light")]),
+    ).toMatch(/^\*\*FAILED: 1 checks failed\*\*$/);
+    expect(verdict([held("freelens-dark")])).toMatch(
+      /^\*\*The environment failed: freelens-light definitions: no folder holds the walk/,
+    );
+    expect(verdict([held("freelens-dark"), held("freelens-light")], { ...FACTS, narrowed: ["--walk-only"] })).toMatch(
+      /^\*\*Incomplete: 1 rows were not run; --walk-only\*\*$/,
+    );
+    expect(
+      verdict([held("freelens-dark"), held("freelens-light")], {
+        ...FACTS,
+        narrowed: ["--walk-only"],
+        byRequest: true,
+      }),
+    ).toMatch(/^\*\*Incomplete by request/);
+
+    const both = writeReport(
+      FACTS,
+      [walk("freelens-dark", [check("every-state", "empty-cells", ["empty"])]), held("freelens-light")],
+      [],
+      PATHS,
+      SMALL,
+    );
+
+    expect(both.exit).toBe(2);
+    expect(both.text.split("\n").slice(2, 5)).toEqual([
+      expect.stringMatching(/^\*\*The environment failed: freelens-dark definitions: the walk was cut/),
+      "**FAILED: 1 checks failed**",
+      expect.stringMatching(/^\*\*Incomplete: /),
+    ]);
+  });
+
+  it("write Not opened and For human judgment from the catalog with no record at all, and Measured from the records alone", () => {
+    const empty = writeReport(FACTS, [], [], PATHS).text;
+
+    expect(empty).toContain("## Not opened\n\n- Restricted and Partial");
+    expect(empty).toMatch(/## For human judgment\n\n- The page of the Clusters: /);
+    expect(empty).toContain("## Measured\n\nNothing.");
+
+    const measured = writeReport(
+      FACTS,
+      [
+        walk("freelens-dark", [
+          { type: "measured", text: "the control of the host input Search: Tab stops on it, its focus a line" },
+          end,
+        ]),
+      ],
+      [],
+      PATHS,
+      SMALL,
+    ).text;
+
+    expect(measured).toContain(
+      "- freelens-dark, definitions: the control of the host input Search: Tab stops on it, its focus a line",
+    );
+  });
+
+  it("give the screenshots by theme with their sizes", () => {
+    const { text } = writeReport(
+      FACTS,
+      [walk("freelens-dark", [{ type: "shot", file: "clusters-every-state.png", width: 1280, height: 900 }, end])],
+      [],
+      PATHS,
+      SMALL,
+    );
+
+    expect(text).toContain("- freelens-dark/clusters-every-state.png: 1280 by 900");
+  });
+
+  it("hold no path of the checkout, of the home, of the temporary directory, or under /@fs/", () => {
+    const quoted = "an error: /@fs/work/capi/src/x.ts, /home/someone/.kube/config and /tmp/pass-1/main.log";
+    const { text } = writeReport(
+      FACTS,
+      [walk("freelens-dark", [check("every-state", "errors", [quoted]), end])],
+      [],
+      PATHS,
+      SMALL,
+    );
+
+    expect(text).not.toMatch(/\/work\/capi|\/home\/someone|\/tmp\//);
+    expect(text).toContain("/@fs<checkout>/src/x.ts, <home>/.kube/config and <temporary>/pass-1/main.log");
+    expect(cleanLine("/home/someone/work", { ...PATHS, checkout: "/home/someone/work/capi" })).toBe("<home>/work");
+  });
+
+  it("refuse records of two commits", () => {
+    const { refused, exit } = writeReport(
+      FACTS,
+      [held("freelens-dark"), { ...held("freelens-light"), commit: "fedcba" }],
+      [],
+      PATHS,
+      SMALL,
+    );
+
+    expect(exit).toBe(2);
+    expect(refused).toMatch(/2 commits/);
+  });
+});
+
+describe("the decisions under the delegation (P14)", () => {
+  const specs = readdirSync("docs/specs")
+    .filter((file) => /^SPEC-\d{4}-.*\.md$/.test(file))
+    .sort()
+    .map((file) => ({ file: `docs/specs/${file}`, text: readFileSync(`docs/specs/${file}`, "utf8") }));
+
+  it("list each spec of M1 approved under the delegation, with the line of its approval and its marked rules, each with the link to its spec at the commit; SPEC-0001 left out", () => {
+    const section = delegationSection(specs, "abc1234").join("\n");
+
+    for (const spec of ["SPEC-0002", "SPEC-0003", "SPEC-0004", "SPEC-0005", "SPEC-0006", "SPEC-0007", "SPEC-0028"]) {
+      expect(section).toMatch(
+        new RegExp(
+          `### \\[${spec}-[a-z0-9-]+\\]\\(https://github.com/freelensapp/freelens-capi-extension/blob/abc1234/docs/specs/${spec}-`,
+        ),
+      );
+    }
+    expect(section).not.toMatch(/### \[SPEC-0001/);
+    // SPEC-0002 marks no rule, so it is listed as a whole.
+    expect(section).toMatch(/SPEC-0002-test-environment\.md\)\n\n[^\n]+\n\nNo rule is marked: the spec as a whole\./);
+    expect(section).toContain("Approved on 2026-11-22 under the maintainer's delegation");
+    expect(section).toMatch(/\n- P1: Proposed: the pass has three parts, each a file of the kind that its job needs\./);
+  });
+
+  it("list a spec whose approval names the delegation and one that marks no rule as a whole, leave out one whose approval no longer names it, and tell a mark from a mention", () => {
+    const spec = (approval: string, body: string) => ({
+      file: "docs/specs/SPEC-0099-test.md",
+      text: `# SPEC-0099: A test\n\n- **Milestone:** \`M1\`\n- **Approval:** ${approval}\n\n## Design\n\n${body}\n`,
+    });
+    const delegated = "Approved on 2026-12-02 under the maintainer's delegation for the work inside M1";
+
+    expect(delegationSection([spec(delegated, "Nothing is marked here.")], "c").join("\n")).toContain(
+      "No rule is marked: the spec as a whole.",
+    );
+    expect(delegationSection([spec("Approved by the maintainer on 2026-12-02", "Proposed: a rule.")], "c")).toEqual([
+      "## Decisions under the delegation",
+      "",
+    ]);
+    expect(
+      decisionsOf(
+        '## Design\n\nA rule is marked with the word "Proposed:" where it starts.\n\n| Proposed: in a cell |\n\nProposed: a mark with no number. It has two sentences.\n\n**P3.** Decided: a numbered one. More.\n\n- An item. Proposed: a mark inside an item. After it.\n',
+      ),
+    ).toEqual([
+      "Design: Proposed: a mark with no number.",
+      "P3: Decided: a numbered one.",
+      "Design: Proposed: a mark inside an item.",
+    ]);
+  });
+});

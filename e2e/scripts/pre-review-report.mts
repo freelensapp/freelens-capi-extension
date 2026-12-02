@@ -1,0 +1,503 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+// The writer of the report of the pass before a milestone review (SPEC-0007, P14), in the form of the template of the
+// kit, with its six additions: from the records of the walks and the lines of the reporter, which the command reads from
+// the folders of a run, and from the catalog, which gives the rows, "Not opened" and "For human judgment"; and the
+// section of the decisions under the delegation, from the specs of the repository at the commit of the run. Nobody fills
+// it in by hand. One function cleans every line that is written, the report, the records and the lines of the reporter,
+// of the paths of the machine (P13). A module with no effect: the command reads the files and writes what it gives.
+
+import { CATALOG, NOT_OPENED, RULES } from "./pre-review-catalog.mts";
+import { exitOf } from "./pre-review-command.mts";
+
+import type { Entry, Place, WalkCluster } from "./pre-review-catalog.mts";
+import type { Exit } from "./pre-review-command.mts";
+import type { SessionLine } from "./pre-review-reporter.mts";
+
+// The five checks of P9, which hold on every entry, beside the rules of P10 and P11 that the catalog gives.
+export const ENTRY_CHECKS = ["errors", "requests", "parts", "theme", "writes"] as const;
+
+// The sentence of each check and rule, after the name of its place.
+export const RULE_SENTENCES: Readonly<Record<string, string>> = {
+  errors: "no error in either process while an entry is open",
+  requests: "no failed request that an entry does not expect",
+  parts: "the parts that its spec gives it are there",
+  theme: "the walk is in the theme that it was given, in both frames",
+  writes: "no frame sends a request that is not a GET",
+  references: "a reference to an object is a link, or text when its target does not exist, and every link navigates",
+  "nested-links": "no link is nested in a link",
+  "empty-cells": "no cell of a column of the list is empty",
+  "empty-rows": "no row of the details is empty",
+  "raw-digits": "quantities are humanized, never raw runs of digits",
+  resize: "the columns of the list can be resized, and are given back",
+  "empty-state": "a filter that matches nothing shows the empty state",
+  "one-line": "a cell is one line, and the parts of a cell stand apart",
+  tooltips: "a long value is truncated, and has a tooltip",
+  overlap: "rows and their parts do not overlap, and nothing overflows the window",
+  colors: "no color is authored by the extension: a mark takes the token of its tone",
+  contrast: "the word of a mark keeps its contrast on the background of the mark",
+  keyboard: "the controls of the extension are reached by Tab and show their focus, which comes back after the details",
+};
+
+export const PLACE_TITLES: Readonly<Record<Place, string>> = {
+  sidebar: "The entry of the sidebar",
+  clusters: "The page of the Clusters",
+  "cluster-details": "The details of a Cluster",
+  "host-details": "The panel in the details of the host",
+  "cluster-tree": "The page of the tree",
+  "node-details": "The details of a node",
+};
+
+// A line of the records of a walk (P13): the outcome of one check of one entry, a measure, a screenshot, a check that
+// was not run with its reason, or the closing line that says how the walk ended.
+export type WalkRecord =
+  | {
+      readonly type: "check";
+      readonly entry: string;
+      readonly place: Place;
+      readonly rule: string;
+      readonly read: number;
+      readonly problems: readonly string[];
+    }
+  | { readonly type: "measured"; readonly text: string }
+  | { readonly type: "shot"; readonly file: string; readonly width: number; readonly height: number }
+  | {
+      readonly type: "not-run";
+      readonly entry: string;
+      readonly place: Place;
+      readonly rule: string;
+      readonly reason: string;
+    }
+  | {
+      readonly type: "end";
+      readonly how: "ended" | "environment";
+      readonly failure?: string;
+      readonly started: string;
+      readonly ended: string;
+    };
+
+// The closing line of the file of the sessions, which the command appends after the last session of a walk, with the
+// sessions that it ran (P13).
+export interface SessionsEnd {
+  readonly type: "end";
+  readonly sessions: readonly string[];
+}
+
+// One walk, as the command or the third form read it from a folder of a theme.
+export interface Walk {
+  readonly theme: string;
+  readonly cluster: WalkCluster;
+  readonly commit: string;
+  readonly records: readonly WalkRecord[];
+  // The lines of the reporter for the sessions of P8, with the closing line, if the file has one.
+  readonly sessions: readonly SessionLine[];
+  readonly sessionsEnd?: SessionsEnd;
+  // The sessions of P8 that the order of P2 gives the walk, none with `--walk-only`.
+  readonly expectedSessions: readonly string[];
+  readonly started: string;
+}
+
+// What the head of the report says of a run (P14).
+export interface RunFacts {
+  readonly extension: { readonly version: string; readonly commit: string; readonly clean: boolean };
+  readonly built: "built" | "found";
+  readonly freelens: {
+    readonly version: string;
+    readonly tag?: string;
+    readonly commit: string;
+    readonly v210: boolean;
+  };
+  readonly attached?: string;
+  readonly states: readonly string[];
+  readonly themes: readonly string[];
+  readonly sizes: Readonly<Record<string, string>>;
+  // The walks that the run asked, `<theme> <cluster>`, and the reasons for which it asked less than the full pass.
+  readonly asked: readonly string[];
+  readonly narrowed: readonly string[];
+  // The reasons of a run that asked less by the inputs of a dispatch alone (P4).
+  readonly byRequest?: boolean;
+  // The walks that were run again, with the times of both.
+  readonly runAgain?: readonly string[];
+}
+
+// The paths of a machine that no line of a folder or of the report holds (P13).
+export interface MachinePaths {
+  readonly checkout: string;
+  readonly home: string;
+  readonly temporary: string;
+}
+
+function escapedPath(path: string): RegExp {
+  return new RegExp(path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g");
+}
+
+// A line with every path of the machine replaced by a word: the checkout, the temporary directory, and the home of the
+// user, in that order since the first two may be inside the third; a path that Freelens dev serves under `/@fs/` is
+// one of those (P13).
+export function cleanLine(text: string, paths: MachinePaths): string {
+  return [
+    [paths.checkout, "<checkout>"],
+    [paths.temporary, "<temporary>"],
+    [paths.home, "<home>"],
+  ]
+    .filter(([path]) => path.length > 1)
+    .reduce((line, [path, word]) => line.replace(escapedPath(path), word), text);
+}
+
+// A row of "Checks": one place and one rule, over every walk and every entry that the rule applies to (P14).
+export interface Row {
+  readonly sentence: string;
+  readonly outcome: "passed" | "FAILED" | "not run";
+  readonly lines: readonly string[];
+}
+
+// The rows of "Checks" from the catalog, filled by the records (P14): for each place and each check of P9 or rule of P10
+// and P11 that the catalog gives it, every walk asked of a cluster that has entries of that place with that rule; a walk
+// with no record of an entry is `not run` there, with its reason.
+export function checkRows(
+  walks: readonly Walk[],
+  asked: readonly string[],
+  catalog: readonly Entry[] = CATALOG,
+): Row[] {
+  const places = [...new Set(catalog.map((entry) => entry.place))];
+  const rows: Row[] = [];
+
+  for (const place of places) {
+    for (const rule of [...ENTRY_CHECKS, ...RULES]) {
+      const entries = catalog.filter(
+        (entry) =>
+          entry.place === place &&
+          ((ENTRY_CHECKS as readonly string[]).includes(rule) || entry.rules.includes(rule as never)),
+      );
+
+      if (entries.length === 0) continue;
+
+      const failed: string[] = [];
+      const notRun: string[] = [];
+      let held = 0;
+      let read = 0;
+      let themes = new Set<string>();
+
+      for (const name of asked) {
+        const [theme, cluster] = name.split(" ");
+        const ofCluster = entries.filter((entry) => entry.cluster === cluster);
+
+        if (ofCluster.length === 0) continue;
+
+        const walk = walks.find((each) => each.theme === theme && each.cluster === cluster);
+        const end = walk?.records.find((record) => record.type === "end");
+        const why =
+          walk === undefined
+            ? "no folder holds the walk"
+            : end === undefined
+              ? "the walk was cut: its records have no closing line"
+              : end.how === "environment"
+                ? `the environment failed: ${end.failure ?? "no reason recorded"}`
+                : "the walk recorded no check of it";
+
+        for (const entry of ofCluster) {
+          const records = (walk?.records ?? []).filter(
+            (record) =>
+              record.type === "check" &&
+              record.place === place &&
+              record.rule === rule &&
+              record.entry.startsWith(`${entry.place} ${entry.state}`),
+          );
+          const skipped = (walk?.records ?? []).find(
+            (record) => record.type === "not-run" && record.place === place && record.rule === rule,
+          );
+
+          if (records.length === 0) {
+            notRun.push(
+              `${theme}, ${entry.place} ${entry.state}: ${skipped?.type === "not-run" ? skipped.reason : why}`,
+            );
+            continue;
+          }
+          for (const record of records) {
+            if (record.type !== "check") continue;
+            read += record.read;
+            if (record.problems.length > 0) failed.push(...record.problems.map((problem) => `${theme}: ${problem}`));
+            else held++;
+          }
+          themes = new Set([...themes, theme]);
+        }
+      }
+
+      const sentence = `${PLACE_TITLES[place]}: ${RULE_SENTENCES[rule] ?? rule}`;
+
+      if (failed.length > 0) {
+        rows.push({ sentence, outcome: "FAILED", lines: [...failed, ...notRun.map((line) => `not run: ${line}`)] });
+      } else if (notRun.length > 0 || held === 0) {
+        rows.push({
+          sentence,
+          outcome: "not run",
+          lines: [
+            ...notRun,
+            `held in ${themes.size} of ${new Set(asked.map((name) => name.split(" ")[0])).size} themes`,
+          ],
+        });
+      } else {
+        rows.push({
+          sentence,
+          outcome: "passed",
+          lines: [`${themes.size} themes, ${held} checks of entries, ${read} elements read`],
+        });
+      }
+    }
+  }
+  return rows;
+}
+
+// The rows of the sessions of P8 (P14): one for each case, from the lines of the reporter; a skipped case is `not run`;
+// a session with no line of its own, or a file of the sessions with no closing line, is a failure of the environment.
+export function sessionRows(walks: readonly Walk[]): { rows: Row[]; environment: string[] } {
+  const rows: Row[] = [];
+  const environment: string[] = [];
+
+  for (const walk of walks) {
+    if (walk.expectedSessions.length === 0) continue;
+    if (walk.sessionsEnd === undefined) {
+      environment.push(`${walk.theme} ${walk.cluster}: the file of the sessions has no closing line`);
+    }
+    for (const session of walk.expectedSessions) {
+      const lines = walk.sessions.filter((line) => line.file === session);
+
+      if (lines.length === 0) {
+        environment.push(`${walk.theme} ${walk.cluster}: ${session} left no line`);
+        continue;
+      }
+      for (const line of lines) {
+        const sentence = `${walk.theme}, ${session}: ${line.name === "" ? "the file" : line.name}`;
+
+        if (line.outcome === "passed") rows.push({ sentence, outcome: "passed", lines: [] });
+        else if (line.outcome === "skipped") {
+          rows.push({ sentence, outcome: "not run", lines: ["skipped: the session could not reach its environment"] });
+          environment.push(`${sentence}: skipped`);
+        } else {
+          rows.push({ sentence, outcome: "FAILED", lines: [`errors: ${line.errors.join(", ")}`] });
+          if (line.outcome === "environment") environment.push(`${sentence}: ${line.errors.join(", ")}`);
+        }
+      }
+    }
+  }
+  return { rows, environment };
+}
+
+// A spec of the milestone as the writer reads it: its file, and its text at the commit of the run.
+export interface SpecText {
+  readonly file: string;
+  readonly text: string;
+}
+
+// The paragraphs and the items of a list of a text, each with the title of the section that holds it: a paragraph ends
+// at an empty line, an item at the next item or at an empty line.
+function blocksOf(text: string): { readonly section: string; readonly text: string }[] {
+  const blocks: { section: string; text: string }[] = [];
+  let section = "";
+  let current: string[] = [];
+  let fenced = false;
+  const close = () => {
+    if (current.length > 0) blocks.push({ section, text: current.join(" ").replace(/\s+/g, " ").trim() });
+    current = [];
+  };
+
+  for (const line of text.split("\n")) {
+    if (line.startsWith("```")) {
+      fenced = !fenced;
+      close();
+      continue;
+    }
+    if (fenced) continue;
+    if (/^#+ /.test(line)) {
+      close();
+      section = line.replace(/^#+ /, "").trim();
+    } else if (line.trim() === "" || line.startsWith("|")) close();
+    else if (/^\s*(?:[-*]|\d+\.) /.test(line)) {
+      close();
+      current.push(line.replace(/^\s*(?:[-*]|\d+\.) /, ""));
+    } else current.push(line);
+  }
+  close();
+  return blocks;
+}
+
+// The first sentence of a text: up to the first full stop followed by a space, or the whole.
+function firstSentence(text: string): string {
+  const match = /^(.+?\.)(?:\s|$)/.exec(text);
+
+  return match?.[1] ?? text;
+}
+
+// The decisions of a spec under the delegation (P14): each rule marked "Proposed:" or "Decided:", where the mark starts
+// a paragraph or an item, after a bold number or alone, or starts a sentence inside one. A numbered mark is listed by its
+// number and its first sentence, one with no number by the title of its section and its sentence.
+export function decisionsOf(text: string): string[] {
+  const decisions: string[] = [];
+
+  for (const block of blocksOf(text)) {
+    const numbered = /^\*\*([A-Z]+\d+)\.\*\* ((?:Proposed|Decided):.*)$/.exec(block.text);
+
+    if (numbered !== null) {
+      decisions.push(`${numbered[1]}: ${firstSentence(numbered[2])}`);
+      continue;
+    }
+    for (const sentence of block.text.split(/(?<=\.)\s+/)) {
+      if (/^(?:Proposed|Decided):/.test(sentence)) decisions.push(`${block.section}: ${firstSentence(sentence)}`);
+    }
+  }
+  return decisions;
+}
+
+// The section "Decisions under the delegation" (P14): each spec of the milestone whose approval says that it was
+// approved under the delegation, with the line of its approval and its decisions, each with the link to the spec at the
+// commit of the run; one that marks no rule listed as a whole.
+export function delegationSection(specs: readonly SpecText[], commit: string, milestone = "M1"): string[] {
+  const lines = ["## Decisions under the delegation", ""];
+
+  for (const spec of specs) {
+    const block = blocksOf(spec.text);
+    const approval = block.find((each) => each.text.startsWith("**Approval:**"))?.text;
+    const ofMilestone = block.some(
+      (each) => each.text.startsWith("**Milestone:**") && each.text.includes(`\`${milestone}\``),
+    );
+
+    if (approval === undefined || !ofMilestone || !/under the maintainer's delegation/.test(approval)) continue;
+
+    const link = `https://github.com/freelensapp/freelens-capi-extension/blob/${commit}/${spec.file}`;
+    const decisions = decisionsOf(spec.text);
+
+    lines.push(
+      `### [${spec.file.split("/").at(-1)?.replace(/\.md$/, "")}](${link})`,
+      "",
+      approval.replace(/^\*\*Approval:\*\* /, ""),
+      "",
+    );
+    if (decisions.length === 0) lines.push("No rule is marked: the spec as a whole.", "");
+    else lines.push(...decisions.map((decision) => `- ${decision}`), "");
+  }
+  return lines;
+}
+
+// The report (P14): its head, its verdict in the first lines, the rows of the checks and of the sessions, "Not opened",
+// the screenshots, "For human judgment", "Measured", and the decisions under the delegation; and the exit of the run
+// (P16).
+export function writeReport(
+  facts: RunFacts,
+  walks: readonly Walk[],
+  specs: readonly SpecText[],
+  paths: MachinePaths,
+  catalog: readonly Entry[] = CATALOG,
+): { readonly text: string; readonly exit: Exit; readonly refused?: string } {
+  const commits = new Set(walks.map((walk) => walk.commit));
+
+  if (commits.size > 1) {
+    return {
+      text: "",
+      exit: 2,
+      refused: `The folders hold walks of ${commits.size} commits: ${[...commits].join(", ")}`,
+    };
+  }
+
+  const rows = checkRows(walks, facts.asked, catalog);
+  const sessions = sessionRows(walks);
+  const environment = [
+    ...facts.asked
+      .filter((name) => !walks.some((walk) => `${walk.theme} ${walk.cluster}` === name))
+      .map((name) => `${name}: no folder holds the walk`),
+    ...walks.flatMap((walk) => {
+      const end = walk.records.find((record) => record.type === "end");
+
+      if (end === undefined)
+        return [`${walk.theme} ${walk.cluster}: the walk was cut, its records have no closing line`];
+      return end.how === "environment"
+        ? [`${walk.theme} ${walk.cluster}: ${end.failure ?? "the environment failed"}`]
+        : [];
+    }),
+    ...sessions.environment,
+  ];
+  const all = [...rows, ...sessions.rows];
+  const failed = all.filter((row) => row.outcome === "FAILED");
+  const notRun = all.filter((row) => row.outcome === "not run").length + (facts.narrowed.length > 0 ? 1 : 0);
+  const { exit, verdicts } = exitOf({ failed: failed.length, environment: environment.length, notRun });
+  const first = verdicts.map((verdict) => {
+    if (verdict === "FAILED") return `FAILED: ${failed.length} checks failed`;
+    if (verdict === "The environment failed") return `The environment failed: ${environment.join("; ")}`;
+    if (verdict === "Incomplete") {
+      return `${facts.byRequest && environment.length === 0 && failed.length === 0 ? "Incomplete by request" : "Incomplete"}: ${notRun} rows were not run${facts.narrowed.length > 0 ? `; ${facts.narrowed.join("; ")}` : ""}`;
+    }
+    return verdict;
+  });
+  const shots = walks.flatMap((walk) =>
+    walk.records.flatMap((record) =>
+      record.type === "shot" ? [`- ${walk.theme}/${record.file}: ${record.width} by ${record.height}`] : [],
+    ),
+  );
+  const measured = walks.flatMap((walk) =>
+    walk.records.flatMap((record) =>
+      record.type === "measured" ? [`- ${walk.theme}, ${walk.cluster}: ${record.text}`] : [],
+    ),
+  );
+  const judgment = [...new Set(catalog.map((entry) => entry.place))].flatMap((place) => {
+    const texts = [...new Set(catalog.filter((entry) => entry.place === place).flatMap((entry) => entry.judgment))];
+
+    return texts.map((text) => `- ${PLACE_TITLES[place]}: ${text}`);
+  });
+  const starts = walks.map((walk) => walk.started).sort();
+  const ends = walks
+    .flatMap((walk) => walk.records.flatMap((record) => (record.type === "end" ? [record.ended] : [])))
+    .sort();
+  const lines = [
+    "# Pre-review report",
+    "",
+    ...first.map((line) => `**${line}**`),
+    "",
+    `- Date: ${starts[0] ?? "no walk started"} to ${ends.at(-1) ?? "no walk ended"} (UTC)`,
+    `- Extension: ${facts.extension.version} at ${facts.extension.commit}${facts.extension.clean ? "" : ", with changes that are in no commit: what was tested is not what is in the commit"}; dist/ ${facts.built === "built" ? "built by the command from that commit" : "found built, and not checked"}`,
+    `- Freelens: ${facts.freelens.version}, ${facts.freelens.tag ?? "no tag"} at ${facts.freelens.commit}, ${facts.freelens.v210 ? "the commit of the tag v2.1.0" : "not the commit of the tag v2.1.0"}; Freelens dev${facts.attached === undefined ? "" : `, attached at ${facts.attached}, an application that the command did not start`}`,
+    `- Cluster: the demo cluster of \`pnpm demo:up\`, and the cluster of the definitions with the states ${facts.states.join(", ") || "none"}`,
+    `- Themes walked: ${facts.themes.length}, ${facts.themes.join(", ")}`,
+    `- Sizes walked: ${Object.entries(facts.sizes)
+      .map(([walk, sizes]) => `${walk} ${sizes}`)
+      .join("; ")}`,
+    ...(facts.runAgain === undefined ? [] : facts.runAgain.map((again) => `- Run again: ${again}`)),
+    "",
+    "## Checks",
+    "",
+    ...all.flatMap((row) => [
+      `- ${row.sentence}: ${row.outcome === "passed" ? "passed" : `${row.outcome}:`}${row.lines.length === 0 ? "" : ` ${row.lines[0]}`}`,
+      ...row.lines.slice(1).map((line) => `  - ${line}`),
+    ]),
+    "",
+    "## Not opened",
+    "",
+    ...NOT_OPENED.map(
+      (state) =>
+        `- ${state.state}: ${state.why}. Proved by ${state.proofs.map((proof) => ("pending" in proof ? `${proof.file}, pending: ${proof.rule}` : `${proof.file}, "${proof.test}"`)).join("; ")}`,
+    ),
+    "",
+    "## Screenshots",
+    "",
+    ...(shots.length === 0 ? ["None."] : shots),
+    "",
+    "## For human judgment",
+    "",
+    ...judgment,
+    "",
+    "## Measured",
+    "",
+    ...(measured.length === 0 ? ["Nothing."] : measured),
+    "",
+    ...delegationSection(specs, facts.extension.commit),
+  ];
+
+  return {
+    text: `${lines
+      .map((line) => cleanLine(line, paths))
+      .join("\n")
+      .trimEnd()}\n`,
+    exit,
+  };
+}
