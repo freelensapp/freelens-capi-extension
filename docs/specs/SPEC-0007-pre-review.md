@@ -3096,6 +3096,10 @@ readers, under the delegation for M1:
 - A reference to the tree is judged by the title of the page of the tree,
   "Cluster Tree: <name>, <namespace>", beside the page and the parameter
   `cluster` of its address.
+- A request of a frame that failed with no response is a failed request, but
+  one that Chromium reports as `net::ERR_ABORTED`, as P9 says; the recorder
+  kept its error, and the check had left out every one. No refusal expects
+  one, since a refusal is expected by its status.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on

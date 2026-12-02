@@ -34,21 +34,29 @@ function pathOf(url: string): string {
   return URL.canParse(url) ? new URL(url).pathname : url;
 }
 
-// Every response of 400 or more that no refusal of the entry expects, by its status and its path. A request that
-// Chromium reports as `net::ERR_ABORTED` is no failed request: the host ends every watch at its timeout and at each
-// change of page or filter (F13).
+// The error with which Chromium reports a request that the page ended itself: the host ends every watch at its
+// timeout and at each change of page or filter (F13).
+export const ABORTED = "net::ERR_ABORTED";
+
+// Every response of 400 or more that no refusal of the entry expects, by its status and its path, and every request
+// that failed with no response, but one that Chromium reports as `net::ERR_ABORTED`, which is no failed request (P9;
+// F13). A refusal is expected by its status, so no request with no response is.
 export function failedRequestProblems(
   where: string,
   responses: readonly Response[],
   expects: readonly Expected[],
 ): string[] {
-  return responses
-    .filter((response) => response.status !== undefined && response.status >= 400)
-    .filter(
-      (response) =>
-        !expects.some((expected) => expected.status === response.status && expected.path === pathOf(response.url)),
-    )
-    .map((response) => `${where}: a request failed with ${response.status}: ${response.url}`);
+  return responses.flatMap((response) => {
+    if (response.status === undefined) {
+      return response.failure === ABORTED
+        ? []
+        : [`${where}: a request failed with ${response.failure ?? "no response"}: ${response.url}`];
+    }
+    if (response.status < 400) return [];
+    return expects.some((expected) => expected.status === response.status && expected.path === pathOf(response.url))
+      ? []
+      : [`${where}: a request failed with ${response.status}: ${response.url}`];
+  });
 }
 
 // P9: the parts present

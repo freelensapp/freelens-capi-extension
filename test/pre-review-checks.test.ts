@@ -62,6 +62,27 @@ describe("the checks of every entry (P9)", () => {
       `${WHERE}: a request failed with 404: https://a.renderer.freelens.app/api-kube/apis/cluster.x-k8s.io/v1beta2/namespaces/x/clusters/y`,
     ]);
     expect(failedRequestProblems(WHERE, responses.slice(2), [])).toEqual([]);
+    // A request that failed with no response, but one that the page aborted, is a failed request.
+    expect(
+      failedRequestProblems(
+        WHERE,
+        [{ url: "https://a.renderer.freelens.app/api-kube/api/v1/namespaces", failure: "net::ERR_CONNECTION_RESET" }],
+        [],
+      ),
+    ).toEqual([
+      `${WHERE}: a request failed with net::ERR_CONNECTION_RESET: https://a.renderer.freelens.app/api-kube/api/v1/namespaces`,
+    ]);
+    // 400 is a failure, and a refusal expected on another path is not this one.
+    expect(
+      failedRequestProblems(WHERE, [{ url: "https://a.renderer.freelens.app/api-kube/api/v1/pods", status: 400 }], []),
+    ).toEqual([`${WHERE}: a request failed with 400: https://a.renderer.freelens.app/api-kube/api/v1/pods`]);
+    expect(
+      failedRequestProblems(WHERE, responses.slice(1, 2), [
+        { status: 403, path: "/api-kube/api/v1/namespaces/y/secrets" },
+      ]),
+    ).toEqual([
+      `${WHERE}: a request failed with 403: https://a.renderer.freelens.app/api-kube/api/v1/namespaces/x/secrets`,
+    ]);
   });
 
   it("find each part once, and the columns of a list in their order", () => {
