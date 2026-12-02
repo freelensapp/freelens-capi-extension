@@ -26,6 +26,7 @@ import {
   appReady,
   connectApp,
   disconnectKindCluster,
+  expectNoKamajiExtension,
   installExtension,
   openKindCluster,
   recordRequests,
@@ -34,7 +35,7 @@ import {
 import { checkEntry, openEntry, recordResponses } from "./pre-review-walk";
 import { writesOfAnyGroup, writesOfTheFrame } from "./tree-checks";
 
-import type { Frame } from "playwright";
+import type { Frame, Locator } from "playwright";
 
 import type { DefinitionsSession } from "../../e2e/scripts/commands.mts";
 import type { Entry } from "../../e2e/scripts/pre-review-catalog.mts";
@@ -401,6 +402,16 @@ describe.skipIf(definitions === undefined)("the plants of the walk of the pass (
   let recorder: ReturnType<typeof recordRequests> | undefined;
   let responses: ReturnType<typeof recordResponses> | undefined;
   const undo = new Map<string, () => void>();
+  // What failed in an undo or at the end, which the end throws once it has done the rest.
+  const failures: unknown[] = [];
+  const attempt = async <T>(step: () => T | Promise<T>, otherwise: T): Promise<T> => {
+    try {
+      return await step();
+    } catch (error) {
+      failures.push(error);
+      return otherwise;
+    }
+  };
 
   function target(theme = process.env.TEST_THEME || "freelens"): WalkTarget {
     if (!session || !frame) throw new Error("The cluster is not open");
@@ -413,23 +424,40 @@ describe.skipIf(definitions === undefined)("the plants of the walk of the pass (
     recorder = recordRequests(session.window);
     responses = recordResponses(session.window);
     await installExtension(session);
+    // The plants install no Kamaji extension, as the walk installs none (SPEC-0028, P17).
+    await expectNoKamajiExtension(session);
     frame = await openKindCluster(session);
   }, 300 * 1000);
 
   afterAll(async () => {
-    // A planted error is what a case expects, so the end logs the errors and does not fail on them.
-    console.log(`the errors of the plants: ${JSON.stringify((await session?.stopCollecting()) ?? [])}`);
+    // A planted error is what a case expects, so the end logs the errors and does not fail on them. Each step of the
+    // end is tried whatever failed before it, and the end throws last with every step that failed.
+    const errors = await attempt(async () => (await session?.stopCollecting()) ?? [], [] as string[]);
+
+    console.log(`the errors of the plants: ${JSON.stringify(errors)}`);
     recorder?.stop();
     responses?.stop();
     for (const [what, step] of undo) {
       console.log(`the end of the session undoes ${what}`);
-      step();
+      await attempt(step, undefined);
     }
     if (session) {
-      await disconnectKindCluster(session);
-      await session.close();
+      const app = session;
+
+      await attempt(() => disconnectKindCluster(app), undefined);
+      await attempt(() => app.close(), undefined);
     }
-    cluster.close();
+    await attempt(() => cluster.close(), undefined);
+    if (failures.length > 0) {
+      throw new Error(
+        failures
+          .map(
+            (failure) =>
+              `The end of the plants failed: ${failure instanceof Error ? failure.message : String(failure)}`,
+          )
+          .join("\n\n"),
+      );
+    }
   }, 300 * 1000);
 
   for (const plant of PLANTS) {
@@ -438,7 +466,7 @@ describe.skipIf(definitions === undefined)("the plants of the walk of the pass (
       async () => {
         const walk = target(plant.theme);
         const width = plant.width ?? VIEWPORT.width;
-        const check = async (since: number, errorsBefore: number) =>
+        const check = async (root: Locator, since: number, errorsBefore: number) =>
           (
             await checkEntry(walk, plant.entry, root, {
               since,
@@ -448,39 +476,43 @@ describe.skipIf(definitions === undefined)("the plants of the walk of the pass (
             })
           ).problems;
 
-        await walk.session.window.setViewportSize({ width, height: VIEWPORT.height });
+        try {
+          await walk.session.window.setViewportSize({ width, height: VIEWPORT.height });
 
-        const opened = Date.now();
-        const errorsAtOpen = (await walk.session.errors()).length;
-        const root = await openEntry(walk, plant.entry);
-        // First the page as it is: the check of the plant holds there, so that the plant alone makes it fail. It runs
-        // the reader of every row, which leaves the list at its top, and the plant follows.
-        const without = await check(opened, errorsAtOpen);
+          const opened = Date.now();
+          const errorsAtOpen = (await walk.session.errors()).length;
+          const root = await openEntry(walk, plant.entry);
+          // First the page as it is: the check of the plant holds there, so that the plant alone makes it fail. It runs
+          // the reader of every row, which leaves the list at its top, and the plant follows.
+          const without = await check(root, opened, errorsAtOpen);
 
-        console.log(`${plant.name}, before the plant: ${without.join("\n")}`);
-        expect(
-          without.filter((problem) => plant.words.test(problem)),
-          `${plant.name}: the check fails on the page before the plant`,
-        ).toEqual([]);
+          console.log(`${plant.name}, before the plant: ${without.join("\n")}`);
+          expect(
+            without.filter((problem) => plant.words.test(problem)),
+            `${plant.name}: the check fails on the page before the plant`,
+          ).toEqual([]);
 
-        const since = Date.now();
-        const errorsBefore = (await walk.session.errors()).length;
+          const since = Date.now();
+          const errorsBefore = (await walk.session.errors()).length;
 
-        // The line broken on purpose, in words and as the code that broke it.
-        console.log(`planted ${plant.name}: ${await plant.plant(walk.frame)}`);
+          // The line broken on purpose, in words and as the code that broke it.
+          console.log(`planted ${plant.name}: ${await plant.plant(walk.frame)}`);
 
-        const problems = await check(since, errorsBefore);
+          const problems = await check(root, since, errorsBefore);
 
-        console.log(`${plant.name}, after the plant: ${problems.join("\n")}`);
-        expect(problems.some((problem) => plant.words.test(problem))).toBe(true);
-        if (plant.name === "EMPTY_CELL")
-          expect(problems.filter((problem) => /cell null|menu/.test(problem))).toEqual([]);
-        if (plant.name === "LOW_CONTRAST") {
-          expect(problems.filter((problem) => /under 7 to 1/.test(problem))).toHaveLength(1);
+          console.log(`${plant.name}, after the plant: ${problems.join("\n")}`);
+          expect(problems.some((problem) => plant.words.test(problem))).toBe(true);
+          if (plant.name === "EMPTY_CELL")
+            expect(problems.filter((problem) => /cell null|menu/.test(problem))).toEqual([]);
+          if (plant.name === "LOW_CONTRAST") {
+            expect(problems.filter((problem) => /under 7 to 1/.test(problem))).toHaveLength(1);
+          }
+        } finally {
+          // The undo, also when the check did not fail as it should: the size of the window, and the page loaded
+          // again, with the helper that the sessions load a frame with.
+          await attempt(() => walk.session.window.setViewportSize(VIEWPORT), undefined);
+          await attempt(() => reloadClusterFrame(walk.session, walk.frame), undefined);
         }
-        await walk.session.window.setViewportSize(VIEWPORT);
-        // The page is loaded again, which undoes the plant, with the helper that the sessions load a frame with.
-        await reloadClusterFrame(walk.session, walk.frame);
       },
       300 * 1000,
     );

@@ -3050,6 +3050,13 @@ that spec. Decided while implementing, each where the spec is silent:
   its row: the frame plants again each row of it that the list draws anew,
   until the frame is loaded again, since the list of the host draws only the
   rows in view.
+- Decided while fixing the reviews of this pull request: a planted case undoes
+  its plant, the size of the window and the page loaded again, also when its
+  check did not fail as it should, so that no plant reaches the next case; the
+  end of the session of the plants tries each of its steps whatever failed
+  before it, the undo of each write, the disconnect and the close, and fails
+  last with every step that failed; and the session expects no Kamaji
+  extension in the profile, as the walk does.
 - The unit test that the walk only reads lists `pre-review-real.tests.ts`
   among the modules of the walk as pending, and fails once it is there until
   it leaves the list.
