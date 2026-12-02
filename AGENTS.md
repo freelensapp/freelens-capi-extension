@@ -1472,7 +1472,8 @@ logged by either process:
   removes the file at its end. Its second part adds that namespace to the
   accessible namespaces of the first cluster, in its settings in the root
   window, opens it and checks the same, and empties the list at its end, also
-  when a check failed (SPEC-0006, "Notes and deviations").
+  when a check failed; the session empties it at its start too, failing there
+  when it cannot, and again at its end (SPEC-0006, "Notes and deviations").
 - `controllers.tests.ts` is the session of the controllers (SPEC-0006, P21), on
   the cluster of the definitions with the namespaces of `healthy` and of
   `no-status` selected. It makes through the scripts, with `applyObjects`, in

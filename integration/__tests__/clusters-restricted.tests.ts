@@ -43,7 +43,8 @@
 // 14. last, an identity that may not list the namespaces: on a second kubeconfig file, whose context names the
 //    namespace of `healthy`, a cluster of its own, and then on the first cluster with that namespace among its
 //    accessible namespaces in its settings in the root window, the part of the providers and the details say that the
-//    read covered that namespace alone (SPEC-0006, case 14).
+//    read covered that namespace alone (SPEC-0006, case 14). The session empties those accessible namespaces at its
+//    start, failing there when it cannot, and again at its end, since the profile keeps them.
 //
 // A step that refuses a kind in a namespace that the frame read before loads the frame again: the API of the host keeps
 // the version of its last list in each namespace, and a watch would start from it and be refused. Case 10 runs before

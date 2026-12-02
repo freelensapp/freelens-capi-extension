@@ -1293,7 +1293,9 @@ it, and it follows these rules:
   the file is removed at its end. Its second part adds that namespace to the
   accessible namespaces of the first cluster, in its settings in the root
   window, and checks the same words, the list emptied at its end, also when a
-  check failed (SPEC-0006, "With a restricted identity"). A step that refuses a
+  check failed; the session empties that list in its settings at its start,
+  failing there when it cannot, and again at its end, the cluster found by the
+  file of the identity (SPEC-0006, "With a restricted identity"). A step that refuses a
   kind in a namespace that the frame read before loads the frame again, which
   then keeps no version from which a watch of that namespace would start, so
   that the only reads refused are the lists and the gets that its cases expect,
