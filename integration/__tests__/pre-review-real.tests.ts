@@ -28,7 +28,14 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openRealProject } from "../../e2e/scripts/commands.mts";
-import { CATALOG, DEMO_CLUSTERS, DEMO_NAMESPACE, entryName } from "../../e2e/scripts/pre-review-catalog.mts";
+import {
+  CATALOG,
+  DEMO_CLUSTERS,
+  DEMO_NAMESPACE,
+  entryName,
+  nodeKindOf,
+  nodePartsOf,
+} from "../../e2e/scripts/pre-review-catalog.mts";
 import {
   appReady,
   connectApp,
@@ -424,6 +431,8 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
             ...base,
             way: { page: "cluster-tree", cluster: DEMO_CLUSTERS[state], details: id },
             steps: [],
+            // The parts of the details of a node of its kind, the view of a Cluster for the node of the Cluster.
+            parts: nodePartsOf(nodeKindOf(id)),
             // A part that names the node in the problems of its checks and in its records, with no screenshot.
             shots: [{ part: id, widths: [] }],
             rules: base.rules.filter((rule) => !["references", "keyboard", "colors", "contrast"].includes(rule)),

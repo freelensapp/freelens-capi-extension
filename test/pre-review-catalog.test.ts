@@ -15,6 +15,8 @@ import {
   entryName,
   everyStateProblems,
   NOT_OPENED,
+  nodeKindOf,
+  nodePartsOf,
   PENDING_UNTIL,
   PENDING_VIEWS,
   proofProblems,
@@ -382,5 +384,32 @@ describe("the subtree that the readers of a place read (P10)", () => {
     expect(CLUSTER_SIDEBAR).toBe("cluster-sidebar");
     expect(rootOf).toMatch(/case "sidebar":\s*return frame\.getByTestId\(CLUSTER_SIDEBAR\);/);
     expect(rootOf).not.toMatch(/\.Sidebar/);
+  });
+});
+
+describe("the parts of the details of a node (P9)", () => {
+  it("wait, on the node of the Cluster, for the parts that the view of a Cluster draws in the tree, and on any other for the metadata of the details of an object", () => {
+    const nodes = CATALOG.filter((entry) => entry.place === "node-details");
+
+    for (const entry of nodes) {
+      const step = entry.steps.find((each) => "nodeOf" in each);
+
+      if (step === undefined || !("nodeOf" in step)) continue;
+      expect(entry.parts, entryName(entry)).toEqual(nodePartsOf(step.nodeOf));
+    }
+    expect(
+      nodes.filter((entry) => entry.steps.some((step) => "nodeOf" in step && step.nodeOf === "Cluster")),
+    ).not.toHaveLength(0);
+    expect(nodePartsOf("Cluster")).toEqual([
+      { testId: "capi-details-section-metadata" },
+      { testId: "capi-details-section-status" },
+    ]);
+    expect(nodePartsOf("DevCluster")).toEqual([{ testId: "capi-node-section-metadata" }]);
+  });
+
+  it("read the kind of a node from its id, with or without the namespace of the object", () => {
+    expect(nodeKindOf("cluster.x-k8s.io/Cluster/freelens-capi-md")).toBe("Cluster");
+    expect(nodeKindOf("cluster.x-k8s.io/ClusterClass/other/quick-start")).toBe("ClusterClass");
+    expect(nodeKindOf("addons.cluster.x-k8s.io/ClusterResourceSet/cni-kindnet")).toBe("ClusterResourceSet");
   });
 });

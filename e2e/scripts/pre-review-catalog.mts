@@ -319,6 +319,22 @@ function hostDetails(state: string): Entry {
   };
 }
 
+// The kind of a node of the tree by its id, `<group>/<kind>/<name>`, or `<group>/<kind>/<namespace>/<name>` for an
+// object of another namespace, such as the ClusterClass that a Cluster names there (SPEC-0005, P6).
+export function nodeKindOf(id: string): string {
+  return id.split("/")[1] ?? "";
+}
+
+// The parts of the details of a node of the tree, by its kind (P9): the node of the Cluster opens the view of a Cluster
+// in the tree, with its metadata and its status and no row Tree (`ClusterView ... inTree` of
+// `src/renderer/details/tree-details-drawer.tsx`); any other node the details of an object, whose first section is its
+// metadata (`src/renderer/details/object-details.tsx`).
+export function nodePartsOf(kind: string): readonly Part[] {
+  return kind === "Cluster"
+    ? [{ testId: "capi-details-section-metadata" }, { testId: "capi-details-section-status" }]
+    : [{ testId: "capi-node-section-metadata" }];
+}
+
 // The details of a node of the tree of a state: the first node of a kind in the order of the tree, or the first node
 // that is not found, over the tree as it opens; with the marks of its status, but for a node that is not found, which
 // has no status, and for a kind whose health is N/A, which draws none (P10, "Every entry with a mark").
@@ -331,7 +347,7 @@ function nodeDetails(state: string, step: Step, part: string, marks: boolean): E
     way: { page: "cluster-tree", cluster: clusterAddressOf(state) },
     namespaces: "of-state",
     steps: [step],
-    parts: [{ testId: part === "not-found" ? "capi-node-section-place" : "capi-node-section-metadata" }],
+    parts: "nodeOf" in step ? nodePartsOf(step.nodeOf) : [{ testId: "capi-node-section-place" }],
     rules: [
       ...referencesOn(state),
       "nested-links",
@@ -736,7 +752,7 @@ export const DEMO_ENTRIES: readonly Entry[] = [
         way: { page: "cluster-tree", cluster: address },
         namespaces: "of-state",
         steps: [{ nodeOf: kind }],
-        parts: [{ testId: "capi-node-section-metadata" }],
+        parts: nodePartsOf(kind),
         rules: [
           "references",
           "nested-links",

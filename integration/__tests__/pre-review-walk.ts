@@ -21,6 +21,7 @@ import {
   CLUSTERS_COLUMN_IDS,
   DEMO_NAMESPACE,
   entryName,
+  nodeKindOf,
   shotName,
   TREE_COLUMNS,
 } from "../../e2e/scripts/pre-review-catalog.mts";
@@ -785,7 +786,7 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
       const rows = await allRows(tree);
       const row =
         "nodeOf" in step
-          ? rows.find((each) => each.id.split("/").at(-2) === step.nodeOf)
+          ? rows.find((each) => nodeKindOf(each.id) === step.nodeOf)
           : rows.find((each) => each.activityWords === "Not found");
 
       if (row === undefined)
