@@ -807,9 +807,19 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
   await root.waitFor({ state: "visible", timeout: 60 * 1000 });
   // The parts of the entry, each at least once, before any check reads the page: every wait is for the expected
   // content, never for a time.
-  await until(`the parts of ${entry.place} ${entry.state}`, async () =>
-    (await readParts(root, entry.parts)).every((part) => ("count" in part ? part.count > 0 : part.titles.length > 0)),
-  );
+  let missing: string[] = [];
+
+  try {
+    await until(`the parts of ${entry.place} ${entry.state}`, async () => {
+      missing = (await readParts(root, entry.parts))
+        .filter((part) => ("count" in part ? part.count === 0 : part.titles.length === 0))
+        .map((part) => part.label);
+      return missing.length === 0;
+    });
+  } catch (error) {
+    // The parts that the entry did not find, so that a run names them.
+    throw new Error(`${error instanceof Error ? error.message : String(error)}, missing ${missing.join(", ")}`);
+  }
   await slid(frame);
   return root;
 }
