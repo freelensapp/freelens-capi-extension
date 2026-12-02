@@ -92,6 +92,25 @@ export async function readControls(root: Locator): Promise<Control[]> {
   );
 }
 
+// The bound within which an entry draws its controls once its parts are there.
+const CONTROLS_BOUND = 10 * 1000;
+
+// The controls of an entry once it draws one. A list draws its rows, and the controls of its rows, a frame or more
+// after the parts that the walk waits for, so a first read can find none: the first run of `main` after the walk came
+// there read none on the list of every state, where the run of its pull request had read 24. An entry gets the rule of
+// nested links only when its view draws an `a` or a `button` (P10), so the reader reads again until it finds one,
+// within `CONTROLS_BOUND`, and an entry that draws none by then still reads nothing.
+async function readControlsOnceDrawn(root: Locator): Promise<Control[]> {
+  const deadline = Date.now() + CONTROLS_BOUND;
+  let controls = await readControls(root);
+
+  while (controls.length === 0 && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    controls = await readControls(root);
+  }
+  return controls;
+}
+
 // The references of the details of the extension, or of the panel: an `a` with an `href`, which `MaybeLink` of the
 // host draws, or a `button` with the attribute `data-capi-opens`, which `TextButton` draws (P10).
 export async function readReferences(
@@ -896,7 +915,7 @@ export async function checkEntry(
   );
 
   if (has("nested-links")) {
-    const controls = await readControls(root);
+    const controls = await readControlsOnceDrawn(root);
 
     count("nested-links", controls.length);
     problems.push(...nestedLinkProblems(where, controls));
