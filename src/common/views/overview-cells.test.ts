@@ -255,4 +255,30 @@ describe("the cell Where of the Cluster of every state, from the expectations (P
     // A Cluster that needs a look has objects in its cell, unless it needs one alone; one that needs none says None.
     if (!looks?.includes(id)) expect(cell.text).toBe(NONE_WORDS);
   });
+
+  // Each line of the tooltip says the kind of its object, the whole words of its group of P4, which may differ from
+  // the word of its count, as "Unhealthy, in progress", and what its health rests on, as the row of "Why" of that
+  // object says them: as many lines as each row counts objects, the Cluster itself in no line.
+  it.each(Object.entries(EXPECTED_REASONS))(
+    "names in its tooltip each object with its group and what it rests on, on %s",
+    (state, rows) => {
+      const [id] = [...clusters.keys()].filter((each) => each.startsWith(`${statesOf([state])[0].namespace}/`));
+      const cell = whereCell(clusters.get(id) as OverviewCluster);
+      const said = new Map<string, number>();
+
+      for (const line of cell.tooltip) {
+        const key = `${line.object.split(" ")[0]} | ${line.group} | ${line.restsOn}`;
+
+        said.set(key, (said.get(key) ?? 0) + 1);
+      }
+
+      const expected = rows
+        .map((row) => row.split(" | "))
+        .filter(([kind]) => kind !== "Cluster")
+        .map(([kind, group, restsOn, objects]) => [`${kind} | ${group} | ${restsOn}`, Number(objects)] as const);
+
+      expect(cell.more, state).toBe(0);
+      expect(Object.fromEntries(said), state).toEqual(Object.fromEntries(expected));
+    },
+  );
 });
