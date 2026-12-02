@@ -886,7 +886,10 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       const lines = await listOf(overview).evaluate((list) =>
         [...list.querySelectorAll(".TableRow")].flatMap((row) =>
           [...row.querySelectorAll(":scope > .TableCell")].flatMap((cell) => {
-            const tops = new Set<number>();
+            // The boxes of the lines of each text of the cell, in the order of their tops: a box that starts below
+            // the bottom of the line before it starts a line of its own, so that texts of different heights on one
+            // line, a mark and a note, make one line.
+            const boxes: { top: number; bottom: number }[] = [];
             const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
 
             for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
@@ -896,10 +899,19 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
 
               range.selectNodeContents(node);
               for (const rect of range.getClientRects()) {
-                if (rect.width > 0) tops.add(Math.round(rect.top / 4));
+                if (rect.width > 0) boxes.push({ top: rect.top, bottom: rect.bottom });
               }
             }
-            return tops.size > 1 ? [`${(cell.textContent ?? "").trim()}: ${tops.size} lines`] : [];
+            boxes.sort((one, other) => one.top - other.top);
+
+            let lineCount = 0;
+            let bottom = Number.NEGATIVE_INFINITY;
+
+            for (const box of boxes) {
+              if (box.top >= bottom - 1) lineCount += 1;
+              bottom = Math.max(bottom, box.bottom);
+            }
+            return lineCount > 1 ? [`${(cell.textContent ?? "").trim()}: ${lineCount} lines`] : [];
           }),
         ),
       );
@@ -1000,22 +1012,20 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
     stepTimeout,
   );
 
-  // The row of a Cluster in the list, found once the search of the host keeps it alone: until the search has filtered,
-  // a hover or a click lands where the whole list has the row (AGENTS.md, "Workflows").
+  // The row of a Cluster in the list, found once the search of the host keeps only the rows that match its name: until
+  // the search has filtered, a hover or a click lands where the whole list has the row (AGENTS.md, "Workflows"). The
+  // name of a Cluster of the fixtures may be in another, as `freelens-capi-scaling-up` in `freelens-capi-scaling-up-held`,
+  // so the rows kept are those whose address holds the name.
   async function rowOfCluster(overview: Locator, id: string): Promise<Locator> {
     const name = id.slice(id.indexOf("/") + 1);
 
     await search(overview, name);
+    await until(`the rows of the search of ${name}`, async () => {
+      const ids = await rowIds(overview);
 
-    const row = rowsOf(overview).filter({
-      has: opened().frame.locator(`[data-capi-cluster="${id}"]`),
+      return ids.includes(id) && ids.every((each) => each.includes(name));
     });
-
-    await until(
-      `the row of ${id} alone`,
-      async () => (await rowsOf(overview).count()) === 1 && (await row.count()) === 1,
-    );
-    return row;
+    return rowsOf(overview).filter({ has: opened().frame.locator(`[data-capi-cluster="${id}"]`) });
   }
 
   async function search(overview: Locator, words: string) {
@@ -1182,9 +1192,11 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       // The counts of control-plane-kamaji and of control-plane-kubeadm: the nine Kamaji Clusters, and those whose
       // control plane is a KubeadmControlPlane (P10).
       const kamaji = STATES.filter((state) => state.startsWith("kamaji-")).map((state) => clusterOf(state).id);
-      const kubeadm = STATES.filter((state) => !state.startsWith("kamaji-") && state !== "no-status").map(
-        (state) => clusterOf(state).id,
-      );
+      // Those whose control plane is a KubeadmControlPlane: every other state whose panel of the control planes counts
+      // one.
+      const kubeadm = STATES.filter(
+        (state) => !state.startsWith("kamaji-") && summedPanel("ControlPlane", [state]).length > 0,
+      ).map((state) => clusterOf(state).id);
 
       for (const [label, expected] of [
         ["control-plane-kamaji", kamaji],
@@ -1197,20 +1209,27 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         await row.getByTestId("capi-overview-provider-clusters").click();
         await expect.poll(showOf, viewTimeout).toBe(`provider:${label}`);
         await expect.poll(async () => (await focused()).filter, viewTimeout).toBe(`provider:${label}`);
-        await expect
-          .poll(async () => idsOf(await allRowIds(overview)), viewTimeout)
-          .toEqual(expect.arrayContaining([...expected].sort()));
-        if (label === "control-plane-kamaji") expect(idsOf(await allRowIds(overview))).toEqual([...expected].sort());
+        await expect.poll(async () => idsOf(await allRowIds(overview)), viewTimeout).toEqual([...expected].sort());
       }
 
-      // The same by the keyboard: Tab to the title of the ring of the Machines, then Enter.
+      // The same by the keyboard: a click on the title of the page gives the frame the keyboard, then Tab from the title
+      // of the ring of the Clusters goes through the doors of the panels in their order, to that of the Machines, and
+      // Enter presses it (P14).
       await openOverview();
+      await overview.locator("h5").first().click();
       await overview.getByTestId("capi-overview-panel-Cluster-title").focus();
-      await keyboard.press("Tab");
-      await keyboard.press("Tab");
-      await keyboard.press("Tab");
-      await keyboard.press("Tab");
-      await expect.poll(async () => (await focused()).testId, viewTimeout).toBe("capi-overview-panel-Machine-title");
+
+      const order = [(await focused()).testId ?? ""];
+
+      for (let press = 0; press < 12 && order[order.length - 1] !== "capi-overview-panel-Machine-title"; press += 1) {
+        await keyboard.press("Tab");
+        order.push((await focused()).testId ?? "");
+      }
+      expect(order.filter((testId) => testId.startsWith("capi-overview-panel-"))).toEqual(
+        ["Cluster", "ControlPlane", "MachineDeployment", "MachinePool", "Machine"].map(
+          (kind) => `capi-overview-panel-${kind}-title`,
+        ),
+      );
       await keyboard.press("Enter");
       await expect.poll(showOf, viewTimeout).toBe("holds:Machine");
       await expect.poll(async () => (await focused()).filter, viewTimeout).toBe("holds:Machine");
@@ -1385,11 +1404,12 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
           .getByTestId("capi-overview-panel-Machine")
           .locator(".LegendBadge")
           .allTextContents();
-        const found = legend
+        // Every group of an Unhealthy health, in progress, past its threshold or not, as the Cluster of healthy holds
+        // its Machines in one of them (P4).
+        return legend
           .map((text) => text.trim())
-          .find((text) => /^Unhealthy(?: \(\d+ stale\))?: \d+$/.test(text));
-
-        return Number(/(\d+)$/.exec(found ?? "")?.[1] ?? 0);
+          .filter((text) => /^Unhealthy(?:, in progress|, past its threshold)?(?: \(\d+ stale\))?: \d+$/.test(text))
+          .reduce((sum, text) => sum + Number(/(\d+)$/.exec(text)?.[1] ?? 0), 0);
       };
       const before = await unhealthyMachines();
       const totalBefore = await machinesTitle();
@@ -1446,9 +1466,14 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         const reasonsAfter = await reasonRows(overview);
 
         expect(reasonsAfter.length).toBe(reasonsBefore.length + 1);
-        expect(reasonsAfter.filter((group) => !reasonsBefore.includes(group))).toEqual([
-          `Machine | Unhealthy | Ready False ${NOT_READY.reason} | 1 | 1`,
-        ]);
+        const added = reasonsAfter.filter((group) => !reasonsBefore.includes(group));
+
+        expect(added).toHaveLength(1);
+        expect(added[0]).toMatch(
+          new RegExp(
+            `^Machine \\| Unhealthy(?:, in progress|, past its threshold)? \\| Ready False ${NOT_READY.reason} \\| 1 \\| 1$`,
+          ),
+        );
         // With no reload: the frame keeps the mark that the session left in it.
         expect(await frameMarked()).toBe(true);
       } finally {

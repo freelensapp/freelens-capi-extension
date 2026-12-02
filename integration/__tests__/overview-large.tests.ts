@@ -161,6 +161,10 @@ describe.skipIf(definitions === undefined)("the overview of a large management c
 
       return (metrics.find((metric) => metric.name === "TaskDuration")?.value ?? 0) * 1000;
     };
+    // From the page of the tree with no Cluster, which holds no read, so that the page measured builds its reads.
+    await navigateCluster(frame, extensionPageAddress("cluster-tree"));
+    await frame.getByTestId("capi-tree-no-cluster").waitFor(viewTimeout);
+
     const cpuBefore = await cpu();
     const start = Date.now();
 
@@ -263,7 +267,9 @@ describe.skipIf(definitions === undefined)("the overview of a large management c
     "step 2: records the time, the CPU and the long tasks of the overview and of the page of the Clusters on the same objects, and of the first pass of the evaluation (P12)",
     async () => {
       const { session, frame } = opened();
-      const cdp = await session.window.context().newCDPSession(frame);
+      // The renderer of the root window, whose process the frames of the clusters of Freelens share, the frames being
+      // of one site: its metrics are those of the renderer that draws the frame.
+      const cdp = await session.window.context().newCDPSession(session.window);
 
       await cdp.send("Performance.enable");
       try {
@@ -402,9 +408,13 @@ describe.skipIf(definitions === undefined)("the overview of a large management c
         const wrote = Date.now();
 
         console.log(`wrote the status of ${worker}, version ${setCondition({ ...original, ...NOT_READY }).trim()}`);
+        // One Machine moves from Healthy to a group of an Unhealthy health, in progress, past its threshold or not (P4).
         await expect
           .poll(async () => (await panelOf("Machine")).groups, viewTimeout)
-          .toEqual([`Healthy: ${LARGE_CLUSTERS * (CLUSTER_WORKERS + 1) - 1}`, "Unhealthy: 1"]);
+          .toEqual([
+            `Healthy: ${LARGE_CLUSTERS * (CLUSTER_WORKERS + 1) - 1}`,
+            expect.stringMatching(/^Unhealthy(?:, in progress|, past its threshold)?: 1$/),
+          ]);
         console.log(`the numbers took the status in ${Date.now() - wrote} ms`);
         await expect.poll(rows, viewTimeout).toEqual([`${OVERVIEW_LARGE_NAMESPACE}/${first}`]);
 
@@ -418,7 +428,13 @@ describe.skipIf(definitions === undefined)("the overview of a large management c
             ),
           );
 
-        expect(groups).toEqual([`Machine | Unhealthy | Ready False ${NOT_READY.reason} | 1 | 1`]);
+        expect(groups).toEqual([
+          expect.stringMatching(
+            new RegExp(
+              `^Machine \\| Unhealthy(?:, in progress|, past its threshold)? \\| Ready False ${NOT_READY.reason} \\| 1 \\| 1$`,
+            ),
+          ),
+        ]);
         console.log(`the list and Why took the status in ${Date.now() - wrote} ms`);
         expect(
           await frame.evaluate(() => (globalThis as unknown as { capiLargeMark?: number }).capiLargeMark === 1),
