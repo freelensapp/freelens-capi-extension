@@ -351,8 +351,10 @@ describe("the identity of the restricted session (P23)", () => {
       (permission) => permission.resource === "clusters" && permission.namespace === PAUSED,
     );
 
+    // The list of the namespaces first (SPEC-0006, case 14), then each kind in each namespace and over the whole cluster,
+    // then the definitions.
     expect(permissions).toHaveLength(
-      (PROVIDERS_READ_KINDS.length + READ_KINDS.length) * (NAMESPACES.length + 1) + 1 + NAMED_DEFINITIONS.length,
+      1 + (PROVIDERS_READ_KINDS.length + READ_KINDS.length) * (NAMESPACES.length + 1) + 1 + NAMED_DEFINITIONS.length,
     );
     expect(permissions[refusedAt].allowed).toBe(false);
     expect(reviews[refusedAt]).toEqual({
@@ -554,5 +556,55 @@ describe("the read of the providers for the restricted identity (SPEC-0006, P20)
     expect(deployments.find((permission) => permission.namespace === CONTROLLERS_NAMESPACE)?.allowed).toBe(true);
     expect(deployments.find((permission) => permission.namespace === "default")?.allowed).toBe(true);
     expect(deployments.find((permission) => permission.namespace === PAUSED)?.allowed).toBe(false);
+  });
+});
+
+// The grants of cases 10, 11 and 14 of SPEC-0006, "With a restricted identity": the read of the providers over the whole
+// cluster but the inventory of `clusterctl`; and an identity that may not list the namespaces, whose kubeconfig names
+// the namespace of its context (H13).
+describe("the grants of cases 10, 11 and 14 of the restricted identity (SPEC-0006)", () => {
+  const NONE: Access = { scope: "namespaces", refused: [], definitions: "list" };
+  const BUT_THE_INVENTORY: Access = { ...NONE, providers: { scope: "cluster", but: [INVENTORY.plural] } };
+
+  it("grants the read of the providers over the whole cluster but the inventory, which it refuses there and in every namespace", () => {
+    const objects = accessObjects(BUT_THE_INVENTORY) as {
+      kind: string;
+      metadata: { name: string };
+      rules?: { apiGroups: string[]; resources: string[] }[];
+    }[];
+    const role = objects.find((object) => object.kind === "ClusterRole" && object.metadata.name.endsWith("-providers"));
+
+    expect(role?.rules?.flatMap((rule) => rule.resources)).not.toContain(INVENTORY.plural);
+    expect(role?.rules?.flatMap((rule) => rule.resources)).toContain(DEPLOYMENTS.plural);
+    expect(refusedProviderReads(BUT_THE_INVENTORY, [HEALTHY])).toEqual([
+      { path: "/apis/clusterctl.cluster.x-k8s.io/v1alpha3/providers" },
+      { path: `/apis/clusterctl.cluster.x-k8s.io/v1alpha3/namespaces/${HEALTHY}/providers` },
+    ]);
+
+    const inventory = permissionsOf(BUT_THE_INVENTORY).filter((permission) => permission.resource === INVENTORY.plural);
+
+    expect(inventory.every((permission) => !permission.allowed)).toBe(true);
+  });
+
+  it("grants every access the list of the namespaces, but one that sets it false, which the cluster then refuses", () => {
+    const named = (access: Access) =>
+      (accessObjects(access) as { metadata: { name: string } }[]).some((object) =>
+        object.metadata.name.endsWith("-namespaces"),
+      );
+    const listsNamespaces = (access: Access) =>
+      permissionsOf(access).find((permission) => permission.resource === "namespaces")?.allowed;
+
+    expect(named(NONE)).toBe(true);
+    expect(listsNamespaces(NONE)).toBe(true);
+    expect(named({ ...NONE, namespaces: false })).toBe(false);
+    expect(listsNamespaces({ ...NONE, namespaces: false })).toBe(false);
+  });
+
+  it("writes the namespace of the context in the kubeconfig when one is given, and none otherwise", () => {
+    const withNamespace = JSON.parse(kubeconfigOf("https://127.0.0.1:1", "Y2E=", "token", HEALTHY));
+    const without = JSON.parse(kubeconfigOf("https://127.0.0.1:1", "Y2E=", "token"));
+
+    expect(withNamespace.contexts[0].context.namespace).toBe(HEALTHY);
+    expect(without.contexts[0].context).not.toHaveProperty("namespace");
   });
 });

@@ -170,13 +170,15 @@ export interface Refusal {
   readonly namespace: string;
 }
 
-// What the read of the providers may read (SPEC-0006, P3): its kinds over the whole cluster, or in some namespaces; by
-// default nothing, but the Deployments of `default`, which the start page of the host reads.
+// What the read of the providers may read (SPEC-0006, P3): its kinds over the whole cluster, but those that `but` names
+// by their plurals, as the `Provider` of `clusterctl` that case 10 refuses, or in some namespaces; by default nothing,
+// but the Deployments of `default`, which the start page of the host reads.
 export type ProvidersGrant =
-  | { readonly scope: "cluster" }
+  | { readonly scope: "cluster"; readonly but?: readonly string[] }
   | { readonly scope: "namespaces"; readonly namespaces: readonly string[] };
 
-// What an identity may read, beside the namespaces and the start page of the host, which every access grants.
+// What an identity may read, beside the start page of the host, which every access grants, and the namespaces, which every
+// access grants but one that sets `namespaces` false, the access of case 14 (SPEC-0006, "With a restricted identity").
 export type Access = (
   | {
       readonly scope: "namespaces";
@@ -188,6 +190,8 @@ export type Access = (
 ) & {
   // The grant of the read of the providers; none by default.
   readonly providers?: ProvidersGrant;
+  // Whether the identity may list the namespaces; true by default.
+  readonly namespaces?: boolean;
 };
 
 // Whether an access lets the identity list a kind, in a namespace, or over the whole cluster with none.
@@ -205,7 +209,7 @@ export function allowsProviders(access: Access, kind: Kind, namespace: string | 
 
   if (kind.plural === DEPLOYMENTS.plural && kind.group === DEPLOYMENTS.group && namespace === "default") return true;
   if (grant === undefined) return false;
-  if (grant.scope === "cluster") return true;
+  if (grant.scope === "cluster") return !(grant.but ?? []).includes(kind.plural);
   return namespace !== undefined && grant.namespaces.includes(namespace);
 }
 
@@ -276,9 +280,10 @@ function providersObjects(grant: ProvidersGrant | undefined): Manifest[] {
   if (grant === undefined) return [];
 
   const role = `${PREFIX}-providers`;
+  const refused = grant.scope === "cluster" ? (grant.but ?? []) : [];
 
   return [
-    clusterRole(role, readRules(PROVIDERS_READ_KINDS)),
+    clusterRole(role, readRules(PROVIDERS_READ_KINDS.filter((kind) => !refused.includes(kind.plural)))),
     ...(grant.scope === "cluster" ? [binding(role)] : grant.namespaces.map((namespace) => binding(role, namespace))),
   ];
 }
@@ -286,8 +291,12 @@ function providersObjects(grant: ProvidersGrant | undefined): Manifest[] {
 // The objects of RBAC that grant an access, each with the label of the session.
 export function accessObjects(access: Access): Manifest[] {
   const common = [
-    clusterRole(`${PREFIX}-namespaces`, [{ apiGroups: [""], resources: ["namespaces"], verbs: READ_VERBS }]),
-    binding(`${PREFIX}-namespaces`),
+    ...(access.namespaces === false
+      ? []
+      : [
+          clusterRole(`${PREFIX}-namespaces`, [{ apiGroups: [""], resources: ["namespaces"], verbs: READ_VERBS }]),
+          binding(`${PREFIX}-namespaces`),
+        ]),
     clusterRole(
       `${PREFIX}-start-page`,
       START_PAGE_RULES.map((rule) => ({ ...rule, verbs: READ_VERBS })),
@@ -376,6 +385,7 @@ export interface Permission {
 // same, before the identity reads again.
 export function permissionsOf(access: Access): Permission[] {
   return [
+    { verb: "list", group: "", resource: "namespaces", allowed: access.namespaces !== false },
     ...PROVIDERS_READ_KINDS.flatMap((kind) =>
       [...NAMESPACES, ...providersNamespaces(access), undefined].map(
         (namespace): Permission => ({
@@ -520,8 +530,14 @@ export function refusedDefinitions(access: Access, names: readonly string[] = NA
 
 // The kubeconfig of the identity, as JSON, which a kubeconfig file may hold: one cluster, the API server of the
 // kubeconfig of the scripts verified with the authority that kind generated, one user with the token of the
-// identity, and one context of the name of the identity, which is current.
-export function kubeconfigOf(server: string, certificateAuthorityData: string, token: string): string {
+// identity, and one context of the name of the identity, which is current, and names a namespace when one is given, as
+// case 14 has it (SPEC-0006, "With a restricted identity"; H13).
+export function kubeconfigOf(
+  server: string,
+  certificateAuthorityData: string,
+  token: string,
+  namespace?: string,
+): string {
   const name = IDENTITY.context;
 
   return `${JSON.stringify(
@@ -530,7 +546,7 @@ export function kubeconfigOf(server: string, certificateAuthorityData: string, t
       kind: "Config",
       clusters: [{ name, cluster: { server, "certificate-authority-data": certificateAuthorityData } }],
       users: [{ name, user: { token } }],
-      contexts: [{ name, context: { cluster: name, user: name } }],
+      contexts: [{ name, context: { cluster: name, user: name, ...(namespace === undefined ? {} : { namespace }) } }],
       "current-context": name,
       preferences: {},
     },
