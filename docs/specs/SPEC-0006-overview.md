@@ -4418,10 +4418,8 @@ the milestone:
   observable, and it has the `NamespaceSelectFilter` of the host and the
   `filters` of the header of a list layout.
 
-What the third pull request leaves. Of point 3 of the plan: among the unit cases
-of the page, the address that each door writes but a card, a count of "Why", a
-count of a provider and the buttons of the filter; and the part of case 14 of
-the restricted session on the overview, since the case itself is not in the
+What the third pull request leaves. Of point 3 of the plan: the part of case 14
+of the restricted session on the overview, since the case itself is not in the
 session (the first pull request, "Left to a later run"). No session of this pull
 request ran before CI. Left to the fourth, as the plan says: the sessions of the
 overview, the cluster of P18, the large management cluster of P17, cases 10 and

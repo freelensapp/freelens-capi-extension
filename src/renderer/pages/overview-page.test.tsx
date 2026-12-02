@@ -507,6 +507,32 @@ describe("the doors of the parts (P8, P10, P14)", () => {
   });
 });
 
+describe("the doors of What is changing and of a card (P4, P9, P11, P14)", () => {
+  it("open the details of a Cluster from its name, the tree at the part that makes the activity hold, show every Cluster that is changing, and write holds:<kind> from a card", async () => {
+    const details = param();
+    const { show } = await opened(["remediation"], param(), details);
+
+    await runSlices();
+
+    // On remediation the Cluster provisions through its MachineDeployment (the expectations of "What is changing").
+    const [row] = screen.getAllByTestId("capi-overview-change");
+
+    fireEvent.click(within(row).getByRole("button", { name: "freelens-capi-remediation" }));
+    expect(details.set).toHaveBeenLastCalledWith("freelens-capi-remediation/freelens-capi-remediation");
+    fireEvent.click(within(row).getByTestId("capi-overview-change-through"));
+    expect(host.navigateExtension).toHaveBeenLastCalledWith("cluster-tree", {
+      cluster: "freelens-capi-remediation/freelens-capi-remediation",
+      details: "cluster.x-k8s.io/MachineDeployment/freelens-capi-remediation-md-0-qrjs5",
+    });
+    fireEvent.click(screen.getByTestId("capi-overview-changes-all"));
+    expect(show.set).toHaveBeenLastCalledWith("changing");
+
+    act(() => host.setOverviewStyle("cards"));
+    fireEvent.click(screen.getByTestId("capi-overview-panel-MachineDeployment"));
+    expect(show.set).toHaveBeenLastCalledWith("holds:MachineDeployment");
+  });
+});
+
 describe("the parts (P8 to P10)", () => {
   it("show Why, What is changing and the providers, each with its words", async () => {
     await opened(["healthy", "rolling-out"]);
