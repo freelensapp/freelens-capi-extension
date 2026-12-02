@@ -300,17 +300,20 @@ export async function readLayout(list: Locator): Promise<{ cells: MeasuredCell[]
 
         const holder = cell.querySelector("[data-tone]")?.parentElement;
 
+        // A part is an element drawn with a width and a height, as the session of the tree reads it
+        // (`drawnMarksCells` of `tree-page.ts`): after its parts the badge of the host holds an empty element of no
+        // height, and the tooltip of the cell while it shows, which are no parts.
         if (holder) {
           marks.push({
             row: name,
             testId,
-            parts: [...holder.children]
-              .filter((part) => part.getBoundingClientRect().width > 0 && part.getAttribute("role") !== "tooltip")
-              .map((part) => {
-                const of = part.getBoundingClientRect();
+            parts: [...holder.children].flatMap((part) => {
+              const of = part.getBoundingClientRect();
 
-                return { text: (part.textContent ?? "").trim(), left: of.left, right: of.right };
-              }),
+              return part.getAttribute("role") === "tooltip" || of.width === 0 || of.height === 0
+                ? []
+                : [{ text: (part.textContent ?? "").trim(), left: of.left, right: of.right }];
+            }),
           });
         }
       });
@@ -730,7 +733,10 @@ export async function checkEntry(
       const layout = await readLayout(list);
 
       count("one-line", layout.cells.length);
-      problems.push(...lineProblems(where, layout.cells), ...partsProblems(layout.marks));
+      problems.push(
+        ...lineProblems(where, layout.cells),
+        ...partsProblems(layout.marks).map((problem) => `${where}: ${problem}`),
+      );
     }
     // The tooltip of each cell that is cut, at the small size of P12 alone, read by a hover, as the sessions of the tree
     // read it (`tooltipLines`); a cell with none is a cell with an empty tooltip.

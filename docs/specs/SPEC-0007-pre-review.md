@@ -3012,6 +3012,16 @@ that spec. Decided while implementing, each where the spec is silent:
   among the modules of the walk as pending, and fails once it is there until
   it leaves the list.
 
+The first run in CI and the two reviews of this pull request found defects of
+the walk, none of the views of `main`, and each is fixed in the walk, never by
+a rule made looser. Decided while fixing the catalog, the checks and their
+readers, under the delegation for M1:
+
+- A part of a cell of marks is an element drawn with a width and a height, as
+  the session of the tree reads it: the badge of the host holds, after its
+  parts, an empty element of no height. Every problem of the parts names its
+  entry.
+
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on
 `main` it keeps `kamaji.clastix.io` too, since SPEC-0028, so its gap is the
