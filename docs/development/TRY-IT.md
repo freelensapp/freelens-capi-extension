@@ -178,8 +178,8 @@ each part shows is in [DESIGN.md](DESIGN.md).
      Personalization, Overview style;
    - "Why", the objects of `freelens-capi-mp` that need a look, grouped by what
      their health rests on;
-   - "What is changing", which says that nothing is once both Clusters have
-     settled;
+   - "What is changing", each activity in flight with its start and its
+     threshold, or that nothing is changing when none is;
    - "Providers": `cluster-api`, `bootstrap-kubeadm`, `control-plane-kubeadm`
      and `infrastructure-docker`, each at the version that `clusterctl init`
      installed, with its kinds and their contracts, its controller Available,
