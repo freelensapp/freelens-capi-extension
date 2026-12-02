@@ -201,8 +201,9 @@ describe.skipIf(definitions === undefined)("the overview of a large management c
 
     const applying = Date.now();
 
-    applyObjects(cluster, OVERVIEW_LARGE_NAMESPACE, large.objects);
+    // The undo registered before the apply, so that an apply that fails half way is undone too.
     pending.set(`the namespace ${OVERVIEW_LARGE_NAMESPACE}`, () => removeObjects(cluster, OVERVIEW_LARGE_NAMESPACE));
+    applyObjects(cluster, OVERVIEW_LARGE_NAMESPACE, large.objects);
     console.log(
       `the large management cluster: applied ${large.objects.length} objects in ${((Date.now() - applying) / 1000).toFixed(1)} s`,
     );
