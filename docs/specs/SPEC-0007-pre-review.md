@@ -3237,6 +3237,27 @@ readers, under the delegation for M1:
   opened is what the reference read names, the details of the host at the
   address of its `href`, or the target of its `data-capi-opens`
   (`openedProblems`): a control that is not the one read fails there.
+- Decided while fixing the wait for the slide of a drawer, which the walk in
+  the CI of this round waited for in vain on the places cluster-details and
+  host-details: the host keeps no closed drawer. `Animate` sets the class
+  `leave` on a drawer that closes and renders nothing at the end of its
+  slide, 100 ms; a drawer opened again within that slide cancels that end and
+  keeps `leave`, which comes after `enter` in the rules of the host, so the
+  drawer stays open out of the window, to its right
+  (freelens:animate.tsx:60-89; freelens:animate.scss:25-39). The walk opened
+  the details of an entry a few milliseconds after the address of its page
+  had closed them: the entries opened again to follow their references,
+  `healthy` and `deleting` of cluster-details and `healthy` of host-details,
+  and once `scaling-up-held`, had their own drawer kept out of the window,
+  and the wait ran out its 60 seconds. So the walk waits for every drawer to
+  leave before the address that opens the details, in the three ways that
+  close them first: the page of the Clusters, the list of the host and the
+  node of a step (`left`); and the wait for the slide still reads every
+  drawer, since each drawer that the frame then holds is open or sliding. A
+  wait that left out the drawers with `leave` would have had the walk read
+  details that the window does not show. The waits read the page, so they
+  have no unit case ("Seen failing"): only the walk in CI shows the drawers
+  leave and the details open, since no machine at hand runs Freelens.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on

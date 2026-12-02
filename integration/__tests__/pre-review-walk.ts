@@ -707,6 +707,7 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
     const [namespace, name] = entry.way.details.split("/");
 
     await hostLists(frame, { group: "cluster.x-k8s.io", plural: "clusters" }, namespace, [name]);
+    await left(frame);
     await navigateCluster(
       frame,
       `?kube-details=${encodeURIComponent(`/apis/cluster.x-k8s.io/v1beta2/namespaces/${namespace}/clusters/${name}`)}`,
@@ -714,6 +715,7 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
   } else if (entry.way.page === "clusters") {
     await openExtensionPage(frame, "clusters");
     if (entry.way.details !== undefined) {
+      await left(frame);
       await navigateCluster(
         frame,
         `${extensionPageAddress("clusters")}?details=${encodeURIComponent(entry.way.details)}`,
@@ -746,6 +748,7 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
 
       if (row === undefined)
         throw new Error(`${entry.place} ${entry.state}: no node for the step ${JSON.stringify(step)}`);
+      await left(frame);
       await navigateCluster(frame, treeAddressOf("cluster" in entry.way ? entry.way.cluster : undefined, row.id));
     } else if ("click" in step) {
       await rootOf(frame, entry)
@@ -768,10 +771,23 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
   return root;
 }
 
+// Waits until the frame holds no drawer, before the address that opens the details of an entry, once the address before
+// it has closed those that were open. The host keeps no closed drawer: `Animate` sets the class `leave` on a drawer
+// that closes, and renders nothing at the end of its slide, 100 ms (freelens:animate.tsx:70-89;
+// freelens:default-leave-duration.injectable.ts:11). A drawer opened again within that slide cancels its end and
+// keeps `leave`, which `Animate` clears only there, and `.leave` comes after `.enter` in its rules
+// (freelens:animate.tsx:60-85; freelens:animate.scss:25-39): the drawer stays open out of the window, to its right,
+// and the wait for the slide waits in vain. The two addresses are a few milliseconds apart: the entry opened again to
+// follow its references, the same details at the same address, met it in CI, and another entry once.
+async function left(frame: Frame): Promise<void> {
+  await until("every drawer to leave", () => frame.evaluate(() => document.querySelector(".Drawer") === null));
+}
+
 // Waits until every drawer of the frame has ended its slide, its right edge at that of the window, as the session of
 // the tree waits for one (`cluster-tree.tests.ts`): a drawer of the host enters from `translateX(100%)`
 // (freelens:animate.scss:25-33), and a width of the document measured while it slides holds the part of it that is still
-// out of the window. A drawer that leaves is gone at the end of its own slide.
+// out of the window. A drawer that leaves is gone at the end of its own slide (`left`), so every drawer that the
+// frame holds is open or sliding.
 async function slid(frame: Frame): Promise<void> {
   await until("every drawer to end its slide", () =>
     frame.evaluate(() =>
