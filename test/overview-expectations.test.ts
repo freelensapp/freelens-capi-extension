@@ -34,6 +34,11 @@ describe("the expectations of the session of the overview", () => {
       { words: "Unknown", stale: 0, count: 1 },
     ]);
     expect(summedPanel("MachinePool", ["deleting"])).toEqual([]);
+    // The stale objects of a group added up with its count: the control planes of the two Kamaji sets whose worker
+    // no longer reports.
+    expect(summedPanel("ControlPlane", ["kamaji-sleeping", "kamaji-not-ready"])).toEqual([
+      { words: "Unhealthy", stale: 2, count: 2 },
+    ]);
     expect(() => summedPanel("Machine", ["no-such-state"])).toThrow("No panels expected");
   });
 

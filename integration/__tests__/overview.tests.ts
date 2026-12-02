@@ -95,7 +95,7 @@ import {
 } from "./overview-expectations";
 import { partsProblems } from "./tree-checks";
 import { TREE_CLUSTERS } from "./tree-expectations";
-import { detailsOf, rendered, TREE_PAGE, tooltipLines, treeOf, until } from "./tree-page";
+import { detailsOf, rendered, TREE_PAGE, titleOf, tooltipLines, treeOf, until } from "./tree-page";
 
 import type { Frame, Locator, Page } from "playwright";
 
@@ -1129,7 +1129,12 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         )
         .toBe(true);
       await shot("address-no-cluster");
-      await opened().session.window.keyboard.press("Escape");
+      // Closed by the close icon of their drawer, as details that opened at their address: no click in the frame gave
+      // them the keyboard.
+      await opened().frame.getByTestId("capi-cluster-details").getByTestId("capi-cluster-details-close").click();
+      await opened()
+        .frame.getByTestId("capi-cluster-details")
+        .waitFor({ state: "detached", ...viewTimeout });
       expect(await session.errors()).toEqual([]);
     },
     stepTimeout,
@@ -1328,10 +1333,7 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         await treeOf(frame).waitFor(viewTimeout);
         expect(new URL(frame.url()).pathname).toBe(TREE_PAGE);
         await expect
-          .poll(
-            async () => ((await detailsOf(frame).locator(".drawer-title, .title").first().textContent()) ?? "").trim(),
-            viewTimeout,
-          )
+          .poll(async () => (await titleOf(detailsOf(frame))) ?? "", viewTimeout)
           .toContain(part.split(" ").slice(1).join(" "));
       }
       expect(await session.errors()).toEqual([]);
