@@ -92,10 +92,10 @@ describe("the large management cluster of the session of the overview (SPEC-0006
   it("gives the counters of each Cluster its Machines: ten workers and one control plane Machine", () => {
     for (const name of [large.clusters[0], large.clusters[LARGE_CLUSTERS - 1]]) {
       const cluster = large.objects.find((object) => object.kind === "Cluster" && object.metadata.name === name) as
-        | (KubeObject & Fields)
+        | Fields
         | undefined;
       const set = large.objects.find((object) => object.kind === "MachineSet" && clusterOfObject(object) === name) as
-        | (KubeObject & Fields)
+        | Fields
         | undefined;
       const machines = large.objects.filter((object) => object.kind === "Machine" && clusterOfObject(object) === name);
       const ofSet = machines.filter((machine) =>

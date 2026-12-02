@@ -93,9 +93,7 @@ describe.skipIf(project === undefined)("the overview of the real project, agains
   }
 
   // The rows of the part of the providers, each with the words of its cells, by their columns.
-  async function providerRows(
-    overview: Locator,
-  ): Promise<
+  async function providerRows(overview: Locator): Promise<
     {
       label: string;
       type: string;
