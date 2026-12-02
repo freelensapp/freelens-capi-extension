@@ -27,9 +27,11 @@ jobs:
           - freelens_version: v2.1.0
 
     # Limits from the durations of the runs (SPEC-0004, "Notes and deviations"):
-    # the job took 10 minutes in CI, its step of the tests 7.8; the step of the
-    # large management cluster adds its own limit of 35 minutes (SPEC-0006,
-    # P17), which the job makes room for.
+    # the job took 10 minutes in CI, its step of the tests 7.8, before the
+    # sessions of the overview; the first run with them took 37 minutes, its
+    # step of the tests 17.7, with 20 cases failing, many on their view
+    # timeouts; the step of the large management cluster adds its own limit
+    # of 35 minutes (SPEC-0006, P17), which the job makes room for.
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 100
 
@@ -372,9 +374,11 @@ jobs:
       # The tests are deterministic, so a failure is not retried. A failing view
       # costs one view timeout. The step took 7.8 minutes in CI, the large
       # Cluster of SPEC-0005, P22 included, with a case that waited its 60
-      # seconds. A step that reaches its limit fails, as a case that reaches its
-      # own does, and loses the report of the sessions after it, which a run of
-      # one file gives again (SPEC-0004, "Notes and deviations").
+      # seconds, before the sessions of the overview, and 17.7 in the first run
+      # with them, 20 cases failing, many on their view timeouts. A step that
+      # reaches its limit fails, as a case that reaches its own does, and loses
+      # the report of the sessions after it, which a run of one file gives
+      # again (SPEC-0004, "Notes and deviations").
       - name: Run integration tests
         run: timeout 1500 pnpm --color=always test:integration --reporter=verbose --reporter=github-actions --includeTaskLocation
         env:
