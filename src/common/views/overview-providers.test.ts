@@ -520,6 +520,36 @@ function rowOf(rows: ReturnType<typeof providerRows>, label: string) {
   return rows.find((row) => row.label === label);
 }
 
+describe("the column Namespace", () => {
+  it("is that of the object of the inventory, else of the object of the operator, else of the Deployment, as P10 orders them", () => {
+    const entry: KubeObjectData = {
+      apiVersion: "clusterctl.cluster.x-k8s.io/v1alpha3",
+      kind: "Provider",
+      metadata: { name: "cluster-api", namespace: "capi-system" },
+      providerName: "cluster-api",
+      type: "CoreProvider",
+      version: "v1.14.4",
+    } as KubeObjectData;
+    const object = operatorObject("CoreProvider", "cluster-api", "capi-operator-system", "v1.14.4", "v1.14.4", "True");
+    const controller = deployment("capi-controller-manager", "capi-deployments", "cluster-api");
+    const namespaceOf = (providers: ProvidersObjects) =>
+      rowOf(providerRows(input({ providers })), "cluster-api")?.namespace;
+
+    expect(
+      namespaceOf({
+        sources: [source("deployments", [controller]), source("controllers", [object])],
+        inventory: source("inventory", [entry]),
+      }),
+    ).toBe("capi-system");
+    expect(namespaceOf({ sources: [source("deployments", [controller]), source("controllers", [object])] })).toBe(
+      "capi-operator-system",
+    );
+    expect(namespaceOf({ sources: [source("deployments", [controller]), source("controllers", [])] })).toBe(
+      "capi-deployments",
+    );
+  });
+});
+
 describe("the column Version, from the objects of the operator (SPEC-0003, P14)", () => {
   const now = Date.UTC(2026, 0, 1, 0, 5);
   const withOperator = (object: KubeObjectData) =>

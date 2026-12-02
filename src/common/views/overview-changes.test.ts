@@ -266,6 +266,27 @@ describe("the order of P9", () => {
   });
 });
 
+describe("the start of a row", () => {
+  it("is no start written for a time that the project left at zero, never N/A, which a time that is not valid gives", () => {
+    const zero = changeRowsOf(
+      clustersOf(
+        setOf("paused", (cluster) => withCondition(cluster, "Paused", { lastTransitionTime: "" })),
+        CAPTURE,
+      ),
+    );
+    const invalid = changeRowsOf(
+      clustersOf(
+        setOf("paused", (cluster) => withCondition(cluster, "Paused", { lastTransitionTime: "yesterday" })),
+        CAPTURE,
+      ),
+    );
+
+    expect(zero.map((row) => [row.activity, row.since])).toEqual([["Paused", undefined]]);
+    expect(zero.map(rowText)[0]).toContain("| no start |");
+    expect(invalid.map((row) => [row.activity, row.since])).toEqual([["Paused", { state: "unavailable" }]]);
+  });
+});
+
 describe("a row that passes its threshold", () => {
   it("moves at the instant that the results name, and not before, the model evaluated again then", () => {
     const sets = [setOf("scaling-down"), setOf("deleting")];

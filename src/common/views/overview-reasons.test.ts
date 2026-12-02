@@ -237,6 +237,28 @@ describe("one cause on several Clusters", () => {
     expect(groups.map(written)).toEqual(["Machine | Unknown | Ready Unknown ReadyUnknown | 3 | 3"]);
   });
 
+  it("gives the Clusters of a group sorted, whatever the order of its objects", () => {
+    const [group] = reasonsOf([...copiesOfMachine(3)].reverse()).groups;
+
+    expect(group?.clusters).toEqual(["cluster-0/cluster-0", "cluster-1/cluster-1", "cluster-2/cluster-2"]);
+  });
+
+  it("names each object in its tooltip with the headline of its condition, else its reason where its message is empty", () => {
+    const set = setOf("kamaji-scaling");
+    const cluster = set.ofKind("Cluster")[0] as KubeObject;
+    const silent = changed(cluster, (copy) => {
+      const conditions = (copy.status as { conditions: Record<string, unknown>[] }).conditions;
+
+      for (const condition of conditions) if (condition.type === "Available") condition.message = "";
+    });
+    const [group] = reasonsOf([reasonObject(set.with(cluster, silent), silent)]).groups;
+
+    expect(group === undefined ? undefined : written(group)).toBe("Cluster | Unhealthy | Available False NotAvailable | 1 | 1");
+    expect(group?.tooltip.objects).toEqual([
+      { name: `${cluster.metadata.namespace}/${cluster.metadata.name}`, headline: "NotAvailable" },
+    ]);
+  });
+
   it("names twenty objects at most in its tooltip, then how many more", () => {
     const [group] = reasonsOf(copiesOfMachine(TOOLTIP_OBJECTS + 5)).groups;
 
