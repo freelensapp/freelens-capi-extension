@@ -2103,15 +2103,31 @@ const DEFINITIONS_RESOURCES = DEFINITIONS.resources;
 
 // Removes the objects of a namespace from the cluster of the definitions: every finalizer of their objects first,
 // the one of the scripts and those of the project, which no controller removes there, those of Kamaji on a
-// TenantControlPlane among them, then the namespace.
+// TenantControlPlane among them, then the namespace. The finalizers go in one run of kubectl, which patches each object
+// of the list that it reads, its kind, its name and its namespace alone: a run for each object, with the check of the
+// target before it, took about 0.14 s an object for the 608 of the large Cluster of the tree (SPEC-0005, P22), and more
+// than 13 minutes for the 3,200 of the large management cluster, which the first run of its session did not end
+// (SPEC-0006, "Notes and deviations", the fix round of the fourth pull request). Its limit is about twice what the 3,200
+// took a run each at 0.14 s, 7.5 minutes, since one run spends no start of kubectl on each object.
 function removeNamespaceObjects(run: TierKubectl, namespace: string): void {
   if (!run(["get", "namespace", namespace, "--ignore-not-found", "--output", "name"]).trim()) return;
-  for (const object of readNamespace(run, namespace, DEFINITIONS_RESOURCES)) {
-    if (!object.metadata.finalizers?.length) continue;
-    run([
-      ...["patch", resourceOf(object), object.metadata.name, "--namespace", namespace, "--type", "merge"],
-      ...["--patch", JSON.stringify({ metadata: { finalizers: null } })],
-    ]);
+
+  const held = readNamespace(run, namespace, DEFINITIONS_RESOURCES)
+    .filter((object) => (object.metadata.finalizers?.length ?? 0) > 0)
+    .map((object) => ({
+      apiVersion: object.apiVersion,
+      kind: object.kind,
+      metadata: { name: object.metadata.name, namespace },
+    }));
+
+  if (held.length > 0) {
+    run(
+      [
+        ...["patch", "--filename", "-", "--type", "merge"],
+        ...["--patch", JSON.stringify({ metadata: { finalizers: null } })],
+      ],
+      { input: JSON.stringify({ apiVersion: "v1", kind: "List", items: held }), timeout: 15 * 60_000 },
+    );
   }
   run(["delete", "namespace", namespace, "--wait", "--timeout", "300s"], { timeout: 6 * 60_000 });
 }

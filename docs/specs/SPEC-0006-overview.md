@@ -4560,13 +4560,13 @@ and not by the maintainer, each for the review of the milestone:
   the infrastructure machines and the bootstrap configs, and so are the
   ClusterResourceSet and its binding, which P17 does not list; the ClusterClass
   and its templates are the objects of `healthy` whose names do not hold the
-  name of its Cluster: 3,604 objects. Step 2, which measures, runs before step 1,
+  name of its Cluster: 3,607 objects. Step 2, which measures, runs before step 1,
   so that it measures the first navigation to the overview of the session; the
   slices of the evaluation are read as the long tasks of the frame, since the
   page gives no time of its own for them.
 - **The limits.** The step of the large management cluster has `timeout 2100`,
   about three times the apply, the deletion and the session that the times of
-  SPEC-0005, P22 give for 3,604 objects, 3.5, 5 and 3 minutes, until a run on a
+  SPEC-0005, P22 give for 3,607 objects, 3.5, 5 and 3 minutes, until a run on a
   runner measures them, and it runs after the step of the tests also when that
   step failed, unless the run was cancelled; the job has 100 minutes. The step
   of the tests keeps 25 minutes, the window of the marks of the fixtures, and

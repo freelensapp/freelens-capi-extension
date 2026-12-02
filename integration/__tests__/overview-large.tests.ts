@@ -59,6 +59,12 @@ import type { AppSession, SentRequest } from "./extension-helpers";
 
 const viewTimeout = { timeout: 120 * 1000 };
 const stepTimeout = 600 * 1000;
+// The limit of the hooks, which apply the set and remove it: the sum of the limits of the commands of the removal, the
+// finalizers of its 3,200 objects that hold one in one run of kubectl, 15 minutes, and the deletion of the namespace, 6,
+// with the apply, which the first run measured at 50.2 s for the 3,607 objects, and the end of the app, about a minute
+// more each: 25 minutes, until a run measures the removal in one run (SPEC-0006, "Notes and deviations", the fix round
+// of the fourth pull request). Vitest fails a hook that returns past its limit.
+const hookTimeout = 1500 * 1000;
 const VIEWPORT = { width: 1280, height: 900 };
 const OVERVIEW = extensionPageAddress("overview");
 const repository = path.resolve(import.meta.dirname, "..", "..");
@@ -210,7 +216,7 @@ describe.skipIf(definitions === undefined)("the overview of a large management c
     await frame.getByTestId("capi-clusters-page").waitFor(viewTimeout);
     from = Date.now();
     await selectNamespaces(frame, [OVERVIEW_LARGE_NAMESPACE]);
-  }, stepTimeout);
+  }, hookTimeout);
 
   afterAll(async () => {
     const failures: unknown[] = [];
@@ -261,7 +267,7 @@ describe.skipIf(definitions === undefined)("the overview of a large management c
     ];
 
     if (failed.length > 0) throw new Error(failed.join("\n\n"));
-  }, stepTimeout);
+  }, hookTimeout);
 
   it(
     "step 2: records the time, the CPU and the long tasks of the overview and of the page of the Clusters on the same objects, and of the first pass of the evaluation (P12)",

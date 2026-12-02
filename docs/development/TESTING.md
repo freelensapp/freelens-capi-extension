@@ -519,11 +519,17 @@ tree copies it, and its two MachineHealthChecks, each object named after its
 own Cluster, `freelens-capi-overview-001` to `freelens-capi-overview-200`, and
 owned by its own objects, with no infrastructure machine, no bootstrap config
 and no template that a topology cloned; and the ClusterClass of `healthy` with
-its templates, once: 3,604 objects in the namespace
-`freelens-capi-overview-large`, the namespace of no state. It applies them with
-`applyObjects` and removes them with `removeObjects`, as the session of the tree
-does with its own, logs both times, and checks at its end that the namespace is
-gone. It selects that namespace alone, so it reads no fixture, and the window
+its templates, once: 3,607 objects in the namespace
+`freelens-capi-overview-large`, the namespace of no state, 3,200 of which hold
+a finalizer. It applies them with `applyObjects` and removes them with
+`removeObjects`, as the session of the tree does with its own, logs both times,
+and checks at its end that the namespace is gone. The first run in CI applied
+them in 50.2 s and did not end their removal, a run of kubectl for each object
+that holds a finalizer, after more than 13 minutes: the scripts remove the
+finalizers of a namespace in one run of kubectl, at most 15 minutes, and the
+hooks of the session have 25 minutes, the limits of the removal and of the
+deletion of the namespace with a minute more for each of the rest, until a run
+measures the removal. It selects that namespace alone, so it reads no fixture, and the window
 of their marks does not bind it. It runs through
 `vitest.integration-large.config.ts`, with `pnpm test:integration:large`, in a
 step of its own of the integration workflow, after the step of the tests;
@@ -849,11 +855,11 @@ requests").
   Tenant as the text of an extension that is not enabled ("Safety"). After the
   step of the tests, a step of its own runs the session of the large management
   cluster ("The large management cluster of the session of the overview") under
-  `timeout 2100`, about three times the 3.5 minutes of the apply, the 5 of the
-  deletion and the 3 of the session that the times of SPEC-0005, P22 give for
-  its 3,604 objects, until its first run on a runner measures them; it runs also
-  when the step of the tests failed, unless the run was cancelled. The job has
-  100 minutes, room for both steps, and its step of the tests 25 minutes, the
+  `timeout 2100`, the 25 minutes of the hooks of the session, which apply and
+  remove its 3,607 objects, with the start of the app and the session, which its
+  first run measured at 50.2 s for the apply and 19 s for the steps; it runs
+  also when the step of the tests failed, unless the run was cancelled. The job
+  has 100 minutes, room for both steps, and its step of the tests 25 minutes, the
   window of the marks of the fixtures, limits set from the durations of the
   runs: in CI the job took 5 minutes, and its step of the tests 3.3, with a case
   that waited its 60 seconds, before the session of the tree; with it, the first

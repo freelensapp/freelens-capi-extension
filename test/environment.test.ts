@@ -2629,17 +2629,20 @@ describe("the objects that a session applies to a namespace of its own", () => {
       kind: "Machine",
       metadata: { name: "m", namespace, finalizers: ["machine.cluster.x-k8s.io"] },
     };
+    const free = { apiVersion: "v1", kind: "ConfigMap", metadata: { name: "c", namespace } };
     const requests: string[][] = [];
+    const inputs: (string | undefined)[] = [];
     // A session whose kubectl records what it is asked, and answers as a namespace that holds one object with a
-    // finalizer until the apply creates it again, empty.
+    // finalizer, and one without, until the apply creates it again, empty.
     const session = {
-      kubectl: (args: string[]) => {
+      kubectl: (args: string[], options?: { input?: string }) => {
         requests.push(args);
+        inputs.push(options?.input);
         if (args[0] === "get" && args[1] === "namespace") return `namespace/${namespace}\n`;
         if (args[0] === "get" && args[1] === resources) {
           const created = requests.some((request) => request[0] === "create" && request[1] === "namespace");
 
-          return JSON.stringify({ items: created ? [] : [held] });
+          return JSON.stringify({ items: created ? [] : [held, free] });
         }
         return "";
       },
@@ -2655,11 +2658,24 @@ describe("the objects that a session applies to a namespace of its own", () => {
     expect(requests.map((args) => args.slice(0, 3).join(" "))).toEqual([
       `get namespace ${namespace}`,
       `get ${resources} --namespace`,
-      "patch machine.v1beta2.cluster.x-k8s.io m",
+      "patch --filename -",
       `delete namespace ${namespace}`,
       `create namespace ${namespace}`,
       `get ${resources} --namespace`,
     ]);
+    // The finalizers go in one run, which patches each object of its list that holds one, by its kind, its name and
+    // its namespace alone.
+    const patch = requests.findIndex((args) => args[0] === "patch");
+
+    expect(requests[patch]).toEqual([
+      ...["patch", "--filename", "-", "--type", "merge"],
+      ...["--patch", JSON.stringify({ metadata: { finalizers: null } })],
+    ]);
+    expect(JSON.parse(inputs[patch] ?? "")).toEqual({
+      apiVersion: "v1",
+      kind: "List",
+      items: [{ apiVersion: "cluster.x-k8s.io/v1beta2", kind: "Machine", metadata: { name: "m", namespace } }],
+    });
   });
 });
 
