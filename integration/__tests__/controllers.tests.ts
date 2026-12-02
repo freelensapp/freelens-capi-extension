@@ -564,7 +564,11 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
       const again = await openOverview();
 
       await expect.poll(() => providerLabels(again), viewTimeout).toEqual(PROVIDERS);
-      expect(await again.getByTestId("capi-overview-providers").textContent()).not.toContain(UNLABELLED_DEPLOYMENT);
+      // A row names its Deployments in the tooltip of its cell Controller alone, which the host draws only while it is
+      // shown: each is read as that of the probe row is below, and none names the Deployment.
+      for (const label of PROVIDERS) {
+        expect((await controllerOf(again, label)).lines.join("\n"), label).not.toContain(UNLABELLED_DEPLOYMENT);
+      }
       cluster.kubectl([
         "label",
         "deployments.apps",
