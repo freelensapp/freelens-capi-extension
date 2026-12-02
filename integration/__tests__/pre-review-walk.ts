@@ -641,7 +641,25 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
   await until(`the parts of ${entry.place} ${entry.state}`, async () =>
     (await readParts(root, entry.parts)).every((part) => ("count" in part ? part.count > 0 : part.titles.length > 0)),
   );
+  await slid(frame);
   return root;
+}
+
+// Waits until every drawer of the frame has ended its slide, its right edge at that of the window, as the session of
+// the tree waits for one (`cluster-tree.tests.ts`): a drawer of the host enters from `translateX(100%)`
+// (freelens:animate.scss:25-33), and a width of the document measured while it slides holds the part of it that is still
+// out of the window. A drawer that leaves is gone at the end of its own slide.
+async function slid(frame: Frame): Promise<void> {
+  await until("every drawer to end its slide", () =>
+    frame.evaluate(() =>
+      [...document.querySelectorAll(".Drawer")].every(
+        (drawer) => Math.abs(drawer.getBoundingClientRect().right - document.documentElement.clientWidth) <= 0.5,
+      ),
+    ),
+  );
+  await frame.evaluate(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  );
 }
 
 function escaped(text: string): string {

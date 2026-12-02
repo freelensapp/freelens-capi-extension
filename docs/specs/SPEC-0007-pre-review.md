@@ -3037,6 +3037,10 @@ readers, under the delegation for M1:
   column of the label by a negative margin, on purpose
   (freelens:drawer-item.scss:53-57): they are left out of its boxes, and read by
   the other rules of the details.
+- An entry is read once every drawer of the frame has ended its slide, its
+  right edge at that of the window, as the session of the tree waits for one: a
+  drawer of the host enters from `translateX(100%)`, and the width of the
+  document measured during the slide held the part still out of the window.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on
