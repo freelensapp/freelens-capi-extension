@@ -361,7 +361,7 @@ describe("the overview of a management cluster (SPEC-0006, P4, P6, P9, P14, P16)
     expect(pressed).toMatch(/background: var\(--primary\);/);
     expect(pressed).toMatch(/color: var\(--textColorOnPrimary\);/);
     // No other rule draws the focus of the buttons of the filter.
-    expect(overview.match(/\.filterButton[^{,]*:focus/g)).toEqual([".filterButton:focus-visible"]);
+    expect(overview.match(/\.filterButton[^{,\s]*:focus[\w-]*/g)).toEqual([".filterButton:focus-visible"]);
   });
 });
 
