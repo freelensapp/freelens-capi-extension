@@ -697,6 +697,14 @@ export function everyStateProblems(
   });
 }
 
+// The name of an entry in the problems of its checks: its place, its state, and the part that its screenshots name, so
+// that the tree of a state as it opens and with every node expanded, or two nodes of one state, are told apart.
+export function entryName(entry: Entry): string {
+  const part = entry.shots.find((shot) => shot.part !== undefined)?.part;
+
+  return part === undefined ? `${entry.place} ${entry.state}` : `${entry.place} ${entry.state} ${part}`;
+}
+
 // The file of a screenshot of an entry, inside the folder of its theme: `<place>-<state>[-<part>][-<width>].png`,
 // the width absent at 1280 (P12).
 export function shotName(entry: Entry, shot: Shot, width: ShotWidth): string {

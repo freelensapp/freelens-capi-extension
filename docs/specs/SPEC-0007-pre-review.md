@@ -3119,6 +3119,10 @@ readers, under the delegation for M1:
   among them: "shows the spinner, never Unknown, in the place of the marks
   whose inputs are still loading" was left out, and a unit case now names
   each.
+- An entry is named in the problems of its checks by its place, its state and
+  the part that its screenshots name (`entryName`): the tree of a state as it
+  opens and with every node expanded, and the two nodes of `no-status`, are
+  told apart.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on

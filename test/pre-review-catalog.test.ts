@@ -11,6 +11,7 @@ import {
   CATALOG,
   clusterAddressOf,
   EVERY_STATE_PLACES,
+  entryName,
   everyStateProblems,
   NOT_OPENED,
   PENDING_UNTIL,
@@ -65,6 +66,16 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
     expect(incomplete([{ ...entry, shots: [{ widths: [] }] }])).toEqual([
       `${entry.place} ${entry.state}: a screenshot with no name`,
     ]);
+  });
+
+  it("names each entry apart in the problems of its checks, the trees with every node expanded and the two nodes of no-status included", () => {
+    const names = CATALOG.map(entryName);
+
+    expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([]);
+    expect(names).toContain("cluster-tree rolling-out");
+    expect(names).toContain("cluster-tree rolling-out expanded");
+    expect(names).toContain("node-details no-status ipaddressclaim");
+    expect(names).toContain("node-details no-status ipaddress");
   });
 
   it("holds the entries of M1 on the cluster of the definitions alone, in this first part, none of them a view that is pending", () => {

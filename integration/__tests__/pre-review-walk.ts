@@ -13,7 +13,7 @@
 // failing"). The writer of the records of the walk comes with the command of the pass, in the second pull request of
 // SPEC-0007. Its name does not match `*.tests.ts`, so Vitest does not collect it as a session.
 
-import { CLUSTERS_COLUMN_IDS, TREE_COLUMNS } from "../../e2e/scripts/pre-review-catalog.mts";
+import { CLUSTERS_COLUMN_IDS, entryName, TREE_COLUMNS } from "../../e2e/scripts/pre-review-catalog.mts";
 import {
   colorProblems,
   contrastProblems,
@@ -825,7 +825,7 @@ export async function checkEntry(
     readonly errorsBefore: number;
   },
 ): Promise<{ problems: string[]; measured: string[]; read: Record<string, number> }> {
-  const where = `${entry.place} ${entry.state}`;
+  const where = entryName(entry);
   const problems: string[] = [];
   const measured: string[] = [];
   const read: Record<string, number> = {};
@@ -1044,7 +1044,7 @@ export async function followReferences(
   entry: Entry,
   responses: (since: number) => Response[],
 ): Promise<{ problems: string[]; followed: number }> {
-  const where = `${entry.place} ${entry.state}`;
+  const where = entryName(entry);
   const problems: string[] = [];
   const references = await readReferences(await openEntry(target, entry));
 
