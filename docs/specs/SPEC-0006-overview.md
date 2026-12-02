@@ -4351,12 +4351,18 @@ the milestone:
   failure and, for a refusal, `list` and `watch` on the resource of the kind.
   The title of a card is the noun of the kind, followed by ", read in part"
   where it is; the title of a ring is a button with the noun and the total, as
-  `Machines (14)`.
+  `Machines (14)`. A kind that the page holds back in every namespace that the
+  filter selects is "Not counted", even after a load that failed in some of
+  them alone: the page holds a kind back in every namespace of a load that
+  failed, since the store names no namespace in a failure (SPEC-0004, P25), so
+  that a panel read in part would count nothing, a zero.
 - **The title of the list** is the words of the value of its filter: "Clusters
   that need a look", "Every Cluster", the word of a health and "Clusters",
   "Stale Clusters", "Clusters that are changing", and "Clusters" with the words
   of the button of a value that a card, a group of "Why" or a provider set, as
-  "Clusters with Machines that need a look".
+  "Clusters with Machines that need a look"; the count of its header counts the
+  rows that the filter keeps, which the header of the list of the page of the
+  Clusters counts as every Cluster of the namespaces loaded.
 - **The column Controller.** Its tooltip says first the word, the instant since
   when where the status gives one, in the date component of the host, and the
   reason of a controller that is not available after a colon, as
@@ -4400,16 +4406,14 @@ the milestone:
   `filters` of the header of a list layout.
 
 What the third pull request leaves. Of point 3 of the plan: among the unit
-cases of the page, each state of P15 with its words but Checking, Not installed
-and the wait of "What is changing", the Restricted and Failed of the Clusters,
-Partial, the providers read once or in part, eight rows and then a button in
-"Why", the address that each door writes but a card and the buttons of the
-filter, and the click on a row of "Why" and of the providers; the cell Where of
-every Cluster of every state from the expectations, which
-`overview-expectations.ts` does not hold yet; the cases of the columns of the
-list in `styles.test.ts`; TRY-IT.md; and the part of case 14 of the restricted
-session on the overview, since the case itself is not in the session (the
-first pull request, "Left to a later run"). No session of this pull request ran
+cases of the page, the providers read once or in part, whose words the unit
+cases of `overview-providers.test.ts` hold, and the address that each door
+writes but a card, a count of "Why", a count of a provider and the buttons of
+the filter; the cell Where of every Cluster of every state from the
+expectations, which `overview-expectations.ts` does not hold yet; the cases of
+the columns of the list in `styles.test.ts`; TRY-IT.md; and the part of case 14
+of the restricted session on the overview, since the case itself is not in the
+session (the first pull request, "Left to a later run"). No session of this pull request ran
 before CI. Left to the fourth, as the plan says: the sessions of the overview,
 the cluster of P18, the large management cluster of P17, cases 10 and 11 and
 the steps of cases 1 and 2 on the overview, the session of the real tier, the
