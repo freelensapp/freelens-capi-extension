@@ -425,8 +425,14 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
       const taken = profileTakenProblems(await userDataOf(ENDPOINT), profile);
 
       if (taken.length > 0) throw new EnvironmentStop(taken.join("; "));
-      if (kubeconfigs.has("definitions")) {
-        spawnSync("node", ["e2e/scripts/environment.mts", "fixtures-up", "all"], { cwd: ROOT, stdio: "inherit" });
+      // The fixtures of every state, through the scripts, which check their target, once the application answers
+      // (P6); an apply that fails is a failure of the environment.
+      if (
+        kubeconfigs.has("definitions") &&
+        spawnSync("node", ["e2e/scripts/environment.mts", "fixtures-up", "all"], { cwd: ROOT, stdio: "inherit" })
+          .status !== 0
+      ) {
+        throw new EnvironmentStop("The apply of the fixtures of every state failed");
       }
       for (const cluster of args.clusters) {
         const kubeconfig = kubeconfigs.get(cluster);
