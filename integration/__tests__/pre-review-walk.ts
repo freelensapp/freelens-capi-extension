@@ -773,11 +773,16 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
     } else if ("refresh" in step) {
       const tree = treeOf(frame);
 
-      await rootOf(frame, entry).getByTestId("capi-tree-refresh").click();
-      // The refresh reads the tree again and keeps every row drawn (SPEC-0005): the walk waits for its rows.
+      const refresh = rootOf(frame, entry).getByTestId("capi-tree-refresh");
+
+      await refresh.click();
+      // The refresh reads the tree again and keeps every row drawn (SPEC-0005): the rows kept from before meet a wait
+      // for rows at once, so the walk waits for the refresh to end, its control enabled again, and for its rows.
       await until(
-        "the tree to draw its rows after the refresh",
-        async () => (await tree.locator('[role="row"][id]').count()) > 0,
+        "the refresh of the tree to end, with its rows drawn",
+        async () =>
+          (await refresh.getAttribute("data-disabled")) === null &&
+          (await tree.locator('[role="row"][id]').count()) > 0,
       );
     } else if ("nodeOf" in step || "nodeNotFound" in step) {
       const tree = treeOf(frame);

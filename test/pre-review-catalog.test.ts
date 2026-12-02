@@ -456,3 +456,12 @@ describe("the kinds of the nodes of the demo (P7)", () => {
     expect(DEMO_NODE_KINDS["demo-mp"]).toEqual(kindsOfTree("machine-pools"));
   });
 });
+
+describe("the search and the refresh of the tree of the demo (P7)", () => {
+  it("open the tree of freelens-capi-md with a search that matches and with its refresh, each photographed", () => {
+    const tree = CATALOG.filter((entry) => entry.place === "cluster-tree" && entry.state === "demo-md");
+
+    expect(tree.find((entry) => entry.steps.some((step) => "searchMatching" in step))?.shots[0]?.part).toBe("search");
+    expect(tree.find((entry) => entry.steps.some((step) => "refresh" in step))?.shots[0]?.part).toBe("refreshed");
+  });
+});
