@@ -40,6 +40,7 @@ import {
   narrowedBy,
   newXvfbFolder,
   outputProblems,
+  PASS_ENDPOINT,
   parseArguments,
   plantedVariables,
   profileOf,
@@ -49,7 +50,6 @@ import {
   sessionEnvironment,
   sessionsOf,
   startEnvironment,
-  PASS_ENDPOINT,
   stillThere,
   themeFolder,
   walkSettingOf,
@@ -192,6 +192,9 @@ function runSessions(cluster: WalkCluster, walkOnly: boolean, env: Record<string
   const lines = env.TEST_PRE_REVIEW_SESSIONS;
   const sessions = sessionsOf(cluster, walkOnly);
   const deadline = Date.now() + SESSION_LIMITS[cluster];
+
+  // The file of the reporter starts empty for each walk, so that no line of another walk reaches its folder (P13).
+  writeFileSync(lines, "");
 
   const ended: SessionEnd[] = [];
 
@@ -541,18 +544,25 @@ async function walk(args: Extract<Arguments, { form: "walk" }>): Promise<number>
     throw error;
   }
   const sizes = walkSizes("walk", args.sizes, 0);
+  // The file of the reporter in a folder of the walk's own, never in the profile of an application that the command did
+  // not start.
+  const scratch = mkdtempSync(join(tmpdir(), "freelens-capi-pre-review-walk-"));
 
-  runWalk(args, {
-    theme: args.theme,
-    cluster: args.cluster,
-    sizes,
-    folder,
-    profile: args.profile,
-    mainLog,
-    kubeconfig: join(stateFolder(process.env, homedir()), kindClusterOf(args.cluster), "kubeconfig"),
-    restricted: process.env.TEST_RESTRICTED_KUBECONFIG_FOLDER,
-    sessions: join(args.profile, `${args.cluster}.sessions.jsonl`),
-  });
+  try {
+    runWalk(args, {
+      theme: args.theme,
+      cluster: args.cluster,
+      sizes,
+      folder,
+      profile: args.profile,
+      mainLog,
+      kubeconfig: join(stateFolder(process.env, homedir()), kindClusterOf(args.cluster), "kubeconfig"),
+      restricted: process.env.TEST_RESTRICTED_KUBECONFIG_FOLDER,
+      sessions: join(scratch, `${args.cluster}.sessions.jsonl`),
+    });
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
 
   // The exit of the walk, judged on its one theme and its one cluster, as the report would judge them, with no report
   // written (P16): `--walk-only` and the size of 1280 alone narrow it, so it ends with 3 at best then.
