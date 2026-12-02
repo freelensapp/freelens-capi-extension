@@ -524,8 +524,10 @@ describe.skipIf(definitions === undefined)("the plants of the walk of the pass (
           expect(problems.some((problem) => plant.words.test(problem))).toBe(true);
           if (plant.name === "EMPTY_CELL")
             expect(problems.filter((problem) => /cell null|menu/.test(problem))).toEqual([]);
+          // One mark fails the ratio, the one of a mixed tone, however many windows of the list drew its row; the mark
+          // of Unknown is measured alone.
           if (plant.name === "LOW_CONTRAST") {
-            expect(problems.filter((problem) => /under 7 to 1/.test(problem))).toHaveLength(1);
+            expect(new Set(problems.filter((problem) => /under 7 to 1/.test(problem))).size).toBe(1);
           }
         } finally {
           // The undo, also when the check did not fail as it should: the size of the window, and the page loaded
