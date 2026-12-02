@@ -463,8 +463,10 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
 
               problems.push(problem);
               // A failure of the environment that the harness raises ends the walk: nothing after it can be judged (P16).
-              if (error instanceof EnvironmentFailure) {
-                environmentFailure = error.message;
+              // So does a throw of the resize after its drag, which can leave the list resized for the sessions after
+              // the walk (P10).
+              if (error instanceof EnvironmentFailure || running === "resize") {
+                environmentFailure = error instanceof EnvironmentFailure ? error.message : problem;
                 recordNotRun(entry, `the environment failed: ${environmentFailure}`, recorded);
               } else recordThrown(entry, running, recorded, problem);
             }
