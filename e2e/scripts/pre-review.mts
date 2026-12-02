@@ -431,6 +431,8 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
     const restricted = join(profile, "restricted");
     const kubeconfigs = new Map<WalkCluster, string>();
     let started: Started | undefined;
+    let failure: string | undefined;
+    const begun = new Date().toISOString();
 
     // From the profile on, whatever fails, the application that the start made is ended and the profile, with its
     // copies of the kubeconfigs, removed.
@@ -492,9 +494,37 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
           sessions: join(profile, `${cluster}.sessions.jsonl`),
         });
       }
+    } catch (error) {
+      failure = error instanceof Error ? error.message : String(error);
     } finally {
       if (started !== undefined) environment.push(...(await endFreelens(started)));
       rmSync(profile, { recursive: true, force: true });
+    }
+    // A failure of the environment in a theme ends the run, and the report is written: each walk of the theme that has
+    // no closing line gets one that says so, and the themes after it are not run (P2, P16).
+    if (failure !== undefined) {
+      let closed = 0;
+
+      for (const cluster of args.clusters.filter((each) => up.get(each) === undefined)) {
+        const records = join(folder, `${cluster}.records.jsonl`);
+
+        if (jsonLines<WalkRecord>(records).some((record) => record.type === "end")) continue;
+
+        const end: WalkRecord = {
+          type: "end",
+          how: "environment",
+          failure,
+          started: begun,
+          ended: new Date().toISOString(),
+        };
+
+        mkdirSync(folder, { recursive: true });
+        appendFileSync(records, `${cleanLine(JSON.stringify(end), MACHINE)}\n`);
+        closed++;
+      }
+      // Said once: by the closing lines of the walks, or here when no walk got one.
+      if (closed === 0) environment.push(`${themeFolder(theme)}: ${failure}`);
+      break;
     }
   }
 
