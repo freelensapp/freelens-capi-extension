@@ -680,6 +680,7 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
       await expect
         .poll(async () => (await controllerOf(overviewAfter, "cluster-api")).word, viewTimeout)
         .toBe("Not known");
+      expect((await controllerOf(overviewAfter, "cluster-api")).lines[0]).toMatch(/^Not known: \S/);
 
       const again = await openPage();
 
