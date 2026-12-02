@@ -147,6 +147,20 @@ describe("the arguments of the command (P2)", () => {
     expect(parseArguments(["report", "/a"])).toEqual({ form: "report", folders: ["/a"], output: undefined });
   });
 
+  it("refuse in the third form the arguments of the walks, which it would ignore", () => {
+    for (const argument of [
+      ["--theme", "freelens:dark"],
+      ["--cluster", "demo"],
+      ["--sizes", "base"],
+      ["--freelens", "/f"],
+      ["--attach", "http://127.0.0.1:9223"],
+      ["--profile", "/p"],
+      ["--walk-only"],
+    ]) {
+      expect(() => parseArguments(["report", "/a", ...argument]), argument[0]).toThrow(ArgumentRefusal);
+    }
+  });
+
   it("give each walk its sizes from --sizes, else all in the first theme of the first form and 1280 alone after it and in the second form", () => {
     expect(walkSizes("pass", undefined, 0)).toBe("all");
     expect(walkSizes("pass", undefined, 1)).toBe("base");

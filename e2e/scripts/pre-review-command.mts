@@ -140,6 +140,12 @@ export function parseArguments(argv: readonly string[]): Arguments {
   const sizes = one("--sizes");
 
   if (form === "report") {
+    // The arguments of the walks, which the report would ignore, until it takes the walks that a run asked (P2).
+    for (const name of ["--theme", "--cluster", "--sizes", "--freelens", "--attach", "--profile"]) {
+      if (values[name] !== undefined)
+        throw new ArgumentRefusal(`${name} belongs to the forms that walk, not to the report`);
+    }
+    if (walkOnly) throw new ArgumentRefusal("--walk-only belongs to the forms that walk, not to the report");
     if (folders.length === 0) throw new ArgumentRefusal("The report takes the folders of the walks");
     if (folders.length > 1 && one("--output") === undefined) {
       throw new ArgumentRefusal("The report of more than one folder takes --output");
