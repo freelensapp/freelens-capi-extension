@@ -47,6 +47,7 @@ import {
   pngSize,
   rawDigitProblems,
   rowCountProblems,
+  savedProblems,
   storageFileOf,
   storageProblems,
   storedColumns,
@@ -1276,6 +1277,7 @@ export async function checkResize(
     async () => storedColumns(storage()).length > 0,
     10 * 1000,
   ).catch(() => undefined);
+  problems.push(...savedProblems(where, storage()));
   if (!options.skipResets) await resetColumns(list, storedColumns(storage()));
   await until(
     "the storage to hold no width of the table",

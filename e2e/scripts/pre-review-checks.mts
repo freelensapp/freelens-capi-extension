@@ -362,13 +362,24 @@ export function storedColumns(storage: unknown): string[] {
 }
 
 // The file of the storage of a frame of a cluster, as JSON: its entry of the table of the page of the Clusters, under
-// the key `column-resizes`, is `{}` once every column is given back (F8).
+// the key `column-resizes`, is `{}` once every column is given back (F8). An entry that is not there holds no width to
+// give back: a drag that never reached the storage is the failed check of `savedProblems`, not a failure of the
+// environment.
 export function storageProblems(where: string, storage: unknown): string[] {
   const resizes = (storage as { "column-resizes"?: Record<string, unknown> } | null)?.["column-resizes"];
   const entry = resizes?.[CLUSTERS_TABLE];
 
-  if (entry !== null && typeof entry === "object" && Object.keys(entry).length === 0) return [];
-  return [`${where}: the storage holds ${JSON.stringify(entry ?? null)} for the table ${CLUSTERS_TABLE}, not {}`];
+  if (entry === undefined || entry === null) return [];
+  if (typeof entry === "object" && Object.keys(entry).length === 0) return [];
+  return [`${where}: the storage holds ${JSON.stringify(entry)} for the table ${CLUSTERS_TABLE}, not {}`];
+}
+
+// The host saves the widths of a drag in the storage of the frame (F8): a drag that saved none, its entry not there or
+// empty, is a failed check of the resize (P10).
+export function savedProblems(where: string, storage: unknown): string[] {
+  return storedColumns(storage).length > 0
+    ? []
+    : [`${where}: the drag saved no width of the table ${CLUSTERS_TABLE} in the storage of the frame`];
 }
 
 // P12: the size of a screenshot

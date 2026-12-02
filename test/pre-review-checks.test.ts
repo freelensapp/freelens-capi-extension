@@ -35,6 +35,7 @@ import {
   rawDigitProblems,
   rowCountProblems,
   rowsOfHeader,
+  savedProblems,
   storageFileOf,
   storageProblems,
   storedColumns,
@@ -306,6 +307,23 @@ describe("the rules of the kit that a page shows (P10)", () => {
     expect(storageProblems(WHERE, { "column-resizes": { [CLUSTERS_TABLE]: { name: 1.4 } } })).toEqual([
       `${WHERE}: the storage holds {"name":1.4} for the table ${CLUSTERS_TABLE}, not {}`,
     ]);
+  });
+
+  it("take a drag that saved no width, its entry of the storage not there, for a failed check of the resize, and never for a failure of the environment (F8)", () => {
+    for (const storage of [
+      undefined,
+      null,
+      {},
+      { "column-resizes": {} },
+      { "column-resizes": { [CLUSTERS_TABLE]: {} } },
+    ]) {
+      expect(savedProblems(WHERE, storage)).toEqual([
+        `${WHERE}: the drag saved no width of the table ${CLUSTERS_TABLE} in the storage of the frame`,
+      ]);
+    }
+    expect(savedProblems(WHERE, { "column-resizes": { [CLUSTERS_TABLE]: { name: 1.4 } } })).toEqual([]);
+    expect(storageProblems(WHERE, undefined)).toEqual([]);
+    expect(storageProblems(WHERE, { "column-resizes": {} })).toEqual([]);
   });
 
   it("hold on a drag that changed the width of its column, and fail on one that left it as it was (F8)", () => {
