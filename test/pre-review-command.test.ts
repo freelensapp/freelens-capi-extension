@@ -420,10 +420,10 @@ describe("the start and the end of the application (P2; F6)", () => {
     expect(failed()).toMatch(/ENOENT/);
   });
 
-  it("signal the group of the start while its process is alive or a process that the command recorded still shows, and never after", () => {
-    expect(signalsGroup(true, [])).toBe(true);
-    expect(signalsGroup(false, [4242])).toBe(true);
-    expect(signalsGroup(false, [])).toBe(false);
+  it("signal the group of the start only while its leader, the process that the command started, is alive, never after, whatever process of it still shows", () => {
+    expect(signalsGroup(true, 4242)).toBe(true);
+    expect(signalsGroup(false, 4242)).toBe(false);
+    expect(signalsGroup(true, 0)).toBe(false);
   });
 
   it("start Freelens dev with TURBO_LOG_ORDER=stream and the folder of the profile, on a workstation as in CI", () => {

@@ -510,7 +510,7 @@ export const INTERRUPTS: readonly NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGH
 // group of the start while its leader is alive, never after, when its id could name a group that the command did not
 // start; the profile removed; and the exit of a run that did not end, that of Incomplete.
 export function interruptOf(alive: boolean, pid: number): { readonly group: number | undefined; readonly exit: Exit } {
-  return { group: alive && pid > 0 ? -pid : undefined, exit: 3 };
+  return { group: signalsGroup(alive, pid) ? -pid : undefined, exit: 3 };
 }
 
 // The error of a spawn that failed, such as that of a command that the workstation does not have (`xvfb-run` on a Linux
@@ -526,11 +526,11 @@ export function spawnErrorOf(child: Pick<ChildProcess, "once">): () => string | 
   return () => failed;
 }
 
-// Whether the end sends TERM to the process group of the start (P2): while the process that the command started is
-// alive, or while a process of its group or its session that the command recorded while it was alive still shows; never
-// after, when its id could name a group that the command did not start.
-export function signalsGroup(alive: boolean, recordedLeft: readonly number[]): boolean {
-  return alive || recordedLeft.length > 0;
+// Whether the end, or a signal that interrupts the run, sends TERM to the process group of the start (P2): only while
+// the process that the command started, the leader of that group, is alive, with an id; never after, when its id could
+// name a group that the command did not start, whatever process of it still shows.
+export function signalsGroup(alive: boolean, pid: number): boolean {
+  return alive && pid > 0;
 }
 
 export function stillThere(recorded: readonly number[], listing: string): number[] {

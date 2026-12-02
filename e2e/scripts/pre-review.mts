@@ -429,8 +429,8 @@ async function endFreelens(started: Started): Promise<string[]> {
   const recorded = alive ? [pid, ...(linux ? session() : descendantsOf(listing(), pid))] : [];
   const leftNow = () => stillThere(recorded, listing());
 
-  // Never a group of id 0, which is that of the command itself, and never a group whose processes are all gone.
-  if (pid > 0 && signalsGroup(alive, leftNow())) {
+  // Never a group of id 0, which is that of the command itself, and never a group whose leader is gone.
+  if (signalsGroup(alive, pid)) {
     try {
       process.kill(-pid, "SIGTERM");
     } catch {

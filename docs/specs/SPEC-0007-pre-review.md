@@ -3668,6 +3668,11 @@ commit of its own on the same branch:
   theme. A signal that comes while a session of Vitest runs is handled once
   that session returns, since the command waits for it synchronously; Ctrl-C
   reaches that session too.
+- The group of the start is signalled only while its leader, the process that
+  the command started, is alive, by the end and by a signal alike: the branch
+  that signalled it on a recorded process that still showed never ran, since
+  the end records only while the leader is alive, and would have sent TERM to
+  a reused id.
 
 What only CI shows of the fix round: every change to the walks, the sessions
 and the command, whose unit cases try their functions with no effect alone;
