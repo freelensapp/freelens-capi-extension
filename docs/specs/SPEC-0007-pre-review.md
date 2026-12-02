@@ -3081,7 +3081,10 @@ readers, under the delegation for M1:
   content wider than its box, as the sessions measure a name, and is hovered
   on that element; the host wraps in `.content` the cells of the head alone.
   The rule counts the cells that it judged, and writes under "Measured" how
-  many were cut.
+  many were cut. A cell whose tooltip has not shown 10 seconds after its hover
+  has none: the session of the tree saw 27 tooltips in 2.4 seconds in the
+  first run in CI, and a page with many cells cut and no tooltip would
+  otherwise take a view timeout for each.
 - The rule of the empty cells counts the cells that it judges, those under a
   head whose id or title is one of its columns (`judgedCells`): a head renamed
   out of them reads nothing, and fails, rather than passing cells that it never

@@ -610,6 +610,10 @@ export async function readOpened(frame: Frame, notFound: number): Promise<Opened
 // The small size of P12, at which the rule of the tooltips reads a list (P10).
 const SMALL_WIDTH = 1024;
 
+// How long the rule of the tooltips waits for the tooltip of a cell that is cut, after its hover: the sessions see one
+// within a tenth of a second (`cluster-tree.tests.ts`, 27 names in 2.4 s in the first run in CI).
+const TOOLTIP_BOUND = 10 * 1000;
+
 // Whether a request goes to the API of a cluster, which the host serves to the frame of that cluster under `/api-kube/`
 // (H10).
 function toTheCluster(url: string): boolean {
@@ -937,11 +941,16 @@ export async function checkEntry(
                 ? list.locator(".TableRow").filter({ has: target.frame.locator(`[data-capi-cluster="${cell.row}"]`) })
                 : list.locator(`.TableRow[id="${cell.row}"]`);
             const of = rowOf.first().locator(":scope > .TableCell").nth(cell.place);
-            const lines = await tooltipLines(
-              target.frame,
-              window,
-              cell.target === undefined ? of : of.locator(`[data-testid="${cell.target}"]`).first(),
-            ).catch(() => [] as string[]);
+            // A tooltip shows a moment after the hover: a cell whose tooltip has not shown within the bound is a cell
+            // with none, so that a page with many does not take a view timeout for each.
+            const lines = await Promise.race([
+              tooltipLines(
+                target.frame,
+                window,
+                cell.target === undefined ? of : of.locator(`[data-testid="${cell.target}"]`).first(),
+              ),
+              new Promise<string[]>((resolve) => setTimeout(() => resolve([]), TOOLTIP_BOUND)),
+            ]).catch(() => [] as string[]);
 
             judged.set(cell.where, { ...cell, tooltip: lines.join(" ") });
           }
