@@ -539,7 +539,8 @@ export const DEFINITIONS_ENTRIES: readonly Entry[] = [
 
 // The entries of the overview of SPEC-0006 on the cluster of the definitions, which the pull request of its sessions
 // adds (P17): the page with every Cluster of every state in its list, read by the rules of P10 that it draws something
-// for, its parts by the test ids that its sessions read; and the search of its list that matches nothing.
+// for, its parts by the test ids that its sessions read; the search of its list that matches nothing; and the page on
+// a namespace that holds no Cluster, its state Empty (SPEC-0006, P15).
 export const OVERVIEW_ENTRIES: readonly Entry[] = [
   {
     view: OVERVIEW_PAGE,
@@ -575,6 +576,23 @@ export const OVERVIEW_ENTRIES: readonly Entry[] = [
     namespaces: "every-state",
     steps: [{ search: NO_MATCH_WORDS }],
     parts: [{ testId: "capi-overview-providers" }],
+    rules: ["nested-links", "overlap", "empty-state"],
+    window: false,
+    expects: [],
+    shots: [{ widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
+  {
+    view: OVERVIEW_PAGE,
+    place: "overview",
+    state: "empty",
+    cluster: "definitions",
+    way: { page: "overview", show: "all" },
+    namespaces: "with-no-cluster",
+    steps: [],
+    // The state Empty of P15: the panels with their empty words, the providers as read, and the empty list of the
+    // host, under the buttons of the filter and the doors of the providers.
+    parts: [{ testId: "capi-overview-panels" }, { testId: "capi-overview-providers" }],
     rules: ["nested-links", "overlap", "empty-state"],
     window: false,
     expects: [],
