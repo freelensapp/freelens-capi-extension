@@ -1457,8 +1457,20 @@ export async function checkKeyboard(
       .map((stop) => ({ name: stop.name, ofExtension: false, disabled: false, reached: true, token, host: stop.host })),
   ];
   const keys = keyboardProblems(where, judged);
+  // A button that the parts of the entry name is a control that the path expects, also when the page lost it: Tab does
+  // not reach a button that is not there ("Seen failing", `MISSING_PART`).
+  const expected = entry.parts.flatMap((part) => ("role" in part && part.role === "button" ? [part.name] : []));
+  const present = await Promise.all(
+    expected.map(async (name) => (await root.getByRole("button", { name, exact: true }).count()) > 0),
+  );
 
-  problems.push(...nothingRead(where, "keyboard", controls.length), ...keys.problems);
+  problems.push(
+    ...nothingRead(where, "keyboard", controls.length),
+    ...keys.problems,
+    ...expected.flatMap((name, index) =>
+      present[index] ? [] : [`${where}: Tab does not reach the button "${name}", which the page does not hold`],
+    ),
+  );
 
   if (entry.place === "clusters" && controls.length > 0) {
     const name = root.locator(selector).first();

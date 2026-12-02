@@ -415,7 +415,9 @@ async function open(): Promise<DefinitionsSession | undefined> {
 const VARIABLES = [...PLANTS.map((plant) => plant.name), "NO_RESET", "WRITE", "WRITE_CORE"].map(
   (name) => `TEST_PLANT_${name}`,
 );
-const planted = VARIABLES.some((name) => process.env[name]);
+// A run on the demo cluster, which `TEST_KIND_CLUSTER_NAME` names, runs the plants of the keyboard path alone, below.
+const onDemo = process.env.TEST_KIND_CLUSTER_NAME === "freelens-capi-management";
+const planted = !onDemo && VARIABLES.some((name) => process.env[name]);
 const definitions = planted && (await appReady({ cluster: true, namespace: healthy })) ? await open() : undefined;
 
 describe.skipIf(definitions === undefined)("the plants of the walk of the pass (SPEC-0007, Seen failing)", () => {
@@ -668,14 +670,30 @@ describe.skipIf(definitions === undefined)("the plants of the walk of the pass (
   }
 });
 
-// The plants of the keyboard path, on the page of the Clusters of the demo cluster, the entry of the catalog that runs
-// it there first (P11; "Seen failing"): each runs the keyboard path on the page as it is, where its words must not be
-// found, then plants, on the button of the name of each row, found by the test id of its cell, and runs it again, where
-// they must; it undoes the plant by loading the frame again. `NO_OUTLINE` takes the outline of the name away as a style
-// of its own; `NO_ENTER` stops the key Enter on the name before the view gets it.
+// The plants of the keyboard path, on the entries of the demo cluster that run it (P11; "Seen failing"): each runs the
+// keyboard path on the page as it is, where its words must not be found, then plants, on the element that the path
+// reads, found by its test id, and runs it again, where they must; it undoes the plant by loading the frame again.
+// `NO_OUTLINE` takes the outline of the name of each row of the page of the Clusters away as a style of its own;
+// `NO_ENTER` stops the key Enter on the name before the view gets it; and `MISSING_PART`, in its keyboard half, removes
+// the row Tree of the details of a Cluster, whose button the path then does not reach.
 const KEYBOARD_PLANTS = [
   {
+    // The keyboard half of MISSING_PART, whose other half runs on the cluster of the definitions above.
+    name: "MISSING_PART",
+    place: "cluster-details",
+    words: /Tab does not reach the button "Open the tree of this Cluster"/,
+    plant: (frame: Frame) =>
+      frame.evaluate(() => {
+        const section = document.querySelector('[data-testid="capi-details-section-tree"]');
+
+        if (section === null) throw new Error("MISSING_PART: the details hold no row Tree");
+        section.parentNode?.removeChild(section);
+        return "the row Tree of the details removed, by removeChild";
+      }),
+  },
+  {
     name: "NO_OUTLINE",
+    place: "clusters",
     words: /shows no outline in the token of the focus/,
     plant: (frame: Frame) =>
       frame.evaluate(() => {
@@ -687,6 +705,7 @@ const KEYBOARD_PLANTS = [
   },
   {
     name: "NO_ENTER",
+    place: "clusters",
     words: /Enter on .* does not open its details/,
     plant: (frame: Frame) =>
       frame.evaluate(() => {
@@ -709,7 +728,9 @@ const KEYBOARD_PLANTS = [
   },
 ] as const;
 
-const keyboardPlanted = KEYBOARD_PLANTS.some((plant) => process.env[`TEST_PLANT_${plant.name}`]);
+// `MISSING_PART` is also a plant of the cluster of the definitions: a run on the demo cluster, which the run names,
+// runs its keyboard half alone, the part above skipping on a cluster with no fixtures.
+const keyboardPlanted = onDemo && KEYBOARD_PLANTS.some((plant) => process.env[`TEST_PLANT_${plant.name}`]);
 
 async function openDemo() {
   try {
@@ -728,7 +749,11 @@ const demoProject = keyboardPlanted && (await appReady({ cluster: false })) ? aw
 describe.skipIf(demoProject === undefined)(
   "the plants of the keyboard path of the walk (SPEC-0007, Seen failing)",
   () => {
-    const entry = CATALOG.find((each) => each.cluster === "demo" && each.place === "clusters") as Entry;
+    // The entry of each place of the demo that runs the keyboard path.
+    const entryOn = (place: string) =>
+      CATALOG.find(
+        (each) => each.cluster === "demo" && each.place === place && each.rules.includes("keyboard"),
+      ) as Entry;
     let session: AppSession | undefined;
     let frame: Frame | undefined;
     let responses: ReturnType<typeof recordResponses> | undefined;
@@ -757,9 +782,10 @@ describe.skipIf(demoProject === undefined)(
 
     for (const plant of KEYBOARD_PLANTS) {
       it.runIf(process.env[`TEST_PLANT_${plant.name}`])(
-        `plants ${plant.name} on the names of the page of the Clusters of the demo, and the keyboard path fails`,
+        `plants ${plant.name} on the ${plant.place} of the demo, and the keyboard path fails`,
         async () => {
           const walk = target();
+          const entry = entryOn(plant.place);
 
           try {
             await openEntry(walk, entry);
