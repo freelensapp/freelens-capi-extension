@@ -9,6 +9,7 @@ import {
   cleanLine,
   decisionsOf,
   delegationSection,
+  sessionEndProblems,
   sessionRows,
   writeReport,
 } from "../e2e/scripts/pre-review-report.mts";
@@ -149,6 +150,50 @@ describe("the rows of the sessions of P8 (P14, P16)", () => {
       `freelens-dark, ${file}: case 2: skipped`,
       "freelens-dark definitions: integration/__tests__/clusters-kamaji.tests.ts left no line",
     ]);
+  });
+});
+
+describe("how each session of P8 ended (P2, P16)", () => {
+  const file = "integration/__tests__/clusters-restricted.tests.ts";
+  const passed = { file, name: "case 1", state: "passed" as const, errors: [], outcome: "passed" as const };
+  const failed = { ...passed, state: "failed" as const, errors: ["AssertionError"], outcome: "failed" as const };
+
+  it("take a session cut by its limit, or ended by a signal, for a failure of the environment, whatever its lines", () => {
+    expect(sessionEndProblems({ file, status: 143, signal: null, limit: true }, [passed])).toEqual([
+      `${file} reached the limit of the walk`,
+    ]);
+    expect(sessionEndProblems({ file, status: null, signal: "SIGTERM", limit: false }, [passed])).toEqual([
+      `${file} was ended by the signal SIGTERM`,
+    ]);
+  });
+
+  it("take a status that is not 0 for a failure of the environment, but the 1 of the failed cases that its lines count", () => {
+    expect(sessionEndProblems({ file, status: 0, signal: null, limit: false }, [passed])).toEqual([]);
+    expect(sessionEndProblems({ file, status: 1, signal: null, limit: false }, [passed])).toEqual([
+      `${file} ended with the status 1`,
+    ]);
+    expect(sessionEndProblems({ file, status: 1, signal: null, limit: false }, [passed, failed])).toEqual([]);
+    expect(sessionEndProblems({ file, status: 2, signal: null, limit: false }, [failed])).toEqual([
+      `${file} ended with the status 2`,
+    ]);
+  });
+
+  it("never end a run whose session was cut with every line passed as one where every check passed", () => {
+    const sessions = walk("freelens-dark", held("freelens-dark").records, {
+      sessions: [passed],
+      sessionsEnd: { type: "end", sessions: [file], ended: [{ file, status: 143, signal: null, limit: true }] },
+      expectedSessions: [file],
+    });
+    const { text, exit } = writeReport(
+      { ...FACTS, asked: ["freelens-dark definitions"] },
+      [sessions],
+      [],
+      PATHS,
+      SMALL,
+    );
+
+    expect(exit).toBe(2);
+    expect(text.split("\n")[2]).toMatch(/^\*\*The environment failed: .*reached the limit of the walk/);
   });
 });
 

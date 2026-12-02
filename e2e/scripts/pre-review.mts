@@ -60,7 +60,7 @@ import { stateFolder } from "./state.mts";
 
 import type { WalkCluster } from "./pre-review-catalog.mts";
 import type { Arguments, WalkPlace } from "./pre-review-command.mts";
-import type { RunFacts, SessionsEnd, SpecText, Walk, WalkRecord } from "./pre-review-report.mts";
+import type { RunFacts, SessionEnd, SessionsEnd, SpecText, Walk, WalkRecord } from "./pre-review-report.mts";
 import type { SessionLine } from "./pre-review-reporter.mts";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
@@ -193,21 +193,35 @@ function runSessions(cluster: WalkCluster, walkOnly: boolean, env: Record<string
   const sessions = sessionsOf(cluster, walkOnly);
   const deadline = Date.now() + SESSION_LIMITS[cluster];
 
+  const ended: SessionEnd[] = [];
+
   for (const file of sessions) {
     const left = deadline - Date.now();
 
-    if (left <= 0) break;
-    spawnSync(
+    // A session that the limit of the walk leaves out is recorded as one that reached it (P2, P16).
+    if (left <= 0) {
+      ended.push({ file, status: null, signal: null, limit: true });
+      continue;
+    }
+
+    const result = spawnSync(
       "pnpm",
       ["exec", "vitest", "run", "--config", config, file, `--reporter=${REPORTER}`, "--reporter=default"],
       { cwd: ROOT, env, stdio: "inherit", timeout: left },
     );
+
+    ended.push({
+      file,
+      status: result.status,
+      signal: result.signal,
+      limit: (result.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT",
+    });
   }
   for (const line of jsonLines<SessionLine>(lines).filter((each) => !sessions.slice(0, 1).includes(each.file))) {
     appendFileSync(join(folder, `${cluster}.sessions.jsonl`), `${cleanLine(JSON.stringify(line), MACHINE)}\n`);
   }
 
-  const end: SessionsEnd = { type: "end", sessions: sessions.slice(1) };
+  const end: SessionsEnd = { type: "end", sessions: sessions.slice(1), ended: ended.slice(1) };
 
   appendFileSync(join(folder, `${cluster}.sessions.jsonl`), `${JSON.stringify(end)}\n`);
 }

@@ -11,6 +11,7 @@ import PreReviewReporter, {
   ENVIRONMENT_FAILURES,
   errorsLine,
   moduleLines,
+  runEndLines,
   SESSIONS_FILE_VARIABLE,
 } from "../e2e/scripts/pre-review-reporter.mts";
 
@@ -98,6 +99,27 @@ describe("the lines of the reporter of the pass (P16; F14)", () => {
     expect(moduleLines(module)).toEqual([
       { file: FILE, name: "the session", state: "errors", errors: ["Error"], outcome: "failed" },
     ]);
+  });
+});
+
+describe("the end of a run (P16)", () => {
+  it("write a line for the unhandled errors of a run, classed by their names, which a probe of Vitest 5.1.1 ended with 1 and only passed cases", () => {
+    expect(runEndLines([FILE], [errorNamed()], "failed")).toEqual([
+      { file: FILE, name: "unhandled errors", state: "errors", errors: ["Error"], outcome: "failed" },
+    ]);
+    expect(runEndLines([FILE], [errorNamed("EnvironmentFailure")], "failed")[0]?.outcome).toBe("environment");
+  });
+
+  it("write a line for a run that was interrupted, a failure of the environment, which the cases that never ran left without one", () => {
+    expect(runEndLines([FILE], [], "interrupted")).toEqual([
+      { file: FILE, name: "the run was interrupted", state: "errors", errors: [], outcome: "environment" },
+    ]);
+    expect(runEndLines([], [], "interrupted")[0]?.file).toBe("");
+  });
+
+  it("write nothing more for a run that ended with its cases alone", () => {
+    expect(runEndLines([FILE], [], "passed")).toEqual([]);
+    expect(runEndLines([FILE], [], "failed")).toEqual([]);
   });
 });
 

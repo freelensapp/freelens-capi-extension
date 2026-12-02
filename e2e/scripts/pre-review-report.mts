@@ -79,11 +79,36 @@ export type WalkRecord =
       readonly ended: string;
     };
 
+// How the invocation of Vitest of a session of P8 ended: its status, the signal that ended it, and whether the limit of
+// the walk was reached, before it started or while it ran (P2, P16).
+export interface SessionEnd {
+  readonly file: string;
+  readonly status: number | null;
+  readonly signal: string | null;
+  readonly limit: boolean;
+}
+
 // The closing line of the file of the sessions, which the command appends after the last session of a walk, with the
-// sessions that it ran (P13).
+// sessions that it ran and how each ended (P13).
 export interface SessionsEnd {
   readonly type: "end";
   readonly sessions: readonly string[];
+  readonly ended?: readonly SessionEnd[];
+}
+
+// What the end of an invocation of Vitest says beside its lines (P2, P16): a limit reached or a signal is a failure of
+// the environment; so is a status that is not 0, unless it is the 1 with which Vitest ends on the failed cases or errors
+// that the lines of the reporter for that file already count.
+export function sessionEndProblems(end: SessionEnd, lines: readonly SessionLine[]): string[] {
+  if (end.limit) return [`${end.file} reached the limit of the walk`];
+  if (end.signal !== null) return [`${end.file} was ended by the signal ${end.signal}`];
+  if (end.status === 0) return [];
+
+  const counted = lines.some(
+    (line) => line.file === end.file && (line.outcome === "failed" || line.outcome === "environment"),
+  );
+
+  return end.status === 1 && counted ? [] : [`${end.file} ended with the status ${end.status ?? "none"}`];
 }
 
 // One walk, as the command or the third form read it from a folder of a theme.
@@ -263,6 +288,11 @@ export function sessionRows(walks: readonly Walk[]): { rows: Row[]; environment:
     if (walk.expectedSessions.length === 0) continue;
     if (walk.sessionsEnd === undefined) {
       environment.push(`${walk.theme} ${walk.cluster}: the file of the sessions has no closing line`);
+    }
+    for (const ended of walk.sessionsEnd?.ended ?? []) {
+      environment.push(
+        ...sessionEndProblems(ended, walk.sessions).map((problem) => `${walk.theme} ${walk.cluster}: ${problem}`),
+      );
     }
     for (const session of walk.expectedSessions) {
       const lines = walk.sessions.filter((line) => line.file === session);

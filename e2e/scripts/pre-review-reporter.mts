@@ -95,6 +95,35 @@ export function moduleLines(module: TestModule): SessionLine[] {
   ].filter((line): line is SessionLine => line !== undefined);
 }
 
+// The lines of the end of a run that its cases and its files do not give (P16): one for the errors that no case and no
+// file holds, which Vitest reports as unhandled, classed by their names, and one for a run that was interrupted, a
+// failure of the environment; each for every file of the run, or for none when it has none.
+export function runEndLines(
+  files: readonly string[],
+  unhandled: readonly { readonly name?: unknown }[],
+  reason: string,
+): SessionLine[] {
+  const names = unhandled.map(nameOf);
+  const lines = (file: string): SessionLine[] => [
+    ...(names.length === 0
+      ? []
+      : [{ file, name: "unhandled errors", state: "errors" as const, errors: names, outcome: outcomeOfErrors(names) }]),
+    ...(reason === "interrupted"
+      ? [
+          {
+            file,
+            name: "the run was interrupted",
+            state: "errors" as const,
+            errors: [],
+            outcome: "environment" as const,
+          },
+        ]
+      : []),
+  ];
+
+  return (files.length === 0 ? [""] : files).flatMap(lines);
+}
+
 export default class PreReviewReporter implements Reporter {
   readonly #file = process.env[SESSIONS_FILE_VARIABLE] || undefined;
 
@@ -110,5 +139,19 @@ export default class PreReviewReporter implements Reporter {
 
   onTestModuleEnd(testModule: TestModule): void {
     for (const line of moduleLines(testModule)) this.#write(line);
+  }
+
+  onTestRunEnd(
+    testModules: readonly TestModule[],
+    unhandledErrors: readonly { readonly name?: unknown }[],
+    reason: string,
+  ): void {
+    for (const line of runEndLines(
+      testModules.map((module) => module.relativeModuleId),
+      unhandledErrors,
+      reason,
+    )) {
+      this.#write(line);
+    }
   }
 }
