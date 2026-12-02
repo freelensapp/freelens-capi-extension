@@ -318,10 +318,11 @@ export function sessionRows(walks: readonly Walk[]): { rows: Row[]; environment:
         else if (line.outcome === "skipped") {
           rows.push({ sentence, outcome: "not run", lines: ["skipped: the session could not reach its environment"] });
           environment.push(`${sentence}: skipped`);
-        } else {
-          rows.push({ sentence, outcome: "FAILED", lines: [`errors: ${line.errors.join(", ")}`] });
-          if (line.outcome === "environment") environment.push(`${sentence}: ${line.errors.join(", ")}`);
-        }
+        } else if (line.outcome === "environment") {
+          // A failure of the environment is no failed check of the view (P16).
+          rows.push({ sentence, outcome: "not run", lines: [`the environment failed: ${line.errors.join(", ")}`] });
+          environment.push(`${sentence}: ${line.errors.join(", ")}`);
+        } else rows.push({ sentence, outcome: "FAILED", lines: [`errors: ${line.errors.join(", ")}`] });
       }
     }
   }

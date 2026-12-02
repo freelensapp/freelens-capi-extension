@@ -248,6 +248,31 @@ describe("the rows of the sessions of P8 (P14, P16)", () => {
   });
 });
 
+describe("a session that failed in its environment or in a hook (P16)", () => {
+  const file = "integration/__tests__/clusters-restricted.tests.ts";
+  const one = (line: object) =>
+    sessionRows([
+      walk("freelens-dark", [end], {
+        sessions: [{ file, name: "case 1", ...line } as never],
+        expectedSessions: [file],
+        sessionsEnd: { type: "end", sessions: [file] },
+      }),
+    ]);
+
+  it("write a case that failed in its environment as not run, with the environment that failed, and never as a failed check", () => {
+    const { rows, environment } = one({ state: "failed", errors: ["EnvironmentFailure"], outcome: "environment" });
+
+    expect(rows).toEqual([
+      {
+        sentence: `freelens-dark, ${file}: case 1`,
+        outcome: "not run",
+        lines: ["the environment failed: EnvironmentFailure"],
+      },
+    ]);
+    expect(environment).toEqual([`freelens-dark, ${file}: case 1: EnvironmentFailure`]);
+  });
+});
+
 describe("how each session of P8 ended (P2, P16)", () => {
   const file = "integration/__tests__/clusters-restricted.tests.ts";
   const passed = { file, name: "case 1", state: "passed" as const, errors: [], outcome: "passed" as const };
