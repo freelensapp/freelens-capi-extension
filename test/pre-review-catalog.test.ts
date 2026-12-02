@@ -292,6 +292,15 @@ describe("the states that no walk opens (SPEC-0007, P7)", () => {
       "A render error",
     ]);
     expect(proofProblems(NOT_OPENED, readOf)).toEqual([]);
+    // Each case that P7 cites for Loading, the two of the details among them.
+    expect(
+      NOT_OPENED.find((item) => item.state === "Loading")?.proofs.map((proof) => ("test" in proof ? proof.test : "")),
+    ).toEqual([
+      "show the spinner in the place of the marks whose inputs are still loading, never a mark computed without them",
+      "shows the spinner of the host in the place of the tree until the first load of every kind has ended, and no row before",
+      "shows the spinner, never Unknown, in the place of the marks whose inputs are still loading",
+      "show the spinner while the Clusters of its namespace are not read",
+    ]);
   });
 
   it("fail on a file that is not there, on a case that the file does not hold, and on a pending proof whose file is there", () => {

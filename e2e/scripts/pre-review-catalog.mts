@@ -608,6 +608,10 @@ export const NOT_OPENED: readonly NotOpened[] = [
       },
       {
         file: "src/renderer/details/cluster-details-v1beta2.test.tsx",
+        test: "shows the spinner, never Unknown, in the place of the marks whose inputs are still loading",
+      },
+      {
+        file: "src/renderer/details/cluster-details-v1beta2.test.tsx",
         test: "show the spinner while the Clusters of its namespace are not read",
       },
     ],

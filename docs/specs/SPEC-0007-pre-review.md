@@ -3115,6 +3115,10 @@ readers, under the delegation for M1:
   pending that is not registered any longer is a problem of the registrations,
   and the list of the pending views ends with the session of the walk of the
   demo: a unit case fails once its file is there while a view is pending.
+- Loading is proven by the four cases that P7 cites, the two of the details
+  among them: "shows the spinner, never Unknown, in the place of the marks
+  whose inputs are still loading" was left out, and a unit case now names
+  each.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on
