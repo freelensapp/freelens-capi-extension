@@ -1295,12 +1295,12 @@ it, and it follows these rules:
   window, and checks the same words, the list emptied at its end, also when a
   check failed; the session empties that list in its settings at its start,
   failing there when it cannot, and again at its end, the cluster found by the
-  file of the identity (SPEC-0006, "With a restricted identity"). A step that refuses a
-  kind in a namespace that the frame read before loads the frame again, which
-  then keeps no version from which a watch of that namespace would start, so
-  that the only reads refused are the lists and the gets that its cases expect,
-  which the session checks arrived, but in cases 10 and 14, and never a watch
-  (SPEC-0004, "Notes and deviations").
+  file of the identity (SPEC-0006, "With a restricted identity"). A step that
+  refuses a kind in a namespace that the frame read before loads the frame
+  again, which then keeps no version from which a watch of that namespace would
+  start, so that the only reads refused are the lists and the gets that its
+  cases expect, which the session checks arrived, but in cases 10 and 14, and
+  never a watch (SPEC-0004, "Notes and deviations").
 - **A token that stays on the machine.** The token comes from a TokenRequest
   and lasts an hour. It goes from kubectl into a kubeconfig file alone,
   `freelens-capi-restricted.kubeconfig`, readable by its user alone, with the
