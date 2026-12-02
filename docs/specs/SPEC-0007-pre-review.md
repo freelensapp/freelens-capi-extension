@@ -3064,9 +3064,15 @@ readers, under the delegation for M1:
   mark. A unit case writes the rules of each kind of entry from P10 apart from
   the catalog, and fails when an entry carries another set.
 - The details of a node open the address of the IPAddressClaim of `no-status`
-  too, its IPAddress, which P7 names with the claim, `node-details-no-status-
-  ipaddress.png`; its health is N/A, and it draws no mark. A unit case pins the
-  six nodes that P7 names, the Machine of `remediation` among them.
+  too, its IPAddress, which P7 names with the claim; its health is N/A, and it
+  draws no mark. A unit case pins the six nodes that P7 names, the Machine of
+  `remediation` among them.
+- One line, the colors and the contrast read every row of a list, window by
+  window as the reader of every row scrolls it, each cell and each mark once by
+  its row, and never the rows drawn once the list is back at its top alone. A
+  mark is told by its row, the Cluster of a row of the page, the id of a row of
+  the tree or the label of a row of the details, and by its place among the
+  marks of that row.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on

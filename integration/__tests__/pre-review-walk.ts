@@ -181,8 +181,12 @@ export async function readListRows(list: Locator): Promise<ListRead> {
 
 // Every row of a list, not those in view (P10): the list is scrolled from its top to its end by less than its height,
 // each window of rows read as it is drawn, and then scrolled back to its top. It gives the rows read once each, in
-// their order, the windows, and the row drawn last with the list at its end.
-export async function readEveryRow(list: Locator): Promise<{ read: ListRead; windows: string[][]; last: string }> {
+// their order, the windows, and the row drawn last with the list at its end. The readers of the other rules of the rows,
+// one line and the marks, read each window too, in `onWindow`, before the list moves on.
+export async function readEveryRow(
+  list: Locator,
+  onWindow: () => Promise<void> = async () => undefined,
+): Promise<{ read: ListRead; windows: string[][]; last: string }> {
   const windows: string[][] = [];
   const seen = new Set<string>();
   const merged = {
@@ -227,6 +231,7 @@ export async function readEveryRow(list: Locator): Promise<{ read: ListRead; win
     );
     merged.cut.push(...now.cut.filter((cell) => !merged.cut.some((each) => each.where === cell.where)));
     merged.texts.push(...now.texts.filter((text) => !merged.texts.some((each) => each.where === text.where)));
+    await onWindow();
     if (await scroll("step")) break;
   }
 
@@ -419,13 +424,22 @@ const TONE_TOKENS: Readonly<Record<string, string>> = {
   vague: "--colorVague",
 };
 
+// A mark as the reader of the marks gives it: what it gives each rule, and a key that tells it from the other marks of
+// a list that the reader reads window by window, its row and its place among the marks of its row.
+export interface ReadMark {
+  readonly key: string;
+  readonly colors: MarkColors;
+  readonly contrast: MarkContrast;
+}
+
 // The marks of a subtree, by their tone (`data-tone`): the colors of the border, of the background and of the word,
 // the token of the tone read through an element made for it in the same frame, as `rgb()` (F5), the color that the
 // element that holds the mark computes, and the background of the element under the mark, the nearest that has one.
-export async function readMarks(root: Locator): Promise<{ colors: MarkColors[]; contrast: MarkContrast[] }> {
+// Each is told by its row: the Cluster of a row of the page, the id of a row of the tree, or the label of a row of the
+// details.
+export async function readMarks(root: Locator): Promise<ReadMark[]> {
   return root.evaluate((element, tokens) => {
-    const colors: MarkColors[] = [];
-    const contrast: MarkContrast[] = [];
+    const marks: ReadMark[] = [];
 
     for (const mark of element.querySelectorAll("[data-tone]")) {
       const tone = mark.getAttribute("data-tone") ?? "";
@@ -440,8 +454,22 @@ export async function readMarks(root: Locator): Promise<{ colors: MarkColors[]; 
 
       const style = getComputedStyle(mark);
       const holder = mark.parentElement === null ? "" : getComputedStyle(mark.parentElement).color;
-      const row = mark.closest("[data-capi-cluster], .TableRow, .DrawerItem, [role='row']");
-      const where = row?.getAttribute("data-capi-cluster") ?? (row?.textContent ?? "").trim().slice(0, 60);
+      const row = mark.closest(".TableRow, [role='row'], .DrawerItem");
+      const where =
+        row === null
+          ? "the view"
+          : (row.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ??
+            (row.id ||
+              (row.querySelector(":scope > .name")?.textContent ?? "").trim() ||
+              (row.textContent ?? "").trim().slice(0, 60)));
+      // Its place among the marks of its row, or among those of the subtree outside every row.
+      const place = (
+        row === null
+          ? [...element.querySelectorAll("[data-tone]")].filter(
+              (each) => each.closest(".TableRow, [role='row'], .DrawerItem") === null,
+            )
+          : [...row.querySelectorAll("[data-tone]")]
+      ).indexOf(mark);
       let under = mark.parentElement;
 
       while (under !== null && ["rgba(0, 0, 0, 0)", "transparent"].includes(getComputedStyle(under).backgroundColor)) {
@@ -451,26 +479,29 @@ export async function readMarks(root: Locator): Promise<{ colors: MarkColors[]; 
       const word = (mark.textContent ?? "").trim();
       const unknown = tone === "vague";
 
-      colors.push({
-        where,
-        word,
-        unknown,
-        border: style.borderTopColor,
-        background: style.backgroundColor,
-        color: style.color,
-        token,
-        holder,
-      });
-      contrast.push({
-        where,
-        word,
-        unknown,
-        color: style.color,
-        background: style.backgroundColor,
-        under: under === null ? "rgb(255, 255, 255)" : getComputedStyle(under).backgroundColor,
+      marks.push({
+        key: `${where} ${place}`,
+        colors: {
+          where,
+          word,
+          unknown,
+          border: style.borderTopColor,
+          background: style.backgroundColor,
+          color: style.color,
+          token,
+          holder,
+        },
+        contrast: {
+          where,
+          word,
+          unknown,
+          color: style.color,
+          background: style.backgroundColor,
+          under: under === null ? "rgb(255, 255, 255)" : getComputedStyle(under).backgroundColor,
+        },
       });
     }
-    return { colors, contrast };
+    return marks;
   }, TONE_TOKENS);
 }
 
@@ -779,6 +810,10 @@ export async function checkEntry(
   // The boxes of the rule of overlap: the cells of each row of a list, or the label and the value of each row of the
   // details, and the parts of each header (P10).
   const groups: (readonly Box[])[] = [];
+  // The marks of the entry: of every row of a list, window by window as the reader of every row scrolls it, and of
+  // the subtree else, each once by its key.
+  const marks = new Map<string, ReadMark>();
+  const readsMarks = has("colors") || has("contrast");
 
   // A page of the tree in a state that is not the happy one draws no tree, and its header alone is read.
   if (
@@ -786,7 +821,22 @@ export async function checkEntry(
     (has("empty-cells") || has("raw-digits") || has("tooltips") || has("overlap")) &&
     (await list.count()) > 0
   ) {
-    const { read: rows, windows, last } = await readEveryRow(list);
+    // The cells of one line and the cells of marks, each once by its row and its content, read window by window.
+    const lines = new Map<string, MeasuredCell>();
+    const parts = new Map<string, MeasuredMarksCell>();
+    const {
+      read: rows,
+      windows,
+      last,
+    } = await readEveryRow(list, async () => {
+      if (has("one-line")) {
+        const layout = await readLayout(list);
+
+        for (const cell of layout.cells) lines.set(cell.testId, cell);
+        for (const cell of layout.marks) parts.set(`${cell.row} ${cell.testId}`, cell);
+      }
+      if (readsMarks) for (const mark of await readMarks(root)) marks.set(mark.key, mark);
+    });
     const columns: readonly string[] = entry.place === "clusters" ? CLUSTERS_COLUMN_IDS : TREE_COLUMNS;
 
     if (has("empty-cells")) {
@@ -801,12 +851,10 @@ export async function checkEntry(
       problems.push(...rawDigitProblems(where, rows.texts));
     }
     if (has("one-line")) {
-      const layout = await readLayout(list);
-
-      count("one-line", layout.cells.length);
+      count("one-line", lines.size);
       problems.push(
-        ...lineProblems(where, layout.cells),
-        ...partsProblems(layout.marks).map((problem) => `${where}: ${problem}`),
+        ...lineProblems(where, [...lines.values()]),
+        ...partsProblems([...parts.values()]).map((problem) => `${where}: ${problem}`),
       );
     }
     // The tooltip of each cell that is cut, at the small size of P12 alone, read by a hover, as the sessions of the tree
@@ -891,17 +939,30 @@ export async function checkEntry(
       if (rows > 0) problems.push(`${where}: a search that matches nothing leaves ${rows} rows`);
     }
   }
-  if (has("colors") || has("contrast")) {
-    const marks = await readMarks(root);
+  if (readsMarks) {
+    // A list that is not drawn, or an entry with no list: the marks of its subtree, once.
+    // Two rows of the details may share a label, so these are kept by their order.
+    if (marks.size === 0) for (const [index, mark] of (await readMarks(root)).entries()) marks.set(String(index), mark);
+
+    const read = [...marks.values()];
 
     if (has("colors")) {
-      count("colors", marks.colors.length);
-      problems.push(...colorProblems(where, marks.colors));
+      count("colors", read.length);
+      problems.push(
+        ...colorProblems(
+          where,
+          read.map((mark) => mark.colors),
+        ),
+      );
     }
     if (has("contrast")) {
-      const contrast = contrastProblems(where, target.theme, marks.contrast);
+      const contrast = contrastProblems(
+        where,
+        target.theme,
+        read.map((mark) => mark.contrast),
+      );
 
-      count("contrast", marks.contrast.length);
+      count("contrast", read.length);
       problems.push(...contrast.problems);
       measured.push(...contrast.measured);
     }
