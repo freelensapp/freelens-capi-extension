@@ -3100,6 +3100,9 @@ readers, under the delegation for M1:
   one that Chromium reports as `net::ERR_ABORTED`, as P9 says; the recorder
   kept its error, and the check had left out every one. No refusal expects
   one, since a refusal is expected by its status.
+- A word of a text is judged raw without the punctuation around it, so that
+  "(1234567)", "1234567," and "1234567s)", as a tooltip writes them, are raw;
+  a unit may be in capitals, `2097152Ki`.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on

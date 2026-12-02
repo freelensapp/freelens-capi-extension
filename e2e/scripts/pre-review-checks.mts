@@ -149,10 +149,13 @@ export interface Text {
   readonly text: string;
 }
 
+// Each raw run of digits of a text, a word taken without the punctuation around it, so that "(1234567)", "1234567,"
+// and "1234567s)", as a tooltip writes them, are raw (P10, "A raw run of digits").
 export function rawDigitProblems(where: string, texts: readonly Text[]): string[] {
   return texts.flatMap((text) =>
     text.text
       .split(/\s+/)
+      .map((word) => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""))
       .filter(isRawWord)
       .map((word) => `${where}: ${text.where} holds the raw quantity ${word}`),
   );

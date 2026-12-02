@@ -182,6 +182,14 @@ describe("the rules of the kit that a page shows (P10)", () => {
       `${WHERE}: the cell age holds the raw quantity 1234567s`,
     ]);
     expect(rawDigitProblems(WHERE, [{ where: "the cell age", text: "20 days" }])).toEqual([]);
+    // A unit in capitals, and punctuation around the word, as a tooltip writes it.
+    expect(isRawWord("2097152Ki")).toBe(true);
+    expect(rawDigitProblems(WHERE, [{ where: "the tooltip", text: "(1234567) 1234567, for 1234567s)" }])).toEqual([
+      `${WHERE}: the tooltip holds the raw quantity 1234567`,
+      `${WHERE}: the tooltip holds the raw quantity 1234567`,
+      `${WHERE}: the tooltip holds the raw quantity 1234567s`,
+    ]);
+    expect(rawDigitProblems(WHERE, [{ where: "the tooltip", text: "(v1.123456.0), 10.0.0.1." }])).toEqual([]);
   });
 
   it("fail on a cell that is cut with no tooltip, and not on one that is cut with a tooltip", () => {
@@ -205,6 +213,10 @@ describe("the rules of the kit that a page shows (P10)", () => {
     expect(overlapProblems(WHERE, [[label, { name: "its value", left: 60, top: 5, right: 300, bottom: 20 }]])).toEqual([
       `${WHERE}: the label Version and its value overlap`,
     ]);
+    // Two boxes that share one axis alone, one under the other, do not overlap.
+    expect(
+      overlapProblems(WHERE, [[label, { name: "the row below", left: 0, top: 20, right: 100, bottom: 40 }]]),
+    ).toEqual([]);
   });
 
   it("fail on a page wider than its window at any size, and measure the list of the tree at 1024, which scrolls by design (F16)", () => {
