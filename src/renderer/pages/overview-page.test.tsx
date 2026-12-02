@@ -14,7 +14,7 @@ import { reasonsOf } from "../../common/views/overview-reasons";
 import { mountedPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
 import { ClustersPage } from "./clusters-page-v1beta2";
-import { OVERVIEW_COLUMNS, OVERVIEW_TABLE_ID, OVERVIEW_TITLE, OverviewPage } from "./overview-page";
+import { nextChangeOf, OVERVIEW_COLUMNS, OVERVIEW_TABLE_ID, OVERVIEW_TITLE, OverviewPage } from "./overview-page";
 
 import type { Renderer as Extensions } from "@freelensapp/extensions";
 
@@ -845,5 +845,24 @@ describe("the computation of the page (P3, P12; H19)", () => {
     expect(lastLayout().items.map((cluster) => cluster.getName())).toEqual(["freelens-capi-healthy"]);
     expect(screen.getByTestId("capi-overview-why-none")).toBeDefined();
     expect(screen.queryByTestId("capi-overview-change")).toBeNull();
+  });
+});
+
+describe("the time of the next evaluation (P13)", () => {
+  // An object whose result changes at an instant, with the passing of time alone.
+  const at = (changesAt: number | undefined) =>
+    ({
+      kind: "Machine",
+      name: "m",
+      namespace: "n",
+      cluster: "n/c",
+      read: { state: "read", status: { changesAt } as never, pausedByAnnotation: false },
+    }) as const;
+
+  it("is the earliest instant after the evaluation that a result of a Cluster or of one of its objects names, a Machine passing its threshold before its Cluster among them", () => {
+    expect(nextChangeOf(3000, [at(2000), at(undefined), at(500)], 1000)).toBe(2000);
+    expect(nextChangeOf(3000, [], 1000)).toBe(3000);
+    expect(nextChangeOf(undefined, [at(4000)], 1000)).toBe(4000);
+    expect(nextChangeOf(900, [at(1000)], 1000)).toBeUndefined();
   });
 });

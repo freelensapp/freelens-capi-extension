@@ -477,6 +477,7 @@ function pictureOf(
   clusters: readonly EarlyCluster[],
   evaluation: MachinesEvaluation,
   providers: readonly ProviderRow[],
+  now: number,
 ): Picture {
   const early = clusters.map(({ cluster }) => cluster);
   const rows = new Map(clusters.map(({ cluster, row }) => [cluster.id, row]));
@@ -535,9 +536,31 @@ function pictureOf(
     where,
     filter,
     changes: changeRows(evaluated.map((row) => ({ cluster: row.cluster, status: row.status }))),
-    next: changesNextAt(evaluated.map((row) => ({ cluster: row.cluster, status: row.status }))),
+    next: nextChangeOf(
+      changesNextAt(evaluated.map((row) => ({ cluster: row.cluster, status: row.status }))),
+      [...early.flatMap(objectsOfCluster), ...everything],
+      now,
+    ),
     firstPassEnded,
   };
+}
+
+// The earliest time after the evaluation at which a result of the Clusters or of their objects changes with the
+// passing of time alone, at which the overview evaluates the model again (P13): the threshold of a Machine as well
+// as that of its Cluster.
+export function nextChangeOf(
+  clusters: number | undefined,
+  objects: readonly OverviewObject[],
+  now: number,
+): number | undefined {
+  let next = clusters !== undefined && clusters > now ? clusters : undefined;
+
+  for (const object of objects) {
+    const instant = object.read.state === "read" ? object.read.status.changesAt : undefined;
+
+    if (instant !== undefined && instant > now && (next === undefined || instant < next)) next = instant;
+  }
+  return next;
 }
 
 // The definitions as the part of the providers reads them (P10, P15).
@@ -1211,7 +1234,7 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
         machines: [...index.machinesByCluster.values()].flat(),
       });
 
-      return { providers: rows, picture: pictureOf(reads, kinds, clusterStore, early, model.machines, rows) };
+      return { providers: rows, picture: pictureOf(reads, kinds, clusterStore, early, model.machines, rows, now) };
     },
   );
   const cellsByCluster = new Map(
