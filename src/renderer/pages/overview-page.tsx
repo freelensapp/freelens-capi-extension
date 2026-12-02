@@ -1021,7 +1021,9 @@ function ProvidersView({
                   clusters.tooltip === undefined ? show({ show: "provider", provider: row.label }) : undefined
                 }
               >
-                <TableCell className={styles.provider}>{row.label}</TableCell>
+                <TableCell className={styles.provider}>
+                  <span data-testid="capi-overview-provider-label">{row.label}</span>
+                </TableCell>
                 <TableCell className={styles.type}>
                   <Words {...typeWords(row)} />
                 </TableCell>
