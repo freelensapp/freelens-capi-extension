@@ -167,8 +167,9 @@ const NO_CONTROL = [
   "node-details address-with-no-node",
 ];
 
-// The entries of the details of a node that draw no mark: a node that is not found has no status.
-const NO_MARK = ["node-details deleting not-found"];
+// The entries of the details of a node that draw no mark: a node that is not found has no status, and the health of
+// an IPAddress is N/A (`tree-expectations.ts`).
+const NO_MARK = ["node-details deleting not-found", "node-details no-status ipaddress"];
 
 // The rules that an entry carries, written from the column "Entries" of P10 and from P11, apart from the catalog: every
 // entry is read for overlap and overflow, and for nested links where its view draws a control; the page of every state
@@ -207,6 +208,23 @@ function rulesOf(entry: Entry): string[] {
   if (entry.state === "empty" || entry.state === "no-match") add("empty-state");
   return [...rules].sort();
 }
+
+describe("the details of the nodes that the walk opens (SPEC-0007, P7)", () => {
+  it("open a Machine of rolling-out, the IPAddressClaim of no-status and its address, the node of deleting that is not found, a Machine of remediation and the control plane of kamaji-healthy", () => {
+    expect(
+      CATALOG.filter((entry) => entry.place === "node-details" && entry.window).map(
+        (entry) => `${entry.state} ${JSON.stringify(entry.steps)} ${entry.shots.map((shot) => shot.part).join(" ")}`,
+      ),
+    ).toEqual([
+      'rolling-out [{"nodeOf":"Machine"}] machine',
+      'no-status [{"nodeOf":"IPAddressClaim"}] ipaddressclaim',
+      'no-status [{"nodeOf":"IPAddress"}] ipaddress',
+      'deleting [{"nodeNotFound":true}] not-found',
+      'remediation [{"nodeOf":"Machine"}] machine',
+      'kamaji-healthy [{"nodeOf":"KamajiControlPlane"}] kamajicontrolplane',
+    ]);
+  });
+});
 
 describe("the rules that the catalog gives each entry (SPEC-0007, P10, P11)", () => {
   it("give each kind of entry the rules of P10 that its column Entries names, and no other", () => {

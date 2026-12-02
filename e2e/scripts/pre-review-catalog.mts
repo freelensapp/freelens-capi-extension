@@ -494,6 +494,8 @@ export const DEFINITIONS_ENTRIES: readonly Entry[] = [
   ),
   nodeDetails("rolling-out", { nodeOf: "Machine" }, "machine", true),
   nodeDetails("no-status", { nodeOf: "IPAddressClaim" }, "ipaddressclaim", true),
+  // The address of the claim, under it in the tree, whose health is N/A (TRY-IT.md:215-219).
+  nodeDetails("no-status", { nodeOf: "IPAddress" }, "ipaddress", false),
   nodeDetails("deleting", { nodeNotFound: true }, "not-found", false),
   nodeDetails("remediation", { nodeOf: "Machine" }, "machine", true),
   nodeDetails("kamaji-healthy", { nodeOf: "KamajiControlPlane" }, "kamajicontrolplane", true),

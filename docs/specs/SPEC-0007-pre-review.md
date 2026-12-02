@@ -3063,6 +3063,10 @@ readers, under the delegation for M1:
   alone. The node of `deleting` that is not found has no status, and draws no
   mark. A unit case writes the rules of each kind of entry from P10 apart from
   the catalog, and fails when an entry carries another set.
+- The details of a node open the address of the IPAddressClaim of `no-status`
+  too, its IPAddress, which P7 names with the claim, `node-details-no-status-
+  ipaddress.png`; its health is N/A, and it draws no mark. A unit case pins the
+  six nodes that P7 names, the Machine of `remediation` among them.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on
