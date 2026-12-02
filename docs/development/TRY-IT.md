@@ -7,8 +7,8 @@ development provider. Everything in it is local and synthetic, and goes away
 with one command.
 
 This page brings the demo up, installs the extension, walks through its views
-on the demo, and takes it down. Each view adds its walk here; the pass that
-precedes the review of a milestone comes with its own spec, SPEC-0007.
+on the demo, runs the pass that precedes the review of a milestone, and takes it
+down. Each view adds its walk here.
 
 ## What the machine needs
 
@@ -34,6 +34,13 @@ precedes the review of a milestone comes with its own spec, SPEC-0007.
   with `sudo -n sysctl` when they are lower, until the next restart, or says
   that it could not. To keep them, put them in a file of `/etc/sysctl.d/`. On
   Docker Desktop for Linux, they are the limits of its virtual machine.
+- For the pass before a review alone: a checkout of Freelens at a release that
+  `engines.freelens` of `package.json` admits, in `freelens/` of this checkout
+  or where `--freelens` names it, with its dependencies installed and its
+  resources built, as `.github/workflows/integration-tests.yaml` prepares it;
+  and on Linux `xvfb-run` and the sandbox helper of Electron of that checkout
+  made setuid root, as the same workflow makes it, which the pass never does
+  itself.
 
 ## Bring the demo up
 
@@ -87,6 +94,10 @@ directory with `package.json`, press Install, and confirm that it loads in
 place. The table lists it as enabled. Then open `kind-freelens-capi-management`
 from the catalog, as above.
 
+The review walks every view in a dark and in a light theme: the theme is chosen
+in the Preferences of Freelens, under Personalization, by its name and its
+variant.
+
 ## Walk through the Clusters
 
 The view of the Clusters ([SPEC-0004](../specs/SPEC-0004-clusters.md)) reads
@@ -99,8 +110,11 @@ and writes nothing; what each part shows is in
    - the counters of the control plane and of the workers, the available
      Machines of the desired, every counter in the tooltip;
    - the version and the ClusterClass, `quick-start`;
-   - the activities, Idle once a Cluster has settled, each one in flight with
-     its duration while it is provisioning;
+   - the activities, each one in flight with its duration while it is
+     provisioning: `freelens-capi-md` Idle once it has settled;
+     `freelens-capi-mp` never Idle, Provisioning, and Remediating Blocked too
+     from about four minutes after `pnpm demo:up` ends, since its control
+     plane of one replica cannot be remediated;
    - the health: `freelens-capi-md` Healthy; `freelens-capi-mp` Degraded,
      while the project writes its `Available` as `True`: its MachinePool has no
      network add-on, so its Nodes never become ready;
@@ -274,6 +288,43 @@ controller runs there, and the sets hold no Secret.
    Cluster in the list. Disable the Kamaji extension on the Extensions page:
    the row turns to its text again, with no reload.
 
+## The pass before a review
+
+Before the review of a milestone, a script opens every view of the milestone
+in Freelens dev, in a dark and then in a light theme, on the demo cluster and on
+the cluster of the definitions, checks what a machine can check, photographs
+what it opened, and writes a report
+([SPEC-0007](../specs/SPEC-0007-pre-review.md)):
+
+```sh
+pnpm pre-review
+```
+
+It needs what the walks above need, both clusters up, `pnpm demo:up` and
+`pnpm e2e:cluster:up:definitions`, and the checkout of Freelens of "What the
+machine needs"; it starts Freelens dev itself, once for each theme, with a
+profile of its own, and refuses to start when an application already answers
+on the port of the tests. It takes the four themes `freelens` and
+`high-contrast`, dark and light, and may take hours: a start and the sessions
+of both clusters in each theme. `--theme <name>:<variant>`, `--cluster demo` or
+`--cluster definitions` and `--walk-only` run less of it, and the report then
+says that the run is incomplete.
+
+It prints the path of the report, `report.md`, in a folder of its own beside
+the private state of the scripts, with a folder of screenshots for each theme.
+Read first its first lines: "Every automated check passed", "FAILED" with the
+checks that failed, "The environment failed" with what failed, or "Incomplete"
+with what was not run. Then the checks, one for each view and each rule; "Not
+opened", the states that no walk reaches, with the test that proves each;
+"Measured", what a run measured and does not judge, such as the contrast of
+the marks; "For human judgment", what the review looks at; and "Decisions
+under the delegation", the decisions of the specs of the milestone approved
+under the delegation, each with the link to its spec, for the maintainer to
+confirm. For the review of a milestone the pass runs in CI, and its report and
+its screenshots are an artifact of that run, kept 30 days, which is brought to
+the maintainer at the review of M1 on a private page; the review then follows
+the walks above with the report in hand.
+
 ## Take it down
 
 ```sh
@@ -285,4 +336,5 @@ clusters, those that a capture of the fixtures left included, and the cluster
 of the definitions too when it is up, and says so when something could not be
 deleted. A kind cluster of the same name that the
 scripts did not create from their state folder is left in place. It leaves
-the downloads in the private state, for the next run.
+the downloads in the private state, for the next run, and the folders of the
+pass in place, which you remove once their review is recorded.
