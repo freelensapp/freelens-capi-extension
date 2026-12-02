@@ -1172,10 +1172,9 @@ them (SPEC-0005, "Notes and deviations"). The entry of
 whose page imports the model, and that of
 `src/common/parsers/list-annotation.ts`, the one parser that the model does not
 import, with their details, which import it (SPEC-0003, "Notes and
-deviations"). The modules of the functions of the overview in
-`src/common/views/` are entries until its page imports them, with the third
-of the four pull requests of SPEC-0006, which removes the entries (SPEC-0006,
-"Notes and deviations").
+deviations"). The entries of the modules of the functions of the overview in
+`src/common/views/` went with its page, which imports them (SPEC-0006, "Notes
+and deviations").
 Its Vite plugin is off: it adds the renderer entry of `vite.config.mjs` as a
 development entry, which displaces `src/renderer/index.tsx!`, and the
 production pass then skips the renderer.
