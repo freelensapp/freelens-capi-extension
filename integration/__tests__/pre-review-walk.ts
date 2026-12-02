@@ -19,6 +19,7 @@ import {
   contrastProblems,
   emptyCellProblems,
   emptyRowProblems,
+  emptyStateProblems,
   failedRequestProblems,
   NOT_FOUND_STATES,
   nestedLinkProblems,
@@ -799,15 +800,24 @@ export async function checkEntry(
     measured.push(...overflow.measured);
   }
   if (has("empty-state")) {
-    const empty =
-      entry.place === "clusters"
-        ? await root.getByText("No items found.", { exact: true }).count()
-        : await root
-            .getByTestId("capi-tree-matches")
-            .filter({ hasText: /^0 nodes match$/ })
-            .count();
+    // The list of the host draws its empty state in `.NoItems`, where the sessions read it
+    // (`clusters-restricted.tests.ts`), with its words in either of its two forms (`emptyStateProblems`).
+    if (entry.place === "clusters") {
+      const texts = await root
+        .locator(".NoItems")
+        .evaluateAll((elements) => elements.map((element) => (element.textContent ?? "").trim()));
 
-    count("empty-state", empty);
+      count("empty-state", texts.length);
+      problems.push(...emptyStateProblems(where, texts));
+    } else {
+      count(
+        "empty-state",
+        await root
+          .getByTestId("capi-tree-matches")
+          .filter({ hasText: /^0 nodes match$/ })
+          .count(),
+      );
+    }
     // The tree says that no node matches, with the count of its search (SPEC-0005, P15), and holds no row.
     if (entry.place === "cluster-tree") {
       const rows = await treeOf(target.frame).locator('[role="row"][id]').count();

@@ -145,6 +145,24 @@ export function rawDigitProblems(where: string, texts: readonly Text[]): string[
   );
 }
 
+// P10: a filter that matches nothing shows the empty state of the host
+
+// Each element of the host for a list with no item, `.NoItems`, by its words, that says neither of the two things that
+// the host draws there: "No items found." when a filter is on, with a link "Reset filters?" in the same element, and
+// "Item list is empty" when none is (freelens:packages/core/src/renderer/components/item-object-list/content.tsx:
+// 457-479; no-items/no-items.tsx:23). The words are the text of the element, whose parts the frame gives with no space
+// between them.
+export function emptyStateProblems(where: string, texts: readonly string[]): string[] {
+  return texts
+    .filter(
+      (text) => !/^No items found\.(?:\s*Reset filters\?)?$/.test(text.trim()) && text.trim() !== "Item list is empty",
+    )
+    .map(
+      (text) =>
+        `${where}: the empty state of the host says "${text.trim()}", not that no item is found or that the list is empty`,
+    );
+}
+
 // P10: a long value is truncated, and has a tooltip
 
 // A cell, by where it is, whether its content is wider than its box, and the text of its tooltip, empty with none.

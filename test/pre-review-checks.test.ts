@@ -13,6 +13,7 @@ import {
   contrastRatio,
   emptyCellProblems,
   emptyRowProblems,
+  emptyStateProblems,
   failedRequestProblems,
   isRawWord,
   keyboardProblems,
@@ -126,6 +127,17 @@ describe("the rules of the kit that a page shows (P10)", () => {
       ]),
     ).toEqual([`${WHERE}: the row Tree of the details has no value`]);
     expect(emptyRowProblems(WHERE, [{ label: "Version", value: "N/A" }])).toEqual([]);
+  });
+
+  it("hold on the two forms of the empty state of the host, with a filter and with none, and fail on other words", () => {
+    // With a filter, the element holds the link that resets it, whose text the frame joins to the sentence.
+    expect(
+      emptyStateProblems(WHERE, ["No items found.Reset filters?", "No items found.", "Item list is empty"]),
+    ).toEqual([]);
+    expect(emptyStateProblems(WHERE, ["Failed to load items", ""])).toEqual([
+      `${WHERE}: the empty state of the host says "Failed to load items", not that no item is found or that the list is empty`,
+      `${WHERE}: the empty state of the host says "", not that no item is found or that the list is empty`,
+    ]);
   });
 
   it("take 123456 and 1234567s for raw quantities, and neither 12345, nor a name or a digest that holds six digits", () => {

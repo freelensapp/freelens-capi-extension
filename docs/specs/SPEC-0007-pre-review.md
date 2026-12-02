@@ -3025,6 +3025,12 @@ readers, under the delegation for M1:
   the count, `.info-panel`, and matched with no boundary after it: the host
   draws the parts of its header with no space between them, "Workload
   Clusters24 itemsNamespaces: ...".
+- The empty state of the list of the host is read where the sessions read it,
+  `.NoItems`, and its words are either of the two that the host draws there:
+  "No items found." with a filter on, followed in the same element by the link
+  "Reset filters?", and "Item list is empty" with none
+  (freelens:content.tsx:457-479). An exact match of "No items found." matched
+  neither (`emptyStateProblems`).
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on
