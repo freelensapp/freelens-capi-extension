@@ -537,6 +537,16 @@ describe("the evaluation of a large management cluster (P12)", () => {
     for (const slice of slices.slice(0, -1)) expect(slice.length * 11).toBeGreaterThanOrEqual(200);
   });
 
+  it("closes a slice as it holds exactly 200 Machines, the next Cluster starting the next slice", () => {
+    const clusters = [
+      { id: "ns/a", machines: 150 },
+      { id: "ns/b", machines: 50 },
+      { id: "ns/c", machines: 1 },
+    ];
+
+    expect(slicesOf(clusters)).toEqual([["ns/a", "ns/b"], ["ns/c"]]);
+  });
+
   it("never restarts a pass for a change, folds every change during it into one more pass, at most one waiting", () => {
     let passes: Passes = passesChanged(NO_PASSES);
 

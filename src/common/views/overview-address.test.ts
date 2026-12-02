@@ -46,6 +46,8 @@ describe("the parameter show of the overview", () => {
     ],
     ["provider:bootstrap-kubeadm", { show: "provider", provider: "bootstrap-kubeadm" }],
     ["provider:cluster-api", { show: "provider", provider: "cluster-api" }],
+    // The longest value of a label of Kubernetes, 63 characters.
+    [`provider:infrastructure-${"x".repeat(48)}`, { show: "provider", provider: `infrastructure-${"x".repeat(48)}` }],
   ];
 
   it("reads each of its forms, and writes it back as it was read", () => {
@@ -78,6 +80,8 @@ describe("the parameter show of the overview", () => {
       "provider:",
       "provider:-bootstrap",
       "provider:a/b",
+      // One character past the longest value of a label of Kubernetes, 64 characters.
+      `provider:infrastructure-${"x".repeat(49)}`,
       "Healthy",
       "everything",
       "stale:",
