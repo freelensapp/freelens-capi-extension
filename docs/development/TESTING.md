@@ -188,6 +188,20 @@ Run again, it resumes: it uses the kind cluster that it created, and installs
 only the providers missing from the inventory, which must be those of the pins
 at their releases, and nothing else.
 
+### The cluster with no Cluster API
+
+`pnpm e2e:cluster:up:bare` creates the kind cluster `freelens-capi-bare`, at the
+version of Kubernetes of the cluster of the definitions, whose image that
+cluster pulls, and applies nothing to it: it serves no definition of Cluster
+API, of the Cluster API Operator or of a provider (SPEC-0006, P18). It is the
+state that most users who open another cluster see first, which the last step
+of the session of the overview opens: the overview and the page of the Clusters
+say that Cluster API is not installed, and the frame sends no request to Cluster
+API, to the operator or for the Deployments of the providers. The scripts check
+its target before every request, as they check that of each of their clusters,
+and `pnpm e2e:cluster:down` deletes it with them, when the state folder records
+it. Run again, it uses the kind cluster that it created.
+
 ### Commands
 
 | Command                                       | What it does                                                                                                                                                                                        |
@@ -195,6 +209,7 @@ at their releases, and nothing else.
 | `pnpm e2e:cluster:up`                         | The real project, as above. Run again, it resumes                                                                                                                                                   |
 | `pnpm e2e:cluster:up:definitions`             | The definitions alone, as above                                                                                                                                                                     |
 | `pnpm e2e:cluster:up:kamaji`                  | The cluster of the captures of Kamaji, as above, on Linux on amd64 alone. Run again, it resumes                                                                                                     |
+| `pnpm e2e:cluster:up:bare`                    | The cluster with no Cluster API, as above                                                                                                                                                           |
 | `pnpm e2e:cluster:down`                       | Deletes the kind clusters that the scripts created and the containers of their workload clusters, gives the host back the setting that the cluster of the captures changed, and checks what is left |
 | `pnpm e2e:pins:check`                         | Downloads every pinned file from its source and checks it against its pin, with no cluster and no Docker                                                                                            |
 | `pnpm demo:up`                                | `pnpm e2e:cluster:up`, then says how to open the cluster in Freelens ([TRY-IT.md](TRY-IT.md))                                                                                                       |
@@ -205,7 +220,7 @@ at their releases, and nothing else.
 | `pnpm e2e:fixtures:down [<state>...]`         | Removes them from it, those of every state when it is given none                                                                                                                                    |
 | `pnpm e2e:fixtures:check [<state>...]`        | Applies the fixtures of each state, reads them back and compares them with their files, then removes them                                                                                           |
 
-The three kind clusters have different names and can be up at the same time.
+The four kind clusters have different names and can be up at the same time.
 The demo is the cluster of the real project.
 
 The scripts are `e2e/scripts/*.mts`, run by Node as they are. `environment.mts`
@@ -479,6 +494,35 @@ instead, two minutes, and six for the deletion of the namespace. It deletes the
 namespace at its end, also when a step failed, as it deletes first one that a
 run that was killed left, and checks that it is gone.
 
+### The large management cluster of the session of the overview
+
+The session of the large management cluster,
+`integration/__tests__/overview-large.tests.ts`, tries the overview on 200
+Clusters and 2,200 Machines (SPEC-0006, P12, P17), which no state of the
+fixtures holds and no capture can make on a runner. It makes them at run time,
+from the objects of `healthy`, read from their files, with
+`largeManagementCluster` of `integration/__tests__/large-management-cluster.ts`:
+200 copies of the Cluster of `healthy`, each with its DevCluster, its
+KubeadmControlPlane with its one Machine, its MachineDeployment and its
+MachineSet with ten workers, copies of the first as the large Cluster of the
+tree copies it, and its two MachineHealthChecks, each object named after its
+own Cluster, `freelens-capi-overview-001` to `freelens-capi-overview-200`, and
+owned by its own objects, with no infrastructure machine, no bootstrap config
+and no template that a topology cloned; and the ClusterClass of `healthy` with
+its templates, once: 3,604 objects in the namespace
+`freelens-capi-overview-large`, the namespace of no state. It applies them with
+`applyObjects` and removes them with `removeObjects`, as the session of the tree
+does with its own, logs both times, and checks at its end that the namespace is
+gone. It selects that namespace alone, so it reads no fixture, and the window
+of their marks does not bind it. It runs through
+`vitest.integration-large.config.ts`, with `pnpm test:integration:large`, in a
+step of its own of the integration workflow, after the step of the tests;
+`pnpm test:integration` leaves it out. It records the time, the CPU of the
+renderer and the long tasks of the frame, through CDP, from a navigation to the
+overview to the end of the first pass of its evaluation, and the same for the
+page of the Clusters on the same namespace, for the notes of SPEC-0006 (the
+facts that no probe reached, 3).
+
 ## Tests of the real tier
 
 What only a controller answers is tried on the real project by the tests of
@@ -541,13 +585,13 @@ was killed left them.
 
 ### The sessions of the real tier in Freelens
 
-Three sessions of the integration tests open the cluster of the real project in
+Four sessions of the integration tests open the cluster of the real project in
 Freelens dev, through a copy of the kubeconfig of the scripts that the profile
 syncs, and reach it themselves through the scripts, with `openRealProject`, as
 a test of the real tier does: `pnpm test:integration:real-project` runs them,
 with `vitest.integration-real-project.config.ts`, and `pnpm test:integration`
 leaves them out (SPEC-0004, "With the real project"; P29, P33; SPEC-0005, "With
-the real project").
+the real project"; SPEC-0006, "With the real project").
 
 - `integration/__tests__/clusters-real.tests.ts` compares what the view says
   of `freelens-capi-md` and `freelens-capi-mp` with what
@@ -589,6 +633,19 @@ the real project").
   details; and the counters of the control plane and of the MachineDeployment,
   from the tooltip of their cell Replicas. Each comparison reads both sides
   again, five minutes at most, until they agree. It writes nothing.
+- `integration/__tests__/overview-real.tests.ts` compares the overview with the
+  tools of the project: every row that `clusterctl upgrade plan` prints on its
+  standard output, run by the scripts with the pinned clusterctl and the local
+  repository of the scripts, with no network, is a row of the part of the
+  providers with the same label, namespace, type and version, and the part has
+  no other; the kinds of each are the definitions that carry its label, its
+  controller is Available, and it serves both workload clusters; the Machines
+  of both Clusters in the numbers are those that `clusterctl describe cluster`
+  prints of them, the Healthy ones those whose row shows `True`;
+  `freelens-capi-mp` is among the Clusters that need a look and
+  `freelens-capi-md` is not; and no view carries the mark Controller not
+  available. Each comparison reads both sides again, five minutes at most, until
+  they agree. It writes nothing.
 
 They write only to the cluster of the real project, through the scripts, and
 undo what they write at their end, also when a step failed: the session of S6
@@ -604,10 +661,12 @@ extension that the profile of Freelens dev has, and leaves none.
 - `integration-tests.yaml`, on every pull request and push to `main`: the kind
   cluster of its sessions is the cluster of the definitions, which the workflow
   creates with `pnpm e2e:cluster:up:definitions` before it starts Freelens dev
-  with a profile that syncs two entries, the kubeconfig of the scripts, which
-  holds that cluster alone, and the folder of the restricted session, empty,
-  readable by the runner user alone, in `RUNNER_TEMP`, which
-  `TEST_RESTRICTED_KUBECONFIG_FOLDER` names; and to which it applies the
+  with a profile that syncs three entries, the kubeconfig of the scripts, which
+  holds that cluster alone, the kubeconfig of the cluster with no Cluster API,
+  which it creates with `pnpm e2e:cluster:up:bare` (SPEC-0006, P18), and the
+  folder of the restricted session, empty, readable by the runner user alone, in
+  `RUNNER_TEMP`, which `TEST_RESTRICTED_KUBECONFIG_FOLDER` names; and to which it
+  applies the
   fixtures of every state, `pnpm e2e:fixtures:up all`, each in the namespace of
   its state, once Freelens dev answers, as its last step before the tests: the
   session of the Clusters checks the marks that the fixtures give within 25
@@ -654,7 +713,17 @@ extension that the profile of Freelens dev has, and leaves none.
   not the happy one and its search, reads it in the tree of accessibility of
   Chromium, follows it live through writes of its own on `healthy`, which it
   undoes, and tries the large Cluster ("The large Cluster of the session of the
-  tree", "Safety"). The session of the two extensions together,
+  tree", "Safety"). The session of the overview,
+  `integration/__tests__/overview.tests.ts`, opens the overview on the fixtures
+  of every state, against `overview-expectations.ts` added up over the states:
+  its entry, its numbers as charts and as cards, the Clusters that need a look
+  with their cell Where, its filter and the history, its doors by the mouse and
+  the keyboard, what is changing, its providers, a status of a worker of
+  `healthy` that it writes and undoes, the details over it, its check of
+  "Safety", and last the cluster with no Cluster API; it records whether the
+  list of the host draws its rows in the column that the page gives, and whether
+  a door could bring the header of the list into view (SPEC-0006, "In Freelens";
+  the facts that no probe reached, 1 and 2). The session of the two extensions together,
   `integration/__tests__/clusters-kamaji.tests.ts`, installs the Kamaji
   extension, `@freelensapp/kamaji-extension` `2.0.1`, from the file of its
   package on the npm registry, which the scripts download and check against its
@@ -674,9 +743,15 @@ extension that the profile of Freelens dev has, and leaves none.
   of Freelens 2.1.0 is without it, so that no session after it sees it
   (SPEC-0028, P18). The sessions of the Clusters and of the tree, and case 3 of
   the restricted session, install no Kamaji extension, and read the row Tenant
-  as the text of an extension that is not enabled ("Safety"). The job has an
-  hour, and its step of the tests 25 minutes, the window of the marks of the
-  fixtures, limits set from the durations of the
+  as the text of an extension that is not enabled ("Safety"). After the step of
+  the tests, a step of its own runs the session of the large management cluster
+  ("The large management cluster of the session of the overview") under
+  `timeout 2100`, about three times the 3.5 minutes of the apply, the 5 of the
+  deletion and the 3 of the session that the times of SPEC-0005, P22 give for
+  its 3,604 objects, until its first run on a runner measures them; it runs also
+  when the step of the tests failed, unless the run was cancelled. The job has
+  100 minutes, room for both steps, and its step of the tests 25 minutes, the
+  window of the marks of the fixtures, limits set from the durations of the
   runs: in CI the job took 5 minutes, and its step of the tests 3.3, with a case
   that waited its 60 seconds, before the session of the tree; with it, the first
   run of its pull request took 10 minutes, and the step of the tests 7.8, three
@@ -1033,6 +1108,20 @@ and its end undoes what a part could not; it checks that its Machine and the
 namespace of the large Cluster are gone. A run that was killed in step 6 can
 leave a write on `healthy`, which the next apply of the fixtures replaces.
 
+### The writes of the sessions of the overview
+
+The session of the overview writes to the cluster of the definitions alone,
+through the scripts, with `openDefinitions`: the condition `Ready` of a worker
+Machine of `healthy` through the status subresource, which it undoes at the end
+of its step, also when a check failed, recording the version that the answer to
+each write gives, so that its check of "Safety" tells its writes from those of
+the frame (SPEC-0006, "In Freelens", 8). It reads the cluster with no Cluster API
+alone, and writes nothing there. The session of the large management cluster
+makes and deletes its set in `freelens-capi-overview-large`, and writes and
+undoes the condition `Ready` of one of its workers ("The large management cluster
+of the session of the overview"). The session of the overview on the real
+project writes nothing.
+
 ### The second identity of the restricted session
 
 The restricted session of SPEC-0004 (P23) opens the page of the Clusters, and
@@ -1080,7 +1169,17 @@ it, and it follows these rules:
   not followed, and the mark of the read of the namespaces of the filter, with
   the line of what it covered; cases 12 and 13 check the part of the providers
   of the overview too, with the refusal of each read and Not known, and with the
-  read made once and not followed and the notice over its parts. A step that
+  read made once and not followed and the notice over its parts. Cases 1 and 2
+  open the overview too, Partial and Restricted for the Clusters, the panel of
+  the Machines read in part and then not counted; case 10 grants the read over
+  the whole cluster but the `Provider` objects of `clusterctl`, whose refusal
+  the part of the providers alone says; case 11, in the frame that may not list
+  the definitions, grants the read whole, and the part shows the row of the
+  inventory alone; and case 14, last, takes away the list of the namespaces and
+  names the namespace of `healthy` in the context of the kubeconfig of the
+  identity, which it writes again, with the read granted there alone, and the
+  part and the details say what the read covered, the file written back without
+  the namespace at its end (SPEC-0006, "With a restricted identity"). A step that
   refuses a kind in a namespace that the frame read before loads the frame
   again, which then keeps no version from which a watch of that namespace would
   start, so that the only reads refused are the lists and the gets that its

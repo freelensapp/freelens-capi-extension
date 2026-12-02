@@ -223,11 +223,13 @@ pnpm test:unit            # vitest
 pnpm test:integration     # vitest, against Freelens dev with a kind cluster
 pnpm test:real-project    # vitest, the tests of the real tier, on the real project (its job of CI alone)
 pnpm test:integration:real-project # vitest, the sessions of the real tier, against Freelens dev on the real project
+pnpm test:integration:large # vitest, the session of the large management cluster, against Freelens dev (its step of CI alone)
 
 # Test environment (docs/development/TESTING.md)
 pnpm e2e:cluster:up               # The real project: Cluster API and two workload clusters on kind; resumes
 pnpm e2e:cluster:up:definitions   # The definitions of Cluster API and of Kamaji alone, on another kind cluster
 pnpm e2e:cluster:up:kamaji        # The cluster of the captures of Kamaji, on Linux on amd64 alone; resumes
+pnpm e2e:cluster:up:bare          # A kind cluster with no definition of Cluster API, for the overview where it is not installed
 pnpm e2e:cluster:down             # Deletes the kind clusters of the scripts and their workload clusters; gives the host its setting back
 pnpm e2e:pins:check               # Downloads every pinned file and checks it, with no cluster
 pnpm e2e:fixtures:capture <state> # Captures the fixtures of a state, or of every state that it captures, from the real project
@@ -306,6 +308,9 @@ test/restricted-access.test.ts   # Unit tests of the second identity of the rest
 test/expected-refusals.test.ts   # Unit tests of the refusals that a session expects and leaves out of its errors
 test/real-project-checks.test.ts # Unit tests of what the sessions of the real tier compare
 test/large-cluster.test.ts       # Unit tests of the large Cluster of the session of the tree (SPEC-0005, P22)
+test/large-management-cluster.test.ts # Unit tests of the large management cluster of the session of the overview
+                                 #   (SPEC-0006, P17)
+test/overview-expectations.test.ts # Unit tests of what the session of the overview expects of several states at once
 test/controllers-deployments.test.ts # Unit tests of the Deployments of the session of the controllers (SPEC-0006, P21)
 test/request-checks.test.ts      # Unit tests of what the sessions decide of the requests of the renderer: those of
                                  #   `kamaji.clastix.io` and those that read a Secret (SPEC-0028, "Safety")
@@ -1257,11 +1262,14 @@ fixtures of every state with `pnpm e2e:fixtures:up all`, each state in a
 namespace of its own, as its last step before the tests, once Freelens dev
 answers (docs/development/TESTING.md; SPEC-0004, P33). A profile of
 Freelens dev syncs no kubeconfig by default, so the workflow seeds the fresh
-one with two sync entries: a copy of the kubeconfig of the scripts, which
+one with three sync entries: a copy of the kubeconfig of the scripts, which
 holds that cluster alone, and the folder of the restricted session, empty and
 readable by the runner user alone, where that session writes the kubeconfig of
-a second identity and deletes it at its end (SPEC-0004, P23). The catalog
-lists that cluster, and the cluster of that identity while its file is there.
+a second identity and deletes it at its end (SPEC-0004, P23); and, beside them,
+a copy of the kubeconfig of the kind cluster with no definition of Cluster API,
+`freelens-capi-bare`, which the workflow creates with
+`pnpm e2e:cluster:up:bare` (SPEC-0006, P18). The catalog lists those clusters,
+and the cluster of that identity while its file is there.
 Every test file is a session of its own on the one app, and fails on any error
 logged by either process:
 
@@ -1441,7 +1449,25 @@ logged by either process:
   refusal of each read, the message of the answer and the permission, with Not
   known in its column Controller and no notice over its parts; and the read
   made once and not followed, with its time, Not available in the row
-  `cluster-api`, and the notice for the controllers over its parts.
+  `cluster-api`, and the notice for the controllers over its parts. Cases 1
+  and 2 open the overview as well: the notice of Partial over its parts, the
+  panel of the Clusters read in part and the objects of `paused` counted
+  nowhere, then, refused in both namespaces, the list that says in the place of
+  its rows that the user may not list the Clusters and every part but the
+  providers saying that they could not be read; the panel of the Machines read
+  in part, then "Not counted". Case 10 grants the read of the providers over the
+  whole cluster but the `Provider` objects of `clusterctl` (`but` of the grant),
+  whose refusal the part of the providers alone says, the row
+  `infrastructure-docker` from its definitions; case 11, in the frame of case 3,
+  which may not list the definitions, grants the read whole, and the part holds
+  the row of the inventory alone, its kinds and contracts N/A with the
+  permission; case 14, the last, grants no list of the namespaces
+  (`namespaces: false` of the access), writes the kubeconfig of the identity
+  again with the namespace of `healthy` in its context, opens the cluster again,
+  and the part of the providers and the details say that the read covered that
+  namespace alone, every controller Not known; it writes the file back without
+  the namespace at its end. Its second part, the accessible namespaces of the
+  cluster set in Freelens, is not run (SPEC-0006, "Notes and deviations").
 - `controllers.tests.ts` is the session of the controllers (SPEC-0006, P21), on
   the cluster of the definitions with the namespaces of `healthy` and of
   `no-status` selected. It makes through the scripts, with `applyObjects`, in
@@ -1522,6 +1548,51 @@ logged by either process:
   the moment at which the frame first showed a tree, as that of the session of
   the Clusters does, with the same two planted runs, `TEST_PLANT_TENANT_READ`
   and `TEST_PLANT_SECRET_READ` (SPEC-0028, P16, "Safety").
+- `overview.tests.ts` is the session of the overview (SPEC-0006, "Tests", "In
+  Freelens, on the definitions and the fixtures"), at 1280 by 900 CSS pixels,
+  on the cluster of the definitions with the namespaces of every state
+  selected, against `overview-expectations.ts`, whose expectations of each
+  state it adds up: the root entry and its two children, the overview active,
+  its title and the namespace filter of the host, whose choice the requests of
+  the frame show, and no row of its list drawn while the counts of its filter
+  wait, which an observer of the DOM records; the numbers as charts, each badge
+  of a legend in the value of the token of its group, and as cards, picked in
+  the preferences of the root frame by the tile `overview-style-cards` with no
+  load of the frame, Charts again at its end, and 1024 px wide in fewer
+  columns, no part scrolling inside; the Clusters that need a look with their
+  cell Where and its tooltip, every cell one line, the parts of the cells of
+  marks apart, sorted by Condition, the list drawing twenty rows in a height of
+  its own, whether the list of the host follows the height of its column,
+  which it records; the buttons of the filter with their counts, each press an
+  entry of the history; the doors of the parts, each moving the focus to the
+  button of the filter, by the mouse and by the keyboard, and whether the header
+  of the list could come into view, which it records; what is changing, the
+  details at 480 px with Escape and the focus back, and the tree at the node of
+  a part; the providers, the inventory of `no-status` read whatever the filter
+  selects; a status of a worker of `healthy` that it writes through the status
+  subresource and undoes, which the numbers, the list and "Why" follow with no
+  load of the frame; the details over it, opening the tree and never the
+  details of the host for an object of Cluster API; its check of "Safety", every
+  request of the frame to the groups that it reads a GET and every object of the
+  fixtures at its version or at that of a write of the session; and last the
+  cluster with no Cluster API, `kind-freelens-capi-bare` in the catalog, where
+  the overview and the page of the Clusters say that Cluster API is not
+  installed and the frame asks nothing of Cluster API, of the operator or of the
+  Deployments of the providers. TEST_PLANT_WRITE patches a label from the frame,
+  which the check of "Safety" sees; with TEST_SCREENSHOTS_DIR it takes the
+  screenshots of the check of the themes, and with TEST_THEME and
+  TEST_THEME_VARIANT it checks the theme of the profile.
+- `overview-large.tests.ts` is the session of the large management cluster
+  (SPEC-0006, P17), which `pnpm test:integration` leaves out and
+  `pnpm test:integration:large` runs, through
+  `vitest.integration-large.config.ts`, in a step of its own of the workflow
+  after the step of the tests: it makes through the scripts, in
+  `freelens-capi-overview-large`, 200 Clusters and 2,200 Machines of
+  `large-management-cluster.ts`, records the time, the CPU and the long tasks
+  of the overview and of the page of the Clusters on them through CDP, checks
+  the numbers, a list of 200 that draws far fewer rows, and a status written on
+  one worker that the numbers, the list and "Why" follow, and deletes the
+  namespace at its end, also when a step failed, and checks that it is gone.
 - `clusters-kamaji.tests.ts` is the session of the two extensions together
   (SPEC-0028, P18), on the cluster of the definitions with the fixtures of
   `kamaji-healthy`, its namespace alone in the filter: it installs the Kamaji
@@ -1564,8 +1635,8 @@ logged by either process:
   and with `TEST_PLANT_SECRET_READ` the Secrets of the namespace.
 
 The sessions of the real tier, `clusters-real.tests.ts`,
-`clusters-sveltos.tests.ts` and `cluster-tree-real.tests.ts`, open the cluster
-of the real project instead, and
+`clusters-sveltos.tests.ts`, `cluster-tree-real.tests.ts` and
+`overview-real.tests.ts`, open the cluster of the real project instead, and
 run in the job of the real project of `test-environment.yaml`, on each release
 of the matrix, with `pnpm test:integration:real-project`; `pnpm
 test:integration` leaves them out. Each reaches the real project through the
@@ -1613,10 +1684,23 @@ kubeconfig of the scripts for that cluster alone:
   MachineDeployment, from the tooltip of their cell Replicas, each row brought
   into the window of the list first; each side read again until they agree,
   five minutes at most. It writes nothing.
+- `overview-real.tests.ts` compares the overview of the real project with the
+  tools of the project (SPEC-0006, "With the real project"): the rows of
+  `clusterctl upgrade plan`, which the scripts run with the pinned clusterctl
+  and their local repository, with no network, read from its standard output
+  after the header of its table (`upgradePlanRows` of `real-project-checks.ts`),
+  are the rows of the part of the providers, with their labels, namespaces,
+  types and versions, and no other row, each with the kinds of the definitions
+  of its label, Available, and serving both Clusters; the Machines in the
+  numbers are those that `clusterctl describe cluster` prints of both Clusters;
+  `freelens-capi-mp` needs a look and `freelens-capi-md` does not; and no view
+  carries the mark Controller not available; each side read again until they
+  agree, five minutes at most. It writes nothing.
 
 The tests are deterministic, so nothing retries them: the config sets no
-`retry`, and the workflow runs the step once, under `timeout 1500`, and the job
-of the real project its sessions under `timeout 2400`, limits set from the
+`retry`, and the workflow runs the step once, under `timeout 1500`, the session
+of the large management cluster in a step of its own under `timeout 2100`, and
+the job of the real project its sessions under `timeout 2400`, limits set from the
 durations of the runs (docs/development/TESTING.md, "Continuous integration"):
 a step that reaches its limit fails, as a case that reaches its own does, and
 loses the report of the sessions after it, which a run of one file gives
@@ -1762,7 +1846,10 @@ are in `extension-pages.ts`, as pure functions. The sessions of the tree share
 page test runs in jsdom too, and gives their outline, `tree-checks.ts`, what
 they decide as pure functions, and `tree-expectations.ts`, what they expect,
 written by hand; the session of the tree makes its large Cluster with
-`large-cluster.ts`. What a session decides of the requests of the renderer,
+`large-cluster.ts`. The sessions of the overview read `overview-expectations.ts`,
+which the unit tests of the functions of the overview read too, and the session
+of the large management cluster makes its set with
+`large-management-cluster.ts`. What a session decides of the requests of the renderer,
 those that ask for something of `kamaji.clastix.io` and those that read a
 Secret, is in `request-checks.ts`, and the fields that a session reads of a
 definition, with the jsonpath that asks kubectl for them alone and not for the
@@ -1789,10 +1876,11 @@ helpers, and the fixtures from that of the session. Outside CI a session skips
 with a warning when Freelens dev does not answer or the cluster is not
 reachable; in CI (`CI` set) the run fails instead, so that a mistake in the
 workflow does not turn into a silent skip. Beside them, `TEST_SCREENSHOTS_DIR`
-names a folder where the session of the tree, the restricted session and the
-session of the two extensions together take the screenshots of the check of the
-themes, `TEST_THEME` and `TEST_THEME_VARIANT` the theme and the variant that the
-profile of the run names, which the session of the tree checks, and the
+names a folder where the session of the tree, the session of the overview, the
+restricted session and the session of the two extensions together take the
+screenshots of the check of the themes, `TEST_THEME` and `TEST_THEME_VARIANT`
+the theme and the variant that the profile of the run names, which the sessions
+of the tree and of the overview check, and the
 variables of the planted runs of a session plant them; a variable counts only
 when it holds a value.
 
