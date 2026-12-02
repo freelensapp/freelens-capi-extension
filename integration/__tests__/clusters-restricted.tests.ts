@@ -1372,6 +1372,21 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
           "Reading them takes list and watch on deployments of apps over the whole cluster, with list on namespaces, or the same in every accessible namespace of this cluster set in Freelens",
         );
         expect(said).toContain("The Provider objects of clusterctl could not be read.");
+        // A notice for each of the seven kinds of the operator, which the cluster of the definitions serves and whose
+        // reads the identity is refused, by its noun (SPEC-0006, P15).
+        for (const noun of [
+          "CoreProviders",
+          "BootstrapProviders",
+          "ControlPlaneProviders",
+          "InfrastructureProviders",
+          "AddonProviders",
+          "IPAMProviders",
+          "RuntimeExtensionProviders",
+        ]) {
+          await expect
+            .poll(() => providersNoticesOf(overview), viewTimeout)
+            .toContain(`The ${noun} could not be read.`);
+        }
         await expect.poll(() => controllerWords(overview), viewTimeout).not.toEqual([]);
         expect(new Set(await controllerWords(overview))).toEqual(new Set(["Not known"]));
         await overview.getByTestId("capi-overview-panels").waitFor(viewTimeout);
