@@ -26,9 +26,10 @@ else:
   counts decided under the delegation for M1 on 2026-11-30, and the kinds of
   the Cluster API Operator at `v1alpha2`, through stores of the extension's
   own, over the whole cluster, or, after a refusal there, in the namespaces of
-  the filter (`src/renderer/reads/providers-read.ts`); and, for the overview,
-  which comes with the next parts of SPEC-0006, the `Provider` of
-  `clusterctl` at `v1alpha3`;
+  the filter (`src/renderer/reads/providers-read.ts`); and, for the overview
+  alone, while it holds that read, the `Provider` objects of `clusterctl` at
+  `v1alpha3`, the inventory, with no selector, in the same read, apart from
+  the sources of `controllers` (SPEC-0006, P3, P20);
 - for a view of one Cluster whose namespace the page does not read, the same
   kinds in that namespace alone, through stores of the extension's own class,
   one for each kind, which the host never holds (SPEC-0004, P31);
@@ -134,7 +135,10 @@ kubeconfig actions, which hand it only to the user who asked.
   details say it in one line after their notes. A read that the host does not
   follow keeps its marks, with its time and the notice of SPEC-0004, P34; the
   tree waits for the first read before it computes its expansion (SPEC-0006,
-  P3, P10, P20).
+  P3, P10, P20). A holder says what it needs: the overview alone needs the
+  `Provider` objects of `clusterctl` too, whose store starts as it takes the
+  read and stops alone, by the same microtask, as it lets it go, and which no
+  view takes `controllers` from, waits for or says in a line of the details.
 - **Writes.** Each write has its own spec and a confirmation that names its
   target. A write on what a managed topology owns goes to the topology of
   the Cluster. The extension never writes a `status`, never removes a

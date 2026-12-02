@@ -1,0 +1,1056 @@
+// Cases of SPEC-0006, "Tests", "Unit", `overview-providers.test.ts` (P10): the rows from the definitions of the first
+// tier, in the order of the types of `clusterctl` and then of their labels, each with its kinds, their served and
+// storage versions and their contract labels, the core with no contract; no row for the Cluster API Operator nor for
+// the inventory, whose definitions carry no label of a provider; the `Provider` of `no-status` giving its row its
+// version, its type and its namespace; a `Provider` of a provider that no definition names, its kinds N/A with the
+// reason; the version from the operator; the column Controller from `controllers`, the availability that the model
+// takes in every view, and "Not known" with why; the Deployments of a provider for the tooltip; and the Clusters that
+// each provider serves. The definitions are written here, synthetic, with the labels of the release, as those of
+// `test/host-stores.ts` are: a copy of a definition of the project would reproduce its text (SPEC-0004, P30).
+
+import { describe, expect, it } from "vitest";
+import { fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
+import { statusOf } from "../status/index";
+import {
+  clustersWords,
+  contractsDeclared,
+  contractWords,
+  controllerWhy,
+  kindsWords,
+  namespaceWords,
+  providerRows,
+  providersNotices,
+  typeOfLabel,
+  typeWords,
+  versionWords,
+} from "./overview-providers";
+import { PROVIDER_LABEL } from "./providers";
+
+import type { KubeObjectData } from "../status/index";
+import type { ProviderRow, ProvidersPartInput } from "./overview-providers";
+import type { ProviderSource, ProvidersObjects } from "./providers";
+
+const CONTRACT_V1BETA2 = "cluster.x-k8s.io/v1beta2";
+const CONTRACT_V1BETA1 = "cluster.x-k8s.io/v1beta1";
+
+function definition(
+  plural: string,
+  group: string,
+  kind: string,
+  labels: Record<string, string>,
+  versions: readonly { name: string; served: boolean; storage: boolean }[] = [
+    { name: "v1beta2", served: true, storage: true },
+  ],
+): KubeObjectData {
+  return {
+    apiVersion: "apiextensions.k8s.io/v1",
+    kind: "CustomResourceDefinition",
+    metadata: { name: `${plural}.${group}`, labels },
+    spec: { group, names: { kind, plural }, scope: "Namespaced", versions },
+  };
+}
+
+// The definitions of the first tier, as their labels are: the core with no contract label (R1.17), the providers of
+// the pins with theirs, and the inventory and the operator with no label of a provider (C1; SPEC-0003, P24).
+const FIRST_TIER: readonly KubeObjectData[] = [
+  definition("clusters", "cluster.x-k8s.io", "Cluster", { [PROVIDER_LABEL]: "cluster-api" }, [
+    { name: "v1beta1", served: true, storage: false },
+    { name: "v1beta2", served: true, storage: true },
+  ]),
+  definition("machines", "cluster.x-k8s.io", "Machine", { [PROVIDER_LABEL]: "cluster-api" }),
+  definition("kubeadmconfigs", "bootstrap.cluster.x-k8s.io", "KubeadmConfig", {
+    [PROVIDER_LABEL]: "bootstrap-kubeadm",
+    [CONTRACT_V1BETA2]: "v1beta2",
+  }),
+  definition("kubeadmcontrolplanes", "controlplane.cluster.x-k8s.io", "KubeadmControlPlane", {
+    [PROVIDER_LABEL]: "control-plane-kubeadm",
+    [CONTRACT_V1BETA1]: "v1beta1",
+    [CONTRACT_V1BETA2]: "v1beta2",
+  }),
+  definition(
+    "kamajicontrolplanes",
+    "controlplane.cluster.x-k8s.io",
+    "KamajiControlPlane",
+    { [PROVIDER_LABEL]: "control-plane-kamaji", [CONTRACT_V1BETA1]: "v1alpha1", [CONTRACT_V1BETA2]: "v1alpha2" },
+    [{ name: "v1alpha2", served: true, storage: true }],
+  ),
+  definition("devclusters", "infrastructure.cluster.x-k8s.io", "DevCluster", {
+    [PROVIDER_LABEL]: "infrastructure-docker",
+    [CONTRACT_V1BETA2]: "v1beta2",
+  }),
+  definition("providers", "clusterctl.cluster.x-k8s.io", "Provider", {}, [
+    { name: "v1alpha3", served: true, storage: true },
+  ]),
+  definition("coreproviders", "operator.cluster.x-k8s.io", "CoreProvider", {}, [
+    { name: "v1alpha2", served: true, storage: true },
+  ]),
+];
+
+function source(feeds: "deployments" | "controllers" | "inventory", items: readonly KubeObjectData[]): ProviderSource {
+  return {
+    kind: feeds,
+    noun: feeds,
+    resource: feeds,
+    group: feeds,
+    feeds,
+    key: feeds,
+    state: "read",
+    items,
+    cover: { over: "cluster" },
+    failures: [],
+    notFollowed: false,
+    readAt: 1,
+  };
+}
+
+function input(options: Partial<ProvidersPartInput> & { readonly inventory?: readonly KubeObjectData[] } = {}) {
+  const providers: ProvidersObjects = options.providers ?? {
+    sources: [source("deployments", []), source("controllers", [])],
+    ...(options.inventory === undefined ? {} : { inventory: source("inventory", options.inventory) }),
+  };
+
+  return {
+    ...(options.servesClusters === undefined ? {} : { servesClusters: options.servesClusters }),
+    ...(options.now === undefined ? {} : { now: options.now }),
+    definitions: options.definitions ?? { state: "read", items: FIRST_TIER },
+    providers,
+    controllers: options.controllers ?? { state: "given", record: {} },
+    clusters: options.clusters ?? [],
+    machines: options.machines ?? [],
+  } satisfies ProvidersPartInput;
+}
+
+function deployment(name: string, namespace: string, provider: string | undefined): KubeObjectData {
+  return {
+    apiVersion: "apps/v1",
+    kind: "Deployment",
+    metadata: { name, namespace, labels: provider === undefined ? {} : { [PROVIDER_LABEL]: provider } },
+    status: { availableReplicas: 1, conditions: [{ type: "Available", status: "True" }] },
+  };
+}
+
+describe("the rows of the providers", () => {
+  it("come from the definitions of the first tier, in the order of the types of clusterctl and then of their labels, none for the operator or the inventory", () => {
+    const rows = providerRows(input());
+
+    expect(rows.map((row) => [row.label, row.type])).toEqual([
+      ["cluster-api", "CoreProvider"],
+      ["bootstrap-kubeadm", "BootstrapProvider"],
+      ["control-plane-kamaji", "ControlPlaneProvider"],
+      ["control-plane-kubeadm", "ControlPlaneProvider"],
+      ["infrastructure-docker", "InfrastructureProvider"],
+    ]);
+  });
+
+  it("give each provider its kinds, with their served and storage versions, and the contracts of their labels, the core none", () => {
+    const rows = new Map(providerRows(input()).map((row) => [row.label, row]));
+
+    expect(rows.get("cluster-api")?.kinds).toEqual({
+      state: "known",
+      kinds: [
+        {
+          kind: "Cluster",
+          group: "cluster.x-k8s.io",
+          served: ["v1beta1", "v1beta2"],
+          storage: "v1beta2",
+          contracts: [],
+        },
+        { kind: "Machine", group: "cluster.x-k8s.io", served: ["v1beta2"], storage: "v1beta2", contracts: [] },
+      ],
+    });
+    expect(rows.get("cluster-api")?.contracts).toEqual([]);
+    expect(rows.get("control-plane-kubeadm")?.contracts).toEqual(["v1beta2", "v1beta1"]);
+    expect(rows.get("bootstrap-kubeadm")?.contracts).toEqual(["v1beta2"]);
+    expect(rows.get("control-plane-kamaji")?.kinds).toMatchObject({
+      kinds: [
+        { kind: "KamajiControlPlane", served: ["v1alpha2"], storage: "v1alpha2", contracts: ["v1beta2", "v1beta1"] },
+      ],
+    });
+    // Every contract label that a definition declares, each with a value, newest first.
+    expect(contractsDeclared({ [CONTRACT_V1BETA1]: "v1beta1" })).toEqual(["v1beta1"]);
+    expect(contractsDeclared({ [CONTRACT_V1BETA1]: "", [CONTRACT_V1BETA2]: "v1beta2" })).toEqual(["v1beta2"]);
+  });
+
+  it("take the version, the type and the namespace of a provider from its Provider of the inventory, as that of no-status", () => {
+    const [provider] = ofKind<KubeObjectData>(fixtureSet("no-status"), "Provider");
+    const row = providerRows(input({ inventory: [provider] })).find((each) => each.label === "infrastructure-docker");
+
+    expect([row?.version, row?.type, row?.namespace]).toEqual([
+      { state: "known", version: "v1.14.4", from: "inventory" },
+      "InfrastructureProvider",
+      "freelens-capi-no-status",
+    ]);
+  });
+
+  it("give a Provider of a provider that no definition names a row of its own, its kinds N/A with the reason", () => {
+    const entry = {
+      apiVersion: "clusterctl.cluster.x-k8s.io/v1alpha3",
+      kind: "Provider",
+      metadata: { name: "ipam-in-cluster", namespace: "capi-ipam-system" },
+      providerName: "in-cluster",
+      type: "IPAMProvider",
+      version: "v1.0.3",
+    };
+    const row = providerRows(input({ inventory: [entry] })).find((each) => each.label === "ipam-in-cluster");
+
+    expect(row).toMatchObject({
+      type: "IPAMProvider",
+      version: { state: "known", version: "v1.0.3" },
+      namespace: "capi-ipam-system",
+      kinds: { state: "na", why: "no-definition" },
+    });
+  });
+
+  it("say N/A with why for the version where neither the inventory nor the operator gives one", () => {
+    const rows = new Map(providerRows(input()).map((row) => [row.label, row]));
+    const read = new Map(providerRows(input({ inventory: [] })).map((row) => [row.label, row]));
+
+    expect(rows.get("cluster-api")?.version).toEqual({ state: "na", why: "inventory-not-served" });
+    expect(read.get("cluster-api")?.version).toEqual({ state: "na", why: "no-object" });
+  });
+
+  it("take the version from the status of the object of the operator where the inventory has none", () => {
+    const object = {
+      apiVersion: "operator.cluster.x-k8s.io/v1alpha2",
+      kind: "BootstrapProvider",
+      metadata: { name: "kubeadm", namespace: "capi-kubeadm-bootstrap-system" },
+      spec: { version: "v1.14.4" },
+      status: { installedVersion: "v1.14.4" },
+    };
+    const row = providerRows(
+      input({ providers: { sources: [source("deployments", []), source("controllers", [object])] } }),
+    ).find((each) => each.label === "bootstrap-kubeadm");
+
+    expect([row?.version, row?.namespace]).toEqual([
+      { state: "known", version: "v1.14.4", from: "operator" },
+      "capi-kubeadm-bootstrap-system",
+    ]);
+  });
+
+  it("say N/A for the kinds of every row, with the reason, where the definitions could not be listed", () => {
+    const rows = providerRows(
+      input({
+        definitions: { state: "not-listed" },
+        providers: {
+          sources: [source("deployments", [deployment("capi-controller-manager", "capi-system", "cluster-api")])],
+        },
+      }),
+    );
+
+    expect(rows.map((row) => [row.label, row.kinds])).toEqual([["cluster-api", { state: "na", why: "not-listed" }]]);
+  });
+});
+
+describe("the column Controller", () => {
+  it("is the availability that controllers gives the model, with the Deployments of the provider for its tooltip", () => {
+    const rows = new Map(
+      providerRows(
+        input({
+          providers: {
+            sources: [
+              source("deployments", [
+                deployment("capi-controller-manager", "capi-system", "cluster-api"),
+                deployment("unlabelled", "kube-system", undefined),
+              ]),
+            ],
+          },
+          controllers: {
+            state: "given",
+            record: {
+              "cluster-api": { available: true, since: "2026-01-01T00:00:00Z" },
+              "bootstrap-kubeadm": { available: false, reason: "no replica runs" },
+            },
+          },
+        }),
+      ).map((row) => [row.label, row]),
+    );
+
+    expect(rows.get("cluster-api")?.controller).toEqual({
+      state: "known",
+      availability: { available: true, since: "2026-01-01T00:00:00Z" },
+    });
+    expect(rows.get("cluster-api")?.deployments).toEqual([
+      {
+        name: "capi-controller-manager",
+        namespace: "capi-system",
+        available: "True",
+        availableReplicas: 1,
+        noReplicaRuns: false,
+      },
+    ]);
+    expect(rows.get("bootstrap-kubeadm")?.controller).toEqual({
+      state: "known",
+      availability: { available: false, reason: "no replica runs" },
+    });
+    expect([...rows.keys()]).toEqual([
+      "cluster-api",
+      "bootstrap-kubeadm",
+      "control-plane-kamaji",
+      "control-plane-kubeadm",
+      "infrastructure-docker",
+    ]);
+  });
+
+  it("is Not known with why: nothing read names it, a source held back, a Deployment with no Available, or no read", () => {
+    const held: ProviderSource = { ...source("deployments", []), state: "held", items: [] };
+    const label = (rows: ReturnType<typeof providerRows>, name: string) => rows.find((row) => row.label === name);
+
+    expect(label(providerRows(input()), "cluster-api")?.controller).toEqual({ state: "not-known", why: "no-object" });
+    expect(
+      label(providerRows(input({ providers: { sources: [held, source("controllers", [])] } })), "cluster-api")
+        ?.controller,
+    ).toEqual({ state: "not-known", why: "not-read", sources: ["deployments"], messages: [], permission: undefined });
+    expect(
+      label(
+        providerRows(
+          input({
+            providers: {
+              sources: [
+                source("deployments", [
+                  { ...deployment("capi-controller-manager", "capi-system", "cluster-api"), status: {} },
+                ]),
+              ],
+            },
+            controllers: { state: "given", record: { "cluster-api": { available: "unknown" } } },
+          }),
+        ),
+        "cluster-api",
+      )?.controller,
+    ).toEqual({ state: "not-known", why: "no-condition" });
+    expect(
+      label(providerRows(input({ controllers: { state: "not-read", record: {} } })), "cluster-api")?.controller,
+    ).toEqual({ state: "not-known", why: "not-read", sources: [], messages: [], permission: undefined });
+    expect(
+      label(providerRows(input({ controllers: { state: "pending", record: {} } })), "cluster-api")?.controller,
+    ).toEqual({ state: "pending" });
+  });
+
+  it("is Not known with why for a Deployment that writes Available Unknown, never that it writes no Available", () => {
+    const written = {
+      ...deployment("capi-controller-manager", "capi-system", "cluster-api"),
+      status: { conditions: [{ type: "Available", status: "Unknown" }] },
+    };
+    const controller = rowOf(
+      providerRows(
+        input({
+          providers: { sources: [source("deployments", [written])] },
+          controllers: { state: "given", record: { "cluster-api": { available: "unknown" } } },
+        }),
+      ),
+      "cluster-api",
+    )?.controller;
+
+    expect(controller).toEqual({ state: "not-known", why: "no-condition", status: "Unknown" });
+    expect(controller === undefined ? undefined : controllerWhy(controller)).toBe(
+      "A Deployment of this provider writes Available Unknown, neither True nor False.",
+    );
+    expect(controllerWhy({ state: "not-known", why: "no-condition" })).toBe(
+      "A Deployment of this provider writes no Available yet.",
+    );
+  });
+
+  it("is Not known with why where no Deployment is read and the object of the operator writes no Ready, or another status of it", () => {
+    const controllerFrom = (object: KubeObjectData) =>
+      rowOf(
+        providerRows(
+          input({
+            providers: { sources: [source("deployments", []), source("controllers", [object])] },
+            // As `controllers` gives it: the `Ready` of the object, which it does not write, or writes `Unknown`.
+            controllers: { state: "given", record: { "cluster-api": { available: "unknown" } } },
+          }),
+        ),
+        "cluster-api",
+      )?.controller;
+    const none = controllerFrom(
+      operatorObject("CoreProvider", "cluster-api", "capi-system", "v1.14.4", "v1.14.4", undefined),
+    );
+    const unknown = controllerFrom(
+      operatorObject("CoreProvider", "cluster-api", "capi-system", "v1.14.4", "v1.14.4", "Unknown"),
+    );
+
+    expect(none).toEqual({ state: "not-known", why: "no-ready" });
+    expect(none === undefined ? undefined : controllerWhy(none)).toBe(
+      "No Deployment of this provider was read, and its object of the Cluster API Operator writes no Ready yet.",
+    );
+    expect(unknown).toEqual({ state: "not-known", why: "no-ready", status: "Unknown" });
+    expect(unknown === undefined ? undefined : controllerWhy(unknown)).toBe(
+      "No Deployment of this provider was read, and its object of the Cluster API Operator writes Ready Unknown, neither True nor False.",
+    );
+  });
+
+  it("is Not known with why where no Deployment is read and two objects of the operator of one label do not agree", () => {
+    const objects = [
+      operatorObject("CoreProvider", "cluster-api", "capi-system", "v1.14.4", "v1.14.4", "True"),
+      operatorObject("CoreProvider", "cluster-api", "capi-other", "v1.14.4", "v1.14.4", "False"),
+    ];
+    const controller = rowOf(
+      providerRows(
+        input({
+          providers: { sources: [source("deployments", []), source("controllers", objects)] },
+          // As `controllers` gives it: two objects of one label that disagree leave the availability unknown.
+          controllers: { state: "given", record: { "cluster-api": { available: "unknown" } } },
+        }),
+      ),
+      "cluster-api",
+    )?.controller;
+
+    expect(controller).toEqual({ state: "not-known", why: "operators-disagree" });
+    expect(controller === undefined ? undefined : controllerWhy(controller)).toBe(
+      "No Deployment of this provider was read, and the objects of the Cluster API Operator that name it do not agree on Ready.",
+    );
+  });
+});
+
+describe("the Clusters that a provider serves", () => {
+  it("are every Cluster for the core, by their references for a control plane and an infrastructure, by their Machines for a bootstrap", () => {
+    const objects = fixtureSet("healthy");
+    const clusters = ofKind<KubeObjectData>(objects, "Cluster");
+    const machines = ofKind<KubeObjectData>(objects, "Machine");
+    const rows = new Map(providerRows(input({ clusters, machines })).map((row) => [row.label, row.clusters]));
+
+    expect(rows.get("cluster-api")).toEqual(["freelens-capi-healthy/freelens-capi-healthy"]);
+    expect(rows.get("control-plane-kubeadm")).toEqual(["freelens-capi-healthy/freelens-capi-healthy"]);
+    expect(rows.get("control-plane-kamaji")).toEqual([]);
+    expect(rows.get("infrastructure-docker")).toEqual(["freelens-capi-healthy/freelens-capi-healthy"]);
+    expect(rows.get("bootstrap-kubeadm")).toEqual(["freelens-capi-healthy/freelens-capi-healthy"]);
+  });
+
+  it("are the Kamaji Clusters for control-plane-kamaji", () => {
+    const objects = fixtureSet("kamaji-healthy");
+    const clusters = ofKind<KubeObjectData>(objects, "Cluster");
+    const rows = new Map(providerRows(input({ clusters })).map((row) => [row.label, row.clusters]));
+
+    expect(rows.get("control-plane-kamaji")).toEqual(["freelens-capi-kamaji-healthy/freelens-capi-kamaji-healthy"]);
+    expect(rows.get("control-plane-kubeadm")).toEqual([]);
+  });
+});
+
+describe("the type of a manifest label (C2)", () => {
+  it("is that of its prefix, the core for cluster-api, and not known for another label with no prefix of a type", () => {
+    expect(["widgets", "capi", "cluster-api-extra"].map(typeOfLabel)).toEqual([undefined, undefined, undefined]);
+    expect(
+      [
+        "cluster-api",
+        "bootstrap-kubeadm",
+        "control-plane-kamaji",
+        "infrastructure-docker",
+        "ipam-in-cluster",
+        "runtime-extension-x",
+        "addon-helm",
+      ].map(typeOfLabel),
+    ).toEqual([
+      "CoreProvider",
+      "BootstrapProvider",
+      "ControlPlaneProvider",
+      "InfrastructureProvider",
+      "IPAMProvider",
+      "RuntimeExtensionProvider",
+      "AddonProvider",
+    ]);
+  });
+
+  it("gives a provider whose label has no prefix of a type a type not known, with its words, last, serving no Cluster, never a second core", () => {
+    const widgets = definition("widgets", "widgets.example.com", "Widget", { [PROVIDER_LABEL]: "widgets" });
+    const cluster: KubeObjectData = {
+      apiVersion: "cluster.x-k8s.io/v1beta2",
+      kind: "Cluster",
+      metadata: { name: "one", namespace: "ns" },
+      spec: {},
+    };
+    const rows = providerRows(
+      input({ definitions: { state: "read", items: [...FIRST_TIER, widgets] }, clusters: [cluster] }),
+    );
+    const row = rowOf(rows, "widgets");
+
+    expect(rows.map((each) => [each.label, each.type])).toEqual([
+      ["cluster-api", "CoreProvider"],
+      ["bootstrap-kubeadm", "BootstrapProvider"],
+      ["control-plane-kamaji", "ControlPlaneProvider"],
+      ["control-plane-kubeadm", "ControlPlaneProvider"],
+      ["infrastructure-docker", "InfrastructureProvider"],
+      ["widgets", undefined],
+    ]);
+    expect(row?.clusters).toEqual([]);
+    expect(row === undefined ? undefined : typeWords(row)).toEqual({
+      text: "Not known",
+      tooltip:
+        "The label of this provider has no prefix of a type of clusterctl, and no object of the inventory of clusterctl or of the Cluster API Operator records its type.",
+    });
+    expect(row === undefined ? undefined : clustersWords(row)).toEqual({
+      text: "N/A",
+      tooltip: "The type of this provider is not known, and the Clusters that a provider serves follow from its type.",
+    });
+    expect(rowOf(rows, "cluster-api")?.clusters).toEqual(["ns/one"]);
+  });
+
+  it("takes the type of a provider from the kind of its object of the operator, which names it by its own name", () => {
+    const object = operatorObject("CoreProvider", "core", "capi-system", "v1.14.4", "v1.14.4", "True");
+    const row = rowOf(
+      providerRows(input({ providers: { sources: [source("deployments", []), source("controllers", [object])] } })),
+      "core",
+    );
+
+    expect(row?.type).toBe("CoreProvider");
+    expect(row === undefined ? undefined : typeWords(row)).toEqual({ text: "CoreProvider", tooltip: undefined });
+  });
+});
+
+// An object of the operator as the operator writes it (R2.88): its `spec.version`, its `status.installedVersion` and
+// its `Ready`.
+function operatorObject(
+  kind: string,
+  name: string,
+  namespace: string,
+  version: string | undefined,
+  installed: string | undefined,
+  ready: string | undefined,
+): KubeObjectData {
+  return {
+    apiVersion: "operator.cluster.x-k8s.io/v1alpha2",
+    kind,
+    metadata: { name, namespace, creationTimestamp: "2026-01-01T00:00:00Z" },
+    spec: version === undefined ? {} : { version },
+    status: {
+      ...(installed === undefined ? {} : { installedVersion: installed }),
+      conditions:
+        ready === undefined ? [] : [{ type: "Ready", status: ready, lastTransitionTime: "2026-01-01T00:00:00Z" }],
+    },
+  };
+}
+
+function rowOf(rows: ReturnType<typeof providerRows>, label: string) {
+  return rows.find((row) => row.label === label);
+}
+
+describe("the column Namespace", () => {
+  it("is that of the object of the inventory, else of the object of the operator, else of the Deployment, as P10 orders them", () => {
+    const entry: KubeObjectData = {
+      apiVersion: "clusterctl.cluster.x-k8s.io/v1alpha3",
+      kind: "Provider",
+      metadata: { name: "cluster-api", namespace: "capi-system" },
+      providerName: "cluster-api",
+      type: "CoreProvider",
+      version: "v1.14.4",
+    } as KubeObjectData;
+    const object = operatorObject("CoreProvider", "cluster-api", "capi-operator-system", "v1.14.4", "v1.14.4", "True");
+    const controller = deployment("capi-controller-manager", "capi-deployments", "cluster-api");
+    const namespaceOf = (providers: ProvidersObjects) =>
+      rowOf(providerRows(input({ providers })), "cluster-api")?.namespace;
+
+    expect(
+      namespaceOf({
+        sources: [source("deployments", [controller]), source("controllers", [object])],
+        inventory: source("inventory", [entry]),
+      }),
+    ).toBe("capi-system");
+    expect(namespaceOf({ sources: [source("deployments", [controller]), source("controllers", [object])] })).toBe(
+      "capi-operator-system",
+    );
+    expect(namespaceOf({ sources: [source("deployments", [controller]), source("controllers", [])] })).toBe(
+      "capi-deployments",
+    );
+  });
+});
+
+describe("the column Version, from the objects of the operator (SPEC-0003, P14)", () => {
+  const now = Date.UTC(2026, 0, 1, 0, 5);
+  const withOperator = (object: KubeObjectData) =>
+    providerRows(input({ now, providers: { sources: [source("deployments", []), source("controllers", [object])] } }));
+
+  it("is the installed version followed by Upgrading while the model gives it", () => {
+    const row = rowOf(
+      withOperator(operatorObject("CoreProvider", "cluster-api", "capi-system", "v1.15.0", "v1.14.4", "True")),
+      "cluster-api",
+    );
+
+    expect(row?.version).toEqual({ state: "known", version: "v1.14.4", from: "operator", activity: "Upgrading" });
+    expect(row?.version === undefined ? undefined : versionWords(row.version)).toEqual({
+      text: "v1.14.4 Upgrading",
+      tooltip: undefined,
+    });
+  });
+
+  it("is Provisioning and the version that it installs while none is installed, and Provisioning alone while none is set", () => {
+    const installing = rowOf(
+      withOperator(operatorObject("CoreProvider", "cluster-api", "capi-system", "v1.14.4", undefined, "False")),
+      "cluster-api",
+    );
+    const unset = rowOf(
+      withOperator(operatorObject("CoreProvider", "cluster-api", "capi-system", undefined, undefined, undefined)),
+      "cluster-api",
+    );
+
+    expect(installing?.version).toEqual({ state: "provisioning", version: "v1.14.4" });
+    expect(installing?.version === undefined ? undefined : versionWords(installing.version)).toEqual({
+      text: "Provisioning v1.14.4",
+      tooltip: "No version is installed yet.",
+    });
+    expect(unset?.version).toEqual({ state: "provisioning", version: undefined });
+    expect(unset?.version === undefined ? undefined : versionWords(unset.version)).toEqual({
+      text: "Provisioning",
+      tooltip: "No version is installed, and none is set yet.",
+    });
+  });
+});
+
+describe("the source of the column Controller", () => {
+  it("names each Deployment with its Available and its available replicas, no replica running for one scaled to none, and the object of the operator, which disagrees", () => {
+    const scaled = {
+      ...deployment("capi-controller-manager", "capi-system", "cluster-api"),
+      status: { conditions: [{ type: "Available", status: "True" }] },
+    };
+    const object = operatorObject("CoreProvider", "cluster-api", "capi-system", "v1.14.4", "v1.14.4", "True");
+    const row = rowOf(
+      providerRows(
+        input({
+          providers: { sources: [source("deployments", [scaled]), source("controllers", [object])] },
+          controllers: { state: "given", record: { "cluster-api": { available: false, reason: "no replica runs" } } },
+        }),
+      ),
+      "cluster-api",
+    );
+
+    expect(row?.deployments).toEqual([
+      {
+        name: "capi-controller-manager",
+        namespace: "capi-system",
+        available: "True",
+        availableReplicas: 0,
+        noReplicaRuns: true,
+      },
+    ]);
+    // The health of the object of the operator is the word that the model gives it (SPEC-0003, P14).
+    expect(row?.operator).toEqual({
+      kind: "CoreProvider",
+      name: "cluster-api",
+      ready: "True",
+      health: (statusOf(object, { now: 0 }).health as { readonly health: string }).health,
+    });
+    expect(row?.disagree).toBe(true);
+    expect(row?.controller).toEqual({ state: "known", availability: { available: false, reason: "no replica runs" } });
+  });
+
+  it("is the object of the operator alone while the Deployments are held back, with no disagreement", () => {
+    const held: ProviderSource = { ...source("deployments", []), state: "held", items: [] };
+    const object = operatorObject("CoreProvider", "cluster-api", "capi-system", "v1.14.4", "v1.14.4", "True");
+    const row = rowOf(
+      providerRows(
+        input({
+          providers: { sources: [held, source("controllers", [object])] },
+          controllers: { state: "held", record: { "cluster-api": { available: true } } },
+        }),
+      ),
+      "cluster-api",
+    );
+
+    expect([row?.controller, row?.deployments, row?.operator?.ready, row?.disagree]).toEqual([
+      { state: "known", availability: { available: true } },
+      [],
+      "True",
+      false,
+    ]);
+  });
+});
+
+describe("the states of the read of the providers (P15)", () => {
+  const refused = {
+    refused: true,
+    message: 'deployments.apps is forbidden: User "reader" cannot list resource "deployments"',
+  };
+
+  it("say each source refused in a notice of its own, with the message, the permission and what a user may be granted, and a failure with no permission", () => {
+    const sources: ProviderSource[] = [
+      {
+        ...source("deployments", []),
+        noun: "Deployments of the providers",
+        resource: "deployments",
+        group: "apps",
+        state: "held",
+        items: [],
+        failures: [refused],
+      },
+      {
+        ...source("controllers", []),
+        noun: "CoreProviders",
+        resource: "coreproviders",
+        group: "operator.cluster.x-k8s.io",
+        state: "held",
+        items: [],
+        failures: [{ refused: false, message: "etcdserver: timeout" }],
+      },
+    ];
+    const inventory: ProviderSource = {
+      ...source("inventory", []),
+      noun: "Provider objects of clusterctl",
+      resource: "providers",
+      group: "clusterctl.cluster.x-k8s.io",
+      state: "held",
+      items: [],
+      failures: [{ refused: true, message: "providers.clusterctl.cluster.x-k8s.io is forbidden" }],
+    };
+    const notices = providersNotices({ sources, inventory });
+
+    expect(notices.map((notice) => [notice.text, notice.messages, notice.permission])).toEqual([
+      [
+        "The Provider objects of clusterctl could not be read.",
+        ["providers.clusterctl.cluster.x-k8s.io is forbidden"],
+        "Reading them takes list and watch on providers of clusterctl.cluster.x-k8s.io over the whole cluster, with list on namespaces, or the same in every accessible namespace of this cluster set in Freelens, the namespaces of the providers among them.",
+      ],
+      [
+        "The Deployments of the providers could not be read.",
+        [refused.message],
+        "Reading them takes list and watch on deployments of apps over the whole cluster, with list on namespaces, or the same in every accessible namespace of this cluster set in Freelens, the namespaces of the providers among them.",
+      ],
+      ["The CoreProviders could not be read.", ["etcdserver: timeout"], undefined],
+    ]);
+    const controller = rowOf(providerRows(input({ providers: { sources } })), "cluster-api")?.controller;
+
+    expect(controller).toEqual({
+      state: "not-known",
+      why: "not-read",
+      sources: ["Deployments of the providers", "CoreProviders"],
+      messages: [refused.message],
+      permission: "list and watch on deployments of apps over the whole cluster",
+    });
+    expect(controller === undefined ? undefined : controllerWhy(controller)).toBe(
+      `The Deployments of the providers and CoreProviders could not be read, the cluster answering: ${refused.message}. Reading them takes list and watch on deployments of apps over the whole cluster.`,
+    );
+  });
+
+  it("say, in the column Controller of a read that failed with no refusal, the message of the answer and no permission", () => {
+    const failed: ProviderSource = {
+      ...source("deployments", []),
+      noun: "Deployments of the providers",
+      resource: "deployments",
+      group: "apps",
+      state: "held",
+      items: [],
+      failures: [{ refused: false, message: "etcdserver: request timed out" }],
+    };
+    const controller = rowOf(providerRows(input({ providers: { sources: [failed] } })), "cluster-api")?.controller;
+
+    expect(controller).toEqual({
+      state: "not-known",
+      why: "not-read",
+      sources: ["Deployments of the providers"],
+      messages: ["etcdserver: request timed out"],
+      permission: undefined,
+    });
+    expect(controller === undefined ? undefined : controllerWhy(controller)).toBe(
+      "The Deployments of the providers could not be read, the cluster answering: etcdserver: request timed out.",
+    );
+  });
+
+  it("say, in the Version and the Namespace of a provider, an inventory read in some namespaces alone with them and the permission, never that no object names it", () => {
+    const inventory: ProviderSource = {
+      ...source("inventory", []),
+      noun: "Provider objects of clusterctl",
+      resource: "providers",
+      group: "clusterctl.cluster.x-k8s.io",
+      cover: {
+        over: "namespaces",
+        namespaces: ["freelens-capi-healthy"],
+        after: [{ refused: true, message: "providers.clusterctl.cluster.x-k8s.io is forbidden" }],
+      },
+    };
+    const permission =
+      "list and watch on providers of clusterctl.cluster.x-k8s.io over the whole cluster, with list on namespaces";
+    const row = rowOf(
+      providerRows(
+        input({ providers: { sources: [source("deployments", []), source("controllers", [])], inventory } }),
+      ),
+      "cluster-api",
+    );
+
+    expect(row?.version).toEqual({
+      state: "na",
+      why: "not-covered",
+      sources: ["Provider objects of clusterctl"],
+      namespaces: ["freelens-capi-healthy"],
+      permission,
+    });
+    expect(row === undefined ? undefined : versionWords(row.version).tooltip).toBe(
+      `The Provider objects of clusterctl were read in freelens-capi-healthy alone, and not over the whole cluster: reading the rest takes ${permission}.`,
+    );
+    expect(row?.namespaceWhy).toEqual({ why: "not-covered", namespaces: ["freelens-capi-healthy"], permission });
+    expect(row === undefined ? undefined : namespaceWords(row).tooltip).toBe(
+      `The objects that would name its namespace were read in freelens-capi-healthy alone: reading the rest takes ${permission}.`,
+    );
+  });
+
+  it("say, in the Version of a provider, the inventory or a kind of the operator held back, with the permission of a refusal", () => {
+    const inventory: ProviderSource = {
+      ...source("inventory", []),
+      noun: "Provider objects of clusterctl",
+      resource: "providers",
+      group: "clusterctl.cluster.x-k8s.io",
+      state: "held",
+      items: [],
+      failures: [{ refused: true, message: "providers.clusterctl.cluster.x-k8s.io is forbidden" }],
+    };
+    const operator: ProviderSource = {
+      ...source("controllers", []),
+      noun: "CoreProviders",
+      resource: "coreproviders",
+      group: "operator.cluster.x-k8s.io",
+      state: "held",
+      items: [],
+      failures: [{ refused: false, message: "etcdserver: request timed out" }],
+    };
+    const versionOf = (providers: ProvidersObjects) =>
+      rowOf(providerRows(input({ providers })), "cluster-api")?.version;
+    const held = versionOf({ sources: [source("deployments", [])], inventory });
+    const failed = versionOf({ sources: [source("deployments", []), operator], inventory: source("inventory", []) });
+
+    expect(held).toEqual({
+      state: "na",
+      why: "not-read",
+      sources: ["Provider objects of clusterctl"],
+      permission: "list and watch on providers of clusterctl.cluster.x-k8s.io over the whole cluster",
+    });
+    expect(held === undefined ? undefined : versionWords(held).tooltip).toBe(
+      "The Provider objects of clusterctl could not be read over the whole cluster: reading them takes list and watch on providers of clusterctl.cluster.x-k8s.io over the whole cluster.",
+    );
+    expect(failed).toEqual({ state: "na", why: "not-read", sources: ["CoreProviders"], permission: undefined });
+    expect(failed === undefined ? undefined : versionWords(failed).tooltip).toBe(
+      "The CoreProviders could not be read over the whole cluster.",
+    );
+  });
+
+  it("say a read that is not followed with its time", () => {
+    const once: ProviderSource = {
+      ...source("deployments", []),
+      noun: "Deployments of the providers",
+      notFollowed: true,
+      readAt: 42,
+    };
+
+    expect(providersNotices({ sources: [once] })).toEqual([
+      {
+        id: "deployments:not-followed",
+        text: "The Deployments of the providers were read once, at {time}, over the whole cluster, and are not followed.",
+        messages: [],
+        permission: undefined,
+        at: 42,
+      },
+    ]);
+  });
+
+  it("say a read of one namespace with that namespace and the permission, and Not known with them for a provider that it does not answer for", () => {
+    const one: ProviderSource = {
+      ...source("deployments", [deployment("capi-controller-manager", "capi-system", "cluster-api")]),
+      noun: "Deployments of the providers",
+      resource: "deployments",
+      group: "apps",
+      cover: { over: "namespaces", namespaces: ["capi-system"], after: [] },
+    };
+    const rows = providerRows(
+      input({
+        providers: { sources: [one] },
+        controllers: { state: "given", record: { "cluster-api": { available: true } } },
+      }),
+    );
+    const kubeadm = rowOf(rows, "bootstrap-kubeadm")?.controller;
+
+    expect(providersNotices({ sources: [one] }).map((notice) => [notice.text, notice.permission])).toEqual([
+      [
+        "The Deployments of the providers were read in capi-system alone.",
+        "Reading the rest takes list and watch on deployments of apps over the whole cluster, with list on namespaces.",
+      ],
+    ]);
+    expect(rowOf(rows, "cluster-api")?.controller).toEqual({ state: "known", availability: { available: true } });
+    expect(kubeadm).toEqual({
+      state: "not-known",
+      why: "not-covered",
+      namespaces: ["capi-system"],
+      permission: "list and watch on deployments of apps over the whole cluster, with list on namespaces",
+    });
+    expect(kubeadm === undefined ? undefined : controllerWhy(kubeadm)).toBe(
+      "The controllers were read in capi-system alone: reading the rest takes list and watch on deployments of apps over the whole cluster, with list on namespaces.",
+    );
+  });
+
+  it("say a read over none, every Controller Not known with that reason and the permission", () => {
+    const none: ProviderSource = {
+      ...source("deployments", []),
+      noun: "Deployments of the providers",
+      resource: "deployments",
+      group: "apps",
+      cover: { over: "namespaces", namespaces: [], after: [] },
+    };
+    const rows = providerRows(input({ providers: { sources: [none] } }));
+
+    expect(providersNotices({ sources: [none] }).map((notice) => notice.text)).toEqual([
+      "The Deployments of the providers were read in no namespace, since Freelens knows none of this cluster.",
+    ]);
+    for (const row of rows) {
+      expect(row.controller, row.label).toEqual({
+        state: "not-known",
+        why: "not-covered",
+        namespaces: [],
+        permission: "list and watch on deployments of apps over the whole cluster, with list on namespaces",
+      });
+      expect(controllerWhy(row.controller), row.label).toBe(
+        "The controllers were read in no namespace, since Freelens knows none of this cluster: reading the rest takes list and watch on deployments of apps over the whole cluster, with list on namespaces.",
+      );
+    }
+  });
+
+  it("give, on a cluster that does not serve the Clusters at v1beta2, Version and Namespace N/A and Controller Not known, each with its tooltip", () => {
+    const [provider] = ofKind<KubeObjectData>(fixtureSet("no-status"), "Provider");
+    const rows = providerRows(input({ servesClusters: false, inventory: [provider] }));
+
+    for (const row of rows) {
+      expect([row.version, row.namespace, row.controller], row.label).toEqual([
+        { state: "na", why: "clusters-not-served" },
+        undefined,
+        { state: "not-known", why: "clusters-not-served" },
+      ]);
+      expect(versionWords(row.version).tooltip).toBe(
+        "The providers are read only where the cluster serves the Clusters at v1beta2.",
+      );
+      expect(controllerWhy(row.controller)).toBe(
+        "The providers are read only where the cluster serves the Clusters at v1beta2.",
+      );
+    }
+  });
+
+  it("give, on a cluster that serves no Provider of clusterctl, the versions from the operator, no notice, and the tooltip of an N/A", () => {
+    const object = operatorObject("InfrastructureProvider", "docker", "capd-system", "v1.14.4", "v1.14.4", "True");
+    const providers: ProvidersObjects = { sources: [source("deployments", []), source("controllers", [object])] };
+    const rows = providerRows(input({ providers }));
+
+    expect(rowOf(rows, "infrastructure-docker")?.version).toEqual({
+      state: "known",
+      version: "v1.14.4",
+      from: "operator",
+    });
+    expect(providersNotices(providers)).toEqual([]);
+
+    const core = rowOf(rows, "cluster-api")?.version;
+
+    expect(core).toEqual({ state: "na", why: "inventory-not-served" });
+    expect(core === undefined ? undefined : versionWords(core).tooltip).toContain("serves no Provider of clusterctl");
+  });
+});
+
+describe("the Clusters that each provider serves, on every state of the fixtures", () => {
+  it("are every Cluster for the core and the nine Kamaji Clusters for control-plane-kamaji", () => {
+    const clusters = STATES.flatMap((state) => ofKind<KubeObjectData>(fixtureSet(state), "Cluster"));
+    const rows = new Map(providerRows(input({ clusters })).map((row) => [row.label, row.clusters]));
+    const kamaji = clusters.filter((cluster) => cluster.metadata?.name?.startsWith("freelens-capi-kamaji-"));
+
+    expect(rows.get("cluster-api")).toHaveLength(clusters.length);
+    expect(kamaji).toHaveLength(9);
+    expect(rows.get("control-plane-kamaji")).toEqual(
+      kamaji.map((cluster) => `${cluster.metadata?.namespace}/${cluster.metadata?.name}`),
+    );
+  });
+});
+
+describe("the tooltips of an N/A (P10)", () => {
+  it("say why the column Namespace is N/A: no object read names it, the read could not hold them with the permission, or the Clusters are not served", () => {
+    const named = providerRows(
+      input({
+        providers: {
+          sources: [source("deployments", [deployment("capi-controller-manager", "capi-system", "cluster-api")])],
+        },
+      }),
+    );
+    const held: ProviderSource = {
+      ...source("controllers", []),
+      state: "held",
+      items: [],
+      resource: "coreproviders",
+      group: "operator.cluster.x-k8s.io",
+    };
+    const refused = providerRows(input({ providers: { sources: [source("deployments", []), held] } }));
+    const notServed = providerRows(input({ servesClusters: false }));
+
+    expect(namespaceWords(rowOf(named, "cluster-api") as ProviderRow)).toEqual({
+      text: "capi-system",
+      tooltip: undefined,
+    });
+    expect(namespaceWords(rowOf(named, "bootstrap-kubeadm") as ProviderRow)).toEqual({
+      text: "N/A",
+      tooltip: "No object that the read of the providers holds names this provider.",
+    });
+    expect(namespaceWords(rowOf(refused, "bootstrap-kubeadm") as ProviderRow)).toEqual({
+      text: "N/A",
+      tooltip:
+        "The objects that would name its namespace could not be read: reading them takes list and watch on coreproviders of operator.cluster.x-k8s.io over the whole cluster, with list on namespaces.",
+    });
+    expect(namespaceWords(rowOf(notServed, "cluster-api") as ProviderRow)).toEqual({
+      text: "N/A",
+      tooltip: "The providers are read only where the cluster serves the Clusters at v1beta2.",
+    });
+  });
+
+  it("say why the column Clusters is N/A for a provider that no field of a Cluster names, the core counting every Cluster", () => {
+    const objects = fixtureSet("healthy");
+    const rows = providerRows(
+      input({
+        clusters: ofKind<KubeObjectData>(objects, "Cluster"),
+        machines: ofKind<KubeObjectData>(objects, "Machine"),
+      }),
+    );
+
+    expect(clustersWords(rowOf(rows, "cluster-api") as ProviderRow)).toEqual({ text: "1", tooltip: undefined });
+    expect(clustersWords(rowOf(rows, "control-plane-kubeadm") as ProviderRow)).toEqual({
+      text: "1",
+      tooltip: undefined,
+    });
+    expect(clustersWords(rowOf(rows, "control-plane-kamaji") as ProviderRow)).toEqual({
+      text: "N/A",
+      tooltip: "No field of a Cluster that the overview reads names a kind of this provider.",
+    });
+    expect(clustersWords(rowOf(providerRows(input()), "cluster-api") as ProviderRow)).toEqual({
+      text: "0",
+      tooltip: undefined,
+    });
+  });
+
+  it("say, in the kinds and the contract of every row, that the definitions could not be listed, with the permission", () => {
+    const rows = providerRows(
+      input({
+        definitions: { state: "not-listed" },
+        providers: {
+          sources: [
+            source("deployments", [
+              deployment("capi-controller-manager", "capi-system", "cluster-api"),
+              deployment("capd-controller-manager", "capd-system", "infrastructure-docker"),
+            ]),
+          ],
+        },
+      }),
+    );
+    const permission = [
+      "The definitions could not be listed: reading them takes list on customresourcedefinitions of apiextensions.k8s.io.",
+    ];
+
+    expect(rows.map((row) => row.label)).toEqual(["cluster-api", "infrastructure-docker"]);
+    for (const row of rows) {
+      expect(kindsWords(row), row.label).toEqual({ text: "N/A", tooltip: permission });
+      expect(contractWords(row), row.label).toEqual({ text: "N/A", tooltip: permission });
+    }
+  });
+
+  it("give the kinds of a row with their versions, its contracts, and the core no contract, with why", () => {
+    const rows = providerRows(input());
+    const core = rowOf(rows, "cluster-api") as ProviderRow;
+    const kubeadm = rowOf(rows, "control-plane-kubeadm") as ProviderRow;
+
+    expect(kindsWords(core)).toEqual({
+      text: "2",
+      tooltip: [
+        "Cluster of cluster.x-k8s.io, served v1beta1, v1beta2, stored v1beta2",
+        "Machine of cluster.x-k8s.io, served v1beta2, stored v1beta2",
+      ],
+    });
+    expect(contractWords(core)).toEqual({
+      text: "N/A",
+      tooltip: ["The definitions of the core carry no contract label."],
+    });
+    expect(contractWords(kubeadm)).toEqual({ text: "v1beta2, v1beta1", tooltip: [] });
+  });
+});
