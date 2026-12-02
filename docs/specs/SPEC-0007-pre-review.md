@@ -2995,8 +2995,8 @@ that spec. Decided while implementing, each where the spec is silent:
   (P6). The empty state of the search of the tree is its count, "0 nodes
   match", with no row (SPEC-0005, P15). The tooltip of a cell that is cut is
   read by a hover, as `tooltipLines` reads it, at the small size alone. The
-  background under a mark, for its ratio, is that of the nearest element that
-  holds it with a background that is not transparent. Two colors are the same
+  background under a mark, for its ratio, is composed from the backgrounds of
+  the elements under it (`underOf`, below). Two colors are the same
   when each channel is within one step of 255 and the alphas within a
   hundredth.
 - The namespace that holds no Cluster, for the entry `empty`, is read on the
@@ -3134,6 +3134,14 @@ readers, under the delegation for M1:
   through, where the reader took the nearest as opaque. White, the canvas of a
   frame, is under them when none is opaque; whether a theme leaves a frame with
   no opaque background is seen in the app alone.
+- AGENTS.md and TESTING.md say which checks the walk runs, each on the entries
+  that the catalog gives it, one line and the tooltips among them, and what
+  the test that the walk only reads fails on.
+- A value of a row of the details that a view leaves empty is a row with no
+  value, though the host draws a dash in it (freelens:drawer-item.scss:36-38):
+  the dash is the host's, and the rule asks the view to hide an optional row or
+  to say "N/A" (P10). The rule reads the text of the value, which holds no
+  dash.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on
