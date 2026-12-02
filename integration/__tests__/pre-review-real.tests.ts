@@ -365,6 +365,11 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
               problems.push(
                 `${where}: the entry did not open: ${error instanceof Error ? error.message : String(error)}`,
               );
+              // A failure of the environment that the harness raises ends the walk: nothing after it can be judged (P16).
+              if (error instanceof EnvironmentFailure) {
+                environmentFailure = error.message;
+                recordNotRun(entry, `the environment failed: ${environmentFailure}`);
+              }
             }
           }
           for (const line of measured) {

@@ -3313,11 +3313,14 @@ spec is silent:
   class sets `name` as a field, with no `override`, which the stripping of types
   of Node takes as it is.
 - `EnvironmentFailure` is a class of `integration/__tests__/extension-helpers.ts`
-  with its `name`. The walk throws it for a theme that is not the one of the
-  walk, and records a failure of the environment for a screenshot of the large
-  size that is not 1920 by 1080 and for a width or a storage that the resize did
-  not give back, after which it opens no entry and records each as not run. The
-  other places of the harness that P16 lists still throw a plain `Error`.
+  with its `name`. The helpers throw it for a cluster that the catalog does not
+  list or whose frame does not start (`openKindCluster`), and for the entry of
+  the sidebar that a frame does not show before a page of the extension opens;
+  the walk throws it for a theme that is not the one of the walk, and records a
+  failure of the environment for a screenshot of the large size that is not
+  1920 by 1080, for a width or a storage that the resize did not give back, and
+  for an `EnvironmentFailure` of the helpers while it opens an entry, after which
+  it opens no entry and records each as not run.
 - F14, read whole in Vitest 5.1.1, with the reporter, on a probe of cases made
   for it run in a copy of the repository: a case that passed and one that failed
   on an assertion, `AssertionError`; a class that sets its `name`, by that name;
@@ -3478,8 +3481,9 @@ The walk on the demo cluster, decided while implementing it:
 What the second pull request still leaves, in its own branch, before it is
 reviewed: the planted build `NO_FOCUS_BACK`, a patch of the details that give no
 focus back on Escape, for the throwaway branch that sees the plants fail, as
-`COLOR`, `DEAD_LINK` and `MISSING_ROW` are; `EnvironmentFailure` at the other
-places of the harness that P16 lists; and the measures of the walk of the demo,
+`COLOR`, `DEAD_LINK` and `MISSING_ROW` are; `EnvironmentFailure` where the
+application does not answer and where the extension is not installed and
+enabled, which still throw a plain `Error`; and the measures of the walk of the demo,
 of the start and of the command (F7). None of the sessions of this pull request
 has run: only the CI of its branch runs them, and the planted runs, the
 plants of the keyboard path among them, are seen failing in CI from a throwaway

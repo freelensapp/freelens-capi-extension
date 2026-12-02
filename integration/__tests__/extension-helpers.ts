@@ -864,7 +864,11 @@ export function recordWatchFailures(window: Page, group: string): { failures(): 
  * `kind-<name>` (see `openCluster`).
  */
 export async function openKindCluster(session: AppSession): Promise<Frame> {
-  return openCluster(session, `kind-${kindClusterName}`);
+  return openCluster(session, `kind-${kindClusterName}`).catch((error: unknown) => {
+    // The catalog that does not list the cluster, or its frame that does not start, is a failure of the environment
+    // (SPEC-0007, P16), with the message that it had.
+    throw new EnvironmentFailure(error instanceof Error ? error.message : String(error));
+  });
 }
 
 /**
@@ -1051,7 +1055,18 @@ export async function navigateCluster(frame: Frame, address: string) {
 
   const entry = entryBeforeOpening(address);
 
-  if (entry !== undefined) await frame.getByTestId(entry).waitFor({ state: "attached", ...viewTimeout });
+  // The entry of the sidebar that a frame shows once it has loaded the extensions: one that does not come is a failure
+  // of the environment (SPEC-0007, P16).
+  if (entry !== undefined) {
+    await frame
+      .getByTestId(entry)
+      .waitFor({ state: "attached", ...viewTimeout })
+      .catch((error: unknown) => {
+        throw new EnvironmentFailure(
+          `The frame shows no entry of the sidebar ${entry}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
+  }
   await frame.evaluate((target) => {
     window.history.pushState({}, "", target);
     window.dispatchEvent(new PopStateEvent("popstate"));
