@@ -3376,6 +3376,10 @@ spec is silent:
 - The folder of a run is named by its time in UTC, to the second, and the first
   twelve characters of its commit. The sessions of a cluster share the ceiling
   of P2 for that cluster, 25 or 40 minutes, from the start of the first.
+- The second form ends with the exit that its walk judges from its folder, as
+  the report judges it, with no report written: with the size of 1280 alone,
+  its default, or `--walk-only`, it ends with 3 at best, as the second table of
+  P16 gives it.
 - A walk of the second form that the environment keeps from starting, the
   endpoint, the profile or the cluster, leaves records whose closing line says
   so, from which the third form writes a report with every row not run.

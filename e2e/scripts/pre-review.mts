@@ -532,14 +532,40 @@ async function walk(args: Extract<Arguments, { form: "walk" }>): Promise<number>
     appendFileSync(records, `${cleanLine(JSON.stringify(failure), MACHINE)}\n`);
     throw error;
   }
-  runWalk(args.theme, args.cluster, args.walkOnly, walkSizes("walk", args.sizes, 0), {
+  const sizes = walkSizes("walk", args.sizes, 0);
+
+  runWalk(args.theme, args.cluster, args.walkOnly, sizes, {
     folder,
     profile: args.profile,
     mainLog,
     kubeconfig: join(stateFolder(process.env, homedir()), kindClusterOf(args.cluster), "kubeconfig"),
     restricted: process.env.TEST_RESTRICTED_KUBECONFIG_FOLDER,
   });
-  return 0;
+
+  // The exit of the walk, judged on its one theme and its one cluster, as the report would judge them, with no report
+  // written (P16): `--walk-only` and the size of 1280 alone narrow it, so it ends with 3 at best then.
+  const commit = git(["rev-parse", "HEAD"]);
+  const judged = writeReport(
+    {
+      extension: { version: "", commit, clean: true },
+      built: "found",
+      freelens: { version: "", commit: "", v210: false },
+      states: [],
+      themes: [themeFolder(args.theme)],
+      sizes: {},
+      asked: [`${themeFolder(args.theme)} ${args.cluster}`],
+      narrowed: [
+        ...(args.walkOnly ? ["--walk-only left out the sessions of the views"] : []),
+        ...(sizes === "base" ? ["--sizes base: the walk took the size of 1280 alone"] : []),
+      ],
+    },
+    walksOf([output], args.walkOnly, commit),
+    [],
+    MACHINE,
+  );
+
+  console.log(`The walk ends with ${judged.exit}`);
+  return judged.exit;
 }
 
 // Writes the report of the folders of a run, prints its path and its first lines, and gives the exit of the run (P14,
