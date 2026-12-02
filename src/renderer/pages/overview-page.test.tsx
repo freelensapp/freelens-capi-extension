@@ -2,6 +2,7 @@
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { observable, runInAction } from "mobx";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { CAPTURE, fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
 import { Common, host, Renderer } from "../../../test/freelens-extensions";
@@ -1033,6 +1034,35 @@ describe("the boundary of a part (P15)", () => {
     act(() => show.set("all"));
     expect(screen.getByTestId("capi-overview-panels")).toBeDefined();
     expect(screen.queryAllByText(/a ring that throws/)).toHaveLength(0);
+  });
+});
+
+describe("the evaluation of the Machines when the page unmounts (P12)", () => {
+  it("stops, its queued slice cancelled, so that no Machine is evaluated after the page is left", async () => {
+    await opened(["healthy", "rolling-out"]);
+
+    const evaluated = vi.mocked(statusOf);
+
+    expect(tasks.length).toBeGreaterThan(0);
+    cleanup();
+    evaluated.mockClear();
+    await runSlices();
+    expect(evaluated).not.toHaveBeenCalled();
+  });
+
+  it("ends its first pass under StrictMode, which stops it and starts it again on the same model, as Freelens dev renders", async () => {
+    const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS]);
+    const namespaces = ["freelens-capi-healthy", "freelens-capi-rolling-out"];
+
+    hold(stores, ["healthy", "rolling-out"]);
+    select(namespaces);
+    render(<StrictMode>{pageOf(param(), param("all"))}</StrictMode>);
+    await loadEvery(namespaces);
+    await loadEvery(namespaces);
+    await runSlices();
+
+    expect(lastLayout().isReady).toBe(true);
+    expect(lastLayout().items).toHaveLength(2);
   });
 });
 

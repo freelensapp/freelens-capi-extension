@@ -232,6 +232,15 @@ class MachinesEvaluation {
     this.#evaluation.changed();
   }
 
+  // Stops the evaluation as the page unmounts, its queued slice cancelled, and starts it again as it mounts.
+  stop(): void {
+    this.#evaluation.stop();
+  }
+
+  start(): void {
+    this.#evaluation.start();
+  }
+
   get shown(): ReadonlyMap<string, OverviewCluster> {
     return this.#shown.get();
   }
@@ -1339,6 +1348,13 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
         .map((id) => ({ group: id.slice(0, id.lastIndexOf("/")), kind: id.slice(id.lastIndexOf("/") + 1) })),
     );
   }, [model, referencesKey]);
+
+  // The evaluation of the Machines runs while the page is mounted: its cleanup stops it, its queued slice cancelled, and
+  // a mount starts it again, as React's StrictMode does on the same model (AGENTS.md, "Rules That Fail Silently").
+  useEffect(() => {
+    model.machines.start();
+    return () => model.machines.stop();
+  }, [model]);
 
   // A change of what the results read starts a pass of the evaluation of the Machines, or folds into the next one
   // (P12).

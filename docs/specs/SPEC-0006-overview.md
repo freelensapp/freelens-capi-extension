@@ -4451,6 +4451,11 @@ the milestone:
   the name in that row, searched in the list before the rest of the page, and
   never to the name of the same Cluster in "What is changing", which stands
   above the list (P11).
+- **The evaluation ends with the page.** The evaluation of the Machines runs
+  while the page is mounted: the cleanup of an effect stops it, the slice that
+  it queued doing nothing when it runs, and a mount starts it again with a pass
+  that takes every change, as React's StrictMode of Freelens dev stops and
+  starts it on the same model (P12).
 
 What the third pull request leaves. Of point 3 of the plan: the part of case 14
 of the restricted session on the overview, since the case itself is not in the
