@@ -725,7 +725,11 @@ extension that the profile of Freelens dev has, and leaves none.
   "Safety", and last the cluster with no Cluster API; it records whether the
   list of the host draws its rows in the column that the page gives, and whether
   a door could bring the header of the list into view (SPEC-0006, "In Freelens";
-  the facts that no probe reached, 1 and 2). The session of the two extensions together,
+  the facts that no probe reached, 1 and 2). Its expectations are those of the
+  capture, which hold until the deletions of `deleting` and `kamaji-deleting`
+  pass their 15 minutes, so it fails at its start when the fixtures were applied
+  more than 10 minutes before it, and the configuration of the integration tier
+  runs it first. The session of the two extensions together,
   `integration/__tests__/clusters-kamaji.tests.ts`, installs the Kamaji
   extension, `@freelensapp/kamaji-extension` `2.0.1`, from the file of its
   package on the npm registry, which the scripts download and check against its

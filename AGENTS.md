@@ -1581,7 +1581,11 @@ logged by either process:
   Deployments of the providers. TEST_PLANT_WRITE patches a label from the frame,
   which the check of "Safety" sees; with TEST_SCREENSHOTS_DIR it takes the
   screenshots of the check of the themes, and with TEST_THEME and
-  TEST_THEME_VARIANT it checks the theme of the profile.
+  TEST_THEME_VARIANT it checks the theme of the profile. Its expectations hold
+  until the deletions of `deleting` and `kamaji-deleting` pass their 15
+  minutes, so it fails at its start when the fixtures were applied more than 10
+  minutes before it, and `vitest.integration.config.ts` runs it first, by a
+  sequencer of its own.
 - `overview-large.tests.ts` is the session of the large management cluster
   (SPEC-0006, P17), which `pnpm test:integration` leaves out and
   `pnpm test:integration:large` runs, through

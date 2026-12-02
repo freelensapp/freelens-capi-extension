@@ -4598,7 +4598,24 @@ and not by the maintainer, each for the review of the milestone:
   provider, as the scripts read it. The Machines of a group are compared for the
   group Healthy, the rows whose cell STATUS is `True`, and for the total.
 
+- **The window of the session of the overview, and its order.** The session
+  fails at its start when the fixtures were applied more than 10 minutes before
+  it, and the configuration of the integration tier runs it first, by a
+  sequencer that puts it before the order that Vitest gives the others (below).
+
 What the spec gets wrong or leaves unsaid, and the rule taken:
+
+- "In Freelens" gives the session of the overview the window of 25 minutes of
+  the sessions of the Clusters and of the tree, in which their marks hold. The
+  overview counts what needs a look, which changes sooner: the deletions of
+  `deleting` and `kamaji-deleting` pass their 15 minutes about 14 minutes and
+  47 seconds after the apply, held to the creation of their objects (SPEC-0003,
+  P34), and their Clusters then need a look, in the numbers, in "Why" and in the
+  list, where the expectations, those of the capture, have none. So the session
+  starts within 10 minutes of the apply, its steps 2 to 5 ending within about
+  four minutes of its start, and runs first, which the order of Vitest, by the
+  size of the files, would not do: it would start after the restricted session,
+  the session of the tree and the session of the Clusters.
 
 - Step 11 asks the overview to say that no definition carries the label of a
   provider (P15); the page of the third pull request draws the part of the

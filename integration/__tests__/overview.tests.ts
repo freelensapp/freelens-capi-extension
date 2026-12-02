@@ -57,8 +57,10 @@
 // TEST_SCREENSHOTS_DIR set the session takes the screenshots of the check of the themes; with TEST_THEME and
 // TEST_THEME_VARIANT set it checks the theme that the profile names (SPEC-0006, "Manual verification").
 //
-// The marks of the fixtures hold for 25 minutes after their apply: the session fails at its start, saying so, when the
-// Clusters of the fixtures were created longer ago (SPEC-0004, "Notes and deviations").
+// The expectations of the fixtures hold for less than 15 minutes after their apply, until their deletions pass their
+// threshold: the session fails at its start, saying so, when the Clusters of the fixtures were created more than 10
+// minutes before it, and the integration tests run it first (SPEC-0006, "Notes and deviations", the fourth pull
+// request).
 
 import { mkdirSync } from "node:fs";
 import * as path from "node:path";
@@ -108,8 +110,11 @@ const stepTimeout = 300 * 1000;
 const VIEWPORT = { width: 1280, height: 900 };
 const NARROW = { width: 1024, height: 900 };
 
-// The minutes after the apply of the fixtures within which the marks of the expectations hold.
-const WINDOW_MINUTES = 25;
+// The minutes after the apply of the fixtures within which the session starts: the expectations are those of the
+// capture, which hold until the deletions of `deleting` and `kamaji-deleting` pass their 15 minutes, about 14 minutes
+// and 47 seconds after the apply, after which their Clusters need a look; steps 2 to 5, which read them, end within
+// about four minutes of the start. The integration tests run this session first (`vitest.integration.config.ts`).
+const WINDOW_MINUTES = 10;
 
 // The left edge of the drawer of the host in a frame 1205 px wide, as the probe of SPEC-0005 measured it (H19).
 const DRAWER_LEFT = 480;
