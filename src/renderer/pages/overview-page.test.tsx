@@ -797,6 +797,35 @@ describe("the computation of the page (P3, P12; H19)", () => {
     expect(counted.map((spy) => spy.mock.calls.length)).toEqual(calls);
   });
 
+  it("follows a change of a Cluster itself, which no index of the context holds, in its panel and in the list", async () => {
+    const { stores } = await opened(["healthy"]);
+
+    await runSlices();
+    expect(screen.getByTestId("capi-overview-panel-Cluster-chart").textContent).toBe("Healthy: 1");
+
+    const [cluster] = ofKind<KubeObject>(fixtureSet("healthy"), "Cluster");
+    const status = cluster.status as { conditions: { type: string; status: string; reason: string }[] };
+
+    act(() => {
+      stores.clusters?.set([
+        hostObject({
+          ...(cluster as unknown as Record<string, unknown>),
+          metadata: { ...cluster.metadata, resourceVersion: "changed" },
+          status: {
+            ...status,
+            conditions: status.conditions.map((condition) =>
+              condition.type === "Available" ? { ...condition, status: "False", reason: "NotAvailable" } : condition,
+            ),
+          },
+        }),
+      ]);
+    });
+    await runSlices();
+
+    expect(screen.getByTestId("capi-overview-panel-Cluster-chart").textContent).not.toBe("Healthy: 1");
+    expect(lastLayout().items.map((each) => each.getName())).toEqual(["freelens-capi-healthy"]);
+  });
+
   it("counts a copy that a store keeps of a namespace that the filter left in no panel, in no count of the filter, in no group of Why and in no row", async () => {
     await opened(["healthy", "rolling-out"], param("all"));
     await runSlices();

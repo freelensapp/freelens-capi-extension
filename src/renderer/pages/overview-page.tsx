@@ -35,6 +35,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { rowCells } from "../../common/views/cluster-cells";
 import { clusterObjectsOf } from "../../common/views/context";
 import { detailsAddressOf } from "../../common/views/details-address";
+import { versionOf } from "../../common/views/objects";
 import { parseOverviewAddress, showValueOf } from "../../common/views/overview-address";
 import { NONE_TOOLTIP, objectsOfCluster, overviewClusterOf, whereCell } from "../../common/views/overview-cells";
 import { changeRows, changesNextAt } from "../../common/views/overview-changes";
@@ -251,8 +252,8 @@ interface EarlyCluster {
 // evaluation, and what the parts compute, each once for each change of what it reads (P12, P13).
 class OverviewModel extends ListModel {
   readonly machines: MachinesEvaluation;
-  #time: { index: ContextIndex; tick: number; now: number } | undefined;
-  #early: { index: ContextIndex; now: number; clusters: readonly EarlyCluster[] } | undefined;
+  #time: { index: ContextIndex; clusters: string; tick: number; now: number } | undefined;
+  #early: { index: ContextIndex; clusters: string; now: number; result: readonly EarlyCluster[] } | undefined;
   #picture: { key: string; picture: Picture; providers: readonly ProviderRow[] } | undefined;
   #filter:
     | {
@@ -280,13 +281,21 @@ class OverviewModel extends ListModel {
     this.#rows.count = count;
   }
 
-  // The time of the evaluation: a new one when what the results read changes, or at the earliest time that a result
-  // names, and the same at a render that changes neither (P13).
-  timeOf(index: ContextIndex, tick: number): number {
-    if (this.#time === undefined || this.#time.index !== index || this.#time.tick !== tick) {
-      this.#time = { index, tick, now: Date.now() };
+  // The identity and the version of every Cluster of the list, as one text: the indexes of the context hold the objects
+  // of the Clusters alone, so a change of a Cluster itself changes this text and not them.
+  clustersVersion(): string {
+    return this.items.map(versionOf).join(" ");
+  }
+
+  // The time of the evaluation: a new one when what the results read changes, the Clusters among it, or at the earliest
+  // time that a result names, and the same at a render that changes none of them (P13).
+  timeOf(index: ContextIndex, clusters: string, tick: number): number {
+    const time = this.#time;
+
+    if (time === undefined || time.index !== index || time.clusters !== clusters || time.tick !== tick) {
+      this.#time = { index, clusters, tick, now: Date.now() };
     }
-    return this.#time.now;
+    return (this.#time as { now: number }).now;
   }
 
   idOf(index: ContextIndex): number {
@@ -301,19 +310,22 @@ class OverviewModel extends ListModel {
 
   // The Clusters, their control planes, MachineDeployments, MachinePools, infrastructure clusters and classes, once for
   // each change of what they read or of the time of the evaluation, and never at a render that changes none (P12).
-  early(index: ContextIndex, now: number): readonly EarlyCluster[] {
-    if (this.#early === undefined || this.#early.index !== index || this.#early.now !== now) {
+  early(index: ContextIndex, clusters: string, now: number): readonly EarlyCluster[] {
+    const early = this.#early;
+
+    if (early === undefined || early.index !== index || early.clusters !== clusters || early.now !== now) {
       this.#early = {
         index,
+        clusters,
         now,
-        clusters: this.items.map((cluster) => {
+        result: this.items.map((cluster) => {
           const objects = clusterObjectsOf(index, cluster, now, this.memo, { machines: false });
 
           return { cluster: overviewClusterOf(objects), row: objects.row, cells: rowCells(objects.row) };
         }),
       };
     }
-    return this.#early.clusters;
+    return (this.#early as { result: readonly EarlyCluster[] }).result;
   }
 
   // The rows that the filter keeps and its buttons, computed again only when what the parts show or the value of `show`
@@ -1174,14 +1186,16 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
   const index = model.indexOf(contextObjectsOf(reads, kinds));
   // The time of the evaluation, which changes with what the results read and at the earliest time that a result
   // names, so that a render that changes nothing computes nothing again (P12, P13).
-  const now = model.timeOf(index, tick);
-  const early = model.early(index, now);
+  const clustersVersion = model.clustersVersion();
+  const now = model.timeOf(index, clustersVersion, tick);
+  const early = model.early(index, clustersVersion, now);
   const held = providersObjects();
   const definitions = definitionsOf();
   const ended = model.machines.ended;
   const { picture, providers } = model.picture(
     [
       model.idOf(index),
+      clustersVersion,
       now,
       ended,
       providersVersion({ sources: held.inventory === undefined ? held.sources : [held.inventory, ...held.sources] }),
@@ -1290,7 +1304,9 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
 
   useEffect(() => {
     model.machines.changed(index, model.items, now, listLoaded);
-  }, [model, index, now, listLoaded]);
+    // A change of a Cluster itself, which the indexes of the context do not hold, is a change too, also within the
+    // millisecond of the time of the one before.
+  }, [model, index, now, listLoaded, clustersVersion]);
 
   useEffect(() => {
     const next = picture.next;
