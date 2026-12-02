@@ -211,14 +211,32 @@ export function parseReasonId(
   }
 }
 
-// The rank of the tone of a group, worst first: the tokens in the order in which the groups of P4 meet them from the
-// last, Unhealthy, then the warnings, then the groups in progress, the vague ones, the group with no health, and
-// Healthy.
-const TONE_RANK = [...new Set([...OVERVIEW_GROUPS].reverse().map((group) => group.token))];
+// The rank of the group of P4 of a group, worst first: the groups of P4 from the last, the groups of one tone, those of
+// one token next to each other in P4, sharing a rank: Unhealthy, then the warnings, then the groups in progress, the
+// vague ones, the group with no health, "Healthy, stale", which P4 places before the group with no health though its
+// token is that of Unknown, and Healthy.
+const GROUP_RANK: ReadonlyMap<GroupWords, number> = (() => {
+  const ranks = new Map<GroupWords, number>();
+  let rank = -1;
+  let token: string | undefined;
+
+  for (const group of [...OVERVIEW_GROUPS].reverse()) {
+    if (group.token !== token) {
+      rank++;
+      token = group.token;
+    }
+    ranks.set(group.words, rank);
+  }
+  return ranks;
+})();
+
+function rankOf(group: ReasonGroup): number {
+  return GROUP_RANK.get(group.group.words) ?? GROUP_RANK.size;
+}
 
 function compareGroups(left: ReasonGroup, right: ReasonGroup): number {
   return (
-    TONE_RANK.indexOf(left.group.token) - TONE_RANK.indexOf(right.group.token) ||
+    rankOf(left) - rankOf(right) ||
     right.objects - left.objects ||
     (left.kind < right.kind ? -1 : left.kind > right.kind ? 1 : 0) ||
     (left.restsOn < right.restsOn ? -1 : left.restsOn > right.restsOn ? 1 : 0) ||

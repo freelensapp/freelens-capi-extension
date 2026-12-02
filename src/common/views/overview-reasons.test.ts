@@ -270,6 +270,24 @@ describe("the order and the number of the groups", () => {
     ]);
   });
 
+  it("is that of the groups of P4 from the last, the group with no health before Healthy, stale, whose token is that of Unknown", () => {
+    const healthy = setOf("healthy");
+    const cluster = healthy.ofKind("Cluster")[0] as KubeObject;
+    const older = changed(cluster, (copy) => {
+      (copy.metadata as Record<string, unknown>).generation = 99;
+    });
+    const deleting = setOf("kamaji-deleting");
+    const { groups } = reasonsOf([
+      reasonObject(healthy.with(cluster, older), older),
+      ...objectsOf(deleting, ["KamajiControlPlane"]),
+    ]);
+
+    expect(groups.map(written)).toEqual([
+      "KamajiControlPlane | With no health | Older generation | 1 | 1",
+      "Cluster | Healthy, stale | Older generation | 1 | 1",
+    ]);
+  });
+
   it("is eight at first, then every group", () => {
     const reasons = reasonsOf(objectsOf(setOf("no-status")));
 

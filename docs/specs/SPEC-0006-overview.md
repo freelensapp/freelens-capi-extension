@@ -4130,9 +4130,12 @@ and not by the maintainer, each for the review of the milestone:
   issue that the model gives it, a condition by its type, its status and its
   reason, a Machine as "Machine with" and its condition, a MachinePool and a
   resource by their state. Where the spec is silent: "the groups of one tone"
-  are those of one token of P4, ranked as the groups of P4 meet them from the
-  last, error, warning, info, vague, `transparent`, ok, then by the number of
-  their objects, their kind, their words and the words of their group; the
+  are those of one token next to each other in P4, ranked as the groups of P4
+  come from the last, error, warning, info, vague, `transparent`, then "Healthy,
+  stale", vague but placed by P4 before the group with no health, and ok, then
+  by the number of their objects, their kind, their words and the words of
+  their group (decided while fixing the second review, which found "Healthy,
+  stale" ranked with the vague groups before the group with no health); the
   words of SPEC-0005, P10 without their numbers, as "Machines available of the
   replicas" and "Targets healthy of those expected", and a summary that is not
   written as its type and "not written"; a health stale with nothing else to
