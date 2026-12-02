@@ -226,11 +226,13 @@ export class ListModel {
     ),
   );
 
-  constructor(clusterStore: PageStore) {
+  // The rows that the header of the layout counts: the Clusters of the namespaces loaded, unless the page gives the
+  // layout fewer, as the overview gives it those that its filter keeps (SPEC-0006, P6).
+  constructor(clusterStore: PageStore, rows?: () => number) {
     this.clusterStore = clusterStore;
     this.clustersKey = storeKey(clusterStore);
     // The header of the layout counts the rows that the page gives it.
-    this.reads = new PageReads(frameContextOf(clusterStore.api as ClusterApi), () => this.items.length);
+    this.reads = new PageReads(frameContextOf(clusterStore.api as ClusterApi), rows ?? (() => this.items.length));
   }
 
   get items(): Cluster[] {

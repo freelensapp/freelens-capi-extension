@@ -265,9 +265,19 @@ class OverviewModel extends ListModel {
   readonly #ids = new WeakMap<ContextIndex, number>();
   #nextId = 0;
 
+  // The rows that the list shows, those that its filter keeps, which the header of the list counts (P6).
+  readonly #rows: { count: number };
+
   constructor(clusterStore: PageStore, queue: (task: () => void) => void) {
-    super(clusterStore);
+    const rows = { count: 0 };
+
+    super(clusterStore, () => rows.count);
+    this.#rows = rows;
     this.machines = new MachinesEvaluation(this.memo, queue);
+  }
+
+  shows(count: number): void {
+    this.#rows.count = count;
   }
 
   // The time of the evaluation: a new one when what the results read changes, or at the earliest time that a result
@@ -1198,6 +1208,8 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
   const { filtered, buttons } = model.filterOf(picture, address.show);
   const shownIds = new Set(filtered.state === "shown" ? filtered.ids : []);
   const listItems = items.filter((cluster) => shownIds.has(clusterIdOf(cluster)));
+
+  model.shows(listItems.length);
   const ready = filtered.state === "shown" && isListReady(reads, clustersKey, items.length);
   const header = !ready ? "none" : notices.notCounted ? "not-counted" : "count";
   const selected = reads.filter;

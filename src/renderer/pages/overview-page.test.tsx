@@ -3,9 +3,9 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { observable, runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { CAPTURE, fixtureSet, ofKind } from "../../../test/fixture-sets";
+import { CAPTURE, fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
 import { Common, host, Renderer } from "../../../test/freelens-extensions";
-import { DEFINITIONS, DEV_CLUSTERS, hostObject, serve } from "../../../test/host-stores";
+import { APIS, DEFINITIONS, DEV_CLUSTERS, hostObject, serve } from "../../../test/host-stores";
 import { statusOf } from "../../common/status/index";
 import { changeRows } from "../../common/views/overview-changes";
 import { OVERVIEW_GROUPS } from "../../common/views/overview-counts";
@@ -258,6 +258,50 @@ describe("the states that are not the happy one (P15)", () => {
   });
 });
 
+describe("the states of the reads of the Clusters (P15)", () => {
+  it("says a refusal of the Clusters in every namespace in the place of the rows, and in the place of every part but the providers, never a zero", async () => {
+    const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS]);
+    const refusal = (namespace: string) =>
+      new Error("Failed to load /apis/cluster.x-k8s.io/v1beta2/clusters", {
+        cause: {
+          kind: "Status",
+          code: 403,
+          message: `clusters.cluster.x-k8s.io is forbidden: cannot list resource "clusters" in the namespace "${namespace}"`,
+        },
+      });
+
+    // The cluster gives no Cluster for a list that it refuses.
+    select(["freelens-capi-healthy"]);
+    if (stores.clusters !== undefined) stores.clusters.failures = [refusal("freelens-capi-healthy")];
+    render(pageOf());
+    await loadEvery(["freelens-capi-healthy"]);
+    await runSlices();
+
+    expect(screen.getAllByTestId("capi-overview-clusters-unread")).toHaveLength(3);
+    expect(screen.queryByTestId("capi-overview-panels")).toBeNull();
+    expect(screen.getByTestId("capi-overview-providers")).toBeDefined();
+    expect(screen.getByTestId("capi-overview-not-counted").textContent).toBe("not counted");
+    expect(screen.getByText(/clusters\.cluster\.x-k8s\.io is forbidden/)).toBeDefined();
+  });
+
+  it("says, on a cluster that serves the Clusters at an older version alone, what the page of the Clusters says, with the providers from the definitions", () => {
+    runInAction(() => {
+      host.crdStore.isLoaded = true;
+      host.crdStore.items = [...DEFINITIONS];
+    });
+    host.registerApi({
+      ...APIS.clusters,
+      apiBase: "/apis/cluster.x-k8s.io/v1beta1/clusters",
+      apiVersionWithGroup: "cluster.x-k8s.io/v1beta1",
+    } as never);
+    render(pageOf());
+
+    expect(screen.getByTestId("capi-overview-older").textContent).toContain("v1beta1 alone");
+    expect(screen.getByTestId("capi-overview-providers")).toBeDefined();
+    expect(heldProvidersRead()).toBeUndefined();
+  });
+});
+
 describe("the list (P6, P7, P12)", () => {
   it("shows the spinner of the host and no row until the first pass of the evaluation of the Machines ends, whatever the value of show, then the rows of its filter", async () => {
     const show = param("all");
@@ -396,10 +440,41 @@ describe("the filter of the list (P7)", () => {
       "Every Cluster 2",
     ]);
     expect(buttons[0].getAttribute("aria-pressed")).toBe("true");
+    // The header counts the rows that the filter keeps (P6).
+    expect(screen.getByTestId("host-header").textContent).toContain("1 item");
     fireEvent.click(buttons[7]);
     expect(show.set).toHaveBeenLastCalledWith("all");
     fireEvent.click(screen.getAllByTestId("capi-overview-filter")[7]);
     expect(show.clear).toHaveBeenCalled();
+  });
+});
+
+describe("the doors of the parts (P8, P10, P14)", () => {
+  it("show eight groups in Why, then a button that shows every group in its place", async () => {
+    await opened([...STATES], param("all"));
+    await runSlices();
+
+    expect(screen.getAllByTestId("capi-overview-why-row")).toHaveLength(8);
+    fireEvent.click(screen.getByTestId("capi-overview-why-all"));
+    expect(screen.getAllByTestId("capi-overview-why-row").length).toBeGreaterThan(8);
+    expect(screen.queryByTestId("capi-overview-why-all")).toBeNull();
+  });
+
+  it("write show with the group of a row of Why and with the label of a provider, from the count of their Clusters and from a click on the row", async () => {
+    const { show } = await opened(["healthy", "rolling-out"]);
+
+    await runSlices();
+    fireEvent.click(screen.getAllByTestId("capi-overview-why-clusters")[0]);
+    expect(show.set).toHaveBeenLastCalledWith(expect.stringMatching(/^reason:/));
+    fireEvent.click(screen.getAllByTestId("capi-overview-why-row")[0]);
+    expect(show.set).toHaveBeenLastCalledWith(expect.stringMatching(/^reason:/));
+
+    const core = screen
+      .getAllByTestId("capi-overview-provider")
+      .find((row) => within(row).getByTestId("capi-overview-provider-label").textContent === "control-plane-kubeadm");
+
+    fireEvent.click(within(core as HTMLElement).getByTestId("capi-overview-provider-clusters"));
+    expect(show.set).toHaveBeenLastCalledWith("provider:control-plane-kubeadm");
   });
 });
 
