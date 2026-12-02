@@ -131,8 +131,8 @@ export function providersVersion(providers: ProvidersObjects): string {
 
 // The words of the permission that a source takes, built from its descriptor (SPEC-0006, "Safety"): `list` and `watch`
 // on its resource, which the line of a refusal gives alone, and which the line of what a read did not cover gives over
-// the whole cluster, with `list` on `namespaces`, without which the host reads over the whole cluster nowhere (P3, P20);
-// the column Controller of the overview gives them too (P10).
+// the whole cluster, with `list` on `namespaces`, without which the host reads over the whole cluster nowhere (P3,
+// P20); the columns of the providers of the overview give them too (P10).
 export function resourcesOf(sources: readonly ProviderSource[]): string {
   const groups = new Map<string, string[]>();
 

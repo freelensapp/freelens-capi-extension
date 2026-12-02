@@ -20,11 +20,11 @@
 //
 // A value that names no list keeps the Clusters that need a look (P2, P15). The counts count the Clusters read, each by
 // the results of the model, and a count that rests on them waits, the spinner of the host in its place, while one of
-// those Clusters waits for an input, `reason:` among them, whose groups rest on the results of its objects; `all`, which
-// keeps every Cluster read, and `provider:`, which rests on the references of the Clusters and of their Machines and on
-// the definitions, rest on no result and stay numbers. The list shows no row until the first pass of the evaluation of
-// the Machines has ended, whatever the value of `show`, since its first value rests on the results of the Machines (P5,
-// P12). The function reads what the other parts computed of each Cluster, and adds no rule of status.
+// those Clusters waits for an input, `reason:` among them, whose groups rest on the results of its objects; `all`,
+// which keeps every Cluster read, and `provider:`, which rests on the references of the Clusters and of their Machines
+// and on the definitions, rest on no result and stay numbers. The list shows no row until the first pass of the
+// evaluation of the Machines has ended, whatever the value of `show`, since its first value rests on the results of the
+// Machines (P5, P12). The function reads what the other parts computed of each Cluster, and adds no rule of status.
 
 import { SHOW_HEALTHS } from "./overview-address";
 import { groupId, OVERVIEW_GROUPS } from "./overview-counts";

@@ -361,7 +361,9 @@ describe("the column Controller", () => {
         ),
         "cluster-api",
       )?.controller;
-    const none = controllerFrom(operatorObject("CoreProvider", "cluster-api", "capi-system", "v1.14.4", "v1.14.4", undefined));
+    const none = controllerFrom(
+      operatorObject("CoreProvider", "cluster-api", "capi-system", "v1.14.4", "v1.14.4", undefined),
+    );
     const unknown = controllerFrom(
       operatorObject("CoreProvider", "cluster-api", "capi-system", "v1.14.4", "v1.14.4", "Unknown"),
     );
@@ -754,7 +756,9 @@ describe("the states of the read of the providers (P15)", () => {
     const permission =
       "list and watch on providers of clusterctl.cluster.x-k8s.io over the whole cluster, with list on namespaces";
     const row = rowOf(
-      providerRows(input({ providers: { sources: [source("deployments", []), source("controllers", [])], inventory } })),
+      providerRows(
+        input({ providers: { sources: [source("deployments", []), source("controllers", [])], inventory } }),
+      ),
       "cluster-api",
     );
 

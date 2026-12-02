@@ -16,12 +16,13 @@
 // - a Deployment that carries the label of a provider, by its value (C1, C5), with its name and its namespace.
 //
 // The rows come in the order of the types of `clusterctl`, core, bootstrap, control plane, infrastructure, IPAM, runtime
-// extension, add-on (C2), then by their labels. The column Controller is the availability that `controllers` gives the
-// model in every view, from the same read of the providers (P20), so that the part and the marks never disagree. A
-// provider serves: for the core, every Cluster; for a provider of control planes, the Clusters whose
-// `spec.controlPlaneRef` names a kind of its definitions, by group and kind; for one of infrastructure, those whose
-// `spec.infrastructureRef` does; for one of bootstrap, those with a Machine whose `spec.bootstrap.configRef` does.
-// The functions read plain data, the objects of the read of the providers and of the context, and never a store.
+// extension, add-on (C2), a type not known last, then by their labels. The column Controller is the availability that
+// `controllers` gives the model in every view, from the same read of the providers (P20), so that the part and the
+// marks never disagree. A provider serves: for the core, every Cluster; for a provider of control planes, the Clusters
+// whose `spec.controlPlaneRef` names a kind of its definitions, by group and kind; for one of infrastructure, those
+// whose `spec.infrastructureRef` does; for one of bootstrap, those with a Machine whose `spec.bootstrap.configRef`
+// does; for a provider of a type not known, none. The functions read plain data, the objects of the read of the
+// providers and of the context, and never a store.
 
 import { CONTRACT_LABELS } from "../parsers/contract-label";
 import { statusOf } from "../status/index";
@@ -164,11 +165,10 @@ export type ProviderKinds =
 // The column Controller: the spinner while `controllers` is not given yet; the availability that it gives the model,
 // Available or Not available; or "Not known", always with why (P10): nothing that was read names it, over the whole
 // cluster; a source of the read held back; a Deployment of its label that writes no `Available`, or a status of it
-// other than `True` and `False`, given with it; with no Deployment of
-// its label read, its object of the operator that writes no `Ready`, or a status of it other than `True` and `False`,
-// or objects of the operator of its label that do not agree; the read did not cover the whole cluster, with the
-// namespaces that it covered and the permission that covers the rest; or the cluster does not serve the Clusters at
-// v1beta2, where the providers are not read (P15).
+// other than `True` and `False`, given with it; with no Deployment of its label read, its object of the operator that
+// writes no `Ready`, or a status of it other than `True` and `False`, or objects of the operator of its label that do
+// not agree; the read did not cover the whole cluster, with the namespaces that it covered and the permission that
+// covers the rest; or the cluster does not serve the Clusters at v1beta2, where the providers are not read (P15).
 export type ProviderController =
   | { readonly state: "pending" }
   | { readonly state: "known"; readonly availability: ControllerAvailability }
@@ -332,7 +332,7 @@ function controllerOf(
       ...input.providers.sources.filter((source) => source.feeds !== "deployments"),
     ];
     const held = deploymentsFirst.filter((source) => source.state === "held");
-    const partial = deploymentsFirst.filter((source) => source.state === "read" && source.cover?.over === "namespaces");
+    const partial = deploymentsFirst.filter(readInPart);
 
     if (held.length > 0) {
       const refused = held.filter((source) => source.failures.some((failure) => failure.refused));
@@ -350,9 +350,7 @@ function controllerOf(
       return {
         state: "not-known",
         why: "not-covered",
-        namespaces: [
-          ...new Set(partial.flatMap((source) => (source.cover?.over === "namespaces" ? source.cover.namespaces : []))),
-        ],
+        namespaces: namespacesCovered(partial),
         permission: `list and watch on ${resourcesOf(partial)} over the whole cluster, with list on namespaces`,
       };
     }
@@ -476,11 +474,7 @@ export function providerRows(input: ProvidersPartInput): ProviderRow[] {
     const entryFields = fieldsOf(entry);
     const recorded = textOf(entryFields?.type);
     const kindOfObject = textOf(object?.kind);
-    const type = isProviderType(recorded)
-      ? recorded
-      : isProviderType(kindOfObject)
-        ? kindOfObject
-        : typeOfLabel(label);
+    const type = isProviderType(recorded) ? recorded : isProviderType(kindOfObject) ? kindOfObject : typeOfLabel(label);
     const kinds = kindsByLabel.get(label) ?? [];
     const inventoryVersion = textOf(entryFields?.version);
     const installed = textOf(fieldsOf(object?.status)?.installedVersion);
@@ -549,15 +543,14 @@ export function providerRows(input: ProvidersPartInput): ProviderRow[] {
     };
   });
 
-  return rows.sort(
-    (one, other) =>
-      typeRank(one.type) - typeRank(other.type) || one.label.localeCompare(other.label),
-  );
+  return rows.sort((one, other) => typeRank(one.type) - typeRank(other.type) || one.label.localeCompare(other.label));
 }
 
 // The namespaces that the sources read in some namespaces alone covered, each once.
 function namespacesCovered(sources: readonly ProviderSource[]): string[] {
-  return [...new Set(sources.flatMap((source) => (source.cover?.over === "namespaces" ? source.cover.namespaces : [])))];
+  return [
+    ...new Set(sources.flatMap((source) => (source.cover?.over === "namespaces" ? source.cover.namespaces : []))),
+  ];
 }
 
 function readInPart(source: ProviderSource): boolean {
@@ -565,9 +558,9 @@ function readInPart(source: ProviderSource): boolean {
 }
 
 // Why no object gives the version of a provider, from the sources that could (P10): the inventory or a kind of the
-// operator held back, the inventory first, with the permission for a refusal; one of them read in some namespaces alone,
-// with the namespaces and the permission that covers the rest; a cluster that serves no `Provider` of `clusterctl`;
-// else no object of the inventory or of the operator names it.
+// operator held back, the inventory first, with the permission for a refusal; one of them read in some namespaces
+// alone, with the namespaces and the permission that covers the rest; a cluster that serves no `Provider` of
+// `clusterctl`; else no object of the inventory or of the operator names it.
 function versionWhyOf(input: ProvidersPartInput): Extract<ProviderVersion, { state: "na" }> {
   const { sources, inventory } = input.providers;
   const versions = [
@@ -768,7 +761,8 @@ export function controllerWhy(controller: ProviderController): string | undefine
         return "The Deployments of the providers, or the kinds of the Cluster API Operator, could not be read.";
 
       const [message] = controller.messages;
-      const answer = message === undefined ? "" : `, the cluster answering: ${/[.!?]$/.test(message) ? message : `${message}.`}`;
+      const answer =
+        message === undefined ? "" : `, the cluster answering: ${/[.!?]$/.test(message) ? message : `${message}.`}`;
 
       return `The ${listed(controller.sources)} could not be read${answer === "" ? "." : answer}${controller.permission === undefined ? "" : ` Reading them takes ${controller.permission}.`}`;
     }
@@ -785,9 +779,7 @@ export function controllerWhy(controller: ProviderController): string | undefine
     case "clusters-not-served":
       return "The providers are read only where the cluster serves the Clusters at v1beta2.";
     case "not-covered":
-      return controller.namespaces.length === 0
-        ? `The controllers were read in no namespace, since Freelens knows none of this cluster: reading the rest takes ${controller.permission}.`
-        : `The controllers were read in ${controller.namespaces.join(", ")} alone: reading the rest takes ${controller.permission}.`;
+      return `The controllers were read ${whereRead(controller.namespaces)}: reading the rest takes ${controller.permission}.`;
   }
 }
 

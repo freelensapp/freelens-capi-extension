@@ -253,7 +253,9 @@ describe("one cause on several Clusters", () => {
     });
     const [group] = reasonsOf([reasonObject(set.with(cluster, silent), silent)]).groups;
 
-    expect(group === undefined ? undefined : written(group)).toBe("Cluster | Unhealthy | Available False NotAvailable | 1 | 1");
+    expect(group === undefined ? undefined : written(group)).toBe(
+      "Cluster | Unhealthy | Available False NotAvailable | 1 | 1",
+    );
     expect(group?.tooltip.objects).toEqual([
       { name: `${cluster.metadata.namespace}/${cluster.metadata.name}`, headline: "NotAvailable" },
     ]);
