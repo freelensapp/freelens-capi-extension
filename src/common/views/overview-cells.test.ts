@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { statesOf } from "../../../e2e/scripts/sets.mts";
 import { EXPECTED_LOOKS, EXPECTED_REASONS } from "../../../integration/__tests__/overview-expectations";
 import { CAPTURE, STATES } from "../../../test/fixture-sets";
 import { hostObject } from "../../../test/host-stores";
 import { objectsOfStates, RESOLVED, sourceOf } from "../../../test/view-sources";
+import { statusOf } from "../status/index";
 import { rowCells } from "./cluster-cells";
 import { UNREAD_WORDS } from "./cluster-details";
 import { clusterObjectsOf, clusterRowOf, indexContext, StatusMemo } from "./context";
@@ -11,11 +12,19 @@ import { NONE_TOOLTIP, NONE_WORDS, objectsOfCluster, overviewClusterOf, whereCel
 import { OVERVIEW_GROUPS, panelOf } from "./overview-counts";
 import { COUNT_ORDER } from "./tree-rows";
 
+import type * as Status from "../status/index";
 import type { ClusterObject, ObjectStatus } from "../status/index";
 import type { ContextObjects } from "./context";
 import type { OverviewCluster } from "./overview-cells";
 import type { OverviewObject } from "./overview-counts";
 import type { UnreadReason } from "./references";
+
+// The model, counted where the context calls it.
+vi.mock("../status/index", async (importOriginal) => {
+  const actual = await importOriginal<typeof Status>();
+
+  return { ...actual, statusOf: vi.fn(actual.statusOf) };
+});
 
 // Cases of SPEC-0006, "Tests", "Unit", `overview-cells.test.ts` (P6): the objects of each Cluster as the overview reads
 // them, every Machine labelled with its name among them, and those that a reference names and that the overview cannot
@@ -92,6 +101,26 @@ describe("the objects of a Cluster (P4, P6)", () => {
         read: { state: "not found", reason: "No such object is in the namespace of the Cluster." },
       }),
     ]);
+  });
+
+  it("are evaluated, with machines false, with no Machine and no MachineSet, even those that a Cluster that names no control plane owns", () => {
+    const objects = objectsOfStates(["healthy"]);
+    const cluster = objects.find((object) => object.kind === "Cluster") as unknown as Fields;
+
+    delete cluster.spec.controlPlaneRef;
+
+    const index = indexContext(sourceOf(objects).objects());
+    const evaluated = vi.mocked(statusOf);
+
+    evaluated.mockClear();
+    clusterObjectsOf(index, cluster as unknown as ClusterObject, CAPTURE, new StatusMemo(), { machines: false });
+
+    const kinds = evaluated.mock.calls.map(([object]) => (object as { kind?: string }).kind);
+
+    expect(kinds).toContain("Cluster");
+    expect(
+      kinds.filter((kind) => kind === "Machine" || kind === "MachineSet" || kind === "MachineHealthCheck"),
+    ).toEqual([]);
   });
 
   it("wait, a control plane whose Machines load and a class whose kind loads, so that the cell shows the spinner and the panel of the control planes waits", () => {

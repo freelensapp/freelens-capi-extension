@@ -4461,6 +4461,11 @@ the milestone:
   of their own, inside an error boundary keyed by the address, and so is the
   part of the providers of a state before the list, keyed by the state, so that
   an error there leaves the rest drawn (P15).
+- **No part that a Cluster owns outside the slices.** `clusterObjectsOf` takes
+  from `clusterPartsOf` neither the Machines nor the MachineSets that a Cluster
+  owns, the control plane Machines of a Cluster that names no control plane
+  among them, which the overview reads by their label in the slices alone, and
+  gives it the context of the Cluster that it computed, once (P12).
 
 What the third pull request leaves. Nothing of point 3 of the plan: the part of
 case 14 of the restricted session on the overview went to the fourth pull

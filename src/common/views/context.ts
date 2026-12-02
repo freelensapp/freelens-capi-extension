@@ -1036,13 +1036,18 @@ function infrastructureOf(builder: ContextBuilder, base: StatusContext): Part | 
   });
 }
 
+// With `owned` false, the Machines and the MachineSets that the Cluster owns are not evaluated, and are given as
+// pending: the overview reads every Machine and MachineSet by its label, in slices (SPEC-0006, P12). A caller that has
+// the context of the Cluster passes it, so that it is computed once.
 export function clusterPartsOf(
   index: ContextIndex,
   cluster: ClusterObject,
   now: number,
   memo: StatusMemo,
+  options: { readonly owned?: boolean; readonly clusterContext?: ClusterContext } = {},
 ): ClusterParts {
-  const clusterContext = clusterContextOf(index, cluster, now, memo);
+  const clusterContext = options.clusterContext ?? clusterContextOf(index, cluster, now, memo);
+  const owned = options.owned !== false;
   const { context, parts } = clusterContext;
   const builder = new ContextBuilder(index, cluster, now, memo);
   const base: StatusContext = {
@@ -1064,11 +1069,15 @@ export function clusterPartsOf(
   return {
     row: rowOf(cluster, clusterContext, memo, index.controllers),
     controlPlane: single(parts.controlPlane),
-    controlPlaneMachines: named ? undefined : each(clusterMachinesOf(builder, base, "control-plane")),
+    controlPlaneMachines: named
+      ? undefined
+      : owned
+        ? each(clusterMachinesOf(builder, base, "control-plane"))
+        : "pending",
     machineDeployments: each(parts.machineDeployments),
     machinePools: each(parts.machinePools),
-    machineSets: each(ownedSetsOf(builder, base)),
-    workerMachines: each(clusterMachinesOf(builder, base, "workers")),
+    machineSets: owned ? each(ownedSetsOf(builder, base)) : "pending",
+    workerMachines: owned ? each(clusterMachinesOf(builder, base, "workers")) : "pending",
     infrastructure: single(infrastructureOf(builder, base)),
   };
 }
@@ -1138,11 +1147,14 @@ export function clusterObjectsOf(
   memo: StatusMemo,
   options: { readonly machines?: boolean } = {},
 ): ClusterObjects {
-  const parts = clusterPartsOf(index, cluster, now, memo);
+  // The context of the Cluster, computed once; the overview reads no part that the Cluster owns, its Machines and
+  // MachineSets being read by their label below, in the slices alone.
+  const clusterContext = clusterContextOf(index, cluster, now, memo);
+  const parts = clusterPartsOf(index, cluster, now, memo, { owned: false, clusterContext });
   const builder = new ContextBuilder(index, cluster, now, memo);
   const { namespace } = builder;
   const name = nameOf(cluster) ?? "";
-  const { context } = clusterContextOf(index, cluster, now, memo);
+  const { context } = clusterContext;
   const base: StatusContext = {
     now,
     ...(context.healthChecks === undefined ? {} : { healthChecks: context.healthChecks }),
