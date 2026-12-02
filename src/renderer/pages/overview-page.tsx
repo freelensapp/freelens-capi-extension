@@ -401,7 +401,13 @@ function panelsOf(
     for (const object of cluster.roles.clusterClass) classes.set(`${object.namespace}/${object.name}`, object);
   }
 
+  // A kind of control plane with no store, its definition being read, refused or failed, naming no version that the
+  // extension knows, not served, or resolved before the host registered its API, counts as P4 says for that kind alone:
+  // its control planes wait, or are Not read or Not found with their reasons (SPEC-0004, P18), and the reads of the
+  // kinds with a store alone give the state of the panel, which keeps their counts. "Not served" stays for the kinds of
+  // cluster.x-k8s.io, whose group and version its words name.
   const controlPlaneRead = [...kinds.controlPlanes.values()]
+    .filter((kind) => kind.store !== undefined)
     .map((kind) => panelReadOf(reads, kind))
     .find((read) => read.state !== "read") ?? { state: "read" };
 

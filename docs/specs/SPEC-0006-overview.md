@@ -4436,6 +4436,16 @@ the milestone:
   Cluster API Operator and of the part of the providers, which would otherwise
   be a table with no row (P15). The words of Not installed stay those of the
   page of the Clusters.
+- **A kind of control plane with no store.** A kind of control plane whose
+  definition is being read, refused or failed, names no version of the
+  contract that the extension knows, is not served, or resolves before the host
+  registers its API, has no store, and counts as P4 says for that kind alone:
+  its control planes wait, or are Not read or Not found with the reasons of
+  SPEC-0004, P18, which say a refusal as one and never name
+  `cluster.x-k8s.io`, and the reads of the kinds with a store alone give the
+  state of the panel, which keeps their counts. The words that a kind is not
+  served, with `cluster.x-k8s.io/v1beta2`, stay for the panels of the kinds of
+  that group and version, whose group and version they name.
 
 What the third pull request leaves. Of point 3 of the plan: the part of case 14
 of the restricted session on the overview, since the case itself is not in the

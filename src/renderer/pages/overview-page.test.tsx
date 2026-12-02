@@ -5,7 +5,16 @@ import { observable, runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { CAPTURE, fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
 import { Common, host, Renderer } from "../../../test/freelens-extensions";
-import { APIS, DEFINITIONS, DEV_CLUSTERS, hostObject, serve } from "../../../test/host-stores";
+import {
+  APIS,
+  DEFINITIONS,
+  DEV_CLUSTERS,
+  definition,
+  FakeStore,
+  hostObject,
+  serve,
+  TREE_APIS,
+} from "../../../test/host-stores";
 import { statusOf } from "../../common/status/index";
 import { changeRows } from "../../common/views/overview-changes";
 import { OVERVIEW_GROUPS } from "../../common/views/overview-counts";
@@ -19,7 +28,7 @@ import { nextChangeOf, OVERVIEW_COLUMNS, OVERVIEW_TABLE_ID, OVERVIEW_TITLE, Over
 import type { Renderer as Extensions } from "@freelensapp/extensions";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
-import type { ApiName, FakeStore, HostObject } from "../../../test/host-stores";
+import type { ApiName, HostObject } from "../../../test/host-stores";
 import type * as Status from "../../common/status/index";
 import type * as Changes from "../../common/views/overview-changes";
 import type * as Filter from "../../common/views/overview-filter";
@@ -475,6 +484,108 @@ describe("the panels of the numbers (P4, P16; H2, H3, H5, H6)", () => {
     expect(document.activeElement?.getAttribute("data-capi-filter")).toBe("holds:Machine");
     expect(document.activeElement?.getAttribute("aria-pressed")).toBe("true");
   });
+});
+
+describe("the panel of the control planes with a kind that has no store (P4)", () => {
+  const KAMAJI = "kamajicontrolplanes.controlplane.cluster.x-k8s.io";
+  const refused = new Error("Failed to get", {
+    cause: { kind: "Status", code: 403, message: `customresourcedefinitions "${KAMAJI}" is forbidden` },
+  });
+  const failed = new Error("Failed to get", { cause: { kind: "Status", code: 500, message: "etcdserver: timeout" } });
+  const known = new Map([...DEFINITIONS, DEV_CLUSTERS].map((each) => [each.metadata?.name, each]));
+  // The API that the host registers for the kind, from its definition or from the discovery of the cluster.
+  const registered = () =>
+    host.registerApi(TREE_APIS.kamajiControlPlanes, new FakeStore(TREE_APIS.kamajiControlPlanes) as never);
+  // The definitions listed with the kind, or not listed, its own then read by its name.
+  const ways: [string, () => void, readonly string[] | undefined][] = [
+    [
+      "its definition being read",
+      () => {
+        registered();
+        host.crdStore.failedLoading = true;
+        host.crdGet.mockImplementation((name) =>
+          name === KAMAJI ? new Promise(() => undefined) : Promise.resolve(known.get(name) ?? null),
+        );
+      },
+      undefined,
+    ],
+    [
+      "its definition refused",
+      () => {
+        registered();
+        host.crdStore.failedLoading = true;
+        host.crdGet.mockImplementation((name) =>
+          name === KAMAJI ? Promise.reject(refused) : Promise.resolve(known.get(name) ?? null),
+        );
+      },
+      [
+        "Not read",
+        "Its definition could not be read: reading it takes get on customresourcedefinitions of apiextensions.k8s.io, for that definition.",
+      ],
+    ],
+    [
+      "its definition failed",
+      () => {
+        registered();
+        host.crdStore.failedLoading = true;
+        host.crdGet.mockImplementation((name) =>
+          name === KAMAJI ? Promise.reject(failed) : Promise.resolve(known.get(name) ?? null),
+        );
+      },
+      ["Not read", "Its definition could not be read."],
+    ],
+    [
+      "its definition naming no version that the extension knows",
+      () => {
+        registered();
+        host.crdStore.items = [
+          ...DEFINITIONS,
+          DEV_CLUSTERS,
+          definition(KAMAJI, "controlplane.cluster.x-k8s.io", "KamajiControlPlane", {
+            "cluster.x-k8s.io/provider": "control-plane-kamaji",
+          }),
+        ];
+      },
+      ["Not read", "Its definition names no version of the contract that this extension knows."],
+    ],
+    ["its kind not served by the cluster", () => undefined, ["Not read", "This cluster serves no such kind."]],
+  ];
+
+  it.each(ways)(
+    "counts, with %s, the control planes of the kinds read and that of the kind alone as P4 says, never the words of a kind not served",
+    async (_way, stage, expected) => {
+      const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS]);
+      const namespaces = ["freelens-capi-healthy", "freelens-capi-kamaji-healthy"];
+
+      hold(stores, ["healthy", "kamaji-healthy"]);
+      runInAction(stage);
+      select(namespaces);
+      render(pageOf(param(), param("all")));
+      await loadEvery(namespaces);
+      await loadEvery(namespaces);
+      await runSlices();
+
+      const panel = screen.getByTestId("capi-overview-panel-ControlPlane");
+
+      expect(screen.queryByTestId("capi-overview-panel-ControlPlane-state")).toBeNull();
+      expect(panel.textContent).not.toMatch(/serves no such kind|cluster\.x-k8s\.io/);
+      if (expected === undefined) {
+        // The control plane of the kind waits for its definition: the panel waits, as for any input (P4).
+        expect(screen.getByTestId("capi-overview-panel-ControlPlane-spinner")).toBeDefined();
+        return;
+      }
+
+      const [group, reason] = expected;
+
+      expect(screen.getByTestId("capi-overview-panel-ControlPlane-title").textContent).toBe("Control planes (2)");
+      expect(panel.textContent).toContain("Healthy: 1");
+      expect(panel.textContent).toContain(`${group}: 1`);
+
+      const rows = screen.getAllByTestId("capi-overview-why-row").map((row) => row.textContent ?? "");
+
+      expect(rows.find((row) => row.startsWith("KamajiControlPlane"))).toContain(`${group}${reason}`);
+    },
+  );
 });
 
 describe("the filter of the list (P7)", () => {
