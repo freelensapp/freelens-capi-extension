@@ -401,6 +401,52 @@ describe("the parts (P8 to P10)", () => {
   });
 });
 
+describe("the column Controller of the providers (P10, P21)", () => {
+  it("says Not available, with the instant and the reason that the cluster wrote, and names the Deployment and its namespace in its tooltip", async () => {
+    host.cluster.set("/apis/apps/v1/deployments", {
+      items: [
+        {
+          apiVersion: "apps/v1",
+          kind: "Deployment",
+          metadata: {
+            name: "capi-controller-manager",
+            // A namespace that the read covers, which reads the namespaces that the frame of the case knows.
+            namespace: "default",
+            uid: "uid-deployment",
+            resourceVersion: "1",
+            selfLink: "/apis/apps/v1/namespaces/default/deployments/capi-controller-manager",
+            labels: { "cluster.x-k8s.io/provider": "cluster-api" },
+          },
+          status: {
+            unavailableReplicas: 1,
+            conditions: [
+              {
+                type: "Available",
+                status: "False",
+                reason: "MinimumReplicasUnavailable",
+                lastTransitionTime: "2026-01-01T00:00:00Z",
+              },
+            ],
+          },
+        },
+      ],
+      failures: [],
+    });
+    await opened(["healthy"]);
+    await runSlices();
+
+    const row = screen
+      .getAllByTestId("capi-overview-provider")
+      .find((each) => each.textContent?.startsWith("cluster-api")) as HTMLElement;
+    const controller = within(row).getByTestId("capi-overview-controller");
+    const tooltip = within(row).getByTestId("capi-overview-controller-tooltip").textContent ?? "";
+
+    expect(controller.dataset.word).toBe("Not available");
+    expect(tooltip).toContain("Not available, since 2026-01-01T00:00:00Z: MinimumReplicasUnavailable");
+    expect(tooltip).toContain("Deployment default/capi-controller-manager: Available False");
+  });
+});
+
 describe("the details over the page (P11)", () => {
   it("open from the name of a Cluster in the list, with the address in the parameter details, the focus back on the name on Escape", async () => {
     const { details } = await opened(["healthy", "rolling-out"], param("all"));

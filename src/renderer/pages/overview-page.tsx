@@ -65,7 +65,7 @@ import { isListReady, listNotices, listOutcome, TIME } from "../../common/views/
 import { addressOf, treeParams } from "../../common/views/tree-address";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { ErrorBoundary } from "../components/error-boundary";
-import { MarkView } from "../components/marks";
+import { Instant, MarkView } from "../components/marks";
 import { NoticeView } from "../components/notice";
 import { ClusterDetailsDrawer } from "../details/cluster-details-drawer";
 import { publishPageSource } from "../reads/cluster-source";
@@ -892,8 +892,11 @@ function ProvidersNoticeView({ notice }: { notice: ProvidersNotice }) {
   );
 }
 
-function controllerTooltip(row: ProviderRow): string {
-  const lines = [
+// The source of the column Controller, for its tooltip (P10): each Deployment of the provider with its name, its
+// namespace, its `Available` and its available replicas, "no replica runs" for one that writes `Available` `True` with
+// none, its object of the operator with its health, and whether the two disagree.
+export function controllerSourceLines(row: ProviderRow): string[] {
+  return [
     ...row.deployments.map(
       (deployment) =>
         `Deployment ${deployment.namespace}/${deployment.name}: Available ${deployment.available ?? "not written"}, ${deployment.availableReplicas} available ${deployment.availableReplicas === 1 ? "replica" : "replicas"}${deployment.noReplicaRuns ? ", no replica runs" : ""}`,
@@ -905,35 +908,58 @@ function controllerTooltip(row: ProviderRow): string {
         ]),
     ...(row.disagree ? ["The Deployments and the object of the Cluster API Operator do not agree."] : []),
   ];
-  const why = controllerWhy(row.controller);
-
-  return [...(why === undefined ? [] : [why]), ...lines].join("\n");
 }
 
+// The column Controller (P10): Available, or Not available, with the instant since when where the status gives one,
+// the reason of a controller that is not available, and the source; "Not known", always with why.
 function ControllerView({ row }: { row: ProviderRow }) {
   const { controller } = row;
 
   if (controller.state === "pending") return <Spinner />;
 
-  const tooltip = <div className={styles.tooltip}>{controllerTooltip(row)}</div>;
+  const sources = controllerSourceLines(row).map((line) => <div key={line}>{line}</div>);
 
   if (controller.state === "not-known") {
     return (
-      <MarkView mark={{ word: "Not known", tone: "vague" }} tooltip={tooltip} data-testid="capi-overview-controller" />
+      <MarkView
+        mark={{ word: "Not known", tone: "vague" }}
+        tooltip={
+          <div className={styles.tooltip}>
+            <div>{`Not known: ${controllerWhy(controller) ?? ""}`}</div>
+            {sources}
+          </div>
+        }
+        data-testid="capi-overview-controller"
+      />
     );
   }
 
   const { availability: given } = controller;
-  const available = given.available === true;
+  const word = given.available === true ? "Available" : given.available === false ? "Not available" : "Not known";
+  const since = given.since === undefined ? undefined : ({ state: "written", text: given.since } as const);
 
   return (
     <MarkView
       mark={{
-        word: available ? "Available" : given.available === false ? "Not available" : "Not known",
-        tone: available ? "ok" : given.available === false ? "error" : "vague",
-        ...(given.since === undefined ? {} : { since: { state: "written", text: given.since } }),
+        word,
+        tone: given.available === true ? "ok" : given.available === false ? "error" : "vague",
+        ...(since === undefined ? {} : { since }),
       }}
-      tooltip={tooltip}
+      tooltip={
+        <div className={styles.tooltip}>
+          <div>
+            {word}
+            {since === undefined ? null : (
+              <>
+                {", since "}
+                <Instant since={since} />
+              </>
+            )}
+            {given.available === false && given.reason !== undefined ? `: ${given.reason}` : null}
+          </div>
+          {sources}
+        </div>
+      }
       data-testid="capi-overview-controller"
     />
   );
