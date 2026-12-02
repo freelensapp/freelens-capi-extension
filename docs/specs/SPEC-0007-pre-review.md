@@ -3048,6 +3048,21 @@ readers, under the delegation for M1:
   the label and the value of each row of the details, and the rule counts the
   groups that it read. A page of the tree that draws no tree has its header
   read alone.
+- The catalog gives each rule of P10 to every entry where the column
+  "Entries" gives it, with something to read there: the overlap and the
+  overflow to every entry, the states that are not the happy one, `empty` and
+  `no-match` among them; no link in a link to every entry whose view draws an
+  `a` or a `button`; the colors and the contrast to the details of a node that
+  draw a mark; the references to the details of a node of `deleting`. Seven
+  entries draw no `a` and no `button`, so the rule of nested links has nothing
+  to read there: `clusters empty`, a list with no row and no filter; the
+  search of the tree with no match, whose search and refresh are no `a` and no
+  `button`; and the details of a Cluster that is not found or whose address
+  names none, the tree whose address names no Cluster, and the details of a
+  node that is not in the tree or whose address names none, each a sentence
+  alone. The node of `deleting` that is not found has no status, and draws no
+  mark. A unit case writes the rules of each kind of entry from P10 apart from
+  the catalog, and fails when an entry carries another set.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on

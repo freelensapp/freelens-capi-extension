@@ -135,7 +135,13 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
     );
 
     expect(withReferences.sort()).toEqual(
-      ["cluster-details deleting", "cluster-details healthy", "host-details deleting", "host-details healthy"].sort(),
+      [
+        "cluster-details deleting",
+        "cluster-details healthy",
+        "host-details deleting",
+        "host-details healthy",
+        "node-details deleting",
+      ].sort(),
     );
     expect(CATALOG.filter((entry) => entry.place === "host-details").map((entry) => entry.state)).toEqual([
       "healthy",
@@ -146,6 +152,76 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
     expect(CATALOG.filter((entry) => entry.rules.includes("resize")).map((entry) => entry.state)).toEqual([
       "every-state",
     ]);
+  });
+});
+
+// The entries whose view draws no `a` and no `button`, where the rule of nested links has nothing to read: a list with
+// no row and no filter, and the states that are not the happy one whose view holds a sentence alone.
+const NO_CONTROL = [
+  "clusters empty",
+  "cluster-details not-found",
+  "cluster-details address-with-no-cluster",
+  "cluster-tree no-match",
+  "cluster-tree address-with-no-cluster",
+  "node-details not-in-tree",
+  "node-details address-with-no-node",
+];
+
+// The entries of the details of a node that draw no mark: a node that is not found has no status.
+const NO_MARK = ["node-details deleting not-found"];
+
+// The rules that an entry carries, written from the column "Entries" of P10 and from P11, apart from the catalog: every
+// entry is read for overlap and overflow, and for nested links where its view draws a control; the page of every state
+// and each tree of a state for the rules of a list; the details of a Cluster, the panel and the details of an object of
+// the tree for the rules of the details, with the colors and the contrast of their marks; the references on `healthy`
+// and `deleting`; the resize on the page of every state alone; and the empty state where a filter matches nothing or
+// the list holds nothing.
+function rulesOf(entry: Entry): string[] {
+  const name = `${entry.place} ${entry.state}`;
+  const part = entry.shots[0]?.part;
+  const ofState = SET_STATES.some((state) => state.name === entry.state);
+  const rules = new Set<string>(["overlap"]);
+  const add = (...each: string[]) => {
+    for (const rule of each) rules.add(rule);
+  };
+
+  if (!NO_CONTROL.includes(name)) add("nested-links");
+  if (entry.place === "clusters" && entry.state === "every-state") {
+    add("empty-cells", "one-line", "tooltips", "raw-digits", "colors", "contrast", "resize");
+  }
+  if (entry.place === "cluster-tree" && ofState)
+    add("empty-cells", "one-line", "tooltips", "raw-digits", "colors", "contrast");
+  if ((entry.place === "cluster-details" || entry.place === "host-details") && ofState) {
+    add("empty-rows", "raw-digits", "colors", "contrast");
+  }
+  if (entry.place === "node-details" && ofState) {
+    add("empty-rows", "raw-digits");
+    if (!NO_MARK.includes(`${name} ${part}`)) add("colors", "contrast");
+  }
+  if (
+    ["cluster-details", "host-details", "node-details"].includes(entry.place) &&
+    (entry.state === "healthy" || entry.state === "deleting")
+  ) {
+    add("references");
+  }
+  if (entry.state === "empty" || entry.state === "no-match") add("empty-state");
+  return [...rules].sort();
+}
+
+describe("the rules that the catalog gives each entry (SPEC-0007, P10, P11)", () => {
+  it("give each kind of entry the rules of P10 that its column Entries names, and no other", () => {
+    const differ = CATALOG.filter((entry) => [...entry.rules].sort().join(" ") !== rulesOf(entry).join(" ")).map(
+      (entry) => `${entry.place} ${entry.state} ${entry.shots[0]?.part ?? ""}: ${[...entry.rules].sort().join(" ")}`,
+    );
+
+    expect(differ).toEqual([]);
+    // Each kind of entry is there to be pinned.
+    expect(CATALOG.filter((entry) => NO_CONTROL.includes(`${entry.place} ${entry.state}`)).length).toBe(
+      NO_CONTROL.length,
+    );
+    expect(
+      CATALOG.filter((entry) => NO_MARK.includes(`${entry.place} ${entry.state} ${entry.shots[0]?.part}`)).length,
+    ).toBe(NO_MARK.length);
   });
 });
 

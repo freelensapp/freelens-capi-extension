@@ -250,8 +250,9 @@ const BASE_WIDTH: readonly ShotWidth[] = [1280];
 const CUT_VALUES = "Whether a value that is cut can still be understood, and whether its tooltip carries it whole";
 const WORDS = "Whether each word that fits is the right word";
 
+// The references are followed on the details of `healthy` and `deleting` alone (P10, "Which entries").
 function referencesOn(state: string): readonly Rule[] {
-  return (REFERENCE_STATES as readonly string[]).includes(state) ? ["references", "nested-links"] : [];
+  return (REFERENCE_STATES as readonly string[]).includes(state) ? ["references"] : [];
 }
 
 // The details of the Cluster of a state, over the page of the Clusters, the namespace of the state alone in the filter.
@@ -268,7 +269,7 @@ function clusterDetails(state: string): Entry {
       { text: `Cluster: ${clusterAddressOf(state).split("/")[1]}` },
       { role: "button", name: "Open the tree of this Cluster" },
     ],
-    rules: [...referencesOn(state), "empty-rows", "raw-digits", "overlap", "colors", "contrast"],
+    rules: [...referencesOn(state), "nested-links", "empty-rows", "raw-digits", "overlap", "colors", "contrast"],
     window: true,
     expects: [],
     shots: [{ widths: BASE_WIDTH }],
@@ -287,7 +288,7 @@ function clusterTree(state: string, expanded: boolean): Entry {
     namespaces: "of-state",
     steps: expanded ? [{ expandAll: true }] : [],
     parts: [{ columns: TREE_COLUMNS }],
-    rules: ["empty-cells", "one-line", "tooltips", "overlap", "raw-digits", "colors", "contrast"],
+    rules: ["nested-links", "empty-cells", "one-line", "tooltips", "overlap", "raw-digits", "colors", "contrast"],
     window: true,
     expects: [],
     shots: [expanded ? { part: "expanded", widths: BASE_WIDTH } : { widths: PAGE_WIDTHS }],
@@ -306,7 +307,7 @@ function hostDetails(state: string): Entry {
     namespaces: "of-state",
     steps: [],
     parts: [{ role: "button", name: "Open the tree of this Cluster" }],
-    rules: [...referencesOn(state), "empty-rows", "raw-digits", "overlap", "colors", "contrast"],
+    rules: [...referencesOn(state), "nested-links", "empty-rows", "raw-digits", "overlap", "colors", "contrast"],
     window: true,
     expects: [],
     shots: [{ widths: BASE_WIDTH }],
@@ -315,8 +316,9 @@ function hostDetails(state: string): Entry {
 }
 
 // The details of a node of the tree of a state: the first node of a kind in the order of the tree, or the first node
-// that is not found, over the tree as it opens.
-function nodeDetails(state: string, step: Step, part: string): Entry {
+// that is not found, over the tree as it opens; with the marks of its status, but for a node that is not found, which
+// has no status, and for a kind whose health is N/A, which draws none (P10, "Every entry with a mark").
+function nodeDetails(state: string, step: Step, part: string, marks: boolean): Entry {
   return {
     view: TREE_PAGE,
     place: "node-details",
@@ -326,7 +328,14 @@ function nodeDetails(state: string, step: Step, part: string): Entry {
     namespaces: "of-state",
     steps: [step],
     parts: [{ testId: part === "not-found" ? "capi-node-section-place" : "capi-node-section-metadata" }],
-    rules: ["empty-rows", "raw-digits", "overlap"],
+    rules: [
+      ...referencesOn(state),
+      "nested-links",
+      "empty-rows",
+      "raw-digits",
+      "overlap",
+      ...(marks ? (["colors", "contrast"] as const) : []),
+    ],
     window: true,
     expects: [],
     shots: [{ part, widths: BASE_WIDTH }],
@@ -334,8 +343,17 @@ function nodeDetails(state: string, step: Step, part: string): Entry {
   };
 }
 
-// A state that is not the happy one, at an address, with what it shows; no rule reads elements there.
-function notHappy(view: ViewRef, place: Place, state: string, way: Way, parts: readonly Part[]): Entry {
+// A state that is not the happy one, at an address, with what it shows: the rule of overlap reads its header and the
+// width of its document, and the rule of nested links its controls, where its view draws one, an `a` or a `button`
+// (P10, "Every entry").
+function notHappy(
+  view: ViewRef,
+  place: Place,
+  state: string,
+  way: Way,
+  parts: readonly Part[],
+  controls: boolean,
+): Entry {
   return {
     view,
     place,
@@ -345,7 +363,7 @@ function notHappy(view: ViewRef, place: Place, state: string, way: Way, parts: r
     namespaces: "every-state",
     steps: [],
     parts,
-    rules: [],
+    rules: controls ? ["nested-links", "overlap"] : ["overlap"],
     window: false,
     expects: [],
     shots: [{ widths: BASE_WIDTH }],
@@ -366,7 +384,17 @@ export const DEFINITIONS_ENTRIES: readonly Entry[] = [
     namespaces: "every-state",
     steps: [],
     parts: [{ columns: CLUSTERS_COLUMNS }],
-    rules: ["empty-cells", "one-line", "tooltips", "overlap", "raw-digits", "colors", "contrast", "resize"],
+    rules: [
+      "nested-links",
+      "empty-cells",
+      "one-line",
+      "tooltips",
+      "overlap",
+      "raw-digits",
+      "colors",
+      "contrast",
+      "resize",
+    ],
     window: true,
     expects: [],
     shots: [{ widths: PAGE_WIDTHS }],
@@ -381,7 +409,8 @@ export const DEFINITIONS_ENTRIES: readonly Entry[] = [
     namespaces: "with-no-cluster",
     steps: [],
     parts: [{ columns: CLUSTERS_COLUMNS }],
-    rules: ["empty-state"],
+    // No `a` and no `button`: no row, and no filter, whose link the header and the empty state of the host draw.
+    rules: ["empty-state", "overlap"],
     window: false,
     expects: [],
     shots: [{ widths: BASE_WIDTH }],
@@ -396,20 +425,30 @@ export const DEFINITIONS_ENTRIES: readonly Entry[] = [
     namespaces: "every-state",
     steps: [{ search: NO_MATCH_WORDS }],
     parts: [{ columns: CLUSTERS_COLUMNS }],
-    rules: ["empty-state"],
+    // The links of the host for the filter of the search: "Filtered" in the header, "Reset filters?" in the empty state.
+    rules: ["empty-state", "nested-links", "overlap"],
     window: false,
     expects: [],
     shots: [{ widths: BASE_WIDTH }],
     judgment: [WORDS],
   },
   ...SET_STATES.map((state) => clusterDetails(state.name)),
-  notHappy(CLUSTERS_PAGE, "cluster-details", "not-found", { page: "clusters", details: MISSING }, [
-    { text: "Cluster: pre-review-not-found" },
-    { testId: "capi-details-not-found" },
-  ]),
-  notHappy(CLUSTERS_PAGE, "cluster-details", "address-with-no-cluster", { page: "clusters", details: "pre-review" }, [
-    { testId: "capi-details-invalid" },
-  ]),
+  notHappy(
+    CLUSTERS_PAGE,
+    "cluster-details",
+    "not-found",
+    { page: "clusters", details: MISSING },
+    [{ text: "Cluster: pre-review-not-found" }, { testId: "capi-details-not-found" }],
+    false,
+  ),
+  notHappy(
+    CLUSTERS_PAGE,
+    "cluster-details",
+    "address-with-no-cluster",
+    { page: "clusters", details: "pre-review" },
+    [{ testId: "capi-details-invalid" }],
+    false,
+  ),
   ...PANEL_STATES.map(hostDetails),
   ...SET_STATES.map((state) => clusterTree(state.name, false)),
   ...EXPANDED_TREES.map((state) => clusterTree(state, true)),
@@ -422,26 +461,42 @@ export const DEFINITIONS_ENTRIES: readonly Entry[] = [
     namespaces: "of-state",
     steps: [{ search: NO_MATCH_WORDS }],
     parts: [{ columns: TREE_COLUMNS }],
-    rules: ["empty-state"],
+    // No row, and the search and the refresh of the host, which are no `a` and no `button`.
+    rules: ["empty-state", "overlap"],
     window: false,
     expects: [],
     shots: [{ widths: BASE_WIDTH }],
     judgment: [WORDS],
   },
-  notHappy(TREE_PAGE, "cluster-tree", "no-cluster-named", { page: "cluster-tree" }, [
-    { testId: "capi-tree-no-cluster" },
-  ]),
-  notHappy(TREE_PAGE, "cluster-tree", "address-with-no-cluster", { page: "cluster-tree", cluster: "pre-review" }, [
-    { testId: "capi-tree-invalid" },
-  ]),
-  notHappy(TREE_PAGE, "cluster-tree", "not-found", { page: "cluster-tree", cluster: MISSING }, [
-    { testId: "capi-tree-not-found" },
-  ]),
-  nodeDetails("rolling-out", { nodeOf: "Machine" }, "machine"),
-  nodeDetails("no-status", { nodeOf: "IPAddressClaim" }, "ipaddressclaim"),
-  nodeDetails("deleting", { nodeNotFound: true }, "not-found"),
-  nodeDetails("remediation", { nodeOf: "Machine" }, "machine"),
-  nodeDetails("kamaji-healthy", { nodeOf: "KamajiControlPlane" }, "kamajicontrolplane"),
+  notHappy(
+    TREE_PAGE,
+    "cluster-tree",
+    "no-cluster-named",
+    { page: "cluster-tree" },
+    [{ testId: "capi-tree-no-cluster" }],
+    true,
+  ),
+  notHappy(
+    TREE_PAGE,
+    "cluster-tree",
+    "address-with-no-cluster",
+    { page: "cluster-tree", cluster: "pre-review" },
+    [{ testId: "capi-tree-invalid" }],
+    false,
+  ),
+  notHappy(
+    TREE_PAGE,
+    "cluster-tree",
+    "not-found",
+    { page: "cluster-tree", cluster: MISSING },
+    [{ testId: "capi-tree-not-found" }],
+    true,
+  ),
+  nodeDetails("rolling-out", { nodeOf: "Machine" }, "machine", true),
+  nodeDetails("no-status", { nodeOf: "IPAddressClaim" }, "ipaddressclaim", true),
+  nodeDetails("deleting", { nodeNotFound: true }, "not-found", false),
+  nodeDetails("remediation", { nodeOf: "Machine" }, "machine", true),
+  nodeDetails("kamaji-healthy", { nodeOf: "KamajiControlPlane" }, "kamajicontrolplane", true),
   notHappy(
     TREE_PAGE,
     "node-details",
@@ -452,6 +507,7 @@ export const DEFINITIONS_ENTRIES: readonly Entry[] = [
       details: "cluster.x-k8s.io/Machine/pre-review-not-found",
     },
     [{ testId: "capi-tree-details-absent" }],
+    false,
   ),
   notHappy(
     TREE_PAGE,
@@ -459,6 +515,7 @@ export const DEFINITIONS_ENTRIES: readonly Entry[] = [
     "address-with-no-node",
     { page: "cluster-tree", cluster: clusterAddressOf("healthy"), details: "pre-review" },
     [{ testId: "capi-tree-details-invalid" }],
+    false,
   ),
 ];
 
