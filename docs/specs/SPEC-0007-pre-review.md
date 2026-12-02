@@ -3223,11 +3223,10 @@ its 1500 seconds, of which the walk took about two minutes, from the start of
 its session to the end of its check of "Safety", at 1280 by 900 with no
 screenshot, no resize and no tooltip; its 70 entries opened in 8.9, 50.9,
 18.4, 20.9 and 8.4 seconds by place, with the 30 references that four of them
-followed.
-So the limit of the step needs no change, the walk needs no step of its own
-and no apply of its own (P4, P6), and the places share the room that the step
-leaves (the limits above). The second pull request measures the walk of the
-demo, the start of the application and the command.
+followed. So the limit of the step needs no change, the walk needs no step of
+its own and no apply of its own (P4, P6), and the places share the room that
+the step leaves (the limits above). The second pull request measures the walk
+of the demo, the start of the application and the command.
 
 What this pull request leaves: the resize of a column, the screenshots and the
 sizes, which run under the command; the keyboard path and its plants, and
