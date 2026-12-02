@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { statesOf } from "../../../e2e/scripts/sets.mts";
 import { EXPECTED_LOOKS, EXPECTED_REASONS } from "../../../integration/__tests__/overview-expectations";
 import { CAPTURE, STATES } from "../../../test/fixture-sets";
+import { hostObject } from "../../../test/host-stores";
 import { objectsOfStates, sourceOf } from "../../../test/view-sources";
 import { rowCells } from "./cluster-cells";
 import { clusterObjectsOf, clusterRowOf, indexContext, StatusMemo } from "./context";
@@ -87,6 +88,29 @@ describe("the objects of a Cluster (P4, P6)", () => {
         read: { state: "not found", reason: "No such object is in the namespace of the Cluster." },
       }),
     ]);
+  });
+
+  it("give each of two Clusters of one namespace the MachineHealthChecks that name it in spec.clusterName alone", () => {
+    const { clusters } = clustersOf(["healthy"], {}, (objects) => {
+      const cluster = objects.find((object) => object.kind === "Cluster") as Fields;
+      const check = objects.find((object) => object.kind === "MachineHealthCheck") as Fields;
+      const copy = (object: Fields, name: string, spec: Fields) => {
+        const data = JSON.parse(JSON.stringify(object)) as Fields;
+
+        return hostObject({ ...data, metadata: { ...data.metadata, name, uid: `uid-${name}` }, spec }) as Fields;
+      };
+
+      objects.push(
+        copy(cluster, "other", cluster.spec),
+        copy(check, "other-check", { ...JSON.parse(JSON.stringify(check.spec)), clusterName: "other" }),
+      );
+    });
+    const healthy = named(clusters, "healthy");
+    const other = clusters.find((cluster) => cluster.id === "freelens-capi-healthy/other");
+
+    expect(healthy.roles.healthChecks).toHaveLength(2);
+    expect(healthy.roles.healthChecks.map((object) => object.name)).not.toContain("other-check");
+    expect(other?.roles.healthChecks.map((object) => object.name)).toEqual(["other-check"]);
   });
 
   it("wait while the Machines of the namespace load, so that what counts them waits", () => {
