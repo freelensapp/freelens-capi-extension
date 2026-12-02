@@ -3,15 +3,18 @@ import { statesOf } from "../../../e2e/scripts/sets.mts";
 import { EXPECTED_LOOKS, EXPECTED_REASONS } from "../../../integration/__tests__/overview-expectations";
 import { CAPTURE, STATES } from "../../../test/fixture-sets";
 import { hostObject } from "../../../test/host-stores";
-import { objectsOfStates, sourceOf } from "../../../test/view-sources";
+import { objectsOfStates, RESOLVED, sourceOf } from "../../../test/view-sources";
 import { rowCells } from "./cluster-cells";
+import { UNREAD_WORDS } from "./cluster-details";
 import { clusterObjectsOf, clusterRowOf, indexContext, StatusMemo } from "./context";
 import { NONE_TOOLTIP, NONE_WORDS, objectsOfCluster, overviewClusterOf, whereCell } from "./overview-cells";
 import { OVERVIEW_GROUPS, panelOf } from "./overview-counts";
 
 import type { ClusterObject, ObjectStatus } from "../status/index";
+import type { ContextObjects } from "./context";
 import type { OverviewCluster } from "./overview-cells";
 import type { OverviewObject } from "./overview-counts";
+import type { UnreadReason } from "./references";
 
 // Cases of SPEC-0006, "Tests", "Unit", `overview-cells.test.ts` (P6): the objects of each Cluster as the overview reads
 // them, every Machine labelled with its name among them, and those that a reference names and that the overview cannot
@@ -120,6 +123,143 @@ describe("the objects of a Cluster (P4, P6)", () => {
     expect(whereCell(healthy).pending).toBe(true);
     expect(panelOf("Machine", healthy.roles.machines)).toEqual({ kind: "Machine", state: "pending" });
   });
+});
+
+// The Cluster of `healthy`, with the reads, the objects or the index of the context that a case changes.
+function healthyWith(
+  options: Parameters<typeof sourceOf>[1] = {},
+  change?: (objects: Fields[]) => void,
+  override?: (objects: ContextObjects) => Partial<ContextObjects>,
+): OverviewCluster {
+  const objects = objectsOfStates(["healthy"]);
+
+  change?.(objects as unknown as Fields[]);
+
+  const contextObjects = sourceOf(objects, options).objects();
+  const index = indexContext({ ...contextObjects, ...override?.(contextObjects) });
+  const cluster = objects.find((object) => object.kind === "Cluster") as unknown as ClusterObject;
+
+  return overviewClusterOf(clusterObjectsOf(index, cluster, CAPTURE, new StatusMemo()));
+}
+
+function clusterOf(objects: Fields[]): Fields {
+  return objects.find((object) => object.kind === "Cluster") as Fields;
+}
+
+const REFUSAL = { refused: true, message: "forbidden" };
+
+describe("the objects that a reference of a Cluster names and that the overview cannot give (P4; SPEC-0004, P18)", () => {
+  const classOf = (cluster: OverviewCluster) =>
+    cluster.roles.clusterClass.map(({ name, namespace, read }) => ({ name, namespace, read }));
+
+  it("give a ClusterClass in a namespace that the filter leaves out Not read, its namespace not among those read", () => {
+    const cluster = healthyWith({}, (objects) => {
+      const topology = clusterOf(objects).spec.topology;
+
+      topology.classRef = { ...topology.classRef, namespace: "freelens-capi-elsewhere" };
+    });
+
+    expect(classOf(cluster)).toEqual([
+      {
+        name: "quick-start",
+        namespace: "freelens-capi-elsewhere",
+        read: { state: "not read", reason: "Its namespace is not among the namespaces that the overview reads." },
+      },
+    ]);
+  });
+
+  it.each<[string, () => OverviewCluster, string, { state: string; reason: string }]>([
+    [
+      "whose kind is held back in its namespace",
+      () => healthyWith({ failures: { clusterClasses: [REFUSAL] } }),
+      "quick-start",
+      { state: "not read", reason: "Its kind could not be read in the namespace of the Cluster." },
+    ],
+    [
+      "whose kind the cluster does not serve",
+      () => healthyWith({}, undefined, () => ({ clusterClasses: { key: undefined, items: [] } })),
+      "quick-start",
+      { state: "not read", reason: "This cluster serves no such kind." },
+    ],
+    [
+      "that is not found",
+      () =>
+        healthyWith({}, (objects) => {
+          const topology = clusterOf(objects).spec.topology;
+
+          topology.classRef = { ...topology.classRef, name: "gone" };
+        }),
+      "gone",
+      { state: "not found", reason: "No such object is in the namespace of the Cluster." },
+    ],
+  ])("give a ClusterClass %s with its state and its words", (_way, cluster, name, read) => {
+    expect(classOf(cluster())).toEqual([{ name, namespace: "freelens-capi-healthy", read }]);
+  });
+
+  const roles = [
+    ["controlPlane", "kubeadmControlPlanes", "controlPlanes", "controlPlaneRef", "KubeadmControlPlane"],
+    ["infrastructure", "devClusters", "infrastructures", "infrastructureRef", "DevCluster"],
+  ] as const;
+  const reasons: readonly UnreadReason[] = [
+    "definition-refused",
+    "definition-failed",
+    "no-known-version",
+    "not-served",
+    "version-not-served",
+    "kind-not-read",
+    "not-found",
+  ];
+
+  it.each(roles.flatMap((role) => reasons.map((reason) => [role[0], reason, role] as const)))(
+    "give the %s of a Cluster that the overview cannot give, for %s, its state and the words of SPEC-0004, P18",
+    (role, reason, [, name, map, field, kind]) => {
+      const options: Parameters<typeof sourceOf>[1] =
+        reason === "kind-not-read"
+          ? { failures: { [name]: [REFUSAL] } }
+          : reason === "definition-refused" ||
+              reason === "definition-failed" ||
+              reason === "no-known-version" ||
+              reason === "not-served"
+            ? {
+                resolutions: {
+                  [name]: {
+                    state: "unresolved",
+                    reference: RESOLVED[name].reference,
+                    reason,
+                    failure: reason === "definition-refused" ? REFUSAL : undefined,
+                  },
+                },
+              }
+            : {};
+      const cluster = healthyWith(
+        options,
+        reason === "not-found"
+          ? (objects) => {
+              const spec = clusterOf(objects).spec;
+
+              spec[field] = { ...spec[field], name: "gone" };
+            }
+          : undefined,
+        reason === "version-not-served"
+          ? (objects) => ({
+              [map]: new Map(
+                [...(objects[map] ?? [])].map(([id, kindObjects]) => [
+                  id,
+                  { ...kindObjects, key: undefined, items: [] },
+                ]),
+              ),
+            })
+          : undefined,
+      );
+
+      expect(cluster.roles[role]).toEqual([
+        expect.objectContaining({
+          kind,
+          read: { state: reason === "not-found" ? "not found" : "not read", reason: UNREAD_WORDS[reason] },
+        }),
+      ]);
+    },
+  );
 });
 
 describe("the cell Where (P6)", () => {
