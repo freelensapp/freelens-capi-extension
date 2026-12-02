@@ -4583,7 +4583,11 @@ and not by the maintainer, each for the review of the milestone:
   case 14 runs last, with the cluster of the identity opened again after its
   kubeconfig is written with the namespace of `healthy` in its context, and
   written back without it at its end, the list of the namespaces refused on any
-  page.
+  page, and what the start page of the host reads granted in that namespace too
+  (`startPage` of the access), since a frame that knows that namespace alone
+  shows its start page there. Cases 10 and 11 end, as case 13 does, with the
+  read refused again in a frame loaded again, so that the notice of a read made
+  once over the whole cluster and not followed does not reach the next case.
 - **The session of the real tier.** The scripts give the session of the real
   project `upgradePlan`, the pinned `clusterctl upgrade plan` with their
   configuration, read from its standard output alone; the rows of its tables
@@ -4630,6 +4634,10 @@ What the spec gets wrong or leaves unsaid, and the rule taken:
   limits of the times of the large management cluster from what it measures;
   no session of it ran before CI, so the steps record the times and assert the
   time of a view alone, and the limits follow the first run.
+- Step 3 asks that the list draw twenty rows in a height of its own; the list
+  of the host draws ten rows beyond those in view once it is ready, so that the
+  24 Clusters of the fixtures are all drawn, and the step asserts twenty rows at
+  least, a list that scrolls itself and a page that scrolls as a whole.
 - Case 11 assumes that the overview reaches its list in a frame whose host
   could not list the definitions; whether the host registers the API of the
   Clusters there, so that the page is not in a state before the list, is what
