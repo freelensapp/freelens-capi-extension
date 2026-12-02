@@ -3093,6 +3093,9 @@ readers, under the delegation for M1:
   in the value of a row of the details (F9). The element of the extension
   around the mark, which the reader compared with before, takes a color
   authored on it together with the word.
+- A reference to the tree is judged by the title of the page of the tree,
+  "Cluster Tree: <name>, <namespace>", beside the page and the parameter
+  `cluster` of its address.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on

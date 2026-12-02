@@ -306,6 +306,7 @@ describe("what a reference opened (P10; F17)", () => {
       page: "cluster-tree",
       params: { cluster: "freelens-capi-healthy/freelens-capi-healthy", details: node },
       title: `Machine: freelens-capi-healthy/freelens-capi-healthy-x`,
+      treeTitle: "Cluster Tree: freelens-capi-healthy, freelens-capi-healthy",
       states: [],
       activeRow: node,
       notFound: 0,
@@ -324,7 +325,17 @@ describe("what a reference opened (P10; F17)", () => {
       ),
     ).toEqual([]);
     expect(openedProblems(WHERE, { tag: "button", text: "t", opens: "tree:a/b" }, tree)).toEqual([
-      `${WHERE}: the reference "t" opened cluster-tree of freelens-capi-healthy/freelens-capi-healthy, not the tree of a/b`,
+      `${WHERE}: the reference "t" opened cluster-tree "Cluster Tree: freelens-capi-healthy, freelens-capi-healthy" of freelens-capi-healthy/freelens-capi-healthy, not the tree of a/b`,
+    ]);
+    // The tree is judged by its title too: the address of the Cluster, with the page of another Cluster.
+    expect(
+      openedProblems(
+        WHERE,
+        { tag: "button", text: "t", opens: "tree:freelens-capi-healthy/freelens-capi-healthy" },
+        { ...tree, treeTitle: "Cluster Tree: freelens-capi-deleting, freelens-capi-deleting" },
+      ),
+    ).toEqual([
+      `${WHERE}: the reference "t" opened cluster-tree "Cluster Tree: freelens-capi-deleting, freelens-capi-deleting" of freelens-capi-healthy/freelens-capi-healthy, not the tree of freelens-capi-healthy/freelens-capi-healthy`,
     ]);
     expect(openedProblems(WHERE, { tag: "button", text: "p", opens: "page" }, opened)).toEqual([]);
     expect(openedProblems(WHERE, { tag: "button", text: "p", opens: "page" }, tree)).toEqual([

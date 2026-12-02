@@ -346,18 +346,24 @@ export type Reference =
   | { readonly tag: "button"; readonly text: string; readonly opens: string };
 
 // What the frame showed once the reference was followed: the parameters of its address, the title of the drawer of the
-// extension and that of the details of the host over it, with the words of those details, the test ids of the states of
-// an object that is not found that it shows, the row of the tree that is active, and the GETs answered 404 meanwhile.
+// extension and that of the details of the host over it, with the words of those details, the title of the page of
+// the tree, the test ids of the states of an object that is not found that it shows, the row of the tree that is
+// active, and the GETs answered 404 meanwhile.
 export interface Opened {
   readonly page: string;
   readonly params: Readonly<Record<string, string>>;
   readonly title: string;
+  readonly treeTitle?: string;
   readonly hostTitle?: string;
   readonly hostText?: string;
   readonly states: readonly string[];
   readonly activeRow?: string;
   readonly notFound: number;
 }
+
+// The title of the page of the tree of a Cluster, `<title>: <name>, <namespace>`
+// (src/renderer/pages/cluster-tree-page.tsx:132, 600).
+export const TREE_TITLE = "Cluster Tree";
 
 // What the attribute `data-capi-opens` of a button of the details says, split in what it opens and its target.
 export function opensOf(value: string): { readonly what: string; readonly target: string } {
@@ -409,10 +415,18 @@ export function openedProblems(where: string, reference: Reference, opened: Open
         return opened.page === "cluster-tree" && opened.params.details === target && opened.activeRow === target
           ? []
           : [`${name} opened ${opened.page} at the node ${opened.params.details ?? "none"}, not ${target}`];
-      case "tree":
-        return opened.page === "cluster-tree" && opened.params.cluster === target
+      // The page of the tree of that Cluster, by its title (P10, "What opened").
+      case "tree": {
+        const [namespace, cluster] = target.split("/");
+
+        return opened.page === "cluster-tree" &&
+          opened.params.cluster === target &&
+          opened.treeTitle === `${TREE_TITLE}: ${cluster}, ${namespace}`
           ? []
-          : [`${name} opened ${opened.page} of ${opened.params.cluster ?? "no Cluster"}, not the tree of ${target}`];
+          : [
+              `${name} opened ${opened.page} "${opened.treeTitle ?? ""}" of ${opened.params.cluster ?? "no Cluster"}, not the tree of ${target}`,
+            ];
+      }
       case "page":
         return opened.page === "clusters" ? [] : [`${name} opened ${opened.page}, not the page of the Clusters`];
       default:

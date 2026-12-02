@@ -584,6 +584,7 @@ export async function readOpened(frame: Frame, notFound: number): Promise<Opened
           .at(-1) ?? "",
       params: { ...params, kubeDetails: params["kube-details"] ?? "" },
       title: titleOf(own),
+      treeTitle: document.querySelector("[data-testid='capi-tree-title']")?.textContent?.trim(),
       hostTitle: host === null ? undefined : titleOf(host),
       hostText: host === null ? undefined : (host.textContent ?? "").trim(),
       states: states.filter((id) => document.querySelector(`[data-testid="${id}"]`) !== null),
