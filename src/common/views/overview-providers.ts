@@ -145,7 +145,8 @@ export type ProviderKinds =
 
 // The column Controller: the spinner while `controllers` is not given yet; the availability that it gives the model,
 // Available or Not available; or "Not known", always with why (P10): nothing that was read names it, over the whole
-// cluster; a source of the read held back; a Deployment of its label that writes no `Available`; with no Deployment of
+// cluster; a source of the read held back; a Deployment of its label that writes no `Available`, or a status of it
+// other than `True` and `False`, given with it; with no Deployment of
 // its label read, its object of the operator that writes no `Ready`, or a status of it other than `True` and `False`,
 // or objects of the operator of its label that do not agree; the read did not cover the whole cluster, with the
 // namespaces that it covered; or the cluster does not serve the Clusters at v1beta2, where the providers are not read
@@ -153,11 +154,8 @@ export type ProviderKinds =
 export type ProviderController =
   | { readonly state: "pending" }
   | { readonly state: "known"; readonly availability: ControllerAvailability }
-  | {
-      readonly state: "not-known";
-      readonly why: "no-object" | "not-read" | "no-condition" | "operators-disagree" | "clusters-not-served";
-    }
-  | { readonly state: "not-known"; readonly why: "no-ready"; readonly status?: string }
+  | { readonly state: "not-known"; readonly why: "no-object" | "not-read" | "operators-disagree" | "clusters-not-served" }
+  | { readonly state: "not-known"; readonly why: "no-condition" | "no-ready"; readonly status?: string }
   | { readonly state: "not-known"; readonly why: "not-covered"; readonly namespaces: readonly string[] };
 
 // A Deployment of a provider, as the tooltip of the column Controller names it: its name, its namespace, the status of
@@ -296,7 +294,16 @@ function controllerOf(
     return { state: "not-known", why: "no-object" };
   }
   if (availability.available !== "unknown") return { state: "known", availability };
-  if (deployments.length > 0) return { state: "not-known", why: "no-condition" };
+  if (deployments.length > 0) {
+    // The first Deployment, by its name, that writes no `Available`, or a status of it other than `True` and `False`.
+    const unknown = deployments.find((line) => line.available !== "True" && line.available !== "False");
+
+    return {
+      state: "not-known",
+      why: "no-condition",
+      ...(unknown?.available === undefined ? {} : { status: unknown.available }),
+    };
+  }
   return operatorUnknown(objects);
 }
 
@@ -599,7 +606,9 @@ export function controllerWhy(controller: ProviderController): string | undefine
     case "not-read":
       return "The Deployments of the providers, or the kinds of the Cluster API Operator, could not be read.";
     case "no-condition":
-      return "A Deployment of this provider writes no Available yet.";
+      return controller.status === undefined
+        ? "A Deployment of this provider writes no Available yet."
+        : `A Deployment of this provider writes Available ${controller.status}, neither True nor False.`;
     case "no-ready":
       return controller.status === undefined
         ? "No Deployment of this provider was read, and its object of the Cluster API Operator writes no Ready yet."

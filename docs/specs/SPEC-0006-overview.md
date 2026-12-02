@@ -4039,7 +4039,9 @@ and not by the maintainer, each for the review of the milestone:
   it other than `True` and `False`, which the words give, and objects of the
   operator of one label, as two in two namespaces, that do not agree on
   `Ready`, which `controllers` reads as not known; so the column never shows
-  an availability not known without its reason.
+  an availability not known without its reason. A Deployment that writes
+  `Available` with a status other than `True` and `False`, as `Unknown`, is
+  said with that status, and never as one that writes no `Available`.
 - **Every contract that a definition declares.** The column Contract shows
   "the contract versions that the labels of its definitions declare,
   `v1beta2` and `v1beta1`, as the parser reads them", where the parser of

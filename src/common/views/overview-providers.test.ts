@@ -324,6 +324,30 @@ describe("the column Controller", () => {
     ).toEqual({ state: "pending" });
   });
 
+  it("is Not known with why for a Deployment that writes Available Unknown, never that it writes no Available", () => {
+    const written = {
+      ...deployment("capi-controller-manager", "capi-system", "cluster-api"),
+      status: { conditions: [{ type: "Available", status: "Unknown" }] },
+    };
+    const controller = rowOf(
+      providerRows(
+        input({
+          providers: { sources: [source("deployments", [written])] },
+          controllers: { state: "given", record: { "cluster-api": { available: "unknown" } } },
+        }),
+      ),
+      "cluster-api",
+    )?.controller;
+
+    expect(controller).toEqual({ state: "not-known", why: "no-condition", status: "Unknown" });
+    expect(controller === undefined ? undefined : controllerWhy(controller)).toBe(
+      "A Deployment of this provider writes Available Unknown, neither True nor False.",
+    );
+    expect(controllerWhy({ state: "not-known", why: "no-condition" })).toBe(
+      "A Deployment of this provider writes no Available yet.",
+    );
+  });
+
   it("is Not known with why where no Deployment is read and the object of the operator writes no Ready, or another status of it", () => {
     const controllerFrom = (object: KubeObjectData) =>
       rowOf(
