@@ -385,6 +385,9 @@ describe("the sessions and their variables (P2)", () => {
   });
 });
 
+// A command that no workstation has, by a name built at run time, which no tool takes for a binary of the project.
+const MISSING_COMMAND = ["freelens-capi", "pre-review", "missing-command"].join("-");
+
 describe("the start and the end of the application (P2; F6)", () => {
   it("say when the process that the command started had ended before the end, its processes neither checked nor ended", () => {
     expect(endedBeforeProblems(true)).toEqual([]);
@@ -401,7 +404,7 @@ describe("the start and the end of the application (P2; F6)", () => {
   });
 
   it("name a listing of the processes that could not be read as a problem of the end, never a throw before its TERM", () => {
-    const failed = spawnSync("freelens-capi-pre-review-no-such-ps", ["-A", "-o", "pid=", "-o", "ppid="], {
+    const failed = spawnSync(MISSING_COMMAND, ["-A", "-o", "pid=", "-o", "ppid="], {
       encoding: "utf8",
     });
 
@@ -413,7 +416,7 @@ describe("the start and the end of the application (P2; F6)", () => {
   });
 
   it("hold the error of a spawn that failed, a command that the workstation does not have, for the wait for the start, never as an error that nothing handles", async () => {
-    const child = spawn("freelens-capi-pre-review-no-such-command", ["-a", "pnpm", "dev"], {
+    const child = spawn(MISSING_COMMAND, ["-a", "pnpm", "dev"], {
       detached: true,
       stdio: "ignore",
     });
