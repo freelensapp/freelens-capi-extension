@@ -29,8 +29,14 @@ import {
 } from "../e2e/scripts/pre-review-catalog.mts";
 import { SET_STATES } from "../e2e/scripts/sets.mts";
 import { CLUSTER_SIDEBAR } from "../integration/__tests__/extension-pages";
+import { TREE_CLUSTERS } from "../integration/__tests__/tree-expectations";
+import { buildTree, indexTree } from "../src/common/views/cluster-tree";
+import { fixtureSet } from "./fixture-sets";
+import { treeSourceOf } from "./tree-sources";
 
 import type { Entry, NotOpened } from "../e2e/scripts/pre-review-catalog.mts";
+import type { KubeObjectData } from "../src/common/status/index";
+import type { TreeNode } from "../src/common/views/cluster-tree";
 
 const repository = join(import.meta.dirname, "..");
 
@@ -411,5 +417,42 @@ describe("the parts of the details of a node (P9)", () => {
     expect(nodeKindOf("cluster.x-k8s.io/Cluster/freelens-capi-md")).toBe("Cluster");
     expect(nodeKindOf("cluster.x-k8s.io/ClusterClass/other/quick-start")).toBe("ClusterClass");
     expect(nodeKindOf("addons.cluster.x-k8s.io/ClusterResourceSet/cni-kindnet")).toBe("ClusterResourceSet");
+  });
+});
+
+describe("the kinds of the nodes of the demo (P7)", () => {
+  // The kinds of the objects of the tree of the Cluster of a state of the fixtures, each once, in the order of the tree.
+  function kindsOfTree(state: string): string[] {
+    const name = TREE_CLUSTERS[state];
+    const source = treeSourceOf(fixtureSet(state) as unknown as KubeObjectData[], {
+      cluster: { namespace: name, name },
+    });
+    const outcome = buildTree(indexTree(source.clusters, source.objects), name, name);
+    const kinds: string[] = [];
+    const walk = (node: TreeNode) => {
+      if (node.form === "object" && !kinds.includes(node.kind)) kinds.push(node.kind);
+      for (const child of node.children) walk(child);
+    };
+
+    if (outcome.state !== "found") throw new Error(`No tree of ${state}`);
+    walk(outcome.tree.root);
+    return kinds;
+  }
+
+  it("are the kinds of the tree of the fixtures captured from the template of each workload cluster, in the order of the tree", () => {
+    const commands = readFileSync(join(repository, "e2e/scripts/commands.mts"), "utf8");
+    const states = readFileSync(join(repository, "e2e/scripts/states.mts"), "utf8");
+    // The capture of a state of the fixtures, from `name: "<state>"` to the end of its function `capture`.
+    const captureOf = (state: string) => states.slice(states.indexOf(`name: "${state}"`)).split("\n  },\n")[0];
+
+    // The workload clusters of the demo, and the captures of `healthy` and `machine-pools`, from the same templates.
+    expect(commands).toContain('{ name: "freelens-capi-md", flavor: "development", workers: 2, kindnet: true }');
+    expect(commands).toContain('{ name: "freelens-capi-mp", flavor: "development-mp", workers: 1, kindnet: false }');
+    expect(captureOf("healthy")).toContain('{ flavor: "development", controlPlane: 1, workers: 2, kindnet: true }');
+    expect(captureOf("machine-pools")).toContain(
+      '{ flavor: "development-mp", controlPlane: 1, workers: 1, kindnet: false }',
+    );
+    expect(DEMO_NODE_KINDS["demo-md"]).toEqual(kindsOfTree("healthy"));
+    expect(DEMO_NODE_KINDS["demo-mp"]).toEqual(kindsOfTree("machine-pools"));
   });
 });

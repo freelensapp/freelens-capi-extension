@@ -550,8 +550,10 @@ export const DEMO_CLUSTERS: Readonly<Record<string, string>> = {
 };
 
 // The kinds of the nodes of each tree of the demo whose details the walk opens, the first node of each in the order of
-// the tree, each photographed: those that the walk of the tree of TRY-IT.md names, and those of the fixtures captured
-// from a Cluster of the same template, `healthy` and `machine-pools` (P7, P12).
+// the tree, each photographed: every kind that the tree of each workload cluster holds, as the tree of the fixtures
+// captured from a Cluster of the same template gives them, `healthy` for `freelens-capi-md`, both from the template
+// `development` with kindnet applied by a ClusterResourceSet, and `machine-pools` for `freelens-capi-mp`, both from
+// `development-mp` with no network add-on (`e2e/scripts/commands.mts`, `e2e/scripts/states.mts`; P7, P12).
 export const DEMO_NODE_KINDS: Readonly<Record<string, readonly string[]>> = {
   "demo-md": [
     "Cluster",
@@ -560,10 +562,13 @@ export const DEMO_NODE_KINDS: Readonly<Record<string, readonly string[]>> = {
     "Machine",
     "DevMachine",
     "KubeadmConfig",
+    "DevMachineTemplate",
     "MachineDeployment",
     "MachineSet",
+    "KubeadmConfigTemplate",
     "ClusterClass",
     "ClusterResourceSet",
+    "ClusterResourceSetBinding",
     "MachineHealthCheck",
   ],
   "demo-mp": [
@@ -573,7 +578,9 @@ export const DEMO_NODE_KINDS: Readonly<Record<string, readonly string[]>> = {
     "Machine",
     "DevMachine",
     "KubeadmConfig",
+    "DevMachineTemplate",
     "MachinePool",
+    "DevMachinePool",
     "ClusterClass",
     "MachineHealthCheck",
   ],
