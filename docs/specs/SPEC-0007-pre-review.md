@@ -3308,6 +3308,11 @@ readers, under the delegation for M1:
   the walk yet (P17, "A cluster"): its session reads the overview there. Only CI
   shows whether the walk passes on the overview; a check that finds a defect of
   the view is recorded and left to the main session, never a rule made looser.
+- Decided in the second fix round of that pull request: its run in CI waited
+  in vain for the parts of the entry `every-state` of the overview, whose test
+  ids the page draws in the state of its list, so the two other entries did
+  not open. The wait names the parts that it did not find, so that the next run
+  tells which; the parts of the entries stay as they are until it does.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on
