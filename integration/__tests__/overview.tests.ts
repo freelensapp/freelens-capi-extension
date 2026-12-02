@@ -1392,9 +1392,14 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         expect(why[0], label).toMatch(/^Not known: \S/);
       }
 
-      // The inventory is read whatever the filter selects: the namespace of healthy alone.
+      // The inventory is read whatever the filter selects: the namespace of healthy alone, once the choice has taken
+      // effect, the button "Every Cluster" counting the Cluster of healthy alone, and not before, when the row would
+      // still show what the read of every namespace drew.
       await selectNamespaces(frame, [clusterOf("healthy").namespace]);
       try {
+        await expect
+          .poll(async () => (await filterButtons(overview)).find((button) => button.value === "all")?.text, viewTimeout)
+          .toMatch(/\b1$/);
         await expect.poll(async () => (await cellsOf(INVENTORY.label))[2], viewTimeout).toBe(INVENTORY.version);
         expect((await cellsOf(INVENTORY.label))[3]).toBe(clusterOf("no-status").namespace);
       } finally {
