@@ -362,10 +362,12 @@ jobs:
       # extensions together, which installs the Kamaji extension from the file
       # of its package, which the scripts download from the npm registry and
       # check against its pin, and uninstalls it at its end (SPEC-0028, P18);
-      # and the session of the overview, which reads the fixtures of every
-      # state, writes a status on a worker Machine of healthy and undoes it,
-      # and opens last the cluster with no definition of Cluster API
-      # (SPEC-0006, "In Freelens").
+      # and the session of the overview, which runs first, within 10 minutes
+      # of the apply, since its expectations hold until the deletions of the
+      # fixtures pass their 15 minutes, reads the fixtures of every state,
+      # writes a status on a worker Machine of healthy and undoes it, and opens
+      # last the cluster with no definition of Cluster API (SPEC-0006, "In
+      # Freelens").
       #
       # The tests are deterministic, so a failure is not retried. A failing view
       # costs one view timeout. The step took 7.8 minutes in CI, the large
