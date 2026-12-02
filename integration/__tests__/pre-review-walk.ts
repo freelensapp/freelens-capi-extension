@@ -14,7 +14,7 @@
 // cluster, are the last two of this module (P10, P11). Its name does not match `*.tests.ts`, so Vitest does not
 // collect it as a session.
 
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, readFileSync, realpathSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import * as path from "node:path";
 import {
@@ -1567,11 +1567,29 @@ export function recordsFile(): string | undefined {
   return process.env.TEST_PRE_REVIEW_RECORDS || undefined;
 }
 
-// The paths of this machine that no line of a folder holds: the checkout, the home and the temporary directory (P13).
+// The paths of this machine that no line of a folder holds: the checkout, the home and the temporary directory, and
+// those that their links reach, such as the temporary directory of macOS under `/private` (P13).
 const MACHINE = {
   checkout: path.resolve(import.meta.dirname, "..", ".."),
   home: homedir(),
   temporary: tmpdir(),
+  links: Object.fromEntries(
+    (
+      [
+        [path.resolve(import.meta.dirname, "..", ".."), "<checkout>"],
+        [homedir(), "<home>"],
+        [tmpdir(), "<temporary>"],
+      ] as const
+    ).flatMap(([folder, word]) => {
+      try {
+        const real = realpathSync(folder);
+
+        return real === folder ? [] : [[real, word]];
+      } catch {
+        return [];
+      }
+    }),
+  ),
 };
 
 // Appends a record as it is made, cleaned of the paths of the machine by the function that cleans the report, so that a

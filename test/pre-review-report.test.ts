@@ -493,6 +493,10 @@ describe("the report (P14, P16)", () => {
       "/@fs<freelens>/node_modules/a.js",
     );
     expect(cleanLine("/@fs/Users/some%20one/x.ts", { ...PATHS, home: "/Users/some one" })).toBe("/@fs<home>/x.ts");
+    // A folder that the file system reaches through a link, as the temporary directory of macOS under /private.
+    expect(cleanLine("/private/tmp/pass-1/main.log", { ...PATHS, links: { "/private/tmp": "<temporary>" } })).toBe(
+      "<temporary>/pass-1/main.log",
+    );
   });
 
   it("give a failure of the environment outside a walk, a process that the end of the application left, in the first lines with 2", () => {

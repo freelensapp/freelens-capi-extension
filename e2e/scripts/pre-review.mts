@@ -73,8 +73,31 @@ const ROOT = resolve(import.meta.dirname, "..", "..");
 // The reporter of the pass, by its absolute path, which Vitest loads as it is given (P16).
 const REPORTER = fileURLToPath(new URL("./pre-review-reporter.mts", import.meta.url));
 const ENDPOINT = PASS_ENDPOINT;
-// The paths of the machine that no line of a folder holds; the checkout of Freelens once a form names it (P13).
-const MACHINE = { checkout: ROOT, home: homedir(), temporary: tmpdir(), freelens: undefined as string | undefined };
+// The paths of the machine that no line of a folder holds, and those that their links reach, such as the temporary
+// directory of macOS under `/private`; the checkout of Freelens once a form names it (P13).
+const MACHINE = {
+  checkout: ROOT,
+  home: homedir(),
+  temporary: tmpdir(),
+  freelens: undefined as string | undefined,
+  links: Object.fromEntries(
+    (
+      [
+        [ROOT, "<checkout>"],
+        [homedir(), "<home>"],
+        [tmpdir(), "<temporary>"],
+      ] as const
+    ).flatMap(([path, word]) => {
+      try {
+        const real = realpathSync(path);
+
+        return real === path ? [] : [[real, word]];
+      } catch {
+        return [];
+      }
+    }),
+  ),
+};
 // The ceilings of P2, taken from the workflows until the runs give their own (F7).
 const START_LIMIT = 15 * 60 * 1000;
 const SESSION_LIMITS: Readonly<Record<WalkCluster, number>> = { definitions: 25 * 60 * 1000, demo: 40 * 60 * 1000 };

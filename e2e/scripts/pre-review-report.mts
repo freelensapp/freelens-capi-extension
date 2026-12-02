@@ -203,6 +203,8 @@ export interface MachinePaths {
   readonly temporary: string;
   // The checkout of Freelens of the run, wherever it is, whose files Freelens dev serves under `/@fs/`.
   readonly freelens?: string;
+  // The same folders as the file system reaches them through a link, each with the word of its folder.
+  readonly links?: Readonly<Record<string, string>>;
 }
 
 function escapedPath(path: string): RegExp {
@@ -219,6 +221,7 @@ export function cleanLine(text: string, paths: MachinePaths): string {
     ...(paths.freelens === undefined ? [] : [[paths.freelens, "<freelens>"] as [string, string]]),
     [paths.temporary, "<temporary>"],
     [paths.home, "<home>"],
+    ...Object.entries(paths.links ?? {}),
   ];
 
   return words
