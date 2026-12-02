@@ -792,15 +792,28 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
       // share, the ClusterClass and the ClusterResourceSets, apart from the objects of the Cluster: the step looks
       // again, every node expanded, until a node of its kind is drawn, within the time of a view. Read once, right after
       // the page opened, it found none of those two on the demo, whose case of every node found both later.
+      // What the last look saw, for the failure: `until` takes a throw of its check for a no and reads its deadline
+      // only between two looks, so that one expansion that waits in vain would otherwise hide its own error.
+      let seen = "no look ended";
+
       await until(`a node for the step ${JSON.stringify(step)}`, async () => {
-        await expandAll(tree);
-        row = (await allRows(tree)).find((each) =>
-          "nodeOf" in step ? nodeKindOf(each.id) === step.nodeOf : each.activityWords === "Not found",
-        );
+        try {
+          await expandAll(tree);
+
+          const rows = await allRows(tree);
+
+          row = rows.find((each) =>
+            "nodeOf" in step ? nodeKindOf(each.id) === step.nodeOf : each.activityWords === "Not found",
+          );
+          seen = `the last look read ${rows.length} rows, the last ${rows.at(-1)?.id ?? "none"}`;
+        } catch (error) {
+          seen = `the last look failed: ${error instanceof Error ? error.message : String(error)}`;
+          throw error;
+        }
         return row !== undefined;
       }).catch((error: unknown) => {
         throw new Error(
-          `${entry.place} ${entry.state}: no node for the step ${JSON.stringify(step)}: ${error instanceof Error ? error.message : String(error)}`,
+          `${entry.place} ${entry.state}: no node for the step ${JSON.stringify(step)}: ${error instanceof Error ? error.message : String(error)}; ${seen}`,
         );
       });
       if (row === undefined)

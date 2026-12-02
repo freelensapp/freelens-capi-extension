@@ -3646,6 +3646,16 @@ commit of its own on the same branch:
   ClusterResourceSet draw none, which the kinds that the tree of each workload
   cluster holds brought in. A unit case ties the list to the model of the
   status on the nodes of the tree of the fixtures, each with its role.
+- The step that opens the first node of a kind says, when it finds none, what
+  its last look saw, the rows that it read and the last of them, or the error
+  of its last expansion: the wait takes a throw of its check for a no and
+  reads its deadline only between two looks, so that one expansion that waits
+  in vain hid its own error. The second run in CI found no node of
+  ClusterResourceSet in the tree of `freelens-capi-md` within the minute of
+  the step, while the case of every node opened it later; its node sits under
+  the virtual node of the add-ons and its kind is read from its address, which
+  the case of every node opened, so the cause stays to be read in the next
+  run.
 
 What only CI shows of the fix round: every change to the walks, the sessions
 and the command, whose unit cases try their functions with no effect alone;
