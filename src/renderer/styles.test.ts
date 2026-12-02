@@ -352,3 +352,27 @@ describe("the overview of a management cluster (SPEC-0006, P4, P6, P9, P14, P16)
     expect(rule).toMatch(/outline-offset: -2px;/);
   });
 });
+
+describe("the columns of the list of the overview (SPEC-0006, P6)", () => {
+  const columns = columnsOf(readFileSync(join(RENDERER, "pages", "overview-page.module.scss"), "utf8"));
+  const state = ["activity", "condition", "status"];
+  const domain = ["name", "namespace", "where", "age"];
+
+  it("has a rule for each column, whose class the cells of the page carry", () => {
+    expect([...columns.keys()].sort()).toEqual([...state, ...domain].sort());
+  });
+
+  it("of state keep a minimum width and never shrink", () => {
+    for (const name of state) {
+      expect(columns.get(name)?.shrink, name).toBe(0);
+      expect(columns.get(name)?.minWidth, name).toBeDefined();
+    }
+  });
+
+  it("of the domain shrink, the name, the identity of the row, the least", () => {
+    for (const name of domain) expect(columns.get(name)?.shrink, name).toBeGreaterThan(0);
+    for (const name of domain.filter((column) => column !== "name")) {
+      expect(columns.get("name")?.shrink, name).toBeLessThan(columns.get(name)?.shrink ?? 0);
+    }
+  });
+});
