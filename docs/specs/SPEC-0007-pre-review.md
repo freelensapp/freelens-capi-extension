@@ -3272,6 +3272,15 @@ readers, under the delegation for M1:
   pull request that lands second leaves nothing pending. The case of the
   registrations that names the pending views lists the four, and the case of a
   page more names a page that is not registered.
+- Decided while fixing the first run of `main` after this pull request came
+  there, which failed on `clusters every-state: nested-links: nothing read`,
+  where the run of the pull request had read 24 controls: a list draws its rows,
+  and the controls of its rows, a frame or more after the parts that the walk
+  waits for, and the reader of nested links read once, first among the readers
+  of an entry. It now reads again until it finds a control, within 10 seconds,
+  since an entry gets that rule only when its view draws an `a` or a `button`;
+  an entry that draws none by then still reads nothing. The wait reads the page,
+  so it has no unit case: only the walk in CI shows it.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on
