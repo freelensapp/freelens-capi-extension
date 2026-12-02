@@ -202,6 +202,11 @@ describe("the details of a node (P17)", () => {
         expect(valueOf("capi-node-place").toLowerCase(), where).toMatch(
           new RegExp(`^${details.place.role.toLowerCase()}`),
         );
+        // The row Activities says something for every node with a status section: its activities, Idle or Unknown,
+        // or N/A for a kind with no status that is not deleting (SPEC-0003, P16).
+        if (details.status !== undefined && !details.status.pending) {
+          expect(rowNamed("Activities").querySelector(".value")?.textContent, `${where} Activities`).not.toBe("");
+        }
         if (details.status === undefined && details.unread !== undefined) {
           expect(valueOf("capi-node-unread"), where).toMatch(
             new RegExp(`^${details.unread.words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`),
@@ -255,6 +260,21 @@ describe("the details of a node (P17)", () => {
     );
 
     expect(nodes.length).toBeGreaterThan(200);
+  });
+
+  it("of the IPAddress of no-status, whose kind has no status: N/A in the row Activities, with why in its tooltip, as its cell Activity in the tree (SPEC-0003, P16)", () => {
+    const view = stateView("no-status");
+    const node = [...view.tree.nodes.values()].find((each) => each.form === "object" && each.kind === "IPAddress");
+
+    if (node === undefined) throw new Error("No IPAddress in the tree of no-status");
+    rendered(detailsOf(view, node.id));
+
+    const row = rowNamed("Activities");
+
+    expect(within(row).getByTestId("capi-details-no-activity").textContent).toBe("N/A");
+    expect(within(row).getByTestId("capi-details-no-activity-tooltip").textContent).toBe("Its kind has no status.");
+    expect(within(row).getByTestId("capi-details-no-activity").dataset.expandable).toBe("false");
+    expect(rowNamed("Health").querySelector(".value")?.textContent).toBe("N/ANo health: its kind has no status");
   });
 
   it("make the object above a node, an owner that the tree holds and the nodes of a fact buttons that open their nodes", () => {
