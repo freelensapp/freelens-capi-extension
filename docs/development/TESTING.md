@@ -694,8 +694,9 @@ the folder of its theme.
   "Notes and deviations"). `NO_RESET` skips the resets of the check of the
   resize, which runs under the command alone, expects a failure of the
   environment, and gives every column back itself; the plants of the keyboard
-  path, `NO_OUTLINE` and `NO_ENTER`, run on the demo cluster, where the keyboard
-  path runs, with `TEST_KIND_CLUSTER_NAME` naming it.
+  path, `NO_OUTLINE`, `NO_ENTER` and the keyboard half of `MISSING_PART`, run on
+  the demo cluster, where the keyboard path runs, with `TEST_KIND_CLUSTER_NAME`
+  naming it, and the other plants then skip.
 - **Only reads.** `test/pre-review-read-only.test.ts` reads the modules of the
   walk, by the paths of P1, and fails on a call of kubectl with a verb other
   than `get` or with a verb that the call does not write, on kubectl run

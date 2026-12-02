@@ -3451,6 +3451,24 @@ The walk on the demo cluster, decided while implementing it:
   part 1, how to change the theme in part 3, part 5, the pass before a review,
   the folders of the pass left in place in part 6, and in part 4 the activities
   of `freelens-capi-mp`, never Idle (F12).
+- The details of every node of both trees are checked in a case of their own,
+  after the places: every row of an object that the tree draws with every node
+  expanded, `<group>/<kind>/<name>`, opened by the address of the tree that
+  names it, with the checks of the details of a node but the references, which
+  the entries of the first node of each kind follow, and with the colors and the
+  contrast where the details draw a mark; no screenshot, each node named in its
+  problems and its records.
+- The search of the tree of `freelens-capi-md` with words that match is a step
+  of its own, `searchMatching`, which waits for the count of the nodes that
+  match, and the refresh another, `refresh`, which presses the refresh of the
+  tree and waits for its rows; each entry is photographed, `search` and
+  `refreshed`.
+- The keyboard path expects the buttons that the parts of its entry name, so
+  that the keyboard half of `MISSING_PART`, which removes the row Tree from the
+  details of `freelens-capi-md` on the demo cluster, fails it with "Tab does not
+  reach the button". A run with `TEST_KIND_CLUSTER_NAME` naming the demo cluster
+  runs the part of the plants of the keyboard path alone, the other part
+  skipping, and a run on the cluster of the definitions the other alone.
 - The marks of TRY-IT.md name an entry by its place and its state; a step that
   opens nothing of the walk says why: `clusterctl`, the commands of the cluster
   of the definitions, and the Kamaji extension, which the session of the two
@@ -3458,20 +3476,16 @@ The walk on the demo cluster, decided while implementing it:
   document as it is.
 
 What the second pull request still leaves, in its own branch, before it is
-reviewed: every node of both trees of the demo checked, of which the walk opens
-the first of each kind; the search of the tree of `freelens-capi-md` with words
-that match and its refresh, whose entries need a step that waits for a search
-that keeps rows, and whose step of TRY-IT.md is marked by the tree for now; the
-planted build `NO_FOCUS_BACK`; and the keyboard half of `MISSING_PART`, which
-the keyboard path cannot see, since it reads the controls that the page holds,
-so that a button removed is no control that it expects, while the parts of P9
-fail on it. `EnvironmentFailure` is still to be raised at the other places of the
-harness that P16 lists, and the walk of the demo, the start and the command are
-to be measured (F7). None of the sessions of this pull request has run: only the
-CI of its branch runs them. The third pull request keeps its row: the workflow
-of the pass, with the argument of the third form for the walks that a run
-asked, the first full run in CI, and the three planted runs of the command that
-need the application.
+reviewed: the planted build `NO_FOCUS_BACK`, a patch of the details that give no
+focus back on Escape, for the throwaway branch that sees the plants fail, as
+`COLOR`, `DEAD_LINK` and `MISSING_ROW` are; `EnvironmentFailure` at the other
+places of the harness that P16 lists; and the measures of the walk of the demo,
+of the start and of the command (F7). None of the sessions of this pull request
+has run: only the CI of its branch runs them, and the planted runs, the
+plants of the keyboard path among them, are seen failing in CI from a throwaway
+branch. The third pull request keeps its row: the workflow of the pass, with the
+argument of the third form for the walks that a run asked, the first full run in
+CI, and the three planted runs of the command that need the application.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).
