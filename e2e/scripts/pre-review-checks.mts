@@ -470,7 +470,8 @@ export const MARK_ALPHA = 0.2;
 
 // A mark as the reader gives it: where it is, its word, whether its tone is that of Unknown, the colors of its border,
 // of its background and of its word, the token of its tone read through an element made for it in the same frame, and
-// the color that the element that holds the mark computes.
+// the color of the element of the host that holds the mark, the token of its place: `--textColorPrimary` in a row of
+// a list or of the tree, `--drawerItemValueColor` in the value of a row of the details (H9; F9).
 export interface MarkColors {
   readonly where: string;
   readonly word: string;

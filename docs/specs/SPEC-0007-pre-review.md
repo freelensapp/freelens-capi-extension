@@ -3086,6 +3086,13 @@ readers, under the delegation for M1:
   head whose id or title is one of its columns (`judgedCells`): a head renamed
   out of them reads nothing, and fails, rather than passing cells that it never
   judged.
+- The word of a mark is compared with the color of the element of the host
+  that holds it, read as the token of its place through an element made for
+  it, as the token of a tone is read: `--textColorPrimary` in a row of a list or
+  of the tree, and in a row of a table in the details, `--drawerItemValueColor`
+  in the value of a row of the details (F9). The element of the extension
+  around the mark, which the reader compared with before, takes a color
+  authored on it together with the word.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on

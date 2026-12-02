@@ -455,27 +455,44 @@ export interface ReadMark {
 }
 
 // The marks of a subtree, by their tone (`data-tone`): the colors of the border, of the background and of the word,
-// the token of the tone read through an element made for it in the same frame, as `rgb()` (F5), the color that the
-// element that holds the mark computes, and the background of the element under the mark, the nearest that has one.
+// the token of the tone read through an element made for it in the same frame, as `rgb()` (F5), the color of the
+// element of the host that holds the mark, read as the token of its place (F9), and the background of the element under
+// the mark, the nearest that has one.
 // Each is told by its row: the Cluster of a row of the page, the id of a row of the tree, or the label of a row of the
 // details.
 export async function readMarks(root: Locator): Promise<ReadMark[]> {
   return root.evaluate((element, tokens) => {
     const marks: ReadMark[] = [];
 
-    for (const mark of element.querySelectorAll("[data-tone]")) {
-      const tone = mark.getAttribute("data-tone") ?? "";
+    // The color of a token, read through an element made for it in the frame, and removed (F5).
+    const colorOf = (token: string) => {
       const probe = document.createElement("span");
 
-      probe.style.color = `var(${tokens[tone] ?? "--none"})`;
+      probe.style.color = `var(${token})`;
       document.body.append(probe);
 
-      const token = getComputedStyle(probe).color;
+      const color = getComputedStyle(probe).color;
 
       document.body.removeChild(probe);
+      return color;
+    };
 
+    for (const mark of element.querySelectorAll("[data-tone]")) {
+      const tone = mark.getAttribute("data-tone") ?? "";
+      const token = colorOf(tokens[tone] ?? "--none");
       const style = getComputedStyle(mark);
-      const holder = mark.parentElement === null ? "" : getComputedStyle(mark.parentElement).color;
+      // The color of the element of the host that holds the mark, as the token of its place, not as the element of the
+      // extension around the mark computes it, which a color authored on it would change with the word (P10; F9):
+      // `--drawerItemValueColor` in the value of a row of the details, `--textColorPrimary` in a row of a list or of
+      // the tree, and in a cell of a table in the details. Outside both, the color that the parent of the mark
+      // computes.
+      const standing = mark.closest(".TableRow, [role='row'], .DrawerItem > .value");
+      const holder =
+        standing === null
+          ? mark.parentElement === null
+            ? ""
+            : getComputedStyle(mark.parentElement).color
+          : colorOf(standing.matches(".DrawerItem > .value") ? "--drawerItemValueColor" : "--textColorPrimary");
       const row = mark.closest(".TableRow, [role='row'], .DrawerItem");
       const where =
         row === null
