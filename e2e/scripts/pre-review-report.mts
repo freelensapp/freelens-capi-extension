@@ -190,6 +190,7 @@ export function checkRows(
   catalog: readonly Entry[] = CATALOG,
 ): Row[] {
   const places = [...new Set(catalog.map((entry) => entry.place))];
+  const names = new Set(catalog.map(entryName));
   const rows: Row[] = [];
 
   for (const place of places) {
@@ -249,6 +250,16 @@ export function checkRows(
             else held++;
           }
           themes = new Set([...themes, theme]);
+        }
+        // The records of the walk that name no entry of the catalog, those of the case of every node of the trees of the
+        // demo, each counted once under its place and its rule (P7).
+        for (const record of walk?.records ?? []) {
+          if (record.type !== "check" || record.place !== place || record.rule !== rule || names.has(record.entry)) {
+            continue;
+          }
+          read += record.read;
+          if (record.problems.length > 0) failed.push(...record.problems.map((problem) => `${theme}: ${problem}`));
+          else held++;
         }
       }
 

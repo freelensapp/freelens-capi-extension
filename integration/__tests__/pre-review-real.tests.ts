@@ -148,10 +148,19 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
     writeRecord({ type: "check", entry: where, place: entry.place, rule: "theme", read: 2, problems: themeProblems });
   }
 
-  function recordNotRun(entry: Entry, reason: string): void {
+  function recordNotRun(entry: Entry, reason: string, recorded: readonly string[] = []): void {
     for (const rule of ["errors", "requests", "parts", "theme", "writes", ...entry.rules]) {
-      writeRecord({ type: "not-run", entry: entryName(entry), place: entry.place, rule, reason });
+      if (!recorded.includes(rule)) {
+        writeRecord({ type: "not-run", entry: entryName(entry), place: entry.place, rule, reason });
+      }
     }
+  }
+
+  // An entry that did not open, or a step of it that threw, writes a failed record of its own: its parts when it did not
+  // open, else the rule of the step that threw; every check of it that was not recorded is not run (P14, P16).
+  function recordThrown(entry: Entry, rule: string, recorded: readonly string[], problem: string): void {
+    writeRecord({ type: "check", entry: entryName(entry), place: entry.place, rule, read: 0, problems: [problem] });
+    recordNotRun(entry, "the entry did not open, or a step of it threw", [...recorded, rule]);
   }
 
   // Waits for the health of the Cluster of an entry of the demo, once in the walk, in its row of the page of the
@@ -304,6 +313,9 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
 
             const since = Date.now();
             const errorsBefore = (await opened().session.errors()).length;
+            // The rule of the step that runs, and the rules recorded, for an entry that throws.
+            let running = "parts";
+            const recorded: string[] = [];
 
             try {
               const root = await openEntry(target(), entry);
@@ -334,9 +346,14 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
                 ...checked.byRule,
                 overlap: [...(checked.byRule.overlap ?? []), ...overflow.problems],
               });
+              recorded.push(
+                ...new Set([...Object.keys(checked.read), ...Object.keys(checked.byRule), "overlap", "theme"]),
+              );
               console.log(`${where}: read ${JSON.stringify(checked.read)}`);
               // The keyboard path changes what the page shows, so it runs after the checks that read it as it opened.
               if (entry.rules.includes("keyboard")) {
+                running = "keyboard";
+
                 const keyboard = await checkKeyboard(target(), entry);
 
                 problems.push(...keyboard.problems);
@@ -349,8 +366,11 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
                   read: keyboard.read,
                   problems: keyboard.problems,
                 });
+                recorded.push("keyboard");
               }
               if (entry.rules.includes("references")) {
+                running = "references";
+
                 const followed = await followReferences(target(), entry, (from) => responses?.responses(from) ?? []);
                 const found = [
                   ...(followed.followed === 0 ? [`${where}: references: nothing read`] : []),
@@ -367,16 +387,17 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
                   read: followed.followed,
                   problems: found,
                 });
+                recorded.push("references");
               }
             } catch (error) {
-              problems.push(
-                `${where}: the entry did not open: ${error instanceof Error ? error.message : String(error)}`,
-              );
+              const problem = `${where}: ${running === "parts" ? "the entry did not open" : `the step ${running} threw`}: ${error instanceof Error ? error.message : String(error)}`;
+
+              problems.push(problem);
               // A failure of the environment that the harness raises ends the walk: nothing after it can be judged (P16).
               if (error instanceof EnvironmentFailure) {
                 environmentFailure = error.message;
-                recordNotRun(entry, `the environment failed: ${environmentFailure}`);
-              }
+                recordNotRun(entry, `the environment failed: ${environmentFailure}`, recorded);
+              } else recordThrown(entry, running, recorded, problem);
             }
           }
           for (const line of measured) {

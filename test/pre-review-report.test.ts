@@ -182,6 +182,24 @@ describe("the records of one entry (P14)", () => {
     });
   });
 
+  it("count once, under its place and its rule, a record of an entry that the catalog does not list, as the case of every node writes", () => {
+    const rows = checkRows(
+      demo([
+        record("cluster-tree demo-md", "empty-cells"),
+        record("cluster-tree demo-md expanded", "empty-cells"),
+        record("cluster-tree demo-md cluster.x-k8s.io/Machine/m", "empty-cells", [
+          "cluster-tree demo-md m: an empty cell",
+        ]),
+      ]),
+      asked,
+      TWO,
+    );
+    const cells = rows.find((row) => row.sentence.endsWith("no cell of a column of the list is empty"));
+
+    expect(cells?.outcome).toBe("FAILED");
+    expect(cells?.lines).toEqual(["freelens-dark: cluster-tree demo-md m: an empty cell"]);
+  });
+
   it("give an entry with no record the reason of its own record of a check not run, never that of another", () => {
     const rows = checkRows(
       demo([
