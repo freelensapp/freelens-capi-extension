@@ -4800,3 +4800,9 @@ narrow review of what the pull request writes:
   list, where the read of the providers does not start, the sentence names the
   definitions alone, which step 11 checks. Unit cases of the page hold the
   three, each seen failing on the page as it was.
+- **Step 3 and the tooltip of the cell Where (CI of 77cdd2a).** The page
+  writes each line as P6 asks, the object, the whole words of its group of P4
+  and what its health rests on, joined by commas, and the words of a group can
+  hold a comma ("Unhealthy, in progress"); the reader of the step cut the group
+  at its first comma. It reads the group as one of the words of the groups of
+  the expectations, the longest first.

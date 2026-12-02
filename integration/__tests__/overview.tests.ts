@@ -916,9 +916,14 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         expect(text, id).toBe(whereOfReasons(EXPECTED_REASONS[state] ?? []));
 
         const said = new Map<string, number>();
+        // A line names an object, the whole words of its group of P4, which may hold a comma, as "Unhealthy, in
+        // progress", and after a comma what its health rests on (P6): the group is read as one of the words of the
+        // groups, the longest first, never cut at its first comma.
+        const groups = [...GROUP_ORDER.map(([words]) => words)].sort((one, other) => other.length - one.length);
+        const linePattern = new RegExp(`^(\\S+) \\S+: (${groups.join("|")}), (.+)$`);
 
         for (const line of await linesOf(where)) {
-          const match = /^(\S+) \S+: (.+?), (.+)$/.exec(line);
+          const match = linePattern.exec(line);
 
           if (match === null) continue;
 
