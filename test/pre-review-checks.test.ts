@@ -182,6 +182,11 @@ describe("the rules of the kit that a page shows (P10)", () => {
   it("read the count of the header of a list, and fail on rows read that are fewer than it states", () => {
     expect(rowsOfHeader("24 items")).toBe(24);
     expect(rowsOfHeader("Filtered: 1 / 24")).toBe(1);
+    expect(rowsOfHeader("1 item")).toBe(1);
+    // The text of the whole header, whose parts the host draws with no space between them: its title, its count and the
+    // filter of the namespaces (the first run in CI).
+    expect(rowsOfHeader("Workload Clusters24 itemsNamespaces: freelens-capi-healthy")).toBe(24);
+    expect(rowsOfHeader("Workload ClustersFiltered: 0 / 24Namespaces: freelens-capi-healthy")).toBe(0);
     expect(rowCountProblems(WHERE, 24, "24 items")).toEqual([]);
     expect(rowCountProblems(WHERE, 23, "24 items")).toEqual([
       `${WHERE}: 23 rows read, where the header of the list states 24`,

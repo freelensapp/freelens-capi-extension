@@ -322,9 +322,13 @@ export async function readLayout(list: Locator): Promise<{ cells: MeasuredCell[]
   });
 }
 
-// The text of the header of a list of the host, which states how many rows it has (P10).
+// The text of the header of a list of the host that states how many rows it has (P10): that of the element of the count,
+// `.info-panel` (freelens:header.tsx:87), or of the whole header when the host draws none.
 export async function readHeader(frame: Frame): Promise<string> {
-  return (await frame.locator(".ItemListLayout .header").first().textContent())?.trim() ?? "";
+  const header = frame.locator(".ItemListLayout .header").first();
+  const info = header.locator(".info-panel").first();
+
+  return ((await info.count()) > 0 ? await info.textContent() : await header.textContent())?.trim() ?? "";
 }
 
 // The rows of the details in a subtree, each by the text of its label and of its value (P10), with their boxes.

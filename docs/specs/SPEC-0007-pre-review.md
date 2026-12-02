@@ -3021,6 +3021,10 @@ readers, under the delegation for M1:
   the session of the tree reads it: the badge of the host holds, after its
   parts, an empty element of no height. Every problem of the parts names its
   entry.
+- The count of the header of a list of the host is read from the element of
+  the count, `.info-panel`, and matched with no boundary after it: the host
+  draws the parts of its header with no space between them, "Workload
+  Clusters24 itemsNamespaces: ...".
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on

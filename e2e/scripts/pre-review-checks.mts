@@ -236,10 +236,12 @@ export function overflowProblems(
 // P10: every row, not those in view
 
 // The number of rows that the header of a list of the host states: that of "N items", or the first of "Filtered: N /
-// M" when a filter is on (freelens:packages/core/src/renderer/components/item-object-list/header.tsx:56-69).
+// M" when a filter is on (freelens:packages/core/src/renderer/components/item-object-list/header.tsx:56-69). The host
+// draws the parts of its header with no space between them, so the count is matched with no boundary after it, as
+// "24 itemsNamespaces: ..." holds it.
 export function rowsOfHeader(header: string): number | undefined {
   const filtered = /Filtered:\s*(\d+)\s*\/\s*\d+/.exec(header);
-  const items = /(\d+)\s+items?\b/.exec(header);
+  const items = /(\d+)\s+items?/.exec(header);
   const found = filtered ?? items;
 
   return found === null ? undefined : Number(found[1]);
