@@ -3982,3 +3982,20 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
   every kind; and the note of "Notes and deviations" on `firstLoadsEnded`, whose
   first loads now count those of the read of the providers that tell the
   controllers.
+- Decided under the delegation for M1 on 2026-12-02, from the walk of
+  SPEC-0007 on the cluster of the definitions, whose check of the empty rows of
+  the details found the row Activities of the details of the IPAddress of
+  `no-status` with no value. A node of a kind with no status that is not
+  deleting has no activity, and neither Idle nor Unknown (SPEC-0003, P16): its
+  cell Activity says N/A with why (P9), and the row Health of its details says
+  N/A with why, but its details drew the row Activities empty. P17 lists the
+  activities among what the status of a node shows and says nothing of a node
+  that has none; the row now shows N/A, with the tooltip of its cell Activity,
+  that its kind has no status, since a missing value says so (kit,
+  `docs/design.md`, "Lists"). The row was empty for every node of a kind of
+  P16 that is not deleting, and the walk opens only the IPAddress among them.
+  The case of `object-details.test.tsx` that renders every node of every state
+  now reads a value in the row Activities of each node with a status section,
+  and failed against the view before in each of its 22 states, on a template
+  first; a case of its own reads the N/A of the IPAddress, its tooltip, and
+  that it does not expand.
