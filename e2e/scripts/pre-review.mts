@@ -1,0 +1,600 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+// The command of the pass before a milestone review, `pnpm pre-review` (SPEC-0007, P2), in its three forms: the pass on
+// a workstation, which owns the application and starts it once for each theme; one walk against an application that
+// whoever started it named, for the workflow of the pass; and the report of the folders of several walks. What it decides
+// is in `pre-review-command.mts`, the report in `pre-review-report.mts`, as functions with no effect, which their unit
+// cases try; this entry acts: it reads the checkouts, builds, starts and ends Freelens dev, runs the sessions one file in
+// each invocation of Vitest with the reporter of the pass, and writes the report. It writes to no cluster: the fixtures
+// are applied through the scripts, which check their target ("Safety").
+
+import { spawn, spawnSync } from "node:child_process";
+import {
+  appendFileSync,
+  closeSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir, platform, tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { chromium } from "playwright";
+import { openDefinitions, openRealProject } from "./commands.mts";
+import {
+  ArgumentRefusal,
+  descendantsOf,
+  FULL_THEMES,
+  kindClusterOf,
+  leftProblems,
+  mainLogProblems,
+  narrowedBy,
+  newXvfbFolder,
+  outputProblems,
+  parseArguments,
+  plantedVariables,
+  profileOf,
+  profileProblems,
+  profileTakenProblems,
+  runFolderOf,
+  sessionEnvironment,
+  sessionsOf,
+  startEnvironment,
+  stillThere,
+  themeFolder,
+  walkSizes,
+} from "./pre-review-command.mts";
+import { cleanLine, writeReport } from "./pre-review-report.mts";
+import { stateFolder } from "./state.mts";
+
+import type { WalkCluster } from "./pre-review-catalog.mts";
+import type { Arguments, Theme } from "./pre-review-command.mts";
+import type { RunFacts, SessionsEnd, SpecText, Walk, WalkRecord } from "./pre-review-report.mts";
+import type { SessionLine } from "./pre-review-reporter.mts";
+
+const ROOT = resolve(import.meta.dirname, "..", "..");
+const ENDPOINT = "http://127.0.0.1:9223";
+const MACHINE = { checkout: ROOT, home: homedir(), temporary: tmpdir() };
+// The ceilings of P2, taken from the workflows until the runs give their own (F7).
+const START_LIMIT = 15 * 60 * 1000;
+const SESSION_LIMITS: Readonly<Record<WalkCluster, number>> = { definitions: 25 * 60 * 1000, demo: 40 * 60 * 1000 };
+
+// A failure of the environment of the command: exit 2, with what failed (P16).
+class EnvironmentStop extends Error {
+  name = "EnvironmentStop";
+}
+
+function git(args: string[], cwd = ROOT): string {
+  const result = spawnSync("git", ["--no-optional-locks", ...args], { cwd, encoding: "utf8" });
+
+  return result.status === 0 ? result.stdout.trim() : "";
+}
+
+async function answers(endpoint: string): Promise<boolean> {
+  try {
+    return (await fetch(`${endpoint}/json/version`, { signal: AbortSignal.timeout(2000) })).ok;
+  } catch {
+    return false;
+  }
+}
+
+async function pause(milliseconds: number): Promise<void> {
+  await new Promise((done) => setTimeout(done, milliseconds));
+}
+
+// The version, the tag and the commit of a checkout of Freelens, and whether the commit is that of the tag `v2.1.0` (P14).
+function freelensFacts(folder: string): RunFacts["freelens"] {
+  const version = (JSON.parse(readFileSync(join(folder, "freelens", "package.json"), "utf8")) as { version: string })
+    .version;
+  const commit = git(["rev-parse", "HEAD"], folder);
+  const tag = git(["describe", "--tags", "--exact-match", "HEAD"], folder) || undefined;
+
+  return { version, tag, commit, v210: commit !== "" && commit === git(["rev-list", "-n", "1", "v2.1.0"], folder) };
+}
+
+// Whether a cluster of the walk is up, read through the scripts, which check their target and release their lock: the
+// demo with its providers at the pins and its two Clusters, as `pnpm demo:up` checks them (P2).
+async function clusterUp(cluster: WalkCluster): Promise<string | undefined> {
+  try {
+    if (cluster === "definitions") {
+      (await openDefinitions()).close();
+      return undefined;
+    }
+
+    const project = await openRealProject();
+
+    try {
+      const names = project
+        .kubectl([
+          "get",
+          "clusters.cluster.x-k8s.io",
+          "--all-namespaces",
+          "--output",
+          "jsonpath={.items[*].metadata.name}",
+        ])
+        .split(/\s+/);
+
+      return ["freelens-capi-md", "freelens-capi-mp"].every((name) => names.includes(name))
+        ? undefined
+        : "the demo cluster does not hold its two Clusters: Run `pnpm demo:up`";
+    } finally {
+      project.close();
+    }
+  } catch (error) {
+    const command = cluster === "demo" ? "pnpm demo:up" : "pnpm e2e:cluster:up:definitions";
+
+    return `${error instanceof Error ? error.message : String(error)}: Run \`${command}\``;
+  }
+}
+
+// The user data directory that the application took, read in its root frame, which has Node (F11).
+async function userDataOf(endpoint: string): Promise<string | undefined> {
+  const browser = await chromium.connectOverCDP(endpoint);
+
+  try {
+    for (let tries = 0; tries < 120; tries++) {
+      const page = browser
+        .contexts()
+        .flatMap((context) => context.pages())
+        .find((each) => URL.canParse(each.url()) && new URL(each.url()).hostname === "renderer.freelens.app");
+
+      if (page !== undefined) {
+        return await page.evaluate(async () => {
+          const electron = require("electron") as {
+            ipcRenderer: { invoke(channel: string): Promise<{ userData: string }> };
+          };
+
+          return (await electron.ipcRenderer.invoke("app-paths")).userData;
+        });
+      }
+      await pause(500);
+    }
+    return undefined;
+  } finally {
+    await browser.close();
+  }
+}
+
+// The lines of a file of JSON lines, those that parse.
+function jsonLines<T>(file: string): T[] {
+  if (!existsSync(file)) return [];
+  return readFileSync(file, "utf8")
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .flatMap((line) => {
+      try {
+        return [JSON.parse(line) as T];
+      } catch {
+        return [];
+      }
+    });
+}
+
+// Runs the sessions of a walk, one file in each invocation of Vitest, with the reporter of the pass, whose lines it
+// writes cleaned in the folder of the theme, and closes the file of the sessions with the sessions that it ran (P2,
+// P13, P16).
+function runSessions(cluster: WalkCluster, walkOnly: boolean, env: Record<string, string>, folder: string): void {
+  const config =
+    cluster === "definitions" ? "vitest.integration.config.ts" : "vitest.integration-real-project.config.ts";
+  const lines = env.TEST_PRE_REVIEW_SESSIONS;
+  const sessions = sessionsOf(cluster, walkOnly);
+  const deadline = Date.now() + SESSION_LIMITS[cluster];
+
+  for (const file of sessions) {
+    const left = deadline - Date.now();
+
+    if (left <= 0) break;
+    spawnSync(
+      "pnpm",
+      [
+        "exec",
+        "vitest",
+        "run",
+        "--config",
+        config,
+        file,
+        "--reporter=./e2e/scripts/pre-review-reporter.mts",
+        "--reporter=default",
+      ],
+      { cwd: ROOT, env, stdio: "inherit", timeout: left },
+    );
+  }
+  for (const line of jsonLines<SessionLine>(lines).filter((each) => !sessions.slice(0, 1).includes(each.file))) {
+    appendFileSync(join(folder, `${cluster}.sessions.jsonl`), `${cleanLine(JSON.stringify(line), MACHINE)}\n`);
+  }
+
+  const end: SessionsEnd = { type: "end", sessions: sessions.slice(1) };
+
+  appendFileSync(join(folder, `${cluster}.sessions.jsonl`), `${JSON.stringify(end)}\n`);
+}
+
+// The walks of the folders of a run, each a folder of a theme with the records of a cluster (P13).
+function walksOf(folders: readonly string[], walkOnly: boolean, commit: string): Walk[] {
+  const walks = new Map<string, Walk>();
+
+  for (const folder of folders) {
+    for (const theme of readdirSync(folder, { withFileTypes: true }).filter((each) => each.isDirectory())) {
+      for (const cluster of ["definitions", "demo"] as const) {
+        const records = jsonLines<WalkRecord>(join(folder, theme.name, `${cluster}.records.jsonl`));
+
+        if (records.length === 0) continue;
+
+        const sessions = jsonLines<SessionLine | SessionsEnd>(join(folder, theme.name, `${cluster}.sessions.jsonl`));
+        const walk: Walk = {
+          theme: theme.name,
+          cluster,
+          commit: jsonLines<{ commit?: string }>(join(folder, "run.jsonl"))[0]?.commit ?? commit,
+          records,
+          sessions: sessions.filter((line): line is SessionLine => !("type" in line)),
+          sessionsEnd: sessions.find((line): line is SessionsEnd => "type" in line && line.type === "end"),
+          expectedSessions: sessionsOf(cluster, walkOnly).slice(1),
+          started: records.find((record) => record.type === "end")?.started ?? "",
+        };
+        const key = `${theme.name} ${cluster}`;
+        const before = walks.get(key);
+
+        // The walk that started later replaces the other whole (P16).
+        if (before === undefined || before.started < walk.started) walks.set(key, walk);
+      }
+    }
+  }
+  return [...walks.values()];
+}
+
+function specsOf(): SpecText[] {
+  const folder = join(ROOT, "docs", "specs");
+
+  return readdirSync(folder)
+    .filter((file) => /^SPEC-\d{4}-.*\.md$/.test(file))
+    .sort()
+    .map((file) => ({ file: `docs/specs/${file}`, text: readFileSync(join(folder, file), "utf8") }));
+}
+
+// Starts Freelens dev from its checkout with a profile, in a session and a process group of its own, on Linux under
+// `xvfb-run -a`, its output in the main log, with `TURBO_LOG_ORDER=stream`, and waits for its endpoint (P2; F6).
+async function startFreelens(
+  freelens: string,
+  profile: string,
+  mainLog: string,
+): Promise<{ pid: number; xvfbBefore: string[] }> {
+  const xvfbBefore = readdirSync(tmpdir()).filter((name) => name.startsWith("xvfb-run."));
+  const output = openSync(mainLog, "a");
+  const linux = platform() === "linux";
+  const child = spawn(linux ? "xvfb-run" : "pnpm", linux ? ["-a", "pnpm", "dev"] : ["dev"], {
+    cwd: freelens,
+    env: startEnvironment(process.env, profile),
+    detached: true,
+    stdio: ["ignore", output, output],
+  });
+
+  closeSync(output);
+  child.unref();
+
+  const deadline = Date.now() + START_LIMIT;
+
+  while (!(await answers(ENDPOINT))) {
+    if (child.exitCode !== null || Date.now() > deadline) {
+      throw new EnvironmentStop(
+        linux
+          ? "Freelens dev did not start; on Linux its sandbox helper must be setuid root: sudo chown root:root and sudo chmod 4755 on node_modules/electron/dist/chrome-sandbox of the checkout"
+          : "Freelens dev did not start",
+      );
+    }
+    await pause(5000);
+  }
+
+  const problems = mainLogProblems(readFileSync(mainLog, "utf8"));
+
+  if (problems.length > 0) throw new EnvironmentStop(problems.join("; "));
+  return { pid: child.pid ?? 0, xvfbBefore };
+}
+
+// Ends Freelens dev (P2; F6): `TERM` to its process group, then a wait, within a minute, until no process of its session
+// is left, read with `pgrep -s` on Linux, and on macOS until none of the descendants recorded before the end; then the
+// endpoint must not answer. The folder of `xvfb-run` that its start made is removed by name. What is left is a failure
+// of the environment, which it names.
+async function endFreelens(pid: number, xvfbBefore: readonly string[]): Promise<string[]> {
+  const linux = platform() === "linux";
+  const recorded = linux
+    ? []
+    : descendantsOf(spawnSync("ps", ["-A", "-o", "pid=", "-o", "ppid="], { encoding: "utf8" }).stdout, pid);
+  const leftNow = () =>
+    linux
+      ? spawnSync("pgrep", ["-s", String(pid)], { encoding: "utf8" })
+          .stdout.split("\n")
+          .filter((line) => line.trim() !== "")
+          .map(Number)
+      : stillThere(
+          [pid, ...recorded],
+          spawnSync("ps", ["-A", "-o", "pid=", "-o", "ppid="], { encoding: "utf8" }).stdout,
+        );
+
+  try {
+    process.kill(-pid, "SIGTERM");
+  } catch {
+    // The group is gone already.
+  }
+
+  const deadline = Date.now() + 60 * 1000;
+
+  while (leftNow().length > 0 && Date.now() < deadline) await pause(1000);
+
+  const problems = leftProblems(leftNow());
+
+  if (await answers(ENDPOINT)) problems.push(`Something still answers on ${ENDPOINT} after the end`);
+  if (linux) {
+    const made = newXvfbFolder(
+      xvfbBefore,
+      readdirSync(tmpdir()).filter((name) => name.startsWith("xvfb-run.")),
+    );
+
+    if (made.folder !== undefined) rmSync(join(tmpdir(), made.folder), { recursive: true, force: true });
+    else console.log(made.note);
+  }
+  if (!linux) console.log(`The end of the application recorded ${recorded.length} descendants`);
+  return problems;
+}
+
+// The first form: the pass on a workstation (P2).
+async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number> {
+  const freelens = resolve(args.freelens ?? join(ROOT, "freelens"));
+
+  if (!existsSync(join(freelens, "freelens", "package.json"))) {
+    throw new EnvironmentStop(`No checkout of Freelens at ${freelens}: give it with --freelens`);
+  }
+
+  const facts = freelensFacts(freelens);
+
+  if (!/^2\.\d+\.\d+/.test(facts.version) || Number(facts.version.split(".")[1]) < 1) {
+    throw new EnvironmentStop(`Freelens ${facts.version} is not one that engines.freelens admits, ^2.1.0`);
+  }
+  if (await answers(ENDPOINT)) {
+    throw new EnvironmentStop(
+      `An application already answers on ${ENDPOINT}: the pass drives only one that it started`,
+    );
+  }
+
+  const commit = git(["rev-parse", "HEAD"]);
+  const clean = git(["status", "--porcelain"]) === "";
+  const output = resolve(args.output ?? runFolderOf(process.env, homedir(), new Date(), commit));
+  const refused = outputProblems(output, ROOT, stateFolder(process.env, homedir()));
+
+  if (refused.length > 0) throw new ArgumentRefusal(refused.join("; "));
+
+  const up = new Map<WalkCluster, string | undefined>();
+
+  for (const cluster of args.clusters) up.set(cluster, await clusterUp(cluster));
+  mkdirSync(output, { recursive: true });
+  writeFileSync(join(output, "run.jsonl"), `${JSON.stringify({ commit, clean })}\n`);
+  if (spawnSync("pnpm", ["build"], { cwd: ROOT, stdio: "inherit" }).status !== 0) {
+    throw new EnvironmentStop("pnpm build failed");
+  }
+
+  const environment: string[] = [];
+
+  for (const [index, theme] of args.themes.entries()) {
+    const folder = join(output, themeFolder(theme));
+    // The folder of the profile, from the temporary directory as this process reads it, never resolved (H8).
+    const profile = mkdtempSync(join(tmpdir(), "freelens-capi-pre-review-"));
+    const restricted = join(profile, "restricted");
+    const kubeconfigs = new Map<WalkCluster, string>();
+
+    mkdirSync(folder, { recursive: true });
+    mkdirSync(restricted, { mode: 0o700 });
+    for (const cluster of args.clusters) {
+      if (up.get(cluster) !== undefined) continue;
+
+      const copy = join(profile, `${cluster}.kubeconfig`);
+
+      copyFileSync(join(stateFolder(process.env, homedir()), kindClusterOf(cluster), "kubeconfig"), copy);
+      kubeconfigs.set(cluster, copy);
+    }
+
+    const store = profileOf(profile, theme, [...kubeconfigs.values()], restricted);
+    const problems = profileProblems(profile, tmpdir());
+
+    if (problems.length > 0) throw new EnvironmentStop(problems.join("; "));
+    mkdirSync(join(profile, "FreelensDev"), { recursive: true });
+    writeFileSync(store.file, JSON.stringify(store.store));
+
+    const mainLog = join(profile, "main.log");
+    const started = await startFreelens(freelens, profile, mainLog);
+
+    try {
+      const taken = profileTakenProblems(await userDataOf(ENDPOINT), profile);
+
+      if (taken.length > 0) throw new EnvironmentStop(taken.join("; "));
+      if (kubeconfigs.has("definitions")) {
+        spawnSync("node", ["e2e/scripts/environment.mts", "fixtures-up", "all"], { cwd: ROOT, stdio: "inherit" });
+      }
+      for (const cluster of args.clusters) {
+        const kubeconfig = kubeconfigs.get(cluster);
+
+        if (kubeconfig === undefined) continue;
+        runWalk(theme, cluster, args.walkOnly, walkSizes("pass", args.sizes, index), {
+          folder,
+          profile,
+          mainLog,
+          kubeconfig,
+          restricted,
+        });
+      }
+    } finally {
+      environment.push(...(await endFreelens(started.pid, started.xvfbBefore)));
+      rmSync(profile, { recursive: true, force: true });
+    }
+  }
+
+  const notUp = [...up]
+    .filter(([, why]) => why !== undefined)
+    .map(([cluster, why]) => `the walks of ${cluster} were not run: ${why}`);
+
+  return report([output], {
+    asked: args.themes.flatMap((theme) =>
+      args.clusters
+        .filter((cluster) => up.get(cluster) === undefined)
+        .map((cluster) => `${themeFolder(theme)} ${cluster}`),
+    ),
+    narrowed: [...narrowedBy(args), ...notUp, ...environment],
+    built: "built",
+    freelens: facts,
+    walkOnly: args.walkOnly,
+    output,
+    environment,
+  });
+}
+
+// One walk of a theme and a cluster against the application that answers on the endpoint: the sessions of the cluster
+// with their variables, the records of the walk appended in the folder of the theme (P2, P13).
+function runWalk(
+  theme: Theme,
+  cluster: WalkCluster,
+  walkOnly: boolean,
+  sizes: "all" | "base",
+  where: { folder: string; profile: string; mainLog: string; kubeconfig: string; restricted?: string },
+): void {
+  const env = sessionEnvironment(process.env, {
+    cluster,
+    endpoint: ENDPOINT,
+    mainLog: where.mainLog,
+    kubeconfig: where.kubeconfig,
+    restricted: where.restricted,
+    screenshots: where.folder,
+    theme,
+    records: join(where.folder, `${cluster}.records.jsonl`),
+    sessions: join(where.profile, `${cluster}.sessions.jsonl`),
+    sizes,
+  });
+
+  runSessions(cluster, walkOnly, env, where.folder);
+}
+
+// The second form: one walk against an application that the command did not start (P2).
+async function walk(args: Extract<Arguments, { form: "walk" }>): Promise<number> {
+  const mainLog = process.env.FREELENS_MAIN_LOG;
+
+  if (mainLog === undefined || mainLog === "") {
+    throw new ArgumentRefusal("A walk takes the main log in FREELENS_MAIN_LOG");
+  }
+
+  const output = resolve(args.output);
+  const folder = join(output, themeFolder(args.theme));
+  const records = join(folder, `${args.cluster}.records.jsonl`);
+  const started = new Date().toISOString();
+
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(
+    join(output, "run.jsonl"),
+    `${JSON.stringify({ commit: git(["rev-parse", "HEAD"]), clean: git(["status", "--porcelain"]) === "", built: "found" })}\n`,
+  );
+  try {
+    if (!(await answers(args.attach))) throw new EnvironmentStop(`Nothing answers on ${args.attach}`);
+
+    const taken = profileTakenProblems(await userDataOf(args.attach), args.profile);
+
+    if (taken.length > 0) throw new EnvironmentStop(taken.join("; "));
+
+    const notUp = await clusterUp(args.cluster);
+
+    if (notUp !== undefined) throw new EnvironmentStop(notUp);
+  } catch (error) {
+    // A walk that the environment kept from starting leaves records whose closing line says so, from which the third
+    // form writes a report with every row not run (P16; "Seen failing").
+    const failure: WalkRecord = {
+      type: "end",
+      how: "environment",
+      failure: error instanceof Error ? error.message : String(error),
+      started,
+      ended: new Date().toISOString(),
+    };
+
+    appendFileSync(records, `${cleanLine(JSON.stringify(failure), MACHINE)}\n`);
+    throw error;
+  }
+  runWalk(args.theme, args.cluster, args.walkOnly, walkSizes("walk", args.sizes, 0), {
+    folder,
+    profile: args.profile,
+    mainLog,
+    kubeconfig: join(stateFolder(process.env, homedir()), kindClusterOf(args.cluster), "kubeconfig"),
+    restricted: process.env.TEST_RESTRICTED_KUBECONFIG_FOLDER,
+  });
+  return 0;
+}
+
+// Writes the report of the folders of a run, prints its path and its first lines, and gives the exit of the run (P14,
+// P16).
+function report(
+  folders: readonly string[],
+  run: {
+    asked: readonly string[];
+    narrowed: readonly string[];
+    built: "built" | "found";
+    freelens?: RunFacts["freelens"];
+    walkOnly: boolean;
+    output: string;
+    environment: readonly string[];
+  },
+): number {
+  const commit = git(["rev-parse", "HEAD"]);
+  const walks = walksOf(folders, run.walkOnly, commit);
+  const facts: RunFacts = {
+    extension: {
+      version: (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version: string }).version,
+      commit,
+      clean: git(["status", "--porcelain"]) === "",
+    },
+    built: run.built,
+    freelens: run.freelens ?? { version: "unknown", commit: "unknown", v210: false },
+    states: ["every state of the fixtures"],
+    themes: [...new Set(walks.map((each) => each.theme))],
+    sizes: Object.fromEntries(walks.map((each) => [`${each.theme} ${each.cluster}`, "as recorded"])),
+    asked: run.asked,
+    narrowed: run.narrowed,
+  };
+  const written = writeReport(facts, walks, specsOf(), MACHINE);
+
+  if (written.refused !== undefined) throw new EnvironmentStop(written.refused);
+
+  const file = join(run.output, "report.md");
+
+  writeFileSync(file, written.text);
+  console.log(`The report: ${file}`);
+  console.log(written.text.split("\n").slice(0, 4).join("\n"));
+  return written.exit;
+}
+
+async function main(argv: readonly string[]): Promise<number> {
+  const planted = plantedVariables(process.env);
+
+  if (planted.length > 0) throw new ArgumentRefusal(`The pass does not start with ${planted.join(", ")} set`);
+
+  const args = parseArguments(argv);
+
+  if (args.form === "pass") return pass(args);
+  if (args.form === "walk") return walk(args);
+  return report(args.folders, {
+    asked: FULL_THEMES.flatMap((theme) =>
+      (["definitions", "demo"] as const).map((cluster) => `${themeFolder(theme)} ${cluster}`),
+    ),
+    narrowed: [],
+    built: "found",
+    walkOnly: false,
+    output: resolve(args.output ?? args.folders[0]),
+    environment: [],
+  });
+}
+
+try {
+  process.exitCode = await main(process.argv.slice(2));
+} catch (error) {
+  console.error(`Error: ${error instanceof Error ? error.message : String(error)}`);
+  process.exitCode = 2;
+}
