@@ -794,6 +794,34 @@ describe("the details over the page (P11)", () => {
   });
 });
 
+describe("the details opened from a row of the list (P11)", () => {
+  it("open from a click on a row, with no name pressed, and give the focus back on Escape to the name in that row of the list, never to the same Cluster in What is changing", async () => {
+    const { details } = await opened(["healthy", "rolling-out"], param("all"));
+
+    await runSlices();
+
+    const rolling = lastLayout().items.find((cluster) => cluster.getName() === "freelens-capi-rolling-out");
+    const changes = screen.getByTestId("capi-overview-changes");
+
+    // The Cluster is in What is changing too, whose name gives the same address.
+    expect(within(changes).getAllByRole("button", { name: "freelens-capi-rolling-out" }).length).toBeGreaterThan(0);
+    act(() => lastLayout().onDetails?.(rolling as HostObject));
+    expect(details.set).toHaveBeenLastCalledWith("freelens-capi-rolling-out/freelens-capi-rolling-out");
+    screen.getAllByTestId("capi-overview-filter")[0].focus();
+    fireEvent.keyDown(window, { code: "Escape", key: "Escape" });
+    expect(details.get()).toBe("");
+
+    const row = screen
+      .getAllByTestId("host-row")
+      .find((each) => within(each).queryByRole("button", { name: "freelens-capi-rolling-out" }) !== null);
+
+    expect(document.activeElement).toBe(
+      within(row as HTMLElement).getByRole("button", { name: "freelens-capi-rolling-out" }),
+    );
+    expect(changes.contains(document.activeElement)).toBe(false);
+  });
+});
+
 describe("the reads of the page (P3, P20)", () => {
   it("are the kinds of the list of the page of the Clusters, from the one function of page-stores.ts, and the source of the mounted page while it is mounted", async () => {
     await opened(["healthy"]);

@@ -1200,6 +1200,7 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
   const [allReasons, setAllReasons] = useState(false);
   const [focusFilter, setFocusFilter] = useState<string | undefined>(undefined);
   const root = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const reads = model.reads.state;
   const clustersKey = model.clustersKey;
@@ -1286,7 +1287,9 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
   const openTree = (namespace: string, name: string, node?: string) =>
     void extension.navigate(TREE_PAGE, treeParams(namespace, name, node));
   const host: ViewHost = { extension, openCluster: (namespace, name) => openDetails(namespace, name), openTree };
-  // The name that opened the details gets the focus back as they close (P11; SPEC-0004, P15).
+  // The name that opened the details gets the focus back as they close (P11; SPEC-0004, P15); details that a row of the
+  // list opened, with no name pressed, give it to the name in that row, searched in the list before the rest of the
+  // page, so never to the same Cluster in "What is changing", which stands above the list.
   const focusName = (value: string) => {
     const from = opener.current;
 
@@ -1295,9 +1298,12 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
       return;
     }
 
-    const names = root.current?.querySelectorAll<HTMLElement>("[data-capi-cluster]") ?? [];
+    const names = [
+      ...(list.current?.querySelectorAll<HTMLElement>("[data-capi-cluster]") ?? []),
+      ...(root.current?.querySelectorAll<HTMLElement>("[data-capi-cluster]") ?? []),
+    ];
 
-    [...names].find((name) => name.dataset.capiCluster === value)?.focus();
+    names.find((name) => name.dataset.capiCluster === value)?.focus();
   };
   const openPart = (row: ChangeRow) => {
     if (row.through.state !== "part") return;
@@ -1453,7 +1459,7 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
             </button>
           ))}
         </div>
-        <div className={styles.list}>
+        <div className={styles.list} ref={list}>
           <KubeObjectListLayout<Cluster, ClusterApi>
             key={layoutKey}
             tableId={OVERVIEW_TABLE_ID}

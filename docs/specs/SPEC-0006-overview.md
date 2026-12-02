@@ -4446,6 +4446,11 @@ the milestone:
   state of the panel, which keeps their counts. The words that a kind is not
   served, with `cluster.x-k8s.io/v1beta2`, stay for the panels of the kinds of
   that group and version, whose group and version they name.
+- **The focus after details that a row opened.** A click on a row of the list
+  opens the details with no name pressed, so as they close the focus goes to
+  the name in that row, searched in the list before the rest of the page, and
+  never to the name of the same Cluster in "What is changing", which stands
+  above the list (P11).
 
 What the third pull request leaves. Of point 3 of the plan: the part of case 14
 of the restricted session on the overview, since the case itself is not in the
