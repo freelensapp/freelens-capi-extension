@@ -60,14 +60,15 @@ As in SPEC-0001, SPEC-0003, SPEC-0004, SPEC-0005 and SPEC-0028, a path with no
 prefix is in `kubernetes-sigs/cluster-api` at `v1.14.4`, and any other path is
 prefixed with the name of its source and a colon: `freelens:` for Freelens at
 `v2.1.0` and `cluster-api-operator:` for the Cluster API Operator at `v0.30.1`.
-`kit` is the Freelens extension kit at `v0.1.7`, which AGENTS.md follows. The
-files of this repository, under `src/`, `integration/`, `e2e/`, `test/` and
-`.github/workflows/`, are named by their path in it, and its documents by their
-name and a section: AGENTS.md, and ROADMAP.md, TESTING.md, TRY-IT.md,
-ARCHITECTURE.md and DESIGN.md of `docs/development/`. The files whose paths do
-not fit in a line are cited by their name: those of Freelens always with the
-prefix of their source, as `freelens:status-card.tsx:30-46`, and those of
-Cluster API with none, as `upgrade_plan.go:104-123`:
+`kit` is the Freelens extension kit at `v0.1.7`, the version at which this spec
+read it, though AGENTS.md follows `v0.1.8` since. The files of this repository,
+under `src/`, `integration/`, `e2e/`, `test/` and `.github/workflows/`, are
+named by their path in it, and its documents by their name and a section:
+AGENTS.md, and ROADMAP.md, TESTING.md, TRY-IT.md, ARCHITECTURE.md and DESIGN.md
+of `docs/development/`. The files whose paths do not fit in a line are cited by
+their name: those of Freelens always with the prefix of their source, as
+`freelens:status-card.tsx:30-46`, and those of Cluster API with none, as
+`upgrade_plan.go:104-123`:
 
 | Name                                                             | Path                                                                                                                 |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |

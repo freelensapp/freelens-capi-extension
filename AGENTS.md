@@ -116,8 +116,8 @@ external" in Freelens's `migrating-from-v1.md`, and contracts C3 and C11 of
 
 ## Development process (binding)
 
-This repository follows the Freelens extension kit, version `v0.1.7`:
-`https://github.com/freelensapp/freelens-extension-kit/tree/v0.1.7`. It is
+This repository follows the Freelens extension kit, version `v0.1.8`:
+`https://github.com/freelensapp/freelens-extension-kit/tree/v0.1.8`. It is
 developed spec first. Before implementing anything, read these, as far as
 they exist yet:
 
@@ -149,6 +149,10 @@ Rules that hold on top of the process:
   to the maintainer.
 - Escalate a blocker of scope, safety, compatibility or platform instead of
   claiming a completion that was not verified.
+- What the kit gets wrong, leaves unsaid or makes slower than it needs to be
+  is written in the session notes, "For the kit", and goes back to the kit at
+  the milestone review (`docs/maintenance.md` of the kit, "Improving the
+  kit").
 
 ## Safety rules (binding)
 
