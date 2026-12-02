@@ -3099,3 +3099,12 @@ No question is open.
   `healthy`, `deleting` and `rolling-out`, and on `healthy` with a message
   that names a Cluster, whose name is the one button of the form `cluster:`,
   and that a click on it opens what it says.
+- Amended by SPEC-0007, in its second pull request, as its "Changes to the
+  approved specs" says of P23: with `TEST_SCREENSHOTS_DIR` set, the restricted
+  session takes two screenshots more in its case 1, of Partial, once the
+  notice and the mark of the host are there, and of Restricted, once the list
+  holds no row, both on the page of the Clusters, as
+  `restricted-clusters-partial.png` and `restricted-clusters-restricted.png`;
+  and it takes its four through the helper that the walk of the pass and the
+  session of the tree share, `integration/__tests__/theme-shots.ts`
+  (SPEC-0007, P8). Nothing else of the session changes.

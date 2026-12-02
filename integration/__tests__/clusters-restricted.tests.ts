@@ -33,8 +33,10 @@
 // the version of its last list in each namespace, and a watch would start from it and be refused. Case 3 runs last,
 // in a frame loaded again once its access refuses the list of the definitions, which the host makes as the frame
 // starts and keeps, and case 9 after it, in the same frame. After a load of the frame the session opens the page itself,
-// since the frame may start on the start page of the host. With TEST_SCREENSHOTS_DIR set, cases 5 and 6 take the
-// screenshots of Restricted and Partial for the check of the themes (SPEC-0005, "Manual verification").
+// since the frame may start on the start page of the host. With TEST_SCREENSHOTS_DIR set, case 1 takes the
+// screenshots of Partial and of Restricted on the page of the Clusters, and cases 5 and 6 those of Restricted and
+// Partial on the tree, for the check of the themes, through the helper that the walk of the pass shares (SPEC-0005,
+// "Manual verification"; SPEC-0007, P8).
 //
 // The identity is a ServiceAccount in a namespace of its own, with a token from a TokenRequest, which the session
 // writes, with the API server and the authority of the kubeconfig of the scripts, into a kubeconfig file in the folder
@@ -47,7 +49,7 @@
 // failed, deletes the file, every object of RBAC, the ServiceAccount and its namespace, and checks that they are gone.
 // The token is never logged.
 
-import { existsSync, mkdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { applyObjects, openDefinitions, removeObjects } from "../../e2e/scripts/commands.mts";
@@ -103,6 +105,7 @@ import {
   refusedProviderReads,
   wrongAnswers,
 } from "./restricted-access";
+import { makeScreenshotsFolder, shoot } from "./theme-shots";
 import { EXPECTED_TREES, outlineRows, RESTRICTED_TREES, TENANT_NOT_ENABLED } from "./tree-expectations";
 import { outlineOfRows, outlineTextOf } from "./tree-outline";
 import {
@@ -248,9 +251,6 @@ const DEFINITION_REFUSED =
 
 // The page of the Clusters in the frame of a cluster.
 const PAGE = extensionPageAddress("clusters");
-
-// The folder of the screenshots of the themes, when the run takes them.
-const screenshots = process.env.TEST_SCREENSHOTS_DIR || undefined;
 
 // What the notices of the page say of a refusal (src/common/views/read-state.ts).
 const LIST_PERMISSION =
@@ -403,15 +403,11 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     );
   }
 
-  // Takes a screenshot of the root window into the folder of the screenshots, when there is one.
+  // Takes a screenshot of the root window into the folder of the screenshots, when there is one, through the helper
+  // that the walk of the pass before a milestone review and the session of the tree share (SPEC-0007, P8).
   async function shot(name: string) {
-    if (screenshots === undefined) return;
-
-    const file = path.join(screenshots, `restricted-${name}.png`);
-
-    mkdirSync(screenshots, { recursive: true });
-    await opened().session.window.screenshot({ path: file });
-    console.log(`screenshot ${file}`);
+    makeScreenshotsFolder();
+    await shoot(opened().session.window, `restricted-${name}.png`);
   }
 
   // The tree of the Cluster of healthy, every node expanded, and its rows once none of them loads; its outline as
@@ -704,6 +700,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         expect(await partial.textContent()).toContain(refusalMessage(listPath(CLUSTERS, PAUSED)));
         expect(await partial.textContent()).toContain(LIST_PERMISSION);
         await page.locator(".header .load-error").waitFor(viewTimeout);
+        await shot("clusters-partial");
 
         // Every namespace selected, which the host reads over the whole cluster, where grants in namespaces do not
         // reach: Restricted, never the empty list, with the message of the answer, which says that the user may not
@@ -725,6 +722,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await page.locator(".header .load-error").waitFor(viewTimeout);
         expect(await listedNames(page)).toEqual([]);
         expect(await page.locator(".NoItems").count()).toBe(0);
+        await shot("clusters-restricted");
 
         // The namespace of healthy alone: its Clusters, and no notice.
         await selectNamespaces(frame, [HEALTHY]);
