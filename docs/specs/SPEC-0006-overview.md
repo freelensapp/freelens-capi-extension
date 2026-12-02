@@ -4741,7 +4741,7 @@ reviews of the pull request and its first run in CI (46957780232):
   holds it, step 11 checks it, and DESIGN.md records it, a change of the view
   of the third pull request.
 - **The catalog of the walk (SPEC-0007, P17).** The page of the overview has
-  two entries on the cluster of the definitions, recorded in SPEC-0007.
+  three entries on the cluster of the definitions, recorded in SPEC-0007.
 - **The minors of the reviews.** The real tier reads each side of step 1 again
   until they agree, five minutes at most, and step 3 checks that
   `freelens-capi-mp` is listed as Degraded; step 2 still compares the total of

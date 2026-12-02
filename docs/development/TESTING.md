@@ -693,16 +693,17 @@ requests").
   Cluster and the tree of every state, the panel in the details of the host on
   `healthy`, `deleting` and `kamaji-healthy`, the trees that SPEC-0005
   photographed with every node expanded, the details of the nodes that the demo
-  does not hold, the states that are not the happy one (P7), and the overview
-  of SPEC-0006 with every Cluster of every state, and the search of its list
-  that matches nothing, which the pull request of its sessions added (P17). It
-  lists the states that no walk reaches, each with the test that proves it,
-  which its unit test reads. The cases of `src/renderer/index.test.tsx` read the
-  nineteen fields of the registrations from the extension that they build and
-  fail on a field that the catalog does not know, on a registration with no
-  entry and on an entry with no registration: a pull request that registers a
-  view adds its entries. The entries of the sidebar, which the walk opens on the
-  demo cluster alone, are listed as pending until the second part brings them.
+  does not hold, the states that are not the happy one (P7), and the overview of
+  SPEC-0006 with every Cluster of every state, the search of its list that
+  matches nothing, and a namespace that holds no Cluster, which the pull request
+  of its sessions added (P17). It lists the states that no walk reaches, each
+  with the test that proves it, which its unit test reads. The cases of
+  `src/renderer/index.test.tsx` read the nineteen fields of the registrations
+  from the extension that they build and fail on a field that the catalog does
+  not know, on a registration with no entry and on an entry with no
+  registration: a pull request that registers a view adds its entries. The
+  entries of the sidebar, which the walk opens on the demo cluster alone, are
+  listed as pending until the second part brings them.
 - **The checks**, `e2e/scripts/pre-review-checks.mts`, are functions with no
   effect that judge what a reader read (P9 to P11): failed requests, parts, a
   link in a link, empty cells and rows, raw runs of digits, a value cut with no

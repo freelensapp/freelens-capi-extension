@@ -3272,30 +3272,33 @@ readers, under the delegation for M1:
   pull request that lands second leaves nothing pending. The case of the
   registrations that names the pending views lists the four, and the case of a
   page more names a page that is not registered.
-- Decided while fixing the fourth pull request of SPEC-0006, which landed
-  second (P17): the page of the overview has two entries on the cluster of the
+- Decided while fixing the fourth pull request of SPEC-0006, which landed second
+  (P17): the page of the overview has three entries on the cluster of the
   definitions, in a place of its own, `overview`, opened at its address with
-  `show=all`, so that its list holds every Cluster of every state: the page,
-  its parts found by the test ids that its sessions read (its panels, "Why",
-  "What is changing", the providers and the names of its list), never by the
-  titles of columns, since its parts hold three tables beside the list, and
-  read by the rules of a list on its list alone, with the ids of its columns
+  `show=all`, so that its list holds every Cluster of every state: the page, its
+  parts found by the test ids that its sessions read (its panels, "Why", "What
+  is changing", the providers and the names of its list), never by the titles of
+  columns, since its parts hold three tables beside the list, and read by the
+  rules of a list on its list alone, with the ids of its columns
   (`OVERVIEW_COLUMN_IDS`), and by overlap, nested links, colors and contrast on
-  the whole page; and the search of its list that matches nothing, its empty
-  state read as on the page of the Clusters, the rows of the search counted on
-  its list alone. The count of the rows against the header of the list stays
-  with the page of the Clusters, whose header the reader of the walk reads, the
-  first of the frame. Its screenshots are those of a page,
-  1280, 1024 and 1920 px wide, and its questions those of the cells and the
-  words, with whether the numbers, "Why" and "What is changing" say at a glance
-  which Clusters need a look, and why. The page leaves `PENDING_VIEWS`; its
-  entry of the sidebar stays there, with the walk of the demo. The overview is
-  not among the places opened on every state, whose entries open each state
+  the whole page; the search of its list that matches nothing, its empty state
+  read as on the page of the Clusters, the rows of the search counted on its
+  list alone; and the page on a namespace that holds no Cluster, its state Empty
+  of SPEC-0006, P15, its panels and its providers there, read for its empty
+  list, its controls and its boxes, as the page of the Clusters with no Cluster
+  is, but for the controls, which the overview still draws, the buttons of its
+  filter and the doors of its providers. The count of the rows against the
+  header of the list stays with the page of the Clusters, whose header the
+  reader of the walk reads, the first of the frame. Its screenshots are those of
+  a page, 1280, 1024 and 1920 px wide, and its questions those of the cells and
+  the words, with whether the numbers, "Why" and "What is changing" say at a
+  glance which Clusters need a look, and why. The page leaves `PENDING_VIEWS`;
+  its entry of the sidebar stays there, with the walk of the demo. The overview
+  is not among the places opened on every state, whose entries open each state
   apart. The cluster with no Cluster API of SPEC-0006, P18 is not a cluster of
-  the walk yet (P17, "A cluster"): its session reads the overview there. Only
-  CI shows whether the walk passes on the overview; a check that finds a
-  defect of the view is recorded and left to the main session, never a rule
-  made looser.
+  the walk yet (P17, "A cluster"): its session reads the overview there. Only CI
+  shows whether the walk passes on the overview; a check that finds a defect of
+  the view is recorded and left to the main session, never a rule made looser.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on
