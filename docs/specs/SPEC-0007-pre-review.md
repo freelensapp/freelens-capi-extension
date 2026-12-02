@@ -3222,6 +3222,19 @@ readers, under the delegation for M1:
   a copy does not carry. The check makes the window 1024 px wide for the rule
   of the tooltips and gives it back, and the plant follows its row through
   both.
+- Decided while making the plants agree with these readers: every other plant
+  changes the element that the reader of its check reads now, and expects the
+  words that the check writes now, after the name of the entry, so no word of
+  a plant changed. `EMPTY_ROW` empties the value of the row Tree, which the
+  reader of the rows of the details reads as its text, with no dash;
+  `NO_EMPTY_STATE` removes `.NoItems`, where the reader reads the empty state;
+  `BORDER`, `LOW_CONTRAST` and `PARTS_TOGETHER` change a mark, the badge that
+  carries `data-tone`, which the reader of the marks reads window by window,
+  and the reader of the parts among the children of what holds it; and
+  `TWO_LINES` lets the button of the name wrap, which every name of the
+  fixtures does at its hyphens. `OVERFLOW` stays planted out of the flow: this
+  pull request adds no reader of the widths of a view, and the plant widens
+  the document, which the reader of the widths reads.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on
