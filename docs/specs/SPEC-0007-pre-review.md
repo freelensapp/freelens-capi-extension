@@ -3450,9 +3450,9 @@ The walk on the demo cluster, decided while implementing it:
   the page of the Clusters with both rows, and the node of the Cluster.
 - `pre-review-real.tests.ts` waits for the health of each Cluster in the mark
   `capi-cluster-health` of its row, once, before the first entry that opens it,
-  outside the deadline of its place, and gives each case twice five minutes
-  more than its limit for those waits. Its places share 15 minutes, a ceiling
-  until a run measures them (F7). It reaches the demo through
+  outside the deadline of its place, and gives each case twice four minutes more
+  than its limit for those waits. Its places share 12 minutes, a ceiling until a
+  run measures them (F7; the fix round below). It reaches the demo through
   `openRealProject`, as the sessions of the real tier do, and installs no Kamaji
   extension.
 - The plants `NO_OUTLINE` and `NO_ENTER` are a part of the session of the
@@ -3600,6 +3600,12 @@ fixing it, each a commit of its own on its branch, before its join with
   run from the command, `M1` until the roadmap names the next; it cleans every
   path of the machine longest first, the checkout of Freelens of the run
   among them, each also percent-encoded.
+- A failed record of an entry says whether the entry did not open, or its
+  checks threw after it opened, under the rule of its parts, or the step that
+  threw, under the rule of that step. The paths of the machine are cleaned also
+  as the file system reaches them through a link, such as the temporary
+  directory of macOS, in the records of the walks and in the files of the
+  command.
 - A screenshot that the walk under the command could not take is a failure of
   the environment. A stop of the keyboard path is named by its label, or its
   text as the page renders it, which leaves out the style of an inline icon.
