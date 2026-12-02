@@ -2792,6 +2792,14 @@ is in this list.
 - **SPEC-0002, "Scope"**, which leaves the pass to a spec of its own:
   nothing of it changes, and `pnpm pre-review` joins its commands in
   TESTING.md.
+- **SPEC-0004 and SPEC-0005: the helpers of the sessions.** Where the
+  application has no window or no API, the catalog does not list the cluster
+  or its frame does not start (`openKindCluster`), the frame shows no entry of
+  the sidebar (`navigateCluster`), or the profile holds the Kamaji extension,
+  the helpers raise an `EnvironmentFailure`, which extends `Error`, with the
+  same message and the error that it wraps as its cause (P16). A session that
+  catches an `Error` gets what it got. In the second pull request and its fix
+  round; the notes of both specs say so.
 - **SPEC-0002: `TargetRefusal` and `CommandFailure`.** The class of the
   scripts (e2e/scripts/commands.mts:319) sets its `name` to the name of the
   class, so that the reporter of the pass classes it by that name (P16;
@@ -3304,23 +3312,25 @@ spec is silent:
 
 - What the command decides is in `e2e/scripts/pre-review-command.mts`, a module
   with no effect, beside the entry `e2e/scripts/pre-review.mts`, which acts, as
-  `commands.mts` stands beside `environment.mts`; `test/pre-review-command.test.ts`
-  imports the first, never the entry, which runs as it is imported.
+  `commands.mts` stands beside `environment.mts`;
+  `test/pre-review-command.test.ts` imports the first, never the entry, which
+  runs as it is imported.
 - `CommandFailure` is thrown by `completed` of `e2e/scripts/commands.mts`, the
   part of the runner of the scripts that judges how a command ended, exported
   for its unit case with results made by hand, and by the call of kubectl as the
   second identity; the messages are those of the plain `Error` before it. Each
   class sets `name` as a field, with no `override`, which the stripping of types
   of Node takes as it is.
-- `EnvironmentFailure` is a class of `integration/__tests__/extension-helpers.ts`
-  with its `name`. The helpers throw it for a cluster that the catalog does not
+- `EnvironmentFailure` is a class of
+  `integration/__tests__/extension-helpers.ts` with its `name`. The helpers
+  throw it for a cluster that the catalog does not
   list or whose frame does not start (`openKindCluster`), and for the entry of
   the sidebar that a frame does not show before a page of the extension opens;
   the walk throws it for a theme that is not the one of the walk, and records a
   failure of the environment for a screenshot of the large size that is not
   1920 by 1080, for a width or a storage that the resize did not give back, and
-  for an `EnvironmentFailure` of the helpers while it opens an entry, after which
-  it opens no entry and records each as not run.
+  for an `EnvironmentFailure` of the helpers while it opens an entry, after
+  which it opens no entry and records each as not run.
 - F14, read whole in Vitest 5.1.1, with the reporter, on a probe of cases made
   for it run in a copy of the repository: a case that passed and one that failed
   on an assertion, `AssertionError`; a class that sets its `name`, by that name;
@@ -3365,10 +3375,10 @@ spec is silent:
   that the first Tab goes to the first control of the frame; it stops after 300
   stops, which no frame of M1 reaches (F10: 37), and fails then. It reads how a
   control of the host shows its focus as found: an outline, a shadow, or a line
-  that the `::after` of its label draws. Enter and Escape are pressed on the name
-  of the first row of the page of the Clusters, and Escape on the details of a
-  node from their first control. A reader removes an element that it made with
-  `removeChild`, since the test that the walk only reads counts a call of
+  that the `::after` of its label draws. Enter and Escape are pressed on the
+  name of the first row of the page of the Clusters, and Escape on the details
+  of a node from their first control. A reader removes an element that it made
+  with `removeChild`, since the test that the walk only reads counts a call of
   `remove`.
 - The profile of a theme is a folder of `mkdtemp` under the temporary directory
   as the process reads it, with the copies of the kubeconfigs, the folder of the
@@ -3410,8 +3420,8 @@ the records cleaned, while a walk cut by its step must leave them: the walk
 cleans them itself.
 
 The first full pass on a workstation was not run in this pull request: no
-machine at hand runs Freelens, and no worker and no Docker were available to
-the work. So the first form is recorded as not run, unverified and not passed;
+machine at hand to the work ran Freelens. So the first form is recorded as not
+run, unverified and not passed;
 the job of the first form in the workflow of the third pull request runs it with
 two themes on every run, a start after an end among them, and is where it is
 first seen ("The full pass"). Of the four planted runs of the command, the first
@@ -3433,11 +3443,11 @@ The walk on the demo cluster, decided while implementing it:
   and with every node expanded; and the details of the first node of each kind
   that the walk of the tree of TRY-IT.md names, with those of the fixtures of
   `healthy` and `machine-pools`, captured from Clusters of the same templates:
-  eleven kinds for `freelens-capi-md` and nine for `freelens-capi-mp`, each
-  photographed. The references are followed on all of them but the sidebar and
-  the page, and the keyboard path runs on the entries of `freelens-capi-md`, one
-  of each place, the page of the Clusters with both rows, and the node of the
-  Cluster.
+  every kind that the tree of each holds, fourteen for `freelens-capi-md` and
+  eleven for `freelens-capi-mp`, each photographed (the fix round below). The
+  references are followed on all of them but the sidebar and the page, and the
+  keyboard path runs on the entries of `freelens-capi-md`, one of each place,
+  the page of the Clusters with both rows, and the node of the Cluster.
 - `pre-review-real.tests.ts` waits for the health of each Cluster in the mark
   `capi-cluster-health` of its row, once, before the first entry that opens it,
   outside the deadline of its place, and gives each case twice five minutes
@@ -3482,14 +3492,125 @@ What the second pull request still leaves, in its own branch, before it is
 reviewed: the planted build `NO_FOCUS_BACK`, a patch of the details that give no
 focus back on Escape, for the throwaway branch that sees the plants fail, as
 `COLOR`, `DEAD_LINK` and `MISSING_ROW` are; `EnvironmentFailure` where the
-application does not answer and where the extension is not installed and
-enabled, which still throw a plain `Error`; and the measures of the walk of the demo,
-of the start and of the command (F7). None of the sessions of this pull request
-has run: only the CI of its branch runs them, and the planted runs, the
-plants of the keyboard path among them, are seen failing in CI from a throwaway
-branch. The third pull request keeps its row: the workflow of the pass, with the
-argument of the third form for the walks that a run asked, the first full run in
-CI, and the three planted runs of the command that need the application.
+extension is not installed and enabled, which still throws a plain `Error`
+(the fix round below gives it to an application with no window or no API);
+and the measures of the walk of the demo, of the start and of the command
+(F7). The sessions of this pull
+request ran once, in the CI of its branch at `72c2725`, before the fix round
+below: the walk on the cluster of the definitions failed on the row
+Activities of the details of the node of an IPAddress, a defect of the view
+that `main` fixed before the join; the walk on the demo cluster failed on the
+sidebar, on the details of the node of each Cluster, on two kinds of
+`freelens-capi-md`, on the links of DevCluster and DevMachine, and on the same
+row Activities of templates and bindings; the other sessions of the real tier
+passed. The planted runs, the plants of the keyboard path among them, are
+seen failing in CI from a throwaway branch. The third pull request keeps its
+row: the workflow of the pass, with the argument of the third form for the
+walks that a run asked, the first full run in CI, and the three planted runs
+of the command that need the application.
+
+The fix round of the two reviews of the second pull request, decided while
+fixing it, each a commit of its own on its branch, before its join with
+`main`:
+
+- The second form gives its sessions the endpoint of `--attach`, never that of
+  the first form; the setting of the sessions of a walk is built in each form
+  by one function with no effect, `walkSettingOf`, with a unit case for each
+  form.
+- The closing line of the file of the sessions records how each invocation of
+  Vitest ended: its status, its signal, and whether the limit of the walk was
+  reached, before it started or while it ran. A limit or a signal is a failure
+  of the environment, and so is a status that is not 0, but the 1 with which
+  Vitest ends on the failed cases or errors that the lines of the reporter for
+  that file already count, which would otherwise make every failed check a
+  failure of the environment too. The reporter writes, at the end of a run, a
+  line for its unhandled errors, classed by their names, and one for a run
+  that was interrupted, a failure of the environment.
+- A row of "Checks" takes the records of its own entry alone, by the name
+  that the walk gives it (`entryName`), and so does the reason of a check not
+  run. The records of entries that the catalog does not list, those of the
+  case of every node, count once under their place and their rule.
+- An entry of either walk that does not open, or a step of it that throws,
+  writes a failed record of its own, its parts when it did not open, else the
+  rule of the step, and the rest of its checks as not run; a throw of the
+  resize after its drag ends the walk as a failure of the environment (P10).
+  A throw in the start of a walk, its `beforeAll`, closes it with the line of
+  a failure of the environment, whatever the class of what it threw.
+- A case of a session of the views that failed in its environment is `not
+  run`, with the environment that failed, never a failed check. A case that a
+  hook of its suite kept from running carries the names of the errors of the
+  hooks above it, and is `not run`, a failure of the environment only when
+  those names say so.
+- The walk finds the sidebar by the test id that the host draws on it,
+  `cluster-sidebar`, which the helpers wait for too. The details of a node
+  wait for the parts of its kind: the node of the Cluster for the metadata
+  and the status of the view of a Cluster in the tree, any other for the
+  metadata of the details of an object; the case of every node takes them so.
+  The kind of a node is read from its id, with or without a namespace.
+- The kinds of the nodes of the demo are every kind that the tree of each
+  workload cluster holds, as the tree of the fixtures captured from the same
+  template gives them, which a unit case ties to the scripts and to those
+  fixtures: fourteen for `freelens-capi-md`, the templates and the binding of
+  the ClusterResourceSet among them, and eleven for `freelens-capi-mp`. The
+  first run found no node of ClusterClass and ClusterResourceSet in the tree
+  of `freelens-capi-md`, which its case of every node found there later: the
+  step that opens the first node of a kind read the rows once, right after
+  the page opened; it now looks again, every node expanded, until a node of
+  its kind is drawn, within the time of a view. The templates and the binding
+  show the row Activities that `main` fixed, with the join.
+- A link of the details is judged by the name of the object that it names,
+  the last part of the address of its details, against the title of the
+  details of the host, `<Kind>: <name>`, or the name alone, never by its whole
+  text, which on the demo names the kind.
+- A drag whose widths never reached the storage of the frame is a failed
+  check of the resize; a width left in the storage stays a failure of the
+  environment.
+- The case of every node is managed as a place is: one case drives the frame
+  at a time, with a deadline of its own, and a failure of the environment
+  ends the walk. It runs in every run of the walk, as P7 asks of the details
+  of every node, and AGENTS.md says so.
+- The walk on the demo waits for the health of both Clusters before the
+  entries of the demo as a whole, the sidebar and the page of the Clusters.
+- The limits of the walk on the demo fit in the step of the job of the real
+  project, 2400 seconds for the four sessions of the real tier: its start 300,
+  the health of both Clusters 2 times 240, its places 720 and the case of
+  every node 300, 1800 seconds at most, which leaves 600 to the three other
+  sessions, which took about two minutes in the first run.
+- The command: the application of the first form is held from its spawn in
+  one `try` whose end ends it and removes the profile; nothing may answer on
+  the endpoint before the start of each theme; the end sends TERM to the
+  group of the start only while the process that it started is alive or a
+  process of its start recorded while it was alive still shows; the folder of
+  `xvfb-run` is read once the endpoint answers; a failure of the environment
+  in a theme closes each walk of the theme with a line that says so, stops
+  the run there and writes the report; the file of the reporter starts empty
+  for each walk, in the second form in a folder of the walk's own.
+- Every form refuses an output folder inside the checkout or the state folder
+  of the scripts, compared through their links, and the first one that holds
+  files. The third form refuses the arguments of the walks, which it would
+  ignore, until it takes the walks that a run asked.
+- Each walk records its run as it starts, in `run.jsonl` of its folder: its
+  theme and its cluster, the commit and whether the checkout was clean,
+  whether the command built `dist/`, Freelens, the endpoint of an application
+  that the command did not start, and its start, which decides between two
+  walks of one theme and one cluster. The report takes the head from those
+  lines and refuses walks of a commit that is not the one of the checkout.
+- The report counts the rows not run apart from the narrowing of the run,
+  which the verdict Incomplete says on its own; it takes the milestone of the
+  run from the command, `M1` until the roadmap names the next; it cleans every
+  path of the machine longest first, the checkout of Freelens of the run
+  among them, each also percent-encoded.
+- A screenshot that the walk under the command could not take is a failure of
+  the environment. A stop of the keyboard path is named by its label, or its
+  text as the page renders it, which leaves out the style of an inline icon.
+  The plants of the keyboard path wait for what they plant on, and refuse to
+  plant on nothing. The refresh step waits for the refresh to end, its control
+  enabled again.
+
+What only CI shows of the fix round: every change to the walks, the sessions
+and the command, whose unit cases try their functions with no effect alone;
+the cause of the two kinds that the first run did not find stays a reading of
+its log until the next run finds them.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).
