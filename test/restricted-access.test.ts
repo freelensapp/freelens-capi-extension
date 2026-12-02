@@ -600,6 +600,17 @@ describe("the grants of cases 10, 11 and 14 of the restricted identity (SPEC-000
     expect(listsNamespaces({ ...NONE, namespaces: false })).toBe(false);
   });
 
+  it("binds what the start page reads in default, and in the namespaces that an access names for it", () => {
+    const startPage = (access: Access) =>
+      (accessObjects(access) as { kind: string; metadata: { name: string; namespace?: string } }[])
+        .filter((object) => object.kind === "RoleBinding" && object.metadata.name.endsWith("-start-page"))
+        .map((object) => object.metadata.namespace)
+        .sort();
+
+    expect(startPage(NONE)).toEqual(["default"]);
+    expect(startPage({ ...NONE, startPage: ["default", HEALTHY] })).toEqual(["default", HEALTHY].sort());
+  });
+
   it("writes the namespace of the context in the kubeconfig when one is given, and none otherwise", () => {
     const withNamespace = JSON.parse(kubeconfigOf("https://127.0.0.1:1", "Y2E=", "token", HEALTHY));
     const without = JSON.parse(kubeconfigOf("https://127.0.0.1:1", "Y2E=", "token"));

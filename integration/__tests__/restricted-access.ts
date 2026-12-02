@@ -192,6 +192,10 @@ export type Access = (
   readonly providers?: ProvidersGrant;
   // Whether the identity may list the namespaces; true by default.
   readonly namespaces?: boolean;
+  // The namespaces where the identity may read what the start page of the host reads; `default` by default, and the
+  // namespace of the context of its kubeconfig too where it may not list the namespaces, since a frame that knows that
+  // namespace alone shows the start page there (case 14; H13).
+  readonly startPage?: readonly string[];
 };
 
 // Whether an access lets the identity list a kind, in a namespace, or over the whole cluster with none.
@@ -301,7 +305,7 @@ export function accessObjects(access: Access): Manifest[] {
       `${PREFIX}-start-page`,
       START_PAGE_RULES.map((rule) => ({ ...rule, verbs: READ_VERBS })),
     ),
-    binding(`${PREFIX}-start-page`, "default"),
+    ...(access.startPage ?? ["default"]).map((namespace) => binding(`${PREFIX}-start-page`, namespace)),
     ...providersObjects(access.providers),
   ];
 

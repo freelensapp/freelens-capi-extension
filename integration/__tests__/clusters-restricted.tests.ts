@@ -277,6 +277,7 @@ const NO_NAMESPACES: Access = {
   refused: [],
   definitions: "list",
   namespaces: false,
+  startPage: ["default", HEALTHY],
   providers: { scope: "namespaces", namespaces: [HEALTHY] },
 };
 // The `Provider` of `clusterctl` of the fixtures, in the namespace of no-status, the inventory of the cluster.
@@ -1211,7 +1212,16 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         .poll(() => panelTitle(overview, "Cluster"), viewTimeout)
         .toBe(`Clusters (${panelTotal("healthy", "Cluster") + panelTotal("paused", "Cluster")})`);
       await shot("overview-inventory-refused");
-      await settle(await openPage());
+
+      // The read refused again, in a frame loaded again, so that the notice of a read that is not followed, which the
+      // grant over the whole cluster gives the views (H22), does not reach the next case, as case 13 ends; the filter
+      // goes to `default` alone first, as `startStep` leaves it.
+      const page = await openPage();
+
+      await selectNamespaces(frame, ["default"]);
+      await page.locator(".NoItems").waitFor(viewTimeout);
+      await grant(PROVIDERS_REFUSED);
+      await reloadClusterFrame(session, frame);
       expect(await session.errors()).toEqual([]);
     },
     stepTimeout,
@@ -1375,7 +1385,16 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
 
         expect(kindsWhy.join("\n")).toContain("list on customresourcedefinitions");
         await shot("overview-definitions-refused");
-        await settle(await openPage());
+
+        // The access of case 9 again, the read refused, in a frame loaded again, so that the notice of the read that
+        // the grant over the whole cluster made once and does not follow (H22) does not reach the next case; the list of
+        // the definitions that the frame makes as it starts is refused as in case 3.
+        const page = await openPage();
+
+        await selectNamespaces(frame, ["default"]);
+        await page.locator(".NoItems").waitFor(viewTimeout);
+        await grant(EVERY_DEFINITION_BY_NAME);
+        await reloadClusterFrame(session, frame);
         expect(await session.errors()).toEqual([]);
       } finally {
         stop();
