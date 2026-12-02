@@ -1089,6 +1089,10 @@ export interface Unread {
   readonly unread: UnreadReason;
 }
 
+// The object that a reference of a Cluster names: the object, its input still loading, a class in a namespace that the
+// view does not read, or why it is not given; never held back or given without its object, which `Unread` says.
+export type Referenced = Part | "pending" | "not-read" | Unread;
+
 // Every object of a Cluster that the overview reads, each with what the model computes for it, or how it is not
 // given (SPEC-0006, P4 to P6): its control plane, its MachineDeployments, its MachinePools, its MachineSets and its
 // Machines, every one labelled with its name, those of its control plane and of its MachinePools among them, its
@@ -1096,10 +1100,6 @@ export interface Unread {
 // targets name, its infrastructure cluster and its ClusterClass. Each takes the context that the details and the tree
 // give it, under the same key, so that one object evaluated with one context has one result. An object that a
 // reference names and that the view cannot read, or does not find, says why (SPEC-0004, P18).
-// The object that a reference of a Cluster names: the object, its input still loading, a class in a namespace that the
-// view does not read, or why it is not given; never held back or given without its object, which `Unread` says.
-export type Referenced = Part | "pending" | "not-read" | Unread;
-
 export interface ClusterObjects {
   readonly row: ClusterRow;
   readonly controlPlane: Referenced | undefined;
