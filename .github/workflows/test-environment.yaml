@@ -66,6 +66,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # kind comes from mise, at the version of mise.toml, and the download is verified against mise.lock. The scripts read
+      # the version that the integration workflow pins, kind_version in its env, and refuse a kind of another version.
+      - name: Set up mise
+        uses: jdx/mise-action@v5
+        with:
+          version: 2026.12.1 # datasource=github-releases depName=jdx/mise
+          install_args: kind
+
       - name: Setup node
         uses: actions/setup-node@v7
         with:
@@ -102,22 +110,12 @@ jobs:
       - name: Set the state folder of the scripts
         run: echo "XDG_STATE_HOME=${RUNNER_TEMP}/test-environment" >> "${GITHUB_ENV}"
 
-      # kind is pinned once, in the env of the integration workflow, where the scripts read it too.
-      - name: Get the version of kind
-        id: kind
+      # kind was installed by "Set up mise" above; its version is the one of kind_version in integration-tests.yaml,
+      # which the scripts check before they create a cluster.
+      - name: Show the versions of kind and kubectl
         run: |
-          version=$(sed -n 's/^  kind_version: *\([0-9.]*\).*/\1/p' .github/workflows/integration-tests.yaml)
-          if ! printf '%s\n' "${version}" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+'; then
-            echo "::error::integration-tests.yaml has no kind_version in its env that this step can read"
-            exit 1
-          fi
-          echo "version=${version}" >> "${GITHUB_OUTPUT}"
-
-      - name: Install kind
-        uses: helm/kind-action@v1
-        with:
-          version: v${{ steps.kind.outputs.version }}
-          install_only: true
+          kind version
+          kubectl version --client=true
 
       - name: Create the cluster of the definitions
         run: pnpm e2e:cluster:up:definitions
@@ -164,13 +162,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # yq comes from mise so that its version has a single source (mise.toml) and the download is verified against
-      # mise.lock, as in integration-tests.yaml.
+      # yq and kind come from mise so that their versions have a single source (mise.toml) and the downloads are
+      # verified against mise.lock, as in integration-tests.yaml.
       - name: Set up mise
         uses: jdx/mise-action@v5
         with:
           version: 2026.12.1 # datasource=github-releases depName=jdx/mise
-          install_args: yq
+          install_args: kind yq
 
       - name: Setup node
         uses: actions/setup-node@v7
@@ -214,21 +212,12 @@ jobs:
       - name: Set the state folder of the scripts
         run: echo "XDG_STATE_HOME=${RUNNER_TEMP}/test-environment" >> "${GITHUB_ENV}"
 
-      - name: Get the version of kind
-        id: kind
+      # kind was installed by "Set up mise" above; its version is the one of kind_version in integration-tests.yaml,
+      # which the scripts check before they create a cluster.
+      - name: Show the versions of kind and kubectl
         run: |
-          version=$(sed -n 's/^  kind_version: *\([0-9.]*\).*/\1/p' .github/workflows/integration-tests.yaml)
-          if ! printf '%s\n' "${version}" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+'; then
-            echo "::error::integration-tests.yaml has no kind_version in its env that this step can read"
-            exit 1
-          fi
-          echo "version=${version}" >> "${GITHUB_OUTPUT}"
-
-      - name: Install kind
-        uses: helm/kind-action@v1
-        with:
-          version: v${{ steps.kind.outputs.version }}
-          install_only: true
+          kind version
+          kubectl version --client=true
 
       # It waits until the first workload cluster reports Available True, and fails otherwise.
       - name: Bring the real project up
