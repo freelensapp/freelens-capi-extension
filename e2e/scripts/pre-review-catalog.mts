@@ -589,6 +589,16 @@ export const DEMO_NODE_KINDS: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
+// The kinds of the nodes of the demo whose objects have no status, and so draw no mark in their details, which the
+// rules of the colors and the contrast leave out, as on the cluster of the definitions (P10, "Every entry with a mark"):
+// the templates and the binding of the ClusterResourceSet, as the model of the status reads them (`noStatusRule`); a
+// unit case ties them to the objects of the fixtures captured from the same templates.
+export const MARKLESS_KINDS: readonly string[] = [
+  "DevMachineTemplate",
+  "KubeadmConfigTemplate",
+  "ClusterResourceSetBinding",
+];
+
 const SIDEBAR_ROOT: ViewRef = { field: "clusterPageMenus", id: "cluster-api" };
 const SIDEBAR_CHILD: ViewRef = { field: "clusterPageMenus", id: "clusters", parentId: "cluster-api" };
 
@@ -770,8 +780,7 @@ export const DEMO_ENTRIES: readonly Entry[] = [
           "empty-rows",
           "raw-digits",
           "overlap",
-          "colors",
-          "contrast",
+          ...(MARKLESS_KINDS.includes(kind) ? [] : (["colors", "contrast"] as const)),
           ...(index === 0 ? keyboardOn(state) : []),
         ],
         shots: [{ part: kind.toLowerCase(), widths: BASE_WIDTH }],

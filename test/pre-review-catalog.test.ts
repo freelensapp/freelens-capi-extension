@@ -14,6 +14,7 @@ import {
   EVERY_STATE_PLACES,
   entryName,
   everyStateProblems,
+  MARKLESS_KINDS,
   NOT_OPENED,
   nodeKindOf,
   nodePartsOf,
@@ -30,13 +31,14 @@ import {
 import { SET_STATES } from "../e2e/scripts/sets.mts";
 import { CLUSTER_SIDEBAR } from "../integration/__tests__/extension-pages";
 import { TREE_CLUSTERS } from "../integration/__tests__/tree-expectations";
+import { statusOf } from "../src/common/status/index";
 import { buildTree, indexTree } from "../src/common/views/cluster-tree";
 import { fixtureSet } from "./fixture-sets";
 import { treeSourceOf } from "./tree-sources";
 
 import type { Entry, NotOpened } from "../e2e/scripts/pre-review-catalog.mts";
 import type { KubeObjectData } from "../src/common/status/index";
-import type { TreeNode } from "../src/common/views/cluster-tree";
+import type { ObjectNode, TreeNode } from "../src/common/views/cluster-tree";
 
 const repository = join(import.meta.dirname, "..");
 
@@ -205,6 +207,37 @@ const NO_CONTROL = [
 // an IPAddress is N/A (`tree-expectations.ts`).
 const NO_MARK = ["node-details deleting not-found", "node-details no-status ipaddress"];
 
+// The state of the fixtures captured from the template of each workload cluster of the demo.
+const DEMO_FIXTURES: Readonly<Record<string, string>> = { "demo-md": "healthy", "demo-mp": "machine-pools" };
+
+// The nodes of the objects of the tree of the Cluster of a state of the fixtures, in the order of the tree.
+function objectNodesOf(state: string): ObjectNode[] {
+  const name = TREE_CLUSTERS[state];
+  const source = treeSourceOf(fixtureSet(state) as unknown as KubeObjectData[], { cluster: { namespace: name, name } });
+  const outcome = buildTree(indexTree(source.clusters, source.objects), name, name);
+  const nodes: ObjectNode[] = [];
+  const walk = (node: TreeNode) => {
+    if (node.form === "object") nodes.push(node);
+    for (const child of node.children) walk(child);
+  };
+
+  if (outcome.state !== "found") throw new Error(`No tree of ${state}`);
+  walk(outcome.tree.root);
+  return nodes;
+}
+
+// Whether the objects of a kind have no status, and so no mark in their details, as the model of the status reads the
+// nodes of the tree of the fixtures captured from the template of a workload cluster of the demo, each with the role
+// that the tree gives it.
+function markless(state: string, kind: string): boolean {
+  const nodes = objectNodesOf(DEMO_FIXTURES[state] ?? state).filter((node) => node.kind === kind);
+
+  return (
+    nodes.length > 0 &&
+    nodes.every((node) => statusOf(node.object, { now: 0, role: node.role }).health.health === "none")
+  );
+}
+
 // The rules that an entry carries, written from the column "Entries" of P10 and from P11, apart from the catalog: every
 // entry is read for overlap and overflow, and for nested links where its view draws a control; the page of every state
 // and each tree of a state for the rules of a list; the details of a Cluster, the panel and the details of an object of
@@ -238,7 +271,12 @@ function rulesOf(entry: Entry): string[] {
   }
   if (entry.place === "node-details" && ofState) {
     add("empty-rows", "raw-digits");
-    if (!NO_MARK.includes(`${name} ${part}`)) add("colors", "contrast");
+    const step = entry.steps.find((each) => "nodeOf" in each);
+    const kind = step !== undefined && "nodeOf" in step ? step.nodeOf : "";
+
+    if (!NO_MARK.includes(`${name} ${part}`) && !(entry.cluster === "demo" && markless(entry.state, kind))) {
+      add("colors", "contrast");
+    }
   }
   if (
     ["cluster-details", "host-details", "node-details"].includes(entry.place) &&
@@ -469,6 +507,15 @@ describe("the kinds of the nodes of the demo (P7)", () => {
     );
     expect(DEMO_NODE_KINDS["demo-md"]).toEqual(kindsOfTree("healthy"));
     expect(DEMO_NODE_KINDS["demo-mp"]).toEqual(kindsOfTree("machine-pools"));
+  });
+
+  it("leave out of the rules of the colors and the contrast the kinds whose objects have no status, which draw no mark", () => {
+    const kinds = Object.entries(DEMO_NODE_KINDS).flatMap(([state, each]) =>
+      each.filter((kind) => markless(state, kind)),
+    );
+
+    expect([...new Set(kinds)].sort()).toEqual([...MARKLESS_KINDS].sort());
+    expect(MARKLESS_KINDS).toContain("ClusterResourceSetBinding");
   });
 });
 

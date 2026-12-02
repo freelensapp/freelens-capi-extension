@@ -3640,6 +3640,12 @@ commit of its own on the same branch:
   it is expanded, which a new profile does not keep, and the step clicks the
   parent only while the child is not drawn, so that it never closes it. The
   second run in CI found the child not drawn.
+- The details of a node of the demo carry the rules of the colors and the
+  contrast only for a kind whose objects have a status, and so a mark, as on
+  the cluster of the definitions: the templates and the binding of the
+  ClusterResourceSet draw none, which the kinds that the tree of each workload
+  cluster holds brought in. A unit case ties the list to the model of the
+  status on the nodes of the tree of the fixtures, each with its role.
 
 What only CI shows of the fix round: every change to the walks, the sessions
 and the command, whose unit cases try their functions with no effect alone;
