@@ -325,8 +325,41 @@ export function widthProblems(
   });
 }
 
+// The drag of the edge of a column changed the width of that column (F8): read before the drag and after it, by more
+// than a tenth of a pixel.
+export function dragProblems(
+  where: string,
+  column: string,
+  before: Readonly<Record<string, number>>,
+  after: Readonly<Record<string, number>>,
+): string[] {
+  const from = before[column];
+  const to = after[column];
+
+  if (from === undefined) return [`${where}: the list has no column ${column} to drag`];
+  return to !== undefined && Math.abs(to - from) >= 0.1
+    ? []
+    : [`${where}: the drag of the edge of the column ${column} left it ${to?.toFixed(1) ?? "gone"} px wide, as before`];
+}
+
 // The id of the table of the page of the Clusters, by which the host saves its widths (F8).
 export const CLUSTERS_TABLE = "clusterApiClustersTable";
+
+// The file of the storage of the frame of a cluster: `<user data>/lens-local-storage/<id of the cluster>.json`, from
+// the user data directory that the application reports and the id of the cluster that its catalog gives (F8, F11).
+export function storageFileOf(userData: string, cluster: string): string {
+  return `${userData.replace(/\/+$/, "")}/lens-local-storage/${cluster}.json`;
+}
+
+// The columns that the storage holds for the table of the page of the Clusters, under the key `column-resizes`: the
+// end of a drag saves every column of the table, and a reset drops one, so the walk gives back each of these by its own
+// reset (P10; F8).
+export function storedColumns(storage: unknown): string[] {
+  const resizes = (storage as { "column-resizes"?: Record<string, unknown> } | null)?.["column-resizes"];
+  const entry = resizes?.[CLUSTERS_TABLE];
+
+  return entry !== null && typeof entry === "object" ? Object.keys(entry) : [];
+}
 
 // The file of the storage of a frame of a cluster, as JSON: its entry of the table of the page of the Clusters, under
 // the key `column-resizes`, is `{}` once every column is given back (F8).
@@ -720,4 +753,26 @@ export function keyboardProblems(
     }
   }
   return { problems, measured };
+}
+
+// What the keyboard path read of a control that opens details: whether Enter opened them, where the path presses it,
+// whether Escape closed them, and the element that held the focus then, with the one that should hold it, each as the
+// reader names it (P11).
+export interface FocusBack {
+  readonly control: string;
+  readonly opened?: boolean;
+  readonly closed: boolean;
+  readonly focused: string;
+  readonly expected: string;
+}
+
+// Enter on the name of a row opens its details, and Escape closes them with the focus back on the name that opened
+// them (SPEC-0004, P15); in the tree, Escape closes the details of a node with the focus back on the element of the tree
+// (SPEC-0005, P17, P18). A path that did not open the details judges nothing after it.
+export function focusBackProblems(where: string, path: FocusBack): string[] {
+  if (path.opened === false) return [`${where}: Enter on ${path.control} does not open its details`];
+  if (!path.closed) return [`${where}: Escape does not close the details opened from ${path.control}`];
+  return path.focused === path.expected
+    ? []
+    : [`${where}: after Escape the focus is on ${path.focused || "nothing"}, not on ${path.expected}`];
 }

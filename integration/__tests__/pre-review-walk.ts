@@ -10,18 +10,23 @@
 // (F5). And the loop over the entries of the catalog: how an entry is opened, the namespaces of its filter, its
 // address and its steps, the checks that run on it, and the references that it follows, with the recorder of the
 // responses to the requests of the frames. The planted runs of `pre-review-plants.tests.ts` try the readers ("Seen
-// failing"). The writer of the records of the walk comes with the command of the pass, in the second pull request of
-// SPEC-0007. Its name does not match `*.tests.ts`, so Vitest does not collect it as a session.
+// failing"). The readers of the resize of a column and of the keyboard path, which run under the command and on the demo
+// cluster, are the last two of this module (P10, P11). Its name does not match `*.tests.ts`, so Vitest does not
+// collect it as a session.
 
+import { readFileSync } from "node:fs";
 import { CLUSTERS_COLUMN_IDS, entryName, TREE_COLUMNS } from "../../e2e/scripts/pre-review-catalog.mts";
 import {
   colorProblems,
   contrastProblems,
+  dragProblems,
   emptyCellProblems,
   emptyRowProblems,
   emptyStateProblems,
   failedRequestProblems,
+  focusBackProblems,
   judgedCells,
+  keyboardProblems,
   NOT_FOUND_STATES,
   nestedLinkProblems,
   nothingRead,
@@ -31,9 +36,13 @@ import {
   partProblems,
   rawDigitProblems,
   rowCountProblems,
+  storageFileOf,
+  storageProblems,
+  storedColumns,
   tooltipProblems,
   treeWindowProblems,
   underOf,
+  widthProblems,
 } from "../../e2e/scripts/pre-review-checks.mts";
 import {
   extensionPageAddress,
@@ -65,6 +74,7 @@ import type {
   Control,
   CutCell,
   DetailsRow,
+  FocusControl,
   FoundPart,
   MarkColors,
   MarkContrast,
@@ -1152,4 +1162,321 @@ export async function followReferences(
     );
   }
   return { problems, followed: references.length };
+}
+
+// The resize of a column (P10): under the command alone, on one entry of the page of the Clusters, after the last
+// screenshot of that entry. It reads the width of every column of the list by the id of its head, drags the edge of the
+// first one through the protocol, with the mouse of the window, and reads that its width changed (F8). The end of a drag
+// saves every column of the table in the storage of the frame, so it gives back each column that the storage then
+// holds, by a double click on its edge, the reset of the host, which drops one (H7; F8), and reads that every width is
+// the one read before the drag and that the entry of the table in the file of the storage is `{}`. A width that is not
+// back, or a storage that is not `{}`, is a failure of the environment, after which the walk ends (P16): they are given
+// apart from the problems of the rule. With `skipResets`, the plant `NO_RESET` skips the resets, and gives every column
+// back itself once the check has read what it left (`resetColumns`).
+export async function checkResize(
+  target: WalkTarget,
+  entry: Entry,
+  options: { readonly userData: string; readonly skipResets?: boolean },
+): Promise<{ problems: string[]; environment: string[]; read: number }> {
+  const where = entryName(entry);
+  const list = rootOf(target.frame, entry).locator(".ItemListLayout").first();
+  const before = await columnWidths(list);
+  const column = Object.keys(before)[0];
+
+  if (column === undefined) return { problems: nothingRead(where, "resize", 0), environment: [], read: 0 };
+
+  const handle = list.locator(`.TableHead .TableCell[id="${column}"] .resize-handle`);
+  const box = await handle.boundingBox();
+
+  if (box === null) {
+    return { problems: [`${where}: the column ${column} has no edge to drag`], environment: [], read: 1 };
+  }
+
+  const mouse = target.session.window.mouse;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+
+  await mouse.move(x, y);
+  await mouse.down();
+  await mouse.move(x + 60, y, { steps: 6 });
+  await mouse.up();
+  await rendered(list);
+
+  const problems = dragProblems(where, column, before, await columnWidths(list));
+  const file = storageFileOf(options.userData, await clusterIdOf(target.frame));
+  const storage = () => {
+    try {
+      return JSON.parse(readFileSync(file, "utf8")) as unknown;
+    } catch {
+      return undefined;
+    }
+  };
+
+  // The host writes its storage a moment after the end of the drag: the walk waits for the columns that it saved.
+  await until(
+    "the storage to hold the widths of the drag",
+    async () => storedColumns(storage()).length > 0,
+    10 * 1000,
+  ).catch(() => undefined);
+  if (!options.skipResets) await resetColumns(list, storedColumns(storage()));
+  await until(
+    "the storage to hold no width of the table",
+    async () => storageProblems(where, storage()).length === 0,
+    10 * 1000,
+  ).catch(() => undefined);
+
+  return {
+    problems,
+    environment: [...widthProblems(where, before, await columnWidths(list)), ...storageProblems(where, storage())],
+    read: Object.keys(before).length,
+  };
+}
+
+// Gives back each column of a list of the host by its own reset, a double click on the edge of its head (H7; F8).
+export async function resetColumns(list: Locator, columns: readonly string[]): Promise<void> {
+  for (const column of columns) {
+    await list.locator(`.TableHead .TableCell[id="${column}"] .resize-handle`).dblclick();
+  }
+  await rendered(list);
+}
+
+// The width of every column of a list of the host, by the id of its head, to a fraction of a pixel.
+async function columnWidths(list: Locator): Promise<Record<string, number>> {
+  return list
+    .locator(".TableHead .TableCell[id]")
+    .evaluateAll((heads) => Object.fromEntries(heads.map((head) => [head.id, head.getBoundingClientRect().width])));
+}
+
+// The id of the cluster of a frame, which its element in the root frame names, `cluster-frame-<id>`.
+async function clusterIdOf(frame: Frame): Promise<string> {
+  const id = (await (await frame.frameElement()).getAttribute("id")) ?? "";
+
+  return id.replace(/^cluster-frame-/, "");
+}
+
+// The user data directory that the application took, which the main process set at its start, asked for in the root
+// frame, which has Node (F11).
+export async function userDataOf(window: Page): Promise<string> {
+  return window.evaluate(async () => {
+    const electron = require("electron") as {
+      ipcRenderer: { invoke(channel: string): Promise<{ userData: string }> };
+    };
+
+    return (await electron.ipcRenderer.invoke("app-paths")).userData;
+  });
+}
+
+// The controls of the extension that the keyboard path reads in a place, each where its view draws its focus (P11): the
+// button of the name of each row of the page of the Clusters, the `TextButton` of the details, the panel and the details
+// of a node, the buttons that say what they open, and the element of the tree, one stop, whose focus the row of its
+// active node draws.
+function keyboardControlsOf(entry: Entry): string {
+  switch (entry.place) {
+    case "clusters":
+      return '[data-testid="capi-cluster-name"] button';
+    case "cluster-tree":
+      return '[data-testid="capi-tree"]';
+    case "sidebar":
+      throw new Error(`${entryName(entry)}: the sidebar draws no control of the extension for the keyboard path`);
+    default:
+      return "button[data-capi-opens]";
+  }
+}
+
+// One stop of Tab as the keyboard path reads it: its name, whether it is a control of the extension of the place, and
+// how it shows its focus, the outline where the view draws it for a control of the extension, as found for one of the
+// host.
+interface TabStop {
+  readonly name: string;
+  readonly ofExtension: boolean;
+  readonly outline?: { readonly style: string; readonly width: number; readonly color: string };
+  readonly host?: string;
+}
+
+// The bound of the Tab stops of a frame: the page of the Clusters has 37 (F10).
+const TAB_BOUND = 300;
+
+// The keyboard path of an entry (P11), on the demo cluster: Tab, pressed from the start of the body of the frame until
+// the focus leaves the frame, each stop read where its view draws its focus, then every control of the extension of
+// the place judged by `keyboardProblems`, the controls of the host measured; and, on the page of the Clusters, Enter
+// on the name of the first row and Escape, and on the details of a node, Escape, with the focus back where it should
+// be (`focusBackProblems`). The start of the body is a focusable element made for it, focused and removed, so that the
+// next Tab goes to the first control of the frame, as a reader of a token makes and removes its element (F5).
+export async function checkKeyboard(
+  target: WalkTarget,
+  entry: Entry,
+): Promise<{ problems: string[]; measured: string[]; read: number }> {
+  const where = entryName(entry);
+  const { frame } = target;
+  const keyboard = target.session.window.keyboard;
+  const root = rootOf(frame, entry);
+  const selector = keyboardControlsOf(entry);
+  // The name of an element as the path writes it, and how it shows its focus, read in the frame.
+  const stopOf = () =>
+    root.evaluate((element, selector): TabStop | undefined => {
+      const active = document.activeElement;
+
+      if (!document.hasFocus() || active === null || active === document.body) return undefined;
+
+      const label = (each: Element) =>
+        (each.getAttribute("data-capi-cluster") ??
+          each.getAttribute("aria-label") ??
+          (each.textContent ?? "").trim().slice(0, 40)) ||
+        each.getAttribute("data-testid") ||
+        each.tagName.toLowerCase();
+      const ofExtension = element.contains(active) && active.matches(selector);
+
+      if (ofExtension) {
+        const row =
+          active.getAttribute("data-testid") === "capi-tree"
+            ? document.getElementById(active.getAttribute("aria-activedescendant") ?? "")
+            : active;
+        const style = row === null ? undefined : getComputedStyle(row);
+
+        return {
+          name: `${active.tagName.toLowerCase()} ${label(active)}`,
+          ofExtension,
+          outline:
+            style === undefined
+              ? undefined
+              : {
+                  style: style.outlineStyle,
+                  width: Number.parseFloat(style.outlineWidth) || 0,
+                  color: style.outlineColor,
+                },
+        };
+      }
+
+      const style = getComputedStyle(active);
+      const after =
+        active.closest("label") === null ? undefined : getComputedStyle(active.closest("label") as Element, "::after");
+      const forms = [
+        style.outlineStyle !== "none" ? `an outline ${style.outlineWidth} ${style.outlineColor}` : "",
+        style.boxShadow !== "none" ? `a shadow ${style.boxShadow}` : "",
+        after !== undefined && after.content !== "none" && after.backgroundColor !== "rgba(0, 0, 0, 0)"
+          ? `a line ${after.height} ${after.backgroundColor} under it`
+          : "",
+      ].filter((form) => form !== "");
+
+      return {
+        name: `${active.tagName.toLowerCase()} ${label(active)}`,
+        ofExtension,
+        host: forms.length === 0 ? "nothing found" : forms.join(", "),
+      };
+    }, selector);
+  const problems: string[] = [];
+  const stops: TabStop[] = [];
+
+  await frame.evaluate(() => {
+    const start = document.createElement("span");
+
+    start.tabIndex = -1;
+    document.body.prepend(start);
+    start.focus();
+    start.remove();
+  });
+  for (let count = 0; ; count++) {
+    if (count === TAB_BOUND) {
+      problems.push(`${where}: Tab did not leave the frame within ${TAB_BOUND} stops`);
+      break;
+    }
+    await keyboard.press("Tab");
+
+    const stop = await stopOf();
+
+    if (stop === undefined) break;
+    stops.push(stop);
+  }
+
+  const controls = await root.evaluate(
+    (element, selector) =>
+      [...element.querySelectorAll(selector)].map((control) => ({
+        name: `${control.tagName.toLowerCase()} ${
+          (
+            control.getAttribute("data-capi-cluster") ??
+              control.getAttribute("aria-label") ??
+              (control.textContent ?? "").trim().slice(0, 40)
+          ) ||
+          control.getAttribute("data-testid") ||
+          control.tagName.toLowerCase()
+        }`,
+        disabled: (control as HTMLButtonElement).disabled === true,
+      })),
+    selector,
+  );
+  const token = await frame.evaluate(() => {
+    const probe = document.createElement("span");
+
+    probe.style.color = "var(--primary)";
+    document.body.append(probe);
+
+    const color = getComputedStyle(probe).color;
+
+    probe.remove();
+    return color;
+  });
+  const judged: FocusControl[] = [
+    ...controls.map((control) => {
+      const stop = stops.find((each) => each.ofExtension && each.name === control.name);
+
+      return { ...control, ofExtension: true, reached: stop !== undefined, outline: stop?.outline, token };
+    }),
+    ...stops
+      .filter((stop) => !stop.ofExtension)
+      .map((stop) => ({ name: stop.name, ofExtension: false, disabled: false, reached: true, token, host: stop.host })),
+  ];
+  const keys = keyboardProblems(where, judged);
+
+  problems.push(...nothingRead(where, "keyboard", controls.length), ...keys.problems);
+
+  if (entry.place === "clusters" && controls.length > 0) {
+    const name = root.locator(selector).first();
+    const details = frame.getByTestId("capi-cluster-details");
+
+    await name.focus();
+    await keyboard.press("Enter");
+
+    const opened = await until("Enter to open the details", async () => (await details.count()) > 0, 15 * 1000)
+      .then(() => true)
+      .catch(() => false);
+
+    await keyboard.press("Escape");
+
+    const closed = await until("Escape to close the details", async () => (await details.count()) === 0, 15 * 1000)
+      .then(() => true)
+      .catch(() => false);
+
+    problems.push(
+      ...focusBackProblems(where, {
+        control: controls[0].name,
+        opened,
+        closed,
+        focused: (await stopOf())?.name ?? "",
+        expected: controls[0].name,
+      }),
+    );
+  } else if (entry.place === "node-details") {
+    const details = detailsOf(frame);
+
+    await details.locator("button, a").first().focus();
+    await keyboard.press("Escape");
+
+    const closed = await until(
+      "Escape to close the details of the node",
+      async () => (await details.count()) === 0,
+      15 * 1000,
+    )
+      .then(() => true)
+      .catch(() => false);
+    const focused = await frame.evaluate(() =>
+      document.activeElement?.getAttribute("data-testid") === "capi-tree"
+        ? "the tree"
+        : (document.activeElement?.tagName.toLowerCase() ?? ""),
+    );
+
+    problems.push(
+      ...focusBackProblems(where, { control: "the details of the node", closed, focused, expected: "the tree" }),
+    );
+  }
+  return { problems, measured: keys.measured, read: controls.length };
 }

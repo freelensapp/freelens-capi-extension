@@ -11,10 +11,12 @@ import {
   contrastOf,
   contrastProblems,
   contrastRatio,
+  dragProblems,
   emptyCellProblems,
   emptyRowProblems,
   emptyStateProblems,
   failedRequestProblems,
+  focusBackProblems,
   isRawWord,
   judgedCells,
   keyboardProblems,
@@ -30,7 +32,9 @@ import {
   rawDigitProblems,
   rowCountProblems,
   rowsOfHeader,
+  storageFileOf,
   storageProblems,
+  storedColumns,
   tooltipProblems,
   treeWindowProblems,
   underOf,
@@ -299,6 +303,34 @@ describe("the rules of the kit that a page shows (P10)", () => {
       `${WHERE}: the storage holds {"name":1.4} for the table ${CLUSTERS_TABLE}, not {}`,
     ]);
   });
+
+  it("hold on a drag that changed the width of its column, and fail on one that left it as it was (F8)", () => {
+    const before = { name: 220.04, age: 80 };
+
+    expect(dragProblems(WHERE, "name", before, { name: 260.5, age: 70 })).toEqual([]);
+    expect(dragProblems(WHERE, "name", before, { name: 220.1, age: 80 })).toEqual([
+      `${WHERE}: the drag of the edge of the column name left it 220.1 px wide, as before`,
+    ]);
+    expect(dragProblems(WHERE, "version", before, { name: 260.5, age: 70 })).toEqual([
+      `${WHERE}: the list has no column version to drag`,
+    ]);
+  });
+
+  it("give every column that the storage holds for the table, each to be given back by its own reset, and none of another table (F8)", () => {
+    expect(storedColumns({ "column-resizes": { [CLUSTERS_TABLE]: { name: 1.4, age: 0.6 }, other: { x: 1 } } })).toEqual(
+      ["name", "age"],
+    );
+    expect(storedColumns({ "column-resizes": { [CLUSTERS_TABLE]: {} } })).toEqual([]);
+    expect(storedColumns({ "column-resizes": { other: { x: 1 } } })).toEqual([]);
+    expect(storedColumns(null)).toEqual([]);
+  });
+
+  it("read the storage of a frame in the folder of the user data that the application reports, by the id of the cluster (F8, F11)", () => {
+    expect(storageFileOf("/profile/FreelensDev/", "abc123")).toBe(
+      "/profile/FreelensDev/lens-local-storage/abc123.json",
+    );
+    expect(storageFileOf("/profile/FreelensDev", "abc123")).toBe("/profile/FreelensDev/lens-local-storage/abc123.json");
+  });
 });
 
 describe("what a reference opened (P10; F17)", () => {
@@ -560,6 +592,44 @@ describe("the keyboard (P11)", () => {
       problems: [],
       measured: [`${WHERE}: the control of the host the search: Tab stops on it, its focus a line of 2 px under it`],
     });
+  });
+
+  it("hold on Enter that opened the details and Escape that closed them with the focus back on the name, and on the tree that has the focus back", () => {
+    const name = "the name freelens-capi-md";
+
+    expect(
+      focusBackProblems(WHERE, { control: name, opened: true, closed: true, focused: name, expected: name }),
+    ).toEqual([]);
+    expect(
+      focusBackProblems(WHERE, {
+        control: "the node Machine",
+        closed: true,
+        focused: "the tree",
+        expected: "the tree",
+      }),
+    ).toEqual([]);
+  });
+
+  it("fail on Enter that opened nothing, on Escape that closed nothing, and on a focus that is not back where it should be", () => {
+    const name = "the name freelens-capi-md";
+
+    expect(
+      focusBackProblems(WHERE, { control: name, opened: false, closed: false, focused: "", expected: name }),
+    ).toEqual([`${WHERE}: Enter on ${name} does not open its details`]);
+    expect(
+      focusBackProblems(WHERE, { control: name, opened: true, closed: false, focused: name, expected: name }),
+    ).toEqual([`${WHERE}: Escape does not close the details opened from ${name}`]);
+    expect(
+      focusBackProblems(WHERE, { control: name, opened: true, closed: true, focused: "", expected: name }),
+    ).toEqual([`${WHERE}: after Escape the focus is on nothing, not on ${name}`]);
+    expect(
+      focusBackProblems(WHERE, {
+        control: "the node Machine",
+        closed: true,
+        focused: "the body",
+        expected: "the tree",
+      }),
+    ).toEqual([`${WHERE}: after Escape the focus is on the body, not on the tree`]);
   });
 });
 
