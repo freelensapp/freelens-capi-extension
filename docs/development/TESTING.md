@@ -678,25 +678,25 @@ the folder of its theme.
   case set by a variable `TEST_PLANT_<NAME>`: `BORDER`, `EMPTY_CELL`,
   `RAW_DIGITS`, `TWO_LINES`, `PARTS_TOGETHER`, `NO_TOOLTIP`, `OVERFLOW`,
   `NO_EMPTY_STATE`, `MISSING_PART`, `EMPTY_ROW`, `NESTED_LINK`, `OVERLAP`,
-  `LOW_CONTRAST` (in `high-contrast`), `PAGE_ERROR`, `FAILED_REQUEST`, `NO_RESET`,
-  `WRITE` and `WRITE_CORE`, and, on the demo cluster, `NO_OUTLINE` and
-  `NO_ENTER`. Each opens one entry and runs the readers and the functions
-  of the checks on it twice: on the page as it is, where the words of the plant
+  `LOW_CONTRAST` (in `high-contrast`), `PAGE_ERROR`, `FAILED_REQUEST`,
+  `NO_RESET`, `WRITE` and `WRITE_CORE`, and, on the demo cluster, `NO_OUTLINE`
+  and `NO_ENTER`. Each opens one entry and runs the readers and the functions of
+  the checks on it twice: on the page as it is, where the words of the plant
   must not be found, and after the plant, a defect in the page on the element
   that the reader of its check reads, found by the test ids of the sessions of
   the views, where they must; a plant on the rows of a list follows its row,
-  planted again each time the list draws it anew. The two writes label an
-  object of `healthy` through the API of the host in the frame, and the end of
-  the session removes the label through the scripts. The command never runs
-  this session (P1). The planted builds `COLOR`, `DEAD_LINK` and `MISSING_ROW`
-  are no case of it: each is a patch of the views on a branch made to see the
-  plants fail, and the walk itself fails on the build made from it (SPEC-0007,
-  "Notes and deviations"). `NO_RESET` skips the resets of the check of the
-  resize, which runs under the command alone, expects a failure of the
-  environment, and gives every column back itself; the plants of the keyboard
-  path, `NO_OUTLINE`, `NO_ENTER` and the keyboard half of `MISSING_PART`, run on
-  the demo cluster, where the keyboard path runs, with `TEST_KIND_CLUSTER_NAME`
-  naming it, and the other plants then skip.
+  planted again each time the list draws it anew. The two writes label an object
+  of `healthy` through the API of the host in the frame, and the end of the
+  session removes the label through the scripts. The command never runs this
+  session (P1). The planted builds `COLOR`, `DEAD_LINK` and `MISSING_ROW` are no
+  case of it: each is a patch of the views on a branch made to see the plants
+  fail, and the walk itself fails on the build made from it (SPEC-0007, "Notes
+  and deviations"). `NO_RESET` skips the resets of the check of the resize,
+  which runs under the command alone, expects a failure of the environment, and
+  gives every column back itself; the plants of the keyboard path, `NO_OUTLINE`,
+  `NO_ENTER` and the keyboard half of `MISSING_PART`, run on the demo cluster,
+  where the keyboard path runs, with `TEST_KIND_CLUSTER_NAME` naming it, and the
+  other plants then skip.
 - **Only reads.** `test/pre-review-read-only.test.ts` reads the modules of the
   walk, by the paths of P1, and fails on a call of kubectl with a verb other
   than `get` or with a verb that the call does not write, on kubectl run
@@ -708,10 +708,10 @@ the folder of its theme.
 ### The command of the pass
 
 `pnpm pre-review` runs `e2e/scripts/pre-review.mts`, the one module of the pass
-that acts; what it decides is in `e2e/scripts/pre-review-command.mts`, the report
-in `e2e/scripts/pre-review-report.mts`, and the reporter that it gives Vitest in
-`e2e/scripts/pre-review-reporter.mts`, each with its unit test (SPEC-0007, P2,
-P13, P14, P16).
+that acts; what it decides is in `e2e/scripts/pre-review-command.mts`, the
+report in `e2e/scripts/pre-review-report.mts`, and the reporter that it gives
+Vitest in `e2e/scripts/pre-review-reporter.mts`, each with its unit test
+(SPEC-0007, P2, P13, P14, P16).
 
 - **The first form**, `pnpm pre-review`, is the pass on a workstation: it
   checks what it needs, builds the extension, and for each theme, a dark

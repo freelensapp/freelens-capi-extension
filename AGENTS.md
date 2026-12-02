@@ -1547,44 +1547,43 @@ logged by either process:
   and with `TEST_PLANT_SECRET_READ` the Secrets of the namespace, each a
   branch inside the case that it plants for, so that a run with neither
   registers no planted case (SPEC-0007, P8).
-- `pre-review.tests.ts` is the walk of the pass before a milestone review on
-  the cluster of the definitions (SPEC-0007, P5 to P11), with the namespaces
-  of the fixtures of every state: it reads the theme of both frames, which it
-  checks when `TEST_THEME` and `TEST_THEME_VARIANT` name one, then, in a case
-  for each place of its catalog, `e2e/scripts/pre-review-catalog.mts`, each
-  with a limit, the places sharing 13 minutes of the step, one at a time, after
-  a check of the window of the fixtures, opens each entry, waits for its parts
-  and runs on it the readers of `pre-review-walk.ts` and the functions of
-  `e2e/scripts/pre-review-checks.mts` that judge them, each rule on the
-  entries that the catalog gives it: no error and no failed request, the
-  parts, no link in a link where a view draws one, no empty cell or row, no
-  raw run of digits, a cell on one line with its parts apart, a cell that is
-  cut with its tooltip, read with the window 1024 px wide for the entry and
-  given back after, the empty state of a filter that matches nothing, nothing
-  that overlaps or overflows, the colors and the contrast of the marks, and,
-  on `healthy` and `deleting`, every reference of the details followed to what
-  it names; a reader that read nothing fails its check. It records every
-  problem and fails the case at its end, and checks last that the
-  frames sent no request but a GET, to any group, but `POST /api/metrics`
-  (`writesOfAnyGroup` of `tree-checks.ts`), and that every object of the
-  fixtures kept its version. It writes nothing. Under the command of the pass,
-  `pnpm pre-review`, which names the file of its records in
-  `TEST_PRE_REVIEW_RECORDS`, it also takes the screenshots of each entry at the
-  sizes of `TEST_PRE_REVIEW_SIZES`, makes the check of the resize of a column on
-  the page of the Clusters, and appends a record of each check, measure and
-  screenshot, cleaned of the paths of the machine, with a closing line that says
-  how it ended; a failure of the environment there, `EnvironmentFailure`, ends
-  it, and it records each entry that it did not open. The reporter of the
-  command, `e2e/scripts/pre-review-reporter.mts`, writes a line for each case of
-  the other sessions that the command runs to the file of
-  `TEST_PRE_REVIEW_SESSIONS`. `pre-review-plants.tests.ts` holds its planted runs, each a
-  case on a variable `TEST_PLANT_<NAME>` that the session of the plants alone
-  reads, all skipped in a normal run: each opens one entry, runs the check on
-  it, which must hold, plants a defect in the page by the test ids of the views,
-  on the element that the reader of the check reads, and expects the check to
-  fail with its words; `WRITE` and `WRITE_CORE` label the Cluster and the
-  Namespace of `healthy` through the API of the host, and its end removes the
-  labels through the scripts.
+- `pre-review.tests.ts` is the walk of the pass before a milestone review on the
+  cluster of the definitions (SPEC-0007, P5 to P11), with the namespaces of the
+  fixtures of every state: it reads the theme of both frames, which it checks
+  when `TEST_THEME` and `TEST_THEME_VARIANT` name one, then, in a case for each
+  place of its catalog, `e2e/scripts/pre-review-catalog.mts`, each with a limit,
+  the places sharing 13 minutes of the step, one at a time, after a check of the
+  window of the fixtures, opens each entry, waits for its parts and runs on it
+  the readers of `pre-review-walk.ts` and the functions of
+  `e2e/scripts/pre-review-checks.mts` that judge them, each rule on the entries
+  that the catalog gives it: no error and no failed request, the parts, no link
+  in a link where a view draws one, no empty cell or row, no raw run of digits,
+  a cell on one line with its parts apart, a cell that is cut with its tooltip,
+  read with the window 1024 px wide for the entry and given back after, the
+  empty state of a filter that matches nothing, nothing that overlaps or
+  overflows, the colors and the contrast of the marks, and, on `healthy` and
+  `deleting`, every reference of the details followed to what it names; a reader
+  that read nothing fails its check. It records every problem and fails the case
+  at its end, and checks last that the frames sent no request but a GET, to any
+  group, but `POST /api/metrics` (`writesOfAnyGroup` of `tree-checks.ts`), and
+  that every object of the fixtures kept its version. It writes nothing. Under
+  the command of the pass, `pnpm pre-review`, which names the file of its
+  records in `TEST_PRE_REVIEW_RECORDS`, it also takes the screenshots of each
+  entry at the sizes of `TEST_PRE_REVIEW_SIZES`, makes the check of the resize
+  of a column on the page of the Clusters, and appends a record of each check,
+  measure and screenshot, cleaned of the paths of the machine, with a closing
+  line that says how it ended; a failure of the environment there,
+  `EnvironmentFailure`, ends it, and it records each entry that it did not open.
+  The reporter of the command, `e2e/scripts/pre-review-reporter.mts`, writes a
+  line for each case of the other sessions that the command runs to the file of
+  `TEST_PRE_REVIEW_SESSIONS`. `pre-review-plants.tests.ts` holds its planted
+  runs, each a case on a variable `TEST_PLANT_<NAME>` that the session of the
+  plants alone reads, all skipped in a normal run: each opens one entry, runs
+  the check on it, which must hold, plants a defect in the page by the test ids
+  of the views, on the element that the reader of the check reads, and expects
+  the check to fail with its words; `WRITE` and `WRITE_CORE` label the Cluster
+  and the Namespace of `healthy` through the API of the host, and its end
+  removes the labels through the scripts.
 
 The sessions of the real tier, `clusters-real.tests.ts`,
 `clusters-sveltos.tests.ts`, `cluster-tree-real.tests.ts` and
@@ -1640,17 +1639,17 @@ kubeconfig of the scripts for that cluster alone:
 - `pre-review-real.tests.ts` is the walk of the pass before a milestone review
   on the demo cluster (SPEC-0007, P5 to P11): it waits once for the health of
   each Cluster of the demo in its row, `freelens-capi-md` Healthy and
-  `freelens-capi-mp` Degraded, five minutes at most, and says what it found;
+  `freelens-capi-mp` Degraded, four minutes at most, and says what it found;
   opens every entry of the demo of the catalog, the sidebar, the page of the
   Clusters in `default`, the details and the panel of both Clusters, their trees
-  as they open and with every node expanded, and the details of the first node of
-  each kind of each tree; runs on each the checks of the walk that the catalog
+  as they open and with every node expanded, and the details of the first node
+  of each kind of each tree; runs on each the checks of the walk that the catalog
   gives it, follows every reference of the details, and runs the keyboard path
   on one entry of each place (`checkKeyboard`); and checks last that the frames
-  sent no request but a GET. In a case of its own, with a deadline of its own as
-  a place has, it opens and checks the details of every node of both trees; under
-  the command it also photographs and records as the walk on the cluster of the
-  definitions does. It writes nothing. The
+  sent no request but a GET. In a case of its own, with a deadline of its own
+  as a place has, it opens and checks the details of every node of both trees;
+  under the command it also photographs and records as the walk on the cluster
+  of the definitions does. It writes nothing. The
   plants of its keyboard path, `NO_OUTLINE`, `NO_ENTER` and the keyboard half of
   `MISSING_PART`, are a part of `pre-review-plants.tests.ts` that a run on the
   demo cluster runs alone.
