@@ -4131,7 +4131,14 @@ and not by the maintainer, each for the review of the milestone:
   kinds of the numbers of which it holds an object that needs a look, the
   groups of "Why" that hold one of its objects and the providers that serve
   it, and gives the Clusters that each value keeps, the counts, with the
-  spinner while a Cluster that they count waits, and the buttons. A word of
+  spinner while a Cluster that they count waits, and the buttons. Decided while
+  fixing the first review, as P7 is read: a count waits while a Cluster waits
+  when it rests on the results of the model, those of the empty value, of
+  `holds:`, of a word of health, of `stale`, of `changing` and of `reason:`,
+  whose groups of "Why" rest on the results of the objects of the Cluster;
+  `all`, which keeps every Cluster read, and `provider:`, which rests on the
+  references of the Clusters and of their Machines and on the definitions,
+  rest on no result and stay numbers. A word of
   health is matched whole; `changing` reads the activities that hold, which
   never hold Idle or Unknown; and `stale` keeps a mark Paused. Where the spec
   is silent: the words of the button of a value that a card, a group or a

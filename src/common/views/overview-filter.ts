@@ -19,10 +19,12 @@
 //   the provider serves (P10): a card, a group or a provider sets them, and the button of its own shows while it holds.
 //
 // A value that names no list keeps the Clusters that need a look (P2, P15). The counts count the Clusters read, each by
-// the results of the model, and wait, the spinner of the host in their place, while one of those Clusters waits for an
-// input; the list shows no row until the first pass of the evaluation of the Machines has ended, whatever the value of
-// `show`, since its first value rests on the results of the Machines (P5, P12). The function reads what the other
-// parts computed of each Cluster, and adds no rule of status.
+// the results of the model, and a count that rests on them waits, the spinner of the host in its place, while one of
+// those Clusters waits for an input, `reason:` among them, whose groups rest on the results of its objects; `all`, which
+// keeps every Cluster read, and `provider:`, which rests on the references of the Clusters and of their Machines and on
+// the definitions, rest on no result and stay numbers. The list shows no row until the first pass of the evaluation of
+// the Machines has ended, whatever the value of `show`, since its first value rests on the results of the Machines (P5,
+// P12). The function reads what the other parts computed of each Cluster, and adds no rule of status.
 
 import { SHOW_HEALTHS } from "./overview-address";
 
@@ -41,9 +43,11 @@ export interface FilterCluster {
   // The kinds of the numbers of P4 of which it holds an object that needs a look, `Cluster` when it needs a look
   // itself; undefined while it waits as `needsLook` does.
   readonly holds: readonly ShowKind[] | undefined;
-  // The ids of the groups of "Why" that hold an object of it (P8).
-  readonly reasons: readonly string[];
-  // The labels of the providers that serve it (P10).
+  // The ids of the groups of "Why" that hold an object of it (P8); undefined while it waits as `needsLook` does, since
+  // the groups rest on the results of its objects.
+  readonly reasons: readonly string[] | undefined;
+  // The labels of the providers that serve it (P10), from the references of the Cluster and of its Machines and from
+  // the definitions, which no result of the model gives: known while the Cluster waits.
   readonly providers: readonly string[];
 }
 
@@ -68,7 +72,7 @@ export function keeps(show: Show, cluster: FilterCluster): boolean | undefined {
     case "changing":
       return cluster.status === undefined ? undefined : isChanging(cluster.status);
     case "reason":
-      return cluster.reasons.includes(showReasonId(show));
+      return cluster.reasons?.includes(showReasonId(show));
     case "provider":
       return cluster.providers.includes(show.provider);
   }

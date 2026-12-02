@@ -149,6 +149,32 @@ describe("the counts and the list", () => {
     expect(countOf(parseShow("health:Healthy"), EVERY)).toBeGreaterThan(0);
   });
 
+  it("wait for reason while a Cluster waits, whose groups rest on the results of its objects, and stay numbers for all and provider, which rest on none", () => {
+    const reason = "Machine;unhealthy;Ready;False;NodeNotReady";
+    const [first, ...others] = EVERY;
+    const counted: FilterCluster[] = [
+      { ...first, reasons: [reason], providers: ["cluster-api"] },
+      ...others.map((cluster) => ({ ...cluster, providers: ["cluster-api"] })),
+    ];
+    // The last Cluster waits for an input: its result, what needs a look, what it holds and its groups of "Why" are
+    // not given yet, while the providers that serve it are.
+    const waiting: FilterCluster[] = [
+      ...counted.slice(0, -1),
+      { ...counted[counted.length - 1], status: undefined, needsLook: undefined, holds: undefined, reasons: undefined },
+    ];
+
+    expect(countOf(parseShow(`reason:${reason}`), counted)).toBe(1);
+    expect(countOf(parseShow(`reason:${reason}`), waiting)).toBeUndefined();
+    expect(countOf(parseShow("holds:Machine"), waiting)).toBeUndefined();
+    expect(countOf(parseShow("all"), waiting)).toBe(EVERY.length);
+    expect(countOf(parseShow("provider:cluster-api"), waiting)).toBe(EVERY.length);
+    expect(filteredClusters(parseShow(`reason:${reason}`), waiting, true)).toEqual({ state: "shown", ids: [first.id] });
+    expect(filteredClusters(parseShow("provider:cluster-api"), waiting, true)).toEqual({
+      state: "shown",
+      ids: EVERY.map(({ id }) => id),
+    });
+  });
+
   it("show no row until the first pass of the evaluation of the Machines has ended, whatever the value", () => {
     expect(filteredClusters(parseShow("all"), EVERY, false)).toEqual({ state: "pending" });
     expect(filteredClusters(parseShow("all"), EVERY, true)).toEqual({ state: "shown", ids: EVERY.map(({ id }) => id) });
