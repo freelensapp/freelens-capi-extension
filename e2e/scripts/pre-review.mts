@@ -22,6 +22,7 @@ import {
   openSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -47,6 +48,7 @@ import {
   profileOf,
   profileProblems,
   profileTakenProblems,
+  realFolderOf,
   runFolderOf,
   sessionEnvironment,
   sessionsOf,
@@ -85,6 +87,17 @@ function git(args: string[], cwd = ROOT): string {
   const result = spawnSync("git", ["--no-optional-locks", ...args], { cwd, encoding: "utf8" });
 
   return result.status === 0 ? result.stdout.trim() : "";
+}
+
+// The real path of a folder, through its links, for the refusals of the output folder (P13).
+function realOf(folder: string): string {
+  return realFolderOf(folder, (path) => {
+    try {
+      return realpathSync(path);
+    } catch {
+      return undefined;
+    }
+  });
 }
 
 async function answers(endpoint: string): Promise<boolean> {
@@ -419,7 +432,7 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
   const clean = git(["status", "--porcelain"]) === "";
   const output = resolve(args.output ?? runFolderOf(process.env, homedir(), new Date(), commit));
   const refused = [
-    ...outputProblems(output, ROOT, stateFolder(process.env, homedir())),
+    ...outputProblems(realOf(output), realOf(ROOT), realOf(stateFolder(process.env, homedir()))),
     ...newOutputProblems(existsSync(output) ? readdirSync(output) : undefined),
   ];
 
@@ -587,7 +600,7 @@ async function walk(args: Extract<Arguments, { form: "walk" }>): Promise<number>
 
   const output = resolve(args.output);
   // Every form refuses a folder inside the checkout or the state folder of the scripts (P13).
-  const refused = outputProblems(output, ROOT, stateFolder(process.env, homedir()));
+  const refused = outputProblems(realOf(output), realOf(ROOT), realOf(stateFolder(process.env, homedir())));
 
   if (refused.length > 0) throw new ArgumentRefusal(refused.join("; "));
 
@@ -746,7 +759,11 @@ async function main(argv: readonly string[]): Promise<number> {
   if (args.form === "pass") return pass(args);
   if (args.form === "walk") return walk(args);
 
-  const refused = outputProblems(resolve(args.output ?? args.folders[0]), ROOT, stateFolder(process.env, homedir()));
+  const refused = outputProblems(
+    realOf(resolve(args.output ?? args.folders[0])),
+    realOf(ROOT),
+    realOf(stateFolder(process.env, homedir())),
+  );
 
   if (refused.length > 0) throw new ArgumentRefusal(refused.join("; "));
   return report(args.folders, {

@@ -10,7 +10,7 @@
 // its start made, the environment of the start, and the exit of a run from its outcomes. `pre-review.mts` is the entry
 // that `pnpm pre-review` runs, and the one module of the command that acts.
 
-import { isAbsolute, join, relative } from "node:path";
+import { basename, dirname, isAbsolute, join, relative } from "node:path";
 
 import type { WalkCluster } from "./pre-review-catalog.mts";
 
@@ -229,6 +229,20 @@ function inside(folder: string, other: string): boolean {
   const path = relative(other, folder);
 
   return path === "" || (!path.startsWith("..") && !isAbsolute(path));
+}
+
+// A folder as the file system reaches it, through its links: the real path of the nearest folder of it that exists,
+// given by `real`, which gives none for a path that is not there, joined with the rest of it (P13).
+export function realFolderOf(folder: string, real: (path: string) => string | undefined): string {
+  const rest: string[] = [];
+
+  for (let at = folder; ; at = dirname(at)) {
+    const found = real(at);
+
+    if (found !== undefined) return join(found, ...rest.reverse());
+    if (dirname(at) === at) return folder;
+    rest.push(basename(at));
+  }
 }
 
 // The refusal of an output folder inside the checkout or inside the state folder of the scripts, which holds the

@@ -22,6 +22,7 @@ import {
   profileOf,
   profileProblems,
   profileTakenProblems,
+  realFolderOf,
   runFolderOf,
   sessionEnvironment,
   sessionsOf,
@@ -227,6 +228,17 @@ describe("the folders and the profile of a run (P2, P13)", () => {
 });
 
 describe("the folder of a new run (P13)", () => {
+  it("read a folder through its links, from the nearest folder of it that exists, so that a link into the checkout is refused", () => {
+    const real = (path: string) =>
+      ({ "/home/someone/link": "/work/capi", "/home/someone": "/home/someone", "/": "/" })[path];
+
+    expect(realFolderOf("/home/someone/link/run", real)).toBe("/work/capi/run");
+    expect(outputProblems(realFolderOf("/home/someone/link/run", real), "/work/capi", "/state")).toEqual([
+      "The folder of a run is never inside the checkout",
+    ]);
+    expect(realFolderOf("/home/someone/new/run", real)).toBe("/home/someone/new/run");
+  });
+
   it("refuse, in the first form, an output folder that holds files, and take one that is not there or is empty", () => {
     expect(newOutputProblems(undefined)).toEqual([]);
     expect(newOutputProblems([])).toEqual([]);
