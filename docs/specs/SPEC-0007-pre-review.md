@@ -3073,6 +3073,15 @@ readers, under the delegation for M1:
   mark is told by its row, the Cluster of a row of the page, the id of a row of
   the tree or the label of a row of the details, and by its place among the
   marks of that row.
+- The rule of the tooltips runs in the suite of a pull request too, on the
+  entries that carry it: the walk makes the window 1024 px wide for the entry,
+  once, reads every row there, and gives the window back, so that the resize
+  of a column stays the one check that the suite leaves out (P10). A cell is
+  cut when the cell or an element in it, such as the badge of a name, clips
+  content wider than its box, as the sessions measure a name, and is hovered
+  on that element; the host wraps in `.content` the cells of the head alone.
+  The rule counts the cells that it judged, and writes under "Measured" how
+  many were cut.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on

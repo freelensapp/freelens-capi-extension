@@ -46,6 +46,7 @@ import {
   detailsOf,
   expandAll,
   listOf,
+  rendered,
   TREE_PAGE,
   tooltipLines,
   treeAddress,
@@ -109,8 +110,16 @@ export interface ListRead {
   readonly rows: readonly string[];
   readonly cells: readonly Cell[];
   readonly boxes: readonly (readonly Box[])[];
-  readonly cut: readonly CutCell[];
+  readonly cut: readonly ReadCutCell[];
   readonly texts: readonly Text[];
+}
+
+// A cell as the rule of the tooltips reads it, with its row, its place in the row, and the test id of the element
+// that cuts its content, which is hovered, when that element or one around it in the cell has one.
+export interface ReadCutCell extends CutCell {
+  readonly row: string;
+  readonly place: number;
+  readonly target?: string;
 }
 
 // The cells of the rows that a list of the host draws now, each under the head of its column by its place: the host
@@ -131,7 +140,7 @@ export async function readListRows(list: Locator): Promise<ListRead> {
       rows: [] as string[],
       cells: [] as Cell[],
       boxes: [] as Box[][],
-      cut: [] as CutCell[],
+      cut: [] as ReadCutCell[],
       texts: [] as Text[],
     };
 
@@ -145,7 +154,13 @@ export async function readListRows(list: Locator): Promise<ListRead> {
       [...row.querySelectorAll(":scope > .TableCell")].forEach((cell, place) => {
         const column = heads[place] ?? null;
         const box = cell.getBoundingClientRect();
-        const content = (cell.querySelector(".content") ?? cell) as HTMLElement;
+        // The element that cuts the content of the cell: the cell, or an element in it, such as the badge of a name,
+        // which clips what is wider than its box, as the sessions measure a name that is cut (`clusters.tests.ts`,
+        // `cluster-tree.tests.ts`). The host wraps in `.content` the cells of the head alone.
+        const cutting = [cell, ...cell.querySelectorAll("*")].find(
+          (each) => each.scrollWidth > each.clientWidth + 1 && getComputedStyle(each).overflowX !== "visible",
+        );
+        const named = cutting?.closest("[data-testid]");
         const text = (cell.textContent ?? "").trim();
         const icon = cell.querySelector("[aria-label], [title]");
 
@@ -166,7 +181,13 @@ export async function readListRows(list: Locator): Promise<ListRead> {
         read.texts.push({ where: `the cell ${column} of ${name}`, text });
         read.cut.push({
           where: `the cell ${column} of ${name}`,
-          cut: content.scrollWidth > content.clientWidth + 1,
+          row: name,
+          place,
+          target:
+            named !== null && named !== undefined && cell.contains(named)
+              ? (named.getAttribute("data-testid") ?? undefined)
+              : undefined,
+          cut: cutting !== undefined,
           tooltip:
             cell.querySelector("[data-capi-tooltip]")?.getAttribute("data-capi-tooltip") ??
             cell.querySelector("[title]")?.getAttribute("title") ??
@@ -193,7 +214,7 @@ export async function readEveryRow(
     rows: [] as string[],
     cells: [] as Cell[],
     boxes: [] as Box[][],
-    cut: [] as CutCell[],
+    cut: [] as ReadCutCell[],
     texts: [] as Text[],
   };
   // Scrolls the element of the list that scrolls, the list itself or the first element in it that does, by a step, to
@@ -557,6 +578,9 @@ export async function readOpened(frame: Frame, notFound: number): Promise<Opened
 
 // The walk
 
+// The small size of P12, at which the rule of the tooltips reads a list (P10).
+const SMALL_WIDTH = 1024;
+
 // Whether a request goes to the API of a cluster, which the host serves to the frame of that cluster under `/api-kube/`
 // (H10).
 function toTheCluster(url: string): boolean {
@@ -857,31 +881,55 @@ export async function checkEntry(
         ...partsProblems([...parts.values()]).map((problem) => `${where}: ${problem}`),
       );
     }
-    // The tooltip of each cell that is cut, at the small size of P12 alone, read by a hover, as the sessions of the tree
-    // read it (`tooltipLines`); a cell with none is a cell with an empty tooltip.
-    if (has("tooltips") && options.width <= 1024) {
-      const cut = rows.cut.filter((cell) => cell.cut);
-      const read: CutCell[] = [];
+    // The tooltip of each cell that is cut, at the small size of P12, in the suite of a pull request as under the
+    // command: the window is made that wide for the entry, once, and given back after, the resize of a column being
+    // the one check that the suite leaves out (P10). Each cell is judged as its window of rows is drawn, and a cell
+    // that is cut is hovered on the element that cuts it, as the sessions read a tooltip (`tooltipLines`); a cell
+    // with none is a cell with an empty tooltip. The rule counts the cells that it judged, and writes under
+    // "Measured" how many were cut.
+    if (has("tooltips")) {
+      const window = target.session.window;
+      const size = window.viewportSize() ?? { width: options.width, height: 900 };
+      const judged = new Map<string, CutCell>();
 
-      for (const cell of cut) {
-        const [, column, row] = /^the cell (.+) of (.+)$/.exec(cell.where) ?? [];
-        const rowOf = list
-          .locator(".TableRow")
-          .filter({ has: target.frame.locator(`[data-capi-cluster="${row}"]`) })
-          .or(list.locator(`.TableRow[id="${row}"]`));
-        const lines = await tooltipLines(
-          target.frame,
-          target.session.window,
-          rowOf
-            .first()
-            .locator(":scope > .TableCell")
-            .nth(columns.indexOf(column ?? "")),
-        ).catch(() => [] as string[]);
+      if (size.width > SMALL_WIDTH) await window.setViewportSize({ width: SMALL_WIDTH, height: size.height });
+      try {
+        await rendered(list);
+        await readEveryRow(list, async () => {
+          for (const cell of (await readListRows(list)).cut) {
+            if (judged.has(cell.where)) continue;
+            if (!cell.cut) {
+              judged.set(cell.where, cell);
+              continue;
+            }
 
-        read.push({ ...cell, tooltip: lines.join(" ") });
+            const rowOf =
+              entry.place === "clusters"
+                ? list.locator(".TableRow").filter({ has: target.frame.locator(`[data-capi-cluster="${cell.row}"]`) })
+                : list.locator(`.TableRow[id="${cell.row}"]`);
+            const of = rowOf.first().locator(":scope > .TableCell").nth(cell.place);
+            const lines = await tooltipLines(
+              target.frame,
+              window,
+              cell.target === undefined ? of : of.locator(`[data-testid="${cell.target}"]`).first(),
+            ).catch(() => [] as string[]);
+
+            judged.set(cell.where, { ...cell, tooltip: lines.join(" ") });
+          }
+        });
+        await window.mouse.move(5, 5);
+      } finally {
+        if (size.width > SMALL_WIDTH) await window.setViewportSize(size);
+        await rendered(list);
       }
-      count("tooltips", rows.cut.length);
-      problems.push(...tooltipProblems(where, read));
+
+      const cells = [...judged.values()];
+
+      count("tooltips", cells.length);
+      problems.push(...tooltipProblems(where, cells));
+      measured.push(
+        `${where}: at ${SMALL_WIDTH} px ${cells.filter((cell) => cell.cut).length} of ${cells.length} cells are cut, each read for its tooltip`,
+      );
     }
     groups.push(...rows.boxes);
   } else if (!isList && (has("empty-rows") || has("raw-digits") || has("overlap"))) {
