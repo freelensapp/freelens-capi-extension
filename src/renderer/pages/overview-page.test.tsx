@@ -418,6 +418,37 @@ describe("the list (P6, P7, P12)", () => {
     expect(screen.queryByTestId("host-list-namespace-filter")).toBeNull();
   });
 
+  it("counts no row in its header until the list is ready, then the rows that its filter keeps (P6, P12)", async () => {
+    await opened(["healthy", "rolling-out"], param("all"));
+
+    expect(screen.getByTestId("host-header").textContent).not.toMatch(/\d+ items?/);
+    await runSlices();
+    expect(screen.getByTestId("host-header").textContent).toContain("2 items");
+  });
+
+  it("sorts by Where, the most objects that need a look first, and by the text of Status, and searches the words of Where (P6)", async () => {
+    await opened(["healthy", "rolling-out"], param("all"));
+    await runSlices();
+
+    const props = lastLayout() as LayoutProps & { searchFilters: ((cluster: HostObject) => unknown)[] };
+    const clusterNamed = (name: string) => props.items.find((cluster) => cluster.getName() === name) as HostObject;
+    const healthy = clusterNamed("freelens-capi-healthy");
+    const rolling = clusterNamed("freelens-capi-rolling-out");
+    const where = (cluster: HostObject) => props.sortingCallbacks.where(cluster) as number[];
+    const row = screen
+      .getAllByTestId("host-row")
+      .find((each) => within(each).queryByRole("button", { name: "freelens-capi-rolling-out" }) !== null);
+    const whereText = within(row as HTMLElement).getByTestId("capi-overview-where").textContent ?? "";
+
+    // The Cluster that needs a look sorts before the one that needs none, which has no object in its cell.
+    expect(where(rolling)[0]).toBeLessThan(0);
+    expect(where(healthy)[0]).toBe(0);
+    expect(props.sortingCallbacks.status(rolling)).not.toBe("");
+    expect(row?.textContent).toContain(props.sortingCallbacks.status(rolling) as string);
+    expect(whereText).toMatch(/^(Control plane|MachineDeployments|MachineSets|Machines): /);
+    expect((props.searchFilters[1](rolling) as string[]).join(" ")).toContain(whereText);
+  });
+
   it("keeps, with show empty, the Clusters that need a look, and gives each its cell Where", async () => {
     await opened(["healthy", "rolling-out"]);
     await runSlices();
@@ -668,6 +699,17 @@ describe("the doors of What is changing and of a card (P4, P9, P11, P14)", () =>
     act(() => host.setOverviewStyle("cards"));
     fireEvent.click(screen.getByTestId("capi-overview-panel-MachineDeployment"));
     expect(show.set).toHaveBeenLastCalledWith("holds:MachineDeployment");
+  });
+});
+
+describe("a row of What is changing (P9, P11)", () => {
+  it("opens the details of its Cluster from a click anywhere on the row", async () => {
+    const details = param();
+
+    await opened(["remediation"], param(), details);
+    await runSlices();
+    fireEvent.click(screen.getAllByTestId("capi-overview-change")[0]);
+    expect(details.set).toHaveBeenLastCalledWith("freelens-capi-remediation/freelens-capi-remediation");
   });
 });
 
