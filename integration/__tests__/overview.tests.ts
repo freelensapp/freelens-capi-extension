@@ -864,6 +864,22 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
               )
               .map((part) => part.getAttribute("data-testid") ?? ""),
             across: page.scrollWidth > page.clientWidth + 1,
+            // The outermost elements that reach past the right edge of the page, with their widths, which the step
+            // logs when the page scrolls across.
+            wider: (() => {
+              const edge = page.getBoundingClientRect().left + page.clientWidth + 1;
+              const past = (element: Element | null) =>
+                element !== null && element.getBoundingClientRect().right > edge;
+
+              return [...page.querySelectorAll("*")]
+                .filter((element) => past(element) && !(element.parentElement !== page && past(element.parentElement)))
+                .slice(0, 5)
+                .map(
+                  (element) =>
+                    `${element.getAttribute("data-testid") ?? (element.getAttribute("class") || element.tagName)} ${Math.round(element.getBoundingClientRect().width)} px`,
+                );
+            })(),
+            width: page.clientWidth,
           };
         });
       const wide = await layout();
@@ -877,6 +893,11 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         console.log(
           `step 2: 1280 px wide, ${wide.columns} columns of panels, Why and What is changing ${wide.sideBySide ? "side by side" : "one under the other"}; 1024 px wide, ${narrow.columns} columns, ${narrow.sideBySide ? "side by side" : "one under the other"}`,
         );
+        if (wide.across || narrow.across) {
+          console.log(
+            `step 2: the page scrolls across, ${wide.width} px wide: ${wide.wider.join("; ")}; ${narrow.width} px wide: ${narrow.wider.join("; ")}`,
+          );
+        }
         expect(narrow.columns).toBeLessThan(wide.columns);
         expect(wide.scrollingInside).toEqual([]);
         expect(narrow.scrollingInside).toEqual([]);
@@ -1647,7 +1668,23 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         );
         await expect.poll(unhealthyMachines, viewTimeout).toBe(before + 1);
         expect(await machinesTitle()).toBe(totalBefore);
-        await expect.poll(async () => (await allRowIds(overview)).includes(id), viewTimeout).toBe(true);
+        let listed: string[] = [];
+
+        try {
+          await expect
+            .poll(async () => {
+              listed = await allRowIds(overview);
+              return listed.includes(id);
+            }, viewTimeout)
+            .toBe(true);
+        } catch (error) {
+          // What the list and the filter showed, so that a run tells the filter that does not count the Cluster from
+          // a list that does not draw a row that the filter counts.
+          console.log(
+            `step 8: the list did not show ${id}: its rows ${listed.join(", ")}; the buttons ${(await filterButtons(overview)).map((button) => `${button.value} ${button.text}`).join("; ")}`,
+          );
+          throw error;
+        }
 
         const row = await rowOfCluster(overview, id);
 

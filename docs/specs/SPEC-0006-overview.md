@@ -4806,3 +4806,18 @@ narrow review of what the pull request writes:
   hold a comma ("Unhealthy, in progress"); the reader of the step cut the group
   at its first comma. It reads the group as one of the words of the groups of
   the expectations, the longest first.
+- **Left from the CI of 77cdd2a and the run of the overview session alone
+  (46972900460, 46975821674), each with what the next run logs.** Step 2: at
+  1024 px the page scrolls across while no part scrolls inside; the sum of the
+  smallest widths of the columns of the list, 48em with the padding of the
+  cells of the host, is the likely cause, not measured: the step logs the
+  outermost elements past the edge of the page, with their widths. Step 8: the
+  panel of the Machines counted the Machine written Unhealthy, and the list
+  never drew the Cluster of `healthy`: the step logs the rows that it read and
+  the counts of the buttons of the filter, which tell a filter that does not
+  count the Cluster from a list that does not draw it. The walk on the
+  overview waited in vain for the parts of its first entry, whose test ids the
+  page draws in the state of its list: the walk names the parts that it did
+  not find. Step 1 of the run of the session alone saw rows of the list drawn
+  while the counts of the filter still waited (P12; H8), where the CI at the
+  same head did not: a race of the page, left to the main session.
