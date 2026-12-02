@@ -1227,6 +1227,25 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
       expect(Number(kinds)).toBeGreaterThan(0);
       expect(contract).not.toBe("N/A");
 
+      // The reason of each N/A, in its tooltip: the inventory that could not be read, and the permission (P10).
+      const cellOf = (place: number) =>
+        overview
+          .getByTestId("capi-overview-provider")
+          .filter({
+            has: frame.getByTestId("capi-overview-provider-label").getByText(INVENTORY_ROW.label, { exact: true }),
+          })
+          .locator(":scope > .TableCell")
+          .nth(place)
+          .locator("> *")
+          .first();
+
+      for (const place of [2, 3]) {
+        const why = (await tooltipLines(frame, session.window, cellOf(place))).join(" ");
+
+        expect(why, `the cell ${place}`).toContain("could not be read");
+        expect(why, `the cell ${place}`).toContain("providers");
+      }
+
       // No notice over the page for it, no mark of the host in the header of the list, and never Restricted: the parts
       // as with the grant.
       const overList = (await overview.locator('[data-testid^="capi-notice-"]').allTextContents()).join("\n");
