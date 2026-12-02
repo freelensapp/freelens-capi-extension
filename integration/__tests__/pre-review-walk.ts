@@ -1030,14 +1030,14 @@ export async function checkEntry(
     // Two rows of the details may share a label, so these are kept by their order.
     if (marks.size === 0) for (const [index, mark] of (await readMarks(root)).entries()) marks.set(String(index), mark);
 
-    const read = [...marks.values()];
+    const found = [...marks.values()];
 
     if (has("colors")) {
-      count("colors", read.length);
+      count("colors", found.length);
       problems.push(
         ...colorProblems(
           where,
-          read.map((mark) => mark.colors),
+          found.map((mark) => mark.colors),
         ),
       );
     }
@@ -1045,10 +1045,10 @@ export async function checkEntry(
       const contrast = contrastProblems(
         where,
         target.theme,
-        read.map((mark) => mark.contrast),
+        found.map((mark) => mark.contrast),
       );
 
-      count("contrast", read.length);
+      count("contrast", found.length);
       problems.push(...contrast.problems);
       measured.push(...contrast.measured);
     }
