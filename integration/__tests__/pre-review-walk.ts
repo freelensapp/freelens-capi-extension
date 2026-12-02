@@ -354,7 +354,7 @@ export async function readLayout(list: Locator): Promise<{ cells: MeasuredCell[]
 // The text of the header of a list of the host that states how many rows it has (P10): that of the element of the count,
 // `.info-panel` (freelens:header.tsx:87), or of the whole header when the host draws none.
 export async function readHeader(frame: Frame): Promise<string> {
-  const header = frame.locator(".ItemListLayout .header").first();
+  const header = frame.locator(".ItemListLayout > .header").first();
   const info = header.locator(".info-panel").first();
 
   return ((await info.count()) > 0 ? await info.textContent() : await header.textContent())?.trim() ?? "";
@@ -368,7 +368,7 @@ export async function readHeader(frame: Frame): Promise<string> {
 export async function readHeaderParts(root: Locator): Promise<Box[][]> {
   return root.evaluate((element) => {
     const headers = [
-      ...element.querySelectorAll(".ItemListLayout .header, .drawer-title"),
+      ...element.querySelectorAll(".ItemListLayout > .header, .Drawer .drawer-title"),
       ...(element.getAttribute("data-testid") === "capi-tree-page" && element.firstElementChild !== null
         ? [element.firstElementChild]
         : []),
