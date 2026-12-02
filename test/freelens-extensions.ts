@@ -1177,9 +1177,11 @@ export const Renderer = {
     MaybeLink,
     NamespaceSelectBadge: (props: { namespace: string }) =>
       React.createElement("span", { "data-testid": "host-namespace" }, props.namespace),
-    // The namespace filter of the host, which a page puts in its header (SPEC-0006, P14; H4).
-    NamespaceSelectFilter: (props: { id: string }) =>
+    // The namespace filter of the host, which a page puts in its header (SPEC-0006, P14; H4); a mock, so that a case
+    // can make it throw.
+    NamespaceSelectFilter: vi.fn((props: { id: string }) =>
       React.createElement("div", { "data-testid": "host-namespace-filter", id: props.id }),
+    ),
     SearchInput,
     ReactiveDuration: (props: { timestamp?: string }) =>
       React.createElement("span", { "data-testid": "host-duration" }, props.timestamp),

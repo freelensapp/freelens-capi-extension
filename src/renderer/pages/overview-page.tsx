@@ -1413,17 +1413,19 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
 
   return (
     <div className={styles.page} data-testid="capi-overview-page" ref={root}>
-      <div className={styles.header}>
-        <h5 className={styles.title}>{OVERVIEW_TITLE}</h5>
-        <NamespaceSelectFilter id={OVERVIEW_FILTER_ID} />
-      </div>
-      {notices.overList.length === 0 ? null : (
-        <div className={styles.notices}>
-          {notices.overList.map((notice) => (
-            <NoticeView key={notice.id} notice={notice} />
-          ))}
+      <Part extension={extension} resetKey={resetKey}>
+        <div className={styles.header}>
+          <h5 className={styles.title}>{OVERVIEW_TITLE}</h5>
+          <NamespaceSelectFilter id={OVERVIEW_FILTER_ID} />
         </div>
-      )}
+        {notices.overList.length === 0 ? null : (
+          <div className={styles.notices}>
+            {notices.overList.map((notice) => (
+              <NoticeView key={notice.id} notice={notice} />
+            ))}
+          </div>
+        )}
+      </Part>
       <Part extension={extension} resetKey={resetKey}>
         {clustersUnread ? (
           unreadClusters
@@ -1607,7 +1609,13 @@ function definitionsNotListedWords(answer: ReturnType<typeof failureOf> | null |
 // the definitions could not be listed, it says so, with the message of the answer and the permission, in the place of
 // both: a refusal is never an empty part.
 const OverviewState = observer(
-  ({ availability: state }: { availability: Exclude<Availability, { state: "list" }> }) => {
+  ({
+    availability: state,
+    extension,
+  }: {
+    availability: Exclude<Availability, { state: "list" }>;
+    extension: Renderer.LensExtension;
+  }) => {
     const notListed = state.state !== "checking" && Renderer.K8sApi.crdStore.failedLoading;
     const answer = useDefinitionsFailure(notListed);
     const rows =
@@ -1650,7 +1658,9 @@ const OverviewState = observer(
             {definitionsNotListedWords(answer)}
           </div>
         ) : (
-          <ProvidersView rows={rows} notices={[]} ended show={() => undefined} />
+          <Part extension={extension} resetKey={state.state}>
+            <ProvidersView rows={rows} notices={[]} ended show={() => undefined} />
+          </Part>
         )}
       </div>
     );
@@ -1671,8 +1681,8 @@ export const OverviewPage = observer(({ params, extension, queue = queueAfterFra
   const details = params.details as PageParam | undefined;
   const showParam = params.show as PageParam | undefined;
 
-  if (state.state !== "list") return <OverviewState availability={state} />;
-  if (clusterStore === undefined) return <OverviewState availability={{ state: "checking" }} />;
+  if (state.state !== "list") return <OverviewState availability={state} extension={extension} />;
+  if (clusterStore === undefined) return <OverviewState availability={{ state: "checking" }} extension={extension} />;
   return (
     <Overview
       key={storeKey(clusterStore)}

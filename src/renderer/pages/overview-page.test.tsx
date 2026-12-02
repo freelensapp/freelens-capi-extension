@@ -1015,6 +1015,46 @@ describe("an error in one part (P15)", () => {
 });
 
 describe("the boundary of a part (P15)", () => {
+  it("holds an error of the header in its own boundary, the parts drawn", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const filter = vi.mocked(Renderer.Component.NamespaceSelectFilter);
+    const original = filter.getMockImplementation();
+
+    filter.mockImplementation(() => {
+      throw new TypeError("a filter that throws");
+    });
+    onTestFinished(() => {
+      if (original !== undefined) filter.mockImplementation(original);
+    });
+    await opened(["healthy"]);
+    await runSlices();
+
+    expect(screen.getAllByText(/a filter that throws/).length).toBeGreaterThan(0);
+    expect(screen.getByTestId("capi-overview-panels")).toBeDefined();
+    expect(screen.getByTestId("capi-overview-providers")).toBeDefined();
+  });
+
+  it("holds an error of the part of the providers of a state before the list in its own boundary, the state drawn", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const table = vi.mocked(Renderer.Component.Table);
+    const original = table.getMockImplementation();
+
+    table.mockImplementation(() => {
+      throw new TypeError("a table that throws");
+    });
+    onTestFinished(() => {
+      if (original !== undefined) table.mockImplementation(original);
+    });
+    runInAction(() => {
+      host.crdStore.isLoaded = true;
+      host.crdStore.items = DEFINITIONS.filter((each) => each.getName() !== "clusters.cluster.x-k8s.io");
+    });
+    render(pageOf());
+
+    expect(screen.getAllByText(/a table that throws/).length).toBeGreaterThan(0);
+    expect(screen.getByTestId("capi-overview-not-installed").textContent).toContain("Cluster API is not installed");
+  });
+
   it("draws the part again once the address of the page changes, its boundary keyed by the address", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const original = pieChart.getMockImplementation();

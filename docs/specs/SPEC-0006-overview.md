@@ -4456,6 +4456,11 @@ the milestone:
   it queued doing nothing when it runs, and a mount starts it again with a pass
   that takes every change, as React's StrictMode of Freelens dev stops and
   starts it on the same model (P12).
+- **The boundaries of the header and of the states.** The header of the page,
+  its title and its namespace filter, and the notices over the parts are a part
+  of their own, inside an error boundary keyed by the address, and so is the
+  part of the providers of a state before the list, keyed by the state, so that
+  an error there leaves the rest drawn (P15).
 
 What the third pull request leaves. Of point 3 of the plan: the part of case 14
 of the restricted session on the overview, since the case itself is not in the
