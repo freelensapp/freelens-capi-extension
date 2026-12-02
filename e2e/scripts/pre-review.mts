@@ -37,6 +37,7 @@ import {
   FULL_THEMES,
   kindClusterOf,
   leftProblems,
+  listingOf,
   MILESTONE,
   mainLogProblems,
   narrowedBy,
@@ -409,13 +410,22 @@ async function endFreelens(started: Started): Promise<string[]> {
   }
 
   const linux = platform() === "linux";
-  const listing = () => spawnSync("ps", ["-A", "-o", "pid=", "-o", "ppid="], { encoding: "utf8" }).stdout;
+  // What the end could not do, each said once: nothing before the TERM throws, so that the TERM is sent while the
+  // process that the command started is alive and the profile is removed whatever fails (P2).
+  const problems = new Set<string>();
+  const read = (command: string, args: readonly string[]): string => {
+    const listed = listingOf(command, spawnSync(command, args, { encoding: "utf8" }));
+
+    if (listed.problem !== undefined) problems.add(listed.problem);
+    return listed.text;
+  };
+  const listing = () => read("ps", ["-A", "-o", "pid=", "-o", "ppid="]);
   // The processes of the start, recorded only while the process that the command started is alive, when its id still
   // names its session and its group: on Linux those of its session, on macOS its descendants (F6).
   const alive = started.child.exitCode === null && started.child.signalCode === null;
   const session = () =>
-    spawnSync("pgrep", ["-s", String(pid)], { encoding: "utf8" })
-      .stdout.split("\n")
+    read("pgrep", ["-s", String(pid)])
+      .split("\n")
       .filter((line) => line.trim() !== "")
       .map(Number);
   const recorded = alive ? [pid, ...(linux ? session() : descendantsOf(listing(), pid))] : [];
@@ -434,12 +444,19 @@ async function endFreelens(started: Started): Promise<string[]> {
 
   while (leftNow().length > 0 && Date.now() < deadline) await pause(1000);
 
-  const problems = leftProblems(leftNow());
-
-  if (await answers(ENDPOINT)) problems.push(`Something still answers on ${ENDPOINT} after the end`);
-  if (started.xvfbFolder !== undefined) rmSync(join(tmpdir(), started.xvfbFolder), { recursive: true, force: true });
+  for (const problem of leftProblems(leftNow())) problems.add(problem);
+  if (await answers(ENDPOINT)) problems.add(`Something still answers on ${ENDPOINT} after the end`);
+  if (started.xvfbFolder !== undefined) {
+    try {
+      rmSync(join(tmpdir(), started.xvfbFolder), { recursive: true, force: true });
+    } catch (error) {
+      problems.add(
+        `The folder ${started.xvfbFolder} of xvfb-run could not be removed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
   console.log(`The end of the application recorded ${recorded.length} processes of its start`);
-  return problems;
+  return [...problems];
 }
 
 // The first form: the pass on a workstation (P2).
@@ -570,8 +587,12 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
     } catch (error) {
       failure = error instanceof Error ? error.message : String(error);
     } finally {
-      if (started !== undefined) environment.push(...(await endFreelens(started)));
-      rmSync(profile, { recursive: true, force: true });
+      // The profile, with its copies of the kubeconfigs, is removed in a `finally` of its own, whatever the end does.
+      try {
+        if (started !== undefined) environment.push(...(await endFreelens(started)));
+      } finally {
+        rmSync(profile, { recursive: true, force: true });
+      }
     }
     // A failure of the environment in a theme ends the run, and the report is written: each walk of the theme that has
     // no closing line gets one that says so, and the themes after it are not run (P2, P16).

@@ -3631,6 +3631,10 @@ commit of its own on the same branch:
   on its error as a failure of the environment, within the `try` that ends the
   application and removes the profile, and the end reads no process of a start
   that started none.
+- Nothing before the TERM of the end can throw: a listing of `ps` or `pgrep`
+  that cannot be read, and a folder of `xvfb-run` that cannot be removed, are
+  problems of the end, each said once, and the profile is removed in a
+  `finally` of its own, whatever the end does.
 
 What only CI shows of the fix round: every change to the walks, the sessions
 and the command, whose unit cases try their functions with no effect alone;

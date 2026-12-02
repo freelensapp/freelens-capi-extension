@@ -1,7 +1,7 @@
 // What the command of the pass before a milestone review decides, with no effect (SPEC-0007, "Tests", "Unit",
 // `pre-review-command.test.ts`; P2, P13, P16).
 
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -11,6 +11,7 @@ import {
   exitOf,
   FULL_THEMES,
   leftProblems,
+  listingOf,
   mainLogProblems,
   narrowedBy,
   newOutputProblems,
@@ -355,6 +356,18 @@ describe("the sessions and their variables (P2)", () => {
 });
 
 describe("the start and the end of the application (P2; F6)", () => {
+  it("name a listing of the processes that could not be read as a problem of the end, never a throw before its TERM", () => {
+    const failed = spawnSync("freelens-capi-pre-review-no-such-ps", ["-A", "-o", "pid=", "-o", "ppid="], {
+      encoding: "utf8",
+    });
+
+    expect(listingOf("ps", failed)).toEqual({
+      text: "",
+      problem: expect.stringMatching(/^The end could not list the processes with ps: .*ENOENT/),
+    });
+    expect(listingOf("ps", { stdout: "4242 1\n" })).toEqual({ text: "4242 1\n" });
+  });
+
   it("hold the error of a spawn that failed, a command that the workstation does not have, for the wait for the start, never as an error that nothing handles", async () => {
     const child = spawn("freelens-capi-pre-review-no-such-command", ["-a", "pnpm", "dev"], {
       detached: true,

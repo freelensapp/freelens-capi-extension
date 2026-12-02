@@ -471,6 +471,20 @@ export function descendantsOf(listing: string, root: number): number[] {
 // The processes of the start that are left after the end: on Linux those of its session, as `pgrep -s` lists them, and
 // on macOS those recorded as its descendants before the end that a listing of `ps` still holds. Each left is a failure
 // of the environment, exit 2, which names it (P2).
+// The text of a listing of the processes, of `ps` or `pgrep`, or, when it could not be read, the problem that names it:
+// a listing that fails is never thrown, so that the end still sends its TERM and the profile is still removed (P2).
+export function listingOf(
+  command: string,
+  result: { readonly stdout?: string | null; readonly error?: Error },
+): { readonly text: string; readonly problem?: string } {
+  return typeof result.stdout === "string" && result.error === undefined
+    ? { text: result.stdout }
+    : {
+        text: "",
+        problem: `The end could not list the processes with ${command}: ${result.error?.message ?? "no output"}`,
+      };
+}
+
 export function leftProblems(left: readonly number[]): string[] {
   return left.length === 0 ? [] : [`The end of the application left the processes ${left.join(", ")}`];
 }
