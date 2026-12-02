@@ -1,0 +1,408 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+// The walk of the pass before a milestone review on the demo cluster, the cluster of the real project (SPEC-0007,
+// "Tests", "With the real project"; P5 to P11), a session of the real tier:
+//
+// 1. It connects to the application, installs the checkout and opens the cluster by its name, with no error in either
+//    process, and reads the theme of each frame, which it checks when the run names one (R4; F2).
+// 2. Once for each Cluster of the demo, before the first entry that opens it, it waits for its health alone, read in its
+//    row of the page of the Clusters, `freelens-capi-md` Healthy and `freelens-capi-mp` Degraded, for five minutes at
+//    most, and says what it found, the health and the activities of the row, under "Measured" (P6; F12). A Cluster
+//    that did not reach its health in that time is opened as it is: no check of the walk depends on its state.
+// 3. For each place of the catalog on this cluster, a case, which opens its entries in their order, waits for their
+//    parts, and makes the checks of P9 to P11 that apply to each, every reader counting what it read; follows every
+//    reference of the details of both Clusters, of their panels and of the nodes that it opens (P10); and runs the
+//    keyboard path on the entries that the catalog gives it, one of each place (P11). Under the command it also takes
+//    the screenshots of each entry and appends its records, as the walk on the cluster of the definitions does (P12,
+//    P13).
+// 4. Last, the check of "Safety": no request of the frames that is not a GET, to any group and on any path of the host
+//    of the frame, but `POST /api/metrics` (`writesOfAnyGroup`).
+//
+// It writes nothing, through Freelens or through kubectl, and applies nothing: the demo is read as `pnpm demo:up` left
+// it ("Safety"). It reaches the real project through the scripts, with `openRealProject`, as the sessions of the real
+// tier do, and finds the cluster in the catalog by `TEST_KIND_CLUSTER_NAME`, `freelens-capi-management` in the job of
+// the real project.
+
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { openRealProject } from "../../e2e/scripts/commands.mts";
+import { CATALOG, DEMO_CLUSTERS, DEMO_NAMESPACE, entryName } from "../../e2e/scripts/pre-review-catalog.mts";
+import {
+  appReady,
+  connectApp,
+  disconnectKindCluster,
+  EnvironmentFailure,
+  expectNoKamajiExtension,
+  installExtension,
+  openExtensionPage,
+  openKindCluster,
+  recordRequests,
+  selectNamespaces,
+} from "./extension-helpers";
+import {
+  checkEntry,
+  checkKeyboard,
+  followReferences,
+  openEntry,
+  photograph,
+  recordResponses,
+  recordsFile,
+  writeRecord,
+} from "./pre-review-walk";
+import { requestLines } from "./request-checks";
+import { checkTheme } from "./theme-shots";
+import { writesOfAnyGroup } from "./tree-checks";
+
+import type { Frame } from "playwright";
+
+import type { RealProjectSession } from "../../e2e/scripts/commands.mts";
+import type { Entry, Place } from "../../e2e/scripts/pre-review-catalog.mts";
+import type { AppSession } from "./extension-helpers";
+import type { WalkTarget } from "./pre-review-walk";
+
+// The size of the window of the walk, the base size of the screenshots of P12.
+const VIEWPORT = { width: 1280, height: 900 };
+
+// The health that the walk waits for, for each Cluster of the demo (P6; F12), and how long.
+const SETTLED: Readonly<Record<string, string>> = { "demo-md": "Healthy", "demo-mp": "Degraded" };
+const SETTLE_MILLISECONDS = 5 * 60 * 1000;
+
+// The seconds that the places of the walk share, each a minute and a share of the rest by its number of entries; a
+// place opens no entry once it is 30 seconds from its limit. The sessions of the real tier have 2400 seconds in the
+// step of the job of the real project, which the two sessions after the walk share with it in the full pass.
+const PLACES_SECONDS = 15 * 60;
+const LAST_ENTRY_SECONDS = 30;
+
+const entries: readonly Entry[] = CATALOG.filter((entry) => entry.cluster === "demo");
+const places: readonly Place[] = [...new Set(entries.map((entry) => entry.place))];
+
+function limitOf(group: readonly Entry[]): number {
+  return 60 + Math.floor(((PLACES_SECONDS - 60 * places.length) * group.length) / entries.length);
+}
+
+async function open(): Promise<RealProjectSession | undefined> {
+  try {
+    return await openRealProject();
+  } catch (error) {
+    if (process.env.CI) throw error;
+    console.warn(
+      `Skipping the walk of the demo: the cluster of the real project cannot be reached through the scripts: ${error instanceof Error ? error.message : error}`,
+    );
+    return undefined;
+  }
+}
+
+const project = (await appReady({ cluster: false })) ? await open() : undefined;
+
+describe.skipIf(project === undefined)("the walk of the pass on the demo cluster (SPEC-0007)", () => {
+  const real = project as RealProjectSession;
+  let session: AppSession | undefined;
+  let frame: Frame | undefined;
+  let recorder: ReturnType<typeof recordRequests> | undefined;
+  let responses: ReturnType<typeof recordResponses> | undefined;
+  let theme = "";
+  let driving: Promise<void> = Promise.resolve();
+  // The Clusters of the demo whose health the walk has waited for (P6).
+  const settled = new Set<string>();
+  // Under the command (P2, P13), as in the walk on the cluster of the definitions.
+  const started = new Date().toISOString();
+  const underCommand = recordsFile() !== undefined;
+  let themeProblems: string[] = [];
+  let environmentFailure: string | undefined;
+
+  function opened(): { session: AppSession; frame: Frame } {
+    if (!session || !frame) throw new Error("The cluster of the real project is not open");
+    return { session, frame };
+  }
+
+  function target(): WalkTarget {
+    const { session, frame } = opened();
+
+    return { session, frame, everyState: [DEMO_NAMESPACE], withNoCluster: DEMO_NAMESPACE, theme };
+  }
+
+  function recordChecks(entry: Entry, read: Record<string, number>, byRule: Record<string, string[]>): void {
+    const where = entryName(entry);
+
+    for (const rule of new Set([...Object.keys(read), ...Object.keys(byRule)])) {
+      writeRecord({
+        type: "check",
+        entry: where,
+        place: entry.place,
+        rule,
+        read: read[rule] ?? 0,
+        problems: byRule[rule] ?? [],
+      });
+    }
+    writeRecord({ type: "check", entry: where, place: entry.place, rule: "theme", read: 2, problems: themeProblems });
+  }
+
+  function recordNotRun(entry: Entry, reason: string): void {
+    for (const rule of ["errors", "requests", "parts", "theme", "writes", ...entry.rules]) {
+      writeRecord({ type: "not-run", entry: entryName(entry), place: entry.place, rule, reason });
+    }
+  }
+
+  // Waits for the health of the Cluster of an entry of the demo, once in the walk, in its row of the page of the
+  // Clusters, and says what it found, the health and the activities of its row (P6; F12).
+  async function settle(entry: Entry): Promise<void> {
+    const state = entry.state;
+    const address = DEMO_CLUSTERS[state];
+
+    if (address === undefined || settled.has(state)) return;
+    settled.add(state);
+
+    const { frame } = opened();
+    const row = frame
+      .getByTestId("capi-clusters-page")
+      .locator(".TableRow")
+      .filter({ has: frame.locator(`[data-capi-cluster="${address}"]`) })
+      .first();
+    const health = async () => ((await row.getByTestId("capi-cluster-health").first().textContent()) ?? "").trim();
+    const deadline = Date.now() + SETTLE_MILLISECONDS;
+
+    await selectNamespaces(frame, [DEMO_NAMESPACE]);
+    await openExtensionPage(frame, "clusters");
+    while (Date.now() < deadline && (await health().catch(() => "")) !== SETTLED[state]) {
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+    }
+
+    const found = await health().catch(() => "");
+    const text = ((await row.textContent().catch(() => "")) ?? "").replace(/\s+/g, " ").trim();
+    const line = `${address}: health ${found || "not read"}${found === SETTLED[state] ? "" : `, not ${SETTLED[state]} after ${SETTLE_MILLISECONDS / 60000} minutes`}; its row: ${text}`;
+
+    console.log(`measured: ${line}`);
+    writeRecord({ type: "measured", text: line });
+  }
+
+  beforeAll(async () => {
+    session = await connectApp();
+    await session.window.setViewportSize(VIEWPORT);
+    recorder = recordRequests(session.window);
+    responses = recordResponses(session.window);
+    await installExtension(session);
+    // The walk installs no Kamaji extension, as on the cluster of the definitions.
+    await expectNoKamajiExtension(session);
+    frame = await openKindCluster(session);
+  }, 300 * 1000);
+
+  afterAll(async () => {
+    await driving;
+
+    const failures: unknown[] = [];
+    const attempt = async <T>(step: () => T | Promise<T>, otherwise: T): Promise<T> => {
+      try {
+        return await step();
+      } catch (error) {
+        failures.push(error);
+        return otherwise;
+      }
+    };
+    const errors = await attempt(async () => (await session?.stopCollecting()) ?? [], [] as string[]);
+
+    recorder?.stop();
+    responses?.stop();
+    if (session) {
+      const app = session;
+
+      await attempt(() => disconnectKindCluster(app), undefined);
+      await attempt(() => app.close(), undefined);
+    }
+    await attempt(() => real.close(), undefined);
+    writeRecord({
+      type: "end",
+      how: environmentFailure === undefined ? "ended" : "environment",
+      ...(environmentFailure === undefined ? {} : { failure: environmentFailure }),
+      started,
+      ended: new Date().toISOString(),
+    });
+
+    const failed = [
+      ...(errors.length === 0 ? [] : [`The app logged errors:\n${errors.join("\n")}`]),
+      ...failures.map(
+        (failure) => `The end of the walk failed: ${failure instanceof Error ? failure.message : String(failure)}`,
+      ),
+    ];
+
+    if (failed.length > 0) throw new Error(failed.join("\n\n"));
+  }, 300 * 1000);
+
+  it("connects, installs the checkout and opens the cluster, with no error, and reads the theme of both frames (1; R4; F2)", async () => {
+    const { session, frame } = opened();
+    const [root] = await checkTheme([
+      ["the root frame", session.window],
+      ["the frame of the cluster", frame],
+    ]).catch((error: unknown) => {
+      themeProblems = [error instanceof Error ? error.message : String(error)];
+      environmentFailure = `the theme of the walk: ${themeProblems[0]}`;
+      throw new EnvironmentFailure(environmentFailure);
+    });
+
+    theme = root?.name ?? "";
+    expect(await session.errors()).toEqual([]);
+  });
+
+  for (const place of places) {
+    const group = entries.filter((entry) => entry.place === place);
+    const limit = limitOf(group);
+
+    it(
+      `opens the entries of the place ${place}, ${group.length} of them, and checks each, within ${limit} s (2, 3; P6, P9 to P11)`,
+      async ({ signal }) => {
+        // Each Cluster waits for its health before the first entry of the place opens it, within its own five minutes,
+        // which the deadline of the place does not count.
+        let deadline = Date.now() + (limit - LAST_ENTRY_SECONDS) * 1000;
+
+        await driving;
+
+        let ended = () => {};
+
+        driving = new Promise<void>((resolve) => {
+          ended = resolve;
+        });
+        try {
+          const begun = Date.now();
+          const problems: string[] = [];
+          const measured: string[] = [];
+
+          for (const [index, entry] of group.entries()) {
+            const where = entryName(entry);
+
+            if (environmentFailure !== undefined) {
+              for (const left of group.slice(index)) {
+                recordNotRun(left, `the environment failed: ${environmentFailure}`);
+              }
+              break;
+            }
+            if (signal.aborted || Date.now() > deadline) {
+              problems.push(
+                ...group
+                  .slice(index)
+                  .map(
+                    (left) =>
+                      `${entryName(left)}: not opened, the place took ${Math.round((Date.now() - begun) / 1000)} s of its ${limit}`,
+                  ),
+              );
+              for (const left of group.slice(index)) recordNotRun(left, "the place reached its limit");
+              break;
+            }
+            const settling = Date.now();
+
+            await settle(entry);
+            deadline += Date.now() - settling;
+
+            const since = Date.now();
+            const errorsBefore = (await opened().session.errors()).length;
+
+            try {
+              const root = await openEntry(target(), entry);
+              let overflow: { problems: string[]; measured: string[] } = { problems: [], measured: [] };
+
+              if (underCommand) {
+                const shots = await photograph(target(), entry);
+
+                overflow = shots.overflow;
+                if (shots.environment.length > 0) {
+                  environmentFailure = shots.environment.join("; ");
+                  problems.push(...shots.environment);
+                  recordNotRun(entry, `the environment failed: ${environmentFailure}`);
+                  continue;
+                }
+              }
+
+              const checked = await checkEntry(target(), entry, root, {
+                since,
+                responses: (from) => responses?.responses(from) ?? [],
+                width: VIEWPORT.width,
+                errorsBefore,
+              });
+
+              problems.push(...checked.problems, ...overflow.problems);
+              measured.push(...checked.measured, ...overflow.measured);
+              recordChecks(entry, checked.read, {
+                ...checked.byRule,
+                overlap: [...(checked.byRule.overlap ?? []), ...overflow.problems],
+              });
+              console.log(`${where}: read ${JSON.stringify(checked.read)}`);
+              // The keyboard path changes what the page shows, so it runs after the checks that read it as it opened.
+              if (entry.rules.includes("keyboard")) {
+                const keyboard = await checkKeyboard(target(), entry);
+
+                problems.push(...keyboard.problems);
+                measured.push(...keyboard.measured);
+                writeRecord({
+                  type: "check",
+                  entry: where,
+                  place: entry.place,
+                  rule: "keyboard",
+                  read: keyboard.read,
+                  problems: keyboard.problems,
+                });
+              }
+              if (entry.rules.includes("references")) {
+                const followed = await followReferences(target(), entry, (from) => responses?.responses(from) ?? []);
+                const found = [
+                  ...(followed.followed === 0 ? [`${where}: references: nothing read`] : []),
+                  ...followed.problems,
+                ];
+
+                console.log(`${where}: ${followed.followed} references followed`);
+                problems.push(...found);
+                writeRecord({
+                  type: "check",
+                  entry: where,
+                  place: entry.place,
+                  rule: "references",
+                  read: followed.followed,
+                  problems: found,
+                });
+              }
+            } catch (error) {
+              problems.push(
+                `${where}: the entry did not open: ${error instanceof Error ? error.message : String(error)}`,
+              );
+            }
+          }
+          for (const line of measured) {
+            console.log(`measured: ${line}`);
+            writeRecord({ type: "measured", text: line });
+          }
+          console.log(`the place ${place} took ${Math.round((Date.now() - begun) / 1000)} s of its ${limit}`);
+          writeRecord({
+            type: "measured",
+            text: `the place ${place} took ${Math.round((Date.now() - begun) / 1000)} s`,
+          });
+          expect(problems).toEqual([]);
+        } finally {
+          ended();
+        }
+      },
+      // The wait for the health of the two Clusters comes on top of the limit of the place.
+      limit * 1000 + 2 * SETTLE_MILLISECONDS,
+    );
+  }
+
+  it("sends no request but a GET from the frames, to any group, but the one of the metrics of the host (4; Safety)", async () => {
+    await driving;
+
+    const requests = recorder?.requests() ?? [];
+    const writes = writesOfAnyGroup(requests);
+    const found = writes.length === 0 ? [] : [`The frames sent requests other than a GET:\n${requestLines(writes)}`];
+
+    console.log(`the check of Safety read ${requests.length} requests`);
+    for (const entry of entries) {
+      writeRecord({
+        type: "check",
+        entry: entryName(entry),
+        place: entry.place,
+        rule: "writes",
+        read: requests.length,
+        problems: found,
+      });
+    }
+    expect(requests.length).toBeGreaterThan(0);
+    expect(found).toEqual([]);
+  });
+});

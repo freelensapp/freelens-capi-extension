@@ -6,6 +6,8 @@ export const REAL_PROJECT_SESSIONS = [
   "integration/__tests__/clusters-real.tests.ts",
   "integration/__tests__/clusters-sveltos.tests.ts",
   "integration/__tests__/cluster-tree-real.tests.ts",
+  // The walk of the pass before a milestone review on the demo cluster (SPEC-0007, P1, P4).
+  "integration/__tests__/pre-review-real.tests.ts",
 ];
 
 // The integration tests attach to Freelens dev over CDP and drive one app, so

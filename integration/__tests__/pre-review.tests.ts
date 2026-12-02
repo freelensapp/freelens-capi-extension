@@ -15,9 +15,9 @@
 //    failed check is recorded with what was expected and what was found, the walk goes on to the next entry, and the
 //    case fails at its end with every problem. It asserts the value of no mark: those belong to the sessions of the
 //    views.
-// 3. The resize of a column, the screenshots and the sizes run under the command of the pass alone, which the second
-//    pull request of SPEC-0007 brings: in the suite of a pull request the walk takes none, in the theme of its profile,
-//    at 1280 by 900 (P4, P10, P12).
+// 3. The resize of a column, the screenshots and the sizes run under the command of the pass alone, `pnpm pre-review`,
+//    with the records of the walk: in the suite of a pull request the walk takes none, in the theme of its profile, at
+//    1280 by 900 (P4, P10, P12, P13).
 // 4. Last, the check of "Safety": no request of the frames that is not a GET, to any group and on any path of the host
 //    of the frame, but `POST /api/metrics` (`writesOfAnyGroup`), and every object of the fixtures at the version that
 //    it had before the walk.

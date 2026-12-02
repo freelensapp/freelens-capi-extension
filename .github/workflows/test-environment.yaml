@@ -30,7 +30,12 @@ on:
       - integration/__tests__/clusters-sveltos.tests.ts
       - integration/__tests__/expected-refusals.ts
       - integration/__tests__/extension-helpers.ts
+      - integration/__tests__/pre-review-real.tests.ts
+      - integration/__tests__/pre-review-walk.ts
       - integration/__tests__/real-project-checks.ts
+      - integration/__tests__/request-checks.ts
+      - integration/__tests__/theme-shots.ts
+      - integration/__tests__/tree-checks.ts
       - integration/__tests__/tree-outline.ts
       - integration/__tests__/tree-page.ts
       - package.json
