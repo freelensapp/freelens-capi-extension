@@ -441,6 +441,13 @@ export function leftProblems(left: readonly number[]): string[] {
   return left.length === 0 ? [] : [`The end of the application left the processes ${left.join(", ")}`];
 }
 
+// Whether the end sends TERM to the process group of the start (P2): while the process that the command started is
+// alive, or while a process of its group or its session that the command recorded while it was alive still shows; never
+// after, when its id could name a group that the command did not start.
+export function signalsGroup(alive: boolean, recordedLeft: readonly number[]): boolean {
+  return alive || recordedLeft.length > 0;
+}
+
 export function stillThere(recorded: readonly number[], listing: string): number[] {
   const now = new Set(parseProcesses(listing).map((each) => each.pid));
 

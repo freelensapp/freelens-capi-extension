@@ -50,6 +50,7 @@ import {
   runFolderOf,
   sessionEnvironment,
   sessionsOf,
+  signalsGroup,
   startEnvironment,
   stillThere,
   themeFolder,
@@ -338,22 +339,20 @@ async function endFreelens(started: Started): Promise<string[]> {
   if (pid <= 0) return ["The start of the application gave no process id, so its end could not be read"];
 
   const linux = platform() === "linux";
-  const recorded = linux
-    ? []
-    : descendantsOf(spawnSync("ps", ["-A", "-o", "pid=", "-o", "ppid="], { encoding: "utf8" }).stdout, pid);
-  const leftNow = () =>
-    linux
-      ? spawnSync("pgrep", ["-s", String(pid)], { encoding: "utf8" })
-          .stdout.split("\n")
-          .filter((line) => line.trim() !== "")
-          .map(Number)
-      : stillThere(
-          [pid, ...recorded],
-          spawnSync("ps", ["-A", "-o", "pid=", "-o", "ppid="], { encoding: "utf8" }).stdout,
-        );
+  const listing = () => spawnSync("ps", ["-A", "-o", "pid=", "-o", "ppid="], { encoding: "utf8" }).stdout;
+  // The processes of the start, recorded only while the process that the command started is alive, when its id still
+  // names its session and its group: on Linux those of its session, on macOS its descendants (F6).
+  const alive = started.child.exitCode === null && started.child.signalCode === null;
+  const session = () =>
+    spawnSync("pgrep", ["-s", String(pid)], { encoding: "utf8" })
+      .stdout.split("\n")
+      .filter((line) => line.trim() !== "")
+      .map(Number);
+  const recorded = alive ? [pid, ...(linux ? session() : descendantsOf(listing(), pid))] : [];
+  const leftNow = () => stillThere(recorded, listing());
 
-  // Never a group of id 0, which is that of the command itself.
-  if (pid > 0) {
+  // Never a group of id 0, which is that of the command itself, and never a group whose processes are all gone.
+  if (pid > 0 && signalsGroup(alive, leftNow())) {
     try {
       process.kill(-pid, "SIGTERM");
     } catch {
@@ -377,7 +376,7 @@ async function endFreelens(started: Started): Promise<string[]> {
     if (made.folder !== undefined) rmSync(join(tmpdir(), made.folder), { recursive: true, force: true });
     else console.log(made.note);
   }
-  if (!linux) console.log(`The end of the application recorded ${recorded.length} descendants`);
+  console.log(`The end of the application recorded ${recorded.length} processes of its start`);
   return problems;
 }
 

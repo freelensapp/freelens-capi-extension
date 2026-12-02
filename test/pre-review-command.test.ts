@@ -25,6 +25,7 @@ import {
   runFolderOf,
   sessionEnvironment,
   sessionsOf,
+  signalsGroup,
   startEnvironment,
   stillThere,
   themesOf,
@@ -326,6 +327,12 @@ describe("the sessions and their variables (P2)", () => {
 });
 
 describe("the start and the end of the application (P2; F6)", () => {
+  it("signal the group of the start while its process is alive or a process that the command recorded still shows, and never after", () => {
+    expect(signalsGroup(true, [])).toBe(true);
+    expect(signalsGroup(false, [4242])).toBe(true);
+    expect(signalsGroup(false, [])).toBe(false);
+  });
+
   it("start Freelens dev with TURBO_LOG_ORDER=stream and the folder of the profile, on a workstation as in CI", () => {
     expect(startEnvironment({ PATH: "/bin", TURBO_LOG_ORDER: "grouped" }, "/tmp/pass-1")).toEqual({
       PATH: "/bin",
