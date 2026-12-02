@@ -79,6 +79,7 @@ describe("the stylesheets of the view", () => {
         join("components", "notice.module.scss"),
         join("pages", "clusters-page.module.scss"),
         join("pages", "cluster-tree.module.scss"),
+        join("pages", "overview-page.module.scss"),
       ]),
     );
   });
@@ -288,5 +289,66 @@ describe("the tree of a Cluster (SPEC-0005, P9, P18)", () => {
     expect(declarationsOf(tree, ".tree")).toMatch(/flex: 1 1 auto;/);
     expect(declarationsOf(tree, ".table")).toMatch(/flex: 1 1 auto;/);
     expect(declarationsOf(tree, ".page")).toMatch(/height: 100%;/);
+  });
+});
+
+describe("the overview of a management cluster (SPEC-0006, P4, P6, P9, P14, P16)", () => {
+  const overview = readFileSync(join(RENDERER, "pages", "overview-page.module.scss"), "utf8");
+
+  it("lays its panels in a grid of columns at least 200 px wide, 16 px apart, as the host lays out its cards (P4; H3)", () => {
+    const rule = declarationsOf(overview, ".panels");
+
+    expect(rule).toMatch(/display: grid;/);
+    expect(rule).toMatch(/grid-template-columns: repeat\(auto-fill, minmax\(200px, 1fr\)\);/);
+    expect(rule).toMatch(/gap: 16px;/);
+  });
+
+  it("lays Why and What is changing in a grid of columns at least 440 px wide, 16 px apart (P9)", () => {
+    const rule = declarationsOf(overview, ".parts");
+
+    expect(rule).toMatch(/display: grid;/);
+    expect(rule).toMatch(/grid-template-columns: repeat\(auto-fill, minmax\(440px, 1fr\)\);/);
+    expect(rule).toMatch(/gap: 16px;/);
+  });
+
+  it("holds one line in every cell of its tables, cut with an ellipsis, and of its list, as the list of the Clusters", () => {
+    // The first rule of the cells is the one nested in `.table`, the tables of the parts.
+    const cells = declarationsOf(overview, ":global(.TableCell)");
+    const list = declarationsOf(overview, ":global(.Table) :global(.TableCell)");
+
+    expect(overview.indexOf(":global(.TableCell) {")).toBeGreaterThan(overview.indexOf(".table {"));
+    expect(overview.indexOf(":global(.TableCell) {")).toBeLessThan(overview.indexOf(".layout {"));
+    expect(cells).toMatch(/white-space: nowrap;/);
+    expect(cells).toMatch(/overflow: hidden;/);
+    expect(cells).toMatch(/text-overflow: ellipsis;/);
+    expect(list).toMatch(/white-space: nowrap;/);
+    expect(list).toMatch(/overflow: hidden;/);
+  });
+
+  // The page, the list and the list layout of the host form a chain of flexible boxes, each of which may shrink below
+  // its content, so that the layout scrolls its rows in the height of the list (P6).
+  it.each([".page", ".list"])("makes %s a flexible column that may shrink below its content", (selector) => {
+    const rule = declarationsOf(overview, selector);
+
+    expect(rule).toMatch(/display: flex;/);
+    expect(rule).toMatch(/flex-direction: column;/);
+    expect(rule).toMatch(/min-height: 0;/);
+  });
+
+  it("lets the list layout fill the list, below its content too", () => {
+    const rule = declarationsOf(overview, ".layout");
+
+    expect(rule).toMatch(/flex: 1 1 auto;/);
+    expect(rule).toMatch(/min-height: 0;/);
+  });
+
+  it("draws the focus of its buttons with a token of the theme, inside their box (P14)", () => {
+    const rule = declarationsOf(
+      overview,
+      ".nameButton:focus-visible,\n.door:focus-visible,\n.filterButton:focus-visible",
+    );
+
+    expect(rule).toMatch(/outline: 2px solid var\(--primary\);/);
+    expect(rule).toMatch(/outline-offset: -2px;/);
   });
 });

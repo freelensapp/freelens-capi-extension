@@ -1,0 +1,283 @@
+// The overview of a management cluster (SPEC-0006). The view authors no color: every color is a token of the theme
+// (P16), and the cards and the rings of the host draw themselves.
+
+// The page lies in a column and scrolls as a whole; every part keeps its height, and the list has a height of its own
+// (P6). The chain of flexible boxes, from the page to the layout of the host, lets each of them shrink.
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 1em 1em;
+  gap: 16px;
+}
+
+// The header of the page: its title and the namespace filter of the host, once for every part (P14; H4).
+.header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-top: 1em;
+}
+
+.title {
+  flex: 1 0 0;
+}
+
+// The notices over the parts (P15).
+.notices {
+  flex: 0 0 auto;
+}
+
+// The panels of the numbers, in a grid of columns at least 200 px wide, 16 px apart, as the host lays out its cards
+// (P4; H3), which takes fewer columns in a narrow window; no panel scrolls inside.
+.panels {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5em;
+  padding: 1em;
+  border-radius: 4px;
+  background: var(--contentColor);
+}
+
+.card {
+  min-width: 0;
+}
+
+.panelTitle {
+  margin: 0;
+}
+
+.panelState {
+  text-align: center;
+}
+
+// "Why" and "What is changing", in a grid of columns at least 440 px wide, 16 px apart, side by side in a wide window
+// and one under the other in a narrow one (P9).
+.parts {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+  gap: 16px;
+}
+
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+  min-width: 0;
+  padding: 1em;
+  border-radius: 4px;
+  background: var(--contentColor);
+}
+
+.partTitle {
+  margin: 0;
+}
+
+.partState {
+  padding: 0.5em 0;
+}
+
+// The tables of the parts: every cell one line, cut with an ellipsis, its tooltip carrying it whole (kit,
+// `docs/design.md`, "Lists").
+.table {
+  :global(.TableCell) {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .kind,
+  .provider,
+  .cluster {
+    flex: 2 1 8em;
+    min-width: 6em;
+  }
+
+  .health,
+  .activityPart,
+  .controller {
+    flex: 2 0 10em;
+    min-width: 10em;
+  }
+
+  .restsOn,
+  .through {
+    flex: 3 1 10em;
+    min-width: 6em;
+  }
+
+  .type,
+  .version,
+  .namespace,
+  .contract,
+  .since {
+    flex: 1.5 1 7em;
+    min-width: 5em;
+  }
+
+  .number {
+    flex: 0.5 0 4.5em;
+    min-width: 4.5em;
+  }
+}
+
+.namespaceText {
+  margin-left: 0.5em;
+}
+
+// The notices of the part of the providers, over its table (P15).
+.providersNotice {
+  padding: 0.5em;
+  border-left: 3px solid var(--colorWarning);
+}
+
+.message {
+  white-space: pre-wrap;
+}
+
+// The buttons of the filter of the list (P7), toggles, the one of the value shown pressed.
+.filter {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filterButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  padding: 0.25em 0.75em;
+  border: 1px solid var(--borderColor);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.filterButton[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--textColorOnPrimary);
+}
+
+// The list: a height of its own, in which the list layout of the host draws twenty rows of 33 px under its header and
+// scrolls them itself, the page scrolling as a whole (P6).
+.list {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  height: calc(33px * 23);
+  min-height: 0;
+}
+
+.layout {
+  flex: 1 1 auto;
+  min-height: 0;
+
+  :global(.Table) :global(.TableCell) {
+    white-space: nowrap;
+    overflow: hidden;
+
+    &.name {
+      flex: 3 0.5 12em;
+      min-width: 6em;
+    }
+
+    &.namespace {
+      flex: 2 2 9em;
+      min-width: 5em;
+    }
+
+    // The objects that need a look, kind by kind: cut with an ellipsis, its tooltip carrying them.
+    &.where {
+      flex: 4 2 14em;
+      min-width: 8em;
+    }
+
+    &.activity {
+      flex: 2 0 8.5em;
+      min-width: 8.5em;
+    }
+
+    &.condition {
+      flex: 1.5 0 10em;
+      min-width: 10em;
+    }
+
+    &.status {
+      flex: 2 0 6em;
+      min-width: 6em;
+    }
+
+    &.age {
+      flex: 0.5 1 4.5em;
+      min-width: 4.5em;
+    }
+  }
+}
+
+.layout :global(.TableHead) :global(.TableCell) > :global(.content) {
+  min-width: 0;
+}
+
+// A state before the reads, under the title of the page (P15).
+.state {
+  padding: 1em 0;
+}
+
+.tooltip {
+  white-space: pre-wrap;
+  text-align: left;
+}
+
+// A name, a button that opens the details over the page, read as the text of its cell (P11, P14).
+.nameButton {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  cursor: pointer;
+}
+
+// A door of a part: the title of a ring, a count of Clusters, a part of the column Through, the buttons that show
+// more (P4, P8 to P10, P14), read as a link of the theme.
+.door {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+// The focus of every button of the extension, which the reset of the host takes away from every element: an outline in
+// a token of the theme, drawn inside the box (P14; DESIGN.md, "Navigation").
+.nameButton:focus-visible,
+.door:focus-visible,
+.filterButton:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}

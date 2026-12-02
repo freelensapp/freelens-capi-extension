@@ -16,13 +16,14 @@ import { ClusterPanel } from "./details/cluster-details-v1beta2";
 import { ClusterApiIcon } from "./icons/cluster-api";
 import { ClusterTreePage } from "./pages/cluster-tree-page";
 import { ClustersPage } from "./pages/clusters-page-v1beta2";
-import { CLUSTERS_PAGE, TREE_PAGE } from "./pages/page-ids";
+import { OVERVIEW_TITLE, OverviewPage } from "./pages/overview-page";
+import { CLUSTERS_PAGE, OVERVIEW_PAGE, TREE_PAGE } from "./pages/page-ids";
 
 import type { Common } from "@freelensapp/extensions";
 
-// The page of the Clusters, its id in the address of the page and the target of its sidebar entries; and the page of
-// the tree of a Cluster (SPEC-0005, P1).
-export { CLUSTERS_PAGE, TREE_PAGE };
+// The page of the Clusters, its id in the address of the page and the target of its sidebar entries; the page of the
+// tree of a Cluster (SPEC-0005, P1); and the overview of the management cluster (SPEC-0006, P1).
+export { CLUSTERS_PAGE, OVERVIEW_PAGE, TREE_PAGE };
 
 // The root entry of the sidebar of the extension (SPEC-0004, P4).
 export const ROOT_MENU = "cluster-api";
@@ -65,11 +66,22 @@ export default class CapiRenderer extends Renderer.LensExtension {
         Page: (props: Common.Types.PageComponentProps) => <ClusterTreePage {...props} extension={this} />,
       },
     },
+    // The overview of the management cluster, with its parameters `details`, the address of the Cluster whose details
+    // are open over it, and `show`, what its list shows (SPEC-0006, P1, P2).
+    {
+      id: OVERVIEW_PAGE,
+      params: { details: "", show: "" },
+      components: {
+        Page: (props: Common.Types.PageComponentProps) => <OverviewPage {...props} extension={this} />,
+      },
+    },
   ).map((registration) => withPageErrorBoundary(this, registration));
 
   // The root entry, "Cluster API", with its icon and the page of the Clusters as its target, on every cluster, so
-  // that the page says why a cluster has none; and its one child, text only (SPEC-0004, P4). The icon only passes its
-  // props and a fixed SVG to the `Icon` of the host, and is left with no boundary (AGENTS.md, "Renderer Components").
+  // that the page says why a cluster has none (SPEC-0004, P4); and its two children, text only: the overview, "Management
+  // Cluster", with the order 10, and the page of the Clusters, "Workload Clusters", with the order 20, the numbers
+  // saying the order whatever the order of the registrations (SPEC-0006, P1; H8). The icon only passes its props and a
+  // fixed SVG to the `Icon` of the host, and is left with no boundary (AGENTS.md, "Renderer Components").
   clusterPageMenus: Renderer.LensExtension["clusterPageMenus"] = [
     {
       id: ROOT_MENU,
@@ -80,10 +92,19 @@ export default class CapiRenderer extends Renderer.LensExtension {
       },
     },
     {
+      id: OVERVIEW_PAGE,
+      parentId: ROOT_MENU,
+      title: OVERVIEW_TITLE,
+      target: { pageId: OVERVIEW_PAGE },
+      orderNumber: 10,
+      components: {},
+    },
+    {
       id: CLUSTERS_PAGE,
       parentId: ROOT_MENU,
       title: Cluster.crd.title,
       target: { pageId: CLUSTERS_PAGE },
+      orderNumber: 20,
       components: {},
     },
   ];

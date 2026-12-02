@@ -1,0 +1,1453 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+// The overview of a management cluster (SPEC-0006): one page, "Management Cluster", the first child of the root entry
+// of the sidebar (P1), whose address holds the Cluster whose details are open over it, `details`, and what its list
+// shows, `show` (P2). Under its header, which holds the namespace filter of the host once for every part (P14; H4, H9),
+// it shows, each part inside an error boundary of its own keyed by the address of the page (P15):
+//
+// - the numbers of six kinds, by health, as the cards or the charts of the host by the choice of the user (P4; H2, H3,
+//   H5), each card, or the title of each ring, a door to the Clusters that hold an object of its kind that needs a look;
+// - "Why", the objects that need a look grouped by kind, group and what their health rests on (P8), and beside it "What
+//   is changing", the activities of the Clusters (P9);
+// - the providers, from the definitions, the inventory of `clusterctl`, the objects of the operator and the
+//   Deployments that carry the label of a provider, as the read of the providers holds them (P10);
+// - the buttons of the filter of the list (P7), and the list of the Clusters, the list layout of the host, which is
+//   also the read of the page (P3, P6), with the details of a Cluster over the page (P11).
+//
+// It reads in two reads (P3): the list, through the subscription of the list layout of the host, with the kinds of the
+// page of the Clusters from the one function of `page-stores.ts`, and the read of the providers, which it holds while
+// it is mounted with the inventory of `clusterctl` (P20). The results of the model are kept under the keys of
+// SPEC-0003 (`StatusMemo`); the Clusters, their control planes, MachineDeployments, MachinePools and classes are
+// evaluated once for each change of what they read, and the Machines, with the objects whose results rest on theirs,
+// in slices of whole Clusters, one task each, queued once the browser has drawn a frame, the parts that need them
+// showing the values of the last complete pass, and the spinner of the host until the first pass ends (P12). The model
+// is evaluated again at the earliest time that a result names (P13). The view authors no color: the statuses of a card
+// take the variables of the tokens of their groups, and the arcs of a ring the values that the active theme gives
+// them, read in the render of an observer (P16).
+
+import { Common, Renderer } from "@freelensapp/extensions";
+import { observable, runInAction } from "mobx";
+import { observer } from "mobx-react";
+import React, { useEffect, useRef, useState } from "react";
+import { rowCells } from "../../common/views/cluster-cells";
+import { clusterObjectsOf } from "../../common/views/context";
+import { detailsAddressOf } from "../../common/views/details-address";
+import { parseOverviewAddress, showValueOf } from "../../common/views/overview-address";
+import { NONE_TOOLTIP, objectsOfCluster, overviewClusterOf, whereCell } from "../../common/views/overview-cells";
+import { changeRows, changesNextAt } from "../../common/views/overview-changes";
+import {
+  clusterIdOf,
+  emptyWordsOf,
+  needsLook,
+  PANEL_KINDS,
+  panelOf,
+  slicedEvaluation,
+  slicesOf,
+} from "../../common/views/overview-counts";
+import { filterButtons, filteredClusters } from "../../common/views/overview-filter";
+import {
+  clustersWords,
+  contractWords,
+  controllerWhy,
+  kindsWords,
+  namespaceWords,
+  providerRows,
+  providersNotices,
+  typeWords,
+  versionWords,
+} from "../../common/views/overview-providers";
+import { reasonsOf, shownReasons } from "../../common/views/overview-reasons";
+import { providersVersion } from "../../common/views/providers";
+import { isListReady, listNotices, listOutcome, TIME } from "../../common/views/read-state";
+import { addressOf, treeParams } from "../../common/views/tree-address";
+import { Cluster } from "../api/cluster/cluster-v1beta2";
+import { ErrorBoundary } from "../components/error-boundary";
+import { MarkView } from "../components/marks";
+import { NoticeView } from "../components/notice";
+import { ClusterDetailsDrawer } from "../details/cluster-details-drawer";
+import { publishPageSource } from "../reads/cluster-source";
+import { storeKey, storesKey } from "../reads/page-reads";
+import { clustersKind, pageKinds, storeOfModel } from "../reads/page-stores";
+import { holdProvidersRead, providersFirstReadEnded, providersObjects } from "../reads/providers-read";
+import {
+  ActivityView,
+  availability,
+  availabilityWords,
+  contextObjectsOf,
+  HealthView,
+  ListModel,
+  noticeKindsOf,
+  PageSource,
+  PENDING_RANK,
+  replaceCount,
+  StatusView,
+} from "./clusters-page-v1beta2";
+import styles from "./overview-page.module.scss";
+import { TREE_PAGE } from "./page-ids";
+
+import type { ReactNode } from "react";
+
+import type { ClusterObject, KubeObjectData } from "../../common/status/index";
+import type { Availability } from "../../common/views/availability";
+import type { RowCells } from "../../common/views/cluster-cells";
+import type { ClusterRow, ContextIndex, StatusMemo } from "../../common/views/context";
+import type { Show, ShowKind } from "../../common/views/overview-address";
+import type { OverviewCluster, WhereCell } from "../../common/views/overview-cells";
+import type { ChangeRow } from "../../common/views/overview-changes";
+import type { OverviewObject, Panel, PanelKind, PanelRead } from "../../common/views/overview-counts";
+import type { FilterCluster } from "../../common/views/overview-filter";
+import type { ProviderDefinitions, ProviderRow, ProvidersNotice } from "../../common/views/overview-providers";
+import type { ReasonGroup, Reasons } from "../../common/views/overview-reasons";
+import type { ReadsState } from "../../common/views/read-state";
+import type { ClusterApi } from "../api/cluster/cluster-v1beta2";
+import type { ViewHost } from "../details/cluster-details-v1beta2";
+import type { PageStore, ReadKind } from "../reads/page-stores";
+import type { HostStore } from "../reads/store-adapter";
+
+const {
+  Component: {
+    KubeObjectAge,
+    KubeObjectListLayout,
+    LocaleDate,
+    NamespaceSelectBadge,
+    NamespaceSelectFilter,
+    PieChart,
+    Spinner,
+    StatusCard,
+    Table,
+    TableCell,
+    TableHead,
+    TableRow,
+    WithTooltip,
+  },
+} = Renderer;
+
+// The title of the page and of its sidebar entry (P1).
+export const OVERVIEW_TITLE = "Management Cluster";
+
+// The id of the list, under which the host keeps its sort, a qualified literal (P6; SPEC-0004, P5).
+export const OVERVIEW_TABLE_ID = "clusterApiOverviewTable";
+
+// The id of the namespace filter of the header of the page (P14).
+export const OVERVIEW_FILTER_ID = "capi-overview-namespace-filter";
+
+// The nouns of the panels (P4).
+export const PANEL_NOUNS: Readonly<Record<PanelKind, string>> = {
+  Cluster: "Clusters",
+  ControlPlane: "Control planes",
+  MachineDeployment: "MachineDeployments",
+  MachinePool: "MachinePools",
+  Machine: "Machines",
+  ClusterClass: "ClusterClasses",
+};
+
+// The tokens of the groups of P4, by the variable that a card takes, for the value that the active theme gives a ring
+// (P16; H6).
+function tokenName(token: string): string | undefined {
+  const match = /^var\(--(\w+)\)$/.exec(token);
+
+  return match?.[1];
+}
+
+// Queues a task once the browser has drawn a frame, the slices of the evaluation of the Machines (P12).
+export function queueAfterFrame(task: () => void): void {
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => setTimeout(task, 0));
+  else setTimeout(task, 0);
+}
+
+function head(title: string) {
+  return (
+    <WithTooltip expandable={false} data-testid="capi-overview-head">
+      {title}
+    </WithTooltip>
+  );
+}
+
+// The columns of the list (P6).
+export const OVERVIEW_COLUMNS = [
+  { title: head("Name"), id: "name", sortBy: "name", className: styles.name },
+  { title: head("Namespace"), id: "namespace", sortBy: "namespace", className: styles.namespace },
+  { title: head("Where"), id: "where", sortBy: "where", className: styles.where },
+  { title: head("Activity"), id: "activity", sortBy: "activity", className: styles.activity },
+  { title: head("Condition"), id: "condition", sortBy: "condition", className: styles.condition },
+  { title: head("Status"), id: "status", sortBy: "status", className: styles.status },
+  { title: head("Age"), id: "age", sortBy: "age", className: styles.age },
+];
+
+// The evaluation of the Machines in slices (P12): the values of the last complete pass, by Cluster, and the number of
+// the passes that have ended, observable, so that the parts that show them render again at the end of a pass alone.
+class MachinesEvaluation {
+  readonly #shown = observable.box<ReadonlyMap<string, OverviewCluster>>(new Map(), { deep: false });
+  readonly #ended = observable.box(0);
+  #building = new Map<string, OverviewCluster>();
+  #latest: { index: ContextIndex; clusters: readonly ClusterObject[]; now: number; ready: boolean } | undefined;
+  // Whether the pass that runs took its slices once the first loads of the list had ended: the first such pass to end
+  // is the first pass of P12, before which a pass over no Cluster read counts for nothing.
+  #passReady = false;
+  readonly #evaluation;
+
+  constructor(memo: StatusMemo, queue: (task: () => void) => void) {
+    this.#evaluation = slicedEvaluation({
+      slices: () => {
+        const latest = this.#latest;
+
+        this.#building = new Map();
+        this.#passReady = latest?.ready ?? false;
+        if (latest === undefined) return [];
+        return slicesOf(
+          latest.clusters.map((cluster) => ({
+            id: clusterIdOf(cluster),
+            machines: latest.index.machinesByCluster.get(clusterIdOf(cluster))?.length ?? 0,
+          })),
+        );
+      },
+      evaluate: (id) => {
+        const latest = this.#latest;
+        const cluster = latest?.clusters.find((each) => clusterIdOf(each) === id);
+
+        if (latest === undefined || cluster === undefined) return;
+        this.#building.set(id, overviewClusterOf(clusterObjectsOf(latest.index, cluster, latest.now, memo)));
+      },
+      queue,
+      passEnded: () => {
+        const built = this.#building;
+
+        memo.sweep();
+        if (!this.#passReady) return;
+        runInAction(() => {
+          this.#shown.set(built);
+          this.#ended.set(this.#ended.get() + 1);
+        });
+      },
+    });
+  }
+
+  // A change of what the results read: the next pass takes it, a pass that runs going on (P12).
+  changed(index: ContextIndex, clusters: readonly ClusterObject[], now: number, ready: boolean): void {
+    this.#latest = { index, clusters, now, ready };
+    this.#evaluation.changed();
+  }
+
+  get shown(): ReadonlyMap<string, OverviewCluster> {
+    return this.#shown.get();
+  }
+
+  get ended(): number {
+    return this.#ended.get();
+  }
+}
+
+// A Cluster of the list as the parts read it before the slices: its objects but its Machines, its row and its cells.
+interface EarlyCluster {
+  readonly cluster: OverviewCluster;
+  readonly row: ClusterRow;
+  readonly cells: RowCells;
+}
+
+// What the page keeps for its mount, beside the reads of the list: the evaluation of the Machines, the time of the
+// evaluation, and what the parts compute, each once for each change of what it reads (P12, P13).
+class OverviewModel extends ListModel {
+  readonly machines: MachinesEvaluation;
+  #time: { index: ContextIndex; tick: number; now: number } | undefined;
+  #early: { index: ContextIndex; now: number; clusters: readonly EarlyCluster[] } | undefined;
+  #picture: { key: string; picture: Picture; providers: readonly ProviderRow[] } | undefined;
+  readonly #ids = new WeakMap<ContextIndex, number>();
+  #nextId = 0;
+
+  constructor(clusterStore: PageStore, queue: (task: () => void) => void) {
+    super(clusterStore);
+    this.machines = new MachinesEvaluation(this.memo, queue);
+  }
+
+  // The time of the evaluation: a new one when what the results read changes, or at the earliest time that a result
+  // names, and the same at a render that changes neither (P13).
+  timeOf(index: ContextIndex, tick: number): number {
+    if (this.#time === undefined || this.#time.index !== index || this.#time.tick !== tick) {
+      this.#time = { index, tick, now: Date.now() };
+    }
+    return this.#time.now;
+  }
+
+  idOf(index: ContextIndex): number {
+    let id = this.#ids.get(index);
+
+    if (id === undefined) {
+      id = this.#nextId++;
+      this.#ids.set(index, id);
+    }
+    return id;
+  }
+
+  // The Clusters, their control planes, MachineDeployments, MachinePools, infrastructure clusters and classes, once for
+  // each change of what they read or of the time of the evaluation, and never at a render that changes none (P12).
+  early(index: ContextIndex, now: number): readonly EarlyCluster[] {
+    if (this.#early === undefined || this.#early.index !== index || this.#early.now !== now) {
+      this.#early = {
+        index,
+        now,
+        clusters: this.items.map((cluster) => {
+          const objects = clusterObjectsOf(index, cluster, now, this.memo, { machines: false });
+
+          return { cluster: overviewClusterOf(objects), row: objects.row, cells: rowCells(objects.row) };
+        }),
+      };
+    }
+    return this.#early.clusters;
+  }
+
+  // What the parts show, computed again only when its key changes.
+  picture(
+    key: string,
+    compute: () => { readonly picture: Picture; readonly providers: readonly ProviderRow[] },
+  ): { readonly picture: Picture; readonly providers: readonly ProviderRow[] } {
+    if (this.#picture === undefined || this.#picture.key !== key) this.#picture = { key, ...compute() };
+    return this.#picture;
+  }
+}
+
+// How the kind of a panel was read in this mount (P4, "A panel that cannot count"), from the state of the reads of the
+// list.
+function panelReadOf(reads: ReadsState, kind: ReadKind | undefined): PanelRead {
+  if (kind === undefined || kind.store === undefined) return { state: "not-served" };
+
+  const outcome = listOutcome(reads, storeKey(kind.store));
+
+  switch (outcome.state) {
+    case "loading":
+      return { state: "loading" };
+    case "read":
+      return { state: "read" };
+    case "partial":
+      return { state: "in-part" };
+    case "restricted":
+    case "failed":
+      return {
+        state: "not-counted",
+        reason: outcome.failures[0]?.message ?? "",
+        permission: outcome.state === "restricted" ? `list and watch on ${kind.resource} of ${kind.group}` : "",
+      };
+  }
+}
+
+// The panels of the numbers, from the Clusters read, their objects, and how each kind was read (P4).
+function panelsOf(
+  reads: ReadsState,
+  kinds: ReturnType<typeof pageKinds>,
+  clusterStore: PageStore,
+  early: readonly OverviewCluster[],
+  shown: ReadonlyMap<string, OverviewCluster> | undefined,
+): Panel[] {
+  const clusterRead = panelReadOf(reads, { ...clustersKind(clusterStore), store: clusterStore } as ReadKind);
+  const classes = new Map<string, OverviewObject>();
+
+  for (const cluster of early) {
+    for (const object of cluster.roles.clusterClass) classes.set(`${object.namespace}/${object.name}`, object);
+  }
+
+  const controlPlaneRead = [...kinds.controlPlanes.values()]
+    .map((kind) => panelReadOf(reads, kind))
+    .find((read) => read.state !== "read") ?? { state: "read" };
+
+  return PANEL_KINDS.map((kind) => {
+    switch (kind) {
+      case "Cluster":
+        return panelOf(
+          kind,
+          early.map((cluster) => cluster.cluster),
+          clusterRead,
+        );
+      case "ControlPlane":
+        return panelOf(
+          kind,
+          early.flatMap((cluster) => cluster.roles.controlPlane),
+          clusterRead.state === "read" ? controlPlaneRead : clusterRead,
+        );
+      case "MachineDeployment":
+        return panelOf(
+          kind,
+          early.flatMap((cluster) => cluster.roles.machineDeployments),
+          panelReadOf(reads, kinds.context.machineDeployments),
+        );
+      case "MachinePool":
+        return panelOf(
+          kind,
+          early.flatMap((cluster) => cluster.roles.machinePools),
+          panelReadOf(reads, kinds.context.machinePools),
+        );
+      case "Machine":
+        return shown === undefined
+          ? { kind, state: "pending" }
+          : panelOf(
+              kind,
+              [...shown.values()].flatMap((cluster) => cluster.roles.machines),
+              panelReadOf(reads, kinds.context.machines),
+            );
+      case "ClusterClass":
+        return panelOf(kind, [...classes.values()], panelReadOf(reads, kinds.context.clusterClasses));
+    }
+  });
+}
+
+// What the parts of the page compute from the results of the model, once for each change of them (P12).
+interface Picture {
+  readonly panels: readonly Panel[];
+  // Undefined until the first pass of the evaluation of the Machines has ended.
+  readonly reasons: Reasons | undefined;
+  readonly where: ReadonlyMap<string, WhereCell>;
+  readonly filter: readonly FilterCluster[];
+  readonly changes: ReturnType<typeof changeRows>;
+  readonly next: number | undefined;
+  readonly firstPassEnded: boolean;
+}
+
+// The kinds of the numbers of which a Cluster holds an object that needs a look, `Cluster` when it needs one itself.
+function holdsOf(cluster: OverviewCluster): ShowKind[] {
+  const holds: ShowKind[] = [];
+
+  if (needsLook(cluster.cluster)) holds.push("Cluster");
+  if (cluster.roles.controlPlane.some(needsLook)) holds.push("ControlPlane");
+  if (cluster.roles.machineDeployments.some(needsLook)) holds.push("MachineDeployment");
+  if (cluster.roles.machinePools.some(needsLook)) holds.push("MachinePool");
+  if (cluster.roles.machines.some(needsLook)) holds.push("Machine");
+  if (cluster.roles.clusterClass.some(needsLook)) holds.push("ClusterClass");
+  return holds;
+}
+
+function pictureOf(
+  reads: ReadsState,
+  kinds: ReturnType<typeof pageKinds>,
+  clusterStore: PageStore,
+  clusters: readonly EarlyCluster[],
+  evaluation: MachinesEvaluation,
+  providers: readonly ProviderRow[],
+): Picture {
+  const early = clusters.map(({ cluster }) => cluster);
+  const rows = new Map(clusters.map(({ cluster, row }) => [cluster.id, row]));
+  const firstPassEnded = evaluation.ended > 0;
+  const shown = firstPassEnded ? evaluation.shown : undefined;
+  const panels = panelsOf(reads, kinds, clusterStore, early, shown);
+  const everything = shown === undefined ? [] : [...shown.values()].flatMap(objectsOfCluster);
+  const reasons = shown === undefined ? undefined : reasonsOf(everything.filter(needsLook));
+  const groupsOf = new Map<string, string[]>();
+
+  for (const group of reasons?.groups ?? []) {
+    for (const cluster of group.clusters) {
+      const held = groupsOf.get(cluster);
+
+      if (held === undefined) groupsOf.set(cluster, [group.id]);
+      else held.push(group.id);
+    }
+  }
+
+  const servedBy = new Map<string, string[]>();
+
+  for (const row of providers) {
+    for (const cluster of row.clusters) {
+      const held = servedBy.get(cluster);
+
+      if (held === undefined) servedBy.set(cluster, [row.label]);
+      else held.push(row.label);
+    }
+  }
+
+  const where = new Map<string, WhereCell>();
+  const filter = early.map((cluster): FilterCluster => {
+    const row = rows.get(cluster.id);
+    const full = shown?.get(cluster.id);
+    const objects = full === undefined ? undefined : objectsOfCluster(full);
+    const pending = objects === undefined || objects.some((object) => object.read.state === "pending");
+
+    if (full !== undefined) where.set(cluster.id, whereCell(full));
+    return {
+      id: cluster.id,
+      status: row === undefined || row.pending ? undefined : row.status,
+      needsLook: pending ? undefined : objects.some(needsLook),
+      holds: pending || full === undefined ? undefined : holdsOf(full),
+      reasons: pending ? undefined : (groupsOf.get(cluster.id) ?? []),
+      providers: servedBy.get(cluster.id) ?? [],
+    };
+  });
+  const evaluated = [...rows.values()].filter((row) => !row.pending);
+
+  return {
+    panels,
+    reasons,
+    where,
+    filter,
+    changes: changeRows(evaluated.map((row) => ({ cluster: row.cluster, status: row.status }))),
+    next: changesNextAt(evaluated.map((row) => ({ cluster: row.cluster, status: row.status }))),
+    firstPassEnded,
+  };
+}
+
+// The definitions as the part of the providers reads them (P10, P15).
+function definitionsOf(): ProviderDefinitions {
+  const store = Renderer.K8sApi.crdStore;
+
+  return store.failedLoading
+    ? { state: "not-listed" }
+    : { state: "read", items: store.items as unknown as KubeObjectData[] };
+}
+
+// What the part of the providers reads of the definitions, as one text: whether they could be listed, and the name and
+// the version of each.
+function definitionsKey(definitions: ProviderDefinitions): string {
+  return definitions.state === "not-listed"
+    ? "not-listed"
+    : definitions.items
+        .map((definition) => {
+          const metadata = definition.metadata as { readonly name?: unknown; readonly resourceVersion?: unknown };
+
+          return `${String(metadata?.name ?? "")}@${String(metadata?.resourceVersion ?? "")}`;
+        })
+        .join(",");
+}
+
+// The parts
+
+// A part of the page, inside an error boundary of its own, keyed by the address of the page, so that an error in it
+// leaves the other parts drawn (P15).
+function Part({
+  extension,
+  resetKey,
+  children,
+}: {
+  extension: Renderer.LensExtension;
+  resetKey: string;
+  children: ReactNode;
+}) {
+  return (
+    <ErrorBoundary extension={extension} resetKey={resetKey}>
+      {children}
+    </ErrorBoundary>
+  );
+}
+
+// A panel of the numbers: the card of the host, or its ring under a title that is a button (P4).
+const PanelView = observer(
+  ({ panel, empty, open }: { panel: Panel; empty: string; open: (kind: ShowKind) => void }) => {
+    const noun = PANEL_NOUNS[panel.kind];
+    const testId = `capi-overview-panel-${panel.kind}`;
+    const title = panel.state === "counted" && panel.inPart ? `${noun}, read in part` : noun;
+
+    if (panel.state === "pending") {
+      return (
+        <section className={styles.panel} data-testid={testId} aria-label={noun}>
+          <h6 className={styles.panelTitle}>{noun}</h6>
+          <Spinner data-testid={`${testId}-spinner`} />
+        </section>
+      );
+    }
+    if (panel.state === "not-served" || panel.state === "not-counted") {
+      return (
+        <section className={styles.panel} data-testid={testId} aria-label={noun}>
+          <h6 className={styles.panelTitle}>{noun}</h6>
+          <div className={styles.panelState} data-testid={`${testId}-state`}>
+            {panel.state === "not-served"
+              ? "This cluster serves no such kind at cluster.x-k8s.io/v1beta2."
+              : `Not counted: ${panel.reason}${panel.permission === "" ? "" : ` Reading them takes ${panel.permission}.`}`}
+          </div>
+        </section>
+      );
+    }
+
+    if (Common.App.Preferences.getOverviewStyle() === "cards") {
+      return (
+        <StatusCard
+          title={title}
+          total={panel.total}
+          statuses={panel.groups.map((group) => ({
+            label: group.label,
+            count: group.count,
+            color: group.token,
+            tone: group.tone,
+          }))}
+          emptyText={empty}
+          onClick={() => open(panel.kind)}
+          className={styles.card}
+          data-testid={testId}
+        />
+      );
+    }
+
+    // The ring takes the values that the active theme gives the tokens of its groups, read in this render, so that a
+    // change of the theme draws it again (P16; H6); `transparent` for the group with no health.
+    const colors = Renderer.Theme.activeTheme.get().colors as Readonly<Record<string, string>>;
+    const valueOf = (token: string) => {
+      const name = tokenName(token);
+
+      return name === undefined ? token : (colors[name] ?? token);
+    };
+    const data =
+      panel.total === 0
+        ? {
+            labels: [],
+            datasets: [
+              { id: panel.kind, data: [1], backgroundColor: [colors.pieChartDefaultColor ?? ""], label: noun },
+            ],
+          }
+        : {
+            labels: panel.groups.map((group) => `${group.label}: ${group.count}`),
+            datasets: [
+              {
+                id: panel.kind,
+                label: noun,
+                data: panel.groups.map((group) => group.count),
+                backgroundColor: panel.groups.map((group) => valueOf(group.token)),
+              },
+            ],
+          };
+
+    return (
+      <section className={styles.panel} data-testid={testId} aria-label={noun}>
+        <button type="button" className={styles.door} onClick={() => open(panel.kind)} data-testid={`${testId}-title`}>
+          {`${title} (${panel.total})`}
+        </button>
+        <PieChart data={data} data-testid={`${testId}-chart`} />
+        {panel.total === 0 ? <div className={styles.panelState}>{empty}</div> : null}
+      </section>
+    );
+  },
+);
+
+// "Why": the groups worst first, eight, then a button that shows them all (P8).
+function ReasonsView({
+  reasons,
+  show,
+  all,
+  showAll,
+}: {
+  reasons: Reasons | undefined;
+  show: (value: Show) => void;
+  all: boolean;
+  showAll: () => void;
+}) {
+  if (reasons === undefined || reasons.pending) {
+    return (
+      <section className={styles.part} data-testid="capi-overview-why" aria-label="Why">
+        <h6 className={styles.partTitle}>Why</h6>
+        <Spinner data-testid="capi-overview-why-spinner" />
+      </section>
+    );
+  }
+
+  const { shown, more } = shownReasons(reasons, all);
+  const open = (group: ReasonGroup) => {
+    const [kind, groupId, ...restsOn] = group.id.split(";").map(decodeURIComponent);
+
+    show({ show: "reason", reason: { kind: kind ?? "", group: groupId ?? "", restsOn } });
+  };
+
+  return (
+    <section className={styles.part} data-testid="capi-overview-why" aria-label="Why">
+      <h6 className={styles.partTitle}>{`Why (${reasons.groups.length})`}</h6>
+      {reasons.groups.length === 0 ? (
+        <div className={styles.partState} data-testid="capi-overview-why-none">
+          Nothing in the Clusters of the namespaces selected needs a look.
+        </div>
+      ) : (
+        <Table className={styles.table} tableId="capi-overview-why">
+          <TableHead>
+            <TableCell className={styles.kind}>Kind</TableCell>
+            <TableCell className={styles.health}>Health</TableCell>
+            <TableCell className={styles.restsOn}>Rests on</TableCell>
+            <TableCell className={styles.number}>Objects</TableCell>
+            <TableCell className={styles.number}>Clusters</TableCell>
+          </TableHead>
+          {shown.map((group) => (
+            <TableRow key={group.id} onClick={() => open(group)} data-testid="capi-overview-why-row">
+              <TableCell className={styles.kind}>{group.kind}</TableCell>
+              <TableCell className={styles.health}>
+                <MarkView mark={{ word: group.group.words, tone: toneOfToken(group.group.token) }} />
+              </TableCell>
+              <TableCell className={styles.restsOn}>
+                <WithTooltip
+                  expandable={false}
+                  tooltip={
+                    <div className={styles.tooltip}>
+                      {[
+                        ...group.tooltip.objects.map(
+                          (object) => `${object.name}${object.headline === undefined ? "" : `: ${object.headline}`}`,
+                        ),
+                        ...(group.tooltip.more > 0 ? [`and ${group.tooltip.more} more`] : []),
+                      ].join("\n")}
+                    </div>
+                  }
+                >
+                  {group.restsOn}
+                </WithTooltip>
+              </TableCell>
+              <TableCell className={styles.number}>{String(group.objects)}</TableCell>
+              <TableCell className={styles.number}>
+                <button
+                  type="button"
+                  className={styles.door}
+                  data-testid="capi-overview-why-clusters"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    open(group);
+                  }}
+                >
+                  {String(group.clusters.length)}
+                </button>
+              </TableCell>
+            </TableRow>
+          ))}
+        </Table>
+      )}
+      {more > 0 ? (
+        <button type="button" className={styles.door} onClick={showAll} data-testid="capi-overview-why-all">
+          {`Show every group (${more} more)`}
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
+// The tone of a mark from the variable of the token of a group of P4: the tones of SPEC-0003, P31.
+function toneOfToken(token: string): "ok" | "info" | "warning" | "error" | "vague" | "terminated" {
+  switch (tokenName(token)) {
+    case "colorOk":
+      return "ok";
+    case "colorInfo":
+      return "info";
+    case "colorWarning":
+      return "warning";
+    case "colorError":
+      return "error";
+    default:
+      return "vague";
+  }
+}
+
+const ACTIVITY_TONES = { progress: "info", warning: "warning", vague: "vague", terminated: "terminated" } as const;
+
+// The tooltip of an activity: its threshold, as a duration of the host, or that it has none (P9).
+function thresholdWords(row: ChangeRow): string {
+  return row.threshold.state === "threshold"
+    ? `A warning after ${Common.Util.formatDuration(row.threshold.seconds * 1000)}`
+    : row.threshold.words;
+}
+
+// "What is changing": one row for each activity of each Cluster other than Idle and Unknown, eight, then the button
+// that shows every Cluster that is changing in the list (P9).
+function ChangesView({
+  changes,
+  openCluster,
+  openPart,
+  show,
+}: {
+  changes: ReturnType<typeof changeRows>;
+  openCluster: (namespace: string, name: string, opener: HTMLElement) => void;
+  openPart: (row: ChangeRow) => void;
+  show: (value: Show) => void;
+}) {
+  return (
+    <section className={styles.part} data-testid="capi-overview-changes" aria-label="What is changing">
+      <h6 className={styles.partTitle}>{`What is changing (${changes.rows.length + changes.more})`}</h6>
+      {changes.rows.length === 0 ? (
+        <div className={styles.partState} data-testid="capi-overview-changes-none">
+          Nothing is changing in the Clusters of the namespaces selected.
+        </div>
+      ) : (
+        <Table className={styles.table} tableId="capi-overview-changes">
+          <TableHead>
+            <TableCell className={styles.cluster}>Cluster</TableCell>
+            <TableCell className={styles.activityPart}>Activity</TableCell>
+            <TableCell className={styles.since}>Since</TableCell>
+            <TableCell className={styles.through}>Through</TableCell>
+          </TableHead>
+          {changes.rows.map((row) => (
+            <TableRow
+              key={row.key}
+              data-testid="capi-overview-change"
+              onClick={(event: React.MouseEvent<HTMLElement>) =>
+                openCluster(row.cluster.namespace, row.cluster.name, event.currentTarget)
+              }
+            >
+              <TableCell className={styles.cluster}>
+                <button
+                  type="button"
+                  className={styles.nameButton}
+                  data-capi-cluster={detailsAddressOf(row.cluster.namespace, row.cluster.name)}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    openCluster(row.cluster.namespace, row.cluster.name, event.currentTarget);
+                  }}
+                >
+                  {row.cluster.name}
+                </button>
+                <span className={styles.namespaceText}>{row.cluster.namespace}</span>
+              </TableCell>
+              <TableCell className={styles.activityPart}>
+                <MarkView
+                  mark={{
+                    word: row.activity,
+                    tone: ACTIVITY_TONES[row.tone],
+                    ...(row.state === "Progressing" ? {} : { state: row.state }),
+                    ...(row.since === undefined ? {} : { since: row.since }),
+                  }}
+                  tooltip={<div className={styles.tooltip}>{thresholdWords(row)}</div>}
+                  data-testid="capi-overview-change-activity"
+                />
+              </TableCell>
+              <TableCell className={styles.since}>
+                {row.since === undefined ? (
+                  "No start written"
+                ) : row.since.state === "written" ? (
+                  <LocaleDate date={row.since.text} />
+                ) : (
+                  "N/A"
+                )}
+              </TableCell>
+              <TableCell className={styles.through}>
+                {row.through.state === "part" ? (
+                  <button
+                    type="button"
+                    className={styles.door}
+                    data-testid="capi-overview-change-through"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      openPart(row);
+                    }}
+                  >
+                    {`${row.through.part.kind ?? ""} ${row.through.part.name ?? ""}`}
+                  </button>
+                ) : (
+                  <WithTooltip expandable={false} tooltip={row.through.from}>
+                    N/A
+                  </WithTooltip>
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+        </Table>
+      )}
+      {changes.more > 0 || changes.rows.length > 0 ? (
+        <button
+          type="button"
+          className={styles.door}
+          onClick={() => show({ show: "changing" })}
+          data-testid="capi-overview-changes-all"
+        >
+          Show every Cluster that is changing
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
+// A notice over the table of the part of the providers (P15).
+function ProvidersNoticeView({ notice }: { notice: ProvidersNotice }) {
+  const [before, after] = notice.text.split(TIME);
+
+  return (
+    <div className={styles.providersNotice} role="status" data-testid="capi-overview-providers-notice">
+      <div>
+        {before}
+        {after === undefined ? null : (
+          <>
+            {notice.at === undefined ? null : <LocaleDate date={new Date(notice.at)} />}
+            {after}
+          </>
+        )}
+      </div>
+      {notice.messages.map((message, index) => (
+        <div key={`${notice.id}-${index}`} className={styles.message}>
+          {message}
+        </div>
+      ))}
+      {notice.permission === undefined ? null : <div>{notice.permission}</div>}
+    </div>
+  );
+}
+
+function controllerTooltip(row: ProviderRow): string {
+  const lines = [
+    ...row.deployments.map(
+      (deployment) =>
+        `Deployment ${deployment.namespace}/${deployment.name}: Available ${deployment.available ?? "not written"}, ${deployment.availableReplicas} available ${deployment.availableReplicas === 1 ? "replica" : "replicas"}${deployment.noReplicaRuns ? ", no replica runs" : ""}`,
+    ),
+    ...(row.operator === undefined
+      ? []
+      : [
+          `${row.operator.kind} ${row.operator.name}: Ready ${row.operator.ready ?? "not written"}, ${row.operator.health}`,
+        ]),
+    ...(row.disagree ? ["The Deployments and the object of the Cluster API Operator do not agree."] : []),
+  ];
+  const why = controllerWhy(row.controller);
+
+  return [...(why === undefined ? [] : [why]), ...lines].join("\n");
+}
+
+function ControllerView({ row }: { row: ProviderRow }) {
+  const { controller } = row;
+
+  if (controller.state === "pending") return <Spinner />;
+
+  const tooltip = <div className={styles.tooltip}>{controllerTooltip(row)}</div>;
+
+  if (controller.state === "not-known") {
+    return (
+      <MarkView mark={{ word: "Not known", tone: "vague" }} tooltip={tooltip} data-testid="capi-overview-controller" />
+    );
+  }
+
+  const { availability: given } = controller;
+  const available = given.available === true;
+
+  return (
+    <MarkView
+      mark={{
+        word: available ? "Available" : given.available === false ? "Not available" : "Not known",
+        tone: available ? "ok" : given.available === false ? "error" : "vague",
+        ...(given.since === undefined ? {} : { since: { state: "written", text: given.since } }),
+      }}
+      tooltip={tooltip}
+      data-testid="capi-overview-controller"
+    />
+  );
+}
+
+function Words({ text, tooltip }: { text: string; tooltip: string | readonly string[] | undefined }) {
+  const lines = tooltip === undefined ? [] : typeof tooltip === "string" ? [tooltip] : tooltip;
+
+  return lines.length === 0 ? (
+    <>{text}</>
+  ) : (
+    <WithTooltip expandable={false} tooltip={<div className={styles.tooltip}>{lines.join("\n")}</div>}>
+      {text}
+    </WithTooltip>
+  );
+}
+
+// The providers (P10): a row for each provider, the count of its Clusters a door; the notices of the read over the
+// table (P15).
+function ProvidersView({
+  rows,
+  notices,
+  ended,
+  show,
+}: {
+  rows: readonly ProviderRow[];
+  notices: readonly ProvidersNotice[];
+  ended: boolean;
+  show: (value: Show) => void;
+}) {
+  return (
+    <section className={styles.part} data-testid="capi-overview-providers" aria-label="Providers">
+      <h6 className={styles.partTitle}>{`Providers (${rows.length})`}</h6>
+      {notices.map((notice) => (
+        <ProvidersNoticeView key={notice.id} notice={notice} />
+      ))}
+      {!ended ? (
+        <Spinner data-testid="capi-overview-providers-spinner" />
+      ) : (
+        <Table className={styles.table} tableId="capi-overview-providers">
+          <TableHead>
+            <TableCell className={styles.provider}>Provider</TableCell>
+            <TableCell className={styles.type}>Type</TableCell>
+            <TableCell className={styles.version}>Version</TableCell>
+            <TableCell className={styles.namespace}>Namespace</TableCell>
+            <TableCell className={styles.number}>Kinds</TableCell>
+            <TableCell className={styles.contract}>Contract</TableCell>
+            <TableCell className={styles.controller}>Controller</TableCell>
+            <TableCell className={styles.number}>Clusters</TableCell>
+          </TableHead>
+          {rows.map((row) => {
+            const clusters = clustersWords(row);
+
+            return (
+              <TableRow
+                key={row.label}
+                data-testid="capi-overview-provider"
+                onClick={() =>
+                  clusters.tooltip === undefined ? show({ show: "provider", provider: row.label }) : undefined
+                }
+              >
+                <TableCell className={styles.provider}>{row.label}</TableCell>
+                <TableCell className={styles.type}>
+                  <Words {...typeWords(row)} />
+                </TableCell>
+                <TableCell className={styles.version}>
+                  <Words {...versionWords(row.version)} />
+                </TableCell>
+                <TableCell className={styles.namespace}>
+                  <Words {...namespaceWords(row)} />
+                </TableCell>
+                <TableCell className={styles.number}>
+                  <Words {...kindsWords(row)} />
+                </TableCell>
+                <TableCell className={styles.contract}>
+                  <Words {...contractWords(row)} />
+                </TableCell>
+                <TableCell className={styles.controller}>
+                  <ControllerView row={row} />
+                </TableCell>
+                <TableCell className={styles.number}>
+                  {clusters.tooltip === undefined ? (
+                    <button
+                      type="button"
+                      className={styles.door}
+                      data-testid="capi-overview-provider-clusters"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        show({ show: "provider", provider: row.label });
+                      }}
+                    >
+                      {clusters.text}
+                    </button>
+                  ) : (
+                    <Words {...clusters} />
+                  )}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </Table>
+      )}
+    </section>
+  );
+}
+
+// The cell Where (P6).
+function WhereView({ cell }: { cell: WhereCell | undefined }) {
+  if (cell === undefined || cell.pending) return <Spinner />;
+
+  const tooltip =
+    cell.tooltip.length === 0
+      ? NONE_TOOLTIP
+      : [
+          ...cell.tooltip.map((line) => `${line.object}: ${line.group}, ${line.restsOn}`),
+          ...(cell.more > 0 ? [`and ${cell.more} more`] : []),
+        ].join("\n");
+
+  return (
+    <WithTooltip
+      expandable={false}
+      tooltip={<div className={styles.tooltip}>{tooltip}</div>}
+      data-testid="capi-overview-where"
+    >
+      {cell.text}
+    </WithTooltip>
+  );
+}
+
+// The parameters of the page that the host gives (P2).
+type PageParam = Renderer.Navigation.PageParam<string>;
+
+interface OverviewProps {
+  readonly clusterStore: PageStore;
+  readonly details: PageParam | undefined;
+  readonly showParam: PageParam | undefined;
+  readonly extension: Renderer.LensExtension;
+  readonly queue: (task: () => void) => void;
+}
+
+const Overview = observer(({ clusterStore, details, showParam, extension, queue }: OverviewProps) => {
+  const [model] = useState(() => new OverviewModel(clusterStore, queue));
+  const [source] = useState(() => new PageSource(model));
+  const [tick, setTick] = useState(0);
+  const [allReasons, setAllReasons] = useState(false);
+  const [focusFilter, setFocusFilter] = useState<string | undefined>(undefined);
+  const root = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const reads = model.reads.state;
+  const clustersKey = model.clustersKey;
+  const items = model.items;
+  const kinds = pageKinds(items, clusterStore, model.definitions);
+  const { referenceIds, stores } = kinds;
+  const layoutKey = storesKey(stores);
+  const referencesKey = referenceIds.join(" ");
+  const clusterAdapter = model.reads.adapterOf(clusterStore as unknown as HostStore<Cluster>);
+  const dependentAdapters = stores
+    .filter((store) => store !== clusterStore)
+    .map((store) => model.reads.adapterOf(store));
+  const index = model.indexOf(contextObjectsOf(reads, kinds));
+  // The time of the evaluation, which changes with what the results read and at the earliest time that a result
+  // names, so that a render that changes nothing computes nothing again (P12, P13).
+  const now = model.timeOf(index, tick);
+  const early = model.early(index, now);
+  const held = providersObjects();
+  const definitions = definitionsOf();
+  const ended = model.machines.ended;
+  const { picture, providers } = model.picture(
+    [
+      model.idOf(index),
+      now,
+      ended,
+      providersVersion({ sources: held.inventory === undefined ? held.sources : [held.inventory, ...held.sources] }),
+      definitionsKey(definitions),
+    ].join("|"),
+    () => {
+      const rows = providerRows({
+        now,
+        definitions,
+        providers: held,
+        controllers: index.controllers,
+        clusters: items,
+        machines: [...index.machinesByCluster.values()].flat(),
+      });
+
+      return { providers: rows, picture: pictureOf(reads, kinds, clusterStore, early, model.machines, rows) };
+    },
+  );
+  const cellsByCluster = new Map(
+    early.map(({ cluster, cells, row }) => [cluster.id, { ...cells, pending: row.pending }]),
+  );
+  const address = parseOverviewAddress({ details: details?.get(), show: showParam?.get() });
+  const notices = listNotices(
+    reads,
+    { ...clustersKind(clusterStore), key: clustersKey },
+    noticeKindsOf(kinds, clusterStore),
+    items.length,
+    providersObjects(),
+  );
+  const outcome = listOutcome(reads, clustersKey);
+  const clustersUnread = outcome.state === "restricted" || outcome.state === "failed";
+  const filtered = filteredClusters(address.show, picture.filter, picture.firstPassEnded);
+  const shownIds = new Set(filtered.state === "shown" ? filtered.ids : []);
+  const listItems = items.filter((cluster) => shownIds.has(clusterIdOf(cluster)));
+  const ready = filtered.state === "shown" && isListReady(reads, clustersKey, items.length);
+  const header = !ready ? "none" : notices.notCounted ? "not-counted" : "count";
+  const buttons = filterButtons(address.show, picture.filter, picture.reasons);
+  const selected = reads.filter;
+  const empty = emptyWordsOf({ count: selected?.namespaces.length ?? 0, every: selected?.selectedAll ?? true });
+  const cellsOf = (cluster: Cluster): (RowCells & { readonly pending: boolean }) | undefined =>
+    cellsByCluster.get(clusterIdOf(cluster));
+  const resetKey = `${details?.get() ?? ""}|${showParam?.get() ?? ""}`;
+
+  // A door writes `show`, which adds an entry to the history of the frame, and moves the focus alone, to the button of
+  // the filter that it pressed (P2, P14).
+  const show = (value: Show) => {
+    const written = showValueOf(value);
+
+    if (written === "") showParam?.clear();
+    else showParam?.set(written);
+    setFocusFilter(written);
+  };
+  const openKind = (kind: ShowKind) => show({ show: "holds", kind });
+  const openDetails = (namespace: string, name: string, from?: HTMLElement) => {
+    opener.current = from ?? null;
+    details?.set(detailsAddressOf(namespace, name));
+  };
+  const openTree = (namespace: string, name: string, node?: string) =>
+    void extension.navigate(TREE_PAGE, treeParams(namespace, name, node));
+  const host: ViewHost = { extension, openCluster: (namespace, name) => openDetails(namespace, name), openTree };
+  // The name that opened the details gets the focus back as they close (P11; SPEC-0004, P15).
+  const focusName = (value: string) => {
+    const from = opener.current;
+
+    if (from?.isConnected && from.dataset.capiCluster === value) {
+      from.focus();
+      return;
+    }
+
+    const names = root.current?.querySelectorAll<HTMLElement>("[data-capi-cluster]") ?? [];
+
+    [...names].find((name) => name.dataset.capiCluster === value)?.focus();
+  };
+  const openPart = (row: ChangeRow) => {
+    if (row.through.state !== "part") return;
+
+    const { part } = row.through;
+    const group = (part.apiVersion ?? "").split("/").slice(0, -1).join("/");
+
+    openTree(row.cluster.namespace, row.cluster.name, addressOf(group, part.kind ?? "", part.name ?? ""));
+  };
+
+  useEffect(() => model.reads.followFilter(), [model]);
+
+  // The reads of the page, for the details over it and the panel in the details of the host (P11; SPEC-0004, P16).
+  useEffect(() => publishPageSource(source), [source]);
+
+  // The read of the providers, with the inventory of `clusterctl`, which the overview alone needs (P3, P20).
+  useEffect(() => holdProvidersRead({ inventory: true }), []);
+
+  useEffect(() => model.reads.retain(layoutKey.split(" ")), [model, layoutKey]);
+
+  useEffect(() => {
+    model.definitions.request(
+      referencesKey
+        .split(" ")
+        .filter((id) => id !== "")
+        .map((id) => ({ group: id.slice(0, id.lastIndexOf("/")), kind: id.slice(id.lastIndexOf("/") + 1) })),
+    );
+  }, [model, referencesKey]);
+
+  // A change of what the results read starts a pass of the evaluation of the Machines, or folds into the next one
+  // (P12).
+  const listLoaded = isListReady(reads, clustersKey, items.length);
+
+  useEffect(() => {
+    model.machines.changed(index, model.items, now, listLoaded);
+  }, [model, index, now, listLoaded]);
+
+  useEffect(() => {
+    const next = picture.next;
+
+    if (next === undefined) return undefined;
+
+    const timer = setTimeout(() => setTick((value) => value + 1), Math.max(0, next - Date.now()));
+
+    return () => clearTimeout(timer);
+  }, [picture.next]);
+
+  // The focus on the button of the filter that a door pressed, once it is drawn (P14).
+  useEffect(() => {
+    if (focusFilter === undefined) return;
+
+    const button = root.current?.querySelector<HTMLElement>(`[data-capi-filter="${CSS.escape(focusFilter)}"]`);
+
+    button?.focus();
+    setFocusFilter(undefined);
+  }, [focusFilter]);
+
+  const unreadClusters = (
+    <div className={styles.partState} data-testid="capi-overview-clusters-unread">
+      The Clusters could not be read, so their objects are not counted.
+    </div>
+  );
+  const inPlaceOfRows = ready && items.length === 0 ? notices.inPlaceOfRows : undefined;
+  const sortingCallbacks = {
+    name: (cluster: Cluster) => cluster.getName(),
+    namespace: (cluster: Cluster) => cluster.getNs() ?? "",
+    where: (cluster: Cluster) => [...(picture.where.get(clusterIdOf(cluster))?.sort ?? [PENDING_RANK, 0])],
+    activity: (cluster: Cluster) => {
+      const cells = cellsOf(cluster);
+
+      return cells === undefined || cells.pending ? PENDING_RANK : cells.activity.sort;
+    },
+    condition: (cluster: Cluster) => {
+      const cells = cellsOf(cluster);
+
+      return cells === undefined || cells.pending ? PENDING_RANK : cells.health.sort;
+    },
+    status: (cluster: Cluster) => cellsOf(cluster)?.status.text ?? "",
+    age: (cluster: Cluster) => -cluster.getCreationTimestamp(),
+  };
+  const shownTitle =
+    address.show.show === "invalid"
+      ? `Clusters that need a look: the address names no such list, "${address.show.value}"`
+      : (buttons.find((button) => button.pressed)?.words ?? "Need a look");
+
+  return (
+    <div className={styles.page} data-testid="capi-overview-page" ref={root}>
+      <div className={styles.header}>
+        <h5 className={styles.title}>{OVERVIEW_TITLE}</h5>
+        <NamespaceSelectFilter id={OVERVIEW_FILTER_ID} />
+      </div>
+      {notices.overList.length === 0 ? null : (
+        <div className={styles.notices}>
+          {notices.overList.map((notice) => (
+            <NoticeView key={notice.id} notice={notice} />
+          ))}
+        </div>
+      )}
+      <Part extension={extension} resetKey={resetKey}>
+        {clustersUnread ? (
+          unreadClusters
+        ) : (
+          <div className={styles.panels} data-testid="capi-overview-panels">
+            {picture.panels.map((panel) => (
+              <PanelView key={panel.kind} panel={panel} empty={empty} open={openKind} />
+            ))}
+          </div>
+        )}
+      </Part>
+      <div className={styles.parts}>
+        <Part extension={extension} resetKey={resetKey}>
+          {clustersUnread ? (
+            unreadClusters
+          ) : (
+            <ReasonsView reasons={picture.reasons} show={show} all={allReasons} showAll={() => setAllReasons(true)} />
+          )}
+        </Part>
+        <Part extension={extension} resetKey={resetKey}>
+          {clustersUnread ? (
+            unreadClusters
+          ) : (
+            <ChangesView changes={picture.changes} openCluster={openDetails} openPart={openPart} show={show} />
+          )}
+        </Part>
+      </div>
+      <Part extension={extension} resetKey={resetKey}>
+        <ProvidersView
+          rows={providers}
+          notices={providersNotices(providersObjects())}
+          ended={providersFirstReadEnded() || index.controllers.state !== "pending"}
+          show={show}
+        />
+      </Part>
+      <Part extension={extension} resetKey={resetKey}>
+        <div className={styles.filter} role="group" aria-label="Which Clusters the list shows">
+          {buttons.map((button) => (
+            <button
+              key={showValueOf(button.show) || "look"}
+              type="button"
+              className={styles.filterButton}
+              aria-pressed={button.pressed}
+              data-capi-filter={showValueOf(button.show)}
+              data-testid="capi-overview-filter"
+              onClick={() => (button.pressed ? show({ show: "look" }) : show(button.show))}
+            >
+              {button.words}{" "}
+              {button.count === undefined ? <Spinner data-testid="capi-overview-filter-spinner" /> : button.count}
+            </button>
+          ))}
+        </div>
+        <div className={styles.list}>
+          <KubeObjectListLayout<Cluster, ClusterApi>
+            key={layoutKey}
+            tableId={OVERVIEW_TABLE_ID}
+            className={styles.layout}
+            store={clusterAdapter}
+            dependentStores={dependentAdapters}
+            items={listItems}
+            isReady={ready}
+            // No selection, no menu and no remove button of the host, as the list of the page of the Clusters (P6;
+            // SPEC-0001, A7; SPEC-0004, P19). A click on a row opens the details of the extension over the overview.
+            isSelectable={false}
+            renderItemMenu={() => null}
+            addRemoveButtons={{ onRemove: undefined }}
+            onDetails={(cluster: Cluster) => openDetails(cluster.getNs() ?? "", cluster.getName())}
+            renderHeaderTitle={shownTitle}
+            // The header holds no namespace filter: the header of the page holds it once for every part (P6, P14).
+            customizeHeader={({ info, filters: _filters, ...placeholders }) => ({
+              ...placeholders,
+              filters: null,
+              info:
+                header === "count"
+                  ? info
+                  : replaceCount(
+                      info,
+                      header === "none" ? null : <span data-testid="capi-overview-not-counted">not counted</span>,
+                    ),
+            })}
+            tableProps={{
+              // Sorted at first by Condition, worst first, until the user sorts by another column (P6).
+              sortByDefault: { sortBy: "condition", orderBy: "asc" },
+              ...(inPlaceOfRows === undefined ? {} : { noItems: <NoticeView notice={inPlaceOfRows} inPlaceOfRows /> }),
+            }}
+            searchFilters={[
+              (cluster: Cluster) => cluster.getSearchFields(),
+              (cluster: Cluster) => [
+                ...(cellsOf(cluster)?.search ?? []),
+                picture.where.get(clusterIdOf(cluster))?.text ?? "",
+              ],
+            ]}
+            sortingCallbacks={sortingCallbacks}
+            renderTableContents={(cluster: Cluster) => {
+              const cells = cellsOf(cluster);
+
+              return [
+                <WithTooltip tooltip={cluster.getName()} expandable={false} data-testid="capi-overview-name">
+                  <button
+                    type="button"
+                    className={styles.nameButton}
+                    data-capi-cluster={detailsAddressOf(cluster.getNs() ?? "", cluster.getName())}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      openDetails(cluster.getNs() ?? "", cluster.getName(), event.currentTarget);
+                    }}
+                  >
+                    {cluster.getName()}
+                  </button>
+                </WithTooltip>,
+                <NamespaceSelectBadge namespace={cluster.getNs() ?? ""} />,
+                <WhereView cell={picture.where.get(clusterIdOf(cluster))} />,
+                cells === undefined || cells.pending ? <Spinner /> : <ActivityView cell={cells.activity} />,
+                cells === undefined || cells.pending ? <Spinner /> : <HealthView cell={cells.health} />,
+                cells === undefined ? null : <StatusView cell={cells.status} />,
+                <KubeObjectAge object={cluster} />,
+              ];
+            }}
+            renderTableHeader={OVERVIEW_COLUMNS}
+          />
+        </div>
+      </Part>
+      <ClusterDetailsDrawer
+        address={address.details}
+        page={source}
+        host={host}
+        close={() => details?.clear()}
+        focusName={focusName}
+      />
+    </div>
+  );
+});
+
+// A state before the reads, under the title, in the place of every part (P15); on a cluster that does not serve the
+// Clusters at v1beta2, with what the definitions say: whether the cluster serves the kinds of the Cluster API Operator,
+// and the part of the providers from the definitions alone, as the read of the providers does not start there.
+const OverviewState = observer(
+  ({ availability: state }: { availability: Exclude<Availability, { state: "list" }> }) => {
+    const rows =
+      state.state === "checking"
+        ? []
+        : providerRows({
+            servesClusters: false,
+            definitions: definitionsOf(),
+            providers: { sources: [] },
+            controllers: { state: "not-read", record: {} },
+            clusters: [],
+            machines: [],
+          });
+    const operator = Renderer.K8sApi.crdStore.items.some((definition) =>
+      definition.getName().endsWith(".operator.cluster.x-k8s.io"),
+    );
+
+    return (
+      <div className={styles.page} data-testid="capi-overview-page">
+        <div className={styles.header}>
+          <h5 className={styles.title}>{OVERVIEW_TITLE}</h5>
+        </div>
+        <div className={styles.state} role="status" data-testid={`capi-overview-${state.state}`}>
+          {availabilityWords(state)}
+          {state.state === "not-installed" ? (
+            <>
+              {". "}
+              <code>clusterctl init</code>
+              {", or the Cluster API Operator, installs it. "}
+              {operator
+                ? "This cluster serves the kinds of the Cluster API Operator."
+                : "This cluster serves no kind of the Cluster API Operator."}
+            </>
+          ) : null}
+        </div>
+        {state.state === "checking" ? null : <ProvidersView rows={rows} notices={[]} ended show={() => undefined} />}
+      </div>
+    );
+  },
+);
+
+export interface OverviewPageProps extends Common.Types.PageComponentProps {
+  // The extension, from the registration of the page (AGENTS.md, "Renderer Components").
+  readonly extension: Renderer.LensExtension;
+  // The function that queues a slice of the evaluation of the Machines; a frame of the browser by default (P12).
+  readonly queue?: (task: () => void) => void;
+}
+
+// The overview: the parts once the cluster serves the Clusters at v1beta2, else the state that says why not (P15).
+export const OverviewPage = observer(({ params, extension, queue = queueAfterFrame }: OverviewPageProps) => {
+  const state = availability();
+  const clusterStore = state.state === "list" ? storeOfModel(Cluster) : undefined;
+  const details = params.details as PageParam | undefined;
+  const showParam = params.show as PageParam | undefined;
+
+  if (state.state !== "list") return <OverviewState availability={state} />;
+  if (clusterStore === undefined) return <OverviewState availability={{ state: "checking" }} />;
+  return (
+    <Overview
+      key={storeKey(clusterStore)}
+      clusterStore={clusterStore}
+      details={details}
+      showParam={showParam}
+      extension={extension}
+      queue={queue}
+    />
+  );
+});
