@@ -4208,7 +4208,14 @@ and not by the maintainer, each for the review of the milestone:
   definitions fail; a provider other than the core whose definitions declare
   no contract shows N/A, that no definition of it declares one, where the spec
   is silent; and a kind with no served version, or no storage version, reads
-  at no version.
+  at no version. Decided while fixing the second review, as P10 asks: where a
+  source that could name a provider was read in some namespaces alone, the
+  inventory among them, the Version and the Namespace that no object read
+  gives say the namespaces read and the permission that covers the rest,
+  never that no object names it; the Version reads the sources that give a
+  version, the inventory and the kinds of the operator, the inventory first,
+  and says those held back by their nouns, with the permission for a refusal
+  alone, as the column Controller does.
 - **The groups of "Why" on every state.** The expectations are read at the
   capture, as the column "at the capture" of SPEC-0003 gives the results. An
   object that the table of SPEC-0003 does not list, as the MachineSet of

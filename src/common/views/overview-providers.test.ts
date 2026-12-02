@@ -662,6 +662,80 @@ describe("the states of the read of the providers (P15)", () => {
     );
   });
 
+  it("say, in the Version and the Namespace of a provider, an inventory read in some namespaces alone with them and the permission, never that no object names it", () => {
+    const inventory: ProviderSource = {
+      ...source("inventory", []),
+      noun: "Provider objects of clusterctl",
+      resource: "providers",
+      group: "clusterctl.cluster.x-k8s.io",
+      cover: {
+        over: "namespaces",
+        namespaces: ["freelens-capi-healthy"],
+        after: [{ refused: true, message: "providers.clusterctl.cluster.x-k8s.io is forbidden" }],
+      },
+    };
+    const permission =
+      "list and watch on providers of clusterctl.cluster.x-k8s.io over the whole cluster, with list on namespaces";
+    const row = rowOf(
+      providerRows(input({ providers: { sources: [source("deployments", []), source("controllers", [])], inventory } })),
+      "cluster-api",
+    );
+
+    expect(row?.version).toEqual({
+      state: "na",
+      why: "not-covered",
+      sources: ["Provider objects of clusterctl"],
+      namespaces: ["freelens-capi-healthy"],
+      permission,
+    });
+    expect(row === undefined ? undefined : versionWords(row.version).tooltip).toBe(
+      `The Provider objects of clusterctl were read in freelens-capi-healthy alone, and not over the whole cluster: reading the rest takes ${permission}.`,
+    );
+    expect(row?.namespaceWhy).toEqual({ why: "not-covered", namespaces: ["freelens-capi-healthy"], permission });
+    expect(row === undefined ? undefined : namespaceWords(row).tooltip).toBe(
+      `The objects that would name its namespace were read in freelens-capi-healthy alone: reading the rest takes ${permission}.`,
+    );
+  });
+
+  it("say, in the Version of a provider, the inventory or a kind of the operator held back, with the permission of a refusal", () => {
+    const inventory: ProviderSource = {
+      ...source("inventory", []),
+      noun: "Provider objects of clusterctl",
+      resource: "providers",
+      group: "clusterctl.cluster.x-k8s.io",
+      state: "held",
+      items: [],
+      failures: [{ refused: true, message: "providers.clusterctl.cluster.x-k8s.io is forbidden" }],
+    };
+    const operator: ProviderSource = {
+      ...source("controllers", []),
+      noun: "CoreProviders",
+      resource: "coreproviders",
+      group: "operator.cluster.x-k8s.io",
+      state: "held",
+      items: [],
+      failures: [{ refused: false, message: "etcdserver: request timed out" }],
+    };
+    const versionOf = (providers: ProvidersObjects) =>
+      rowOf(providerRows(input({ providers })), "cluster-api")?.version;
+    const held = versionOf({ sources: [source("deployments", [])], inventory });
+    const failed = versionOf({ sources: [source("deployments", []), operator], inventory: source("inventory", []) });
+
+    expect(held).toEqual({
+      state: "na",
+      why: "not-read",
+      sources: ["Provider objects of clusterctl"],
+      permission: "list and watch on providers of clusterctl.cluster.x-k8s.io over the whole cluster",
+    });
+    expect(held === undefined ? undefined : versionWords(held).tooltip).toBe(
+      "The Provider objects of clusterctl could not be read over the whole cluster: reading them takes list and watch on providers of clusterctl.cluster.x-k8s.io over the whole cluster.",
+    );
+    expect(failed).toEqual({ state: "na", why: "not-read", sources: ["CoreProviders"], permission: undefined });
+    expect(failed === undefined ? undefined : versionWords(failed).tooltip).toBe(
+      "The CoreProviders could not be read over the whole cluster.",
+    );
+  });
+
   it("say a read that is not followed with its time", () => {
     const once: ProviderSource = {
       ...source("deployments", []),
