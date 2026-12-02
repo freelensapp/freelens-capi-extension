@@ -482,6 +482,18 @@ describe("the report (P14, P16)", () => {
     expect(cleanLine("/home/someone/work", { ...PATHS, checkout: "/home/someone/work/capi" })).toBe("<home>/work");
   });
 
+  it("clean a path inside another with its own word, whatever their order, a checkout of Freelens anywhere and a path as an address writes it", () => {
+    const inside = { checkout: "/home/someone/work/capi", home: "/home/someone", temporary: "/home/someone/tmp" };
+
+    expect(cleanLine("/home/someone/work/capi/x and /home/someone/tmp/y", inside)).toBe(
+      "<checkout>/x and <temporary>/y",
+    );
+    expect(cleanLine("/@fs/opt/src/freelens/node_modules/a.js", { ...PATHS, freelens: "/opt/src/freelens" })).toBe(
+      "/@fs<freelens>/node_modules/a.js",
+    );
+    expect(cleanLine("/@fs/Users/some%20one/x.ts", { ...PATHS, home: "/Users/some one" })).toBe("/@fs<home>/x.ts");
+  });
+
   it("give a failure of the environment outside a walk, a process that the end of the application left, in the first lines with 2", () => {
     const { text, exit } = writeReport(
       { ...FACTS, environment: ["The end of the application left the processes 4321"] },

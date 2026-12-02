@@ -199,22 +199,30 @@ export interface MachinePaths {
   readonly checkout: string;
   readonly home: string;
   readonly temporary: string;
+  // The checkout of Freelens of the run, wherever it is, whose files Freelens dev serves under `/@fs/`.
+  readonly freelens?: string;
 }
 
 function escapedPath(path: string): RegExp {
   return new RegExp(path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g");
 }
 
-// A line with every path of the machine replaced by a word: the checkout, the temporary directory, and the home of the
-// user, in that order since the first two may be inside the third; a path that Freelens dev serves under `/@fs/` is
-// one of those (P13).
+// A line with every path of the machine replaced by a word: the checkout, the checkout of Freelens, the temporary
+// directory and the home of the user, each also as an address writes it, percent-encoded; the longest first, so that a
+// path inside another, such as a checkout in the home, keeps its own word. A path that Freelens dev serves under `/@fs/`
+// is one of those (P13).
 export function cleanLine(text: string, paths: MachinePaths): string {
-  return [
+  const words: [string, string][] = [
     [paths.checkout, "<checkout>"],
+    ...(paths.freelens === undefined ? [] : [[paths.freelens, "<freelens>"] as [string, string]]),
     [paths.temporary, "<temporary>"],
     [paths.home, "<home>"],
-  ]
+  ];
+
+  return words
+    .flatMap(([path, word]) => [...new Set([path, encodeURI(path)])].map((each): [string, string] => [each, word]))
     .filter(([path]) => path.length > 1)
+    .sort(([one], [other]) => other.length - one.length)
     .reduce((line, [path, word]) => line.replace(escapedPath(path), word), text);
 }
 

@@ -70,7 +70,8 @@ const ROOT = resolve(import.meta.dirname, "..", "..");
 // The reporter of the pass, by its absolute path, which Vitest loads as it is given (P16).
 const REPORTER = fileURLToPath(new URL("./pre-review-reporter.mts", import.meta.url));
 const ENDPOINT = PASS_ENDPOINT;
-const MACHINE = { checkout: ROOT, home: homedir(), temporary: tmpdir() };
+// The paths of the machine that no line of a folder holds; the checkout of Freelens once a form names it (P13).
+const MACHINE = { checkout: ROOT, home: homedir(), temporary: tmpdir(), freelens: undefined as string | undefined };
 // The ceilings of P2, taken from the workflows until the runs give their own (F7).
 const START_LIMIT = 15 * 60 * 1000;
 const SESSION_LIMITS: Readonly<Record<WalkCluster, number>> = { definitions: 25 * 60 * 1000, demo: 40 * 60 * 1000 };
@@ -403,6 +404,8 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
 
   const facts = freelensFacts(freelens);
 
+  MACHINE.freelens = freelens;
+
   if (!/^2\.\d+\.\d+/.test(facts.version) || Number(facts.version.split(".")[1]) < 1) {
     throw new EnvironmentStop(`Freelens ${facts.version} is not one that engines.freelens admits, ^2.1.0`);
   }
@@ -595,6 +598,7 @@ async function walk(args: Extract<Arguments, { form: "walk" }>): Promise<number>
   mkdirSync(folder, { recursive: true });
 
   // The run of the walk, with the application that it attached to and Freelens when `--freelens` names its checkout.
+  if (args.freelens !== undefined) MACHINE.freelens = resolve(args.freelens);
   const line: WalkRun = {
     walk: `${themeFolder(args.theme)} ${args.cluster}`,
     commit: git(["rev-parse", "HEAD"]),
