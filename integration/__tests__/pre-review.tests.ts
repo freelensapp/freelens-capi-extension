@@ -376,10 +376,13 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
             const errorsBefore = (await opened().session.errors()).length;
             // The rule of the step that runs, and the rules recorded, for an entry that throws.
             let running = "parts";
+            let openedEntry = false;
             const recorded: string[] = [];
 
             try {
               const root = await openEntry(target(), entry);
+
+              openedEntry = true;
 
               // Under the command, the screenshots of the entry, before any check changes what the page shows (P12),
               // with the overflow at the other sizes that the walk takes.
@@ -459,7 +462,13 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
                 if (resized.environment.length > 0) environmentFailure = resized.environment.join("; ");
               }
             } catch (error) {
-              const problem = `${where}: ${running === "parts" ? "the entry did not open" : `the step ${running} threw`}: ${error instanceof Error ? error.message : String(error)}`;
+              const step =
+                running !== "parts"
+                  ? `the step ${running} threw`
+                  : openedEntry
+                    ? "its checks threw"
+                    : "the entry did not open";
+              const problem = `${where}: ${step}: ${error instanceof Error ? error.message : String(error)}`;
 
               problems.push(problem);
               // A failure of the environment that the harness raises ends the walk: nothing after it can be judged (P16).
