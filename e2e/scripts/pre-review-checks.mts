@@ -443,6 +443,26 @@ export function opensOf(value: string): { readonly what: string; readonly target
   return at === -1 ? { what: value, target: "" } : { what: value.slice(0, at), target: value.slice(at + 1) };
 }
 
+// The name of the object that a link of the details names: the last part of the address of its details in the host.
+export function linkedName(kubeDetails: string): string {
+  return (
+    kubeDetails
+      .split("/")
+      .filter((part) => part !== "")
+      .at(-1) ?? ""
+  );
+}
+
+// Whether the title of the details of the host names an object of a name: the host writes it as `<Kind>: <name>`
+// (freelens:packages/core/src/renderer/components/kube-object-details/kube-object-details.tsx:58), whatever the text of
+// the link, which may name the kind before the name, as the details of a node do on the demo; a title of the name alone
+// is taken too.
+export function titleNames(title: string, name: string): boolean {
+  const trimmed = title.trim();
+
+  return name !== "" && (trimmed === name || trimmed.endsWith(`: ${name}`));
+}
+
 // Whether what opened is the object that the reference named, with no state of an object that is not found (P10; F17).
 export function openedProblems(where: string, reference: Reference, opened: Opened): string[] {
   const name = `${where}: the reference "${reference.text}"`;
@@ -458,7 +478,7 @@ export function openedProblems(where: string, reference: Reference, opened: Open
 
     return [
       ...(hostTitle.trim() === "" ? [`${name} opened the details of the host with an empty title`] : []),
-      ...(hostTitle.trim() !== "" && !hostTitle.trim().endsWith(reference.text.trim())
+      ...(hostTitle.trim() !== "" && !titleNames(hostTitle, linkedName(reference.kubeDetails))
         ? [`${name} opened the details of the host of ${hostTitle}`]
         : []),
       ...(failed ? [`${name} opened details of the host whose loading failed: not found`] : []),

@@ -21,6 +21,7 @@ import {
   judgedCells,
   keyboardProblems,
   largeSizeProblems,
+  linkedName,
   NOT_FOUND_STATES,
   nestedLinkProblems,
   nothingRead,
@@ -37,6 +38,7 @@ import {
   storageFileOf,
   storageProblems,
   storedColumns,
+  titleNames,
   tooltipProblems,
   treeWindowProblems,
   underOf,
@@ -398,6 +400,34 @@ describe("what a reference opened (P10; F17)", () => {
     }
   });
 
+  it("hold on a link whose details of the host are titled with the kind and the name of the object that it names, whatever the words of the link, and fail on another object", () => {
+    const kubeDetails =
+      "/apis/infrastructure.cluster.x-k8s.io/v1beta2/namespaces/default/devclusters/freelens-capi-md-67gb8";
+    const host: Opened = {
+      ...opened,
+      params: { ...opened.params, kubeDetails },
+      hostTitle: "DevCluster: freelens-capi-md-67gb8",
+    };
+    const link = (text: string) => ({ tag: "a" as const, text, kubeDetails });
+
+    expect(linkedName(kubeDetails)).toBe("freelens-capi-md-67gb8");
+    // The link of the details of a node on the demo names the kind, that of the details of a Cluster the name alone.
+    expect(openedProblems(WHERE, link("DevCluster freelens-capi-md-67gb8"), host)).toEqual([]);
+    expect(openedProblems(WHERE, link("freelens-capi-md-67gb8"), host)).toEqual([]);
+    expect(
+      openedProblems(WHERE, link("freelens-capi-md-67gb8"), { ...host, hostTitle: "freelens-capi-md-67gb8" }),
+    ).toEqual([]);
+    expect(
+      openedProblems(WHERE, link("DevCluster freelens-capi-md-67gb8"), {
+        ...host,
+        hostTitle: "DevCluster: another-67gb8",
+      }),
+    ).toEqual([
+      `${WHERE}: the reference "DevCluster freelens-capi-md-67gb8" opened the details of the host of DevCluster: another-67gb8`,
+    ]);
+    expect(titleNames("DevCluster: x-freelens-capi-md-67gb8", "freelens-capi-md-67gb8")).toBe(false);
+  });
+
   it("hold on the node, the tree and the page that a button named, and fail on another", () => {
     const node = "cluster.x-k8s.io/Machine/freelens-capi-healthy-x";
     const tree: Opened = {
@@ -445,10 +475,13 @@ describe("what a reference opened (P10; F17)", () => {
   });
 
   it("hold on the details of the host of the object that a link named, and fail on those of an object that does not exist", () => {
-    const link = { tag: "a" as const, text: "freelens-capi-healthy-dev", kubeDetails: "/apis/a/b" };
+    // The address of the details of the object in the host, which ends with its name.
+    const address =
+      "/apis/infrastructure.cluster.x-k8s.io/v1beta2/namespaces/freelens-capi-healthy/devclusters/freelens-capi-healthy-dev";
+    const link = { tag: "a" as const, text: "freelens-capi-healthy-dev", kubeDetails: address };
     const host = {
       ...opened,
-      params: { ...opened.params, kubeDetails: "/apis/a/b" },
+      params: { ...opened.params, kubeDetails: address },
       hostTitle: "DevCluster: freelens-capi-healthy-dev",
       hostText: "Created 2 hours ago",
     };
@@ -467,7 +500,7 @@ describe("what a reference opened (P10; F17)", () => {
       `${WHERE}: the reference "freelens-capi-healthy-dev" met 1 GET answered 404`,
     ]);
     expect(openedProblems(WHERE, link, { ...host, params: { kubeDetails: "/apis/c/d" } })).toEqual([
-      `${WHERE}: the reference "freelens-capi-healthy-dev" opened the details of the host at /apis/c/d, not /apis/a/b`,
+      `${WHERE}: the reference "freelens-capi-healthy-dev" opened the details of the host at /apis/c/d, not ${address}`,
     ]);
     // Over the details of the extension that it was followed from, which stay open under them.
     expect(openedProblems(WHERE, { ...link, under: "Cluster: freelens-capi-healthy" }, host)).toEqual([]);
