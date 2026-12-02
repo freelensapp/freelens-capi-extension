@@ -102,6 +102,19 @@ describe("the lines of the reporter of the pass (P16; F14)", () => {
   });
 });
 
+describe("a case that a hook kept from running (P16)", () => {
+  it("carry, on a case that was skipped, the errors of the hooks of its suite and of the suites above it, by their names", () => {
+    expect(caseLine(FILE, "compares the details", "skipped", [], [errorNamed("AssertionError")])).toEqual({
+      file: FILE,
+      name: "compares the details",
+      state: "skipped",
+      errors: ["AssertionError"],
+      outcome: "skipped",
+    });
+    expect(caseLine(FILE, "compares the details", "skipped").errors).toEqual([]);
+  });
+});
+
 describe("the end of a run (P16)", () => {
   it("write a line for the unhandled errors of a run, classed by their names, which a probe of Vitest 5.1.1 ended with 1 and only passed cases", () => {
     expect(runEndLines([FILE], [errorNamed()], "failed")).toEqual([

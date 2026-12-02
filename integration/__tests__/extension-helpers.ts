@@ -592,7 +592,7 @@ async function rootPage(browser: Browser): Promise<Page> {
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
 
-  throw new Error(`No Freelens window on ${cdpUrl}`);
+  throw new EnvironmentFailure(`No Freelens window on ${cdpUrl}`);
 }
 
 /**
@@ -606,7 +606,7 @@ async function navigate(window: Page, url: string) {
     const renderer = globalThis.FreelensExtensionApi.Renderer;
 
     if (!renderer) {
-      throw new Error("The page has no Renderer API");
+      throw new EnvironmentFailure("The page has no Renderer API");
     }
 
     renderer.Navigation.navigate(url);
@@ -811,7 +811,7 @@ export async function expectNoKamajiExtension({ window }: AppSession) {
   const row = await extensionRow(window, KAMAJI_EXTENSION);
 
   if (await row.count()) {
-    throw new Error(
+    throw new EnvironmentFailure(
       `The profile of Freelens holds the Kamaji extension, ${KAMAJI_EXTENSION}: this session expects none installed, for the row Tenant of an extension that is not enabled and for no request of kamaji.clastix.io. Uninstall it from the Extensions page, and run the session again.`,
     );
   }

@@ -12,6 +12,7 @@
 
 import { CATALOG, entryName, NOT_OPENED, RULES } from "./pre-review-catalog.mts";
 import { exitOf } from "./pre-review-command.mts";
+import { outcomeOfErrors } from "./pre-review-reporter.mts";
 
 import type { Entry, Place, WalkCluster } from "./pre-review-catalog.mts";
 import type { Exit } from "./pre-review-command.mts";
@@ -315,7 +316,18 @@ export function sessionRows(walks: readonly Walk[]): { rows: Row[]; environment:
         const sentence = `${walk.theme}, ${session}: ${line.name === "" ? "the file" : line.name}`;
 
         if (line.outcome === "passed") rows.push({ sentence, outcome: "passed", lines: [] });
-        else if (line.outcome === "skipped") {
+        else if (line.outcome === "skipped" && line.errors.length > 0) {
+          // A case that a hook of its suite kept from running, which the line of that suite counts: a failed check of
+          // the hook, or a failure of the environment when the names of its errors say so (P16).
+          rows.push({
+            sentence,
+            outcome: "not run",
+            lines: [`skipped: a hook of its suite failed: ${line.errors.join(", ")}`],
+          });
+          if (outcomeOfErrors(line.errors) === "environment") {
+            environment.push(`${sentence}: skipped, the environment failed: ${line.errors.join(", ")}`);
+          }
+        } else if (line.outcome === "skipped") {
           rows.push({ sentence, outcome: "not run", lines: ["skipped: the session could not reach its environment"] });
           environment.push(`${sentence}: skipped`);
         } else if (line.outcome === "environment") {

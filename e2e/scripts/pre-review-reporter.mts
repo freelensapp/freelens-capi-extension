@@ -49,18 +49,31 @@ export function outcomeOfErrors(names: readonly string[]): "failed" | "environme
   return names.some((name) => ENVIRONMENT_FAILURES.includes(name)) ? "environment" : "failed";
 }
 
-// The line of a case, from its file, its full name, its state and its errors.
+// The line of a case, from its file, its full name, its state and its errors; a case that was skipped carries the
+// errors of its suite and of the suites and the file above it, whose hook kept it from running, so that the report
+// classes it by them, and not as a session that could not reach its environment (P16).
 export function caseLine(
   file: string,
   name: string,
   state: string,
   errors: readonly { readonly name?: unknown }[] = [],
+  ancestors: readonly { readonly name?: unknown }[] = [],
 ): SessionLine {
   const names = errors.map(nameOf);
 
   if (state === "passed") return { file, name, state, errors: names, outcome: "passed" };
   if (state === "failed") return { file, name, state, errors: names, outcome: outcomeOfErrors(names) };
-  return { file, name, state: "skipped", errors: names, outcome: "skipped" };
+  return { file, name, state: "skipped", errors: [...errors, ...ancestors].map(nameOf), outcome: "skipped" };
+}
+
+// The errors of the suites that hold a case and of its file, from the nearest up.
+function ancestorErrors(testCase: TestCase): { readonly name?: unknown }[] {
+  const errors: { readonly name?: unknown }[] = [];
+
+  for (let parent: TestCase["parent"] | TestModule = testCase.parent; ; parent = parent.parent) {
+    errors.push(...parent.errors());
+    if (parent.type === "module") return errors;
+  }
 }
 
 // The line of the errors of a file or of a suite that no case holds, or none when it has none. A file with errors and no
@@ -134,7 +147,15 @@ export default class PreReviewReporter implements Reporter {
   onTestCaseResult(testCase: TestCase): void {
     const result = testCase.result();
 
-    this.#write(caseLine(testCase.module.relativeModuleId, testCase.fullName, result.state, result.errors ?? []));
+    this.#write(
+      caseLine(
+        testCase.module.relativeModuleId,
+        testCase.fullName,
+        result.state,
+        result.errors ?? [],
+        result.state === "skipped" ? ancestorErrors(testCase) : [],
+      ),
+    );
   }
 
   onTestModuleEnd(testModule: TestModule): void {

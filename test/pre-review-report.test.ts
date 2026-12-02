@@ -271,6 +271,19 @@ describe("a session that failed in its environment or in a hook (P16)", () => {
     ]);
     expect(environment).toEqual([`freelens-dark, ${file}: case 1: EnvironmentFailure`]);
   });
+
+  it("write a case that a hook kept from running as not run, a failure of the environment only when the errors of the hook say so", () => {
+    const failed = one({ state: "skipped", errors: ["AssertionError"], outcome: "skipped" });
+    const environmental = one({ state: "skipped", errors: ["EnvironmentFailure"], outcome: "skipped" });
+    const unreached = one({ state: "skipped", errors: [], outcome: "skipped" });
+
+    expect(failed.rows[0]?.outcome).toBe("not run");
+    expect(failed.environment).toEqual([]);
+    expect(environmental.environment).toEqual([
+      `freelens-dark, ${file}: case 1: skipped, the environment failed: EnvironmentFailure`,
+    ]);
+    expect(unreached.environment).toEqual([`freelens-dark, ${file}: case 1: skipped`]);
+  });
 });
 
 describe("how each session of P8 ended (P2, P16)", () => {
