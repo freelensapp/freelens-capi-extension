@@ -106,6 +106,14 @@ const sameAddress = (url: string) => (URL.canParse(url) ? new URL(url).href : ur
 /**
  * A connection to Freelens dev, with the errors that either process logs.
  */
+// A failure of the environment, which the helpers and the walks raise where the environment and not a view failed, by
+// where it is raised and never by its text (SPEC-0007, P16): the application, its cluster or its theme that are not the
+// ones of the run, or a width of a column that the walk could not give back. Its `name` is that of its class, so that
+// the reporter of the pass, which gets an error of a worker as a plain object, classes it by its name (F14).
+export class EnvironmentFailure extends Error {
+  name = "EnvironmentFailure";
+}
+
 export interface AppSession {
   browser: Browser;
   /** The root frame's page, where the catalog, the extensions and the preferences render. */
