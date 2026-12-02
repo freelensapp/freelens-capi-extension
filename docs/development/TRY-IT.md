@@ -104,6 +104,8 @@ The view of the Clusters ([SPEC-0004](../specs/SPEC-0004-clusters.md)) reads
 and writes nothing; what each part shows is in
 [DESIGN.md](DESIGN.md).
 
+<!-- pre-review: sidebar demo -->
+<!-- pre-review: clusters demo -->
 1. **The page.** In the sidebar of the cluster, "Cluster API", then "Workload
    Clusters". Select `default` in the namespace filter: the page lists
    `freelens-capi-md` and `freelens-capi-mp`. Look at:
@@ -123,6 +125,8 @@ and writes nothing; what each part shows is in
    - the row has no checkbox and no menu, a right click opens nothing, and
      the search finds a Cluster by its name, a label as `key=value`, its health
      or its version.
+<!-- pre-review: cluster-details demo-md -->
+<!-- pre-review: cluster-details demo-mp -->
 2. **The details.** A click on a row, or Enter on a name that Tab reaches,
    opens the details of the extension, "Cluster: `<name>`". Look at the
    health, the condition it rests on and what sets its tone; the activities
@@ -135,12 +139,15 @@ and writes nothing; what each part shows is in
    API in the lines of a message open the tree of the Cluster at their object,
    with its details; the topology, the network and the conditions, each with
    its weight. Escape, the close icon, or a click outside closes them.
+<!-- pre-review: host-details demo-md -->
+<!-- pre-review: host-details demo-mp -->
 3. **The details of Freelens.** Freelens keeps its own list and details of the
    Clusters, which open from the definition `clusters.cluster.x-k8s.io`, under
    "Custom Resources", "Definitions", or from the command palette. In its
    details of a Cluster, the panel of the extension follows the metadata of
    Freelens, before its own section of the resource and the events, with the
    same content.
+<!-- pre-review: none, clusterctl -->
 4. **The same Clusters from the tool of the project.** The clusterctl of the
    release is in the cache of the scripts, which checked it against its pin,
    named for the system and the architecture of the machine,
@@ -160,6 +167,7 @@ and writes nothing; what each part shows is in
 
    It gives the status and the reason of `Available` that the details give,
    and counters that add up to those of the control plane and of the workers.
+<!-- pre-review: clusters every-state -->
 5. **Every state.** The demo holds two Clusters. The cluster of the
    definitions holds one for each state that the view tells apart,
    provisioning, rolling out, scaling, paused, deleting, upgrading, with
@@ -182,12 +190,16 @@ and writes nothing; what each part shows is in
 The tree of a Cluster ([SPEC-0005](../specs/SPEC-0005-cluster-tree.md)) reads
 and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
 
+<!-- pre-review: cluster-tree demo-md -->
+<!-- pre-review: cluster-tree demo-mp -->
 1. **The way in.** Open the details of `freelens-capi-md` and press "Open the
    tree of this Cluster" in their row Tree: the page "Cluster Tree:
    freelens-capi-md, default". The control plane, the parts of the workers and
    the ClusterClass of the details, and the names of the objects of Cluster API
    in the lines of a message, open the same tree at their object, with its
    details; so do the same buttons in the panel of the details of Freelens.
+<!-- pre-review: cluster-tree demo-md -->
+<!-- pre-review: cluster-tree demo-mp -->
 2. **The rows.** The Cluster, then what it names and holds: its DevCluster, its
    KubeadmControlPlane with its Machines, each with its DevMachine and its
    KubeadmConfig, and its templates; Workers, with the MachineDeployment, its
@@ -201,16 +213,20 @@ and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
    Paused, or Paused by its own annotation; a mark of freshness other than
    Paused; or it could not be read or was not found. What is all Healthy and
    Idle stays collapsed, with its counts.
+<!-- pre-review: node-details demo-md -->
+<!-- pre-review: node-details demo-mp -->
 3. **The details and the keys.** A click on a row, or Enter, opens the details
    of its object over the tree: where it sits and why, its status, its facts,
    and, for a DevMachine, a link to the details of Freelens. Tab reaches the
    tree; Down and Up, Right and Left, Home, End, Page Up and Page Down move
    through it and expand or collapse; Escape closes the details, with the row
    of their object in view.
+<!-- pre-review: cluster-tree demo-md -->
 4. **The search and the refresh.** The search keeps the rows whose words hold
    the words searched, with those above them, and says how many nodes match;
    cleared, the tree is as it was. The refresh in the header reads the tree
    again.
+<!-- pre-review: none, clusterctl -->
 5. **The same tree from the tool of the project.** With the clusterctl of the
    walk of the Clusters, and the flags that show every object on a row of its
    own:
@@ -226,6 +242,7 @@ and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
    Every row of an object that it prints is a row of the tree, under the same
    object; the tree adds what the tool leaves out, the ClusterClass, the
    MachineHealthChecks, the binding and the resources of the ClusterResourceSet.
+<!-- pre-review: cluster-tree healthy -->
 6. **Every state.** On the cluster of the definitions, the tree of the Cluster
    of each state shows what that state holds: the objects not found of
    `deleting`, the Paused of `paused`, the remediation of `remediation`, and,
@@ -242,6 +259,7 @@ Kamaji control plane provider on kind, each in a namespace of its own,
 `freelens-capi-kamaji-<state>` ([TESTING.md](TESTING.md), "The fixtures"). No
 controller runs there, and the sets hold no Secret.
 
+<!-- pre-review: none, the commands of the cluster of the definitions -->
 1. **The cluster.** As in step 5 of the walk of the Clusters:
 
    ```sh
@@ -251,6 +269,7 @@ controller runs there, and the sets hold no Secret.
 
    Open `kind-freelens-capi-definitions`, and select in the namespace filter
    the nine namespaces whose names start with `freelens-capi-kamaji-`.
+<!-- pre-review: clusters every-state -->
 2. **The list.** One Cluster for each state. Look at:
    - the activity, Unknown on every Cluster but the one that is deleting: its
      tooltip says why, the control plane has none of the conditions
@@ -266,14 +285,17 @@ controller runs there, and the sets hold no Secret.
      tooltip says; N/A on `kamaji-provisioning`, which has written none yet;
    - the health, as the project reports it: Unhealthy while the tenant scales
      up, sleeps or has no replica ready, Degraded on `kamaji-version-refused`.
+<!-- pre-review: cluster-details kamaji-healthy -->
 3. **The details.** Of `kamaji-healthy`: in the section Control plane, the
    KamajiControlPlane is a link to the details of Freelens, at `v1alpha2`; its
    counters are headed Replicas; its row Versions shows the version with the
    name of its field and the label "deprecated". Of `kamaji-provisioning`: one
    desired replica, N/A for each other counter, and no row Versions.
+<!-- pre-review: cluster-tree kamaji-healthy -->
 4. **The tree.** The tree of `kamaji-healthy`: the KamajiControlPlane is a
    leaf, with no Machine and no template under it, and none not found; its
    workers are those of any Cluster; its TenantControlPlane is no node.
+<!-- pre-review: none, the Kamaji extension, which the session of the two extensions installs -->
 5. **The tenant.** The row Tenant, after the object of the control plane, in
    the details of the Cluster and in the details of the node of the
    KamajiControlPlane in the tree. Without the Kamaji extension it is text:

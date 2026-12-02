@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   CATALOG,
   clusterAddressOf,
+  DEMO_NODE_KINDS,
   EVERY_STATE_PLACES,
   entryName,
   everyStateProblems,
@@ -78,8 +79,11 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
     expect(names).toContain("node-details no-status ipaddress");
   });
 
-  it("holds the entries of M1 on the cluster of the definitions alone, in this first part, none of them a view that is pending", () => {
-    expect(new Set(CATALOG.map((entry) => entry.cluster))).toEqual(new Set(["definitions"]));
+  it("holds the entries of M1 on both clusters, the sidebar on the demo cluster alone, none of them a view that is pending", () => {
+    expect(new Set(CATALOG.map((entry) => entry.cluster))).toEqual(new Set(["definitions", "demo"]));
+    expect(new Set(CATALOG.filter((entry) => entry.place === "sidebar").map((entry) => entry.cluster))).toEqual(
+      new Set(["demo"]),
+    );
     expect(CATALOG.filter((entry) => viewName(entry.view) in PENDING_VIEWS)).toEqual([]);
   });
 
@@ -154,12 +158,20 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
         "host-details deleting",
         "host-details healthy",
         "node-details deleting",
+        // On the demo cluster, the details of both Clusters, their panels and the nodes whose details the walk opens.
+        "cluster-details demo-md",
+        "cluster-details demo-mp",
+        "host-details demo-md",
+        "host-details demo-mp",
+        ...Object.entries(DEMO_NODE_KINDS).flatMap(([state, kinds]) => kinds.map(() => `node-details ${state}`)),
       ].sort(),
     );
     expect(CATALOG.filter((entry) => entry.place === "host-details").map((entry) => entry.state)).toEqual([
       "healthy",
       "deleting",
       "kamaji-healthy",
+      "demo-md",
+      "demo-mp",
     ]);
     // The resize of a column on one entry of the page of the Clusters alone (P10).
     expect(CATALOG.filter((entry) => entry.rules.includes("resize")).map((entry) => entry.state)).toEqual([
@@ -193,8 +205,12 @@ const NO_MARK = ["node-details deleting not-found", "node-details no-status ipad
 function rulesOf(entry: Entry): string[] {
   const name = `${entry.place} ${entry.state}`;
   const part = entry.shots[0]?.part;
-  const ofState = SET_STATES.some((state) => state.name === entry.state);
+  // An object of the demo is read as an object of a state of the fixtures.
+  const ofState = SET_STATES.some((state) => state.name === entry.state) || entry.cluster === "demo";
   const rules = new Set<string>(["overlap"]);
+
+  // The sidebar is the host's: no rule of P10 reads it (P7).
+  if (entry.place === "sidebar") return [];
   const add = (...each: string[]) => {
     for (const rule of each) rules.add(rule);
   };
@@ -202,6 +218,9 @@ function rulesOf(entry: Entry): string[] {
   if (!NO_CONTROL.includes(name)) add("nested-links");
   if (entry.place === "clusters" && entry.state === "every-state") {
     add("empty-cells", "one-line", "tooltips", "raw-digits", "colors", "contrast", "resize");
+  }
+  if (entry.place === "clusters" && entry.state === "demo") {
+    add("empty-cells", "one-line", "tooltips", "raw-digits", "colors", "contrast");
   }
   if (entry.place === "cluster-tree" && ofState)
     add("empty-cells", "one-line", "tooltips", "raw-digits", "colors", "contrast");
@@ -218,7 +237,21 @@ function rulesOf(entry: Entry): string[] {
   ) {
     add("references");
   }
+  if (["cluster-details", "host-details", "node-details"].includes(entry.place) && entry.cluster === "demo") {
+    add("references");
+  }
   if (entry.state === "empty" || entry.state === "no-match") add("empty-state");
+  // The keyboard path, on one entry of each place on the demo cluster, those of `freelens-capi-md` (P11).
+  if (
+    entry.cluster === "demo" &&
+    (entry.place === "clusters" ||
+      (entry.state === "demo-md" &&
+        (["cluster-details", "host-details"].includes(entry.place) ||
+          (entry.place === "cluster-tree" && part === undefined) ||
+          (entry.place === "node-details" && part === "cluster"))))
+  ) {
+    add("keyboard");
+  }
   return [...rules].sort();
 }
 
@@ -285,9 +318,9 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
     ).toEqual(["The view clusterPageMenus gone is listed as pending and is not registered"]);
   });
 
-  it("list views as pending only while the session of the walk of the demo, which opens them, is not there", () => {
-    expect(Object.keys(PENDING_VIEWS).length).toBeGreaterThan(0);
-    expect(readOf(PENDING_UNTIL)).toBeUndefined();
+  it("list no view as pending once the entries of the demo open them, before the session of the walk of the demo", () => {
+    expect(Object.keys(PENDING_VIEWS)).toEqual([]);
+    expect(PENDING_UNTIL).toBe("integration/__tests__/pre-review-real.tests.ts");
   });
 });
 

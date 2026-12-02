@@ -343,13 +343,13 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
       "clusterPageMenus clusters under cluster-api",
     );
     expect(viewName({ field: "clusterPages", id: "clusters" })).toBe("clusterPages clusters");
-    // The two entries of the sidebar are opened on the demo cluster alone, whose entries come with the second pull
-    // request: pending until then, and no entry names them.
-    expect(Object.keys(PENDING_VIEWS)).toEqual([
+    // The two entries of the sidebar are opened on the demo cluster alone, each by an entry of the demo: no view is
+    // pending any longer.
+    expect(Object.keys(PENDING_VIEWS)).toEqual([]);
+    expect(CATALOG.filter((entry) => entry.place === "sidebar").map((entry) => viewName(entry.view))).toEqual([
       "clusterPageMenus cluster-api",
       "clusterPageMenus clusters under cluster-api",
     ]);
-    expect(CATALOG.some((entry) => viewName(entry.view) in PENDING_VIEWS)).toBe(false);
   });
 
   it("report a page more, by its field and its id", () => {
@@ -421,12 +421,13 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
     const [entry] = CATALOG;
 
     expect(
-      registrationProblems(fieldsOf(extension()), [
-        ...CATALOG,
-        { ...entry, view: { field: "clusterPageMenus", id: "cluster-api" } },
-      ]),
+      registrationProblems(
+        fieldsOf(extension()),
+        [...CATALOG, { ...entry, view: { field: "clusterPageMenus", id: "cluster-api" } }],
+        { "clusterPageMenus cluster-api": "a later pull request" },
+      ),
     ).toEqual([
-      "The registration clusterPageMenus cluster-api has an entry and is still listed as pending: The second pull request of SPEC-0007, the walk on the demo cluster",
+      "The registration clusterPageMenus cluster-api has an entry and is still listed as pending: a later pull request",
     ]);
   });
 

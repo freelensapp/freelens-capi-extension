@@ -12,6 +12,8 @@ import { TREE_FLAGS } from "../integration/__tests__/real-project-checks";
 import type { Entry } from "../e2e/scripts/pre-review-catalog.mts";
 
 const DOCUMENT = readFileSync("docs/development/TRY-IT.md", "utf8");
+// The entries of the cluster of the definitions, for the documents made for the test, which mark no entry of the demo.
+const DEFINITIONS = CATALOG.filter((entry) => entry.cluster === "definitions");
 const SCRIPTS = Object.keys((JSON.parse(readFileSync("package.json", "utf8")) as { scripts: object }).scripts);
 
 // The flag of the kubeconfig of the demo cluster, which the wrapper of the scripts adds to every call of clusterctl.
@@ -102,39 +104,38 @@ const COPY = [
 
 describe("the walkthrough against the catalog and the scripts (P15)", () => {
   it("hold on a document whose steps are marked by entries of the catalog, whose commands are scripts and whose flags are those of the sessions", () => {
-    expect(walkthroughProblems(COPY, CATALOG, SCRIPTS)).toEqual([]);
+    expect(walkthroughProblems(COPY, DEFINITIONS, SCRIPTS)).toEqual([]);
   });
 
   it("fail on a mark that names no entry, and on a step of a walk with no mark", () => {
-    expect(walkthroughProblems(COPY.replace("clusters every-state", "clusters every-sate"), CATALOG, SCRIPTS)).toEqual([
-      'The mark "clusters every-sate" names no entry of the catalog',
-    ]);
     expect(
-      walkthroughProblems(COPY.replace("<!-- pre-review: clusters every-state -->\n", ""), CATALOG, SCRIPTS),
+      walkthroughProblems(COPY.replace("clusters every-state", "clusters every-sate"), DEFINITIONS, SCRIPTS),
+    ).toEqual(['The mark "clusters every-sate" names no entry of the catalog']);
+    expect(
+      walkthroughProblems(COPY.replace("<!-- pre-review: clusters every-state -->\n", ""), DEFINITIONS, SCRIPTS),
     ).toEqual(['Step 1 of "Walk through the Clusters" has no mark']);
   });
 
   it("fail on an entry of the demo that no step marks", () => {
-    const demo: Entry = { ...CATALOG[0], cluster: "demo", state: "demo-md" };
+    const demo: Entry = { ...DEFINITIONS[0], cluster: "demo", state: "demo-md" };
 
-    expect(walkthroughProblems(COPY, [...CATALOG, demo], SCRIPTS)).toEqual([
+    expect(walkthroughProblems(COPY, [...DEFINITIONS, demo], SCRIPTS)).toEqual([
       `The entry ${demo.place} demo-md of the demo is marked by no step`,
     ]);
   });
 
   it("fail on a pnpm command that is neither a script nor pnpm install, and on a flag of clusterctl that the sessions do not pass", () => {
-    expect(walkthroughProblems(`${COPY}\nThen \`pnpm demo:start\`.`, CATALOG, SCRIPTS)).toEqual([
+    expect(walkthroughProblems(`${COPY}\nThen \`pnpm demo:start\`.`, DEFINITIONS, SCRIPTS)).toEqual([
       "pnpm demo:start is not a script of package.json",
     ]);
-    expect(walkthroughProblems(COPY.replace("--echo", "--echo --show-conditions=all"), CATALOG, SCRIPTS)).toEqual([
+    expect(walkthroughProblems(COPY.replace("--echo", "--echo --show-conditions=all"), DEFINITIONS, SCRIPTS)).toEqual([
       "The flag --show-conditions=all of clusterctl is not one that the sessions of the real tier pass",
     ]);
   });
 
-  it("hold on TRY-IT.md as it is for its commands and the flags of clusterctl, pnpm install among them", () => {
-    const problems = walkthroughProblems(DOCUMENT, CATALOG, SCRIPTS);
-
+  it("hold on TRY-IT.md as it is: every step of a walk marked, every entry of the demo marked by a step, every mark an entry, its commands scripts or pnpm install, and its flags of clusterctl those of the sessions", () => {
     expect(DOCUMENT).toContain("pnpm install");
-    expect(problems.filter((problem) => problem.startsWith("pnpm ") || problem.startsWith("The flag"))).toEqual([]);
+    expect(stepsOf(DOCUMENT).length).toBeGreaterThan(10);
+    expect(walkthroughProblems(DOCUMENT, CATALOG, SCRIPTS)).toEqual([]);
   });
 });

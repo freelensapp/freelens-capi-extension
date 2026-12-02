@@ -17,7 +17,13 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import * as path from "node:path";
-import { CLUSTERS_COLUMN_IDS, entryName, shotName, TREE_COLUMNS } from "../../e2e/scripts/pre-review-catalog.mts";
+import {
+  CLUSTERS_COLUMN_IDS,
+  DEMO_NAMESPACE,
+  entryName,
+  shotName,
+  TREE_COLUMNS,
+} from "../../e2e/scripts/pre-review-catalog.mts";
 import {
   colorProblems,
   contrastProblems,
@@ -677,6 +683,7 @@ export interface WalkTarget {
 export function namespacesOf(entry: Entry, target: Pick<WalkTarget, "everyState" | "withNoCluster">): string[] {
   if (entry.namespaces === "every-state") return [...target.everyState];
   if (entry.namespaces === "with-no-cluster") return [target.withNoCluster];
+  if (entry.namespaces === "demo") return [DEMO_NAMESPACE];
 
   const address =
     "hostList" in entry.way ? entry.way.details : "cluster" in entry.way ? entry.way.cluster : entry.way.details;

@@ -10,9 +10,9 @@
 // what to open in each; `registrationProblems`, which the unit cases of the registrations run on the extension that
 // they build, fails when the two disagree (P5; F4).
 //
-// This first part holds the entries of M1 on the cluster of the definitions. The entries of the demo cluster, the
-// sidebar among them, which the walk opens there alone (P7), come with the walk of the demo, and until then the views
-// that only they open are listed as pending, with the pull request that brings them (`PENDING_VIEWS`).
+// It holds the entries of M1 on the cluster of the definitions and on the demo cluster, the sidebar among the latter,
+// which the walk opens there alone (P7). A view that no entry opens yet is listed as pending, with the pull request
+// that brings it (`PENDING_VIEWS`).
 //
 // A module with no effect: the sessions of the walk import it, as do its unit tests and the command of the pass.
 
@@ -147,9 +147,9 @@ export type Part =
   | { readonly testId: string }
   | { readonly columns: readonly string[] };
 
-// The namespaces of the filter of the host: those of every state of the fixtures, those of one state, or one that holds
-// no Cluster, which the walk finds by reading.
-export type Namespaces = "every-state" | "of-state" | "with-no-cluster";
+// The namespaces of the filter of the host: those of every state of the fixtures, those of one state, one that holds
+// no Cluster, which the walk finds by reading, or that of the Clusters of the demo, `default`.
+export type Namespaces = "every-state" | "of-state" | "with-no-cluster" | "demo";
 
 // A refusal that an entry expects, by its status and the path of its request (`expected-refusals.ts`). M1 has none
 // on the clusters of the walk, where it is an administrator (P9).
@@ -521,8 +521,217 @@ export const DEFINITIONS_ENTRIES: readonly Entry[] = [
   ),
 ];
 
-// Every entry of the catalog: those of the cluster of the definitions, for now (P7).
-export const CATALOG: readonly Entry[] = DEFINITIONS_ENTRIES;
+// The namespace of the Clusters of the demo, and their addresses by the state that the entries of the demo give them
+// (P7; TRY-IT.md).
+export const DEMO_NAMESPACE = "default";
+export const DEMO_CLUSTERS: Readonly<Record<string, string>> = {
+  "demo-md": `${DEMO_NAMESPACE}/freelens-capi-md`,
+  "demo-mp": `${DEMO_NAMESPACE}/freelens-capi-mp`,
+};
+
+// The kinds of the nodes of each tree of the demo whose details the walk opens, the first node of each in the order of
+// the tree, each photographed: those that the walk of the tree of TRY-IT.md names, and those of the fixtures captured
+// from a Cluster of the same template, `healthy` and `machine-pools` (P7, P12).
+export const DEMO_NODE_KINDS: Readonly<Record<string, readonly string[]>> = {
+  "demo-md": [
+    "Cluster",
+    "DevCluster",
+    "KubeadmControlPlane",
+    "Machine",
+    "DevMachine",
+    "KubeadmConfig",
+    "MachineDeployment",
+    "MachineSet",
+    "ClusterClass",
+    "ClusterResourceSet",
+    "MachineHealthCheck",
+  ],
+  "demo-mp": [
+    "Cluster",
+    "DevCluster",
+    "KubeadmControlPlane",
+    "Machine",
+    "DevMachine",
+    "KubeadmConfig",
+    "MachinePool",
+    "ClusterClass",
+    "MachineHealthCheck",
+  ],
+};
+
+const SIDEBAR_ROOT: ViewRef = { field: "clusterPageMenus", id: "cluster-api" };
+const SIDEBAR_CHILD: ViewRef = { field: "clusterPageMenus", id: "clusters", parentId: "cluster-api" };
+
+// The keyboard path runs on one entry of each place on the demo cluster, that of `freelens-capi-md` (P11).
+function keyboardOn(state: string): readonly Rule[] {
+  return state === "demo-md" ? ["keyboard"] : [];
+}
+
+// An entry of the demo cluster: as its counterpart on the cluster of the definitions, with the references followed
+// on the details of both Clusters (P10), the keyboard path where `keyboardOn` gives it, no window of the fixtures, and
+// the step of TRY-IT.md that marks it (P15).
+function demo(entry: Omit<Entry, "cluster" | "window" | "expects">): Entry {
+  return { ...entry, cluster: "demo", window: false, expects: [] };
+}
+
+// The entries of M1 on the demo cluster (P7), in the order of the walk: the sidebar, the page of the Clusters in the
+// namespace of the demo, the details and the panel of each Cluster, the tree of each as it opens and with every node
+// expanded, and the details of the first node of each kind of each tree.
+export const DEMO_ENTRIES: readonly Entry[] = [
+  demo({
+    view: SIDEBAR_ROOT,
+    place: "sidebar",
+    state: "demo",
+    way: { page: "clusters" },
+    namespaces: "demo",
+    steps: [],
+    parts: [{ text: "Cluster API" }],
+    // The sidebar is the host's: no rule of P10 reads it, and the checks of P9 hold on it.
+    rules: [],
+    shots: [{ widths: BASE_WIDTH }],
+    judgment: ["The icon of the sidebar, in a dark and in a light theme"],
+    walkthrough: "Walk through the Clusters 1",
+  }),
+  demo({
+    view: SIDEBAR_CHILD,
+    place: "sidebar",
+    state: "demo",
+    way: { page: "clusters" },
+    namespaces: "demo",
+    steps: [],
+    parts: [{ text: "Workload Clusters" }],
+    rules: [],
+    // The entry of the page under the root entry, expanded, in a screenshot of its own.
+    shots: [{ part: "clusters", widths: BASE_WIDTH }],
+    judgment: [],
+    walkthrough: "Walk through the Clusters 1",
+  }),
+  demo({
+    view: CLUSTERS_PAGE,
+    place: "clusters",
+    state: "demo",
+    way: { page: "clusters" },
+    namespaces: "demo",
+    steps: [],
+    parts: [{ columns: CLUSTERS_COLUMNS }],
+    rules: [
+      "nested-links",
+      "empty-cells",
+      "one-line",
+      "tooltips",
+      "overlap",
+      "raw-digits",
+      "colors",
+      "contrast",
+      "keyboard",
+    ],
+    shots: [{ widths: PAGE_WIDTHS }],
+    judgment: [CUT_VALUES, WORDS],
+    walkthrough: "Walk through the Clusters 1",
+  }),
+  ...Object.entries(DEMO_CLUSTERS).flatMap(([state, address]) => [
+    demo({
+      view: CLUSTERS_PAGE,
+      place: "cluster-details",
+      state,
+      way: { page: "clusters", details: address },
+      namespaces: "of-state",
+      steps: [],
+      parts: [{ text: `Cluster: ${address.split("/")[1]}` }, { role: "button", name: "Open the tree of this Cluster" }],
+      rules: [
+        "references",
+        "nested-links",
+        "empty-rows",
+        "raw-digits",
+        "overlap",
+        "colors",
+        "contrast",
+        ...keyboardOn(state),
+      ],
+      shots: [{ widths: BASE_WIDTH }],
+      judgment: [WORDS],
+      walkthrough: "Walk through the Clusters 2",
+    }),
+    demo({
+      view: CLUSTER_PANEL,
+      place: "host-details",
+      state,
+      way: { hostList: "clusters.cluster.x-k8s.io", details: address },
+      namespaces: "of-state",
+      steps: [],
+      parts: [{ role: "button", name: "Open the tree of this Cluster" }],
+      rules: [
+        "references",
+        "nested-links",
+        "empty-rows",
+        "raw-digits",
+        "overlap",
+        "colors",
+        "contrast",
+        ...keyboardOn(state),
+      ],
+      shots: [{ widths: BASE_WIDTH }],
+      judgment: [WORDS],
+      walkthrough: "Walk through the Clusters 3",
+    }),
+  ]),
+  ...Object.entries(DEMO_CLUSTERS).flatMap(([state, address]) =>
+    [false, true].map((expanded) =>
+      demo({
+        view: TREE_PAGE,
+        place: "cluster-tree",
+        state,
+        way: { page: "cluster-tree", cluster: address },
+        namespaces: "of-state",
+        steps: expanded ? [{ expandAll: true }] : [],
+        parts: [{ columns: TREE_COLUMNS }],
+        rules: [
+          "nested-links",
+          "empty-cells",
+          "one-line",
+          "tooltips",
+          "overlap",
+          "raw-digits",
+          "colors",
+          "contrast",
+          ...(expanded ? [] : keyboardOn(state)),
+        ],
+        shots: [expanded ? { part: "expanded", widths: BASE_WIDTH } : { widths: PAGE_WIDTHS }],
+        judgment: [CUT_VALUES, WORDS],
+        walkthrough: expanded ? "Walk through the tree of a Cluster 2" : "Walk through the tree of a Cluster 1",
+      }),
+    ),
+  ),
+  ...Object.entries(DEMO_CLUSTERS).flatMap(([state, address]) =>
+    (DEMO_NODE_KINDS[state] ?? []).map((kind, index) =>
+      demo({
+        view: TREE_PAGE,
+        place: "node-details",
+        state,
+        way: { page: "cluster-tree", cluster: address },
+        namespaces: "of-state",
+        steps: [{ nodeOf: kind }],
+        parts: [{ testId: "capi-node-section-metadata" }],
+        rules: [
+          "references",
+          "nested-links",
+          "empty-rows",
+          "raw-digits",
+          "overlap",
+          "colors",
+          "contrast",
+          ...(index === 0 ? keyboardOn(state) : []),
+        ],
+        shots: [{ part: kind.toLowerCase(), widths: BASE_WIDTH }],
+        judgment: [WORDS],
+        walkthrough: "Walk through the tree of a Cluster 3",
+      }),
+    ),
+  ),
+];
+
+// Every entry of the catalog: those of the cluster of the definitions, then those of the demo cluster (P7).
+export const CATALOG: readonly Entry[] = [...DEFINITIONS_ENTRIES, ...DEMO_ENTRIES];
 
 // The places that are opened on every state of the fixtures: the page of the Clusters, through its one entry
 // `every-state`, the details of a Cluster and the tree (P5, P7).
@@ -535,12 +744,7 @@ export const EVERY_STATE_PLACES: readonly Place[] = ["clusters", "cluster-detail
 // pending.
 export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
 
-export const PENDING_VIEWS: Readonly<Record<string, string>> = {
-  [viewName({ field: "clusterPageMenus", id: "cluster-api" })]:
-    "The second pull request of SPEC-0007, the walk on the demo cluster",
-  [viewName({ field: "clusterPageMenus", id: "clusters", parentId: "cluster-api" })]:
-    "The second pull request of SPEC-0007, the walk on the demo cluster",
-};
+export const PENDING_VIEWS: Readonly<Record<string, string>> = {};
 
 // The proof of a state that no walk opens: a test file and a case that it holds, by the words of its title, or a
 // session that an approved spec gives and that is not in the repository yet (P7).
