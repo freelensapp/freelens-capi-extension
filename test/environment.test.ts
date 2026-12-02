@@ -1350,6 +1350,41 @@ describe("down", () => {
     ]);
   });
 
+  // The cluster with no definition of Cluster API of SPEC-0006, P18 goes with the cluster of the definitions, when the
+  // scripts recorded it, and is left in place otherwise.
+  it("deletes the other kind clusters of the scripts after the definitions, each only when the state folder records it", () => {
+    const bare = tierOf("freelens-capi-bare");
+    const recorded = system({
+      ...ours(),
+      clusters: [...ours().clusters, "freelens-capi-bare"],
+      nodes: { ...ours().nodes, "freelens-capi-bare": "b1" },
+      records: { ...ours().records, "freelens-capi-bare": "b1" },
+    });
+
+    takeDown(recorded.operations, management, definitions, workloads, undefined, [bare]);
+    expect(recorded.done).toEqual([
+      "delete freelens-capi-management",
+      "delete freelens-capi-definitions",
+      "delete freelens-capi-bare",
+      "remove a b",
+      "remove c",
+      "forget freelens-capi-management",
+      "forget freelens-capi-definitions",
+      "forget freelens-capi-bare",
+    ]);
+
+    const foreign = system({
+      ...ours(),
+      clusters: [...ours().clusters, "freelens-capi-bare"],
+      nodes: { ...ours().nodes, "freelens-capi-bare": "x9" },
+    });
+
+    expect(() => takeDown(foreign.operations, management, definitions, workloads, undefined, [bare])).toThrow(
+      /freelens-capi-bare: it is not the kind cluster that the scripts created/,
+    );
+    expect(foreign.done).not.toContain("delete freelens-capi-bare");
+  });
+
   it("deletes nothing, and keeps the state, when the kind clusters cannot be listed", () => {
     const { operations, done } = system({ ...ours(), failing: "list" });
 
@@ -3349,6 +3384,8 @@ describe("the kinds that the scripts read in a namespace", () => {
       "freelens-capi-definitions": [...FIXTURE_RESOURCES, ...KAMAJI_RESOURCES],
       "freelens-capi-management": FIXTURE_RESOURCES,
       [KAMAJI_CLUSTER]: [...FIXTURE_RESOURCES, ...KAMAJI_RESOURCES],
+      // The cluster with no definition of Cluster API holds no fixture, so no kind (SPEC-0006, P18).
+      "freelens-capi-bare": [],
     });
   });
 

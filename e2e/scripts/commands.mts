@@ -153,7 +153,9 @@ export interface Tier {
   resources: readonly string[];
 }
 
-function tier(name: string, dockerSocket: boolean, cluster: ScriptsCluster): Tier {
+// A kind cluster of the scripts; the kinds that they read in a namespace of it are those of its fixtures, none on the
+// cluster with no definition of Cluster API, which holds no fixture.
+function tier(name: string, dockerSocket: boolean, cluster: ScriptsCluster | "bare"): Tier {
   const folder = join(STATE, name);
 
   return {
@@ -163,7 +165,7 @@ function tier(name: string, dockerSocket: boolean, cluster: ScriptsCluster): Tie
     kubeconfig: join(folder, "kubeconfig"),
     record: join(folder, "node"),
     dockerSocket,
-    resources: fixtureResourcesOn(cluster),
+    resources: cluster === "bare" ? [] : fixtureResourcesOn(cluster),
   };
 }
 
@@ -172,8 +174,11 @@ const MANAGEMENT = tier("freelens-capi-management", true, "real project");
 // The cluster of the captures of SPEC-0028, whose node mounts the socket of Docker, as the cluster of the real project
 // (P2).
 const KAMAJI = tier(KAMAJI_CLUSTER, true, "captures");
+// The cluster with no definition of Cluster API, at the Kubernetes of the cluster of the definitions, to which the
+// scripts apply nothing: the state of the overview on a cluster where Cluster API is not installed (SPEC-0006, P18).
+const BARE = tier("freelens-capi-bare", false, "bare");
 // The kind clusters of the scripts.
-export const TIERS: readonly Tier[] = [DEFINITIONS, MANAGEMENT, KAMAJI];
+export const TIERS: readonly Tier[] = [DEFINITIONS, MANAGEMENT, KAMAJI, BARE];
 // The kinds that the scripts read in a namespace of each of their kind clusters, by its name (SPEC-0028, P6).
 export const TIER_RESOURCES: Record<string, readonly string[]> = Object.fromEntries(
   TIERS.map((target) => [target.name, target.resources]),
@@ -954,6 +959,19 @@ async function upDefinitions(): Promise<void> {
   );
 }
 
+// The cluster with no definition of Cluster API, at the version of Kubernetes of the cluster of the definitions, with
+// nothing applied to it (SPEC-0006, P18).
+function upBare(): void {
+  const { pins, workflow } = readPins(ROOT);
+
+  preflight(workflow, pins.managementKubernetes.version, { processors: 2, memoryGiB: 2 });
+  ensureKindCluster(BARE, pins.managementKubernetes.version);
+  verifyTarget(BARE);
+  console.log(
+    `The cluster with no definition of Cluster API is up: kubeconfig ${BARE.kubeconfig}, context ${BARE.context}`,
+  );
+}
+
 // helm for Linux on amd64, from its checked archive, written in the state folder; then checked against the version of
 // the pins, which it reports.
 async function helmBinary(pins: Pins): Promise<string> {
@@ -1211,7 +1229,9 @@ export interface CapturesTier {
 // that the scripts recorded: a cluster of that name made by anyone else is left in place. The cluster of the
 // real project goes first, so that no controller creates a node of a workload cluster again; then the
 // containers of the workload clusters, only when this state folder records the cluster of the real project
-// that created them. Every step is tried, what is left is checked, and a step that failed makes the command
+// that created them; the other kind clusters of the scripts, such as the cluster with no definition of Cluster API, go
+// with the cluster of the definitions, each on the same terms (SPEC-0006, P18). Every step is tried, what is left is
+// checked, and a step that failed makes the command
 // fail and keeps the state, so that the next run tries again. When Docker is not the local one or does not
 // answer, or the kind clusters cannot be listed, nothing is deleted; the settings of the host that the cluster of the
 // captures changed are given back all the same, since they delete nothing and reach no cluster (SPEC-0028, P2).
@@ -1221,6 +1241,7 @@ export function takeDown(
   definitions: Tier,
   workloads: readonly WorkloadName[],
   captures?: CapturesTier,
+  others: readonly Tier[] = [],
 ): void {
   const failures: string[] = [];
   const attempt = (what: string, action: () => void) => {
@@ -1258,7 +1279,7 @@ export function takeDown(
   const captured = captures !== undefined && operations.recordedNode(captures.tier) !== undefined;
   const deleted: string[] = [];
 
-  for (const target of [management, ...(captures ? [captures.tier] : []), definitions]) {
+  for (const target of [management, ...(captures ? [captures.tier] : []), definitions, ...others]) {
     attempt(`deleting the kind cluster ${target.name}`, () => {
       if (!clusters.includes(target.name)) return;
 
@@ -1319,6 +1340,7 @@ export function takeDown(
   operations.forget(management);
   if (captures) operations.forget(captures.tier);
   operations.forget(definitions);
+  for (const target of others) operations.forget(target);
   operations.log("Nothing of the test environment is left: no kind cluster and no container of its own");
 }
 
@@ -1346,6 +1368,7 @@ function down(): void {
     DEFINITIONS,
     DOWN_WORKLOADS,
     { tier: KAMAJI, workloads: KAMAJI_WORKLOADS },
+    [BARE],
   );
 }
 
@@ -2259,6 +2282,7 @@ export const COMMAND_NAMES = [
   "up",
   "up-definitions",
   "up-kamaji",
+  "up-bare",
   "down",
   "demo",
   "check-pins",
@@ -2296,6 +2320,7 @@ const COMMANDS: Record<
   up: { run: up, docker: true, states: "none" },
   "up-definitions": { run: upDefinitions, docker: true, states: "none" },
   "up-kamaji": { run: upKamaji, docker: true, states: "none" },
+  "up-bare": { run: upBare, docker: true, states: "none" },
   down: { run: down, docker: false, states: "none" },
   demo: { run: demo, docker: true, states: "none" },
   "check-pins": { run: checkPins, docker: false, states: "none" },

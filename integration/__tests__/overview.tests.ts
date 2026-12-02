@@ -41,7 +41,12 @@
 //    of Cluster API opens the tree at its node, and no door opens the details of the host for an object of Cluster
 //    API (P11; SPEC-0001, A7);
 // 10. the check of "Safety": every request of the frame to the groups that the overview reads is a GET, a list or a
-//    watch, and every object of the fixtures has the version that it had or that a write of the session gave it.
+//    watch, and every object of the fixtures has the version that it had or that a write of the session gave it;
+// 11. on the cluster with no definition of Cluster API of P18, opened from the catalog: the overview says that Cluster
+//    API is not installed, with the words of the page of the Clusters, that `clusterctl init` or the Cluster API
+//    Operator installs it, that the cluster serves no kind of the operator, and has no row of a provider; the page of
+//    the Clusters says that it is not installed; and no request of the frame goes to a group of Cluster API or of the
+//    operator, and none for Deployments carries the selector of the label of a provider (P3, P15; SPEC-0004, P20).
 //
 // The session writes to the cluster of the definitions alone, through the scripts of the test environment, which
 // check the target before every request: the status of one worker Machine of `healthy`, which it undoes. It records
@@ -63,11 +68,14 @@ import { fixtureResourcesOn } from "../../e2e/scripts/fixtures.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
 import {
   appReady,
+  catalogLists,
   connectApp,
+  disconnectCluster,
   disconnectKindCluster,
   expectNoKamajiExtension,
   installExtension,
   navigateCluster,
+  openCluster,
   openExtensionPage,
   openKindCluster,
   recordRequests,
@@ -156,6 +164,10 @@ const NOT_READY = {
   message: "Ready set to False by the session of the overview",
 } as const;
 const NOT_READY_WORKER = "freelens-capi-healthy-md-0-m9x7h-m5gtb-5pzv9";
+
+// The cluster with no definition of Cluster API, as the catalog lists it (P18): its kubeconfig is a sync entry of the
+// profile of the workflow.
+const BARE_CLUSTER = "kind-freelens-capi-bare";
 
 // The note of the activity Unknown of a Kamaji Cluster (SPEC-0028, P9).
 const KAMAJI_NOTE =
@@ -513,6 +525,7 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       const app = session;
 
       await attempt(() => app.window.setViewportSize(VIEWPORT), undefined);
+      await attempt(() => disconnectCluster(app, BARE_CLUSTER), undefined);
       await attempt(() => disconnectKindCluster(app), undefined);
       await attempt(() => app.close(), undefined);
     }
@@ -1540,6 +1553,69 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       changed,
     }).toEqual({ writes: [], changed: [] });
   });
+
+  it(
+    "step 11: says on the cluster with no definition of Cluster API that it is not installed, what installs it and what the definitions say, and sends no request to Cluster API, to the operator or for the Deployments of the providers (P3, P15, P18; SPEC-0004, P20)",
+    async () => {
+      const { session } = opened();
+
+      // The catalog lists the cluster once the sync of the profile has read its kubeconfig; outside CI a profile with
+      // no such entry skips the step.
+      try {
+        await until("the catalog to list the cluster with no Cluster API", () => catalogLists(session, BARE_CLUSTER));
+      } catch (error) {
+        if (process.env.CI) throw error;
+        console.warn(`Skipping step 11: the catalog does not list ${BARE_CLUSTER}, made by pnpm e2e:cluster:up:bare`);
+        return;
+      }
+
+      const bare = await openCluster(session, BARE_CLUSTER);
+      const host = new URL(bare.url()).host;
+      const opening = Date.now();
+
+      await openExtensionPage(bare, "overview");
+
+      const state = bare.getByTestId("capi-overview-not-installed");
+
+      await state.waitFor(viewTimeout);
+
+      const words = ((await state.textContent()) ?? "").replace(/\s+/g, " ").trim();
+
+      expect(words).toBe(
+        "Cluster API is not installed in this cluster: it serves no Cluster at cluster.x-k8s.io/v1beta2. clusterctl init, or the Cluster API Operator, installs it. This cluster serves no kind of the Cluster API Operator.",
+      );
+      // The part of the providers from the definitions alone: no definition carries the label of a provider.
+      await bare.getByTestId("capi-overview-providers").waitFor(viewTimeout);
+      expect(((await bare.getByTestId("capi-overview-providers").locator("h6").textContent()) ?? "").trim()).toBe(
+        "Providers (0)",
+      );
+      expect(await bare.getByTestId("capi-overview-provider").count()).toBe(0);
+      await shot("not-installed");
+
+      // The page of the Clusters says that it is not installed (SPEC-0004, P20).
+      await openExtensionPage(bare, "clusters");
+      await bare.getByTestId("capi-clusters-not-installed").waitFor(viewTimeout);
+
+      // No request of the frame to a group of Cluster API or of the operator, and none for Deployments with the
+      // selector of the label of a provider, since the read of the providers does not start there (P3).
+      const sent = (recorder?.requests() ?? []).filter(
+        (request) => request.at >= opening && URL.canParse(request.url) && new URL(request.url).host === host,
+      );
+      const ofCapi = sent.filter((request) => /\/api-kube\/apis\/[^/]*cluster\.x-k8s\.io\//.test(request.url));
+      const ofProviders = sent.filter(
+        (request) =>
+          new URL(request.url).pathname.endsWith("/deployments") &&
+          decodeURIComponent(new URL(request.url).search).includes("cluster.x-k8s.io/provider"),
+      );
+
+      expect(sent.length).toBeGreaterThan(0);
+      expect(ofCapi.map((request) => `${request.method} ${request.url}`)).toEqual([]);
+      expect(ofProviders.map((request) => `${request.method} ${request.url}`)).toEqual([]);
+      await disconnectCluster(session, BARE_CLUSTER);
+      expect(await session.errors()).toEqual([]);
+    },
+    stepTimeout,
+  );
 });
 
 // Navigates the root frame with the navigation of the extension API (AGENTS.md, "Driving the UI").
