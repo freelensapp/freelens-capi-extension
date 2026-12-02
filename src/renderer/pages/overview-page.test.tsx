@@ -519,6 +519,48 @@ describe("the parts (P8 to P10)", () => {
   });
 });
 
+describe("the read of the providers in the part of the providers (P3, P15, P20)", () => {
+  it("says in the part the namespaces that a read made namespace by namespace covered, and the permission that covers the rest", async () => {
+    await opened(["healthy"]);
+    await runSlices();
+
+    const said = screen
+      .getAllByTestId("capi-overview-providers-notice")
+      .map((notice) => notice.textContent)
+      .join("\n");
+
+    expect(said).toContain("The Deployments of the providers were read in freelens-capi-healthy, default alone.");
+    expect(said).toContain(
+      "Reading the rest takes list and watch on deployments of apps over the whole cluster, with list on namespaces.",
+    );
+  });
+
+  it("says in the part a read made once over the whole cluster and not followed, with its time, and the notice for the controllers over the parts", async () => {
+    const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS]);
+
+    hold(stores, ["healthy"]);
+    select(["freelens-capi-healthy"]);
+    runInAction(() => {
+      host.context.isLoadingAll = () => true;
+      host.context.isGlobalWatchEnabled = () => false;
+    });
+    render(pageOf());
+    await loadEvery(["freelens-capi-healthy"]);
+    await loadEvery(["freelens-capi-healthy"], ["DevCluster"]);
+    await runSlices();
+
+    const said = screen
+      .getAllByTestId("capi-overview-providers-notice")
+      .map((notice) => notice.textContent)
+      .join("\n");
+
+    expect(said).toMatch(
+      /The Deployments of the providers were read once, at \S.*, over the whole cluster, and are not followed\./,
+    );
+    expect(document.querySelector('[data-testid^="capi-notice-"]')?.textContent).toMatch(/not followed/);
+  });
+});
+
 describe("the column Controller of the providers (P10, P21)", () => {
   it("says Not available, with the instant and the reason that the cluster wrote, and names the Deployment and its namespace in its tooltip", async () => {
     host.cluster.set("/apis/apps/v1/deployments", {
