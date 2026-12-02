@@ -8,13 +8,13 @@
 // entry of the catalog and runs the readers and the functions of the checks on it twice, first on the page as it is,
 // where the words of the plant must not be found, then after it plants a defect in the page, where they must, so that
 // the plant alone fails its check; it undoes what it planted by loading the page again, also when the check did not
-// fail. A plant changes the page itself, an element removed, emptied or moved, or a style set on the element, and that
-// element is the one that the reader of its check reads, found by the test ids that the sessions of the views use,
-// never by the words that the reader looks for; a plant on the rows of a list follows its row. The planted
-// builds `COLOR`, `DEAD_LINK` and `MISSING_ROW` are no case of this session: each is a patch of the views, kept on the
-// throwaway branch that sees the plants fail, and the walk itself, `pre-review.tests.ts`, fails on the build made from
-// it (SPEC-0007, "Notes and deviations"). The plants of the keyboard path and `NO_RESET` run with the walk of the demo
-// cluster and the resize, which the second pull request brings.
+// fail. A plant changes the page itself, an element removed, emptied, moved or replaced by a copy of itself, or a style
+// set on the element, and that element is the one that the reader of its check reads, found by the test ids that the
+// sessions of the views use, never by the words that the reader looks for; a plant on the rows of a list follows its
+// row. The planted builds `COLOR`, `DEAD_LINK` and `MISSING_ROW` are no case of this session: each is a patch of the
+// views, kept on the throwaway branch that sees the plants fail, and the walk itself, `pre-review.tests.ts`, fails on
+// the build made from it (SPEC-0007, "Notes and deviations"). The plants of the keyboard path and `NO_RESET` run with
+// the walk of the demo cluster and the resize, which the second pull request brings.
 //
 // This session is no module of the walk and no session that the command of the pass runs (P1): in a normal run every
 // case is skipped. The two writes, `WRITE` and `WRITE_CORE`, label an object of the fixtures through the API of the
@@ -46,7 +46,6 @@ import type { AppSession } from "./extension-helpers";
 import type { WalkTarget } from "./pre-review-walk";
 
 const VIEWPORT = { width: 1280, height: 900 };
-const NARROW = { width: 1024, height: 900 };
 const PLANTED_LABEL = "freelens-capi-planted";
 
 const states = statesOf(["all"]);
@@ -65,7 +64,6 @@ function entryOf(place: string, state: string): Entry {
 interface Plant {
   readonly name: string;
   readonly entry: Entry;
-  readonly width?: number;
   readonly theme?: string;
   readonly plant: (frame: Frame) => Promise<string>;
   readonly words: RegExp;
@@ -169,15 +167,19 @@ function plantOnRows(plant: string): string {
       ];
       break;
     case "NO_TOOLTIP":
-      // The name made longer than its cell, which cuts it, and the badge that the tooltip of the host is bound to made
-      // deaf to the pointer, so that a hover of the cell shows no tooltip.
+      // The name made longer than its cell, which cuts it, in a copy of its badge put in the place of the badge. The
+      // host binds the tooltip to the element of the badge itself, with listeners of the pointer
+      // (freelens:packages/ui-components/tooltip/src/tooltip.tsx:86-88), which a copy does not carry: the walk hovers
+      // the copy by its test id, as it hovers every name that is cut, and no tooltip shows. A badge deaf to the pointer
+      // would take no hover of the walk, which waits for the element to receive the pointer.
       targets = [
         first(finder('[data-testid="capi-cluster-name"]'), (badge) => {
-          const button = badge.querySelector("button");
+          const copy = badge.cloneNode(true) as HTMLElement;
+          const button = copy.querySelector("button");
 
           if (button !== null) button.textContent = `${button.textContent ?? ""} ${"x".repeat(200)}`;
-          badge.style.pointerEvents = "none";
-          return "the name made 201 characters longer, and its badge deaf to the pointer";
+          badge.replaceWith(copy);
+          return "the name made 201 characters longer, in a copy of its badge that carries no tooltip";
         }),
       ];
       break;
@@ -259,7 +261,8 @@ const PLANTS: readonly Plant[] = [
   {
     name: "NO_TOOLTIP",
     entry: entryOf("clusters", "every-state"),
-    width: NARROW.width,
+    // At the size of the walk: the check makes the window 1024 px wide for the rule of the tooltips, and gives it back
+    // after, and the plant follows its row through both.
     plant: (frame) => frame.evaluate(plantOnRows, "NO_TOOLTIP"),
     words: /is cut and has no tooltip/,
   },
@@ -478,13 +481,12 @@ describe.skipIf(definitions === undefined)("the plants of the walk of the pass (
       `plants ${plant.name} on ${plant.entry.place} ${plant.entry.state}, and its check fails`,
       async () => {
         const walk = target();
-        const width = plant.width ?? VIEWPORT.width;
         const check = async (root: Locator, since: number, errorsBefore: number) =>
           (
             await checkEntry(walk, plant.entry, root, {
               since,
               responses: (from) => responses?.responses(from) ?? [],
-              width,
+              width: VIEWPORT.width,
               errorsBefore,
             })
           ).problems;
@@ -497,7 +499,7 @@ describe.skipIf(definitions === undefined)("the plants of the walk of the pass (
           ).toEqual([plant.theme, plant.theme]);
         }
         try {
-          await walk.session.window.setViewportSize({ width, height: VIEWPORT.height });
+          await walk.session.window.setViewportSize(VIEWPORT);
 
           const opened = Date.now();
           const errorsAtOpen = (await walk.session.errors()).length;

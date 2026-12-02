@@ -3039,8 +3039,8 @@ that spec. Decided while implementing, each where the spec is silent:
   `NESTED_LINK` the link of the infrastructure cluster of `healthy`, whose
   control plane, of Cluster API, is a button; `NO_EMPTY_STATE` the element of
   the empty state of the list of the host, `.NoItems`, as the sessions find
-  it; `NO_TOOLTIP` the badge of a name, the name made longer than its cell and
-  the badge deaf to the pointer, which the tooltip of the host is bound to;
+  it; `NO_TOOLTIP` the badge of a name, replaced by a copy of it that holds the
+  name made longer than its cell and carries no tooltip of the host;
   `TWO_LINES` the button of the name, which keeps its text on one line itself;
   and `OVERFLOW` the page of the Clusters, taken out of the flow as the drawer
   of the details is, since the main layout of the host clips what overflows
@@ -3211,6 +3211,17 @@ readers, under the delegation for M1:
   the dash is the host's, and the rule asks the view to hide an optional row or
   to say "N/A" (P10). The rule reads the text of the value, which holds no
   dash.
+- Decided while making the plants agree with these readers: `NO_TOOLTIP`
+  puts in the place of the badge of a name a copy of it, which holds the name
+  made longer than its cell, and runs at the size of the walk. The walk hovers
+  a cell that is cut on the element that cuts it, by its test id, and waits
+  for that element to receive the pointer: a badge deaf to the pointer took no
+  hover, and showed no tooltip only once the bound of the tooltips had passed,
+  while the hover went on trying. The host binds the tooltip to the element of
+  the badge, with listeners of the pointer (freelens:tooltip.tsx:86-88), which
+  a copy does not carry. The check makes the window 1024 px wide for the rule
+  of the tooltips and gives it back, and the plant follows its row through
+  both.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on
