@@ -8,10 +8,11 @@
 // entry of the catalog, plants a defect in the page, runs the reader and the function of its check on it, and expects
 // the check to fail with the words of the plant; it undoes what it planted by loading the page again. A plant changes
 // the page itself, an element removed, emptied or moved, or a style set on the element, and finds what it changes by
-// the test ids that the sessions of the views use, never by the selector of the reader of its check. `COLOR`,
-// `DEAD_LINK` and `MISSING_ROW` are planted builds, made from a change that is no part of the pull request: their cases
-// run the check on the build that the application has, and are set only on such a build. The plants of the keyboard
-// path and `NO_RESET` run with the walk of the demo cluster and the resize, which the second pull request brings.
+// the test ids that the sessions of the views use, never by the selector of the reader of its check. The planted
+// builds `COLOR`, `DEAD_LINK` and `MISSING_ROW` are no case of this session: each is a patch of the views, kept on the
+// throwaway branch that sees the plants fail, and the walk itself, `pre-review.tests.ts`, fails on the build made from
+// it (SPEC-0007, "Notes and deviations"). The plants of the keyboard path and `NO_RESET` run with the walk of the demo
+// cluster and the resize, which the second pull request brings.
 //
 // This session is no module of the walk and no session that the command of the pass runs (P1): in a normal run every
 // case is skipped. The two writes, `WRITE` and `WRITE_CORE`, label an object of the fixtures through the API of the
@@ -30,7 +31,7 @@ import {
   recordRequests,
   reloadClusterFrame,
 } from "./extension-helpers";
-import { checkEntry, followReferences, openEntry, recordResponses } from "./pre-review-walk";
+import { checkEntry, openEntry, recordResponses } from "./pre-review-walk";
 import { writesOfAnyGroup, writesOfTheFrame } from "./tree-checks";
 
 import type { Frame } from "playwright";
@@ -231,14 +232,6 @@ const PLANTS: readonly Plant[] = [
       }),
     words: /a request failed with 404/,
   },
-  // The planted builds: the check runs on the build that the application has.
-  { name: "COLOR", entry: entryOf("clusters", "every-state"), plant: async () => undefined, words: /the word is/ },
-  {
-    name: "MISSING_ROW",
-    entry: entryOf("clusters", "every-state"),
-    plant: async () => undefined,
-    words: /rows read, where the header of the list states/,
-  },
 ];
 
 async function open(): Promise<DefinitionsSession | undefined> {
@@ -253,9 +246,7 @@ async function open(): Promise<DefinitionsSession | undefined> {
 
 // The variables of the plants of this session. `TEST_PLANT_WRITE` is also that of the planted write of the sessions of
 // the Clusters and of the tree: a run with it set plants a write in each, which each must see.
-const VARIABLES = [...PLANTS.map((plant) => plant.name), "DEAD_LINK", "WRITE", "WRITE_CORE"].map(
-  (name) => `TEST_PLANT_${name}`,
-);
+const VARIABLES = [...PLANTS.map((plant) => plant.name), "WRITE", "WRITE_CORE"].map((name) => `TEST_PLANT_${name}`);
 const planted = VARIABLES.some((name) => process.env[name]);
 const definitions = planted && (await appReady({ cluster: true, namespace: healthy })) ? await open() : undefined;
 
@@ -333,21 +324,6 @@ describe.skipIf(definitions === undefined)("the plants of the walk of the pass (
       300 * 1000,
     );
   }
-
-  it.runIf(process.env.TEST_PLANT_DEAD_LINK)(
-    "follows the references of a build that draws a link to an object that does not exist, and the check of what opened fails (DEAD_LINK)",
-    async () => {
-      const { problems } = await followReferences(
-        target(),
-        entryOf("cluster-details", "healthy"),
-        (from) => responses?.responses(from) ?? [],
-      );
-
-      console.log(`DEAD_LINK: ${problems.join("\n")}`);
-      expect(problems.some((problem) => /empty title|loading failed|answered 404/.test(problem))).toBe(true);
-    },
-    300 * 1000,
-  );
 
   for (const [name, resource, object] of [
     ["WRITE", "clusters.v1beta2.cluster.x-k8s.io", "Cluster"],

@@ -665,15 +665,16 @@ requests").
   `RAW_DIGITS`, `TWO_LINES`, `PARTS_TOGETHER`, `NO_TOOLTIP`, `OVERFLOW`,
   `NO_EMPTY_STATE`, `MISSING_PART`, `EMPTY_ROW`, `NESTED_LINK`, `OVERLAP`,
   `LOW_CONTRAST` (in `high-contrast`), `PAGE_ERROR`, `FAILED_REQUEST`, `WRITE`
-  and `WRITE_CORE`, and the planted builds `COLOR`, `DEAD_LINK` and
-  `MISSING_ROW`, set on a build made from a change that is no part of a pull
-  request. Each opens one entry, plants a defect in the page, found by the test
-  ids of the sessions of the views, runs the reader and the function of its
-  check and expects the check to fail with the words of the plant; the two
-  writes label an object of `healthy` through the API of the host in the frame,
-  and the end of the session removes the label through the scripts. The
-  command never runs this session (P1). The plants of the keyboard path and of
-  the resize come with the second part.
+  and `WRITE_CORE`. Each opens one entry, plants a defect in the page, found by
+  the test ids of the sessions of the views, runs the reader and the function
+  of its check and expects the check to fail with the words of the plant; the
+  two writes label an object of `healthy` through the API of the host in the
+  frame, and the end of the session removes the label through the scripts. The
+  command never runs this session (P1). The planted builds `COLOR`, `DEAD_LINK`
+  and `MISSING_ROW` are no case of it: each is a patch of the views on a branch
+  made to see the plants fail, and the walk itself fails on the build made from
+  it (SPEC-0007, "Notes and deviations"). The plants of the keyboard path and
+  of the resize come with the second part.
 - **Only reads.** `test/pre-review-read-only.test.ts` reads the modules of the
   walk, by the paths of P1, and fails on a call of kubectl with a verb other
   than `get` or with a verb that the call does not write, on kubectl run

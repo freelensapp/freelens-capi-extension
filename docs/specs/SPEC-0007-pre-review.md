@@ -3005,9 +3005,26 @@ that spec. Decided while implementing, each where the spec is silent:
   plants is set, `TEST_PLANT_<NAME>` with the names of the table of "Seen
   failing". `TEST_PLANT_WRITE` is also the variable of the planted write of
   the sessions of the Clusters and of the tree, so a run with it set plants a
-  write in each, which each must see. `COLOR`, `DEAD_LINK` and
-  `MISSING_ROW` run the check on the build that the application has, set
-  only on the build made for each.
+  write in each, which each must see.
+- Decided while fixing the reviews of this pull request: the planted builds
+  `COLOR`, `DEAD_LINK` and `MISSING_ROW` are no case of the session of the
+  plants. Each is a patch file of the throwaway branch that sees the plants
+  of this pull request fail, applied to the views before the build, in a job
+  of its own, where the walk itself fails on the build made from it, as a
+  patch of the branch of the screenshots planted a page of SPEC-0005. `COLOR`
+  gives the rule of a mark with a tone, `.mark.mark[data-tone]` of
+  `src/renderer/components/marks.module.scss`, the color `#8e9297`: run in
+  `freelens` light, the colors of P10 must fail on the marks of the lists,
+  the word not the color of what holds it, and the unit test of the
+  stylesheets fails on that branch too. `DEAD_LINK` changes the name at the
+  end of the link that `selfLinkOf` of `src/common/views/cluster-details.ts`
+  gives a reference: what a reference opened must fail on the states of F17,
+  and the failed requests of P9 on the GET answered 404, on the entries whose
+  references the walk follows. `MISSING_ROW` hands `KubeObjectListLayout` of
+  `src/renderer/pages/clusters-page-v1beta2.tsx` every row but the first:
+  every row must fail, the rows read fewer than the header of the list
+  states. Their cases, which ran the check on whatever build the application
+  had, are gone.
 - The unit test that the walk only reads lists `pre-review-real.tests.ts`
   among the modules of the walk as pending, and fails once it is there until
   it leaves the list.
