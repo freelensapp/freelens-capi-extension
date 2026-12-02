@@ -19,9 +19,10 @@
 // 2. the Machines of both Clusters, in the numbers, are those that `clusterctl describe cluster` prints of them, every
 //    Machine on a row of its own (`TREE_FLAGS`), and the Healthy ones those whose row shows `True`;
 // 3. `freelens-capi-mp`, Degraded, is among the Clusters that need a look, and `freelens-capi-md` is not;
-// 4. the controllers, on every view: no row of the list of the overview or of the page of the Clusters and no details
-//    of the two Clusters carry the mark Controller not available, and the notes of those details hold no controller
-//    that is not known, since every provider of the project runs there (P20).
+// 4. the controllers, on every view: no row of the list of the overview or of the page of the Clusters, no details of
+//    the two Clusters and no node of the tree of `freelens-capi-md`, every node expanded, carry the mark Controller not
+//    available, and the notes of those details hold no controller that is not known, since every provider of the
+//    project runs there (P20).
 //
 // Each side is read again until they agree, five minutes at most, as the controllers still write the objects. The
 // session writes nothing, and fails on any error that either process logs.
@@ -40,7 +41,7 @@ import {
 } from "./extension-helpers";
 import { extensionPageAddress } from "./extension-pages";
 import { describedTree, TREE_FLAGS, upgradePlanRows } from "./real-project-checks";
-import { tooltipLines } from "./tree-page";
+import { expandAll, openTree, rowInView, settledRows, tooltipLines } from "./tree-page";
 
 import type { Frame, Locator } from "playwright";
 
@@ -326,7 +327,7 @@ describe.skipIf(project === undefined)("the overview of the real project, agains
   );
 
   it(
-    "step 4: carries the mark Controller not available on no view, and no controller that is not known in the details of either Cluster (P20)",
+    "step 4: carries the mark Controller not available on no view, the tree of freelens-capi-md among them, and no controller that is not known in the details of either Cluster (P20)",
     async () => {
       const { frame } = opened();
       const overview = await openOverview();
@@ -361,6 +362,25 @@ describe.skipIf(project === undefined)("the overview of the real project, agains
         expect(text, name).not.toMatch(/controller of [^.]* is not known/i);
         await details.getByTestId("capi-cluster-details-close").click();
         await details.waitFor({ state: "detached", ...viewTimeout });
+      }
+
+      // The tree of freelens-capi-md, every node expanded: no node carries the mark, each node that is stale for another
+      // cause read in the tooltip of its cell Condition (SPEC-0006, "With the real project", 4).
+      const tree = await openTree(frame, NAMESPACE, MD);
+
+      await expandAll(tree);
+
+      const rows = await settledRows(tree);
+
+      expect(rows.length).toBeGreaterThan(0);
+      for (const row of rows.filter((each) => each.stale)) {
+        const lines = await tooltipLines(
+          frame,
+          opened().session.window,
+          (await rowInView(tree, row.id)).getByTestId("capi-tree-condition"),
+        );
+
+        expect(lines.join("\n"), row.id).not.toContain("Controller not available");
       }
       expect(await opened().session.errors()).toEqual([]);
     },
