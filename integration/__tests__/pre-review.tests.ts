@@ -336,6 +336,12 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
           for (const [index, entry] of group.entries()) {
             const where = `${entry.place} ${entry.state}`;
 
+            // After a failure of the environment the walk opens no entry, and records each that it did not open (P16).
+            if (environmentFailure !== undefined) {
+              for (const left of group.slice(index))
+                recordNotRun(left, `the environment failed: ${environmentFailure}`);
+              break;
+            }
             // A place that reached its limit, or the time after which its last entry would pass it, stops driving the
             // frame, and names every entry that it did not open.
             if (signal.aborted || Date.now() > deadline) {
@@ -364,7 +370,8 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
                 if (shots.environment.length > 0) {
                   environmentFailure = shots.environment.join("; ");
                   problems.push(...shots.environment);
-                  break;
+                  recordNotRun(entry, `the environment failed: ${environmentFailure}`);
+                  continue;
                 }
               }
 
@@ -414,10 +421,7 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
                   read: resized.read,
                   problems: resized.problems,
                 });
-                if (resized.environment.length > 0) {
-                  environmentFailure = resized.environment.join("; ");
-                  break;
-                }
+                if (resized.environment.length > 0) environmentFailure = resized.environment.join("; ");
               }
             } catch (error) {
               problems.push(
