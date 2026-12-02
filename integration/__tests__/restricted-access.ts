@@ -64,7 +64,8 @@ export const PAGE_KINDS: readonly Kind[] = [
 
 // The kinds of the read of the providers, which every view makes over the whole cluster, and, after a refusal there,
 // in the namespaces of the filter (SPEC-0006, P3, P20): the Deployments, by the selector of the label of a provider,
-// and the seven kinds of the operator, with no selector.
+// the seven kinds of the operator, with no selector, and the `Provider` objects of `clusterctl`, the inventory, which
+// the read reads while the overview holds it, with no selector either.
 export const DEPLOYMENTS: Kind = { group: "apps", version: "v1", plural: "deployments" };
 export const PROVIDER_LABEL_SELECTOR = "cluster.x-k8s.io/provider";
 export const OPERATOR_KINDS: readonly Kind[] = [
@@ -76,7 +77,8 @@ export const OPERATOR_KINDS: readonly Kind[] = [
   "ipamproviders",
   "runtimeextensionproviders",
 ].map((plural) => ({ group: OPERATOR, version: "v1alpha2", plural }));
-export const PROVIDERS_READ_KINDS: readonly Kind[] = [DEPLOYMENTS, ...OPERATOR_KINDS];
+export const INVENTORY: Kind = { group: "clusterctl.cluster.x-k8s.io", version: "v1alpha3", plural: "providers" };
+export const PROVIDERS_READ_KINDS: readonly Kind[] = [DEPLOYMENTS, ...OPERATOR_KINDS, INVENTORY];
 
 // The kinds that the tree of a Cluster reads beside them, through its models, in the namespace of its Cluster
 // (SPEC-0005, "What the tree reads", P6), at the versions that it reads.
