@@ -4742,3 +4742,26 @@ reviews of the pull request and its first run in CI (46957780232):
   of the third pull request.
 - **The catalog of the walk (SPEC-0007, P17).** The page of the overview has
   two entries on the cluster of the definitions, recorded in SPEC-0007.
+- **The minors of the reviews.** The real tier reads each side of step 1 again
+  until they agree, five minutes at most, and step 3 checks that
+  `freelens-capi-mp` is listed as Degraded; step 2 still compares the total of
+  the Machines and the group Healthy alone, since the groups of P4, Degraded and
+  in progress among them, are not the statuses of the column STATUS of
+  `clusterctl describe cluster`, and step 1 the number of the Clusters that each
+  provider serves, the two of the project, by its cell. Case 10 checks the
+  reason of the N/A of the version and of the namespace of the inventory; its
+  kinds and contracts stay checked as counted and not N/A, case 11 the part of
+  the providers alone, and case 14 the word Not known, which the unit cases of
+  the part of the providers hold with their reasons. The screenshots of the
+  restricted session beyond "Manual verification", `overview-not-counted` (case
+  2), `overview-inventory-refused` (case 10), `overview-definitions-refused`
+  (case 11) and `overview-one-namespace` (case 14), are kept, the states of the
+  overview that the check of the themes would otherwise not see. Step 2 of the
+  large management cluster measures the page of the Clusters first and the
+  overview second, on the stores that the page of the Clusters loaded, which the
+  overview reads warm; the log says it. The undo of the large set is registered
+  before its apply, and step 3 records the versions of its write and of its
+  undo. The unit cases hold the references inside the spec and the status of the
+  copies, the order of the counts of the cell Where, and the lines that
+  `clusterctl` v1.14.4 prints, a row colored by a terminal and a line of fewer
+  than four cells.

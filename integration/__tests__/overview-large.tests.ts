@@ -299,7 +299,7 @@ describe.skipIf(definitions === undefined)("the overview of a large management c
 
         console.log(`the page of the Clusters, ${LARGE_CLUSTERS} Clusters: ${JSON.stringify(clustersPage)}`);
         console.log(
-          `the overview, ${LARGE_CLUSTERS} Clusters and ${LARGE_CLUSTERS * (CLUSTER_WORKERS + 1)} Machines, to the end of the first pass, its long tasks the slices among them: ${JSON.stringify(overview)}`,
+          `the overview, ${LARGE_CLUSTERS} Clusters and ${LARGE_CLUSTERS * (CLUSTER_WORKERS + 1)} Machines, to the end of the first pass, its long tasks the slices among them, measured after the page of the Clusters, on the stores that it loaded: ${JSON.stringify(overview)}`,
         );
         // The limits that the first runs on a runner give, as SPEC-0006, "Notes and deviations" records them; until
         // then, the time of a view (P12).
