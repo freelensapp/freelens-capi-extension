@@ -84,6 +84,7 @@ import { refusalsNotSeen } from "./expected-refusals";
 import {
   appReady,
   catalogLists,
+  clusterFrameHost,
   connectApp,
   disconnectCluster,
   expectNoKamajiExtension,
@@ -1962,6 +1963,9 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
 
       try {
         await settle(await openPage());
+        // The list of the namespaces, which the grant below refuses, from the frame of the first cluster, on any page,
+        // from the grant until that cluster is disconnected.
+        stops.push(expectRefusals(["/api/v1/namespaces"], { anyPage: true }));
         await grant(NO_NAMESPACES);
         await disconnectCluster(session, IDENTITY.context);
         writeFileSync(
@@ -1970,21 +1974,28 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
           { mode: 0o600 },
         );
         await expect.poll(() => catalogLists(session, IDENTITY.namespacedContext), { timeout: 120 * 1000 }).toBe(true);
-        frame = await openCluster(session, IDENTITY.namespacedContext);
-        frameHost = new URL(frame.url()).host;
-        await selectNamespaces(frame, [HEALTHY]);
-        // The leave-outs of the session for the frame of the identity, registered again for the frame of this cluster:
-        // the read of the providers refused where this access refuses it, and the list of the namespaces, which the
-        // identity may not make, on any page.
+
+        // The leave-outs of the session for the frame of the identity, registered again for the frame of this cluster
+        // before it opens, by the host that its id in the catalog gives it: the frame lists the namespaces as it
+        // mounts, which the identity may not do, on any page, and the read of the providers is refused where this
+        // access refuses it.
+        const host = await clusterFrameHost(session, IDENTITY.namespacedContext);
+
         stops.push(
-          session.expectRefusals(
-            refusedProviderReads(NO_NAMESPACES, [...NAMESPACES, CONTROLLERS_NAMESPACE]).map((refusal) => ({
-              frameHost,
+          session.expectRefusals([
+            ...refusedProviderReads(NO_NAMESPACES, [...NAMESPACES, CONTROLLERS_NAMESPACE]).map((refusal) => ({
+              frameHost: host,
               ...refusal,
             })),
-          ),
-          expectRefusals(["/api/v1/namespaces"], { anyPage: true }),
+            { frameHost: host, path: "/api/v1/namespaces" },
+          ]),
         );
+        frame = await openCluster(session, IDENTITY.namespacedContext);
+        frameHost = new URL(frame.url()).host;
+        if (frameHost !== host) {
+          throw new Error(`The frame of ${IDENTITY.namespacedContext} has the host ${frameHost}, not ${host}`);
+        }
+        await selectNamespaces(frame, [HEALTHY]);
 
         // The part of the providers: read in the namespace of healthy alone, with the permission that covers the
         // rest, and every controller Not known with that reason.

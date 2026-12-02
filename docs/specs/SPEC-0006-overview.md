@@ -4770,3 +4770,19 @@ reviews of the pull request and its first run in CI (46957780232):
   copies, the order of the counts of the cell Where, and the lines that
   `clusterctl` v1.14.4 prints, a row colored by a terminal and a line of fewer
   than four cells.
+
+The second fix round of the fourth pull request, decided while fixing, after a
+narrow review of what the pull request writes:
+
+- **Case 14, its first part.** The frame of the cluster of the second file
+  lists the namespaces as it mounts, a new cluster having no accessible
+  namespaces (host, `renderer/frames/cluster-frame/cluster-frame.tsx:34`;
+  `renderer/components/namespaces/store.ts:106-113`), which the identity may
+  not do, and that refusal could arrive before the leave-outs for the frame
+  were registered. The case works out the host of the frame before it opens
+  it, the id of the cluster in the catalog, found by its name as
+  `openCluster` finds it, under the host of the root frame (`clusterFrameHost`
+  of `extension-helpers.ts`), registers its leave-outs first, the list of the
+  namespaces among them, and checks the host of the frame once it has opened.
+  The list of the namespaces from the frame of the first cluster is left out
+  from the grant that refuses it until that cluster is disconnected.
