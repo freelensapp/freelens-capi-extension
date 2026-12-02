@@ -20,6 +20,7 @@ import {
   isRawWord,
   judgedCells,
   keyboardProblems,
+  largeSizeProblems,
   NOT_FOUND_STATES,
   nestedLinkProblems,
   nothingRead,
@@ -29,6 +30,7 @@ import {
   overlapProblems,
   parseColor,
   partProblems,
+  pngSize,
   rawDigitProblems,
   rowCountProblems,
   rowsOfHeader,
@@ -330,6 +332,36 @@ describe("the rules of the kit that a page shows (P10)", () => {
       "/profile/FreelensDev/lens-local-storage/abc123.json",
     );
     expect(storageFileOf("/profile/FreelensDev", "abc123")).toBe("/profile/FreelensDev/lens-local-storage/abc123.json");
+  });
+});
+
+describe("the size of a screenshot (P12; F3)", () => {
+  // The signature of a PNG and its chunk IHDR, of 1920 by 1080, as a file begins.
+  const header = (width: number, height: number) => {
+    const bytes = new Uint8Array(24);
+    const view = new DataView(bytes.buffer);
+
+    bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+    view.setUint32(16, width);
+    view.setUint32(20, height);
+    return bytes;
+  };
+
+  it("read the size of a PNG from its header, and none of a file that is no PNG", () => {
+    expect(pngSize(header(1920, 1080))).toEqual({ width: 1920, height: 1080 });
+    expect(pngSize(header(2560, 1800))).toEqual({ width: 2560, height: 1800 });
+    expect(pngSize(new Uint8Array(24))).toBeUndefined();
+    expect(pngSize(header(1920, 1080).slice(0, 20))).toBeUndefined();
+  });
+
+  it("hold on a screenshot of the large size of 1920 by 1080, and fail on another size or on no PNG", () => {
+    expect(largeSizeProblems("clusters-every-state-1920.png", { width: 1920, height: 1080 })).toEqual([]);
+    expect(largeSizeProblems("clusters-every-state-1920.png", { width: 1280, height: 900 })).toEqual([
+      "clusters-every-state-1920.png is 1280 by 900, not 1920 by 1080",
+    ]);
+    expect(largeSizeProblems("clusters-every-state-1920.png", undefined)).toEqual([
+      "clusters-every-state-1920.png is no PNG, not 1920 by 1080",
+    ]);
   });
 });
 

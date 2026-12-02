@@ -14,8 +14,10 @@
 // cluster, are the last two of this module (P10, P11). Its name does not match `*.tests.ts`, so Vitest does not
 // collect it as a session.
 
-import { readFileSync } from "node:fs";
-import { CLUSTERS_COLUMN_IDS, entryName, TREE_COLUMNS } from "../../e2e/scripts/pre-review-catalog.mts";
+import { appendFileSync, readFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import * as path from "node:path";
+import { CLUSTERS_COLUMN_IDS, entryName, shotName, TREE_COLUMNS } from "../../e2e/scripts/pre-review-catalog.mts";
 import {
   colorProblems,
   contrastProblems,
@@ -27,6 +29,7 @@ import {
   focusBackProblems,
   judgedCells,
   keyboardProblems,
+  largeSizeProblems,
   NOT_FOUND_STATES,
   nestedLinkProblems,
   nothingRead,
@@ -34,6 +37,7 @@ import {
   overflowProblems,
   overlapProblems,
   partProblems,
+  pngSize,
   rawDigitProblems,
   rowCountProblems,
   storageFileOf,
@@ -44,6 +48,7 @@ import {
   underOf,
   widthProblems,
 } from "../../e2e/scripts/pre-review-checks.mts";
+import { cleanLine } from "../../e2e/scripts/pre-review-report.mts";
 import {
   extensionPageAddress,
   hostLists,
@@ -51,6 +56,7 @@ import {
   openExtensionPage,
   selectNamespaces,
 } from "./extension-helpers";
+import { shoot } from "./theme-shots";
 import { lineProblems, partsProblems } from "./tree-checks";
 import {
   allRows,
@@ -67,7 +73,7 @@ import {
 
 import type { Response as Answered, Frame, Locator, Page, Request } from "playwright";
 
-import type { Entry, Part, Rule } from "../../e2e/scripts/pre-review-catalog.mts";
+import type { Entry, Part, Rule, ShotWidth } from "../../e2e/scripts/pre-review-catalog.mts";
 import type {
   Box,
   Cell,
@@ -83,6 +89,7 @@ import type {
   Text,
   Widths,
 } from "../../e2e/scripts/pre-review-checks.mts";
+import type { WalkRecord } from "../../e2e/scripts/pre-review-report.mts";
 import type { AppSession } from "./extension-helpers";
 import type { MeasuredCell, MeasuredMarksCell } from "./tree-checks";
 
@@ -864,28 +871,44 @@ export async function checkEntry(
     // How many errors the session had collected before the entry opened; those after it are the entry's.
     readonly errorsBefore: number;
   },
-): Promise<{ problems: string[]; measured: string[]; read: Record<string, number> }> {
+): Promise<{
+  problems: string[];
+  measured: string[];
+  read: Record<string, number>;
+  byRule: Record<string, string[]>;
+}> {
   const where = entryName(entry);
   const problems: string[] = [];
   const measured: string[] = [];
   const read: Record<string, number> = {};
+  // The problems of each check of P9 and of each rule, which the records of the walk under the command keep apart (P13).
+  const byRule: Record<string, string[]> = {};
+  const push = (rule: string, found: readonly string[]) => {
+    problems.push(...found);
+    byRule[rule] = [...(byRule[rule] ?? []), ...found];
+  };
   const has = (rule: Rule) => entry.rules.includes(rule);
   const count = (rule: string, number: number) => {
     read[rule] = number;
-    problems.push(...nothingRead(where, rule, number));
+    push(rule, nothingRead(where, rule, number));
   };
+  const partsRead = await readParts(root, entry.parts);
 
-  problems.push(...partProblems(where, await readParts(root, entry.parts)));
-  problems.push(...failedRequestProblems(where, options.responses(options.since), entry.expects));
-  problems.push(
-    ...(await target.session.errors()).slice(options.errorsBefore).map((error) => `${where}: an error: ${error}`),
+  read.parts = partsRead.length;
+  push("parts", partProblems(where, partsRead));
+  read.requests = options.responses(options.since).length;
+  push("requests", failedRequestProblems(where, options.responses(options.since), entry.expects));
+  read.errors = 1;
+  push(
+    "errors",
+    (await target.session.errors()).slice(options.errorsBefore).map((error) => `${where}: an error: ${error}`),
   );
 
   if (has("nested-links")) {
     const controls = await readControls(root);
 
     count("nested-links", controls.length);
-    problems.push(...nestedLinkProblems(where, controls));
+    push("nested-links", nestedLinkProblems(where, controls));
   }
 
   const isList = entry.place === "clusters" || entry.place === "cluster-tree";
@@ -924,21 +947,21 @@ export async function checkEntry(
 
     if (has("empty-cells")) {
       count("empty-cells", judgedCells(rows.cells, columns).length);
-      problems.push(...emptyCellProblems(where, rows.cells, columns));
+      push("empty-cells", emptyCellProblems(where, rows.cells, columns));
       if (entry.place === "clusters")
-        problems.push(...rowCountProblems(where, rows.rows.length, await readHeader(target.frame)));
-      else problems.push(...treeWindowProblems(where, windows, last));
+        push("empty-cells", rowCountProblems(where, rows.rows.length, await readHeader(target.frame)));
+      else push("empty-cells", treeWindowProblems(where, windows, last));
     }
     if (has("raw-digits")) {
       count("raw-digits", rows.texts.length);
-      problems.push(...rawDigitProblems(where, rows.texts));
+      push("raw-digits", rawDigitProblems(where, rows.texts));
     }
     if (has("one-line")) {
       count("one-line", lines.size);
-      problems.push(
+      push("one-line", [
         ...lineProblems(where, [...lines.values()]),
         ...partsProblems([...parts.values()]).map((problem) => `${where}: ${problem}`),
-      );
+      ]);
     }
     // The tooltip of each cell that is cut, at the small size of P12, in the suite of a pull request as under the
     // command: the window is made that wide for the entry, once, and given back after, the resize of a column being
@@ -990,7 +1013,7 @@ export async function checkEntry(
       const cells = [...judged.values()];
 
       count("tooltips", cells.length);
-      problems.push(...tooltipProblems(where, cells));
+      push("tooltips", tooltipProblems(where, cells));
       measured.push(
         `${where}: at ${SMALL_WIDTH} px ${cells.filter((cell) => cell.cut).length} of ${cells.length} cells are cut, each read for its tooltip`,
       );
@@ -1001,18 +1024,18 @@ export async function checkEntry(
 
     if (has("empty-rows")) {
       count("empty-rows", details.rows.length);
-      problems.push(...emptyRowProblems(where, details.rows));
+      push("empty-rows", emptyRowProblems(where, details.rows));
     }
     if (has("raw-digits")) {
       count("raw-digits", details.texts.length);
-      problems.push(...rawDigitProblems(where, details.texts));
+      push("raw-digits", rawDigitProblems(where, details.texts));
     }
     groups.push(...details.boxes);
   }
   if (has("overlap")) {
     groups.push(...(await readHeaderParts(root)));
     count("overlap", groups.length);
-    problems.push(...overlapProblems(where, groups));
+    push("overlap", overlapProblems(where, groups));
 
     // The list of the tree, where the page draws one: a state that is not the happy one draws none.
     const treeList = listOf(treeOf(target.frame));
@@ -1022,7 +1045,7 @@ export async function checkEntry(
     );
     const overflow = overflowProblems(where, options.width, widths);
 
-    problems.push(...overflow.problems);
+    push("overlap", overflow.problems);
     measured.push(...overflow.measured);
   }
   if (has("empty-state")) {
@@ -1034,7 +1057,7 @@ export async function checkEntry(
         .evaluateAll((elements) => elements.map((element) => (element.textContent ?? "").trim()));
 
       count("empty-state", texts.length);
-      problems.push(...emptyStateProblems(where, texts));
+      push("empty-state", emptyStateProblems(where, texts));
     } else {
       count(
         "empty-state",
@@ -1048,7 +1071,7 @@ export async function checkEntry(
     if (entry.place === "cluster-tree") {
       const rows = await treeOf(target.frame).locator('[role="row"][id]').count();
 
-      if (rows > 0) problems.push(`${where}: a search that matches nothing leaves ${rows} rows`);
+      if (rows > 0) push("empty-state", [`${where}: a search that matches nothing leaves ${rows} rows`]);
     }
   }
   if (readsMarks) {
@@ -1060,8 +1083,9 @@ export async function checkEntry(
 
     if (has("colors")) {
       count("colors", found.length);
-      problems.push(
-        ...colorProblems(
+      push(
+        "colors",
+        colorProblems(
           where,
           found.map((mark) => mark.colors),
         ),
@@ -1075,11 +1099,11 @@ export async function checkEntry(
       );
 
       count("contrast", found.length);
-      problems.push(...contrast.problems);
+      push("contrast", contrast.problems);
       measured.push(...contrast.measured);
     }
   }
-  return { problems, measured, read };
+  return { problems, measured, read, byRule };
 }
 
 // Follows every reference of the details of an entry, each from the entry opened again, and judges what it opened
@@ -1373,7 +1397,7 @@ export async function checkKeyboard(
     start.tabIndex = -1;
     document.body.prepend(start);
     start.focus();
-    start.remove();
+    document.body.removeChild(start);
   });
   for (let count = 0; ; count++) {
     if (count === TAB_BOUND) {
@@ -1412,7 +1436,7 @@ export async function checkKeyboard(
 
     const color = getComputedStyle(probe).color;
 
-    probe.remove();
+    document.body.removeChild(probe);
     return color;
   });
   const judged: FocusControl[] = [
@@ -1479,4 +1503,69 @@ export async function checkKeyboard(
     );
   }
   return { problems, measured: keys.measured, read: controls.length };
+}
+
+// The records of a walk under the command (P13): the file that `TEST_PRE_REVIEW_RECORDS` names, in the folder of the
+// theme, with the variable the walk knows that it runs under the command, which photographs and makes the check of the
+// resize; none in the suite of a pull request.
+export function recordsFile(): string | undefined {
+  return process.env.TEST_PRE_REVIEW_RECORDS || undefined;
+}
+
+// The paths of this machine that no line of a folder holds: the checkout, the home and the temporary directory (P13).
+const MACHINE = {
+  checkout: path.resolve(import.meta.dirname, "..", ".."),
+  home: homedir(),
+  temporary: tmpdir(),
+};
+
+// Appends a record as it is made, cleaned of the paths of the machine by the function that cleans the report, so that a
+// walk cut by a limit leaves every record that it made (P13, P16).
+export function writeRecord(record: WalkRecord): void {
+  const file = recordsFile();
+
+  if (file !== undefined) appendFileSync(file, `${cleanLine(JSON.stringify(record), MACHINE)}\n`);
+}
+
+// The sizes that the walk takes beside 1280 by 900, from `TEST_PRE_REVIEW_SIZES`: all, or 1280 alone (P2, P12).
+export function walkSizes(): "all" | "base" {
+  return process.env.TEST_PRE_REVIEW_SIZES === "all" ? "all" : "base";
+}
+
+// The size of the window at each width of a screenshot: 900 px high, but the large one, 1080 (P12).
+function viewportOf(width: ShotWidth): { width: number; height: number } {
+  return { width, height: width === 1920 ? 1080 : 900 };
+}
+
+// The screenshots of an entry under the command (P12): at each width of each of its shots that the sizes of the walk
+// take, the window made that size, the pointer away from the rows, every drawer at the end of its slide, then given
+// back to 1280 by 900. Each file is recorded with its size, read back from it; a file of the large size that is not 1920
+// by 1080 is a failure of the environment, which it gives apart (F3; P16).
+export async function photograph(target: WalkTarget, entry: Entry): Promise<{ environment: string[]; files: number }> {
+  const window = target.session.window;
+  const environment: string[] = [];
+  let files = 0;
+
+  for (const shot of entry.shots) {
+    for (const width of shot.widths) {
+      if (width !== 1280 && walkSizes() !== "all") continue;
+      await window.setViewportSize(viewportOf(width));
+      await window.mouse.move(1, 1);
+      await slid(target.frame);
+
+      const file = shotName(entry, shot, width);
+      const at = await shoot(window, file, { css: true });
+
+      if (at === undefined) continue;
+
+      const size = pngSize(readFileSync(at));
+
+      files++;
+      writeRecord({ type: "shot", file, width: size?.width ?? 0, height: size?.height ?? 0 });
+      if (width === 1920) environment.push(...largeSizeProblems(file, size));
+    }
+  }
+  await window.setViewportSize(viewportOf(1280));
+  await slid(target.frame);
+  return { environment, files };
 }

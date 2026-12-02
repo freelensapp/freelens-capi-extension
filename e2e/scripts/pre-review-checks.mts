@@ -371,6 +371,32 @@ export function storageProblems(where: string, storage: unknown): string[] {
   return [`${where}: the storage holds ${JSON.stringify(entry ?? null)} for the table ${CLUSTERS_TABLE}, not {}`];
 }
 
+// P12: the size of a screenshot
+
+// The width and the height of a PNG file, from its header: the chunk IHDR, after the signature of eight bytes and the
+// length and the type of the chunk, gives both as numbers of four bytes; undefined for a file that is no PNG.
+export function pngSize(bytes: Uint8Array): { readonly width: number; readonly height: number } | undefined {
+  const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+  if (bytes.length < 24 || signature.some((byte, index) => bytes[index] !== byte)) return undefined;
+  if (String.fromCharCode(...bytes.slice(12, 16)) !== "IHDR") return undefined;
+
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
+  return { width: view.getUint32(16), height: view.getUint32(20) };
+}
+
+// A screenshot of the large size that is not 1920 by 1080, read back from its file, is a failure of the environment
+// (P12; F3): the viewport of the emulation was not the one asked.
+export function largeSizeProblems(
+  file: string,
+  size: { readonly width: number; readonly height: number } | undefined,
+): string[] {
+  return size?.width === 1920 && size.height === 1080
+    ? []
+    : [`${file} is ${size === undefined ? "no PNG" : `${size.width} by ${size.height}`}, not 1920 by 1080`];
+}
+
 // P10: what a reference opened
 
 // The test ids of the states of an object that is not found, not read or not valid, of the extension (R13).
