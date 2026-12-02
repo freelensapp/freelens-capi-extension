@@ -22,6 +22,7 @@ import {
   summedCounters,
   TREE_FLAGS,
   treeDifferences,
+  upgradePlanRows,
 } from "../integration/__tests__/real-project-checks";
 
 import type { ReadNode } from "../integration/__tests__/real-project-checks";
@@ -602,5 +603,36 @@ describe("the tree that clusterctl describe cluster prints with every row of an 
       "MachineDeployment freelens-capi-md-md-0-ttd2x: replicas 3/2 in the tree, 2/2 in clusterctl",
       "MachineDeployment freelens-capi-md-md-0-ttd2x: ready nothing in the tree, 1 in clusterctl",
     ]);
+  });
+});
+
+// The table of `clusterctl upgrade plan` (SPEC-0006, "With the real project", 1): the lines before its header skipped,
+// as its standard error holds the lines of progress and its standard output lines of words before the table, and each
+// row with the first four columns, the next version, which may hold spaces, left out.
+describe("the providers that clusterctl upgrade plan prints", () => {
+  it("reads the rows of each table, and nothing before its header or after it", () => {
+    const output = [
+      "Checking new release availability...",
+      "",
+      "Latest release available for the v1beta2 API Version of Cluster API (contract):",
+      "",
+      "NAME                    NAMESPACE                           TYPE                     CURRENT VERSION   NEXT VERSION",
+      "cluster-api             capi-system                         CoreProvider             v1.12.0           Already up to date",
+      "bootstrap-kubeadm       capi-kubeadm-bootstrap-system       BootstrapProvider        v1.12.0           Already up to date",
+      "",
+      "You are already up to date!",
+      "",
+    ].join("\n");
+
+    expect(upgradePlanRows(output)).toEqual([
+      { name: "cluster-api", namespace: "capi-system", type: "CoreProvider", version: "v1.12.0" },
+      {
+        name: "bootstrap-kubeadm",
+        namespace: "capi-kubeadm-bootstrap-system",
+        type: "BootstrapProvider",
+        version: "v1.12.0",
+      },
+    ]);
+    expect(upgradePlanRows("No provider\n")).toEqual([]);
   });
 });

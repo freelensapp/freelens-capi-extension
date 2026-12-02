@@ -1897,6 +1897,10 @@ export interface RealProjectSession extends TierSession {
   // of the project, which the sessions of the real tier compare the view with (SPEC-0004, "With the real project";
   // SPEC-0005, "With the real project").
   describeCluster(name: string, flags?: readonly string[]): Promise<string>;
+  // What `clusterctl upgrade plan` prints on its standard output, with the pinned clusterctl and the configuration of
+  // the scripts, from their local repository, with no network, writing nothing (SPEC-0006, "With the real project", 1;
+  // H21): the table of the providers that the session of the overview compares its part of the providers with.
+  upgradePlan(): Promise<string>;
   // The pinned files of S6 (SPEC-0004, P29), each checked against its pin: the package of the Sveltos extension, with
   // its file name and its SHA-256, and the definitions of the chart of Sveltos, each as its text.
   sveltos(): Promise<{
@@ -2022,6 +2026,7 @@ export async function openRealProject(): Promise<RealProjectSession> {
         clusterctl(await binary(), MANAGEMENT, ["describe", "cluster", name, "--namespace", NAMESPACE, ...flags], {
           quiet: true,
         }),
+      upgradePlan: async () => clusterctl(await binary(), MANAGEMENT, ["upgrade", "plan"], { quiet: true }),
       sveltos: async () => {
         const extension = sveltosExtensionPackage(pins, DOWNLOADS);
 

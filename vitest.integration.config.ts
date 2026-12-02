@@ -6,6 +6,7 @@ export const REAL_PROJECT_SESSIONS = [
   "integration/__tests__/clusters-real.tests.ts",
   "integration/__tests__/clusters-sveltos.tests.ts",
   "integration/__tests__/cluster-tree-real.tests.ts",
+  "integration/__tests__/overview-real.tests.ts",
 ];
 
 // The session of the large management cluster, which runs on the cluster of the definitions in a step of its own of the
