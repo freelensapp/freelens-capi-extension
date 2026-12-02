@@ -4820,7 +4820,13 @@ narrow review of what the pull request writes:
   page draws in the state of its list: the walk names the parts that it did
   not find. Step 1 of the run of the session alone saw rows of the list drawn
   while the counts of the filter still waited (P12; H8), where the CI at the
-  same head did not: a race of the page, left to the main session.
+  same head did not, a race left to the main session: once the first pass has
+  ended, the list shows the Clusters that the value keeps and leaves out one
+  whose result waits for an input (`filteredClusters`), while a count of the
+  filter waits as long as one Cluster waits (`countOf`), so rows and the
+  spinner of the counts stand together whenever a Cluster still waits after
+  the first pass; whether P12 asks the list to wait for every count, as the
+  step checks, or allows that, as the page does, is not decided here.
 - **The accessible namespaces of the cluster of the identity.** The profile
   keeps them, under an id that the next run gets again, so a run killed in the
   second part of case 14 could leave the namespace of `healthy` there, and the
