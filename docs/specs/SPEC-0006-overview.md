@@ -4829,3 +4829,6 @@ narrow review of what the pull request writes:
   and fails there, saying why, when it cannot; it empties them again at its
   end; and it finds the settings by the cluster of that name whose kubeconfig
   is the file of the identity, never by the name alone.
+- **The limit of the removal of the finalizers.** A unit case of the scripts
+  holds the limit of the one run of kubectl that patches them, 15 minutes,
+  which no case held before: its fake kubectl records the limit of each run.

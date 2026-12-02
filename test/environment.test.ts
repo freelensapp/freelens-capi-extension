@@ -2632,12 +2632,14 @@ describe("the objects that a session applies to a namespace of its own", () => {
     const free = { apiVersion: "v1", kind: "ConfigMap", metadata: { name: "c", namespace } };
     const requests: string[][] = [];
     const inputs: (string | undefined)[] = [];
-    // A session whose kubectl records what it is asked, and answers as a namespace that holds one object with a
-    // finalizer, and one without, until the apply creates it again, empty.
+    const timeouts: (number | undefined)[] = [];
+    // A session whose kubectl records what it is asked, with the input and the limit of each run, and answers as a
+    // namespace that holds one object with a finalizer, and one without, until the apply creates it again, empty.
     const session = {
-      kubectl: (args: string[], options?: { input?: string }) => {
+      kubectl: (args: string[], options?: { input?: string; timeout?: number }) => {
         requests.push(args);
         inputs.push(options?.input);
+        timeouts.push(options?.timeout);
         if (args[0] === "get" && args[1] === "namespace") return `namespace/${namespace}\n`;
         if (args[0] === "get" && args[1] === resources) {
           const created = requests.some((request) => request[0] === "create" && request[1] === "namespace");
@@ -2676,6 +2678,8 @@ describe("the objects that a session applies to a namespace of its own", () => {
       kind: "List",
       items: [{ apiVersion: "cluster.x-k8s.io/v1beta2", kind: "Machine", metadata: { name: "m", namespace } }],
     });
+    // Its limit, 15 minutes, about twice what the 3,200 objects of the large management cluster took a run each.
+    expect(timeouts[patch]).toBe(15 * 60_000);
   });
 });
 
