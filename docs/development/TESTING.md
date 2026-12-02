@@ -657,9 +657,9 @@ requests").
   group, but `POST /api/metrics`, and that every object of the fixtures kept
   its version.
   In the suite of a pull request it runs in the theme of the profile, at 1280 by
-  900, the window 1024 px wide for the rule of the tooltips of an entry and given
-  back after, and takes no screenshot and no resize of a column, which run under
-  the command alone.
+  900, the window 1024 px wide for the rule of the tooltips of an entry and
+  given back after, and takes no screenshot and no resize of a column, which
+  run under the command alone.
 - **The plants**, in `integration/__tests__/pre-review-plants.tests.ts`, each a
   case set by a variable `TEST_PLANT_<NAME>`: `BORDER`, `EMPTY_CELL`,
   `RAW_DIGITS`, `TWO_LINES`, `PARTS_TOGETHER`, `NO_TOOLTIP`, `OVERFLOW`,
@@ -753,7 +753,7 @@ requests").
   (SPEC-0028, P18). The walk of the pass before a milestone review,
   `integration/__tests__/pre-review.tests.ts`, opens every entry of its catalog
   on that cluster in the theme of the profile, with no screenshot and no
-  resize of a column, and checks last that the frames sent no write, to any group, and that
+  resize, and checks last that the frames sent no write, to any group, and that
   every object of the fixtures kept its version ("The walk of the pass before a
   milestone review"); its length is measured against the limit of the step in
   the first run of its pull request (SPEC-0007, F7). The sessions of the
