@@ -234,6 +234,14 @@ export function outputProblems(folder: string, checkout: string, state: string):
   return [];
 }
 
+// The refusal of an output folder of the first form that holds files, where a run of its own would rewrite another's
+// (P13); none for a folder that is not there or is empty, given by the names in it.
+export function newOutputProblems(names: readonly string[] | undefined): string[] {
+  return names === undefined || names.length === 0
+    ? []
+    : [`The folder of a run is new or empty, and --output holds ${names.length} files or folders`];
+}
+
 // The sessions that a walk of a cluster runs, in their order, one file in each invocation of Vitest (P2).
 export function sessionsOf(cluster: WalkCluster, walkOnly: boolean): string[] {
   const walk = cluster === "definitions" ? "pre-review.tests.ts" : "pre-review-real.tests.ts";

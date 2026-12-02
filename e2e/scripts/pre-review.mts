@@ -38,6 +38,7 @@ import {
   leftProblems,
   mainLogProblems,
   narrowedBy,
+  newOutputProblems,
   newXvfbFolder,
   outputProblems,
   PASS_ENDPOINT,
@@ -397,7 +398,10 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
   const commit = git(["rev-parse", "HEAD"]);
   const clean = git(["status", "--porcelain"]) === "";
   const output = resolve(args.output ?? runFolderOf(process.env, homedir(), new Date(), commit));
-  const refused = outputProblems(output, ROOT, stateFolder(process.env, homedir()));
+  const refused = [
+    ...outputProblems(output, ROOT, stateFolder(process.env, homedir())),
+    ...newOutputProblems(existsSync(output) ? readdirSync(output) : undefined),
+  ];
 
   if (refused.length > 0) throw new ArgumentRefusal(refused.join("; "));
 
@@ -510,6 +514,11 @@ async function walk(args: Extract<Arguments, { form: "walk" }>): Promise<number>
   }
 
   const output = resolve(args.output);
+  // Every form refuses a folder inside the checkout or the state folder of the scripts (P13).
+  const refused = outputProblems(output, ROOT, stateFolder(process.env, homedir()));
+
+  if (refused.length > 0) throw new ArgumentRefusal(refused.join("; "));
+
   const folder = join(output, themeFolder(args.theme));
   const records = join(folder, `${args.cluster}.records.jsonl`);
   const started = new Date().toISOString();
@@ -642,6 +651,10 @@ async function main(argv: readonly string[]): Promise<number> {
 
   if (args.form === "pass") return pass(args);
   if (args.form === "walk") return walk(args);
+
+  const refused = outputProblems(resolve(args.output ?? args.folders[0]), ROOT, stateFolder(process.env, homedir()));
+
+  if (refused.length > 0) throw new ArgumentRefusal(refused.join("; "));
   return report(args.folders, {
     asked: FULL_THEMES.flatMap((theme) =>
       (["definitions", "demo"] as const).map((cluster) => `${themeFolder(theme)} ${cluster}`),

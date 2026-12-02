@@ -12,6 +12,7 @@ import {
   leftProblems,
   mainLogProblems,
   narrowedBy,
+  newOutputProblems,
   newXvfbFolder,
   outputProblems,
   PASS_ENDPOINT,
@@ -207,6 +208,16 @@ describe("the folders and the profile of a run (P2, P13)", () => {
     expect(profileTakenProblems(undefined, "/tmp/pass-1")).toHaveLength(1);
     expect(profileTakenProblems("/tmp/pass-1", "/tmp/pass-1")).toHaveLength(1);
     expect(profileTakenProblems("/tmp/pass-1/Freelens", "/tmp/pass-1")).toHaveLength(1);
+  });
+});
+
+describe("the folder of a new run (P13)", () => {
+  it("refuse, in the first form, an output folder that holds files, and take one that is not there or is empty", () => {
+    expect(newOutputProblems(undefined)).toEqual([]);
+    expect(newOutputProblems([])).toEqual([]);
+    expect(newOutputProblems(["run.jsonl", "freelens-dark"])).toEqual([
+      "The folder of a run is new or empty, and --output holds 2 files or folders",
+    ]);
   });
 });
 
