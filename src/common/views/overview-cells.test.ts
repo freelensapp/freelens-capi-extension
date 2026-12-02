@@ -94,6 +94,17 @@ describe("the objects of a Cluster (P4, P6)", () => {
     ]);
   });
 
+  it("wait, a control plane whose Machines load and a class whose kind loads, so that the cell shows the spinner and the panel of the control planes waits", () => {
+    const machines = named(clustersOf(["healthy"], { pending: ["machines"] }).clusters, "healthy");
+    const classes = named(clustersOf(["healthy"], { pending: ["clusterClasses"] }).clusters, "healthy");
+
+    expect(machines.roles.controlPlane.map((object) => object.read.state)).toEqual(["pending"]);
+    expect(panelOf("ControlPlane", machines.roles.controlPlane)).toEqual({ kind: "ControlPlane", state: "pending" });
+    expect(classes.roles.clusterClass.map((object) => object.read.state)).toEqual(["pending"]);
+    expect(classes.roles.machines.every((object) => object.read.state === "read")).toBe(true);
+    expect(whereCell(classes).pending).toBe(true);
+  });
+
   it("give each of two Clusters of one namespace the MachineHealthChecks that name it in spec.clusterName alone", () => {
     const { clusters } = clustersOf(["healthy"], {}, (objects) => {
       const cluster = objects.find((object) => object.kind === "Cluster") as Fields;
