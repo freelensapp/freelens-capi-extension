@@ -335,6 +335,12 @@ describe("the overview of a management cluster (SPEC-0006, P4, P6, P9, P14, P16)
     expect(rule).toMatch(/min-height: 0;/);
   });
 
+  // The list layout of the host draws twenty rows of 33 px under its header, in the height that the stylesheet gives
+  // the list, 23 rows of 33 px (P6).
+  it("gives the list the height in which the list layout draws twenty rows (P6)", () => {
+    expect(declarationsOf(overview, ".list")).toMatch(/height: calc\(33px \* 23\);/);
+  });
+
   it("lets the list layout fill the list, below its content too", () => {
     const rule = declarationsOf(overview, ".layout");
 

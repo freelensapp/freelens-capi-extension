@@ -287,6 +287,30 @@ describe("the states that are not the happy one (P15)", () => {
     expect(screen.queryByTestId("capi-overview-providers")).toBeNull();
   });
 
+  it("says, with no Cluster served, that the cluster serves the kinds of the Cluster API Operator when it does, and gives the providers of the definitions their N/A and Not known with why", () => {
+    runInAction(() => {
+      host.crdStore.isLoaded = true;
+      host.crdStore.items = [
+        ...DEFINITIONS.filter((each) => each.getName() !== "clusters.cluster.x-k8s.io"),
+        definition("coreproviders.operator.cluster.x-k8s.io", "operator.cluster.x-k8s.io", "CoreProvider"),
+      ];
+    });
+    render(pageOf());
+
+    expect(screen.getByTestId("capi-overview-not-installed").textContent).toContain(
+      "This cluster serves the kinds of the Cluster API Operator.",
+    );
+
+    const row = screen
+      .getAllByTestId("capi-overview-provider")
+      .find((each) => within(each).getByTestId("capi-overview-provider-label").textContent === "control-plane-kubeadm");
+    const said = row?.textContent ?? "";
+
+    // The providers are read only where the cluster serves the Clusters at v1beta2 (P15).
+    expect(said).toContain("The providers are read only where the cluster serves the Clusters at v1beta2.");
+    expect(within(row as HTMLElement).getByTestId("capi-overview-controller").dataset.word).toBe("Not known");
+  });
+
   it("says that it is checking while the host has not registered the API of the Clusters", () => {
     render(pageOf());
 
@@ -347,6 +371,34 @@ describe("the states of the reads of the Clusters (P15)", () => {
       'Not counted: machines.cluster.x-k8s.io is forbidden: cannot list resource "machines" in the namespace "freelens-capi-rolling-out" Reading them takes list and watch on machines of cluster.x-k8s.io.',
     );
     expect(screen.queryByTestId("capi-overview-panel-Machine-title")).toBeNull();
+  });
+
+  it("titles a panel read in part so, its kind refused in a namespace that a later load added and read in the first", async () => {
+    const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS]);
+    const refusal = new Error("Failed to load /apis/cluster.x-k8s.io/v1beta2/machines", {
+      cause: {
+        kind: "Status",
+        code: 403,
+        message:
+          'machines.cluster.x-k8s.io is forbidden: cannot list resource "machines" in the namespace "freelens-capi-rolling-out"',
+      },
+    });
+
+    hold(stores, ["healthy", "rolling-out"]);
+    select(["freelens-capi-healthy"]);
+    render(pageOf());
+    await loadEvery(["freelens-capi-healthy"]);
+    await loadEvery(["freelens-capi-healthy"]);
+    if (stores.machines !== undefined) stores.machines.failures = [refusal];
+    select(["freelens-capi-healthy", "freelens-capi-rolling-out"]);
+    await loadEvery(["freelens-capi-rolling-out"]);
+    await loadEvery(["freelens-capi-rolling-out"], ["DevCluster"]);
+    await runSlices();
+
+    expect(screen.getByTestId("capi-overview-panel-Machine-title").textContent).toMatch(
+      /^Machines, read in part \(\d+\)$/,
+    );
+    expect(screen.getByTestId("capi-overview-panel-Cluster-title").textContent).toBe("Clusters (2)");
   });
 
   it("says, on a cluster that serves the Clusters at an older version alone, what the page of the Clusters says, with the providers from the definitions", () => {
@@ -928,6 +980,29 @@ describe("an error in one part (P15)", () => {
     expect(screen.getAllByText(/a ring that throws/).length).toBeGreaterThan(0);
     expect(screen.getByTestId("capi-overview-providers")).toBeDefined();
     expect(screen.getByTestId("capi-overview-why")).toBeDefined();
+  });
+});
+
+describe("the boundary of a part (P15)", () => {
+  it("draws the part again once the address of the page changes, its boundary keyed by the address", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const original = pieChart.getMockImplementation();
+
+    pieChart.mockImplementation(() => {
+      throw new TypeError("a ring that throws");
+    });
+    onTestFinished(() => {
+      if (original !== undefined) pieChart.mockImplementation(original);
+    });
+
+    const { show } = await opened(["healthy"]);
+
+    await runSlices();
+    expect(screen.queryByTestId("capi-overview-panels")).toBeNull();
+    if (original !== undefined) pieChart.mockImplementation(original);
+    act(() => show.set("all"));
+    expect(screen.getByTestId("capi-overview-panels")).toBeDefined();
+    expect(screen.queryAllByText(/a ring that throws/)).toHaveLength(0);
   });
 });
 
