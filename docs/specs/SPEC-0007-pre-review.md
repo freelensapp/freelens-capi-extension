@@ -3235,6 +3235,13 @@ readers, under the delegation for M1:
   fixtures does at its hyphens. `OVERFLOW` stays planted out of the flow: this
   pull request adds no reader of the widths of a view, and the plant widens
   the document, which the reader of the widths reads.
+- Decided while making the plants agree with these readers: a second
+  reference with the same text, or the same target, needs no other change than
+  the one above on the links of the host. The walk follows it through its own
+  control, by its place among those that share it, and judges that what opened
+  is what the reference read names, the details of the host at the address of
+  its `href`, or the target of its `data-capi-opens` (`openedProblems`), so a
+  control that is not the one read fails there.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on
