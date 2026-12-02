@@ -74,6 +74,7 @@ import {
   expectNoKamajiExtension,
   extensionPageAddress,
   installExtension,
+  navigate,
   navigateCluster,
   openCluster,
   openExtensionPage,
@@ -1906,10 +1907,8 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     stepTimeout,
   );
 
-  // Case 14 of SPEC-0006, "With a restricted identity", last, since it opens a cluster of the identity of its own. Its
-  // second part, the accessible namespaces of the cluster set in Freelens, is not run: they are a setting of the cluster
-  // in the profile of Freelens, which the settings of the cluster in the root frame write, and no session of this
-  // repository drives them yet (SPEC-0006, "Notes and deviations", the fourth pull request).
+  // Case 14 of SPEC-0006, "With a restricted identity", last, since it opens a cluster of the identity of its own, and
+  // its second part after it, which sets the accessible namespaces of the cluster of the identity in its settings.
   it(
     "case 14: an identity that may not list the namespaces, whose kubeconfig names the namespace of healthy, reads the providers in that namespace alone, which the part of the providers and the details of healthy say, every controller Not known with that reason (SPEC-0006, P3, P20; H13)",
     async () => {
@@ -1939,6 +1938,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await expect.poll(() => catalogLists(session, IDENTITY.namespacedContext), { timeout: 120 * 1000 }).toBe(true);
         frame = await openCluster(session, IDENTITY.namespacedContext);
         frameHost = new URL(frame.url()).host;
+        await selectNamespaces(frame, [HEALTHY]);
         // The leave-outs of the session for the frame of the identity, registered again for the frame of this cluster:
         // the read of the providers refused where this access refuses it, and the list of the namespaces, which the
         // identity may not make, on any page.
@@ -1982,6 +1982,92 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
           rmSync(namespacedFile, { force: true });
           frame = first.frame;
           frameHost = first.frameHost;
+        }
+      }
+    },
+    stepTimeout,
+  );
+
+  // The settings of the cluster of the identity in the root window, its section Namespace, where Accessible Namespaces
+  // lists the namespaces that the host takes for the cluster before it tries to list them (host,
+  // `main/cluster/cluster-connection.injectable.ts:648-651`), each written to the profile as it is added or removed.
+  async function accessibleNamespaces(): Promise<{ input: Locator; items: () => Promise<string[]>; list: Locator }> {
+    const { window } = opened().session;
+    const id = await window.evaluate(
+      (name) =>
+        globalThis.FreelensExtensionApi.Renderer?.Catalog.catalogEntities
+          .getItemsForApiKind("entity.k8slens.dev/v1alpha1", "KubernetesCluster")
+          .find((entity) => entity.getName() === name)
+          ?.getId(),
+      IDENTITY.context,
+    );
+
+    if (id === undefined) throw new Error(`The catalog does not list ${IDENTITY.context}`);
+    await navigate(window, `/entity/${id}/settings`);
+    await window.getByTestId("namespace-tab").click();
+    await window.getByTestId("namespace-header").waitFor(viewTimeout);
+
+    const input = window.locator('input[placeholder="Add new namespaces (comma-separated)..."]');
+    const list = window.locator(".EditableList").filter({ has: input });
+
+    await input.waitFor(viewTimeout);
+    return {
+      input,
+      list,
+      items: async () => (await list.locator(".el-item .el-value").allTextContents()).map((item) => item.trim()),
+    };
+  }
+
+  it(
+    "case 14, second part: the namespace of healthy among the accessible namespaces of the cluster in its settings, for an identity that may not list the namespaces, reads the providers in that namespace alone, which the part of the providers and the details of healthy say (SPEC-0006, P3, P20; H13)",
+    async () => {
+      const { session } = opened();
+      // The list of the namespaces, which the identity may not make, on any page of the frame of its first cluster; the
+      // refusals of the read of the providers there are those that the session leaves out for its whole length.
+      const stop = expectRefusals(["/api/v1/namespaces"], { anyPage: true });
+
+      try {
+        // The cluster of the first file, disconnected by the first part, with the access of that part: the namespace of
+        // healthy added to its accessible namespaces, which the host takes as it connects it.
+        const settings = await accessibleNamespaces();
+
+        await settings.input.fill(HEALTHY);
+        await settings.input.press("Enter");
+        await expect.poll(settings.items, viewTimeout).toEqual([HEALTHY]);
+        frame = await openCluster(session, IDENTITY.context);
+        frameHost = new URL(frame.url()).host;
+        await selectNamespaces(frame, [HEALTHY]);
+
+        const overview = await openOverview();
+
+        await expect.poll(() => providersNoticesOf(overview), viewTimeout).toContain(`read in ${HEALTHY} alone`);
+        expect(await providersNoticesOf(overview)).toContain("Reading the rest takes");
+        await expect
+          .poll(async () => [...new Set(await controllerWords(overview))], viewTimeout)
+          .toEqual(["Not known"]);
+
+        const page = await openPage();
+        const details = await detailsOfHealthy(page);
+        const cover = details.getByTestId("capi-details-providers-cover");
+
+        await cover.first().waitFor(viewTimeout);
+        expect(await cover.first().textContent()).toContain(`in the namespace ${HEALTHY} alone`);
+        await closeDetails(details);
+        expect(await session.errors()).toEqual([]);
+      } finally {
+        // The cluster disconnected before its refusals stop being left out, and its accessible namespaces emptied, also
+        // when a check failed, since they are written to the profile.
+        try {
+          await disconnectCluster(session, IDENTITY.context);
+        } finally {
+          stop();
+
+          const settings = await accessibleNamespaces();
+
+          for (let left = (await settings.items()).length; left > 0; left -= 1) {
+            await settings.list.locator(".el-item .el-value-remove .Icon").first().click();
+          }
+          await expect.poll(settings.items, viewTimeout).toEqual([]);
         }
       }
     },
