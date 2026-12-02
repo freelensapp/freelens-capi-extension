@@ -1235,6 +1235,14 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       await expect.poll(showOf, viewTimeout).toBe("holds:Machine");
       await expect.poll(async () => (await focused()).filter, viewTimeout).toBe("holds:Machine");
       expect((await focused()).inView).toBe(true);
+      // The rows: the Clusters of the states whose groups of "Why" hold one of Machines, as the expectations give them.
+      await expect
+        .poll(async () => idsOf(await allRowIds(overview)), viewTimeout)
+        .toEqual(
+          STATES.filter((state) => (EXPECTED_REASONS[state] ?? []).some((line) => line.startsWith("Machine | ")))
+            .map((state) => clusterOf(state).id)
+            .sort(),
+        );
 
       // Whether the page could bring the header of the list into view there (the facts that no probe reached, 2): where
       // the header stands once the door moved the focus, and where it stands once it is scrolled into view.
@@ -1267,11 +1275,26 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       const firstClusters = Number(
         ((await first.getByTestId("capi-overview-why-clusters").textContent()) ?? "").trim(),
       );
+      // The Clusters of that group, from the expectations: those of the states whose groups of "Why" hold its kind, its
+      // group and what it rests on, the first three cells of its row.
+      const firstGroup = (
+        await first.evaluate((row) =>
+          [...row.querySelectorAll(":scope > .TableCell")].map((cell) => (cell.textContent ?? "").trim()),
+        )
+      )
+        .slice(0, 3)
+        .join(" | ");
+      const firstIds = STATES.filter((state) =>
+        (EXPECTED_REASONS[state] ?? []).some((line) => line.startsWith(`${firstGroup} | `)),
+      )
+        .map((state) => clusterOf(state).id)
+        .sort();
 
+      expect(firstIds.length, firstGroup).toBe(firstClusters);
       await first.getByTestId("capi-overview-why-clusters").click();
       await expect.poll(() => (showOf() ?? "").startsWith("reason:"), viewTimeout).toBe(true);
       await expect.poll(async () => (await focused()).filter, viewTimeout).toBe(showOf());
-      await expect.poll(async () => (await allRowIds(overview)).length, viewTimeout).toBe(firstClusters);
+      await expect.poll(async () => idsOf(await allRowIds(overview)), viewTimeout).toEqual(firstIds);
 
       // The counts of control-plane-kamaji and of control-plane-kubeadm: the nine Kamaji Clusters, and those whose
       // control plane is a KubeadmControlPlane (P10).
@@ -1317,6 +1340,48 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       await keyboard.press("Enter");
       await expect.poll(showOf, viewTimeout).toBe("holds:Machine");
       await expect.poll(async () => (await focused()).filter, viewTimeout).toBe("holds:Machine");
+
+      // Tab from the title of the ring of the Clusters through every door of the page, in the order of P14: the panels,
+      // the counts of "Why" and its button, the names, the parts and the button of "What is changing", the counts of
+      // the providers, the buttons of the filter, and the list of the host. The namespace filter of the header, before
+      // the panels, is a select of the host that the walk does not enter, and the list of the host ends it.
+      await openOverview();
+      await overview.locator("h5").first().click();
+      await overview.getByTestId("capi-overview-panel-Cluster-title").focus();
+
+      const partOf = () =>
+        frame.evaluate(() => {
+          const element = document.activeElement as HTMLElement | null;
+
+          if (element === null) return "none";
+          if (element.closest(".ItemListLayout")) return "list";
+          if (element.getAttribute("data-testid") === "capi-overview-filter") return "filter";
+          return (
+            element
+              .closest<HTMLElement>(
+                '[data-testid="capi-overview-panels"], [data-testid="capi-overview-why"], [data-testid="capi-overview-changes"], [data-testid="capi-overview-providers"]',
+              )
+              ?.getAttribute("data-testid") ?? "elsewhere"
+          );
+        });
+      const walked = [await partOf()];
+
+      for (let press = 0; press < 150 && walked[walked.length - 1] !== "list"; press += 1) {
+        await keyboard.press("Tab");
+
+        const part = await partOf();
+
+        if (part !== walked[walked.length - 1]) walked.push(part);
+      }
+      console.log(`step 5, the doors by the keyboard: ${walked.join(", ")}`);
+      expect(walked).toEqual([
+        "capi-overview-panels",
+        "capi-overview-why",
+        "capi-overview-changes",
+        "capi-overview-providers",
+        "filter",
+        "list",
+      ]);
       expect(await session.errors()).toEqual([]);
     },
     stepTimeout,
