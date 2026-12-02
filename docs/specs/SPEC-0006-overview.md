@@ -4472,6 +4472,10 @@ the milestone:
   the overview finds them among the Machines labelled with the name of the
   Cluster, which every Machine of a Cluster carries, and leaves out a target
   with no such label, which the tree, finding it by its name, would give.
+- **The unit cases of the reviews.** Each rule of this pull request that a
+  mutation of its reviews left unchecked has a case, seen failing on that
+  mutation, but the sweep of the memo at the end of a pass: a cache, whose
+  removal changes no result that a case can see, and which has none.
 
 What the third pull request leaves. Nothing of point 3 of the plan: the part of
 case 14 of the restricted session on the overview went to the fourth pull
