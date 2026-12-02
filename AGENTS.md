@@ -1567,9 +1567,17 @@ logged by either process:
   problem and fails the case at its end, and checks last that the
   frames sent no request but a GET, to any group, but `POST /api/metrics`
   (`writesOfAnyGroup` of `tree-checks.ts`), and that every object of the
-  fixtures kept its version. It writes nothing; its screenshots and the resize
-  of a column run under the command of the pass, which the second part of
-  SPEC-0007 brings. `pre-review-plants.tests.ts` holds its planted runs, each a
+  fixtures kept its version. It writes nothing. Under the command of the pass,
+  `pnpm pre-review`, which names the file of its records in
+  `TEST_PRE_REVIEW_RECORDS`, it also takes the screenshots of each entry at the
+  sizes of `TEST_PRE_REVIEW_SIZES`, makes the check of the resize of a column on
+  the page of the Clusters, and appends a record of each check, measure and
+  screenshot, cleaned of the paths of the machine, with a closing line that says
+  how it ended; a failure of the environment there, `EnvironmentFailure`, ends
+  it, and it records each entry that it did not open. The reporter of the
+  command, `e2e/scripts/pre-review-reporter.mts`, writes a line for each case of
+  the other sessions that the command runs to the file of
+  `TEST_PRE_REVIEW_SESSIONS`. `pre-review-plants.tests.ts` holds its planted runs, each a
   case on a variable `TEST_PLANT_<NAME>` that the session of the plants alone
   reads, all skipped in a normal run: each opens one entry, runs the check on
   it, which must hold, plants a defect in the page by the test ids of the views,
@@ -1807,9 +1815,11 @@ helpers, and the fixtures from that of the session. Outside CI a session skips
 with a warning when Freelens dev does not answer or the cluster is not
 reachable; in CI (`CI` set) the run fails instead, so that a mistake in the
 workflow does not turn into a silent skip. Beside them, `TEST_SCREENSHOTS_DIR`
-names a folder where the session of the tree, the restricted session and the
-session of the two extensions together take the screenshots of the check of the
-themes, `TEST_THEME` and `TEST_THEME_VARIANT` the theme and the variant that the
+names a folder where the walk of the pass under its command, the restricted
+session and the session of the two extensions together take the screenshots of
+the check of the themes, the session of the tree taking none since the walk
+takes its nine (SPEC-0007, P8), `TEST_THEME` and `TEST_THEME_VARIANT` the theme
+and the variant that the
 profile of the run names, which the session of the tree checks, and the
 variables of the planted runs of a session plant them; a variable counts only
 when it holds a value.

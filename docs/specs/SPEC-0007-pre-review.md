@@ -3410,5 +3410,28 @@ report whose rows were all `not run`, with exit 2. The other three need the
 application, and are seen in CI: a theme that the host does not have, a start
 on another profile, and `--walk-only` on a run where every check holds.
 
+What the second pull request still leaves, in its own branch, before it is
+reviewed: the walk on the demo cluster, which is the rest of its row of the
+plan. That is the entries of the demo in the catalog (P7), every node of both
+trees checked and one of each kind photographed, with the views of the sidebar
+leaving the list of the pending views; the marks of TRY-IT.md, with the case of
+the test of the walkthrough on the document as it is for the marks (P15);
+`pre-review-real.tests.ts`, with the wait for the health of each Cluster of the
+demo (P6; F12), the references of the details of the demo, the keyboard path of
+`checkKeyboard` on one entry of each place and its plants, `NO_OUTLINE`,
+`NO_ENTER`, `NO_FOCUS_BACK` and the keyboard half of `MISSING_PART` (P11; F10),
+among the sessions of the real tier of `vitest.integration.config.ts` and in the
+paths of `test-environment.yaml`, leaving the list of the pending modules of
+the test that the walk only reads; TRY-IT.md, part 5, the theme, what the pass
+leaves and the activities of `freelens-capi-mp`, never Idle; TESTING.md, the
+session in "Tests of the real tier"; the rules of P10 that read every size at
+the small and the large sizes of a walk that takes them, of which the walk reads
+the overflow at 1280 alone; `EnvironmentFailure` at the other places of the
+harness that P16 lists; and the measure of the walk of the demo, of the start
+and of the command (F7). The third pull request keeps its row: the workflow of
+the pass, with the argument of the third form for the walks that a run asked,
+the first full run in CI, and the three planted runs of the command that need
+the application.
+
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).
