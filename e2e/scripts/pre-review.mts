@@ -323,6 +323,18 @@ async function waitForStart(started: Started, mainLog: string): Promise<void> {
     await pause(5000);
   }
 
+  // The folder of `xvfb-run` that the start made, read once its endpoint answers, so that the end removes that folder
+  // alone and never one that another process made meanwhile (P2).
+  if (linux) {
+    const made = newXvfbFolder(
+      started.xvfbBefore,
+      readdirSync(tmpdir()).filter((name) => name.startsWith("xvfb-run.")),
+    );
+
+    started.xvfbFolder = made.folder;
+    if (made.note !== undefined) console.log(made.note);
+  }
+
   const problems = mainLogProblems(readFileSync(mainLog, "utf8"));
 
   if (problems.length > 0) throw new EnvironmentStop(problems.join("; "));
@@ -333,7 +345,7 @@ async function waitForStart(started: Started, mainLog: string): Promise<void> {
 // endpoint must not answer. The folder of `xvfb-run` that its start made is removed by name. What is left is a failure
 // of the environment, which it names.
 async function endFreelens(started: Started): Promise<string[]> {
-  const { pid, xvfbBefore } = started;
+  const { pid } = started;
 
   // With no id of the start, `pgrep -s 0` would read the session of the command itself.
   if (pid <= 0) return ["The start of the application gave no process id, so its end could not be read"];
@@ -367,15 +379,7 @@ async function endFreelens(started: Started): Promise<string[]> {
   const problems = leftProblems(leftNow());
 
   if (await answers(ENDPOINT)) problems.push(`Something still answers on ${ENDPOINT} after the end`);
-  if (linux) {
-    const made = newXvfbFolder(
-      xvfbBefore,
-      readdirSync(tmpdir()).filter((name) => name.startsWith("xvfb-run.")),
-    );
-
-    if (made.folder !== undefined) rmSync(join(tmpdir(), made.folder), { recursive: true, force: true });
-    else console.log(made.note);
-  }
+  if (started.xvfbFolder !== undefined) rmSync(join(tmpdir(), started.xvfbFolder), { recursive: true, force: true });
   console.log(`The end of the application recorded ${recorded.length} processes of its start`);
   return problems;
 }
