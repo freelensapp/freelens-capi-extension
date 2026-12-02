@@ -33,6 +33,7 @@ import {
   reloadClusterFrame,
 } from "./extension-helpers";
 import { checkEntry, openEntry, recordResponses } from "./pre-review-walk";
+import { checkTheme } from "./theme-shots";
 import { writesOfAnyGroup, writesOfTheFrame } from "./tree-checks";
 
 import type { Frame, Locator } from "playwright";
@@ -413,9 +414,13 @@ describe.skipIf(definitions === undefined)("the plants of the walk of the pass (
     }
   };
 
-  function target(theme = process.env.TEST_THEME || "freelens"): WalkTarget {
+  // The themes that the two frames show, read once the cluster is open: the judge of the contrast takes the theme that
+  // the frames show, never the one that a plant names.
+  let themes: string[] = [];
+
+  function target(): WalkTarget {
     if (!session || !frame) throw new Error("The cluster is not open");
-    return { session, frame, everyState, withNoCluster: "default", theme };
+    return { session, frame, everyState, withNoCluster: "default", theme: themes[0] ?? "" };
   }
 
   beforeAll(async () => {
@@ -427,6 +432,12 @@ describe.skipIf(definitions === undefined)("the plants of the walk of the pass (
     // The plants install no Kamaji extension, as the walk installs none (SPEC-0028, P17).
     await expectNoKamajiExtension(session);
     frame = await openKindCluster(session);
+    themes = (
+      await checkTheme([
+        ["the root frame", session.window],
+        ["the frame of the cluster", frame],
+      ])
+    ).map((theme) => theme.name ?? "");
   }, 300 * 1000);
 
   afterAll(async () => {
@@ -464,7 +475,7 @@ describe.skipIf(definitions === undefined)("the plants of the walk of the pass (
     it.runIf(process.env[`TEST_PLANT_${plant.name}`])(
       `plants ${plant.name} on ${plant.entry.place} ${plant.entry.state}, and its check fails`,
       async () => {
-        const walk = target(plant.theme);
+        const walk = target();
         const width = plant.width ?? VIEWPORT.width;
         const check = async (root: Locator, since: number, errorsBefore: number) =>
           (
@@ -476,6 +487,13 @@ describe.skipIf(definitions === undefined)("the plants of the walk of the pass (
             })
           ).problems;
 
+        // A plant that names a theme runs in it, which the frames must show: the profile of the run sets it.
+        if (plant.theme !== undefined) {
+          expect(
+            themes,
+            `${plant.name} runs in the theme ${plant.theme}, which the profile of the run must set`,
+          ).toEqual([plant.theme, plant.theme]);
+        }
         try {
           await walk.session.window.setViewportSize({ width, height: VIEWPORT.height });
 

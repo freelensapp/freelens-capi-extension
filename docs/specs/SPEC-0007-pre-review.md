@@ -3057,6 +3057,12 @@ that spec. Decided while implementing, each where the spec is silent:
   before it, the undo of each write, the disconnect and the close, and fails
   last with every step that failed; and the session expects no Kamaji
   extension in the profile, as the walk does.
+- Decided while fixing the reviews of this pull request: the session of the
+  plants reads the theme that both frames show once the cluster is open, with
+  the case of the theme of the walk, and its checks judge the contrast in that
+  theme, never in the one that a plant names; `LOW_CONTRAST` fails at its
+  start, naming the theme, when the frames do not show `high-contrast`, which
+  the profile of its run sets.
 - The unit test that the walk only reads lists `pre-review-real.tests.ts`
   among the modules of the walk as pending, and fails once it is there until
   it leaves the list.
