@@ -98,7 +98,7 @@ import type { Show, ShowKind } from "../../common/views/overview-address";
 import type { OverviewCluster, WhereCell } from "../../common/views/overview-cells";
 import type { ChangeRow } from "../../common/views/overview-changes";
 import type { OverviewObject, Panel, PanelKind, PanelRead } from "../../common/views/overview-counts";
-import type { FilterCluster } from "../../common/views/overview-filter";
+import type { FilterButton, FilterCluster } from "../../common/views/overview-filter";
 import type { ProviderDefinitions, ProviderRow, ProvidersNotice } from "../../common/views/overview-providers";
 import type { ReasonGroup, Reasons } from "../../common/views/overview-reasons";
 import type { ReadsState } from "../../common/views/read-state";
@@ -254,6 +254,14 @@ class OverviewModel extends ListModel {
   #time: { index: ContextIndex; tick: number; now: number } | undefined;
   #early: { index: ContextIndex; now: number; clusters: readonly EarlyCluster[] } | undefined;
   #picture: { key: string; picture: Picture; providers: readonly ProviderRow[] } | undefined;
+  #filter:
+    | {
+        picture: Picture;
+        show: string;
+        filtered: ReturnType<typeof filteredClusters>;
+        buttons: readonly FilterButton[];
+      }
+    | undefined;
   readonly #ids = new WeakMap<ContextIndex, number>();
   #nextId = 0;
 
@@ -296,6 +304,25 @@ class OverviewModel extends ListModel {
       };
     }
     return this.#early.clusters;
+  }
+
+  // The rows that the filter keeps and its buttons, computed again only when what the parts show or the value of `show`
+  // changes, and never at a render that changes neither (P7, P12).
+  filterOf(
+    picture: Picture,
+    show: Show,
+  ): { readonly filtered: ReturnType<typeof filteredClusters>; readonly buttons: readonly FilterButton[] } {
+    const value = JSON.stringify(show);
+
+    if (this.#filter === undefined || this.#filter.picture !== picture || this.#filter.show !== value) {
+      this.#filter = {
+        picture,
+        show: value,
+        filtered: filteredClusters(show, picture.filter, picture.firstPassEnded),
+        buttons: filterButtons(show, picture.filter, picture.reasons),
+      };
+    }
+    return this.#filter;
   }
 
   // What the parts show, computed again only when its key changes.
@@ -1108,12 +1135,11 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
   );
   const outcome = listOutcome(reads, clustersKey);
   const clustersUnread = outcome.state === "restricted" || outcome.state === "failed";
-  const filtered = filteredClusters(address.show, picture.filter, picture.firstPassEnded);
+  const { filtered, buttons } = model.filterOf(picture, address.show);
   const shownIds = new Set(filtered.state === "shown" ? filtered.ids : []);
   const listItems = items.filter((cluster) => shownIds.has(clusterIdOf(cluster)));
   const ready = filtered.state === "shown" && isListReady(reads, clustersKey, items.length);
   const header = !ready ? "none" : notices.notCounted ? "not-counted" : "count";
-  const buttons = filterButtons(address.show, picture.filter, picture.reasons);
   const selected = reads.filter;
   const empty = emptyWordsOf({ count: selected?.namespaces.length ?? 0, every: selected?.selectedAll ?? true });
   const cellsOf = (cluster: Cluster): (RowCells & { readonly pending: boolean }) | undefined =>

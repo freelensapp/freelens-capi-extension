@@ -6,7 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { CAPTURE, fixtureSet, ofKind } from "../../../test/fixture-sets";
 import { Common, host, Renderer } from "../../../test/freelens-extensions";
 import { DEFINITIONS, DEV_CLUSTERS, hostObject, serve } from "../../../test/host-stores";
+import { statusOf } from "../../common/status/index";
+import { changeRows } from "../../common/views/overview-changes";
 import { OVERVIEW_GROUPS } from "../../common/views/overview-counts";
+import { filterButtons, filteredClusters } from "../../common/views/overview-filter";
+import { reasonsOf } from "../../common/views/overview-reasons";
 import { mountedPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
 import { ClustersPage } from "./clusters-page-v1beta2";
@@ -16,6 +20,36 @@ import type { Renderer as Extensions } from "@freelensapp/extensions";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { ApiName, FakeStore, HostObject } from "../../../test/host-stores";
+import type * as Status from "../../common/status/index";
+import type * as Changes from "../../common/views/overview-changes";
+import type * as Filter from "../../common/views/overview-filter";
+import type * as Reasons from "../../common/views/overview-reasons";
+
+// The model, the groups of "Why", the filter and the rows of "What is changing", counted where the page calls them
+// (P12).
+vi.mock("../../common/status/index", async (importOriginal) => {
+  const actual = await importOriginal<typeof Status>();
+
+  return { ...actual, statusOf: vi.fn(actual.statusOf) };
+});
+
+vi.mock("../../common/views/overview-reasons", async (importOriginal) => {
+  const actual = await importOriginal<typeof Reasons>();
+
+  return { ...actual, reasonsOf: vi.fn(actual.reasonsOf) };
+});
+
+vi.mock("../../common/views/overview-filter", async (importOriginal) => {
+  const actual = await importOriginal<typeof Filter>();
+
+  return { ...actual, filterButtons: vi.fn(actual.filterButtons), filteredClusters: vi.fn(actual.filteredClusters) };
+});
+
+vi.mock("../../common/views/overview-changes", async (importOriginal) => {
+  const actual = await importOriginal<typeof Changes>();
+
+  return { ...actual, changeRows: vi.fn(actual.changeRows) };
+});
 
 // The cases of SPEC-0006, "Tests", "Unit", `overview-page.test.tsx` (P1 to P16), on the stub of the SDK, which gives
 // the `StatusCard`, the `PieChart`, `getOverviewStyle()` and the active theme as the host declares them: the page with
@@ -454,5 +488,99 @@ describe("an error in one part (P15)", () => {
     expect(screen.getAllByText(/a ring that throws/).length).toBeGreaterThan(0);
     expect(screen.getByTestId("capi-overview-providers")).toBeDefined();
     expect(screen.getByTestId("capi-overview-why")).toBeDefined();
+  });
+});
+
+// The two cases of `overview-counts.test.ts` that the second pull request left to the page, which need its computation
+// (SPEC-0006, "Notes and deviations"): they are here, with the page that computes.
+describe("the computation of the page (P3, P12; H19)", () => {
+  it("evaluates again, for a change of one Machine, that Machine and the objects whose context holds it, and no other, and computes the groups, the filter and the rows for that change and never at a render", async () => {
+    const details = param();
+    const { stores } = await opened(["healthy"], param(), details);
+
+    await runSlices();
+
+    const objects = fixtureSet("healthy");
+    const worker = ofKind<KubeObject>(objects, "Machine").find(
+      (machine) => machine.metadata.labels?.["cluster.x-k8s.io/control-plane"] === undefined,
+    ) as KubeObject;
+    const set = ofKind<KubeObject>(objects, "MachineSet").find((each) =>
+      worker.metadata.ownerReferences?.some((owner) => owner.name === each.metadata.name),
+    ) as KubeObject;
+    const deployment = set.metadata.ownerReferences?.find((owner) => owner.kind === "MachineDeployment")?.name;
+    const checks = ofKind<KubeObject>(objects, "MachineHealthCheck")
+      .filter((check) =>
+        ((check.status as { targets?: string[] } | undefined)?.targets ?? []).includes(worker.metadata.name),
+      )
+      .map((check) => `MachineHealthCheck/${check.metadata.name}`);
+    const evaluated = vi.mocked(statusOf);
+    const counted = [
+      vi.mocked(reasonsOf),
+      vi.mocked(filterButtons),
+      vi.mocked(filteredClusters),
+      vi.mocked(changeRows),
+    ];
+
+    evaluated.mockClear();
+    for (const spy of counted) spy.mockClear();
+    act(() => {
+      stores.machines?.set(
+        (stores.machines?.items ?? []).map((machine) =>
+          machine.getName() === worker.metadata.name
+            ? hostObject({
+                ...(worker as unknown as Record<string, unknown>),
+                metadata: {
+                  ...worker.metadata,
+                  resourceVersion: "changed",
+                  labels: { ...worker.metadata.labels, a: "b" },
+                },
+              })
+            : machine,
+        ),
+      );
+    });
+    await runSlices();
+
+    const names = evaluated.mock.calls.map(
+      ([object]) => `${String(object.kind)}/${String((object.metadata as { name?: string }).name)}`,
+    );
+
+    expect(new Set(names)).toEqual(
+      new Set([
+        `Machine/${worker.metadata.name}`,
+        `MachineSet/${set.metadata.name}`,
+        `MachineDeployment/${deployment}`,
+        "Cluster/freelens-capi-healthy",
+        ...checks,
+      ]),
+    );
+
+    // Once for each change of the results, the change of the Cluster and the end of the pass that took the Machine.
+    const calls = counted.map((spy) => spy.mock.calls.length);
+
+    for (const count of calls) expect(count).toBeLessThanOrEqual(2);
+    // A render that changes no result, as the details opening over the page, computes none of them again.
+    act(() => details.set("freelens-capi-healthy/freelens-capi-healthy"));
+    expect(screen.getByTestId("capi-cluster-details")).toBeDefined();
+    expect(counted.map((spy) => spy.mock.calls.length)).toEqual(calls);
+  });
+
+  it("counts a copy that a store keeps of a namespace that the filter left in no panel, in no count of the filter, in no group of Why and in no row", async () => {
+    await opened(["healthy", "rolling-out"], param("all"));
+    await runSlices();
+    expect(screen.getByTestId("capi-overview-panel-Cluster-title").textContent).toBe("Clusters (2)");
+
+    // The filter leaves the namespace of rolling-out; the stores still hold its objects, as the host keeps them (H19).
+    act(() => select(["freelens-capi-healthy"]));
+    await runSlices();
+
+    expect(screen.getByTestId("capi-overview-panel-Cluster-title").textContent).toBe("Clusters (1)");
+    expect(screen.getByTestId("capi-overview-panel-Machine-title").textContent).toBe("Machines (3)");
+    expect(screen.getAllByTestId("capi-overview-filter").map((button) => button.textContent)).toContain(
+      "Every Cluster 1",
+    );
+    expect(lastLayout().items.map((cluster) => cluster.getName())).toEqual(["freelens-capi-healthy"]);
+    expect(screen.getByTestId("capi-overview-why-none")).toBeDefined();
+    expect(screen.queryByTestId("capi-overview-change")).toBeNull();
   });
 });
