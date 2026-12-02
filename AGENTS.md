@@ -310,6 +310,8 @@ test/controllers-deployments.test.ts # Unit tests of the Deployments of the sess
 test/request-checks.test.ts      # Unit tests of what the sessions decide of the requests of the renderer: those of
                                  #   `kamaji.clastix.io` and those that read a Secret (SPEC-0028, "Safety")
 test/definition-fields.test.ts   # Unit tests of what the sessions read of a definition, with a jsonpath and no schema
+test/pre-review-*.test.ts        # Unit tests of the walk of the pass before a milestone review (SPEC-0007): its
+                                 #   catalog, the functions that judge what it reads, and that its modules write nothing
 test/tree-read-rows.ts           # The rows of the page of the tree as the sessions read them, made from its cells
 test/tree-*.test.ts              # Unit tests of what the sessions of the tree read and decide, and of their
                                  #   expectations, against the model and the tree of the fixtures
@@ -1561,7 +1563,39 @@ logged by either process:
   extension, which leaves the list of the enabled extensions of Freelens 2.1.0
   without it. With `TEST_PLANT_TENANT_READ` set it lists the
   TenantControlPlanes from the frame while the Kamaji extension is disabled,
-  and with `TEST_PLANT_SECRET_READ` the Secrets of the namespace.
+  and with `TEST_PLANT_SECRET_READ` the Secrets of the namespace, each a
+  branch inside the case that it plants for, so that a run with neither
+  registers no planted case (SPEC-0007, P8).
+- `pre-review.tests.ts` is the walk of the pass before a milestone review on
+  the cluster of the definitions (SPEC-0007, P5 to P11), with the namespaces
+  of the fixtures of every state: it reads the theme of both frames, which it
+  checks when `TEST_THEME` and `TEST_THEME_VARIANT` name one, then, in a case
+  for each place of its catalog, `e2e/scripts/pre-review-catalog.mts`, each
+  with a limit, the places sharing 13 minutes of the step, one at a time, after
+  a check of the window of the fixtures, opens each entry, waits for its parts
+  and runs on it the readers of `pre-review-walk.ts` and the functions of
+  `e2e/scripts/pre-review-checks.mts` that judge them, each rule on the
+  entries that the catalog gives it: no error and no failed request, the
+  parts, no link in a link where a view draws one, no empty cell or row, no
+  raw run of digits, a cell on one line with its parts apart, a cell that is
+  cut with its tooltip, read with the window 1024 px wide for the entry and
+  given back after, the empty state of a filter that matches nothing, nothing
+  that overlaps or overflows, the colors and the contrast of the marks, and,
+  on `healthy` and `deleting`, every reference of the details followed to what
+  it names; a reader that read nothing fails its check. It records every
+  problem and fails the case at its end, and checks last that the
+  frames sent no request but a GET, to any group, but `POST /api/metrics`
+  (`writesOfAnyGroup` of `tree-checks.ts`), and that every object of the
+  fixtures kept its version. It writes nothing; its screenshots and the resize
+  of a column run under the command of the pass, which the second part of
+  SPEC-0007 brings. `pre-review-plants.tests.ts` holds its planted runs, each a
+  case on a variable `TEST_PLANT_<NAME>` that the session of the plants alone
+  reads, all skipped in a normal run: each opens one entry, runs the check on
+  it, which must hold, plants a defect in the page by the test ids of the views,
+  on the element that the reader of the check reads, and expects the check to
+  fail with its words; `WRITE` and `WRITE_CORE` label the Cluster and the
+  Namespace of `healthy` through the API of the host, and its end removes the
+  labels through the scripts.
 
 The sessions of the real tier, `clusters-real.tests.ts`,
 `clusters-sveltos.tests.ts` and `cluster-tree-real.tests.ts`, open the cluster
@@ -1762,11 +1796,14 @@ are in `extension-pages.ts`, as pure functions. The sessions of the tree share
 page test runs in jsdom too, and gives their outline, `tree-checks.ts`, what
 they decide as pure functions, and `tree-expectations.ts`, what they expect,
 written by hand; the session of the tree makes its large Cluster with
-`large-cluster.ts`. What a session decides of the requests of the renderer,
-those that ask for something of `kamaji.clastix.io` and those that read a
-Secret, is in `request-checks.ts`, and the fields that a session reads of a
-definition, with the jsonpath that asks kubectl for them alone and not for the
-whole definition, with its schema, in `definition-fields.ts`, both as pure
+`large-cluster.ts`. The session of the tree and the walk of the pass share the
+case of the theme and the screenshot of the window, `theme-shots.ts`, and the
+sessions of the walk share `pre-review-walk.ts`, its readers and its loop over
+the entries of the catalog. What a session decides of the requests of the
+renderer, those that ask for something of `kamaji.clastix.io` and those that
+read a Secret, is in `request-checks.ts`, and the fields that a session reads
+of a definition, with the jsonpath that asks kubectl for them alone and not for
+the whole definition, with its schema, in `definition-fields.ts`, both as pure
 functions with unit cases. No name of these matches `*.tests.ts`, so Vitest
 does not collect them.
 `integration/tsconfig.json` compiles the directory with Node and the DOM,

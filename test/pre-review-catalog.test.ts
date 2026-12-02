@@ -1,0 +1,337 @@
+// The catalog of the walk of the pass before a milestone review as data (SPEC-0007, "Tests", "Unit",
+// `pre-review-catalog.test.ts`; P5, P7, P12): every entry with its view, its place, its state, its cluster, its way in,
+// a part and a name for each screenshot; the names unique, of lower case letters, digits and hyphens, and the same at
+// each call; every state of the fixtures opened by each place that the catalog lists as opened on every state; and
+// every proof of the states that no walk opens a case that its file holds, or pending while its file is not there.
+
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  CATALOG,
+  clusterAddressOf,
+  EVERY_STATE_PLACES,
+  entryName,
+  everyStateProblems,
+  NOT_OPENED,
+  PENDING_UNTIL,
+  PENDING_VIEWS,
+  proofProblems,
+  RULES,
+  registrationProblems,
+  shotName,
+  shotNames,
+  statesOpenedBy,
+  viewName,
+} from "../e2e/scripts/pre-review-catalog.mts";
+import { SET_STATES } from "../e2e/scripts/sets.mts";
+
+import type { Entry, NotOpened } from "../e2e/scripts/pre-review-catalog.mts";
+
+const repository = join(import.meta.dirname, "..");
+
+function readOf(file: string): string | undefined {
+  const at = join(repository, file);
+
+  return existsSync(at) ? readFileSync(at, "utf8") : undefined;
+}
+
+// Each entry without what P5 asks of it, by its place and its state.
+function incomplete(entries: readonly Entry[]): string[] {
+  return entries.flatMap((entry) => {
+    const name = `${entry.place} ${entry.state}`;
+
+    return [
+      ...(viewName(entry.view).length === 0 ? [`${name}: no view`] : []),
+      ...(entry.state.length === 0 ? [`${name}: no state`] : []),
+      ...(entry.cluster === "demo" || entry.cluster === "definitions" ? [] : [`${name}: no cluster`]),
+      ...("page" in entry.way || "hostList" in entry.way ? [] : [`${name}: no way in`]),
+      ...(entry.parts.length === 0 ? [`${name}: no part`] : []),
+      ...(entry.shots.length === 0 || entry.shots.some((shot) => shot.widths.length === 0)
+        ? [`${name}: a screenshot with no name`]
+        : []),
+      ...entry.rules.filter((rule) => !RULES.includes(rule)).map((rule) => `${name}: the rule ${rule} is no rule`),
+    ];
+  });
+}
+
+describe("the catalog of the walk (SPEC-0007, P5)", () => {
+  it("gives every entry its view, its place, its state, its cluster, its way in, a part and a name for each screenshot", () => {
+    expect(CATALOG.length).toBeGreaterThan(0);
+    expect(incomplete(CATALOG)).toEqual([]);
+
+    const [entry] = CATALOG;
+
+    expect(incomplete([{ ...entry, parts: [] }])).toEqual([`${entry.place} ${entry.state}: no part`]);
+    expect(incomplete([{ ...entry, shots: [{ widths: [] }] }])).toEqual([
+      `${entry.place} ${entry.state}: a screenshot with no name`,
+    ]);
+  });
+
+  it("names each entry apart in the problems of its checks, the trees with every node expanded and the two nodes of no-status included", () => {
+    const names = CATALOG.map(entryName);
+
+    expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([]);
+    expect(names).toContain("cluster-tree rolling-out");
+    expect(names).toContain("cluster-tree rolling-out expanded");
+    expect(names).toContain("node-details no-status ipaddressclaim");
+    expect(names).toContain("node-details no-status ipaddress");
+  });
+
+  it("holds the entries of M1 on the cluster of the definitions alone, in this first part, none of them a view that is pending", () => {
+    expect(new Set(CATALOG.map((entry) => entry.cluster))).toEqual(new Set(["definitions"]));
+    expect(CATALOG.filter((entry) => viewName(entry.view) in PENDING_VIEWS)).toEqual([]);
+  });
+
+  it("names every screenshot with lower case letters, digits and hyphens, uniquely, the same at each call (P12)", () => {
+    const names = shotNames();
+
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.filter((name) => !/^[a-z0-9]+(?:-[a-z0-9]+)*\.png$/.test(name))).toEqual([]);
+    expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([]);
+    expect(shotNames()).toEqual(names);
+    expect(names).toContain("clusters-every-state.png");
+    expect(names).toContain("clusters-every-state-1024.png");
+    expect(names).toContain("clusters-every-state-1920.png");
+    expect(names).toContain("cluster-tree-deleting-expanded.png");
+    expect(names).toContain("node-details-rolling-out-machine.png");
+
+    const [entry] = CATALOG;
+
+    expect(shotNames([entry, entry]).filter((name, index, all) => all.indexOf(name) !== index)).not.toEqual([]);
+    expect(shotName(entry, { part: "expanded", widths: [1024] }, 1024)).toBe(
+      `${entry.place}-${entry.state}-expanded-1024.png`,
+    );
+  });
+
+  it("takes every screenshot that the session of the tree takes today, under its name of the catalog (P7, P12)", () => {
+    const names = shotNames();
+
+    for (const name of [
+      "cluster-tree-rolling-out-expanded.png",
+      "cluster-tree-deleting-expanded.png",
+      "cluster-tree-no-status-expanded.png",
+      "cluster-tree-deleting.png",
+      "cluster-tree-no-cluster-named.png",
+      "cluster-tree-address-with-no-cluster.png",
+      "cluster-tree-not-found.png",
+      "node-details-not-in-tree.png",
+      "node-details-rolling-out-machine.png",
+    ]) {
+      expect(names).toContain(name);
+    }
+  });
+
+  it("opens every state of the fixtures in every place that it lists as opened on every state", () => {
+    expect(EVERY_STATE_PLACES).toEqual(["clusters", "cluster-details", "cluster-tree"]);
+    expect(everyStateProblems()).toEqual([]);
+    expect(statesOpenedBy(CATALOG.find((entry) => entry.state === "every-state") as Entry).sort()).toEqual(
+      SET_STATES.map((state) => state.name).sort(),
+    );
+
+    const without = CATALOG.filter((entry) => !(entry.place === "cluster-tree" && entry.state === "kamaji-sleeping"));
+
+    expect(everyStateProblems(without)).toEqual(["The place cluster-tree does not open the state kamaji-sleeping"]);
+  });
+
+  it("opens each Cluster of the fixtures by its address, the namespace of its state and its name, which is the same", () => {
+    expect(clusterAddressOf("healthy")).toBe("freelens-capi-healthy/freelens-capi-healthy");
+    expect(clusterAddressOf("machine-pool-without-machines")).toBe(
+      "freelens-capi-pool-without-machines/freelens-capi-pool-without-machines",
+    );
+    expect(() => clusterAddressOf("nothing")).toThrow("nothing is not a state of the fixtures");
+  });
+
+  it("follows the references on healthy and deleting alone, and opens the panel on healthy, deleting and kamaji-healthy (P7, P10)", () => {
+    const withReferences = CATALOG.filter((entry) => entry.rules.includes("references")).map(
+      (entry) => `${entry.place} ${entry.state}`,
+    );
+
+    expect(withReferences.sort()).toEqual(
+      [
+        "cluster-details deleting",
+        "cluster-details healthy",
+        "host-details deleting",
+        "host-details healthy",
+        "node-details deleting",
+      ].sort(),
+    );
+    expect(CATALOG.filter((entry) => entry.place === "host-details").map((entry) => entry.state)).toEqual([
+      "healthy",
+      "deleting",
+      "kamaji-healthy",
+    ]);
+    // The resize of a column on one entry of the page of the Clusters alone (P10).
+    expect(CATALOG.filter((entry) => entry.rules.includes("resize")).map((entry) => entry.state)).toEqual([
+      "every-state",
+    ]);
+  });
+});
+
+// The entries whose view draws no `a` and no `button`, where the rule of nested links has nothing to read: a list with
+// no row and no filter, and the states that are not the happy one whose view holds a sentence alone.
+const NO_CONTROL = [
+  "clusters empty",
+  "cluster-details not-found",
+  "cluster-details address-with-no-cluster",
+  "cluster-tree no-match",
+  "cluster-tree address-with-no-cluster",
+  "node-details not-in-tree",
+  "node-details address-with-no-node",
+];
+
+// The entries of the details of a node that draw no mark: a node that is not found has no status, and the health of
+// an IPAddress is N/A (`tree-expectations.ts`).
+const NO_MARK = ["node-details deleting not-found", "node-details no-status ipaddress"];
+
+// The rules that an entry carries, written from the column "Entries" of P10 and from P11, apart from the catalog: every
+// entry is read for overlap and overflow, and for nested links where its view draws a control; the page of every state
+// and each tree of a state for the rules of a list; the details of a Cluster, the panel and the details of an object of
+// the tree for the rules of the details, with the colors and the contrast of their marks; the references on `healthy`
+// and `deleting`; the resize on the page of every state alone; and the empty state where a filter matches nothing or
+// the list holds nothing.
+function rulesOf(entry: Entry): string[] {
+  const name = `${entry.place} ${entry.state}`;
+  const part = entry.shots[0]?.part;
+  const ofState = SET_STATES.some((state) => state.name === entry.state);
+  const rules = new Set<string>(["overlap"]);
+  const add = (...each: string[]) => {
+    for (const rule of each) rules.add(rule);
+  };
+
+  if (!NO_CONTROL.includes(name)) add("nested-links");
+  if (entry.place === "clusters" && entry.state === "every-state") {
+    add("empty-cells", "one-line", "tooltips", "raw-digits", "colors", "contrast", "resize");
+  }
+  if (entry.place === "cluster-tree" && ofState)
+    add("empty-cells", "one-line", "tooltips", "raw-digits", "colors", "contrast");
+  if ((entry.place === "cluster-details" || entry.place === "host-details") && ofState) {
+    add("empty-rows", "raw-digits", "colors", "contrast");
+  }
+  if (entry.place === "node-details" && ofState) {
+    add("empty-rows", "raw-digits");
+    if (!NO_MARK.includes(`${name} ${part}`)) add("colors", "contrast");
+  }
+  if (
+    ["cluster-details", "host-details", "node-details"].includes(entry.place) &&
+    (entry.state === "healthy" || entry.state === "deleting")
+  ) {
+    add("references");
+  }
+  if (entry.state === "empty" || entry.state === "no-match") add("empty-state");
+  return [...rules].sort();
+}
+
+describe("the details of the nodes that the walk opens (SPEC-0007, P7)", () => {
+  it("open a Machine of rolling-out, the IPAddressClaim of no-status and its address, the node of deleting that is not found, a Machine of remediation and the control plane of kamaji-healthy", () => {
+    expect(
+      CATALOG.filter((entry) => entry.place === "node-details" && entry.window).map(
+        (entry) => `${entry.state} ${JSON.stringify(entry.steps)} ${entry.shots.map((shot) => shot.part).join(" ")}`,
+      ),
+    ).toEqual([
+      'rolling-out [{"nodeOf":"Machine"}] machine',
+      'no-status [{"nodeOf":"IPAddressClaim"}] ipaddressclaim',
+      'no-status [{"nodeOf":"IPAddress"}] ipaddress',
+      'deleting [{"nodeNotFound":true}] not-found',
+      'remediation [{"nodeOf":"Machine"}] machine',
+      'kamaji-healthy [{"nodeOf":"KamajiControlPlane"}] kamajicontrolplane',
+    ]);
+  });
+});
+
+describe("the rules that the catalog gives each entry (SPEC-0007, P10, P11)", () => {
+  it("give each kind of entry the rules of P10 that its column Entries names, and no other", () => {
+    const differ = CATALOG.filter((entry) => [...entry.rules].sort().join(" ") !== rulesOf(entry).join(" ")).map(
+      (entry) => `${entry.place} ${entry.state} ${entry.shots[0]?.part ?? ""}: ${[...entry.rules].sort().join(" ")}`,
+    );
+
+    expect(differ).toEqual([]);
+    // Each kind of entry is there to be pinned.
+    expect(CATALOG.filter((entry) => NO_CONTROL.includes(`${entry.place} ${entry.state}`)).length).toBe(
+      NO_CONTROL.length,
+    );
+    expect(
+      CATALOG.filter((entry) => NO_MARK.includes(`${entry.place} ${entry.state} ${entry.shots[0]?.part}`)).length,
+    ).toBe(NO_MARK.length);
+  });
+});
+
+describe("the registrations against the catalog (SPEC-0007, P5)", () => {
+  const panel = CATALOG.find((entry) => entry.place === "host-details") as Entry;
+  const page = CATALOG.find((entry) => entry.place === "clusters") as Entry;
+  const twoVersions = ["cluster.x-k8s.io/v1beta2", "cluster.x-k8s.io/v1beta1"];
+  const oneVersion = ["cluster.x-k8s.io/v1beta2"];
+
+  it("tell a panel of one version from one of two versions that start with it, each the first of its versions", () => {
+    const fields = {
+      clusterPages: [{ id: "clusters" }],
+      kubeObjectDetailItems: [
+        { kind: "Cluster", apiVersions: twoVersions },
+        { kind: "Cluster", apiVersions: oneVersion },
+      ],
+    };
+    const catalog = [
+      page,
+      { ...panel, view: { field: "kubeObjectDetailItems", kind: "Cluster", apiVersions: twoVersions } },
+      { ...panel, view: { field: "kubeObjectDetailItems", kind: "Cluster", apiVersions: oneVersion } },
+    ] as Entry[];
+
+    expect(registrationProblems(fields, catalog, {})).toEqual([]);
+  });
+
+  it("fail on a view listed as pending that is not registered any longer", () => {
+    expect(
+      registrationProblems({ clusterPages: [{ id: "clusters" }] }, [page], { "clusterPageMenus gone": "later" }),
+    ).toEqual(["The view clusterPageMenus gone is listed as pending and is not registered"]);
+  });
+
+  it("list views as pending only while the session of the walk of the demo, which opens them, is not there", () => {
+    expect(Object.keys(PENDING_VIEWS).length).toBeGreaterThan(0);
+    expect(readOf(PENDING_UNTIL)).toBeUndefined();
+  });
+});
+
+describe("the states that no walk opens (SPEC-0007, P7)", () => {
+  it("prove each by a case that its file holds", () => {
+    expect(NOT_OPENED.map((item) => item.state)).toEqual([
+      "Restricted and Partial, on the page of the Clusters and on the tree",
+      "The row Tenant as a link, with the details of the host of the tenant",
+      "Checking",
+      "Loading",
+      "Not installed, and an older Cluster API",
+      "Failed, a refresh that failed, Stale, Not followed",
+      "A render error",
+    ]);
+    expect(proofProblems(NOT_OPENED, readOf)).toEqual([]);
+    // Each case that P7 cites for Loading, the two of the details among them.
+    expect(
+      NOT_OPENED.find((item) => item.state === "Loading")?.proofs.map((proof) => ("test" in proof ? proof.test : "")),
+    ).toEqual([
+      "show the spinner in the place of the marks whose inputs are still loading, never a mark computed without them",
+      "shows the spinner of the host in the place of the tree until the first load of every kind has ended, and no row before",
+      "shows the spinner, never Unknown, in the place of the marks whose inputs are still loading",
+      "show the spinner while the Clusters of its namespace are not read",
+    ]);
+  });
+
+  it("fail on a file that is not there, on a case that the file does not hold, and on a pending proof whose file is there", () => {
+    const list: NotOpened[] = [
+      { state: "A", why: "", proofs: [{ file: "test/nothing.test.ts", test: "a case" }] },
+      { state: "B", why: "", proofs: [{ file: "src/renderer/index.test.tsx", test: "a case that is nowhere" }] },
+      {
+        state: "C",
+        why: "",
+        proofs: [{ pending: "a session", file: "src/renderer/index.test.tsx", rule: "SPEC-0099 brings it" }],
+      },
+      { state: "D", why: "", proofs: [{ pending: "a session", file: "test/nothing.test.ts", rule: "SPEC-0099" }] },
+      { state: "E", why: "", proofs: [] },
+    ];
+
+    expect(proofProblems(list, readOf)).toEqual([
+      "A: the proof test/nothing.test.ts is not there",
+      'B: src/renderer/index.test.tsx holds no case "a case that is nowhere"',
+      "C: the pending proof src/renderer/index.test.tsx is there: SPEC-0099 brings it",
+      "E: no proof",
+    ]);
+  });
+});

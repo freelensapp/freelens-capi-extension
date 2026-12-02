@@ -509,7 +509,9 @@ function ClusterState({
     return (
       <div className={styles.state} role="status" data-testid="capi-tree-not-found">
         {`No Cluster ${detailsAddressOf(namespace, name)} is in the namespace ${namespace}, which was read. `}
-        <TextButton onOpen={openClusters}>Open the page of the Clusters</TextButton>
+        <TextButton onOpen={openClusters} opens="page">
+          Open the page of the Clusters
+        </TextButton>
       </div>
     );
   }
@@ -1145,7 +1147,9 @@ export const ClusterTreePage = observer(({ params, extension }: ClusterTreePageP
     return (
       <TreeState title={PAGE_TITLE} testId="capi-tree-no-cluster">
         {"This page shows the tree of one Cluster, which the details of that Cluster open, from their row Tree. "}
-        <TextButton onOpen={openClusters}>Open the page of the Clusters</TextButton>
+        <TextButton onOpen={openClusters} opens="page">
+          Open the page of the Clusters
+        </TextButton>
       </TreeState>
     );
   }

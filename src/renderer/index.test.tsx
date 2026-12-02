@@ -5,6 +5,13 @@ import { join } from "node:path";
 import { cleanup, render, screen } from "@testing-library/react";
 import { runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  CATALOG,
+  everyStateProblems,
+  PENDING_VIEWS,
+  registrationProblems,
+  viewName,
+} from "../../e2e/scripts/pre-review-catalog.mts";
 import { entryBeforeOpening, extensionName, extensionPageAddress } from "../../integration/__tests__/extension-pages";
 import { Common, host } from "../../test/freelens-extensions";
 import { Cluster } from "./api/cluster/cluster-v1beta2";
@@ -333,5 +340,146 @@ describe("the registrations of the renderer", () => {
 
     expect(host.builtApis).toEqual([]);
     expect(host.apis.size).toBe(0);
+  });
+});
+
+// The cases of SPEC-0007, "Tests", "Unit", `index.test.tsx` (P5): the registrations against the catalog of the walk.
+// The fields are read from the extension that the case builds, every array that it holds, and not from a list.
+function fieldsOf(renderer: Renderer.LensExtension): Record<string, unknown[]> {
+  return Object.fromEntries(Object.entries(renderer).filter(([, value]) => Array.isArray(value))) as Record<
+    string,
+    unknown[]
+  >;
+}
+
+describe("the registrations against the catalog of the walk (SPEC-0007, P5)", () => {
+  it("read the nineteen fields of the registrations of a renderer extension of 2.1.0 from the extension (H6)", () => {
+    expect(Object.keys(fieldsOf(extension())).sort()).toEqual(
+      [
+        "additionalCategoryColumns",
+        "appPreferenceTabs",
+        "appPreferences",
+        "catalogEntityDetailItems",
+        "clusterFrameComponents",
+        "clusterPageMenus",
+        "clusterPages",
+        "commands",
+        "customCategoryViews",
+        "customResources",
+        "entitySettings",
+        "globalPages",
+        "kubeObjectDetailItems",
+        "kubeObjectHandlers",
+        "kubeObjectMenuItems",
+        "kubeWorkloadsOverviewItems",
+        "statusBarItems",
+        "topBarItems",
+        "welcomeMenus",
+      ].sort(),
+    );
+  });
+
+  it("find no problem with the registrations as they are, the entry of the sidebar clusters under cluster-api told from the page clusters", () => {
+    expect(registrationProblems(fieldsOf(extension()))).toEqual([]);
+    expect(viewName({ field: "clusterPageMenus", id: "clusters", parentId: "cluster-api" })).toBe(
+      "clusterPageMenus clusters under cluster-api",
+    );
+    expect(viewName({ field: "clusterPages", id: "clusters" })).toBe("clusterPages clusters");
+    // The entries of the sidebar are opened on the demo cluster alone, whose entries come with the second pull
+    // request, and the page of the overview with the sessions of the overview, the fourth pull request of SPEC-0006
+    // (SPEC-0007, P17): pending until then, and no entry names them.
+    expect(Object.keys(PENDING_VIEWS)).toEqual([
+      "clusterPageMenus cluster-api",
+      "clusterPageMenus clusters under cluster-api",
+      "clusterPages overview",
+      "clusterPageMenus overview under cluster-api",
+    ]);
+    expect(CATALOG.some((entry) => viewName(entry.view) in PENDING_VIEWS)).toBe(false);
+  });
+
+  it("report a page more, by its field and its id", () => {
+    const fields = fieldsOf(extension());
+
+    fields.clusterPages = [...fields.clusterPages, { id: "machines", components: {} }];
+
+    expect(registrationProblems(fields)).toEqual(["The registration clusterPages machines has no entry"]);
+  });
+
+  it("report a panel of another kind, and one of other versions, by its field, its kind and its versions", () => {
+    const fields = fieldsOf(extension());
+
+    fields.kubeObjectDetailItems = [
+      ...fields.kubeObjectDetailItems,
+      { kind: "Machine", apiVersions: ["cluster.x-k8s.io/v1beta2"], components: {} },
+      { kind: "Cluster", apiVersions: ["cluster.x-k8s.io/v1beta1"], components: {} },
+    ];
+
+    expect(registrationProblems(fields)).toEqual([
+      "The registration kubeObjectDetailItems Machine cluster.x-k8s.io/v1beta2 has no entry",
+      "The registration kubeObjectDetailItems Cluster cluster.x-k8s.io/v1beta1 has no entry",
+    ]);
+  });
+
+  it("report a menu item, and a second menu item of the same kind, by its field, its kind, its versions and its place", () => {
+    const fields = fieldsOf(extension());
+    const item = { kind: "Cluster", apiVersions: ["cluster.x-k8s.io/v1beta2"], components: {} };
+
+    fields.kubeObjectMenuItems = [item, item];
+
+    expect(registrationProblems(fields)).toEqual([
+      "The registration kubeObjectMenuItems Cluster cluster.x-k8s.io/v1beta2 has no entry",
+      "The registration kubeObjectMenuItems Cluster cluster.x-k8s.io/v1beta2 #2 has no entry",
+    ]);
+  });
+
+  it("name a page with no id by its field and no id, and report a second one by its field", () => {
+    const fields = fieldsOf(extension());
+
+    fields.clusterPages = [...fields.clusterPages, { components: {} }];
+    expect(registrationProblems(fields)).toEqual(["The registration clusterPages with no id has no entry"]);
+
+    fields.clusterPages = [...fields.clusterPages, { components: {} }];
+    expect(registrationProblems(fields)).toEqual([
+      "clusterPages holds a second registration with no id, which would share the address or the id of the extension",
+      "The registration clusterPages with no id has no entry",
+    ]);
+  });
+
+  it("report a field that the catalog does not know and that is not empty, a status bar item, by the name of the field", () => {
+    const fields = fieldsOf(extension());
+
+    fields.statusBarItems = [{ components: {} }];
+
+    expect(registrationProblems(fields)).toEqual([
+      "The field statusBarItems registers 1, and the catalog does not know it",
+    ]);
+  });
+
+  it("report an entry whose registration is gone, and a view still listed as pending that has an entry", () => {
+    const fields = fieldsOf(extension());
+
+    fields.kubeObjectDetailItems = [];
+    expect(registrationProblems(fields)).toEqual([
+      "An entry names the registration kubeObjectDetailItems Cluster cluster.x-k8s.io/v1beta2, which is not there",
+    ]);
+
+    const [entry] = CATALOG;
+
+    expect(
+      registrationProblems(fieldsOf(extension()), [
+        ...CATALOG,
+        { ...entry, view: { field: "clusterPageMenus", id: "cluster-api" } },
+      ]),
+    ).toEqual([
+      "The registration clusterPageMenus cluster-api has an entry and is still listed as pending: The second pull request of SPEC-0007, the walk on the demo cluster",
+    ]);
+  });
+
+  it("open every state of the fixtures in every place that the catalog lists as opened on every state", () => {
+    expect(everyStateProblems()).toEqual([]);
+    expect(everyStateProblems(CATALOG.filter((entry) => entry.state !== "paused"))).toEqual([
+      "The place cluster-details does not open the state paused",
+      "The place cluster-tree does not open the state paused",
+    ]);
   });
 });

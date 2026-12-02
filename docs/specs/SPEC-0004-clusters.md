@@ -3087,3 +3087,15 @@ No question is open.
   through the stores of the host, watched (A2), as P19 says", since the
   Deployments are read through a store of the extension's own, and that read
   is followed only where SPEC-0006, P3 says.
+- Amended by SPEC-0007, in its first pull request, as its "Changes to the
+  approved specs" says of P18: `TextButton`, the button of the details that
+  opens something of the extension, says what it opens in the attribute
+  `data-capi-opens`: `cluster:<address>` for the details of a Cluster,
+  `node:<id>` for a node of the tree, `tree:<address>` for the tree of a
+  Cluster, and `page` for the page of the Clusters (SPEC-0007, P10), so that
+  the walk of the pass tells a reference from any other control and knows
+  what it should open. No view shows anything else. The unit cases of the
+  details assert the attribute of every button that they render on
+  `healthy`, `deleting` and `rolling-out`, and on `healthy` with a message
+  that names a Cluster, whose name is the one button of the form `cluster:`,
+  and that a click on it opens what it says.

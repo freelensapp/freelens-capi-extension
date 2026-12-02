@@ -149,14 +149,32 @@ export interface ViewHost {
   readonly openTree: (namespace: string, name: string, node?: string) => void;
 }
 
+// What a button of the details opens, which it says in its attribute `data-capi-opens`, as the name of a row of the
+// page of the Clusters says its Cluster in `data-capi-cluster` (SPEC-0007, P10): the details of a Cluster, with their
+// address, a node of the tree, with its id, the tree of a Cluster, with the address of the Cluster, or the page of the
+// Clusters. It changes nothing that the view shows; the walk of the pass reads it to tell a reference from any other
+// control, and to know what the reference should open.
+export type Opens = `cluster:${string}` | `node:${string}` | `tree:${string}` | "page";
+
 // A button of the details that opens something of the extension: underlined, as the links of the details are, and a
 // click on it stops at it, so that what holds it does not handle it as well.
-export function TextButton({ onOpen, children, testId }: { onOpen: () => void; children: ReactNode; testId?: string }) {
+export function TextButton({
+  onOpen,
+  opens,
+  children,
+  testId,
+}: {
+  onOpen: () => void;
+  opens: Opens;
+  children: ReactNode;
+  testId?: string;
+}) {
   return (
     <button
       type="button"
       className={styles.textButton}
       data-testid={testId}
+      data-capi-opens={opens}
       onClick={(event) => {
         event.stopPropagation();
         onOpen();
@@ -196,9 +214,20 @@ function SubjectName({ kind, name, links }: { kind: string; name: string; links:
 
   switch (target.form) {
     case "cluster":
-      return <TextButton onOpen={() => links.openCluster(target.namespace, target.name)}>{name}</TextButton>;
+      return (
+        <TextButton
+          onOpen={() => links.openCluster(target.namespace, target.name)}
+          opens={`cluster:${detailsAddressOf(target.namespace, target.name)}`}
+        >
+          {name}
+        </TextButton>
+      );
     case "tree":
-      return <TextButton onOpen={() => links.openNode(target.node)}>{name}</TextButton>;
+      return (
+        <TextButton onOpen={() => links.openNode(target.node)} opens={`node:${target.node}`}>
+          {name}
+        </TextButton>
+      );
     case "host":
       return (
         <MaybeLink to={Navigation.getDetailsUrl(target.selfLink)} onClick={(event) => event.stopPropagation()}>
@@ -594,7 +623,9 @@ function ReferenceText({
     return (
       <span data-testid={testId}>
         {`${kind} `}
-        <TextButton onOpen={() => openNode(node)}>{name}</TextButton>
+        <TextButton onOpen={() => openNode(node)} opens={`node:${node}`}>
+          {name}
+        </TextButton>
       </span>
     );
   }
@@ -805,7 +836,9 @@ function PartsTable({
           <TableCell className={styles.kind}>{row.kind}</TableCell>
           <TableCell className={styles.partName}>
             <WithTooltip tooltip={row.name} expandable={false} data-testid="capi-details-part-name">
-              <TextButton onOpen={() => openNode(row.node)}>{row.name}</TextButton>
+              <TextButton onOpen={() => openNode(row.node)} opens={`node:${row.node}`}>
+                {row.name}
+              </TextButton>
             </WithTooltip>
           </TableCell>
           <TableCell className={styles.health}>
@@ -973,7 +1006,7 @@ function TopologyView({ section, openNode }: { section: TopologySection; openNod
     <div data-testid="capi-details-section-topology">
       <DrawerTitle>Topology</DrawerTitle>
       <DrawerItem name="Class" data-testid="capi-details-class">
-        <TextButton onOpen={() => openNode(section.classNode)}>
+        <TextButton onOpen={() => openNode(section.classNode)} opens={`node:${section.classNode}`}>
           {section.classNamespace === undefined ? section.className : `${section.classNamespace}/${section.className}`}
         </TextButton>
       </DrawerItem>
@@ -1208,7 +1241,11 @@ function TreeRowView({ namespace, name, host }: { namespace: string; name: strin
   return (
     <div data-testid="capi-details-section-tree">
       <DrawerItem name="Tree" data-testid="capi-details-tree">
-        <TextButton onOpen={() => host.openTree(namespace, name)} testId="capi-details-open-tree">
+        <TextButton
+          onOpen={() => host.openTree(namespace, name)}
+          opens={`tree:${detailsAddressOf(namespace, name)}`}
+          testId="capi-details-open-tree"
+        >
           Open the tree of this Cluster
         </TextButton>
       </DrawerItem>
