@@ -4786,3 +4786,17 @@ narrow review of what the pull request writes:
   namespaces among them, and checks the host of the frame once it has opened.
   The list of the namespaces from the frame of the first cluster is left out
   from the grant that refuses it until that cluster is disconnected.
+- **The part of the providers with no row.** "No provider was found" was said
+  whatever was read: with the definitions not listed, which leaves the rows no
+  definition, and every source refused, the part said that no definition
+  carries the label, which is not known (P15, "A refusal is never an empty
+  part"). The sentence that nothing was found stands only where the
+  definitions were read and every read of a source ended without a refusal;
+  otherwise the part says "Whether this cluster holds a provider is not known:",
+  what could not be read (the definitions that could not be listed, the
+  sources held back, the sources read in some namespaces alone after a refusal
+  over the whole cluster), and "Nothing that was read names a provider."
+  (`providersNoneWords` of `overview-providers.ts`). In the states before the
+  list, where the read of the providers does not start, the sentence names the
+  definitions alone, which step 11 checks. Unit cases of the page hold the
+  three, each seen failing on the page as it was.

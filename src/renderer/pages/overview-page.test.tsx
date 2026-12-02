@@ -260,10 +260,10 @@ describe("the states that are not the happy one (P15)", () => {
     expect(screen.getByTestId("capi-overview-providers")).toBeDefined();
     expect(heldProvidersRead()).toBeUndefined();
     // No definition carries the label of a provider: the part says what it looked for in the place of its rows, never
-    // an empty table (P15).
+    // an empty table, and names the definitions alone, since the read of the providers does not start here (P15).
     expect(screen.queryAllByTestId("capi-overview-provider")).toHaveLength(0);
     expect(screen.getByTestId("capi-overview-providers-none").textContent).toBe(
-      "No provider was found: no definition carries the label cluster.x-k8s.io/provider, and no Provider of clusterctl, provider of the Cluster API Operator or Deployment with that label was read.",
+      "No provider was found: no definition carries the label cluster.x-k8s.io/provider.",
     );
     expect(within(screen.getByTestId("capi-overview-providers")).queryByText("Provider")).toBeNull();
   });
@@ -997,6 +997,64 @@ describe("the reads of the page (P3, P20)", () => {
     expect(screen.getByTestId("capi-overview-panel-Cluster-title").textContent).toBe("Clusters (1)");
     // No notice over the parts for it: the notices of a list carry a test id of their own.
     expect(document.querySelector('[data-testid^="capi-notice-"]')).toBeNull();
+  });
+
+  it("say, with no row, that whether the cluster holds a provider is not known when the definitions could not be listed, never that none was found (P15)", async () => {
+    const known = new Map([...DEFINITIONS, DEV_CLUSTERS].map((each) => [each.metadata?.name, each]));
+    const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS]);
+    const namespaces = ["freelens-capi-healthy"];
+
+    runInAction(() => {
+      host.crdStore.failedLoading = true;
+    });
+    host.crdList.mockRejectedValue(
+      new Error("Failed to list the definitions", { cause: { kind: "Status", code: 403, message: "forbidden" } }),
+    );
+    host.crdGet.mockImplementation((name: string) => Promise.resolve(known.get(name) ?? null));
+    hold(stores, ["healthy"]);
+    select(namespaces);
+    render(pageOf());
+    await loadEvery(namespaces);
+    await runSlices();
+
+    expect(screen.queryAllByTestId("capi-overview-provider")).toHaveLength(0);
+    expect(screen.getByTestId("capi-overview-providers-none").textContent).toBe(
+      "Whether this cluster holds a provider is not known: the definitions could not be listed. Nothing that was read names a provider.",
+    );
+  });
+
+  it("say, with no row, what could not be read when every source of the read was refused, never that none was found (P15)", async () => {
+    for (const [path, resource] of [
+      ["/apis/apps/v1/deployments", "deployments.apps"],
+      ["/apis/operator.cluster.x-k8s.io/v1alpha2/coreproviders", "coreproviders.operator.cluster.x-k8s.io"],
+    ]) {
+      const error = new Error(`Failed to load ${path}`, {
+        cause: { kind: "Status", code: 403, message: `${resource} is forbidden: cannot list resource` },
+      });
+
+      host.cluster.set(path, {
+        items: [],
+        failures: ["", "freelens-capi-healthy", "default"].map((namespace) => ({ namespace, error })),
+      });
+    }
+
+    // The definitions read, none with the label of a provider, so that the part has no row.
+    const stores = serve(undefined, [definition("clusters.cluster.x-k8s.io", "cluster.x-k8s.io", "Cluster")]);
+    const namespaces = ["freelens-capi-healthy"];
+
+    hold(stores, ["healthy"]);
+    select(namespaces);
+    render(pageOf());
+    await loadEvery(namespaces);
+    await runSlices();
+
+    expect(screen.queryAllByTestId("capi-overview-provider")).toHaveLength(0);
+    expect(
+      screen.getAllByTestId("capi-overview-providers-notice").map((notice) => notice.textContent?.split(".")[0]),
+    ).toEqual(["The Deployments of the providers could not be read", "The CoreProviders could not be read"]);
+    expect(screen.getByTestId("capi-overview-providers-none").textContent).toBe(
+      "Whether this cluster holds a provider is not known: the Deployments of the providers and CoreProviders could not be read. Nothing that was read names a provider.",
+    );
   });
 });
 

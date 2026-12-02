@@ -1803,9 +1803,10 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         "Providers (0)",
       );
       expect(await bare.getByTestId("capi-overview-provider").count()).toBe(0);
-      // In the place of its rows, what it looked for and that it found nothing (P15).
+      // In the place of its rows, what it looked for and that it found nothing: the definitions alone, since the read
+      // of the providers does not start where Cluster API is not installed (P15).
       expect(((await bare.getByTestId("capi-overview-providers-none").textContent()) ?? "").trim()).toBe(
-        "No provider was found: no definition carries the label cluster.x-k8s.io/provider, and no Provider of clusterctl, provider of the Cluster API Operator or Deployment with that label was read.",
+        "No provider was found: no definition carries the label cluster.x-k8s.io/provider.",
       );
       await shot("not-installed");
 

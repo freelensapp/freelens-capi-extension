@@ -856,3 +856,35 @@ export function providersNotices(providers: ProvidersObjects): ProvidersNotice[]
     return [];
   });
 }
+
+// The words of the part of the providers when it holds no row (P15). That no definition carries the label of a provider
+// and that no source of the read names one, only where the definitions were read and every read of a source ended
+// without a refusal; otherwise what could not be read, since a refusal is never an empty part: the definitions not
+// listed, a source held back, a source read in some namespaces alone after a refusal over the whole cluster. Where the
+// read of the providers does not start, in the states before the list (P15), the definitions alone.
+export function providersNoneWords(definitions: ProviderDefinitions, providers: ProvidersObjects | undefined): string {
+  const sources =
+    providers === undefined
+      ? []
+      : providers.inventory === undefined
+        ? providers.sources
+        : [providers.inventory, ...providers.sources];
+  const held = sources.filter((source) => source.state === "held").map((source) => source.noun);
+  const afterRefusal = sources
+    .filter((source) => readInPart(source) && source.cover?.over === "namespaces" && source.cover.after.length > 0)
+    .map((source) => source.noun);
+  const unread = [
+    ...(definitions.state === "not-listed" ? ["the definitions could not be listed"] : []),
+    ...(held.length > 0 ? [`the ${listed(held)} could not be read`] : []),
+    ...(afterRefusal.length > 0
+      ? [`the ${listed(afterRefusal)} were read in some namespaces alone, after a refusal over the whole cluster`]
+      : []),
+  ];
+
+  if (unread.length > 0) {
+    return `Whether this cluster holds a provider is not known: ${unread.join("; ")}. Nothing that was read names a provider.`;
+  }
+  return providers === undefined
+    ? `No provider was found: no definition carries the label ${PROVIDER_LABEL}.`
+    : `No provider was found: no definition carries the label ${PROVIDER_LABEL}, and no Provider of clusterctl, provider of the Cluster API Operator or Deployment with that label was read.`;
+}

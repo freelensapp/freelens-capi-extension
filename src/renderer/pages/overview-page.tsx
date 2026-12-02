@@ -56,6 +56,7 @@ import {
   kindsWords,
   namespaceWords,
   providerRows,
+  providersNoneWords,
   providersNotices,
   typeWords,
   versionWords,
@@ -1065,18 +1066,17 @@ function Words({ text, tooltip }: { text: string; tooltip: string | readonly str
 
 // The providers (P10): a row for each provider, the count of its Clusters a door; the notices of the read over the
 // table (P15).
-// The words of the part of the providers when it holds no row: the sources of its rows, none of which names a provider.
-const PROVIDERS_NONE =
-  "No provider was found: no definition carries the label cluster.x-k8s.io/provider, and no Provider of clusterctl, provider of the Cluster API Operator or Deployment with that label was read.";
-
 function ProvidersView({
   rows,
   notices,
+  none,
   ended,
   show,
 }: {
   rows: readonly ProviderRow[];
   notices: readonly ProvidersNotice[];
+  // The words in the place of the rows when there is none (`providersNoneWords`).
+  none: string;
   ended: boolean;
   show: (value: Show) => void;
 }) {
@@ -1089,10 +1089,10 @@ function ProvidersView({
       {!ended ? (
         <Spinner data-testid="capi-overview-providers-spinner" />
       ) : rows.length === 0 ? (
-        // What the part looked for, and that it found nothing, in the place of its rows (P15; kit, `docs/design.md`,
-        // "States that are not the happy one", Empty).
+        // What the part looked for, and that it found nothing, in the place of its rows, or what could not be read,
+        // never an empty part for a refusal (P15; kit, `docs/design.md`, "States that are not the happy one").
         <div className={styles.partState} data-testid="capi-overview-providers-none">
-          {PROVIDERS_NONE}
+          {none}
         </div>
       ) : (
         <Table className={styles.table} tableId="capi-overview-providers">
@@ -1473,6 +1473,7 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
         <ProvidersView
           rows={providers}
           notices={providersNotices(providersObjects())}
+          none={providersNoneWords(definitions, held)}
           ended={providersFirstReadEnded() || index.controllers.state !== "pending"}
           show={show}
         />
@@ -1669,7 +1670,13 @@ const OverviewState = observer(
           </div>
         ) : (
           <Part extension={extension} resetKey={state.state}>
-            <ProvidersView rows={rows} notices={[]} ended show={() => undefined} />
+            <ProvidersView
+              rows={rows}
+              notices={[]}
+              none={providersNoneWords(definitionsOf(), undefined)}
+              ended
+              show={() => undefined}
+            />
           </Part>
         )}
       </div>
