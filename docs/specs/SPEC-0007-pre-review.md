@@ -3374,6 +3374,12 @@ spec is silent:
 - A walk of the second form that the environment keeps from starting, the
   endpoint, the profile or the cluster, leaves records whose closing line says
   so, from which the third form writes a report with every row not run.
+- The test of the walkthrough holds its function in its own file and tries each
+  rule on copies of a document made for it. On TRY-IT.md as it is it asserts the
+  commands and the flags of `clusterctl`, found on every call of
+  `describe cluster` and the lines that continue it, whatever marks a step; the
+  marks, the entries of the demo and the steps with no mark are asserted on
+  TRY-IT.md once its steps carry their marks, with the entries of the demo.
 
 What the spec left unsaid, beside the decisions above: the third form, as P2
 gives it, takes no argument for the walks that a run asked, which P4 and P16
