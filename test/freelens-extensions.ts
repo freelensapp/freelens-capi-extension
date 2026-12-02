@@ -93,6 +93,8 @@ export const host = {
   ),
   // The GET of one definition by its name.
   crdGet: vi.fn<(name: string) => Promise<unknown>>(),
+  // The list of the definitions, which answers with none unless a case says otherwise.
+  crdList: vi.fn<(query: unknown) => Promise<unknown>>(() => Promise.resolve([])),
   // The names of the enabled extensions, observable as the list of the host is (SPEC-0028, K21, P15): a test enables
   // and disables one with `enableExtension` and `disableExtension`.
   enabledExtensions: observable.array<string>([], { deep: false }),
@@ -219,6 +221,7 @@ export const host = {
     host.stores.clear();
     host.cluster.clear();
     host.crdGet.mockReset();
+    host.crdList.mockReset();
     host.context = newContext();
     host.registerStore.mockReset();
     host.builtApis.length = 0;
@@ -1254,6 +1257,7 @@ export const Renderer = {
     },
     crdApi: {
       get: (descriptor: { name: string }) => host.crdGet(descriptor.name),
+      list: (_params: unknown, query: unknown) => host.crdList(query),
     },
   },
 };

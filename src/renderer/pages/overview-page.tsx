@@ -62,7 +62,7 @@ import {
 } from "../../common/views/overview-providers";
 import { reasonsOf, shownReasons } from "../../common/views/overview-reasons";
 import { providersVersion } from "../../common/views/providers";
-import { isListReady, listNotices, listOutcome, namespaceRead, TIME } from "../../common/views/read-state";
+import { failureOf, isListReady, listNotices, listOutcome, namespaceRead, TIME } from "../../common/views/read-state";
 import { addressOf, treeParams } from "../../common/views/tree-address";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { ErrorBoundary } from "../components/error-boundary";
@@ -1528,13 +1528,55 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
   );
 });
 
+// The answer of the cluster to a list of the definitions, while the store of definitions of the host could not list
+// them: the store keeps no message, so the state asks once, for one definition, for the message of the answer and
+// whether it is a refusal (P15). Undefined while the answer has not come, null when the list was answered.
+function useDefinitionsFailure(failed: boolean): ReturnType<typeof failureOf> | null | undefined {
+  const [answer, setAnswer] = useState<ReturnType<typeof failureOf> | null | undefined>(undefined);
+
+  useEffect(() => {
+    if (!failed) return undefined;
+
+    let live = true;
+
+    setAnswer(undefined);
+    Renderer.K8sApi.crdApi.list({}, { limit: 1 }).then(
+      () => {
+        if (live) setAnswer(null);
+      },
+      (error: unknown) => {
+        if (live) setAnswer(failureOf(error));
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [failed]);
+
+  return answer;
+}
+
+// The words of definitions that could not be listed, with the message of the answer and, for a refusal, the
+// permission (P15).
+function definitionsNotListedWords(answer: ReturnType<typeof failureOf> | null | undefined): string {
+  const words =
+    "The definitions of this cluster could not be listed, so whether it serves the kinds of the Cluster API Operator, and its providers, are not known";
+
+  if (answer === undefined || answer === null) return `${words}.`;
+  return `${words}: ${answer.message}${answer.refused ? " Listing them takes list on customresourcedefinitions of apiextensions.k8s.io." : ""}`;
+}
+
 // A state before the reads, under the title, in the place of every part (P15); on a cluster that does not serve the
 // Clusters at v1beta2, with what the definitions say: whether the cluster serves the kinds of the Cluster API Operator,
-// and the part of the providers from the definitions alone, as the read of the providers does not start there.
+// and the part of the providers from the definitions alone, as the read of the providers does not start there. When
+// the definitions could not be listed, it says so, with the message of the answer and the permission, in the place of
+// both: a refusal is never an empty part.
 const OverviewState = observer(
   ({ availability: state }: { availability: Exclude<Availability, { state: "list" }> }) => {
+    const notListed = state.state !== "checking" && Renderer.K8sApi.crdStore.failedLoading;
+    const answer = useDefinitionsFailure(notListed);
     const rows =
-      state.state === "checking"
+      state.state === "checking" || notListed
         ? []
         : providerRows({
             servesClusters: false,
@@ -1559,14 +1601,22 @@ const OverviewState = observer(
             <>
               {". "}
               <code>clusterctl init</code>
-              {", or the Cluster API Operator, installs it. "}
-              {operator
-                ? "This cluster serves the kinds of the Cluster API Operator."
-                : "This cluster serves no kind of the Cluster API Operator."}
+              {", or the Cluster API Operator, installs it."}
+              {notListed
+                ? null
+                : operator
+                  ? " This cluster serves the kinds of the Cluster API Operator."
+                  : " This cluster serves no kind of the Cluster API Operator."}
             </>
           ) : null}
         </div>
-        {state.state === "checking" ? null : <ProvidersView rows={rows} notices={[]} ended show={() => undefined} />}
+        {state.state === "checking" ? null : notListed ? (
+          <div className={styles.partState} role="status" data-testid="capi-overview-definitions-not-listed">
+            {definitionsNotListedWords(answer)}
+          </div>
+        ) : (
+          <ProvidersView rows={rows} notices={[]} ended show={() => undefined} />
+        )}
       </div>
     );
   },

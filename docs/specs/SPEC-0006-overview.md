@@ -4426,6 +4426,16 @@ the milestone:
   box, 2 px off it, in `--textColorAccent`, the token of the text that stands
   out most from the background, never `--primary`, on which it would not show;
   the other buttons keep their outline in `--primary` inside their box (P14).
+- **The definitions not listed, before the list.** The store of definitions of
+  the host keeps no message of a list that failed, so the states before the
+  list, Not installed and An older Cluster API, ask the cluster once, through
+  the host, for a list of the definitions of one item (`limit` 1), and say that
+  the definitions could not be listed, with the message of that answer and, for
+  a refusal, the permission, `list` on `customresourcedefinitions` of
+  `apiextensions.k8s.io`, in the place of the sentence on the kinds of the
+  Cluster API Operator and of the part of the providers, which would otherwise
+  be a table with no row (P15). The words of Not installed stay those of the
+  page of the Clusters.
 
 What the third pull request leaves. Of point 3 of the plan: the part of case 14
 of the restricted session on the overview, since the case itself is not in the

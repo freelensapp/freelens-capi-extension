@@ -251,6 +251,33 @@ describe("the states that are not the happy one (P15)", () => {
     expect(heldProvidersRead()).toBeUndefined();
   });
 
+  it("says, when the definitions could not be listed, so with the message of the answer and the permission, in the place of the kinds of the operator and of the providers, never an empty part", async () => {
+    const message =
+      'customresourcedefinitions.apiextensions.k8s.io is forbidden: cannot list resource "customresourcedefinitions" in API group "apiextensions.k8s.io" at the cluster scope';
+
+    runInAction(() => {
+      host.crdStore.failedLoading = true;
+      host.crdStore.items = [];
+    });
+    host.crdList.mockRejectedValue(
+      new Error("Failed to list the definitions", { cause: { kind: "Status", code: 403, message } }),
+    );
+    render(pageOf());
+    await act(async () => {
+      for (let turn = 0; turn < 5; turn++) await Promise.resolve();
+    });
+
+    const state = screen.getByTestId("capi-overview-not-installed");
+
+    expect(state.textContent).toContain("clusterctl init, or the Cluster API Operator, installs it.");
+    expect(state.textContent).not.toMatch(/This cluster serves (no kind|the kinds) of the Cluster API Operator/);
+    expect(screen.getByTestId("capi-overview-definitions-not-listed").textContent).toBe(
+      `The definitions of this cluster could not be listed, so whether it serves the kinds of the Cluster API Operator, and its providers, are not known: ${message} Listing them takes list on customresourcedefinitions of apiextensions.k8s.io.`,
+    );
+    expect(host.crdList).toHaveBeenCalledWith({ limit: 1 });
+    expect(screen.queryByTestId("capi-overview-providers")).toBeNull();
+  });
+
   it("says that it is checking while the host has not registered the API of the Clusters", () => {
     render(pageOf());
 
