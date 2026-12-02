@@ -1087,17 +1087,21 @@ export interface Unread {
 // targets name, its infrastructure cluster and its ClusterClass. Each takes the context that the details and the tree
 // give it, under the same key, so that one object evaluated with one context has one result. An object that a
 // reference names and that the view cannot read, or does not find, says why (SPEC-0004, P18).
+// The object that a reference of a Cluster names: the object, its input still loading, a class in a namespace that the
+// view does not read, or why it is not given; never held back or given without its object, which `Unread` says.
+export type Referenced = Part | "pending" | "not-read" | Unread;
+
 export interface ClusterObjects {
   readonly row: ClusterRow;
-  readonly controlPlane: Part | InputState | Unread | undefined;
+  readonly controlPlane: Referenced | undefined;
   readonly machineDeployments: readonly Part[] | InputState;
   readonly machinePools: readonly Part[] | InputState;
   readonly machineSets: readonly Part[] | InputState;
   readonly machines: readonly Part[] | InputState;
   readonly healthChecks: readonly Part[] | InputState;
-  readonly infrastructure: Part | InputState | Unread | undefined;
+  readonly infrastructure: Referenced | undefined;
   // Its class, by the class reference of its topology; undefined with none.
-  readonly clusterClass: Part | InputState | Unread | undefined;
+  readonly clusterClass: Referenced | undefined;
 }
 
 // The object of a reference of a Cluster, its control plane or its infrastructure cluster, or why it is not given.
@@ -1107,20 +1111,22 @@ function referencedPart(
   field: "controlPlaneRef" | "infrastructureRef",
   kinds: ReadonlyMap<string, ProviderKindObjects> | undefined,
   found: Part | InputState | undefined,
-): Part | InputState | Unread | undefined {
+): Referenced | undefined {
   if (found === undefined || typeof found !== "string" || found === "pending") return found;
 
   const reference = contractReferenceOf(fieldsOf(cluster.spec)?.[field]);
 
-  if (reference === undefined) return found;
+  // A reference that names no kind of a group gives nothing, as a Cluster that names none.
+  if (reference === undefined) return undefined;
 
   const objects = kinds?.get(`${reference.apiGroup}/${reference.kind}`);
   const namespace = namespaceOf(cluster) ?? "";
   const kindRead =
     objects?.key === undefined ? "not-served" : namespaceRead(index.objects.reads, objects.key, namespace);
+  // With no object found, the target is still being read or not given, with why.
   const read = targetReadOf(objects?.resolution, kindRead, [], false);
 
-  return read.state === "unread" ? { unread: read.reason } : read.state === "pending" ? "pending" : found;
+  return read.state === "unread" ? { unread: read.reason } : "pending";
 }
 
 // With `machines` false, its Machines, its MachineSets and its MachineHealthChecks are not evaluated, and are given as
@@ -1213,7 +1219,7 @@ function classPartOf(
   cluster: ClusterObject,
   builder: ContextBuilder,
   base: StatusContext,
-): Part | InputState | Unread | undefined {
+): Referenced | undefined {
   const reference = classReferenceOf(cluster);
 
   if (reference === undefined) return undefined;

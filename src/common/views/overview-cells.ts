@@ -25,7 +25,7 @@ import { groupOfObject, needsLook } from "./overview-counts";
 import { reasonsOf, TOOLTIP_OBJECTS } from "./overview-reasons";
 import { COUNT_ORDER } from "./tree-rows";
 
-import type { ClusterObjects, InputState, Part, Unread } from "./context";
+import type { ClusterObjects, InputState, Part, Referenced } from "./context";
 import type { OverviewObject } from "./overview-counts";
 import type { CountWord } from "./tree-rows";
 
@@ -69,21 +69,20 @@ function objectOf(id: string, part: Part, fallbackKind: string): OverviewObject 
 const OUTSIDE_WORDS = "Its namespace is not among the namespaces that the overview reads.";
 
 // An object of a role of which a Cluster has one: the object, or the reference that waits, that the overview cannot
-// read, or whose object it does not find; nothing for a Cluster that names none, or whose kind is held back, which the
-// notice of the kind says.
+// read, its kind held back in the namespace of the Cluster among them, or whose object it does not find, each Not read
+// or Not found with why (P4; SPEC-0004, P18); nothing for a Cluster that names none.
 function singleOf(
   id: string,
-  found: Part | InputState | Unread | undefined,
+  found: Referenced | undefined,
   kind: string,
   name: string,
   namespace: string,
 ): OverviewObject[] {
-  if (found === undefined || found === "given") return [];
+  if (found === undefined) return [];
 
   const base = { kind, name, namespace, cluster: id };
 
   if (found === "pending") return [{ ...base, read: { state: "pending" } }];
-  if (found === "held") return [];
   if (found === "not-read") return [{ ...base, read: { state: "not read", reason: OUTSIDE_WORDS } }];
   if ("unread" in found) {
     return [
