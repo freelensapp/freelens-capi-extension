@@ -4525,9 +4525,9 @@ and not by the maintainer, each for the review of the milestone:
   back; step 5 reads where the header of the list stands as a door has moved the
   focus, and where it stands once `scrollIntoView` brings it into view, and
   gives the page its scroll back. Both log what they find, and assert only the
-  rules that hold without the facts: twenty rows at least drawn in the height of
-  the list, which scrolls itself, the page scrolling as a whole, and the focus on
-  the button of the filter, in view.
+  rules that hold without the facts: twenty rows at least drawn in the height
+  of the list, which scrolls itself, the page scrolling as a whole, and the
+  focus on the button of the filter, in view.
 - **One line, and sorted.** Every cell of the rows drawn is one line, read from
   the boxes of the lines of each text, as the session of the tree reads its
   own; the rows sorted by Condition read the word of the health of each row, in
@@ -4560,10 +4560,10 @@ and not by the maintainer, each for the review of the milestone:
   the infrastructure machines and the bootstrap configs, and so are the
   ClusterResourceSet and its binding, which P17 does not list; the ClusterClass
   and its templates are the objects of `healthy` whose names do not hold the
-  name of its Cluster: 3,607 objects. Step 2, which measures, runs before step 1,
-  so that it measures the first navigation to the overview of the session; the
-  slices of the evaluation are read as the long tasks of the frame, since the
-  page gives no time of its own for them.
+  name of its Cluster: 3,607 objects. Step 2, which measures, runs before step
+  1, so that it measures the first navigation to the overview of the session;
+  the slices of the evaluation are read as the long tasks of the frame, since
+  the page gives no time of its own for them.
 - **The limits.** The step of the large management cluster has `timeout 2100`,
   about three times the apply, the deletion and the session that the times of
   SPEC-0005, P22 give for 3,607 objects, 3.5, 5 and 3 minutes, until a run on a
@@ -4580,12 +4580,11 @@ and not by the maintainer, each for the review of the milestone:
   the refusals of their kinds on the overview as on the page of the Clusters;
   case 10 runs in a frame loaded again, before case 3; case 11 runs in the frame
   of case 3, after case 9, with the list of the definitions refused on any page;
-  case 14 runs last, with the cluster of the identity opened again after its
-  kubeconfig is written with the namespace of `healthy` in its context, and
-  written back without it at its end, the list of the namespaces refused on any
-  page, and what the start page of the host reads granted in that namespace too
-  (`startPage` of the access), since a frame that knows that namespace alone
-  shows its start page there. Cases 10 and 11 end, as case 13 does, with the
+  case 14 runs last, on a cluster of its own, the list of the namespaces
+  refused on any page, and what the start page of the host reads granted in
+  the namespace of `healthy` too (`startPage` of the access), since a frame
+  that knows that namespace alone shows its start page there (the fix round,
+  below). Cases 10 and 11 end, as case 13 does, with the
   read refused again in a frame loaded again, so that the notice of a read made
   once over the whole cluster and not followed does not reach the next case.
 - **The session of the real tier.** The scripts give the session of the real
@@ -4622,11 +4621,9 @@ What the spec gets wrong or leaves unsaid, and the rule taken:
   the session of the tree and the session of the Clusters.
 
 - Step 11 asks the overview to say that no definition carries the label of a
-  provider (P15); the page of the third pull request draws the part of the
-  providers from the definitions alone, with no row and the title "Providers
-  (0)", and no sentence of its own. The step checks what the page draws; the
-  sentence is left to a change of the page, which this pull request does not
-  make.
+  provider (P15); the page of the third pull request drew the part of the
+  providers with no row and the title "Providers (0)", and no sentence of its
+  own. The fix round changes the page (below).
 - P17 counts 18 objects for each Cluster and lists their kinds, and says nothing
   of the templates that the topology of `healthy` cloned for its Cluster, of
   the ClusterResourceSet and of its binding; they are left out, as above.
@@ -4643,14 +4640,105 @@ What the spec gets wrong or leaves unsaid, and the rule taken:
   Clusters there, so that the page is not in a state before the list, is what
   the first run of the case shows.
 
-What the fourth pull request leaves. The second part of case 14, the accessible
-namespaces of the cluster set in Freelens: they are a setting of the cluster in
-the profile of Freelens dev, which the settings of the cluster in the root frame
-write, and no session of this repository drives them, as the facts that no probe
-reached, 4, foresaw; the case runs its first part. What the first runs in CI
-find, which this pull request cannot record before them: the two facts that the
-steps 3 and 5 record (the facts that no probe reached, 1 and 2), the times of
-the large management cluster (3), the first part of case 14 (4), the times of
-the cluster with no Cluster API and of the sessions, and the screenshots of the
-check of the themes, taken on a branch made for it. No session of this pull
-request ran before CI.
+What the fourth pull request leaves. What the runs in CI find, which this pull
+request cannot record before them: the two facts that the steps 3 and 5 record
+(the facts that no probe reached, 1 and 2), the time of the removal of the large
+management cluster in one run of kubectl (3), both parts of case 14 (4), the
+times of the cluster with no Cluster API and of the sessions, and the
+screenshots of the check of the themes, taken on a branch made for it. The
+planted run of step 10, `TEST_PLANT_WRITE`, which no workflow sets: the main
+session makes it from a throwaway branch after the fix round. The defect of the
+view that the first run in CI found in "What is changing" (below), left to the
+main session. No session of this pull request ran before CI.
+
+The fix round of the fourth pull request, decided while fixing, after the two
+reviews of the pull request and its first run in CI (46957780232):
+
+- **`main` taken in** by a merge, with the walk of the pass before a milestone
+  review (SPEC-0007), both sides of each conflict kept.
+- **The first run in CI.** The session of the overview found the list of the
+  host by the class of the page, which the list layout of the host gives the
+  element of its layout, its table and its virtual list alike: three elements,
+  so steps 2, 3 and 9 failed at once. It finds the element of the layout alone,
+  `.ItemListLayout.KubeObjectListLayout`. Step 8 read the counts of the
+  Machines before the first pass of their evaluation had drawn the legend, 0 in
+  place of 11: it reads them from the expectations, once the panel shows them.
+  Cases 1 and 2 of the restricted session waited for the title "read in part"
+  of a panel, where the page draws "Not counted": the host loads every selected
+  namespace again at each change of the filter (host,
+  `renderer/kube-watch-api/kube-watch-api.ts:181-194`;
+  `common/k8s-api/kube-object.store.ts:286-288`), and the page holds a kind back
+  in every namespace of a load that failed in one of them, as the panels of the
+  third pull request record above, so the cases check "Not counted" with the
+  message of the refusal and the permission, never a zero, where the spec says
+  "read in part"; the unit case of a later load that adds a refused namespace
+  keeps "read in part" (`overview-page.test.tsx`). The refusals of those two
+  cases, which ended with the overview open, then failed every later case;
+  case 11 stopped leaving out the refused list of the definitions of the frame
+  loaded again before it arrived (review B, 4), which failed cases 12, 13 and
+  15: the case waits for that refusal first, as case 3 does. Case 14 waited in
+  vain for the frame of the cluster opened again (review B, 1, below). The
+  large management cluster applied its 3,607 objects in 50.2 s and its steps
+  took 19 s; its end did not remove them: a run of kubectl for each of the
+  3,200 objects that hold a finalizer took more than 13 minutes, and a check of
+  the target that timed out stopped it, the namespace left. The scripts remove
+  the finalizers of a namespace in one run of kubectl, which patches every
+  object of the list that it reads (`removeNamespaceObjects`), at most 15
+  minutes, and the hooks of the session have 25 minutes, the limits of the
+  removal and of the deletion of the namespace with a minute more for each of
+  the rest, until a run measures the removal; the step keeps `timeout 2100`.
+- **A defect of the view, left to the main session.** Step 6 could not click
+  the name of the first Cluster of "What is changing": it was not visible. The
+  cell Cluster of that part holds the name, a button with `overflow: hidden`,
+  and the namespace beside it, a text that does not wrap; the cell of the host
+  is a flexible box (host, `renderer/components/table/table-cell.scss:11-18`),
+  where the button can shrink to nothing and the text cannot, so in a cell
+  narrower than the namespace the name takes no width. The step keeps its click
+  and fails until the page gives the name its room.
+- **Case 14 (review B, 1 and 2).** The first file could not serve: the host
+  copies the namespace of the context into the proxy kubeconfig of a cluster
+  once, at its first connect, and reuses that file while the cluster stays in
+  the catalog (host, `main/kubeconfig-manager/kubeconfig-manager.ts:86-91,
+  158-197`; `main/cluster/cluster-connection.injectable.ts:396-409, 648-673`),
+  and the session connects the cluster of the identity in its hook with no
+  namespace. The first part writes a second kubeconfig file in the folder that
+  the profile syncs, with a context of its own that names the namespace of
+  `healthy` from its first write (`namespacedContext` of the identity), a
+  cluster of its own in the catalog, opens it, registers for its frame the
+  leave-outs of the refused read of the providers and of the list of the
+  namespaces, selects the namespace of `healthy`, and at its end disconnects
+  that cluster and removes the file, also when a check failed. The second part
+  is driven: the settings of the cluster of the first file in the root window,
+  section Namespace, Accessible Namespaces, the namespace of `healthy` added
+  and the cluster opened, the same words checked; the list is emptied at its
+  end, also when a check failed, since it is written to the profile.
+- **The real tier (review B, 3).** Step 4 checks the tree of
+  `freelens-capi-md` too, every node expanded: no node carries the mark, each
+  stale node read in the tooltip of its cell Condition.
+- **The session of the overview (review A).** Step 3 clears the search after
+  its loop over the Clusters and waits for the whole list before the cells, the
+  parts and the order. Step 4 compares the count of every button with the
+  expectations: the healths from the groups of the panel of the Clusters, a
+  stale Healthy among the Healthy and a Cluster with no health under no button,
+  the stale ones, and those that are changing from the rows of "What is
+  changing". Step 5 compares the rows of the door of the Machines with the
+  Clusters whose groups of "Why" in the expectations hold Machines, and those
+  of the first group of "Why" with the Clusters of the states that hold its
+  kind, group and rest; by the keyboard it goes on from the doors of the
+  panels through every part in the order of P14 to the list of the host, and
+  records the order; the namespace filter of the header, a select of the host,
+  is not entered. Step 7 waits for the choice of the namespace of `healthy`,
+  the button Every Cluster counting its Cluster alone, and checks the kinds
+  and the contracts of each provider from its definitions, read with three
+  labels each and not with their schemas, and the tooltips of the N/A of
+  Version and Namespace.
+- **The part of the providers with no row (review A, 4).** The page says, in
+  the place of the table of the part, "No provider was found: no definition
+  carries the label cluster.x-k8s.io/provider, and no Provider of clusterctl,
+  provider of the Cluster API Operator or Deployment with that label was read."
+  (P15; kit, `docs/design.md`, "States that are not the happy one", Empty): the
+  sources of its rows, none of which names a provider. A unit case of the page
+  holds it, step 11 checks it, and DESIGN.md records it, a change of the view
+  of the third pull request.
+- **The catalog of the walk (SPEC-0007, P17).** The page of the overview has
+  two entries on the cluster of the definitions, recorded in SPEC-0007.
