@@ -47,16 +47,17 @@ from them.
 | This repository                      | `main` at `ab0a489`       | The test environment, the sessions in Freelens, the workflows and the documents that the pass reuses                                                                                                                                  |
 
 As in the earlier specs, a path with the prefix `freelens:` is in Freelens at
-`v2.1.0`, and `kit` is the Freelens extension kit at `v0.1.7`, the version
-that this repository follows (AGENTS.md:119-120). A path with no prefix is a
-file of this repository, with the lines that it has on `main` at `ab0a489`,
-but for one file: the session of the two extensions of SPEC-0028, P18,
+`v2.1.0`, and `kit` is the Freelens extension kit at `v0.1.7`, the version that
+this repository followed when this spec read it (AGENTS.md:119-120), though
+AGENTS.md follows `v0.1.8` since. A path with no prefix is a file of this
+repository, with the lines that it has on `main` at `ab0a489`, but for one file:
+the session of the two extensions of SPEC-0028, P18,
 `integration/__tests__/clusters-kamaji.tests.ts`, which came to `main` after
-`ab0a489`, with the third pull request of SPEC-0028, is read at `97458e4`.
-A path with the prefix `vitest:` is in the package of Vitest 5.1.1 that the
-lockfile of this repository installs (package.json:103;
-pnpm-lock.yaml:1771), under `node_modules/vitest/`. This spec cites no path
-of Cluster API. A section of a spec or of a document is cited by its title.
+`ab0a489`, with the third pull request of SPEC-0028, is read at `97458e4`. A
+path with the prefix `vitest:` is in the package of Vitest 5.1.1 that the
+lockfile of this repository installs (package.json:103; pnpm-lock.yaml:1771),
+under `node_modules/vitest/`. This spec cites no path of Cluster API. A section
+of a spec or of a document is cited by its title.
 
 What the kit asks, in its words, and where:
 
