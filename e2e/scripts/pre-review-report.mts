@@ -10,7 +10,7 @@
 // it in by hand. One function cleans every line that is written, the report, the records and the lines of the reporter,
 // of the paths of the machine (P13). A module with no effect: the command reads the files and writes what it gives.
 
-import { CATALOG, NOT_OPENED, RULES } from "./pre-review-catalog.mts";
+import { CATALOG, entryName, NOT_OPENED, RULES } from "./pre-review-catalog.mts";
 import { exitOf } from "./pre-review-command.mts";
 
 import type { Entry, Place, WalkCluster } from "./pre-review-catalog.mts";
@@ -226,21 +226,20 @@ export function checkRows(
                 : "the walk recorded no check of it";
 
         for (const entry of ofCluster) {
+          // The records of this entry alone, by the name that the walk gives it, which tells apart two entries of one
+          // place and one state (`entryName`).
+          const name = entryName(entry);
           const records = (walk?.records ?? []).filter(
             (record) =>
-              record.type === "check" &&
-              record.place === place &&
-              record.rule === rule &&
-              record.entry.startsWith(`${entry.place} ${entry.state}`),
+              record.type === "check" && record.place === place && record.rule === rule && record.entry === name,
           );
           const skipped = (walk?.records ?? []).find(
-            (record) => record.type === "not-run" && record.place === place && record.rule === rule,
+            (record) =>
+              record.type === "not-run" && record.place === place && record.rule === rule && record.entry === name,
           );
 
           if (records.length === 0) {
-            notRun.push(
-              `${theme}, ${entry.place} ${entry.state}: ${skipped?.type === "not-run" ? skipped.reason : why}`,
-            );
+            notRun.push(`${theme}, ${name}: ${skipped?.type === "not-run" ? skipped.reason : why}`);
             continue;
           }
           for (const record of records) {

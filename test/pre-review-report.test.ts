@@ -129,6 +129,83 @@ describe("the rows of the checks (P14)", () => {
   });
 });
 
+describe("the records of one entry (P14)", () => {
+  // Two entries of one place and one state, told apart by the part of their screenshots, as the trees of the demo as
+  // they open and expanded, or the first node of two kinds.
+  const tree = CATALOG.find((entry) => entry.place === "cluster-tree" && entry.state === "demo-md") as Entry;
+  const TWO: readonly Entry[] = [
+    { ...tree, rules: ["empty-cells"], shots: [{ widths: [1280] }] },
+    { ...tree, rules: ["empty-cells"], shots: [{ part: "expanded", widths: [1280] }] },
+  ];
+  const record = (entry: string, rule: string, problems: string[] = []): WalkRecord => ({
+    type: "check",
+    entry,
+    place: "cluster-tree",
+    rule,
+    read: 10,
+    problems,
+  });
+  const asked = ["freelens-dark demo"];
+  const demo = (records: readonly WalkRecord[]) => [walk("freelens-dark", [...records, end], { cluster: "demo" })];
+
+  it("take the records of its own entry alone, never those of another entry of its place and its state", () => {
+    const rows = checkRows(
+      demo(
+        ["errors", "requests", "parts", "theme", "writes", "empty-cells"].map((rule) =>
+          record("cluster-tree demo-md expanded", rule),
+        ),
+      ),
+      asked,
+      TWO,
+    );
+    const cells = rows.find((row) => row.sentence.endsWith("no cell of a column of the list is empty"));
+
+    expect(cells?.outcome).toBe("not run");
+    expect(cells?.lines[0]).toBe("freelens-dark, cluster-tree demo-md: the walk recorded no check of it");
+  });
+
+  it("count a failure once, in the entry that recorded it", () => {
+    const rows = checkRows(
+      demo([
+        record("cluster-tree demo-md", "empty-cells"),
+        record("cluster-tree demo-md expanded", "empty-cells", ["cluster-tree demo-md expanded: an empty cell"]),
+      ]),
+      asked,
+      TWO,
+    );
+    const cells = rows.find((row) => row.sentence.endsWith("no cell of a column of the list is empty"));
+
+    expect(cells).toEqual({
+      sentence: "The page of the tree: no cell of a column of the list is empty",
+      outcome: "FAILED",
+      lines: ["freelens-dark: cluster-tree demo-md expanded: an empty cell"],
+    });
+  });
+
+  it("give an entry with no record the reason of its own record of a check not run, never that of another", () => {
+    const rows = checkRows(
+      demo([
+        {
+          type: "not-run",
+          entry: "cluster-tree demo-md expanded",
+          place: "cluster-tree",
+          rule: "empty-cells",
+          reason: "the place reached its limit",
+        },
+      ]),
+      asked,
+      TWO,
+    );
+    const cells = rows.find((row) => row.sentence.endsWith("no cell of a column of the list is empty"));
+
+    expect(cells?.lines).toEqual([
+      "freelens-dark, cluster-tree demo-md: the walk recorded no check of it",
+      "freelens-dark, cluster-tree demo-md expanded: the place reached its limit",
+      "held in 0 of 1 themes",
+    ]);
+  });
+});
+
 describe("the rows of the sessions of P8 (P14, P16)", () => {
   it("write a case from its line, a skipped case as not run and a failure of the environment, and a session with no line or a file with no closing line as failures of the environment", () => {
     const file = "integration/__tests__/clusters-restricted.tests.ts";
