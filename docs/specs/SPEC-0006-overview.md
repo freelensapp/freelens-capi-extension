@@ -4156,7 +4156,8 @@ and not by the maintainer, each for the review of the milestone:
   with no status is in the group with no health. Left unsaid by the spec: P5
   lets a deleting object with the mark Older generation need a look, as the
   KamajiControlPlane of `kamaji-deleting`, in the group with no health, which
-  the expectations of that state will say.
+  the expectations of that state say (below, "The groups of "Why" on every
+  state").
 - **The filter.** `src/common/views/overview-filter.ts` reads what the other
   parts computed of each Cluster, its result, whether it needs a look, the
   kinds of the numbers of which it holds an object that needs a look, the

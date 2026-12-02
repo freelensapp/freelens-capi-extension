@@ -19,7 +19,7 @@
     // the pure functions of the overview (SPEC-0006, P2 to P5, P7 to P10,
     // P12), which its page imports once it comes, in the third of its four
     // pull requests; until then only their tests reach them. The page removes
-    // these entries
+    // these entries.
     "src/common/views/overview-address.ts!",
     "src/common/views/overview-changes.ts!",
     "src/common/views/overview-counts.ts!",
