@@ -9,6 +9,7 @@ import {
   cleanLine,
   decisionsOf,
   delegationSection,
+  factsOfRuns,
   sessionEndProblems,
   sessionRows,
   writeReport,
@@ -327,6 +328,44 @@ describe("how each session of P8 ended (P2, P16)", () => {
 
     expect(exit).toBe(2);
     expect(text.split("\n")[2]).toMatch(/^\*\*The environment failed: .*reached the limit of the walk/);
+  });
+});
+
+describe("the facts that the walks recorded of their runs (P13, P14)", () => {
+  const head = FACTS.extension.commit;
+  const run = {
+    walk: "freelens-dark definitions",
+    commit: head,
+    clean: true,
+    built: "found" as const,
+    started: "2026-12-02T10:00:00Z",
+  };
+
+  it("carry to the head Freelens and the endpoint of an application that the command did not start, as each walk recorded them", () => {
+    const facts = factsOfRuns(
+      [
+        { ...run, freelens: FACTS.freelens, attached: "http://127.0.0.1:9333" },
+        { ...run, walk: "freelens-light definitions", attached: "http://127.0.0.1:9333" },
+      ],
+      head,
+    );
+
+    expect(facts).toEqual({
+      problems: [],
+      clean: true,
+      built: "found",
+      freelens: FACTS.freelens,
+      attached: "http://127.0.0.1:9333",
+    });
+    expect(factsOfRuns([{ ...run, built: "built" }], head).built).toBe("built");
+    expect(factsOfRuns([run, { ...run, clean: false }], head).clean).toBe(false);
+    expect(factsOfRuns([run], head).freelens).toEqual({ version: "unknown", commit: "unknown", v210: false });
+  });
+
+  it("refuse walks of a commit that is not the one of the checkout, whose specs and catalog the report reads", () => {
+    expect(factsOfRuns([run, { ...run, commit: "fedcba9" }], head).problems).toEqual([
+      `The folders hold walks of the commit fedcba9, not of ${head}, the commit of the checkout`,
+    ]);
   });
 });
 

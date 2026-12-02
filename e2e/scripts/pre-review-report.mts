@@ -151,6 +151,49 @@ export interface RunFacts {
   readonly environment?: readonly string[];
 }
 
+// What a walk records of its run in `run.jsonl` of its folder, as it starts (P13, P14): its theme and its cluster, the
+// commit of the extension and whether the checkout was clean, whether the command built `dist/`, Freelens, the endpoint
+// of an application that the command did not start, and the time at which it started.
+export interface WalkRun {
+  readonly walk: string;
+  readonly commit: string;
+  readonly clean: boolean;
+  readonly built: "built" | "found";
+  readonly freelens?: RunFacts["freelens"];
+  readonly attached?: string;
+  readonly started: string;
+}
+
+// The facts of the head of a report from what its walks recorded (P14), and the refusal of walks of a commit that is
+// not the one of the checkout, whose specs and catalog the report reads (P13).
+export function factsOfRuns(
+  runs: readonly WalkRun[],
+  head: string,
+): {
+  readonly problems: readonly string[];
+  readonly clean: boolean;
+  readonly built: "built" | "found";
+  readonly freelens: RunFacts["freelens"];
+  readonly attached?: string;
+} {
+  const others = [...new Set(runs.map((run) => run.commit).filter((commit) => commit !== head))];
+  const attached = [...new Set(runs.flatMap((run) => (run.attached === undefined ? [] : [run.attached])))];
+
+  return {
+    problems: others.map(
+      (commit) => `The folders hold walks of the commit ${commit}, not of ${head}, the commit of the checkout`,
+    ),
+    clean: runs.every((run) => run.clean),
+    built: runs.length > 0 && runs.every((run) => run.built === "built") ? "built" : "found",
+    freelens: runs.find((run) => run.freelens !== undefined)?.freelens ?? {
+      version: "unknown",
+      commit: "unknown",
+      v210: false,
+    },
+    ...(attached.length === 0 ? {} : { attached: attached.join(", ") }),
+  };
+}
+
 // The paths of a machine that no line of a folder or of the report holds (P13).
 export interface MachinePaths {
   readonly checkout: string;

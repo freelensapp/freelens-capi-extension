@@ -57,13 +57,13 @@ import {
   walkSettingOf,
   walkSizes,
 } from "./pre-review-command.mts";
-import { cleanLine, writeReport } from "./pre-review-report.mts";
+import { cleanLine, factsOfRuns, writeReport } from "./pre-review-report.mts";
 import { stateFolder } from "./state.mts";
 import type { ChildProcess } from "node:child_process";
 
 import type { WalkCluster } from "./pre-review-catalog.mts";
 import type { Arguments, WalkPlace } from "./pre-review-command.mts";
-import type { RunFacts, SessionEnd, SessionsEnd, SpecText, Walk, WalkRecord } from "./pre-review-report.mts";
+import type { RunFacts, SessionEnd, SessionsEnd, SpecText, Walk, WalkRecord, WalkRun } from "./pre-review-report.mts";
 import type { SessionLine } from "./pre-review-reporter.mts";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
@@ -232,22 +232,28 @@ function runSessions(cluster: WalkCluster, walkOnly: boolean, env: Record<string
   appendFileSync(join(folder, `${cluster}.sessions.jsonl`), `${JSON.stringify(end)}\n`);
 }
 
-// The walks of the folders of a run, each a folder of a theme with the records of a cluster (P13).
-function walksOf(folders: readonly string[], walkOnly: boolean, commit: string): Walk[] {
-  const walks = new Map<string, Walk>();
+// The walks of the folders of a run, each a folder of a theme with the records of a cluster, and what each recorded of
+// its run as it started (P13, P14). A walk with no line of its run takes no commit, which the report refuses.
+function walksOf(folders: readonly string[], walkOnly: boolean): { walks: Walk[]; runs: WalkRun[] } {
+  const walks = new Map<string, { walk: Walk; run?: WalkRun }>();
 
   for (const folder of folders) {
+    const runs = jsonLines<WalkRun>(join(folder, "run.jsonl"));
+
     for (const theme of readdirSync(folder, { withFileTypes: true }).filter((each) => each.isDirectory())) {
       for (const cluster of ["definitions", "demo"] as const) {
         const records = jsonLines<WalkRecord>(join(folder, theme.name, `${cluster}.records.jsonl`));
 
         if (records.length === 0) continue;
 
+        const key = `${theme.name} ${cluster}`;
+        // The last line of the walk, that of its last start in the folder.
+        const run = runs.filter((each) => each.walk === key).at(-1);
         const sessions = jsonLines<SessionLine | SessionsEnd>(join(folder, theme.name, `${cluster}.sessions.jsonl`));
         const walk: Walk = {
           theme: theme.name,
           cluster,
-          commit: jsonLines<{ commit?: string }>(join(folder, "run.jsonl"))[0]?.commit ?? commit,
+          commit: run?.commit ?? "no commit recorded",
           records,
           sessions: sessions.filter((line): line is SessionLine => !("type" in line)),
           sessionsEnd: sessions.find((line): line is SessionsEnd => "type" in line && line.type === "end"),
@@ -256,17 +262,20 @@ function walksOf(folders: readonly string[], walkOnly: boolean, commit: string):
           expectedSessions:
             sessions.find((line): line is SessionsEnd => "type" in line && line.type === "end")?.sessions ??
             sessionsOf(cluster, walkOnly).slice(1),
-          started: records.find((record) => record.type === "end")?.started ?? "",
+          // The time at which the walk started, from the line of its run, which a walk cut before its closing line has.
+          started: run?.started ?? records.find((record) => record.type === "end")?.started ?? "",
         };
-        const key = `${theme.name} ${cluster}`;
         const before = walks.get(key);
 
         // The walk that started later replaces the other whole (P16).
-        if (before === undefined || before.started < walk.started) walks.set(key, walk);
+        if (before === undefined || before.walk.started < walk.started) walks.set(key, { walk, run });
       }
     }
   }
-  return [...walks.values()];
+  return {
+    walks: [...walks.values()].map((each) => each.walk),
+    runs: [...walks.values()].flatMap((each) => (each.run === undefined ? [] : [each.run])),
+  };
 }
 
 function specsOf(): SpecText[] {
@@ -417,7 +426,6 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
 
   for (const cluster of args.clusters) up.set(cluster, await clusterUp(cluster));
   mkdirSync(output, { recursive: true });
-  writeFileSync(join(output, "run.jsonl"), `${JSON.stringify({ commit, clean })}\n`);
   if (spawnSync("pnpm", ["build"], { cwd: ROOT, stdio: "inherit" }).status !== 0) {
     throw new EnvironmentStop("pnpm build failed");
   }
@@ -433,6 +441,20 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
     let started: Started | undefined;
     let failure: string | undefined;
     const begun = new Date().toISOString();
+
+    // Each walk of the theme records its run as the theme starts, so that one that the environment cuts has it too.
+    for (const cluster of args.clusters.filter((each) => up.get(each) === undefined)) {
+      const line: WalkRun = {
+        walk: `${themeFolder(theme)} ${cluster}`,
+        commit,
+        clean,
+        built: "built",
+        freelens: facts,
+        started: begun,
+      };
+
+      appendFileSync(join(output, "run.jsonl"), `${cleanLine(JSON.stringify(line), MACHINE)}\n`);
+    }
 
     // From the profile on, whatever fails, the application that the start made is ended and the profile, with its
     // copies of the kubeconfigs, removed.
@@ -539,8 +561,6 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
         .map((cluster) => `${themeFolder(theme)} ${cluster}`),
     ),
     narrowed: [...narrowedBy(args), ...notUp],
-    built: "built",
-    freelens: facts,
     walkOnly: args.walkOnly,
     output,
     environment,
@@ -573,10 +593,19 @@ async function walk(args: Extract<Arguments, { form: "walk" }>): Promise<number>
   const started = new Date().toISOString();
 
   mkdirSync(folder, { recursive: true });
-  writeFileSync(
-    join(output, "run.jsonl"),
-    `${JSON.stringify({ commit: git(["rev-parse", "HEAD"]), clean: git(["status", "--porcelain"]) === "", built: "found" })}\n`,
-  );
+
+  // The run of the walk, with the application that it attached to and Freelens when `--freelens` names its checkout.
+  const line: WalkRun = {
+    walk: `${themeFolder(args.theme)} ${args.cluster}`,
+    commit: git(["rev-parse", "HEAD"]),
+    clean: git(["status", "--porcelain"]) === "",
+    built: "found",
+    ...(args.freelens === undefined ? {} : { freelens: freelensFacts(resolve(args.freelens)) }),
+    attached: args.attach,
+    started,
+  };
+
+  appendFileSync(join(output, "run.jsonl"), `${cleanLine(JSON.stringify(line), MACHINE)}\n`);
   try {
     if (!(await answers(args.attach))) throw new EnvironmentStop(`Nothing answers on ${args.attach}`);
 
@@ -639,7 +668,7 @@ async function walk(args: Extract<Arguments, { form: "walk" }>): Promise<number>
         ...(sizes === "base" ? ["--sizes base: the walk took the size of 1280 alone"] : []),
       ],
     },
-    walksOf([output], args.walkOnly, commit),
+    walksOf([output], args.walkOnly).walks,
     [],
     MACHINE,
   );
@@ -655,23 +684,35 @@ function report(
   run: {
     asked: readonly string[];
     narrowed: readonly string[];
-    built: "built" | "found";
-    freelens?: RunFacts["freelens"];
     walkOnly: boolean;
     output: string;
     environment: readonly string[];
   },
 ): number {
   const commit = git(["rev-parse", "HEAD"]);
-  const walks = walksOf(folders, run.walkOnly, commit);
+  const { walks, runs } = walksOf(folders, run.walkOnly);
+  const recorded = factsOfRuns(runs, commit);
+  const noRun = walks.filter((walk) => !runs.some((each) => each.walk === `${walk.theme} ${walk.cluster}`));
+
+  // The report reads the specs and the catalog of the checkout: it takes walks of its commit alone (P13).
+  if (recorded.problems.length > 0 || noRun.length > 0) {
+    throw new ArgumentRefusal(
+      [
+        ...recorded.problems,
+        ...noRun.map((walk) => `The walk ${walk.theme} ${walk.cluster} recorded no line of its run, and so no commit`),
+      ].join("; "),
+    );
+  }
+
   const facts: RunFacts = {
     extension: {
       version: (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version: string }).version,
       commit,
-      clean: git(["status", "--porcelain"]) === "",
+      clean: recorded.clean,
     },
-    built: run.built,
-    freelens: run.freelens ?? { version: "unknown", commit: "unknown", v210: false },
+    built: recorded.built,
+    freelens: recorded.freelens,
+    ...(recorded.attached === undefined ? {} : { attached: recorded.attached }),
     states: ["every state of the fixtures"],
     environment: run.environment,
     themes: [...new Set(walks.map((each) => each.theme))],
@@ -709,7 +750,6 @@ async function main(argv: readonly string[]): Promise<number> {
       (["definitions", "demo"] as const).map((cluster) => `${themeFolder(theme)} ${cluster}`),
     ),
     narrowed: [],
-    built: "found",
     walkOnly: false,
     output: resolve(args.output ?? args.folders[0]),
     environment: [],
