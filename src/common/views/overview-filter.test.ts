@@ -17,7 +17,7 @@ import { pausedByAnnotation } from "./cluster-tree";
 import { parseShow, showValueOf } from "./overview-address";
 import { clustersThatNeedALook, needsLook } from "./overview-counts";
 import { countOf, filterButtons, filteredClusters, keeps } from "./overview-filter";
-import { reasonsOf } from "./overview-reasons";
+import { reasonId, reasonsOf } from "./overview-reasons";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { KubeObjectData } from "../status/index";
@@ -289,6 +289,30 @@ describe("the filter on what the other parts computed", () => {
     expect(keeps(parseShow(""), cluster)).toBe(true);
     expect(keeps(parseShow(""), healthy)).toBe(false);
     expect(keeps(parseShow("holds:Machine"), healthy)).toBe(false);
+  });
+
+  it("give the button of a group of Why the words that Why gives it, and those of the address, with no trailing space, for a group that Why does not hold", () => {
+    const { cluster, reasons } = factsOf("no-status");
+    const value = parseShow(`reason:${reasonId("Machine", "Unknown", ["Ready", "", ""])}`);
+    const own = (shown: ReturnType<typeof filterButtons>) => shown.find((button) => button.pressed);
+
+    expect(reasons.groups.map((group) => `${group.kind} | ${group.group.words} | ${group.restsOn}`)).toContain(
+      "Machine | Unknown | Ready not written",
+    );
+    expect(own(filterButtons(value, [cluster], reasons))).toMatchObject({
+      words: "With Machine objects Unknown: Ready not written",
+      count: 1,
+    });
+    expect(own(filterButtons(value, [cluster]))?.words).toBe("With Machine objects Unknown: Ready");
+  });
+
+  it("give the button of a provider Served by and its label, the words of its row", () => {
+    const buttons = filterButtons(parseShow("provider:infrastructure-docker"), EVERY);
+
+    expect(buttons.map((button) => [button.words, button.pressed]).slice(-2)).toEqual([
+      ["Served by infrastructure-docker", true],
+      ["Every Cluster", false],
+    ]);
   });
 });
 

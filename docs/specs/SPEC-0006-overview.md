@@ -4148,7 +4148,13 @@ and not by the maintainer, each for the review of the milestone:
   provider set, "With Machines that need a look", "That need a look
   themselves" for the Clusters, "With" and the kind of a group with its words,
   and "Served by" and the label of a provider; and a value that names no list
-  presses "Need a look".
+  presses "Need a look". Decided while fixing the first review: the words of
+  a group are those that "Why" gives it, the words of its group of P4 and what
+  it rests on, as "With Machine objects Unknown: Ready not written", which the
+  function takes from the groups of "Why"; for a group that "Why" does not
+  hold, as one that the address alone names, the words of its group of P4 and
+  the parts of what it rests on that are not empty; and those of a provider
+  are its label, as its row says it.
 - **The numbers, what needs a look and the slices.**
   `src/common/views/overview-counts.ts` holds the thirteen groups of P4,
   which "Why" and the address read, the rule of P5 for one object and for the

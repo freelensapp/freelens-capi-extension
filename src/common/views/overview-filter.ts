@@ -27,9 +27,12 @@
 // P12). The function reads what the other parts computed of each Cluster, and adds no rule of status.
 
 import { SHOW_HEALTHS } from "./overview-address";
+import { groupId, OVERVIEW_GROUPS } from "./overview-counts";
+import { reasonNamed } from "./overview-reasons";
 
 import type { ObjectStatus } from "../status/index";
 import type { Show, ShowKind } from "./overview-address";
+import type { Reasons } from "./overview-reasons";
 
 // What the filter reads of a Cluster, computed by the other parts of the overview from the results of the model.
 export interface FilterCluster {
@@ -127,13 +130,24 @@ const KIND_WORDS: Readonly<Record<ShowKind, string>> = {
   ClusterClass: "With ClusterClasses that need a look",
 };
 
-// The words of the button of a value that a card, a group or a provider sets, which say what it keeps.
-function ownWords(show: Show): string | undefined {
+// The words of the button of a value that a card, a group or a provider sets, which say what it keeps: for a group of
+// "Why", "With", its kind, the words of its group of P4 and what it rests on, as "Why" says them, as "With Machine
+// objects Unknown: Ready not written"; for a group that "Why" does not hold, as one that the address alone names, the
+// words of its group of P4 and the parts of what it rests on that are not empty; for a provider, "Served by" and its
+// label, the words of its row.
+function ownWords(show: Show, reasons: Reasons | undefined): string | undefined {
   switch (show.show) {
     case "holds":
       return KIND_WORDS[show.kind];
-    case "reason":
-      return `With ${show.reason.kind} objects ${show.reason.group}: ${show.reason.restsOn.join(" ")}`;
+    case "reason": {
+      const group = reasons === undefined ? undefined : reasonNamed(reasons, showReasonId(show));
+
+      if (group !== undefined) return `With ${group.kind} objects ${group.group.words}: ${group.restsOn}`;
+
+      const words = OVERVIEW_GROUPS.find((each) => groupId(each.words) === show.reason.group)?.words;
+
+      return `With ${show.reason.kind} objects ${words ?? show.reason.group}: ${show.reason.restsOn.filter((part) => part !== "").join(" ")}`;
+    }
     case "provider":
       return `Served by ${show.provider}`;
     default:
@@ -149,15 +163,16 @@ function sameShow(one: Show, other: Show): boolean {
 
 // The buttons over the list, in their order: "Need a look", the words of the health, "Stale", "Changing", the button of
 // a value that a card, a group or a provider set while it holds, and "Every Cluster" last; the one of the value shown
-// pressed. A press of the pressed button of its own, or of "Need a look", gives the list its first value back.
-export function filterButtons(show: Show, clusters: readonly FilterCluster[]): FilterButton[] {
+// pressed. A press of the pressed button of its own, or of "Need a look", gives the list its first value back. The
+// groups of "Why" give the button of a value of `reason:` their words.
+export function filterButtons(show: Show, clusters: readonly FilterCluster[], reasons?: Reasons): FilterButton[] {
   const button = (value: Show, words: string): FilterButton => ({
     show: value,
     words,
     count: countOf(value, clusters),
     pressed: sameShow(value, show),
   });
-  const own = ownWords(show);
+  const own = ownWords(show, reasons);
 
   return [
     button({ show: "look" }, "Need a look"),
