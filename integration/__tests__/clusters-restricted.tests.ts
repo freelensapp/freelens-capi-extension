@@ -1554,6 +1554,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         expect(await details.getByTestId("capi-details-notes").textContent()).toContain(
           "The availability of the controller of cluster-api is not known.",
         );
+        await shot("details-providers-refused");
         await closeDetails(details);
 
         // The panel in the details of the host.
@@ -1623,6 +1624,8 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         expect(new Set(await controllerWords(overview))).toEqual(new Set(["Not known"]));
         await overview.getByTestId("capi-overview-panels").waitFor(viewTimeout);
         expect(await overview.locator('[data-testid^="capi-notice-"]').count()).toBe(0);
+        await overview.getByTestId("capi-overview-providers").scrollIntoViewIfNeeded();
+        await shot("overview-providers-refused");
         await leaveTree();
         expect(await session.errors()).toEqual([]);
       } finally {

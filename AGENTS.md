@@ -1878,8 +1878,8 @@ with a warning when Freelens dev does not answer or the cluster is not
 reachable; in CI (`CI` set) the run fails instead, so that a mistake in the
 workflow does not turn into a silent skip. Beside them, `TEST_SCREENSHOTS_DIR`
 names a folder where the session of the tree, the session of the overview, the
-restricted session and the session of the two extensions together take the
-screenshots of the check of the themes, `TEST_THEME` and `TEST_THEME_VARIANT`
+session of the controllers, the restricted session and the session of the two
+extensions together take the screenshots of the check of the themes, `TEST_THEME` and `TEST_THEME_VARIANT`
 the theme and the variant that the profile of the run names, which the sessions
 of the tree and of the overview check, and the
 variables of the planted runs of a session plant them; a variable counts only
