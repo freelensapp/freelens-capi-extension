@@ -681,6 +681,8 @@ const KEYBOARD_PLANTS = [
     // The keyboard half of MISSING_PART, whose other half runs on the cluster of the definitions above.
     name: "MISSING_PART",
     place: "cluster-details",
+    // What the plant plants on, which the walk waits for before it plants: the page may still be drawing its rows.
+    ready: '[data-testid="capi-details-section-tree"]',
     words: /Tab does not reach the button "Open the tree of this Cluster"/,
     plant: (frame: Frame) =>
       frame.evaluate(() => {
@@ -694,11 +696,14 @@ const KEYBOARD_PLANTS = [
   {
     name: "NO_OUTLINE",
     place: "clusters",
+    ready: '[data-testid="capi-cluster-name"] button',
     words: /shows no outline in the token of the focus/,
     plant: (frame: Frame) =>
       frame.evaluate(() => {
         const names = [...document.querySelectorAll<HTMLElement>('[data-testid="capi-cluster-name"] button')];
 
+        // A plant on no name would plant nothing, and its check could hold: the rows must be drawn.
+        if (names.length === 0) throw new Error("NO_OUTLINE: the page draws no name to plant on");
         for (const name of names) name.style.setProperty("outline", "none", "important");
         return `${names.length} names given outline: none !important, by style.setProperty`;
       }),
@@ -706,11 +711,14 @@ const KEYBOARD_PLANTS = [
   {
     name: "NO_ENTER",
     place: "clusters",
+    ready: '[data-testid="capi-cluster-name"] button',
     words: /Enter on .* does not open its details/,
     plant: (frame: Frame) =>
       frame.evaluate(() => {
         const names = [...document.querySelectorAll<HTMLElement>('[data-testid="capi-cluster-name"] button')];
 
+        // A plant on no name would plant nothing, and its check could hold: the rows must be drawn.
+        if (names.length === 0) throw new Error("NO_ENTER: the page draws no name to plant on");
         for (const name of names) {
           name.addEventListener(
             "keydown",
@@ -795,6 +803,10 @@ describe.skipIf(demoProject === undefined)(
             console.log(`${plant.name}, before the plant: ${without.problems.join("\n")}`);
             expect(without.problems.filter((problem) => plant.words.test(problem))).toEqual([]);
             await openEntry(walk, entry);
+            await walk.frame
+              .locator(plant.ready)
+              .first()
+              .waitFor({ timeout: 60 * 1000 });
             console.log(`planted ${plant.name}: ${await plant.plant(walk.frame)}`);
 
             const planted = await checkKeyboard(walk, entry);
