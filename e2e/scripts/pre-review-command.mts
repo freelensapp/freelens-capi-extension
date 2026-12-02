@@ -7,10 +7,12 @@
 // effect, which its unit cases try: its arguments in its three forms, the themes and the sizes of its walks, the
 // profile of a theme, the folder of a run, the order of the sessions of each cluster and the variables of each, the
 // check of the profile that the application took, the processes that its end leaves and the folder of `xvfb-run` that
-// its start made, the environment of the start, and the exit of a run from its outcomes. `pre-review.mts` is the entry
-// that `pnpm pre-review` runs, and the one module of the command that acts.
+// its start made, the environment of the start, and the exit of a run from its outcomes; and the error of a spawn that
+// failed, which it only listens for. `pre-review.mts` is the entry that `pnpm pre-review` runs, and the one module of
+// the command that acts.
 
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
+import type { ChildProcess } from "node:child_process";
 
 import type { WalkCluster } from "./pre-review-catalog.mts";
 import type { SessionEnd, SessionsEnd } from "./pre-review-report.mts";
@@ -471,6 +473,19 @@ export function descendantsOf(listing: string, root: number): number[] {
 // of the environment, exit 2, which names it (P2).
 export function leftProblems(left: readonly number[]): string[] {
   return left.length === 0 ? [] : [`The end of the application left the processes ${left.join(", ")}`];
+}
+
+// The error of a spawn that failed, such as that of a command that the workstation does not have (`xvfb-run` on a Linux
+// without it), which the child emits once, after the spawn returned: listened for from the spawn on, so that the wait
+// for the start ends on it as a failure of the environment, within the `try` that holds the application, and never as
+// an error that nothing handles, which would end the command before its end and the removal of the profile (P2, P16).
+export function spawnErrorOf(child: Pick<ChildProcess, "once">): () => string | undefined {
+  let failed: string | undefined;
+
+  child.once("error", (error: Error) => {
+    failed = error.message;
+  });
+  return () => failed;
 }
 
 // Whether the end sends TERM to the process group of the start (P2): while the process that the command started is

@@ -1,6 +1,7 @@
 // What the command of the pass before a milestone review decides, with no effect (SPEC-0007, "Tests", "Unit",
 // `pre-review-command.test.ts`; P2, P13, P16).
 
+import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -27,6 +28,7 @@ import {
   sessionEnvironment,
   sessionsOf,
   signalsGroup,
+  spawnErrorOf,
   startEnvironment,
   stillThere,
   themesOf,
@@ -353,6 +355,22 @@ describe("the sessions and their variables (P2)", () => {
 });
 
 describe("the start and the end of the application (P2; F6)", () => {
+  it("hold the error of a spawn that failed, a command that the workstation does not have, for the wait for the start, never as an error that nothing handles", async () => {
+    const child = spawn("freelens-capi-pre-review-no-such-command", ["-a", "pnpm", "dev"], {
+      detached: true,
+      stdio: "ignore",
+    });
+    const failed = spawnErrorOf(child);
+
+    child.unref();
+    expect(failed()).toBeUndefined();
+    for (let tries = 0; tries < 100 && failed() === undefined; tries++) {
+      await new Promise((done) => setTimeout(done, 20));
+    }
+    expect(child.pid).toBeUndefined();
+    expect(failed()).toMatch(/ENOENT/);
+  });
+
   it("signal the group of the start while its process is alive or a process that the command recorded still shows, and never after", () => {
     expect(signalsGroup(true, [])).toBe(true);
     expect(signalsGroup(false, [4242])).toBe(true);

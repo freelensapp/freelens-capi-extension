@@ -55,6 +55,7 @@ import {
   sessionsClosing,
   sessionsOf,
   signalsGroup,
+  spawnErrorOf,
   startEnvironment,
   stillThere,
   themeFolder,
@@ -324,11 +325,12 @@ function specsOf(): SpecText[] {
     .map((file) => ({ file: `docs/specs/${file}`, text: readFileSync(join(folder, file), "utf8") }));
 }
 
-// What the start of Freelens dev made: its child process, the folders of `xvfb-run` before it, and the folder of
-// `xvfb-run` that it made, once read (P2; F6).
+// What the start of Freelens dev made: its child process, the error of its spawn if it failed, the folders of
+// `xvfb-run` before it, and the folder of `xvfb-run` that it made, once read (P2; F6).
 interface Started {
   readonly child: ChildProcess;
   readonly pid: number;
+  readonly spawnError: () => string | undefined;
   readonly xvfbBefore: readonly string[];
   xvfbFolder?: string;
 }
@@ -346,10 +348,11 @@ function spawnFreelens(freelens: string, profile: string, mainLog: string): Star
     detached: true,
     stdio: ["ignore", output, output],
   });
+  const spawnError = spawnErrorOf(child);
 
   closeSync(output);
   child.unref();
-  return { child, pid: child.pid ?? 0, xvfbBefore };
+  return { child, pid: child.pid ?? 0, spawnError, xvfbBefore };
 }
 
 // Waits for the endpoint of the application that a start made, within the limit of a start, and checks its main log
@@ -359,6 +362,10 @@ async function waitForStart(started: Started, mainLog: string): Promise<void> {
   const deadline = Date.now() + START_LIMIT;
 
   while (!(await answers(ENDPOINT))) {
+    const failed = started.spawnError();
+
+    // A spawn that failed started nothing: a failure of the environment, which the `try` of the theme ends (P16).
+    if (failed !== undefined) throw new EnvironmentStop(`Freelens dev could not be started: ${failed}`);
     if (started.child.exitCode !== null || Date.now() > deadline) {
       throw new EnvironmentStop(
         linux
@@ -393,8 +400,13 @@ async function waitForStart(started: Started, mainLog: string): Promise<void> {
 async function endFreelens(started: Started): Promise<string[]> {
   const { pid } = started;
 
-  // With no id of the start, `pgrep -s 0` would read the session of the command itself.
-  if (pid <= 0) return ["The start of the application gave no process id, so its end could not be read"];
+  // With no id of the start, `pgrep -s 0` would read the session of the command itself; a spawn that failed started
+  // nothing, which the failure of its start says already.
+  if (pid <= 0) {
+    return started.spawnError() === undefined
+      ? ["The start of the application gave no process id, so its end could not be read"]
+      : [];
+  }
 
   const linux = platform() === "linux";
   const listing = () => spawnSync("ps", ["-A", "-o", "pid=", "-o", "ppid="], { encoding: "utf8" }).stdout;

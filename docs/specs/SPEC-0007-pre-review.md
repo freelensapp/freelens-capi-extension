@@ -3626,6 +3626,11 @@ commit of its own on the same branch:
   that the application logged, writes its closing line after that end, as a
   failure of the environment with each failure on one line, so that a walk
   that fails after its checks never ends a run where every check passed.
+- A spawn of Freelens dev that fails, such as `xvfb-run` missing on a Linux
+  workstation, is listened for from the spawn on: the wait for the start ends
+  on its error as a failure of the environment, within the `try` that ends the
+  application and removes the profile, and the end reads no process of a start
+  that started none.
 
 What only CI shows of the fix round: every change to the walks, the sessions
 and the command, whose unit cases try their functions with no effect alone;
