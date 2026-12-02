@@ -530,7 +530,11 @@ export const EVERY_STATE_PLACES: readonly Place[] = ["clusters", "cluster-detail
 
 // The registrations that no entry opens yet, each with the pull request that brings its entries: the entries of the
 // sidebar, which the walk opens on the demo cluster alone (P7), come with the walk of the demo. The cases of the
-// registrations accept them with no entry, and fail on one of them that has an entry.
+// registrations accept them with no entry, and fail on one of them that has an entry, or that is not registered; and
+// the list ends with the session of the walk of the demo, `PENDING_UNTIL`, whose file fails a unit case while a view is
+// pending.
+export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
+
 export const PENDING_VIEWS: Readonly<Record<string, string>> = {
   [viewName({ field: "clusterPageMenus", id: "cluster-api" })]:
     "The second pull request of SPEC-0007, the walk on the demo cluster",
@@ -724,7 +728,10 @@ function namesOf(field: ViewField, registrations: readonly Registration[]): { na
     else {
       const kind = registration.kind ?? "";
       const apiVersions = registration.apiVersions ?? [];
-      const same = names.filter((name) => name.startsWith(viewName({ field, kind, apiVersions }))).length;
+      // The registrations before it of the same kind and the same versions, by their names, whole: the versions of
+      // another may start with these.
+      const base = viewName({ field, kind, apiVersions });
+      const same = names.filter((name) => name === base || name.startsWith(`${base} #`)).length;
 
       view = { field, kind, apiVersions, index: same + 1 };
     }
@@ -747,7 +754,8 @@ function namesOf(field: ViewField, registrations: readonly Registration[]): { na
 // What differs between the registrations of an extension and the catalog (P5), from the fields of the extension that
 // it built, by their names, each with its registrations: a field that is not empty and that the catalog does not know,
 // a registration of a field of views with no entry, a registration of a field of views that no entry names, an entry
-// that names a registration that is not there, and a view listed as pending that has an entry.
+// that names a registration that is not there, a view listed as pending that has an entry, and a view listed as
+// pending that is not registered any longer.
 export function registrationProblems(
   fields: Readonly<Record<string, readonly unknown[]>>,
   catalog: readonly Entry[] = CATALOG,
@@ -779,6 +787,9 @@ export function registrationProblems(
   }
   for (const name of named) {
     if (!registered.has(name)) problems.push(`An entry names the registration ${name}, which is not there`);
+  }
+  for (const name of Object.keys(pending)) {
+    if (!registered.has(name)) problems.push(`The view ${name} is listed as pending and is not registered`);
   }
   return problems;
 }

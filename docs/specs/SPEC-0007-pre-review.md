@@ -3109,6 +3109,12 @@ readers, under the delegation for M1:
   kubectl is no request of a frame, which the second proof records, and a
   label on a namespace changes no object of the fixtures, which the check of
   the versions reads.
+- A registration of a panel or a menu item is counted among those of its kind
+  and its versions by its whole name, so that a panel of `v1beta2` after one
+  of `v1beta2` and `v1beta1` is the first of its versions. A view listed as
+  pending that is not registered any longer is a problem of the registrations,
+  and the list of the pending views ends with the session of the walk of the
+  demo: a unit case fails once its file is there while a view is pending.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on

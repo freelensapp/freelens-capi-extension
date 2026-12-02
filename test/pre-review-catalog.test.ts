@@ -13,9 +13,11 @@ import {
   EVERY_STATE_PLACES,
   everyStateProblems,
   NOT_OPENED,
+  PENDING_UNTIL,
   PENDING_VIEWS,
   proofProblems,
   RULES,
+  registrationProblems,
   shotName,
   shotNames,
   statesOpenedBy,
@@ -240,6 +242,41 @@ describe("the rules that the catalog gives each entry (SPEC-0007, P10, P11)", ()
     expect(
       CATALOG.filter((entry) => NO_MARK.includes(`${entry.place} ${entry.state} ${entry.shots[0]?.part}`)).length,
     ).toBe(NO_MARK.length);
+  });
+});
+
+describe("the registrations against the catalog (SPEC-0007, P5)", () => {
+  const panel = CATALOG.find((entry) => entry.place === "host-details") as Entry;
+  const page = CATALOG.find((entry) => entry.place === "clusters") as Entry;
+  const twoVersions = ["cluster.x-k8s.io/v1beta2", "cluster.x-k8s.io/v1beta1"];
+  const oneVersion = ["cluster.x-k8s.io/v1beta2"];
+
+  it("tell a panel of one version from one of two versions that start with it, each the first of its versions", () => {
+    const fields = {
+      clusterPages: [{ id: "clusters" }],
+      kubeObjectDetailItems: [
+        { kind: "Cluster", apiVersions: twoVersions },
+        { kind: "Cluster", apiVersions: oneVersion },
+      ],
+    };
+    const catalog = [
+      page,
+      { ...panel, view: { field: "kubeObjectDetailItems", kind: "Cluster", apiVersions: twoVersions } },
+      { ...panel, view: { field: "kubeObjectDetailItems", kind: "Cluster", apiVersions: oneVersion } },
+    ] as Entry[];
+
+    expect(registrationProblems(fields, catalog, {})).toEqual([]);
+  });
+
+  it("fail on a view listed as pending that is not registered any longer", () => {
+    expect(
+      registrationProblems({ clusterPages: [{ id: "clusters" }] }, [page], { "clusterPageMenus gone": "later" }),
+    ).toEqual(["The view clusterPageMenus gone is listed as pending and is not registered"]);
+  });
+
+  it("list views as pending only while the session of the walk of the demo, which opens them, is not there", () => {
+    expect(Object.keys(PENDING_VIEWS).length).toBeGreaterThan(0);
+    expect(readOf(PENDING_UNTIL)).toBeUndefined();
   });
 });
 
