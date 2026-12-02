@@ -298,7 +298,7 @@ describe("the column Controller", () => {
     expect(
       label(providerRows(input({ providers: { sources: [held, source("controllers", [])] } })), "cluster-api")
         ?.controller,
-    ).toEqual({ state: "not-known", why: "not-read" });
+    ).toEqual({ state: "not-known", why: "not-read", sources: ["deployments"], messages: [], permission: undefined });
     expect(
       label(
         providerRows(
@@ -318,7 +318,7 @@ describe("the column Controller", () => {
     ).toEqual({ state: "not-known", why: "no-condition" });
     expect(
       label(providerRows(input({ controllers: { state: "not-read", record: {} } })), "cluster-api")?.controller,
-    ).toEqual({ state: "not-known", why: "not-read" });
+    ).toEqual({ state: "not-known", why: "not-read", sources: [], messages: [], permission: undefined });
     expect(
       label(providerRows(input({ controllers: { state: "pending", record: {} } })), "cluster-api")?.controller,
     ).toEqual({ state: "pending" });
@@ -624,10 +624,42 @@ describe("the states of the read of the providers (P15)", () => {
       ],
       ["The CoreProviders could not be read.", ["etcdserver: timeout"], undefined],
     ]);
-    expect(rowOf(providerRows(input({ providers: { sources } })), "cluster-api")?.controller).toEqual({
+    const controller = rowOf(providerRows(input({ providers: { sources } })), "cluster-api")?.controller;
+
+    expect(controller).toEqual({
       state: "not-known",
       why: "not-read",
+      sources: ["Deployments of the providers", "CoreProviders"],
+      messages: [refused.message],
+      permission: "list and watch on deployments of apps over the whole cluster",
     });
+    expect(controller === undefined ? undefined : controllerWhy(controller)).toBe(
+      `The Deployments of the providers and CoreProviders could not be read, the cluster answering: ${refused.message}. Reading them takes list and watch on deployments of apps over the whole cluster.`,
+    );
+  });
+
+  it("say, in the column Controller of a read that failed with no refusal, the message of the answer and no permission", () => {
+    const failed: ProviderSource = {
+      ...source("deployments", []),
+      noun: "Deployments of the providers",
+      resource: "deployments",
+      group: "apps",
+      state: "held",
+      items: [],
+      failures: [{ refused: false, message: "etcdserver: request timed out" }],
+    };
+    const controller = rowOf(providerRows(input({ providers: { sources: [failed] } })), "cluster-api")?.controller;
+
+    expect(controller).toEqual({
+      state: "not-known",
+      why: "not-read",
+      sources: ["Deployments of the providers"],
+      messages: ["etcdserver: request timed out"],
+      permission: undefined,
+    });
+    expect(controller === undefined ? undefined : controllerWhy(controller)).toBe(
+      "The Deployments of the providers could not be read, the cluster answering: etcdserver: request timed out.",
+    );
   });
 
   it("say a read that is not followed with its time", () => {
@@ -672,14 +704,23 @@ describe("the states of the read of the providers (P15)", () => {
       ],
     ]);
     expect(rowOf(rows, "cluster-api")?.controller).toEqual({ state: "known", availability: { available: true } });
-    expect(kubeadm).toEqual({ state: "not-known", why: "not-covered", namespaces: ["capi-system"] });
-    expect(kubeadm === undefined ? undefined : controllerWhy(kubeadm)).toContain("capi-system alone");
+    expect(kubeadm).toEqual({
+      state: "not-known",
+      why: "not-covered",
+      namespaces: ["capi-system"],
+      permission: "list and watch on deployments of apps over the whole cluster, with list on namespaces",
+    });
+    expect(kubeadm === undefined ? undefined : controllerWhy(kubeadm)).toBe(
+      "The controllers were read in capi-system alone: reading the rest takes list and watch on deployments of apps over the whole cluster, with list on namespaces.",
+    );
   });
 
   it("say a read over none, every Controller Not known with that reason and the permission", () => {
     const none: ProviderSource = {
       ...source("deployments", []),
       noun: "Deployments of the providers",
+      resource: "deployments",
+      group: "apps",
       cover: { over: "namespaces", namespaces: [], after: [] },
     };
     const rows = providerRows(input({ providers: { sources: [none] } }));
@@ -688,8 +729,15 @@ describe("the states of the read of the providers (P15)", () => {
       "The Deployments of the providers were read in no namespace, since Freelens knows none of this cluster.",
     ]);
     for (const row of rows) {
-      expect(row.controller, row.label).toEqual({ state: "not-known", why: "not-covered", namespaces: [] });
-      expect(controllerWhy(row.controller), row.label).toContain("list on namespaces");
+      expect(row.controller, row.label).toEqual({
+        state: "not-known",
+        why: "not-covered",
+        namespaces: [],
+        permission: "list and watch on deployments of apps over the whole cluster, with list on namespaces",
+      });
+      expect(controllerWhy(row.controller), row.label).toBe(
+        "The controllers were read in no namespace, since Freelens knows none of this cluster: reading the rest takes list and watch on deployments of apps over the whole cluster, with list on namespaces.",
+      );
     }
   });
 

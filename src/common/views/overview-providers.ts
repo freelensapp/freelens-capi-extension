@@ -26,7 +26,7 @@
 import { CONTRACT_LABELS } from "../parsers/contract-label";
 import { statusOf } from "../status/index";
 import { countOf, fieldsOf, labelOf, listOf, nameOf, namespaceOf, textOf } from "./objects";
-import { PROVIDER_LABEL } from "./providers";
+import { heldMessage, oneMessage, PROVIDER_LABEL, resourcesOf } from "./providers";
 import { TIME } from "./read-state";
 
 import type { ContractVersion } from "../parsers/contract-label";
@@ -149,14 +149,30 @@ export type ProviderKinds =
 // other than `True` and `False`, given with it; with no Deployment of
 // its label read, its object of the operator that writes no `Ready`, or a status of it other than `True` and `False`,
 // or objects of the operator of its label that do not agree; the read did not cover the whole cluster, with the
-// namespaces that it covered; or the cluster does not serve the Clusters at v1beta2, where the providers are not read
-// (P15).
+// namespaces that it covered and the permission that covers the rest; or the cluster does not serve the Clusters at
+// v1beta2, where the providers are not read (P15).
 export type ProviderController =
   | { readonly state: "pending" }
   | { readonly state: "known"; readonly availability: ControllerAvailability }
-  | { readonly state: "not-known"; readonly why: "no-object" | "not-read" | "operators-disagree" | "clusters-not-served" }
+  | { readonly state: "not-known"; readonly why: "no-object" | "operators-disagree" | "clusters-not-served" }
   | { readonly state: "not-known"; readonly why: "no-condition" | "no-ready"; readonly status?: string }
-  | { readonly state: "not-known"; readonly why: "not-covered"; readonly namespaces: readonly string[] };
+  | {
+      readonly state: "not-known";
+      readonly why: "not-read";
+      // The sources held back, by their nouns, the Deployments first; the message of the answer, as the cluster wrote
+      // it, once (P20); and, for a refusal, the permission over the whole cluster that the sources refused take, their
+      // resources named (P10, "A refusal"). None of them where the context has no read of the providers.
+      readonly sources: readonly string[];
+      readonly messages: readonly string[];
+      readonly permission: string | undefined;
+    }
+  | {
+      readonly state: "not-known";
+      readonly why: "not-covered";
+      readonly namespaces: readonly string[];
+      // The permission that covers the rest, the resources of the sources read in part named.
+      readonly permission: string;
+    };
 
 // A Deployment of a provider, as the tooltip of the column Controller names it: its name, its namespace, the status of
 // its `Available` and its available replicas, an absent count being none (H20).
@@ -279,18 +295,41 @@ function controllerOf(
 
   if (input.servesClusters === false) return { state: "not-known", why: "clusters-not-served" };
   if (controllers.state === "pending") return { state: "pending" };
-  if (controllers.state === "not-read") return { state: "not-known", why: "not-read" };
+  if (controllers.state === "not-read")
+    return { state: "not-known", why: "not-read", sources: [], messages: [], permission: undefined };
 
   const availability = controllers.record[label];
 
   if (availability === undefined) {
-    const held = input.providers.sources.some((source) => source.state === "held");
-    const covered = input.providers.sources.flatMap((source) =>
-      source.state === "read" && source.cover?.over === "namespaces" ? [source.cover.namespaces] : [],
-    );
+    const deploymentsFirst = [
+      ...input.providers.sources.filter((source) => source.feeds === "deployments"),
+      ...input.providers.sources.filter((source) => source.feeds !== "deployments"),
+    ];
+    const held = deploymentsFirst.filter((source) => source.state === "held");
+    const partial = deploymentsFirst.filter((source) => source.state === "read" && source.cover?.over === "namespaces");
 
-    if (held) return { state: "not-known", why: "not-read" };
-    if (covered.length > 0) return { state: "not-known", why: "not-covered", namespaces: [...new Set(covered.flat())] };
+    if (held.length > 0) {
+      const refused = held.filter((source) => source.failures.some((failure) => failure.refused));
+
+      return {
+        state: "not-known",
+        why: "not-read",
+        sources: held.map((source) => source.noun),
+        messages: oneMessage(held, heldMessage),
+        permission:
+          refused.length === 0 ? undefined : `list and watch on ${resourcesOf(refused)} over the whole cluster`,
+      };
+    }
+    if (partial.length > 0) {
+      return {
+        state: "not-known",
+        why: "not-covered",
+        namespaces: [
+          ...new Set(partial.flatMap((source) => (source.cover?.over === "namespaces" ? source.cover.namespaces : []))),
+        ],
+        permission: `list and watch on ${resourcesOf(partial)} over the whole cluster, with list on namespaces`,
+      };
+    }
     return { state: "not-known", why: "no-object" };
   }
   if (availability.available !== "unknown") return { state: "known", availability };
@@ -603,8 +642,15 @@ export function controllerWhy(controller: ProviderController): string | undefine
   switch (controller.why) {
     case "no-object":
       return "No Deployment carries the label of this provider, and no object of the Cluster API Operator names it, over the whole cluster; the inventory of clusterctl records no status.";
-    case "not-read":
-      return "The Deployments of the providers, or the kinds of the Cluster API Operator, could not be read.";
+    case "not-read": {
+      if (controller.sources.length === 0)
+        return "The Deployments of the providers, or the kinds of the Cluster API Operator, could not be read.";
+
+      const [message] = controller.messages;
+      const answer = message === undefined ? "" : `, the cluster answering: ${/[.!?]$/.test(message) ? message : `${message}.`}`;
+
+      return `The ${listed(controller.sources)} could not be read${answer === "" ? "." : answer}${controller.permission === undefined ? "" : ` Reading them takes ${controller.permission}.`}`;
+    }
     case "no-condition":
       return controller.status === undefined
         ? "A Deployment of this provider writes no Available yet."
@@ -619,9 +665,14 @@ export function controllerWhy(controller: ProviderController): string | undefine
       return "The providers are read only where the cluster serves the Clusters at v1beta2.";
     case "not-covered":
       return controller.namespaces.length === 0
-        ? "The controllers were read in no namespace, since Freelens knows none of this cluster: reading the rest takes list and watch on their resources over the whole cluster, with list on namespaces."
-        : `The controllers were read in ${controller.namespaces.join(", ")} alone: reading the rest takes list and watch on their resources over the whole cluster, with list on namespaces.`;
+        ? `The controllers were read in no namespace, since Freelens knows none of this cluster: reading the rest takes ${controller.permission}.`
+        : `The controllers were read in ${controller.namespaces.join(", ")} alone: reading the rest takes ${controller.permission}.`;
   }
+}
+
+// Nouns joined as a sentence says them, the last after "and".
+function listed(nouns: readonly string[]): string {
+  return nouns.length < 2 ? (nouns[0] ?? "") : `${nouns.slice(0, -1).join(", ")} and ${nouns[nouns.length - 1]}`;
 }
 
 // A notice over the table of the part of the providers, for a source of the read (P3, P15): one that could not be

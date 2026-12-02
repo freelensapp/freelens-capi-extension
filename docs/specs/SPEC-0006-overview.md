@@ -4041,7 +4041,15 @@ and not by the maintainer, each for the review of the milestone:
   `Ready`, which `controllers` reads as not known; so the column never shows
   an availability not known without its reason. A Deployment that writes
   `Available` with a status other than `True` and `False`, as `Unknown`, is
-  said with that status, and never as one that writes no `Available`.
+  said with that status, and never as one that writes no `Available`. "Not
+  known" after a source that could not be read names the sources held back,
+  carries the message of the answer, once, the Deployments first, as the line
+  of the details gives it (P20), and, for a refusal, the permission over the
+  whole cluster, `list` and `watch` on the resources of the sources refused,
+  as `deployments` of `apps`, which the table of P10 and its bullet "A
+  refusal" ask in the column; what a user may be granted stays in the notice
+  of the part, as that bullet gives it. A read that did not cover the whole
+  cluster names the resources of the permission that covers the rest.
 - **Every contract that a definition declares.** The column Contract shows
   "the contract versions that the labels of its definitions declare,
   `v1beta2` and `v1beta1`, as the parser reads them", where the parser of
