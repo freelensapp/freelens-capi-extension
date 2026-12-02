@@ -1540,10 +1540,17 @@ function viewportOf(width: ShotWidth): { width: number; height: number } {
 // The screenshots of an entry under the command (P12): at each width of each of its shots that the sizes of the walk
 // take, the window made that size, the pointer away from the rows, every drawer at the end of its slide, then given
 // back to 1280 by 900. Each file is recorded with its size, read back from it; a file of the large size that is not 1920
-// by 1080 is a failure of the environment, which it gives apart (F3; P16).
-export async function photograph(target: WalkTarget, entry: Entry): Promise<{ environment: string[]; files: number }> {
+// by 1080 is a failure of the environment, which it gives apart (F3; P16). At each size but 1280, which the checks of
+// the entry read, the rule of the overflow reads the widths of the frame too, since a view holds at every size that the
+// walk takes (P10; F16).
+export async function photograph(
+  target: WalkTarget,
+  entry: Entry,
+): Promise<{ environment: string[]; files: number; overflow: { problems: string[]; measured: string[] } }> {
   const window = target.session.window;
   const environment: string[] = [];
+  const overflow = { problems: [] as string[], measured: [] as string[] };
+  const treeList = listOf(treeOf(target.frame));
   let files = 0;
 
   for (const shot of entry.shots) {
@@ -1556,6 +1563,19 @@ export async function photograph(target: WalkTarget, entry: Entry): Promise<{ en
       const file = shotName(entry, shot, width);
       const at = await shoot(window, file, { css: true });
 
+      if (width !== 1280 && entry.rules.includes("overlap")) {
+        const found = overflowProblems(
+          entryName(entry),
+          width,
+          await readWidths(
+            target.frame,
+            entry.place === "cluster-tree" && (await treeList.count()) > 0 ? treeList : undefined,
+          ),
+        );
+
+        overflow.problems.push(...found.problems);
+        overflow.measured.push(...found.measured);
+      }
       if (at === undefined) continue;
 
       const size = pngSize(readFileSync(at));
@@ -1567,5 +1587,5 @@ export async function photograph(target: WalkTarget, entry: Entry): Promise<{ en
   }
   await window.setViewportSize(viewportOf(1280));
   await slid(target.frame);
-  return { environment, files };
+  return { environment, files, overflow };
 }

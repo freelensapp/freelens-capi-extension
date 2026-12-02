@@ -3346,6 +3346,11 @@ spec is silent:
   size is 1920 by 1080 on a screen of any density, as P12 reads it back;
   `shoot` of `theme-shots.ts` takes that as an option, and the sessions keep
   the pixels of the device.
+- The rule of the overflow reads the widths of the frame at each size that the
+  walk takes for the screenshots of an entry, 1024 and 1920 beside 1280, once
+  the screenshot of that size is taken, and its problems and measures join those
+  of the rule of overlap of the entry (P10; F16). The other rules read the page
+  at 1280, but that of the tooltips, at 1024 as before.
 - The resize drags the edge of the first column of the list, the name, 60
   pixels to the right with the mouse of the window in six steps, and waits 10
   seconds at most for the storage to hold the widths of the drag and then for
@@ -3430,13 +3435,11 @@ demo (P6; F12), the references of the details of the demo, the keyboard path of
 among the sessions of the real tier of `vitest.integration.config.ts` and in the
 paths of `test-environment.yaml`, leaving the list of the pending modules of the
 test that the walk only reads; TESTING.md, the session in "Tests of the real
-tier"; the rules of P10 that read every size at the small and the large sizes of
-a walk that takes them, of which the walk reads the overflow at 1280 alone;
-`EnvironmentFailure` at the other places of the harness that P16 lists; and the
-measure of the walk of the demo, of the start and of the command (F7). The third
-pull request keeps its row: the workflow of the pass, with the argument of the
-third form for the walks that a run asked, the first full run in CI, and the
-three planted runs of the command that need the application.
+tier"; `EnvironmentFailure` at the other places of the harness that P16 lists;
+and the measure of the walk of the demo, of the start and of the command (F7).
+The third pull request keeps its row: the workflow of the pass, with the
+argument of the third form for the walks that a run asked, the first full run in
+CI, and the three planted runs of the command that need the application.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

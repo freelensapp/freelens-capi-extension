@@ -363,9 +363,14 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
             try {
               const root = await openEntry(target(), entry);
 
-              // Under the command, the screenshots of the entry, before any check changes what the page shows (P12).
+              // Under the command, the screenshots of the entry, before any check changes what the page shows (P12),
+              // with the overflow at the other sizes that the walk takes.
+              let overflow: { problems: string[]; measured: string[] } = { problems: [], measured: [] };
+
               if (underCommand) {
                 const shots = await photograph(target(), entry);
+
+                overflow = shots.overflow;
 
                 if (shots.environment.length > 0) {
                   environmentFailure = shots.environment.join("; ");
@@ -382,9 +387,12 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
                 errorsBefore,
               });
 
-              problems.push(...checked.problems);
-              measured.push(...checked.measured);
-              recordChecks(entry, checked.read, checked.byRule);
+              problems.push(...checked.problems, ...overflow.problems);
+              measured.push(...checked.measured, ...overflow.measured);
+              recordChecks(entry, checked.read, {
+                ...checked.byRule,
+                overlap: [...(checked.byRule.overlap ?? []), ...overflow.problems],
+              });
               console.log(`${where}: read ${JSON.stringify(checked.read)}`);
               if (entry.rules.includes("references")) {
                 const followed = await followReferences(target(), entry, (from) => responses?.responses(from) ?? []);
