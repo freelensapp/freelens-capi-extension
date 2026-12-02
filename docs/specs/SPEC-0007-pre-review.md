@@ -3374,6 +3374,14 @@ spec is silent:
 - A walk of the second form that the environment keeps from starting, the
   endpoint, the profile or the cluster, leaves records whose closing line says
   so, from which the third form writes a report with every row not run.
+- `NO_RESET` is a case of the session of the plants on the entry that the
+  catalog gives the resize, `clusters every-state`, on the cluster of the
+  definitions: the check of the resize runs there under the command, so its
+  plant runs there too, and not with the walk on the demo cluster. It runs the
+  check first as it is, where it must hold, then with its resets skipped, where
+  a failure of the environment must name a width not back or a storage that is
+  not `{}`, and then gives back every column that the storage holds and waits
+  for `{}`.
 - The test of the walkthrough holds its function in its own file and tries each
   rule on copies of a document made for it. On TRY-IT.md as it is it asserts the
   commands and the flags of `clusterctl`, found on every call of

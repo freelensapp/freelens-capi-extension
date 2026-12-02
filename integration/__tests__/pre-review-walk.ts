@@ -1272,7 +1272,7 @@ async function columnWidths(list: Locator): Promise<Record<string, number>> {
 }
 
 // The id of the cluster of a frame, which its element in the root frame names, `cluster-frame-<id>`.
-async function clusterIdOf(frame: Frame): Promise<string> {
+export async function clusterIdOf(frame: Frame): Promise<string> {
   const id = (await (await frame.frameElement()).getAttribute("id")) ?? "";
 
   return id.replace(/^cluster-frame-/, "");

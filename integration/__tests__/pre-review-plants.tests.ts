@@ -13,16 +13,19 @@
 // sessions of the views use, never by the words that the reader looks for; a plant on the rows of a list follows its
 // row. The planted builds `COLOR`, `DEAD_LINK` and `MISSING_ROW` are no case of this session: each is a patch of the
 // views, kept on the throwaway branch that sees the plants fail, and the walk itself, `pre-review.tests.ts`, fails on
-// the build made from it (SPEC-0007, "Notes and deviations"). The plants of the keyboard path and `NO_RESET` run with
-// the walk of the demo cluster and the resize, which the second pull request brings.
+// the build made from it (SPEC-0007, "Notes and deviations"). `NO_RESET` skips the resets of the check of the resize,
+// which runs under the command alone, and gives every column back itself once the check has failed. The plants of the
+// keyboard path run with the walk of the demo cluster.
 //
 // This session is no module of the walk and no session that the command of the pass runs (P1): in a normal run every
 // case is skipped. The two writes, `WRITE` and `WRITE_CORE`, label an object of the fixtures through the API of the
 // host in the frame, and the end of the session removes the label through the scripts.
 
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDefinitions } from "../../e2e/scripts/commands.mts";
 import { CATALOG } from "../../e2e/scripts/pre-review-catalog.mts";
+import { storageFileOf, storageProblems, storedColumns } from "../../e2e/scripts/pre-review-checks.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
 import {
   appReady,
@@ -34,9 +37,19 @@ import {
   recordRequests,
   reloadClusterFrame,
 } from "./extension-helpers";
-import { checkEntry, openEntry, recordResponses } from "./pre-review-walk";
+import {
+  checkEntry,
+  checkResize,
+  clusterIdOf,
+  openEntry,
+  recordResponses,
+  resetColumns,
+  rootOf,
+  userDataOf,
+} from "./pre-review-walk";
 import { checkTheme } from "./theme-shots";
 import { writesOfAnyGroup, writesOfTheFrame } from "./tree-checks";
+import { until } from "./tree-page";
 
 import type { Frame, Locator } from "playwright";
 
@@ -397,7 +410,9 @@ async function open(): Promise<DefinitionsSession | undefined> {
 
 // The variables of the plants of this session. `TEST_PLANT_WRITE` is also that of the planted write of the sessions of
 // the Clusters and of the tree: a run with it set plants a write in each, which each must see.
-const VARIABLES = [...PLANTS.map((plant) => plant.name), "WRITE", "WRITE_CORE"].map((name) => `TEST_PLANT_${name}`);
+const VARIABLES = [...PLANTS.map((plant) => plant.name), "NO_RESET", "WRITE", "WRITE_CORE"].map(
+  (name) => `TEST_PLANT_${name}`,
+);
 const planted = VARIABLES.some((name) => process.env[name]);
 const definitions = planted && (await appReady({ cluster: true, namespace: healthy })) ? await open() : undefined;
 
@@ -541,6 +556,48 @@ describe.skipIf(definitions === undefined)("the plants of the walk of the pass (
       300 * 1000,
     );
   }
+
+  // NO_RESET (P10; "Seen failing"): the check of the resize on the entry that the catalog gives it, first as it is,
+  // where it holds, then with its resets skipped after the drag, where the width that is not back and the storage that
+  // holds the columns must be a failure of the environment; then the plant gives every column that the storage holds
+  // back itself, and the storage must read {} (F8).
+  it.runIf(process.env.TEST_PLANT_NO_RESET)(
+    "plants NO_RESET on the resize of the page of the Clusters, and the check fails as a failure of the environment",
+    async () => {
+      const walk = target();
+      const entry = CATALOG.find((each) => each.rules.includes("resize")) as Entry;
+      const userData = await userDataOf(walk.session.window);
+      const file = storageFileOf(userData, await clusterIdOf(walk.frame));
+      const storage = () => JSON.parse(readFileSync(file, "utf8")) as unknown;
+
+      try {
+        await walk.session.window.setViewportSize(VIEWPORT);
+        await openEntry(walk, entry);
+
+        const without = await checkResize(walk, entry, { userData });
+
+        console.log(`NO_RESET, before the plant: ${[...without.problems, ...without.environment].join("\n")}`);
+        expect([...without.problems, ...without.environment], "NO_RESET: the resize fails before the plant").toEqual(
+          [],
+        );
+        console.log("planted NO_RESET: the resets after the drag skipped, by checkResize(..., { skipResets: true })");
+
+        const planted = await checkResize(walk, entry, { userData, skipResets: true });
+
+        console.log(`NO_RESET, after the plant: ${planted.environment.join("\n")}`);
+        expect(planted.environment.some((problem) => /not \{\}|as before the drag/.test(problem))).toBe(true);
+        await resetColumns(rootOf(walk.frame, entry).locator(".ItemListLayout").first(), storedColumns(storage()));
+        await until(
+          "the storage to hold no width of the table",
+          async () => storageProblems("", storage()).length === 0,
+        );
+      } finally {
+        await attempt(() => walk.session.window.setViewportSize(VIEWPORT), undefined);
+        await attempt(() => reloadClusterFrame(walk.session, walk.frame), undefined);
+      }
+    },
+    300 * 1000,
+  );
 
   for (const [name, resource, object] of [
     ["WRITE", "clusters.v1beta2.cluster.x-k8s.io", "Cluster"],
