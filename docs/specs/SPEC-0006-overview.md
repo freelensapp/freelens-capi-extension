@@ -4155,7 +4155,10 @@ and not by the maintainer, each for the review of the milestone:
   or into Not read or Not found (SPEC-0004, P18); the state of the passes is
   pure, a change during a pass marking one more pass, at most one waiting,
   and the page queues each slice after a frame; a slice holds whole Clusters
-  until it holds the 200 Machines that P12 proposes, or they run out.
+  until it holds the 200 Machines that P12 proposes, or they run out. Decided
+  while fixing the first review: whether one more pass starts is decided before
+  the callback of the end of a pass, so that a change that the page makes from
+  it starts the next pass alone, never a second one at once.
 - **The group of the Cluster of a row of "What is changing".** Each row
   carries the group of P4 of its Cluster, computed at each evaluation, so that
   it moves with the row when an activity passes its threshold, at that instant

@@ -438,8 +438,13 @@ export function slicedEvaluation(options: {
         return;
       }
       passes = passEnded(passes);
+
+      // Whether one more pass starts is decided before the callback, so that a change that comes from it starts the
+      // next pass alone, or waits for the one that starts here, and never starts a second pass at once.
+      const next = passes.running;
+
       options.passEnded?.(passes.ended);
-      if (passes.running) pass();
+      if (next) pass();
     };
 
     slice(0);

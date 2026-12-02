@@ -581,6 +581,35 @@ describe("the evaluation of a large management cluster (P12)", () => {
     expect(ran).toBe(33);
     expect(evaluation.passes).toEqual({ running: false, waiting: false, ended: 3 });
   });
+
+  it("starts one pass alone for a change that comes from the end of a pass, never two at once", () => {
+    const tasks: (() => void)[] = [];
+    const evaluated: string[] = [];
+    const ended: number[] = [];
+    let mostQueued = 0;
+    const evaluation = slicedEvaluation({
+      slices: () => [["ns/a"], ["ns/b"]],
+      evaluate: (cluster) => evaluated.push(cluster),
+      queue: (task) => {
+        tasks.push(task);
+        mostQueued = Math.max(mostQueued, tasks.length);
+      },
+      passEnded: (count) => {
+        ended.push(count);
+        // The page shows the values of the pass that ended, and a change of an observable there comes back as a change
+        // of the results.
+        if (count === 1) evaluation.changed();
+      },
+    });
+
+    evaluation.changed();
+    for (let ran = 0; tasks.length > 0 && ran < 100; ran++) tasks.shift()?.();
+
+    expect(mostQueued).toBe(1);
+    expect(ended).toEqual([1, 2]);
+    expect(evaluated).toEqual(["ns/a", "ns/b", "ns/a", "ns/b"]);
+    expect(evaluation.passes).toEqual({ running: false, waiting: false, ended: 2 });
+  });
 });
 
 describe("a panel with no object", () => {
