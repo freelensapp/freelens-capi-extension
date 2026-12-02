@@ -3068,7 +3068,7 @@ that spec. Decided while implementing, each where the spec is silent:
   of which the sessions before and after the walk took 654 in the first run
   of this pull request, and the walk 120, so the places share 13 minutes:
   each has a minute and a share of the rest by its number of entries, 80,
-  238, 80, 272 and 108 seconds for the 70 entries of the places in their
+  235, 80, 269 and 114 seconds for the 71 entries of the places in their
   order. A place opens no entry once it is 30 seconds from its limit, names
   each entry that it did not open, and fails; a case that Vitest stops at
   its limit opens no entry after it, and the next case and the end of the
