@@ -4400,6 +4400,19 @@ the milestone:
   gives the Deployment with no label the label `addon-freelens-capi-probe`,
   which no other object of the cluster names, so that the row that comes is
   that of the Deployment alone, and checks that the row names it.
+- **The ClusterClass of `no-status` in "Why".** The expectations of "Why" held
+  the ClusterClass of `no-status` in a group of the one Cluster of the set,
+  which names no class, having no topology: the case of the second pull request
+  takes an object that no Cluster holds as its own Cluster, whose name the class
+  shares. The page counts a class by the class reference of a Cluster read
+  alone, as P4 says and as the expectations of the numbers already write it for
+  `no-status`, so the row went from the expectations of "Why", and the case
+  takes a ClusterClass only when a Cluster of its set names it; the case of
+  eight groups and then every group takes the groups of `no-status` and of
+  `provisioning` together, more than eight. The cell Where of the Cluster of
+  every state is checked against those groups, each object of a group counted
+  by its kind under the first word of its group, which the stale ones aside
+  give it.
 - **The stub of the SDK.** Its `StatusCard` and its `PieChart` record the props
   that the host would receive, its overview style and its active theme are
   observable, and it has the `NamespaceSelectFilter` of the host and the
@@ -4408,12 +4421,11 @@ the milestone:
 What the third pull request leaves. Of point 3 of the plan: among the unit cases
 of the page, the providers read once or in part, whose words the unit cases of
 `overview-providers.test.ts` hold, and the address that each door writes but a
-card, a count of "Why", a count of a provider and the buttons of the filter; the
-cell Where of every Cluster of every state from the expectations, which
-`overview-expectations.ts` does not hold yet; and the part of case 14 of the
-restricted session on the overview, since the case itself is not in the session
-(the first pull request, "Left to a later run"). No session of this pull request
-ran before CI. Left to the fourth, as the plan says: the sessions of the
-overview, the cluster of P18, the large management cluster of P17, cases 10 and
-11 and the steps of cases 1 and 2 on the overview, the session of the real tier,
-the workflows (P17 to P19), and the check of the themes with its screenshots.
+card, a count of "Why", a count of a provider and the buttons of the filter; and
+the part of case 14 of the restricted session on the overview, since the case
+itself is not in the session (the first pull request, "Left to a later run"). No
+session of this pull request ran before CI. Left to the fourth, as the plan
+says: the sessions of the overview, the cluster of P18, the large management
+cluster of P17, cases 10 and 11 and the steps of cases 1 and 2 on the overview,
+the session of the real tier, the workflows (P17 to P19), and the check of the
+themes with its screenshots.
