@@ -13,6 +13,7 @@
 // the host, at the version of its contract, which open over these (SPEC-0001, A6).
 
 import { Renderer } from "@freelensapp/extensions";
+import { NOT_APPLICABLE } from "../../common/views/tree-cells";
 import { MarkView, ReadOnce } from "../components/marks";
 import styles from "./cluster-details.module.scss";
 import {
@@ -189,6 +190,12 @@ function StatusSection({
       <DrawerItem name="Activities">
         {status.pending ? (
           <Pending />
+        ) : status.activities.length === 0 && status.otherActivities.length === 0 ? (
+          // A kind with no status that is not deleting has no activity, and neither Idle nor Unknown (SPEC-0003, P16):
+          // N/A, with why in its tooltip, as its cell Activity in the tree (P9), never an empty row.
+          <WithTooltip tooltip={NOT_APPLICABLE.status} expandable={false} data-testid="capi-details-no-activity">
+            N/A
+          </WithTooltip>
         ) : (
           <div className={styles.activities}>
             {status.activities.map((activity) => (
