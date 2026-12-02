@@ -36,6 +36,12 @@ const WRITES: readonly (readonly [string, RegExp])[] = [
     "a call of kubectl with a verb other than get",
     /\bkubectl\(\s*\[\s*(?:\.\.\.\s*\[\s*)?["'`](?!get["'`])[a-z-]+["'`]/,
   ],
+  // A verb that is not written in the call, in a variable or in a spread of one, which the pattern above cannot read.
+  ["a call of kubectl whose verb is not written", /\bkubectl\((?:(?!\s*\[)|\s*\[(?!\s*["'`])(?!\s*\.\.\.\s*\[))/],
+  [
+    "a call of kubectl through a process of its own",
+    /\b(?:spawn|spawnSync|exec|execSync|execFile|execFileSync)\s*\(\s*["'`]kubectl["'`]/,
+  ],
   [
     "a name of what applies or removes objects",
     /\b(?:applyObjects|applyObjectsTo|removeObjects|removeCapture|fixturesUp|fixturesDown|applyFixtures|removeFixtures)\b/,
@@ -79,6 +85,10 @@ describe("the walk of the pass only reads (SPEC-0007, Safety)", () => {
     const lines: readonly (readonly [string, string])[] = [
       ["a call of kubectl with a verb other than get", 'cluster.kubectl(["label", "namespaces", "a", "b=c"]);'],
       ["a call of kubectl with a verb other than get", 'cluster.kubectl([...["patch", "clusters", "a"]]);'],
+      ["a call of kubectl whose verb is not written", 'cluster.kubectl([verb, "namespaces", "a", "b=c"]);'],
+      ["a call of kubectl whose verb is not written", "cluster.kubectl([...args]);"],
+      ["a call of kubectl whose verb is not written", "cluster.kubectl(args);"],
+      ["a call of kubectl through a process of its own", 'spawnSync("kubectl", ["label", "namespaces", "a", "b=c"]);'],
       ["a name of what applies or removes objects", "removeObjects(cluster, namespace);"],
       ["a call of a method that writes", 'await api.patch({ name }, {}, "merge");'],
       ["a request other than a GET", 'await request(url, { method: "DELETE" });'],
@@ -87,6 +97,7 @@ describe("the walk of the pass only reads (SPEC-0007, Safety)", () => {
 
     for (const [name, line] of lines) expect(writesIn(line), line).toContain(name);
     expect(writesIn('cluster.kubectl(["get", "namespaces", "--output", "name"]);')).toEqual([]);
+    expect(writesIn('cluster.kubectl([\n  "get",\n  "namespaces",\n]);')).toEqual([]);
     expect(writesIn("// removeObjects(cluster, namespace) in a comment")).toEqual([]);
   });
 

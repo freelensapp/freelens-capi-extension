@@ -3103,6 +3103,12 @@ readers, under the delegation for M1:
 - A word of a text is judged raw without the punctuation around it, so that
   "(1234567)", "1234567," and "1234567s)", as a tooltip writes them, are raw;
   a unit may be in capitals, `2097152Ki`.
+- The unit test that the walk only reads also fails on a call of kubectl whose
+  verb is not written in the call, in a variable or in a spread of one, and on
+  kubectl run through a process of its own: a write of the session through
+  kubectl is no request of a frame, which the second proof records, and a
+  label on a namespace changes no object of the fixtures, which the check of
+  the versions reads.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on
