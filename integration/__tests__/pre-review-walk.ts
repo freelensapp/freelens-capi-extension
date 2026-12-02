@@ -332,7 +332,10 @@ export async function readHeader(frame: Frame): Promise<string> {
   return ((await info.count()) > 0 ? await info.textContent() : await header.textContent())?.trim() ?? "";
 }
 
-// The rows of the details in a subtree, each by the text of its label and of its value (P10), with their boxes.
+// The rows of the details in a subtree, each by the text of its label and of its value (P10), with their boxes. The boxes
+// are those of the rows that the views of the extension draw: the rows of the labels, the annotations and the
+// finalizers that the metadata of the host draws itself, `.DrawerItem.labelsOnly`, pull their value over the column of
+// the label by a negative margin, on purpose (freelens:drawer-item.scss:53-57), and are no parts of the extension.
 export async function readDetailsRows(root: Locator): Promise<{ rows: DetailsRow[]; boxes: Box[][]; texts: Text[] }> {
   return root.evaluate((element) => {
     const items = [...element.querySelectorAll(".DrawerItem")].filter(
@@ -344,23 +347,25 @@ export async function readDetailsRows(root: Locator): Promise<{ rows: DetailsRow
         label: (item.querySelector(":scope > .name")?.textContent ?? "").trim(),
         value: (item.querySelector(":scope > .value")?.textContent ?? "").trim(),
       })),
-      boxes: items.map((item) => {
-        const label = item.querySelector(":scope > .name") as Element;
-        const value = item.querySelector(":scope > .value") as Element;
-        const name = (label.textContent ?? "").trim();
-        const [first, second] = [label.getBoundingClientRect(), value.getBoundingClientRect()];
+      boxes: items
+        .filter((item) => !item.classList.contains("labelsOnly"))
+        .map((item) => {
+          const label = item.querySelector(":scope > .name") as Element;
+          const value = item.querySelector(":scope > .value") as Element;
+          const name = (label.textContent ?? "").trim();
+          const [first, second] = [label.getBoundingClientRect(), value.getBoundingClientRect()];
 
-        return [
-          { name: `the label ${name}`, left: first.left, top: first.top, right: first.right, bottom: first.bottom },
-          {
-            name: `the value of ${name}`,
-            left: second.left,
-            top: second.top,
-            right: second.right,
-            bottom: second.bottom,
-          },
-        ];
-      }),
+          return [
+            { name: `the label ${name}`, left: first.left, top: first.top, right: first.right, bottom: first.bottom },
+            {
+              name: `the value of ${name}`,
+              left: second.left,
+              top: second.top,
+              right: second.right,
+              bottom: second.bottom,
+            },
+          ];
+        }),
       texts: items.map((item) => ({
         where: `the row ${(item.querySelector(":scope > .name")?.textContent ?? "").trim()}`,
         text: (item.querySelector(":scope > .value")?.textContent ?? "").trim(),

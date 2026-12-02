@@ -3031,6 +3031,12 @@ readers, under the delegation for M1:
   "Reset filters?", and "Item list is empty" with none
   (freelens:content.tsx:457-479). An exact match of "No items found." matched
   neither (`emptyStateProblems`).
+- The rule of overlap reads the parts that the views of the extension draw.
+  The rows of the labels, the annotations and the finalizers that the metadata
+  of the host draws itself, `.DrawerItem.labelsOnly`, pull their value over the
+  column of the label by a negative margin, on purpose
+  (freelens:drawer-item.scss:53-57): they are left out of its boxes, and read by
+  the other rules of the details.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on
