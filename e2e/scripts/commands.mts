@@ -123,6 +123,7 @@ import { isKamajiState, SET_STATES, statesOf } from "./sets.mts";
 import { changedFiles, fingerprints, kubeconfigFiles, preparePrivateFolder, stateFolder, takeLock } from "./state.mts";
 import { FIXTURE_STATES, fixtureReadme, PRE_DRAIN_HOOK, PRE_TERMINATE_HOOK, readNamespace } from "./states.mts";
 import { parseDocuments } from "./yaml.mts";
+import type { SpawnSyncReturns } from "node:child_process";
 
 import type { KubeObject, ScriptsCluster } from "./fixtures.mts";
 import type { ConntrackHost } from "./host.mts";
@@ -252,13 +253,31 @@ function run(command: string, args: string[], options: RunOptions = {}): string 
   });
   const what = [basename(command), ...args.slice(0, 2).filter((arg) => !arg.startsWith("-"))].join(" ");
 
+  return completed(what, result, options.quiet === true);
+}
+
+// A command of the scripts that did not complete, or that failed. Its `name` is that of its class, so that a reporter
+// of Vitest, which gets an error of a worker as a plain object, classes it by its name as a failure of the environment
+// (SPEC-0007, P16; F14). It extends `Error` and keeps the message of the plain `Error` that the scripts threw before
+// it, so a caller that catches an `Error` gets what it got.
+export class CommandFailure extends Error {
+  name = "CommandFailure";
+}
+
+// The output of a command that completed with 0, else a `CommandFailure` that names the command by its first words and
+// says how it ended, with the last lines of its standard error when it kept them out of the terminal.
+export function completed(
+  what: string,
+  result: Pick<SpawnSyncReturns<string>, "error" | "status" | "signal" | "stdout" | "stderr">,
+  quiet: boolean,
+): string {
   if (result.error) {
-    throw new Error(`${what} did not complete: ${result.error.message}`);
+    throw new CommandFailure(`${what} did not complete: ${result.error.message}`);
   }
   if (result.status !== 0) {
-    const detail = options.quiet ? (result.stderr ?? "").trim().split("\n").slice(-3).join(" ") : "";
+    const detail = quiet ? (result.stderr ?? "").trim().split("\n").slice(-3).join(" ") : "";
 
-    throw new Error(`${what} failed with ${result.status ?? result.signal}${detail ? `: ${detail}` : ""}`);
+    throw new CommandFailure(`${what} failed with ${result.status ?? result.signal}${detail ? `: ${detail}` : ""}`);
   }
   return result.stdout ?? "";
 }
@@ -316,8 +335,12 @@ function targetFacts(target: Tier): TargetFacts {
 }
 
 // A refusal of the checks of a target. A wait reads again after a request that failed, which may succeed later, and
-// stops at once on a refusal, since no retry makes another cluster the one that the scripts created.
-export class TargetRefusal extends Error {}
+// stops at once on a refusal, since no retry makes another cluster the one that the scripts created. Its `name` is that
+// of its class, so that a reporter of Vitest classes it by its name as a failure of the environment (SPEC-0007, P16;
+// F14).
+export class TargetRefusal extends Error {
+  name = "TargetRefusal";
+}
 
 // The checks of a target before any request: the kubeconfig of the scripts holds one context, whose API
 // server is on a loopback address, published there by the node that the scripts recorded when they created
@@ -2037,7 +2060,8 @@ export async function openDefinitions(): Promise<DefinitionsSession> {
           maxBuffer: 64 * 1024 * 1024,
         });
 
-        if (result.error) throw new Error(`kubectl ${args[0] ?? ""} did not complete: ${result.error.message}`);
+        if (result.error)
+          throw new CommandFailure(`kubectl ${args[0] ?? ""} did not complete: ${result.error.message}`);
         return { status: result.status ?? 1, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
       },
       apiServer: () => {
