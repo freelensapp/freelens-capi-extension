@@ -112,8 +112,9 @@ const NARROW = { width: 1024, height: 900 };
 
 // The minutes after the apply of the fixtures within which the session starts: the expectations are those of the
 // capture, which hold until the deletions of `deleting` and `kamaji-deleting` pass their 15 minutes, about 14 minutes
-// and 47 seconds after the apply, after which their Clusters need a look; steps 2 to 5, which read them, end within
-// about four minutes of the start. The integration tests run this session first (`vitest.integration.config.ts`).
+// and 47 seconds after the apply, after which their Clusters need a look; steps 2 to 5, which read them, are estimated
+// to end within about four minutes of the start, an estimate until a run in which they pass measures them. The
+// integration tests run this session first (`vitest.integration.config.ts`).
 const WINDOW_MINUTES = 10;
 
 // The left edge of the drawer of the host in a frame 1205 px wide, as the probe of SPEC-0005 measured it (H19).
@@ -691,6 +692,8 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         `step 1: ${draws.length} mutations recorded from the click; with the spinner of the counts ${draws.filter((draw) => draw.spinner).length}, of the list ${draws.filter((draw) => draw.listSpinner).length}`,
       );
       expect(draws.filter((draw) => draw.rows > 0 && draw.spinner)).toEqual([]);
+      // The observer saw the spinner of the counts, so that the check above read the time before the first pass.
+      expect(draws.some((draw) => draw.spinner)).toBe(true);
 
       // The overview active, with the root entry, and the Clusters not.
       const active = await frame.evaluate(
@@ -897,10 +900,10 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       await expect.poll(title, viewTimeout).toBe("Clusters that need a look");
       await expect.poll(async () => idsOf(await allRowIds(overview)), viewTimeout).toEqual(LOOKS);
       expect(LOOKS).not.toContain(clusterOf("kamaji-healthy").id);
-      // The count of the header counts the rows that the filter keeps.
-      expect(
-        ((await listOf(overview).locator(".header").first().textContent()) ?? "").includes(String(LOOKS.length)),
-      ).toBe(true);
+      // The count of the header counts the rows that the filter keeps, as a number of its own.
+      expect(((await listOf(overview).locator(".header").first().textContent()) ?? "").match(/\d+/g)).toContain(
+        String(LOOKS.length),
+      );
 
       // The cell Where of each Cluster listed, its words and the lines of its tooltip, from the groups of "Why" of its
       // state; the stale ones, which the groups of "Why" do not count, left out.
@@ -1198,15 +1201,15 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         `${OVERVIEW}?details=${encodeURIComponent(`${clusterOf("healthy").namespace}/freelens-capi-no-such-cluster`)}`,
       );
       await opened().frame.getByTestId("capi-cluster-details").waitFor(viewTimeout);
+      // The words of the details of a Cluster that is not found, as over the page of the Clusters (SPEC-0004, P15).
       await expect
         .poll(
-          async () =>
-            ((await opened().frame.getByTestId("capi-cluster-details").textContent()) ?? "").includes(
-              "freelens-capi-no-such-cluster",
-            ),
+          async () => ((await opened().frame.getByTestId("capi-details-not-found").textContent()) ?? "").trim(),
           viewTimeout,
         )
-        .toBe(true);
+        .toBe(
+          `No Cluster ${clusterOf("healthy").namespace}/freelens-capi-no-such-cluster is in the namespace ${clusterOf("healthy").namespace}, which was read.`,
+        );
       await shot("address-no-cluster");
       // Closed by the close icon of their drawer, as details that opened at their address: no click in the frame gave
       // them the keyboard.
