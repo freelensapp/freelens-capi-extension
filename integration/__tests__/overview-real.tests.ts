@@ -246,31 +246,43 @@ describe.skipIf(project === undefined)("the overview of the real project, agains
         }, settleTimeout)
         .toBe("agree");
 
-      const definitions = definitionsByLabel();
+      // Each row against its definitions, its Deployments and the two Clusters, each side read again until they
+      // agree, five minutes at most, as the controllers still write their objects: what differs, by row.
+      const differences = async () => {
+        const definitions = definitionsByLabel();
+        const found: string[] = [];
 
-      await expect
-        .poll(async () => (await providerRows(overview)).map((row) => `${row.label} ${row.controller}`), settleTimeout)
-        .toEqual((await providerRows(overview)).map((row) => `${row.label} Available`));
-      for (const row of await providerRows(overview)) {
-        expect(Number(row.kinds), row.label).toBe(definitions.get(row.label)?.kinds ?? 0);
-        expect(row.contract, row.label).toBe(definitions.get(row.label)?.contracts ?? "N/A");
-        expect(row.clusters, row.label).toBe("2");
+        for (const row of await providerRows(overview)) {
+          if (row.controller !== "Available") found.push(`${row.label}: the controller ${row.controller}`);
+          if (Number(row.kinds) !== (definitions.get(row.label)?.kinds ?? 0)) {
+            found.push(`${row.label}: ${row.kinds} kinds, the definitions ${definitions.get(row.label)?.kinds ?? 0}`);
+          }
+          if (row.contract !== (definitions.get(row.label)?.contracts ?? "N/A")) {
+            found.push(
+              `${row.label}: the contract ${row.contract}, the definitions ${definitions.get(row.label)?.contracts}`,
+            );
+          }
+          if (row.clusters !== "2") found.push(`${row.label}: serving ${row.clusters} Clusters`);
 
-        const cell = overview
-          .getByTestId("capi-overview-provider")
-          .filter({
-            has: opened().frame.getByTestId("capi-overview-provider-label").getByText(row.label, { exact: true }),
-          })
-          .getByTestId("capi-overview-controller");
-        const lines = await tooltipLines(opened().frame, opened().session.window, cell);
+          const cell = overview
+            .getByTestId("capi-overview-provider")
+            .filter({
+              has: opened().frame.getByTestId("capi-overview-provider-label").getByText(row.label, { exact: true }),
+            })
+            .getByTestId("capi-overview-controller");
+          const lines = await tooltipLines(opened().frame, opened().session.window, cell);
+          // The time of the transition, in the date component of the host, an instant of ISO 8601 with its offset, is
+          // that of the condition Available of a Deployment of the provider, as the scripts read it.
+          const since = /^Available, since (\S+)$/.exec(lines[0] ?? "")?.[1];
 
-        // The time of the transition, in the date component of the host, an instant of ISO 8601 with its offset, is
-        // that of the condition Available of a Deployment of the provider, as the scripts read it.
-        const since = /^Available, since (\S+)$/.exec(lines[0] ?? "")?.[1];
+          if (since === undefined || !availableSince(row.label).includes(Date.parse(since))) {
+            found.push(`${row.label}: ${lines.join(" ")}`);
+          }
+        }
+        return found;
+      };
 
-        expect(since, `${row.label}: ${lines.join("\n")}`).toBeDefined();
-        expect(availableSince(row.label), row.label).toContain(Date.parse(since ?? ""));
-      }
+      await expect.poll(differences, settleTimeout).toEqual([]);
       expect(await opened().session.errors()).toEqual([]);
     },
     6 * 60 * 1000,
@@ -321,6 +333,19 @@ describe.skipIf(project === undefined)("the overview of the real project, agains
           .evaluateAll((names) => names.map((name) => (name as HTMLElement).dataset.capiCluster ?? "").sort());
 
       await expect.poll(listed, settleTimeout).toEqual([`${NAMESPACE}/${MP}`]);
+      // Listed as Degraded, the word of its health in its row (SPEC-0006, "With the real project", 3).
+      await expect
+        .poll(
+          () =>
+            overview
+              .locator(".KubeObjectListLayout .TableRow")
+              .filter({ has: opened().frame.locator(`[data-capi-cluster="${NAMESPACE}/${MP}"]`) })
+              .getByTestId("capi-cluster-health")
+              .first()
+              .getAttribute("data-word"),
+          settleTimeout,
+        )
+        .toBe("Degraded");
       expect(await opened().session.errors()).toEqual([]);
     },
     6 * 60 * 1000,
