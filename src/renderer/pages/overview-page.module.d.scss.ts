@@ -27,6 +27,7 @@ declare const classNames: {
   readonly contract: "contract";
   readonly since: "since";
   readonly number: "number";
+  readonly nameButton: "nameButton";
   readonly namespaceText: "namespaceText";
   readonly providersNotice: "providersNotice";
   readonly message: "message";
@@ -42,7 +43,6 @@ declare const classNames: {
   readonly age: "age";
   readonly state: "state";
   readonly tooltip: "tooltip";
-  readonly nameButton: "nameButton";
   readonly door: "door";
 };
 export = classNames;
