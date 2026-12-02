@@ -9,6 +9,7 @@ import { UNREAD_WORDS } from "./cluster-details";
 import { clusterObjectsOf, clusterRowOf, indexContext, StatusMemo } from "./context";
 import { NONE_TOOLTIP, NONE_WORDS, objectsOfCluster, overviewClusterOf, whereCell } from "./overview-cells";
 import { OVERVIEW_GROUPS, panelOf } from "./overview-counts";
+import { COUNT_ORDER } from "./tree-rows";
 
 import type { ClusterObject, ObjectStatus } from "../status/index";
 import type { ContextObjects } from "./context";
@@ -267,6 +268,8 @@ describe("the cell Where (P6)", () => {
     const cell = whereCell(named(clustersOf(["healthy"]).clusters, "healthy"));
 
     expect(cell).toMatchObject({ pending: false, text: NONE_WORDS, tooltip: [] });
+    // None sorts after every cell that names an object, whatever its health (P6).
+    expect(cell.sort).toEqual([0, COUNT_ORDER.length]);
     expect(NONE_WORDS).toBe("None");
     expect(NONE_TOOLTIP).toBe("No object of the Cluster that the overview reads needs a look.");
   });
@@ -305,6 +308,25 @@ describe("the cell Where (P6)", () => {
     expect(cell.tooltip.map((line) => line.group)).toEqual(["Degraded", "Unhealthy", "Unknown", "Unhealthy"]);
     // The column sorts by how many objects need a look, the most first, then the worst health first.
     expect(cell.sort).toEqual([-4, 0]);
+  });
+
+  it("follows the word of a kind of which a Cluster has one with (stale) when that object is stale", () => {
+    const healthy = named(clustersOf(["healthy"]).clusters, "healthy");
+    const cell = whereCell({
+      ...healthy,
+      roles: {
+        ...healthy.roles,
+        controlPlane: healthy.roles.controlPlane.map((object) =>
+          withStatus(object, (status) => ({
+            ...status,
+            health: { ...status.health, health: "Degraded" } as never,
+            freshness: [{ cause: "Older generation" } as never],
+          })),
+        ),
+      },
+    });
+
+    expect(cell.text).toBe("Control plane: Degraded (stale)");
   });
 
   it("names twenty objects at most in its tooltip, then how many more, on a Cluster of thirty Machines that need a look", () => {
