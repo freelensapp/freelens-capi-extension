@@ -675,12 +675,12 @@ requests").
   the views, where they must; a plant on the rows of a list follows its row,
   planted again each time the list draws it anew. The two writes label an
   object of `healthy` through the API of the host in the frame, and the end of
-  the session removes the label through the scripts. The
-  command never runs this session (P1). The planted builds `COLOR`, `DEAD_LINK`
-  and `MISSING_ROW` are no case of it: each is a patch of the views on a branch
-  made to see the plants fail, and the walk itself fails on the build made from
-  it (SPEC-0007, "Notes and deviations"). The plants of the keyboard path and
-  of the resize come with the second part.
+  the session removes the label through the scripts. The command never runs
+  this session (P1). The planted builds `COLOR`, `DEAD_LINK` and `MISSING_ROW`
+  are no case of it: each is a patch of the views on a branch made to see the
+  plants fail, and the walk itself fails on the build made from it (SPEC-0007,
+  "Notes and deviations"). The plants of the keyboard path and of the resize
+  come with the second part.
 - **Only reads.** `test/pre-review-read-only.test.ts` reads the modules of the
   walk, by the paths of P1, and fails on a call of kubectl with a verb other
   than `get` or with a verb that the call does not write, on kubectl run
