@@ -873,4 +873,27 @@ describe("the inventory of clusterctl (P3, P20)", () => {
     expect(sources().map((each) => each.state)).toEqual(["read", "read"]);
     expect(providersLines(providersObjects())).toEqual([]);
   });
+
+  it("held back, is not read anew while no holder needs it, for the page of the Clusters that takes the read in the task in which the overview lets it go", async () => {
+    frame(["capi-system", "kube-system"], ["capi-system", "kube-system"]);
+    cluster([deployment("capi-controller-manager", "capi-system", "cluster-api", "True")]);
+    inventory([], [{ namespace: "", error: refusal("providers.clusterctl.cluster.x-k8s.io is forbidden") }]);
+
+    const built = host.builtStores.length;
+    const release = hold({ inventory: true });
+
+    await settled();
+
+    const [store] = inventoryStores(built);
+
+    expect(providersObjects().inventory?.state).toBe("held");
+    expect(store.loadAll.mock.calls).toHaveLength(1);
+
+    release();
+    hold();
+    await settled();
+
+    expect(store.loadAll.mock.calls).toHaveLength(1);
+    expect(providersObjects().inventory).toBeUndefined();
+  });
 });
