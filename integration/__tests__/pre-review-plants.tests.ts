@@ -15,7 +15,8 @@
 // views, kept on the throwaway branch that sees the plants fail, and the walk itself, `pre-review.tests.ts`, fails on
 // the build made from it (SPEC-0007, "Notes and deviations"). `NO_RESET` skips the resets of the check of the resize,
 // which runs under the command alone, and gives every column back itself once the check has failed. The plants of the
-// keyboard path run with the walk of the demo cluster.
+// keyboard path, `NO_OUTLINE` and `NO_ENTER`, run on the demo cluster, where the keyboard path runs, in a part of their
+// own, with `TEST_KIND_CLUSTER_NAME` naming it (P11; F10).
 //
 // This session is no module of the walk and no session that the command of the pass runs (P1): in a normal run every
 // case is skipped. The two writes, `WRITE` and `WRITE_CORE`, label an object of the fixtures through the API of the
@@ -23,7 +24,7 @@
 
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { openDefinitions } from "../../e2e/scripts/commands.mts";
+import { openDefinitions, openRealProject } from "../../e2e/scripts/commands.mts";
 import { CATALOG } from "../../e2e/scripts/pre-review-catalog.mts";
 import { storageFileOf, storageProblems, storedColumns } from "../../e2e/scripts/pre-review-checks.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
@@ -39,6 +40,7 @@ import {
 } from "./extension-helpers";
 import {
   checkEntry,
+  checkKeyboard,
   checkResize,
   clusterIdOf,
   openEntry,
@@ -665,3 +667,120 @@ describe.skipIf(definitions === undefined)("the plants of the walk of the pass (
     );
   }
 });
+
+// The plants of the keyboard path, on the page of the Clusters of the demo cluster, the entry of the catalog that runs
+// it there first (P11; "Seen failing"): each runs the keyboard path on the page as it is, where its words must not be
+// found, then plants, on the button of the name of each row, found by the test id of its cell, and runs it again, where
+// they must; it undoes the plant by loading the frame again. `NO_OUTLINE` takes the outline of the name away as a style
+// of its own; `NO_ENTER` stops the key Enter on the name before the view gets it.
+const KEYBOARD_PLANTS = [
+  {
+    name: "NO_OUTLINE",
+    words: /shows no outline in the token of the focus/,
+    plant: (frame: Frame) =>
+      frame.evaluate(() => {
+        const names = [...document.querySelectorAll<HTMLElement>('[data-testid="capi-cluster-name"] button')];
+
+        for (const name of names) name.style.setProperty("outline", "none", "important");
+        return `${names.length} names given outline: none !important, by style.setProperty`;
+      }),
+  },
+  {
+    name: "NO_ENTER",
+    words: /Enter on .* does not open its details/,
+    plant: (frame: Frame) =>
+      frame.evaluate(() => {
+        const names = [...document.querySelectorAll<HTMLElement>('[data-testid="capi-cluster-name"] button')];
+
+        for (const name of names) {
+          name.addEventListener(
+            "keydown",
+            (event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                event.stopPropagation();
+              }
+            },
+            { capture: true },
+          );
+        }
+        return `${names.length} names given a listener that stops Enter, in its capture`;
+      }),
+  },
+] as const;
+
+const keyboardPlanted = KEYBOARD_PLANTS.some((plant) => process.env[`TEST_PLANT_${plant.name}`]);
+
+async function openDemo() {
+  try {
+    return await openRealProject();
+  } catch (error) {
+    if (process.env.CI) throw error;
+    console.warn(
+      `Skipping the plants of the keyboard path: the demo cluster cannot be reached through the scripts: ${error instanceof Error ? error.message : error}`,
+    );
+    return undefined;
+  }
+}
+
+const demoProject = keyboardPlanted && (await appReady({ cluster: false })) ? await openDemo() : undefined;
+
+describe.skipIf(demoProject === undefined)(
+  "the plants of the keyboard path of the walk (SPEC-0007, Seen failing)",
+  () => {
+    const entry = CATALOG.find((each) => each.cluster === "demo" && each.place === "clusters") as Entry;
+    let session: AppSession | undefined;
+    let frame: Frame | undefined;
+    let responses: ReturnType<typeof recordResponses> | undefined;
+
+    function target(): WalkTarget {
+      if (!session || !frame) throw new Error("The demo cluster is not open");
+      return { session, frame, everyState: ["default"], withNoCluster: "default", theme: "" };
+    }
+
+    beforeAll(async () => {
+      session = await connectApp();
+      await session.window.setViewportSize(VIEWPORT);
+      responses = recordResponses(session.window);
+      await installExtension(session);
+      frame = await openKindCluster(session);
+    }, 300 * 1000);
+
+    afterAll(async () => {
+      responses?.stop();
+      if (session) {
+        await disconnectKindCluster(session).catch(() => undefined);
+        await session.close();
+      }
+      demoProject?.close();
+    }, 300 * 1000);
+
+    for (const plant of KEYBOARD_PLANTS) {
+      it.runIf(process.env[`TEST_PLANT_${plant.name}`])(
+        `plants ${plant.name} on the names of the page of the Clusters of the demo, and the keyboard path fails`,
+        async () => {
+          const walk = target();
+
+          try {
+            await openEntry(walk, entry);
+
+            const without = await checkKeyboard(walk, entry);
+
+            console.log(`${plant.name}, before the plant: ${without.problems.join("\n")}`);
+            expect(without.problems.filter((problem) => plant.words.test(problem))).toEqual([]);
+            await openEntry(walk, entry);
+            console.log(`planted ${plant.name}: ${await plant.plant(walk.frame)}`);
+
+            const planted = await checkKeyboard(walk, entry);
+
+            console.log(`${plant.name}, after the plant: ${planted.problems.join("\n")}`);
+            expect(planted.problems.some((problem) => plant.words.test(problem))).toBe(true);
+          } finally {
+            await reloadClusterFrame(walk.session, walk.frame).catch(() => undefined);
+          }
+        },
+        300 * 1000,
+      );
+    }
+  },
+);
