@@ -1419,8 +1419,18 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
           .filter((text) => /^Unhealthy(?:, in progress|, past its threshold)?(?: \(\d+ stale\))?: \d+$/.test(text))
           .reduce((sum, text) => sum + Number(/(\d+)$/.exec(text)?.[1] ?? 0), 0);
       };
-      const before = await unhealthyMachines();
-      const totalBefore = await machinesTitle();
+      // The counts before the write are those of the expectations, read once the panel of the Machines shows them: the
+      // overview counts the Machines once the first pass of their evaluation has ended, and a read before it finds no
+      // legend.
+      const expectedMachines = summedPanel("Machine", STATES);
+      const before = expectedMachines
+        .filter((group) => group.words.startsWith("Unhealthy"))
+        .reduce((sum, group) => sum + group.count, 0);
+      const totalBefore = `Machines (${expectedMachines.reduce((sum, group) => sum + group.count, 0)})`;
+
+      await expect.poll(machinesTitle, viewTimeout).toBe(totalBefore);
+      await expect.poll(unhealthyMachines, viewTimeout).toBe(before);
+
       const reasonsBefore = await reasonRows(overview);
 
       expect(LOOKS).not.toContain(id);
