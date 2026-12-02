@@ -326,6 +326,15 @@ describe("the rules of the kit that a page shows (P10)", () => {
     expect(storageProblems(WHERE, { "column-resizes": {} })).toEqual([]);
   });
 
+  it("judge a width given back within a tenth of a pixel, and the drag by the width of its own column alone (F8)", () => {
+    expect(widthProblems(WHERE, { name: 220 }, { name: 220.5 })).toEqual([
+      `${WHERE}: the column name is 220.5 px wide, not 220.0 px as before the drag`,
+    ]);
+    expect(dragProblems(WHERE, "name", { name: 220, age: 80 }, { name: 220, age: 300 })).toEqual([
+      `${WHERE}: the drag of the edge of the column name left it 220.0 px wide, as before`,
+    ]);
+  });
+
   it("hold on a drag that changed the width of its column, and fail on one that left it as it was (F8)", () => {
     const before = { name: 220.04, age: 80 };
 
@@ -366,6 +375,17 @@ describe("the size of a screenshot (P12; F3)", () => {
     view.setUint32(20, height);
     return bytes;
   };
+
+  it("judge the height of the large size as its width, and read no size of a PNG whose first chunk is not IHDR", () => {
+    expect(largeSizeProblems("clusters-every-state-1920.png", { width: 1920, height: 900 })).toEqual([
+      "clusters-every-state-1920.png is 1920 by 900, not 1920 by 1080",
+    ]);
+
+    const other = header(1920, 1080);
+
+    other.set([0x49, 0x44, 0x41, 0x54], 12);
+    expect(pngSize(other)).toBeUndefined();
+  });
 
   it("read the size of a PNG from its header, and none of a file that is no PNG", () => {
     expect(pngSize(header(1920, 1080))).toEqual({ width: 1920, height: 1080 });
