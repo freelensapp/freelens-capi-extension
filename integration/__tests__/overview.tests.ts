@@ -312,9 +312,10 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
     return overview;
   }
 
-  // The list of the overview, and its rows.
+  // The list of the overview, and its rows. The list layout of the host gives the class of the page to the element of
+  // its layout and to its table and the virtual list inside it, so the list is the element of the layout alone.
   function listOf(overview: Locator): Locator {
-    return overview.locator(".KubeObjectListLayout");
+    return overview.locator(".ItemListLayout.KubeObjectListLayout");
   }
 
   function rowsOf(overview: Locator): Locator {
@@ -786,7 +787,7 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
           expect(read.buttons, kind).toBe(0);
         }
         await shot("top-cards");
-        await overview.locator(".KubeObjectListLayout").scrollIntoViewIfNeeded();
+        await listOf(overview).scrollIntoViewIfNeeded();
         await shot("list-cards");
       } finally {
         await pickStyle("charts");
@@ -976,7 +977,7 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       await search(overview, "");
 
       const measured = await overview.evaluate((page) => {
-        const list = page.querySelector<HTMLElement>(".KubeObjectListLayout");
+        const list = page.querySelector<HTMLElement>(".ItemListLayout.KubeObjectListLayout");
         const column = list?.parentElement;
         const scroller = list?.querySelector<HTMLElement>(".VirtualList .list, .VirtualList > div");
         const rows = list?.querySelectorAll('.TableRow [data-testid="capi-overview-name"]').length ?? 0;
