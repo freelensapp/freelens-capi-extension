@@ -3123,6 +3123,11 @@ readers, under the delegation for M1:
   the part that its screenshots name (`entryName`): the tree of a state as it
   opens and with every node expanded, and the two nodes of `no-status`, are
   told apart.
+- A link of the host followed from the details of a Cluster or of a node opens
+  its details over those of the extension, which stay open under them, by the
+  title that they had before the click; and a second reference with the same
+  text, or the same target, is followed through its own control, by its place
+  among those that share it.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on

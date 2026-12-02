@@ -351,9 +351,10 @@ export const NOT_FOUND_STATES = [
 ] as const;
 
 // A reference of the details: a link of the host, by its text and the parameter of the details of the host in its
-// `href`; or a button of the extension, by what its attribute `data-capi-opens` says that it opens (P10).
+// `href`, with the title of the details of the extension that it was followed from, which stay under those of the
+// host, if any; or a button of the extension, by what its attribute `data-capi-opens` says that it opens (P10).
 export type Reference =
-  | { readonly tag: "a"; readonly text: string; readonly kubeDetails: string }
+  | { readonly tag: "a"; readonly text: string; readonly kubeDetails: string; readonly under?: string }
   | { readonly tag: "button"; readonly text: string; readonly opens: string };
 
 // What the frame showed once the reference was followed: the parameters of its address, the title of the drawer of the
@@ -402,6 +403,12 @@ export function openedProblems(where: string, reference: Reference, opened: Open
         ? [`${name} opened the details of the host of ${hostTitle}`]
         : []),
       ...(failed ? [`${name} opened details of the host whose loading failed: not found`] : []),
+      // Over the details of the extension, which stay open under those of the host (P10, "What opened").
+      ...(reference.under === undefined || opened.title === reference.under
+        ? []
+        : [
+            `${name} opened the details of the host, not over the details "${reference.under}" of the extension, which show "${opened.title}"`,
+          ]),
       ...(opened.params.kubeDetails === reference.kubeDetails
         ? []
         : [

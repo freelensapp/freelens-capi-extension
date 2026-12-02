@@ -404,6 +404,13 @@ describe("what a reference opened (P10; F17)", () => {
     expect(openedProblems(WHERE, link, { ...host, params: { kubeDetails: "/apis/c/d" } })).toEqual([
       `${WHERE}: the reference "freelens-capi-healthy-dev" opened the details of the host at /apis/c/d, not /apis/a/b`,
     ]);
+    // Over the details of the extension that it was followed from, which stay open under them.
+    expect(openedProblems(WHERE, { ...link, under: "Cluster: freelens-capi-healthy" }, host)).toEqual([]);
+    expect(openedProblems(WHERE, { ...link, under: "Cluster: freelens-capi-healthy" }, { ...host, title: "" })).toEqual(
+      [
+        `${WHERE}: the reference "freelens-capi-healthy-dev" opened the details of the host, not over the details "Cluster: freelens-capi-healthy" of the extension, which show ""`,
+      ],
+    );
   });
 });
 

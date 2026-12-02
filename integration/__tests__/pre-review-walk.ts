@@ -1051,10 +1051,22 @@ export async function followReferences(
   for (const [index, reference] of references.entries()) {
     const root = index === 0 ? rootOf(target.frame, entry) : await openEntry(target, entry);
     const since = Date.now();
+    // A second reference with the same text, or the same target, is followed through its own control, by its place
+    // among those that share it.
+    const same = references
+      .slice(0, index)
+      .filter((each) =>
+        each.tag === "a"
+          ? reference.tag === "a" && each.text === reference.text
+          : reference.tag === "button" && each.opens === reference.opens,
+      ).length;
     const control =
       reference.tag === "a"
-        ? root.locator("a[href]").filter({ hasText: reference.text }).first()
-        : root.locator(`button[data-capi-opens="${reference.opens}"]`).first();
+        ? root.locator("a[href]").filter({ hasText: reference.text }).nth(same)
+        : root.locator(`button[data-capi-opens="${reference.opens}"]`).nth(same);
+    // The title of the details of the extension that the reference is followed from, under which a link of the host
+    // opens its details; none for the panel, which is inside the details of the host.
+    const under = entry.place === "host-details" ? undefined : (await readOpened(target.frame, 0)).title || undefined;
 
     const address = await target.frame.evaluate(() => window.location.href);
 
@@ -1095,7 +1107,7 @@ export async function followReferences(
       ...openedProblems(
         where,
         reference.tag === "a"
-          ? { tag: "a", text: reference.text, kubeDetails }
+          ? { tag: "a", text: reference.text, kubeDetails, under }
           : { tag: "button", text: reference.text, opens: reference.opens },
         opened,
       ),
