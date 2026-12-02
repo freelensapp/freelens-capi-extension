@@ -58,6 +58,18 @@ function newContext(): StubContext {
 }
 
 // What a test sets up of the host. `reset` clears it between tests.
+// The tokens of the active theme that the overview reads, with values of the dark variant of the built-in theme
+// (freelens:freelens.theme.yaml:67-73, 110).
+const THEME_COLORS: Readonly<Record<string, string>> = {
+  colorOk: "#4caf50",
+  colorInfo: "#3d90ce",
+  colorWarning: "#ff9800",
+  colorError: "#ce3933",
+  colorVague: "#77797e",
+  colorTerminated: "#4a4d52",
+  pieChartDefaultColor: "#30353a",
+};
+
 export const host = {
   // The registry of APIs, observable as the host's is, by the base of each.
   apis: observable.map<string, StubApi>({}, { deep: false }),
@@ -81,6 +93,8 @@ export const host = {
   ),
   // The GET of one definition by its name.
   crdGet: vi.fn<(name: string) => Promise<unknown>>(),
+  // The list of the definitions, which answers with none unless a case says otherwise.
+  crdList: vi.fn<(query: unknown) => Promise<unknown>>(() => Promise.resolve([])),
   // The names of the enabled extensions, observable as the list of the host is (SPEC-0028, K21, P15): a test enables
   // and disables one with `enableExtension` and `disableExtension`.
   enabledExtensions: observable.array<string>([], { deep: false }),
@@ -91,6 +105,22 @@ export const host = {
   },
   disableExtension(name: string) {
     runInAction(() => host.enabledExtensions.remove(name));
+  },
+  // The overview style that the user chose in the preferences of the root frame, observable as the preference of the
+  // host is (SPEC-0006, H2, H18): a test switches it with `setOverviewStyle`.
+  overview: observable({ style: "charts" as "charts" | "cards" }),
+  setOverviewStyle(style: "charts" | "cards") {
+    runInAction(() => {
+      host.overview.style = style;
+    });
+  },
+  // The colors of the active theme, observable as the computed of the host is (SPEC-0006, H6): a test changes them
+  // with `setThemeColors`.
+  theme: observable({ colors: { ...THEME_COLORS } as Record<string, string> }, {}, { deep: false }),
+  setThemeColors(colors: Record<string, string>) {
+    runInAction(() => {
+      host.theme.colors = { ...THEME_COLORS, ...colors };
+    });
   },
   context: newContext(),
   // The stores of the extension's own class built in the frame, in order. A
@@ -185,10 +215,13 @@ export const host = {
       host.crdStore.failedLoading = false;
       host.crdStore.items = [];
       host.enabledExtensions.clear();
+      host.overview.style = "charts";
+      host.theme.colors = { ...THEME_COLORS };
     });
     host.stores.clear();
     host.cluster.clear();
     host.crdGet.mockReset();
+    host.crdList.mockReset();
     host.context = newContext();
     host.registerStore.mockReset();
     host.builtApis.length = 0;
@@ -496,7 +529,7 @@ interface StubListLayoutProps {
   isReady?: boolean;
   renderHeaderTitle?: React.ReactNode;
   customizeHeader?: ((placeholders: HeaderPlaceholders) => HeaderPlaceholders) | undefined;
-  tableProps?: { noItems?: React.ReactNode };
+  tableProps?: { noItems?: React.ReactNode; sortByDefault?: { sortBy?: string; orderBy?: string } };
   renderTableContents: (item: StubItem) => React.ReactNode[];
   renderItemMenu?: (item: StubItem) => React.ReactNode;
   addRemoveButtons?: { onRemove?: () => void };
@@ -531,6 +564,8 @@ const KubeObjectListLayout = vi.fn((props: StubListLayoutProps) => {
   const count = store.getTotalCount();
   const initial: HeaderPlaceholders = {
     title: React.createElement("h5", null, renderHeaderTitle),
+    // The namespace filter of the host, in the header of the list of a namespaced kind (SPEC-0006, H9).
+    filters: React.createElement("div", { "data-testid": "host-list-namespace-filter" }),
     info: React.createElement(
       React.Fragment,
       null,
@@ -561,6 +596,7 @@ const KubeObjectListLayout = vi.fn((props: StubListLayoutProps) => {
       "div",
       { "data-testid": "host-header" },
       header.title,
+      header.filters,
       header.info,
       React.createElement("input", { "data-testid": "host-search", placeholder: "Search..." }),
       React.createElement("div", { "data-testid": "host-head-menu" }),
@@ -1050,6 +1086,81 @@ function createPageParam(init: { name: string; defaultValue?: string }) {
   };
 }
 
+// The status card of the host (freelens:status-card.tsx:30-141): one `<button>` with an `onClick`, else a `<section>`
+// named by its title; its total, the sum of the counts by default; "N% healthy" and "N failing" as soon as one item is
+// counted; a status with no item left out; its empty text with no item. Its props are recorded, so that a case reads
+// them as the host would receive them.
+interface StubStatus {
+  label: string;
+  count: number;
+  color: string;
+  tone?: "healthy" | "neutral" | "failing";
+}
+
+const StatusCard = vi.fn(
+  (props: {
+    title: string;
+    total?: number;
+    statuses: readonly StubStatus[];
+    emptyText?: string;
+    noStatusText?: string;
+    onClick?: () => void;
+    className?: string;
+    "data-testid"?: string;
+  }) => {
+    const statuses = props.statuses.filter((status) => status.count > 0);
+    const total = props.total ?? statuses.reduce((sum, status) => sum + status.count, 0);
+    const healthy = statuses.filter((status) => status.tone === "healthy").reduce((sum, s) => sum + s.count, 0);
+    const failing = statuses.filter((status) => status.tone === "failing").reduce((sum, s) => sum + s.count, 0);
+    const testId = props["data-testid"];
+    const content = [
+      React.createElement("span", { key: "title", "data-testid": `${testId}-title` }, props.title),
+      React.createElement("span", { key: "total", "data-testid": `${testId}-total` }, String(total)),
+      total === 0
+        ? React.createElement("span", { key: "empty", "data-testid": `${testId}-empty` }, props.emptyText)
+        : React.createElement(
+            "span",
+            { key: "share", "data-testid": `${testId}-share` },
+            `${Math.round((healthy / total) * 100)}% healthy${failing > 0 ? `, ${failing} failing` : ""}`,
+          ),
+      React.createElement(
+        "ul",
+        { key: "legend" },
+        statuses.map((status) =>
+          React.createElement(
+            "li",
+            { key: status.label, "data-color": status.color, "data-tone": status.tone ?? "neutral" },
+            `${status.label} ${status.count}`,
+          ),
+        ),
+      ),
+    ];
+
+    return props.onClick === undefined
+      ? React.createElement("section", { "data-testid": testId, "aria-label": props.title }, content)
+      : React.createElement(
+          "button",
+          { type: "button", "data-testid": testId, onClick: props.onClick, className: props.className },
+          content,
+        );
+  },
+);
+
+// The ring of the host (freelens:pie-chart.tsx:51-118): a canvas, which no key reaches, and a legend of badges. The
+// datasets are recorded, so that a case reads their colors as the host would receive them.
+const PieChart = vi.fn(
+  (props: {
+    data: { labels?: unknown[]; datasets?: { data?: unknown[]; backgroundColor?: string | string[] }[] };
+    "data-testid"?: string;
+  }) =>
+    React.createElement(
+      "div",
+      { "data-testid": props["data-testid"], "data-colors": JSON.stringify(props.data.datasets?.[0]?.backgroundColor) },
+      React.createElement("canvas"),
+      (props.data.labels ?? []).map((label) => React.createElement("span", { key: String(label) }, String(label))),
+    ),
+);
+
 export const Renderer = {
   Component: {
     Badge,
@@ -1066,6 +1177,11 @@ export const Renderer = {
     MaybeLink,
     NamespaceSelectBadge: (props: { namespace: string }) =>
       React.createElement("span", { "data-testid": "host-namespace" }, props.namespace),
+    // The namespace filter of the host, which a page puts in its header (SPEC-0006, P14; H4); a mock, so that a case
+    // can make it throw.
+    NamespaceSelectFilter: vi.fn((props: { id: string }) =>
+      React.createElement("div", { "data-testid": "host-namespace-filter", id: props.id }),
+    ),
     SearchInput,
     ReactiveDuration: (props: { timestamp?: string }) =>
       React.createElement("span", { "data-testid": "host-duration" }, props.timestamp),
@@ -1074,11 +1190,17 @@ export const Renderer = {
         "data-testid": props["data-testid"] ?? "host-cell-spinner",
         className: props.className,
       }),
+    StatusCard,
+    PieChart,
     Table,
     TableCell,
     TableHead,
     TableRow,
     WithTooltip: Labelled,
+  },
+  // The active theme, a computed of the host (SPEC-0006, H6).
+  Theme: {
+    activeTheme: { get: () => ({ name: "freelens", type: "dark", colors: host.theme.colors }) },
   },
   // The navigation of the frame. `getDetailsUrl` gives the parameter of the
   // details of the host alone, where the host merges it into the parameters
@@ -1137,6 +1259,7 @@ export const Renderer = {
     },
     crdApi: {
       get: (descriptor: { name: string }) => host.crdGet(descriptor.name),
+      list: (_params: unknown, query: unknown) => host.crdList(query),
     },
   },
 };
@@ -1145,6 +1268,10 @@ export const Common = {
   // `Common.App.getEnabledExtensions()` reads an observable, as the list of the host does (SPEC-0028, K21).
   App: {
     getEnabledExtensions: (): string[] => [...host.enabledExtensions],
+    // The overview style, observable as the host gives it (SPEC-0006, H2).
+    Preferences: {
+      getOverviewStyle: (): "charts" | "cards" => host.overview.style,
+    },
   },
   logger: {
     debug: vi.fn(),

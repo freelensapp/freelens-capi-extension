@@ -243,7 +243,6 @@ export const EXPECTED_REASONS: Readonly<Record<string, readonly string[]>> = {
   ],
   "no-status": [
     "Cluster | Unknown | Available not written | 1 | 1",
-    "ClusterClass | Unknown | VariablesReady not written | 1 | 1",
     "DevCluster | Unknown | Ready not written | 1 | 1",
     "KubeadmControlPlane | Unknown | Available not written | 1 | 1",
     "Machine | Unknown | Ready not written | 1 | 1",

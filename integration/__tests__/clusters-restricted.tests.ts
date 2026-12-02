@@ -27,7 +27,11 @@
 //    P17 that this identity is shown, since the session installs no Kamaji extension and so its identity needs no grant
 //    on the TenantControlPlanes (SPEC-0028, "Tests");
 // 9. in the frame of case 3, the tree of `healthy` with the definition of the DevMachines refused: their nodes not read,
-//    with the reason and the permission, and the node of their kind; and with that definition, their rows.
+//    with the reason and the permission, and the node of their kind; and with that definition, their rows;
+// 12., 13. and 15. the read of the providers refused, granted over the whole cluster and not followed, and granted in
+//    some namespaces (SPEC-0006, "With a restricted identity"): every view whole, the overview among them in cases 12
+//    and 13, its part of the providers saying the refusal of each read with Not known, or the read made once and not
+//    followed, with the notice for the controllers over its parts.
 //
 // A step that refuses a kind in a namespace that the frame read before loads the frame again: the API of the host keeps
 // the version of its last list in each namespace, and a watch would start from it and be refused. Case 3 runs last,
@@ -1250,6 +1254,30 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     await details.getByTestId("capi-details-providers-not-followed").first().waitFor(viewTimeout);
   }
 
+  // The overview, with the part of the providers drawn (SPEC-0006, P1, P10).
+  async function openOverview(): Promise<Locator> {
+    const { frame } = opened();
+
+    await openExtensionPage(frame, "overview");
+
+    const overview = frame.getByTestId("capi-overview-page");
+
+    await overview.getByTestId("capi-overview-providers").locator(".TableHead").waitFor(viewTimeout);
+    return overview;
+  }
+
+  // The notices of the part of the providers of the overview, in words.
+  async function providersNoticesOf(overview: Locator): Promise<string> {
+    return (await overview.getByTestId("capi-overview-providers-notice").allTextContents()).join("\n");
+  }
+
+  // The words of the column Controller of every row of the part of the providers.
+  async function controllerWords(overview: Locator): Promise<(string | null)[]> {
+    return overview
+      .getByTestId("capi-overview-controller")
+      .evaluateAll((cells) => cells.map((cell) => cell.getAttribute("data-word")));
+  }
+
   // Whether the row of the Cluster of healthy on the page carries the word stale.
   async function healthyStale(page: Locator): Promise<boolean> {
     const row = rowOfHealthy(page);
@@ -1324,6 +1352,45 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
           await expect.poll(() => titleOf(detailsOf(frame)), viewTimeout).toBe(`${kind}: ${name}`);
           await expectRefusalLine(detailsOf(frame), messages);
         }
+
+        // The overview: the part of the providers says the refusal of each read, with the message of the answer, the
+        // permission and what a user may be granted, and Not known in its column Controller; every other part drawn,
+        // with no notice over the parts for it (SPEC-0006, P15, P20).
+        const overview = await openOverview();
+
+        await expect
+          .poll(() => providersNoticesOf(overview), viewTimeout)
+          .toContain("The Deployments of the providers could not be read.");
+
+        const said = await providersNoticesOf(overview);
+
+        expect(
+          messages.some((message) => message !== undefined && said.includes(message)),
+          `the notices say ${said}, and none of ${messages.join("; ")}`,
+        ).toBe(true);
+        expect(said).toContain(
+          "Reading them takes list and watch on deployments of apps over the whole cluster, with list on namespaces, or the same in every accessible namespace of this cluster set in Freelens",
+        );
+        expect(said).toContain("The Provider objects of clusterctl could not be read.");
+        // A notice for each of the seven kinds of the operator, which the cluster of the definitions serves and whose
+        // reads the identity is refused, by its noun (SPEC-0006, P15).
+        for (const noun of [
+          "CoreProviders",
+          "BootstrapProviders",
+          "ControlPlaneProviders",
+          "InfrastructureProviders",
+          "AddonProviders",
+          "IPAMProviders",
+          "RuntimeExtensionProviders",
+        ]) {
+          await expect
+            .poll(() => providersNoticesOf(overview), viewTimeout)
+            .toContain(`The ${noun} could not be read.`);
+        }
+        await expect.poll(() => controllerWords(overview), viewTimeout).not.toEqual([]);
+        expect(new Set(await controllerWords(overview))).toEqual(new Set(["Not known"]));
+        await overview.getByTestId("capi-overview-panels").waitFor(viewTimeout);
+        expect(await overview.locator('[data-testid^="capi-notice-"]').count()).toBe(0);
         await leaveTree();
         expect(await session.errors()).toEqual([]);
       } finally {
@@ -1379,6 +1446,26 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await expect
           .poll(() => refusalsNotSeen(events, session.refusalsLeftOut().slice(leftOutBefore)), viewTimeout)
           .toEqual([]);
+
+        // The overview: the part of the providers read once, at its time, over the whole cluster, and not followed,
+        // with Not available in the row cluster-api; and the notice for the controllers over its parts, as over the list
+        // of the page of the Clusters (SPEC-0006, P15, P20; H22).
+        const overview = await openOverview();
+
+        await overview.getByTestId("capi-notice-providers-not-followed").waitFor(viewTimeout);
+        await expect
+          .poll(() => providersNoticesOf(overview), viewTimeout)
+          .toMatch(
+            /The Deployments of the providers were read once, at \S.*, over the whole cluster, and are not followed\./,
+          );
+
+        const core = overview
+          .getByTestId("capi-overview-provider")
+          .filter({ has: frame.getByTestId("capi-overview-provider-label").getByText("cluster-api", { exact: true }) });
+
+        await expect
+          .poll(async () => core.getByTestId("capi-overview-controller").getAttribute("data-word"), viewTimeout)
+          .toBe("Not available");
 
         // The tree: the notice of the read that is not followed over it, the mark on the node of the Cluster with the
         // time of the read in its tooltip, and the details of that node.

@@ -257,8 +257,9 @@ src/
                                  #   reads as the context of the status model and those that the tree of a Cluster
                                  #   adds, and the Deployments of the providers and the `Provider` of `clusterctl`
                                  #   that the read of the providers reads (context/), and their shared types
-  renderer/pages/                # The page of the Clusters and its list (SPEC-0004), and the page of the tree of a
-                                 #   Cluster (SPEC-0005)
+  renderer/pages/                # The page of the Clusters and its list (SPEC-0004), the page of the tree of a
+                                 #   Cluster (SPEC-0005), and the overview of a management cluster, its parts and the
+                                 #   list of its Clusters (SPEC-0006)
   renderer/details/              # The details of a Cluster (SPEC-0004): the drawer that the page opens over its list,
                                  #   the view of one Cluster and the panel in the details of the host; and the details
                                  #   of a node of the tree, in the drawer that its page opens over the tree (SPEC-0005)
@@ -285,7 +286,8 @@ src/
                                  #   (SPEC-0006, P20), and the functions of the overview: its address, its numbers
                                  #   and what needs a look, the evaluation in slices, the filter of its list, and the
                                  #   rows of "Why", of "What is changing" and of its providers (SPEC-0006, P2 to P5,
-                                 #   P7 to P10, P12), each tested
+                                 #   P7 to P10, P12), and the objects of each Cluster with the cell Where of its list
+                                 #   (P6), each tested
 test/freelens-extensions.ts      # Runtime stub of @freelensapp/extensions for Vitest
 test/status-objects.ts           # The objects of the fixtures of SPEC-0002 that the unit tests of the model start from
 test/fixture-sets.ts             # The fixtures of SPEC-0002, read from their files for the unit tests of the views
@@ -318,9 +320,10 @@ e2e/scripts/                     # The scripts of the test environment, run by N
 ```
 
 The extension registers the page of the Clusters of SPEC-0004, with its
-sidebar entry, the panel of the Clusters in the details of the host, and the
-page of the tree of a Cluster of SPEC-0005, with no entry of its own; each
-feature adds its files with its spec.
+sidebar entry, the panel of the Clusters in the details of the host, the page
+of the tree of a Cluster of SPEC-0005, with no entry of its own, and the
+overview of SPEC-0006, the first child of the root entry; each feature adds its
+files with its spec.
 
 Build output goes to `dist/`: `main.js`, `renderer.js` and `renderer.css`, with
 source maps. `main` and `renderer` in `package.json` point at the two entries.
@@ -462,9 +465,12 @@ builds it, so that a unit case fails on a selector given in a way that the host
 would not call.
 
 `src/renderer/index.tsx` registers the page of the Clusters (`clusterPages`)
-and its sidebar entries (`clusterPageMenus`), and the page of the tree of a
+and its sidebar entries (`clusterPageMenus`), the page of the tree of a
 Cluster, with its parameters `cluster` and `details` and no sidebar entry,
-which the details of a Cluster open from their row Tree (SPEC-0005, P1, P3).
+which the details of a Cluster open from their row Tree (SPEC-0005, P1, P3),
+and the overview, with its parameters `details` and `show`, whose entry is the
+first child of the root entry, with the order 10, before that of the Clusters,
+with the order 20 (SPEC-0006, P1, P2).
 The details panel and the menu
 items of a kind are registered (`kubeObjectDetailItems`,
 `kubeObjectMenuItems`) with `Renderer.K8sApi.detailsFor` and
@@ -1172,10 +1178,9 @@ them (SPEC-0005, "Notes and deviations"). The entry of
 whose page imports the model, and that of
 `src/common/parsers/list-annotation.ts`, the one parser that the model does not
 import, with their details, which import it (SPEC-0003, "Notes and
-deviations"). The modules of the functions of the overview in
-`src/common/views/` are entries until its page imports them, with the third
-of the four pull requests of SPEC-0006, which removes the entries (SPEC-0006,
-"Notes and deviations").
+deviations"). The entries of the modules of the functions of the overview in
+`src/common/views/` went with its page, which imports them (SPEC-0006, "Notes
+and deviations").
 Its Vite plugin is off: it adds the renderer entry of `vite.config.mjs` as a
 development entry, which displaces `src/renderer/index.tsx!`, and the
 production pass then skips the renderer.
@@ -1404,7 +1409,9 @@ logged by either process:
   nowhere but the Deployments of `default`: the session leaves its refusals out
   for its whole length, from the frame of the identity, on any page, by the
   address of each list and, for the Deployments, by the selector of the label
-  of a provider (`refusedProviderReads` of `restricted-access.ts`). Cases 12, 13
+  of a provider (`refusedProviderReads` of `restricted-access.ts`); the
+  `Provider` objects of `clusterctl`, which the read reads while the overview
+  holds it, are among its kinds. Cases 12, 13
   and 15 (SPEC-0006, "With a restricted identity") make the Deployments of the
   session of the controllers and remove them at their end: the read refused,
   with every view whole, no mark, no notice over the list or the tree, and the
@@ -1426,35 +1433,46 @@ logged by either process:
   no longer say the namespace that the read reached before. The details of the
   host that cases 12, 13 and 15 open list the events of the namespaces of the
   filter, which the identity may not list, and the cases expect those refusals.
-- `controllers.tests.ts` is the session of the controllers (SPEC-0006, P21),
-  on the cluster of the definitions with the namespaces of `healthy` and of
+  Cases 12 and 13 open the overview too: its part of the providers says the
+  refusal of each read, the message of the answer and the permission, with Not
+  known in its column Controller and no notice over its parts; and the read
+  made once and not followed, with its time, Not available in the row
+  `cluster-api`, and the notice for the controllers over its parts.
+- `controllers.tests.ts` is the session of the controllers (SPEC-0006, P21), on
+  the cluster of the definitions with the namespaces of `healthy` and of
   `no-status` selected. It makes through the scripts, with `applyObjects`, in
   `freelens-capi-controllers`, the three Deployments of
   `controllers-deployments.ts`, one of `cluster-api` whose Pod no node takes,
-  one of `bootstrap-kubeadm` scaled to none and one with no label of a
-  provider, and fails before it reads a view when the status that the cluster
-  wrote on them is not the one of SPEC-0006, H20. It checks the mark Controller
-  not available of the Cluster of `healthy`, `cluster-api` and the reason that
-  the cluster wrote, in its row, in its details over the page, in the panel in
-  the details of the host, on its node and those of its Machines in the tree,
-  and in the details of the node of the Cluster, the words, the provider and the
-  time alike in each, which it compares, and that of a KubeadmConfig, with the
-  reason that no replica runs; one list and one watch of the Deployments, each
-  with the selector, from the page through its details to the tree, so that the
-  Deployment with no label never reaches the frame, and the tree opening with
-  every stale node shown, expanded where it holds rows; the mark that stays in
-  the row, the details and the node, its reason now that no replica runs, as the
-  Deployment of `cluster-api` is scaled to none, and leaves them as it is
-  deleted, with no list of the Deployments after the first mark of the step; and
-  that every request of the frame to the groups that the views read is a GET,
-  and every request for Deployments carries the selector, beside the writes of
-  the session, made through the scripts, which it records with their times and
-  prints. No view of the first part of SPEC-0006 names a Deployment, so the
-  session checks no row or tooltip for the Deployment with no label: the part of
-  the providers of the overview, which names them, checks it with the third
-  part. Its end, also when a step failed, deletes the namespace and checks that
-  it is gone. The checks of the overview join it with the third part of
-  SPEC-0006.
+  one of `bootstrap-kubeadm` scaled to none and one with no label of a provider,
+  and fails before it reads a view when the status that the cluster wrote on
+  them is not the one of SPEC-0006, H20. It checks the part of the providers of
+  the overview, the rows of the five providers of the cluster of the
+  definitions, `cluster-api` Not available with the time and the reason that the
+  cluster wrote, `bootstrap-kubeadm` Not available with no time and the reason
+  that no replica runs, each naming its Deployment in its tooltip, and the
+  others Not known, with why; the mark Controller not available of the Cluster
+  of `healthy`, `cluster-api` and the reason that the cluster wrote, in its row
+  of the page of the Clusters and of the list of the overview, in its details
+  over each page, in the panel in the details of the host, on its node and those
+  of its Machines in the tree, and in the details of the node of the Cluster,
+  the words, the provider and the time alike in each, which it compares, and
+  that of a KubeadmConfig, with the reason that no replica runs; one list and
+  one watch of the Deployments, each with the selector, from the overview
+  through the page and its details to the tree, so that the Deployment with no
+  label never reaches the frame: it is in no row of the part of the providers,
+  and the label of a provider that nothing else names, which the session gives
+  it through the scripts, brings a row of that provider, which leaves with the
+  label; and the tree opening with every stale node shown, expanded where it
+  holds rows; the mark that stays in the row, the details and the node, its
+  reason now that no replica runs, and the row `cluster-api` of the part of the
+  providers with that reason, as the Deployment of `cluster-api` is scaled to
+  none, and that leaves them as it is deleted, the row then Not known, with no
+  list of the Deployments after the first mark of the step; and that every
+  request of the frame to the groups that the views read, those of the overview
+  among them, is a GET, and every request for Deployments carries the selector,
+  beside the writes of the session, made through the scripts, which it records
+  with their times and prints. Its end, also when a step failed, deletes the
+  namespace and checks that it is gone.
 - `cluster-tree.tests.ts` is the session of the tree of a Cluster (SPEC-0005,
   "Tests", "In Freelens, on the definitions and the fixtures"), at 1280 by 900
   CSS pixels: the tree of the Cluster of every state, opened by its address,

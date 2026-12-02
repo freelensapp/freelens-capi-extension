@@ -410,8 +410,13 @@ export function passEnded(passes: Passes): Passes {
 // each slice in one task, and queues the next slice; a change during a pass is folded into one more pass after it ends,
 // at most one waiting, and never restarts the pass that runs.
 export interface SlicedEvaluation {
-  // A change of the results: a pass starts when none runs, else one more waits.
+  // A change of the results: a pass starts when none runs, else one more waits; nothing while stopped.
   changed(): void;
+  // Stops the evaluation: the slice queued is cancelled, and no pass runs until it starts again, as when the page that
+  // holds it unmounts.
+  stop(): void;
+  // Starts again an evaluation that was stopped, with a pass that takes every change, as when the page mounts again.
+  start(): void;
   readonly passes: Passes;
 }
 
@@ -426,12 +431,17 @@ export function slicedEvaluation(options: {
   readonly passEnded?: (ended: number) => void;
 }): SlicedEvaluation {
   let passes = NO_PASSES;
+  let stopped = false;
+  // The tasks of a pass queued before a stop do nothing: each knows the generation that queued it.
+  let generation = 0;
 
   const pass = (): void => {
+    const own = generation;
     const slices = options.slices();
     const slice = (index: number): void => {
       if (index < slices.length) {
         options.queue(() => {
+          if (own !== generation) return;
           for (const cluster of slices[index]) options.evaluate(cluster);
           slice(index + 1);
         });
@@ -452,10 +462,22 @@ export function slicedEvaluation(options: {
 
   return {
     changed() {
+      if (stopped) return;
+
       const running = passes.running;
 
       passes = passesChanged(passes);
       if (!running) pass();
+    },
+    stop() {
+      stopped = true;
+      generation++;
+      passes = { ...passes, running: false, waiting: false };
+    },
+    start() {
+      if (!stopped) return;
+      stopped = false;
+      this.changed();
     },
     get passes() {
       return passes;

@@ -79,6 +79,7 @@ describe("the stylesheets of the view", () => {
         join("components", "notice.module.scss"),
         join("pages", "clusters-page.module.scss"),
         join("pages", "cluster-tree.module.scss"),
+        join("pages", "overview-page.module.scss"),
       ]),
     );
   });
@@ -288,5 +289,108 @@ describe("the tree of a Cluster (SPEC-0005, P9, P18)", () => {
     expect(declarationsOf(tree, ".tree")).toMatch(/flex: 1 1 auto;/);
     expect(declarationsOf(tree, ".table")).toMatch(/flex: 1 1 auto;/);
     expect(declarationsOf(tree, ".page")).toMatch(/height: 100%;/);
+  });
+});
+
+describe("the overview of a management cluster (SPEC-0006, P4, P6, P9, P14, P16)", () => {
+  const overview = readFileSync(join(RENDERER, "pages", "overview-page.module.scss"), "utf8");
+
+  it("lays its panels in a grid of columns at least 200 px wide, 16 px apart, as the host lays out its cards (P4; H3)", () => {
+    const rule = declarationsOf(overview, ".panels");
+
+    expect(rule).toMatch(/display: grid;/);
+    expect(rule).toMatch(/grid-template-columns: repeat\(auto-fill, minmax\(200px, 1fr\)\);/);
+    expect(rule).toMatch(/gap: 16px;/);
+  });
+
+  it("lays Why and What is changing in a grid of columns at least 440 px wide, 16 px apart (P9)", () => {
+    const rule = declarationsOf(overview, ".parts");
+
+    expect(rule).toMatch(/display: grid;/);
+    expect(rule).toMatch(/grid-template-columns: repeat\(auto-fill, minmax\(440px, 1fr\)\);/);
+    expect(rule).toMatch(/gap: 16px;/);
+  });
+
+  it("holds one line in every cell of its tables, cut with an ellipsis, and of its list, as the list of the Clusters", () => {
+    // The first rule of the cells is the one nested in `.table`, the tables of the parts.
+    const cells = declarationsOf(overview, ":global(.TableCell)");
+    const list = declarationsOf(overview, ":global(.Table) :global(.TableCell)");
+
+    expect(overview.indexOf(":global(.TableCell) {")).toBeGreaterThan(overview.indexOf(".table {"));
+    expect(overview.indexOf(":global(.TableCell) {")).toBeLessThan(overview.indexOf(".layout {"));
+    expect(cells).toMatch(/white-space: nowrap;/);
+    expect(cells).toMatch(/overflow: hidden;/);
+    expect(cells).toMatch(/text-overflow: ellipsis;/);
+    expect(list).toMatch(/white-space: nowrap;/);
+    expect(list).toMatch(/overflow: hidden;/);
+  });
+
+  // The page, the list and the list layout of the host form a chain of flexible boxes, each of which may shrink below
+  // its content, so that the layout scrolls its rows in the height of the list (P6).
+  it.each([".page", ".list"])("makes %s a flexible column that may shrink below its content", (selector) => {
+    const rule = declarationsOf(overview, selector);
+
+    expect(rule).toMatch(/display: flex;/);
+    expect(rule).toMatch(/flex-direction: column;/);
+    expect(rule).toMatch(/min-height: 0;/);
+  });
+
+  // The list layout of the host draws twenty rows of 33 px under its header, in the height that the stylesheet gives
+  // the list, 23 rows of 33 px (P6).
+  it("gives the list the height in which the list layout draws twenty rows (P6)", () => {
+    expect(declarationsOf(overview, ".list")).toMatch(/height: calc\(33px \* 23\);/);
+  });
+
+  it("lets the list layout fill the list, below its content too", () => {
+    const rule = declarationsOf(overview, ".layout");
+
+    expect(rule).toMatch(/flex: 1 1 auto;/);
+    expect(rule).toMatch(/min-height: 0;/);
+  });
+
+  it("draws the focus of its buttons with a token of the theme, inside their box (P14)", () => {
+    const rule = declarationsOf(overview, ".nameButton:focus-visible,\n.door:focus-visible");
+
+    expect(rule).toMatch(/outline: 2px solid var\(--primary\);/);
+    expect(rule).toMatch(/outline-offset: -2px;/);
+  });
+
+  // A door moves the focus to a button of the filter, pressed by definition and filled with `--primary`: the ring of
+  // its focus stands outside the box, in a token other than `--primary`, so that it shows on the fill (P14).
+  it("draws the focus of every button of the filter, the pressed one among them, as a ring outside the box in a token other than --primary (P14)", () => {
+    const rule = declarationsOf(overview, ".filterButton:focus-visible");
+    const pressed = declarationsOf(overview, '.filterButton[aria-pressed="true"]');
+
+    expect(rule).toMatch(/outline: 2px solid var\(--[\w-]+\);/);
+    expect(rule).not.toMatch(/var\(--primary\)/);
+    expect(rule).toMatch(/outline-offset: [1-9]\d*px;/);
+    expect(pressed).toMatch(/background: var\(--primary\);/);
+    expect(pressed).toMatch(/color: var\(--textColorOnPrimary\);/);
+    // No other rule draws the focus of the buttons of the filter.
+    expect(overview.match(/\.filterButton[^{,\s]*:focus[\w-]*/g)).toEqual([".filterButton:focus-visible"]);
+  });
+});
+
+describe("the columns of the list of the overview (SPEC-0006, P6)", () => {
+  const columns = columnsOf(readFileSync(join(RENDERER, "pages", "overview-page.module.scss"), "utf8"));
+  const state = ["activity", "condition", "status"];
+  const domain = ["name", "namespace", "where", "age"];
+
+  it("has a rule for each column, whose class the cells of the page carry", () => {
+    expect([...columns.keys()].sort()).toEqual([...state, ...domain].sort());
+  });
+
+  it("of state keep a minimum width and never shrink", () => {
+    for (const name of state) {
+      expect(columns.get(name)?.shrink, name).toBe(0);
+      expect(columns.get(name)?.minWidth, name).toBeDefined();
+    }
+  });
+
+  it("of the domain shrink, the name, the identity of the row, the least", () => {
+    for (const name of domain) expect(columns.get(name)?.shrink, name).toBeGreaterThan(0);
+    for (const name of domain.filter((column) => column !== "name")) {
+      expect(columns.get("name")?.shrink, name).toBeLessThan(columns.get(name)?.shrink ?? 0);
+    }
   });
 });
