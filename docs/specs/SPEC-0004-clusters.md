@@ -3096,5 +3096,6 @@ No question is open.
   the walk of the pass tells a reference from any other control and knows
   what it should open. No view shows anything else. The unit cases of the
   details assert the attribute of every button that they render on
-  `healthy`, `deleting` and `rolling-out`, and that a click on it opens what
-  it says.
+  `healthy`, `deleting` and `rolling-out`, and on `healthy` with a message
+  that names a Cluster, whose name is the one button of the form `cluster:`,
+  and that a click on it opens what it says.
