@@ -501,9 +501,8 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
 
   for (const [index, theme] of args.themes.entries()) {
     const folder = join(output, themeFolder(theme));
-    // The folder of the profile, from the temporary directory as this process reads it, never resolved (H8).
-    const profile = mkdtempSync(join(tmpdir(), "freelens-capi-pre-review-"));
-    const restricted = join(profile, "restricted");
+    // The folder of the profile, made inside the `try` below, so that nothing leaves it behind, empty or not.
+    let profile: string | undefined;
     const kubeconfigs = new Map<WalkCluster, string>();
     let started: Started | undefined;
     let failure: string | undefined;
@@ -524,7 +523,7 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
           // The group is gone already.
         }
       }
-      rmSync(profile, { recursive: true, force: true });
+      if (profile !== undefined) rmSync(profile, { recursive: true, force: true });
       console.error(`Error: the run was interrupted by ${signal}: the application was ended and its profile removed`);
       process.exit(exit);
     };
@@ -546,6 +545,11 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
     // From the profile on, whatever fails, the application that the start made is ended and the profile, with its
     // copies of the kubeconfigs, removed.
     try {
+      // From the temporary directory as this process reads it, never resolved (H8).
+      profile = mkdtempSync(join(tmpdir(), "freelens-capi-pre-review-"));
+
+      const restricted = join(profile, "restricted");
+
       mkdirSync(folder, { recursive: true });
       mkdirSync(restricted, { mode: 0o700 });
       for (const cluster of args.clusters) {
@@ -611,7 +615,7 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
       try {
         if (started !== undefined) environment.push(...(await endFreelens(started)));
       } finally {
-        rmSync(profile, { recursive: true, force: true });
+        if (profile !== undefined) rmSync(profile, { recursive: true, force: true });
         for (const signal of INTERRUPTS) process.off(signal, interrupted);
       }
     }
