@@ -887,6 +887,16 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         expect(Object.fromEntries(said), id).toEqual(whereLinesOfReasons(EXPECTED_REASONS[state] ?? []));
       }
 
+      // The search cleared and the whole list drawn again, every Cluster that needs a look in the twenty rows of its
+      // height, so that the checks of the cells and of the order read every row, not the one that the last search kept.
+      await search(overview, "");
+      await until("the list of every Cluster that needs a look, drawn again", async () => {
+        const ids = await rowIds(overview);
+
+        return ids.length >= Math.min(LOOKS.length, LIST_ROWS) && ids.every((id) => LOOKS.includes(id));
+      });
+      expect(LOOKS.length).toBeGreaterThan(1);
+
       // Every cell of the rows drawn one line, read from the lines that the browser gives each text, and the parts of
       // the cells of Activity and Condition at least 2 px apart (SPEC-0004, P12).
       const lines = await listOf(overview).evaluate((list) =>
