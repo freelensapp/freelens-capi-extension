@@ -404,7 +404,7 @@ describe("the report (P14, P16)", () => {
       /^\*\*The environment failed: freelens-light definitions: no folder holds the walk/,
     );
     expect(verdict([held("freelens-dark"), held("freelens-light")], { ...FACTS, narrowed: ["--walk-only"] })).toMatch(
-      /^\*\*Incomplete: 1 rows were not run; --walk-only\*\*$/,
+      /^\*\*Incomplete: --walk-only\*\*$/,
     );
     expect(
       verdict([held("freelens-dark"), held("freelens-light")], {

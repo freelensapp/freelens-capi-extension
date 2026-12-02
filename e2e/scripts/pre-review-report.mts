@@ -519,13 +519,22 @@ export function writeReport(
   ];
   const all = [...rows, ...sessions.rows];
   const failed = all.filter((row) => row.outcome === "FAILED");
-  const notRun = all.filter((row) => row.outcome === "not run").length + (facts.narrowed.length > 0 ? 1 : 0);
-  const { exit, verdicts } = exitOf({ failed: failed.length, environment: environment.length, notRun });
+  // The rows that were not run, counted as rows; a run that asked less than the full pass is incomplete by its
+  // narrowing, which the verdict says apart (P16).
+  const notRun = all.filter((row) => row.outcome === "not run").length;
+  const { exit, verdicts } = exitOf({
+    failed: failed.length,
+    environment: environment.length,
+    notRun: notRun + facts.narrowed.length,
+  });
   const first = verdicts.map((verdict) => {
     if (verdict === "FAILED") return `FAILED: ${failed.length} checks failed`;
     if (verdict === "The environment failed") return `The environment failed: ${environment.join("; ")}`;
     if (verdict === "Incomplete") {
-      return `${facts.byRequest && environment.length === 0 && failed.length === 0 ? "Incomplete by request" : "Incomplete"}: ${notRun} rows were not run${facts.narrowed.length > 0 ? `; ${facts.narrowed.join("; ")}` : ""}`;
+      return `${facts.byRequest && environment.length === 0 && failed.length === 0 ? "Incomplete by request" : "Incomplete"}: ${[
+        ...(notRun > 0 ? [`${notRun} rows were not run`] : []),
+        ...facts.narrowed,
+      ].join("; ")}`;
     }
     return verdict;
   });
