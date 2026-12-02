@@ -48,9 +48,13 @@ export interface ProviderSource extends KindDescriptor {
 }
 
 // What the read of the providers holds, for the context of every view: its sources, none until it has built its
-// stores, as while no view holds it or the cluster does not serve the Clusters at v1beta2.
+// stores, as while no view holds it or the cluster does not serve the Clusters at v1beta2; and, apart from them, the
+// `Provider` objects of `clusterctl`, the inventory, while the overview holds the read and the cluster serves the kind,
+// which no view takes `controllers` from, so that no function of `controllers`, of the lines of the details or of the
+// notices reads it (P3, P20).
 export interface ProvidersObjects {
   readonly sources: readonly ProviderSource[];
+  readonly inventory?: ProviderSource;
 }
 
 export const NO_PROVIDERS: ProvidersObjects = { sources: [] };
@@ -127,8 +131,9 @@ export function providersVersion(providers: ProvidersObjects): string {
 
 // The words of the permission that a source takes, built from its descriptor (SPEC-0006, "Safety"): `list` and `watch`
 // on its resource, which the line of a refusal gives alone, and which the line of what a read did not cover gives over
-// the whole cluster, with `list` on `namespaces`, without which the host reads over the whole cluster nowhere (P3, P20).
-function resourcesOf(sources: readonly ProviderSource[]): string {
+// the whole cluster, with `list` on `namespaces`, without which the host reads over the whole cluster nowhere (P3,
+// P20); the columns of the providers of the overview give them too (P10).
+export function resourcesOf(sources: readonly ProviderSource[]): string {
   const groups = new Map<string, string[]>();
 
   for (const source of sources) groups.set(source.group, [...(groups.get(source.group) ?? []), source.resource]);
@@ -148,7 +153,7 @@ function permissionLine(sources: readonly ProviderSource[], what: string): strin
 // The message of a source that could not be read, one whatever the number of namespaces that its loads refused (P20): the
 // refusal over the whole cluster that the load of the namespaces of the filter followed, where that load was refused
 // too, else the first failure that holds it back.
-function heldMessage(source: ProviderSource): string[] {
+export function heldMessage(source: ProviderSource): string[] {
   const after = source.cover?.over === "namespaces" ? source.cover.after : [];
   const first = after.length > 0 && source.failures.every((failure) => failure.refused) ? after[0] : source.failures[0];
 
@@ -158,7 +163,10 @@ function heldMessage(source: ProviderSource): string[] {
 // The one message that a line gives, "the message of the answer as the cluster wrote it" in one line, once (P20):
 // that of the Deployments of the providers where they are among the sources of the line, else that of its first
 // source, whatever the number of sources and of namespaces that the cluster refused.
-function oneMessage(sources: readonly ProviderSource[], messagesOf: (source: ProviderSource) => string[]): string[] {
+export function oneMessage(
+  sources: readonly ProviderSource[],
+  messagesOf: (source: ProviderSource) => string[],
+): string[] {
   const deploymentsFirst = [
     ...sources.filter((source) => source.feeds === "deployments"),
     ...sources.filter((source) => source.feeds !== "deployments"),

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { providerRows } from "../../../common/views/overview-providers";
 import {
   AddonProvider,
   BootstrapProvider,
   ClusterClass,
+  ClusterctlProvider,
   ClusterResourceSet,
   ClusterResourceSetBinding,
   CONTEXT_MODELS,
@@ -20,6 +22,7 @@ import {
   MachineHealthCheck,
   MachinePool,
   MachineSet,
+  OPERATOR_MODELS,
   ProviderDeployment,
   RuntimeExtensionProvider,
   TREE_MODELS,
@@ -40,6 +43,7 @@ import type {
   MachineSetObject,
   OperatorProviderObject,
 } from "../../../common/status/index";
+import type { ProviderSource } from "../../../common/views/providers";
 import type { ContractVersionedObjectReference, MachineSpec } from "../types";
 
 // Whether two types are the same, for the cases of what a model types.
@@ -409,5 +413,88 @@ describe("the model of the Deployments of the providers", () => {
     ]);
     expect(Object.hasOwn(ProviderDeployment, "crd")).toBe(false);
     expect(CONTEXT_MODELS).not.toContain(ProviderDeployment as never);
+  });
+});
+
+describe("the model of the `Provider` of clusterctl (SPEC-0006, P3, C2)", () => {
+  // An entry of the inventory as `clusterctl` writes it: its fields beside its metadata, and no status.
+  const entry = {
+    apiVersion: "clusterctl.cluster.x-k8s.io/v1alpha3",
+    kind: "Provider",
+    metadata: {
+      name: "bootstrap-kubeadm",
+      namespace: "capi-kubeadm-bootstrap-system",
+      uid: "uid-inventory",
+      resourceVersion: "7",
+      selfLink:
+        "/apis/clusterctl.cluster.x-k8s.io/v1alpha3/namespaces/capi-kubeadm-bootstrap-system/providers/bootstrap-kubeadm",
+      labels: { "cluster.x-k8s.io/provider": "bootstrap-kubeadm", "clusterctl.cluster.x-k8s.io/core": "inventory" },
+    },
+    providerName: "kubeadm",
+    type: "BootstrapProvider",
+    version: "v1.14.4",
+  };
+
+  it("is the kind of the inventory at clusterctl.cluster.x-k8s.io/v1alpha3, its one version, namespaced", () => {
+    expect([ClusterctlProvider.kind, ClusterctlProvider.namespaced, ClusterctlProvider.apiBase]).toEqual([
+      "Provider",
+      true,
+      "/apis/clusterctl.cluster.x-k8s.io/v1alpha3/providers",
+    ]);
+    expect(ClusterctlProvider.crd).toEqual({
+      apiVersions: ["clusterctl.cluster.x-k8s.io/v1alpha3"],
+      plural: "providers",
+      singular: "provider",
+    });
+  });
+
+  it("types the name, the type and the version of the provider, which stand beside the metadata, as the host keeps them", () => {
+    const provider = new ClusterctlProvider(entry as never);
+    const fields: Required<Pick<ClusterctlProvider, "providerName" | "type" | "version">> = {
+      providerName: "kubeadm",
+      type: "BootstrapProvider",
+      version: "v1.14.4",
+    };
+
+    expect({ providerName: provider.providerName, type: provider.type, version: provider.version }).toEqual(fields);
+    expect(provider.getNs()).toBe("capi-kubeadm-bootstrap-system");
+  });
+
+  it("fits the input of the part of the providers, which gives its row the version, the type and the namespace of its entry (P10)", () => {
+    const provider = new ClusterctlProvider(entry as never);
+    const inventory: ProviderSource = {
+      kind: "Provider",
+      noun: "Provider objects of clusterctl",
+      resource: "providers",
+      group: "clusterctl.cluster.x-k8s.io",
+      feeds: "inventory",
+      key: "inventory",
+      state: "read",
+      items: [provider],
+      cover: { over: "cluster" },
+      failures: [],
+      notFollowed: false,
+      readAt: 1,
+    };
+    const [row] = providerRows({
+      definitions: { state: "read", items: [] },
+      providers: { sources: [], inventory },
+      controllers: { state: "given", record: {} },
+      clusters: [],
+      machines: [],
+    });
+
+    expect([row?.label, row?.type, row?.version, row?.namespace]).toEqual([
+      "bootstrap-kubeadm",
+      "BootstrapProvider",
+      { state: "known", version: "v1.14.4", from: "inventory" },
+      "capi-kubeadm-bootstrap-system",
+    ]);
+  });
+
+  it("is no model of the context, of the operator or of the tree, which the views read for other ends", () => {
+    expect(CONTEXT_MODELS).not.toContain(ClusterctlProvider as never);
+    expect(OPERATOR_MODELS).not.toContain(ClusterctlProvider as never);
+    expect(TREE_MODELS).not.toContain(ClusterctlProvider as never);
   });
 });

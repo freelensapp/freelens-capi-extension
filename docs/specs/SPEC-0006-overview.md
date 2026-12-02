@@ -3959,3 +3959,338 @@ of the Clusters does, within the terms that the maintainer decided there, their
 name, their namespace and their owner references, only while the Kamaji
 extension is enabled; the approval of this spec confirms or reopens that it
 falls within them.
+
+The second pull request, the model of the `Provider` of `clusterctl` and the
+functions of the overview. It brings what point 2 of the plan lists, as far as
+"What the second pull request leaves" says below. Decided while implementing,
+and not by the maintainer, each for the review of the milestone:
+
+- **The model of the inventory.** `ClusterctlProvider`, in
+  `src/renderer/api/context/context-models.ts` beside the model of the
+  Deployments, named after `clusterctl` so that no reader takes it for one of
+  the kinds of the operator, which are named for the providers too. Its fields
+  stand at the top of the object, beside its metadata, where the constructor of
+  the host copies them (H14), so the model declares them on its class, with no
+  constructor of its own: `providerName`, `type` and `version`, each optional,
+  as the schema of the release requires none of them, and `type` a string, since
+  the schema gives it no closed set; the deprecated `watchedNamespace`, which no
+  part reads, is not typed. It has the `crd` of its definition, with no short
+  name, which has none, so that the read finds the API that the host registered
+  for it by its kind and its version, and it is in no `customResources`.
+- **The inventory apart from the sources of `controllers`.** What the read of
+  the providers holds gives the inventory as `inventory`, beside `sources`,
+  and never among them, while a holder needs it and the cluster serves the
+  kind. So `controllers`, the wait of the tree for the first read of the
+  providers, the version that keys the results of the model, the lines of the
+  details and the notice of a read that is not followed read nothing of it,
+  as P20 asks that no view but the overview show a refusal of it, and a
+  refusal of the inventory holds back nothing of the controllers. Its store
+  makes the second load after a refusal over the whole cluster, in the
+  namespaces of the filter, as every source of the read does (P3); the spec
+  does not say it of the inventory apart.
+- **How a holder says what it needs.** `holdProvidersRead` takes the needs of
+  its holder, `{ inventory, now }`, where it took the clock alone. The store of
+  the inventory starts as the first holder that needs it takes the read, and
+  stops alone, its loads and its watch ended and the store forgotten, in the
+  microtask of the release of the last holder that needs it, as the read
+  itself does (H17): the two runs of an effect and a navigation from the
+  overview to itself keep one store and one list. The inventory is never read
+  anew while no holder needs it, so that the page of the Clusters, which
+  takes the read in the task in which the overview lets it go, sends no list
+  of the inventory for a store that stops at the end of that task; while a
+  holder needs it, one that does not, as the details over the overview, takes
+  the read as any holder does, and a refused or a not followed inventory is
+  read anew with the other sources.
+- **The kinds of both lists.** `pageKinds` and `PageKinds` move unchanged from
+  the page of the Clusters to `src/renderer/reads/page-stores.ts`, the items
+  typed by the one field that they read, `spec`, and the page imports them;
+  what the page reads does not change, which the unit cases of the page show,
+  and two cases of `src/renderer/reads/page-stores.test.ts` hold the order of
+  the kinds, no kind of the operator, and each store once.
+- **The address.** `src/common/views/overview-address.ts` reads `details`
+  through the parser of the page of the Clusters and `show` by its closed
+  form, and writes both with no parameter of an empty value. Where the spec is
+  silent: a group of `reason:` is a kind, the id of one of the thirteen groups
+  of P4 and at least one part of what its health rests on, the first of them
+  not empty, a later part empty being the reason of a condition that the
+  project writes with none; a part that is no component of an address, which
+  `decodeURIComponent` refuses, names no list; and the label of `provider:` is
+  the value of a label of Kubernetes, at most 63 characters. A value that
+  named no list writes no `show`, so that the first filter that the user
+  chooses replaces it.
+- **The rows of the providers.** `providerRows` of
+  `src/common/views/overview-providers.ts` reads plain data, the definitions,
+  what the read of the providers holds, the `controllers` that the context of
+  the overview gives the model and the Clusters and the Machines read, and
+  gives each row its label, its type, its version, its namespace, its kinds,
+  its contracts, its column Controller, the Deployments of its label for the
+  tooltip, and the Clusters that it serves. Decided while fixing the second
+  review, in the place of a first reading that made every label with no
+  prefix of a type the core: the type is the one that the inventory records,
+  else the kind of the object of the operator that names the provider, whose
+  kind and name give its label (SPEC-0003, P24), else the one that the prefix
+  of the label says, `cluster-api` being the core, as C2 gives it its name
+  alone; a label with no prefix of a type that none of them records is a
+  provider of a type not known, "Not known" in the column Type with why, last
+  in the order of the rows, and its Clusters N/A with why, since the Clusters
+  that a provider serves follow from its type. The column Controller is
+  the entry of `controllers` for the label, so that the part and the marks
+  never disagree, the spinner while `controllers` is not given yet, and "Not
+  known" with one of five reasons: nothing that was read names it, a source
+  of the read held back or not read, a Deployment of the label that writes no
+  `Available`, a read that did not cover the whole cluster, with the
+  namespaces that it covered, or none, and a cluster that does not serve the
+  Clusters at `v1beta2`. Decided while fixing the second review, so that "Not
+  known" always says why, as P10 asks: where no Deployment of the label is
+  read and `controllers` takes the availability from the operator, two more
+  reasons, its object of the operator that writes no `Ready`, or a status of
+  it other than `True` and `False`, which the words give, and objects of the
+  operator of one label, as two in two namespaces, that do not agree on
+  `Ready`, which `controllers` reads as not known; so the column never shows
+  an availability not known without its reason. A Deployment that writes
+  `Available` with a status other than `True` and `False`, as `Unknown`, is
+  said with that status, and never as one that writes no `Available`. "Not
+  known" after a source that could not be read names the sources held back,
+  carries the message of the answer, once, the Deployments first, as the line
+  of the details gives it (P20), and, for a refusal, the permission over the
+  whole cluster, `list` and `watch` on the resources of the sources refused,
+  as `deployments` of `apps`, which the table of P10 and its bullet "A
+  refusal" ask in the column; what a user may be granted stays in the notice
+  of the part, as that bullet gives it. A read that did not cover the whole
+  cluster names the resources of the permission that covers the rest.
+- **Every contract that a definition declares.** The column Contract shows
+  "the contract versions that the labels of its definitions declare,
+  `v1beta2` and `v1beta1`, as the parser reads them", where the parser of
+  SPEC-0003, `parseContractLabel`, gives the newest contract of a definition
+  alone, for the version of a reference. `contractsDeclared` of
+  `overview-providers.ts` reads the labels that the parser names, through its
+  `CONTRACT_LABELS`, and gives every contract whose label holds a value,
+  `v1beta2` first; the parser is unchanged. So a definition that declares both
+  shows both, and the core, whose definitions carry no contract label, none.
+- **The version and its activities.** The model of SPEC-0003, P14, through
+  `statusOf` with the time of the evaluation alone, which the rule of a kind
+  of the operator needs, gives the activities of the object of the operator:
+  Upgrading follows the version, from the inventory or from
+  `status.installedVersion`; while the object is Provisioning the column
+  shows `Provisioning` and its `spec.version`, "No version is installed yet."
+  in its tooltip, or `Provisioning` alone, "No version is installed, and none
+  is set yet."; the version of the inventory comes first, as P10 orders them.
+- **The source of the column Controller.** Each row gives, for the tooltip,
+  each Deployment of its label with its name, its namespace, the status of
+  its `Available`, its available replicas, an absent count being none (H20),
+  and whether no replica runs; its object of the operator with its kind, its
+  name, the status of its `Ready` and the word of its health by the model;
+  and whether the two disagree: the Deployments, which win, available while
+  the object reads `Ready` `False`, or not available while it reads `Ready`
+  `True`, as for a Deployment scaled to none. A provider whose Deployments
+  are held back takes the `Ready` of its object of the operator from
+  `controllers`, as `controllersOf` gives it, with no disagreement to say.
+- **The notices of the part.** `providersNotices` of `overview-providers.ts`,
+  and not `read-state.ts`, whose notices stand over a list or a tree, which no
+  source of the read of the providers gives, holds the notice of the part of
+  the providers for `inventory`, `deployments` and `controllers` alike, which
+  the unit bullet of `read-state.test.ts` names; it gives one notice for each
+  source of the read, the inventory first: one that could not be read, with
+  the message of each answer and, for a refusal alone, the permission, `list`
+  and `watch` on its resource over the whole cluster with `list` on
+  `namespaces`, or the same in every accessible namespace of the cluster set
+  in Freelens, the namespaces of the providers among them, as what a user may
+  be granted; one read once and not followed, with the time of the read; one
+  read namespace by namespace, in the namespaces that it read or in none, with
+  the refusal over the whole cluster that it followed and the permission that
+  covers the rest. A kind that the cluster does not serve has no source and
+  so no notice, as P15 asks.
+- **A cluster that does not serve the Clusters at `v1beta2`.** The input of
+  the rows says whether the cluster serves them, and where it does not, every
+  row has its Version and its Namespace N/A and its Controller "Not known",
+  each with the tooltip that the providers are read only where the cluster
+  serves the Clusters at `v1beta2` (P15), the rows coming from the
+  definitions alone.
+- **What is changing.** `src/common/views/overview-changes.ts` takes the
+  Clusters of the rows of the list with their results, never the `items` of a
+  store (P3), and gives the rows of P9, eight at first and a count of the
+  rest, and, with `changesNextAt`, the earliest instant that a result names,
+  at which the overview evaluates the model again (P13), so that a row that
+  passes its threshold moves then and not before. Where the spec is silent:
+  the tooltip of an activity gives the length of its threshold in seconds,
+  which the page words as a duration of the host, and for Blocked, Unknown and
+  Paused that it has none; the cell Through names where the model reads an
+  activity of the Cluster itself, "From its condition" and its type, "From its
+  deletion timestamp", "From spec.paused", "From the annotation
+  cluster.x-k8s.io/paused", or both; rows of one start come by the namespace
+  and the name of their Cluster, then by the order of the closed set; Rollout
+  paused comes after Paused, in the tone terminated. What the spec gets wrong:
+  the cell Through of P9 says that the own Provisioning of a Cluster shows that
+  the Cluster has written no `ControlPlaneInitialized` yet, which never shows:
+  the model gives a Cluster its own Provisioning only while that condition is
+  `False`, reads the activity Unknown while none is written, and gives
+  Provisioning through a part where one provisions
+  (`src/common/status/activity.ts:565-577`); the module has no words for it,
+  and a case holds what the model does.
+- **Why.** `src/common/views/overview-reasons.ts` groups the objects that need
+  a look, read as plain data with their results, or with the reason of
+  SPEC-0004, P18 for one that the overview cannot read, which the caller gives.
+  What the spec gets wrong, and the rule taken: the first point of P8 says that
+  a group rests on the condition that sums its objects up, while its own unit
+  case puts the KamajiControlPlane of `kamaji-version-refused`, whose summary
+  `Available` is `True`, in a group that rests on `TenantControlPlaneCreated
+  False Pending`; a Degraded health whose summary is `True` rests on the first
+  issue that the model gives it, a condition by its type, its status and its
+  reason, a Machine as "Machine with" and its condition, a MachinePool and a
+  resource by their state. Where the spec is silent: "the groups of one tone"
+  are those of one token next to each other in P4, ranked as the groups of P4
+  come from the last, error, warning, info, vague, `transparent`, then "Healthy,
+  stale", vague but placed by P4 before the group with no health, and ok, then
+  by the number of their objects, their kind, their words and the words of
+  their group (decided while fixing the second review, which found "Healthy,
+  stale" ranked with the vague groups before the group with no health); the
+  words of SPEC-0005, P10 without their numbers, as "Machines available of the
+  replicas" and "Targets healthy of those expected", and a summary that is not
+  written as its type and "not written"; a health stale with nothing else to
+  look at rests on the causes of its marks, each once, and a pause by its own
+  annotation with no mark on "Paused"; a stuck deletion on "Deleting Blocked"
+  or "Deleting past its threshold", with the condition that it comes from; the
+  tooltip names each object `<namespace>/<name>`, sorted, with the headline of
+  the condition that its group rests on, else its message, else its reason;
+  the part waits while an object waits for an input, and an object of a kind
+  with no status is in the group with no health. Left unsaid by the spec: P5
+  lets a deleting object with the mark Older generation need a look, as the
+  KamajiControlPlane of `kamaji-deleting`, in the group with no health, which
+  the expectations of that state say, as the bullet on the groups of "Why" on
+  every state records below.
+- **The filter.** `src/common/views/overview-filter.ts` reads what the other
+  parts computed of each Cluster, its result, whether it needs a look, the kinds
+  of the numbers of which it holds an object that needs a look, the groups of
+  "Why" that hold one of its objects and the providers that serve it, and gives
+  the Clusters that each value keeps, the counts, with the spinner while a
+  Cluster that they count waits, and the buttons. Decided while fixing the first
+  review, as P7 is read: a count waits while a Cluster waits when it rests on
+  the results of the model, those of the empty value, of `holds:`, of a word of
+  health, of `stale`, of `changing` and of `reason:`, whose groups of "Why" rest
+  on the results of the objects of the Cluster; `all`, which keeps every Cluster
+  read, and `provider:`, which rests on the references of the Clusters and of
+  their Machines and on the definitions, rest on no result and stay numbers. A
+  word of health is matched whole; `changing` reads the activities that hold,
+  which never hold Idle or Unknown; and `stale` keeps a mark Paused. Where the
+  spec is silent: the words of the button of a value that a card, a group or a
+  provider set, "With Machines that need a look", "That need a look themselves"
+  for the Clusters, "With" and the kind of a group with its words, and "Served
+  by" and the label of a provider; and a value that names no list presses "Need
+  a look". Decided while fixing the first review: the words of a group are those
+  that "Why" gives it, the words of its group of P4 and what it rests on, as
+  "With Machine objects Unknown: Ready not written", which the function takes
+  from the groups of "Why"; for a group that "Why" does not hold, as one that
+  the address alone names, the words of its group of P4 and the parts of what it
+  rests on that are not empty; and those of a provider are its label, as its row
+  says it.
+- **The numbers, what needs a look and the slices.**
+  `src/common/views/overview-counts.ts` holds the thirteen groups of P4,
+  which "Why" and the address read, the rule of P5 for one object and for the
+  Clusters, the six panels, and the slices and the passes of P12. Where the
+  spec is silent: a panel waits whole while an object that it counts waits for
+  an input; the share that the card calls healthy counts Healthy alone;
+  neither Healthy nor "Healthy, stale" says a stale count after its words, and
+  every other group says it, Unknown among them; the functions that choose
+  what a panel counts give identities, the control planes by the reference of
+  a Cluster read, the MachineDeployments, the MachinePools and the Machines by
+  the label `cluster.x-k8s.io/cluster-name` of a Cluster read, the
+  ClusterClasses by the class reference of the topology, in the namespace of
+  the Cluster where it names none, and the page turns each into its object,
+  or into Not read or Not found (SPEC-0004, P18); the state of the passes is
+  pure, a change during a pass marking one more pass, at most one waiting,
+  and the page queues each slice after a frame; a slice holds whole Clusters
+  until it holds the 200 Machines that P12 proposes, or they run out. Decided
+  while fixing the first review: whether one more pass starts is decided before
+  the callback of the end of a pass, so that a change that the page makes from
+  it starts the next pass alone, never a second one at once.
+- **The group of the Cluster of a row of "What is changing".** Each row
+  carries the group of P4 of its Cluster, computed at each evaluation, so that
+  it moves with the row when an activity passes its threshold, at that instant
+  and not before; P9 shows no column for it, and the unit case ties it to the
+  row.
+- **The columns of the providers that do not apply.** The Namespace N/A says
+  why, the cluster that does not serve the Clusters at `v1beta2` first, then a
+  source of the read held back, with the permission of its resources, though
+  it might not have named that provider, else that nothing that the read holds
+  names it; the core always shows its count of Clusters, `0` with no Cluster
+  read, and any other provider that serves none shows N/A with the words of
+  P10; the permission of the column Kinds, `list` on
+  `customresourcedefinitions`, is given whatever made the list of the
+  definitions fail; a provider other than the core whose definitions declare
+  no contract shows N/A, that no definition of it declares one, where the spec
+  is silent; and a kind with no served version, or no storage version, reads
+  at no version. Decided while fixing the second review, as P10 asks: where a
+  source that could name a provider was read in some namespaces alone, the
+  inventory among them, the Version and the Namespace that no object read
+  gives say the namespaces read and the permission that covers the rest,
+  never that no object names it; the Version reads the sources that give a
+  version, the inventory and the kinds of the operator, the inventory first,
+  and says those held back by their nouns, with the permission for a refusal
+  alone, as the column Controller does.
+- **The groups of "Why" on every state.** The expectations are read at the
+  capture, as the column "at the capture" of SPEC-0003 gives the results. An
+  object that the table of SPEC-0003 does not list, as the MachineSet of
+  `scaling-down` or the KubeadmControlPlane of `scaling-up`, has the
+  expectation that the rule of its kind gives, a Degraded health resting on
+  the first issue of the model and a MachineSet or a MachinePool on its
+  replicas. Left unsaid by the spec, and taken as P5 is written: the
+  KamajiControlPlane of `kamaji-deleting`, which is deleting within its 15
+  minutes and keeps the mark Older generation, needs a look, any mark other
+  than Paused being a reason, and is in the group with no health, resting on
+  Older generation.
+- **What a panel says of a kind not read.** How a kind was read, loading, not
+  served, refused or failed in every namespace, in some, or read, is an input
+  of the panel, which the page takes from the state of its reads: a kind not
+  read in any namespace is "Not counted", with the reason and, for a refusal,
+  the permission, never a zero, and one read in some namespaces is counted
+  and marked as read in part. A reference whose namespace is not read gives
+  Not read, before Not found is asked.
+- **The passes on a large management cluster.** A pass takes its slices as it
+  begins, so that it holds every change that came before it, and the next pass
+  starts after the last slice of the one before, which ran in a task of its
+  own. The panels build their groups in one pass over the objects, never
+  copying a group at each object. The unit case of 200 Clusters and 2,200
+  Machines counts the evaluations through the function that it gives the
+  evaluation in slices, in the place of a spy on `statusOf`.
+- **The cases of what needs a look that change a set.** The case that removes
+  the pause of the Cluster of `paused` also writes what its controller writes
+  once it reconciles, the observed generation of the Cluster and of its
+  conditions, without which the Cluster reads Older generation and needs a
+  look; the case that makes the Machine of the MachinePool of `machine-pools`
+  `Ready` also writes the available replicas of the MachinePool, whose health
+  rests on them (SPEC-0003, P10). The unit bullet assumes those writes and
+  does not say them.
+- **The empty words of a panel.** "None in any namespace" whenever the filter
+  selects every namespace, whatever their number, "None in this namespace"
+  for one and "None in these namespaces" for several (H4).
+- **A control plane whose definition cannot be read.** Every object that the
+  references of its Clusters name is Not read, with the reason of the
+  definition, in the group Not read of its panel.
+
+What the second pull request leaves. Of point 2 of the plan, two cases of
+`overview-counts.test.ts`, which need the computation of the page: a change of
+one Machine that evaluates again that Machine and the objects whose context
+holds it, and no other, counted by a spy on `statusOf`, with the groups, the
+filter and the rows of P8 and P9 computed once for that change and never at a
+render; and a copy left in `items` in no count of the filter, in no group of
+"Why" and in no row, which the functions of this pull request never meet, since
+they take the objects that the context of a view gives, and that the numbers
+alone hold today. Left to the third pull request, with the page: the page
+`overview` and its entry in the sidebar (P1); the effect of the page that holds
+the read of the providers with the inventory, `holdProvidersRead({ inventory:
+true })`, so that no view reads the inventory before then; the list of the
+overview through `pageKinds`, and the cell Where (P6, `overview-cells.ts`); the
+details over the overview (P11); the parts, the words of the functions of this
+pull request wired to them, their styles, the spinner while they wait, and their
+states (P13 to P16), the `StatusMemo` and the evaluation in slices of
+`slicedEvaluation`, queued after a frame; the removal of the entries of
+`knip.jsonc`; the README, "Permissions", for the inventory, which the overview
+alone reads; DESIGN.md and TRY-IT.md; the unit case of `page-reads.test.ts` that
+the list of the overview names the kinds of the page of the Clusters; and the
+checks of the overview in the sessions that the first pull request changed (P21,
+step 1 and steps 2 to 4 on the overview; cases 12 to 14 of the restricted
+session on the overview). Left to the fourth: the sessions of the overview, the
+cluster of P18, the large management cluster of P17, cases 10 and 11 and the
+steps of cases 1 and 2 on the overview, the session of the real tier and the
+workflows (P17 to P19). This pull request brings no session and no step, and was
+run with its unit cases alone, in a worktree with no cluster.

@@ -7,7 +7,8 @@
 // kinds that the tree of a Cluster adds (SPEC-0005, P6): the parts and the Machines of a Cluster, its
 // MachineHealthChecks and its ClusterClass, the seven kinds of the Cluster API Operator, and, for the tree, the
 // KubeadmConfigs and their templates, the ClusterResourceSets and their bindings, the IPAddressClaims and the
-// IPAddresses. Each has the `static` metadata of the pattern (AGENTS.md, "CRD KubeObject Pattern"), through which the
+// IPAddresses; and, for the read of the providers, the Deployments that carry the label of a provider and the
+// `Provider` of `clusterctl`, which the overview reads (SPEC-0006, P3). Each has the `static` metadata of the pattern (AGENTS.md, "CRD KubeObject Pattern"), through which the
 // store that the host keeps for it is reached, and, as its spec and its status, the plain-data types of the status
 // model for the fields that its rules read (SPEC-0003, "Where it lives"), and the fields that the tree follows, written
 // from the schemas of the release (SPEC-0005, P6), and nothing else: no view reads another field of these kinds, and
@@ -671,6 +672,44 @@ export class ProviderDeployment extends Renderer.K8sApi.LensExtensionKubeObject<
       ...(status === undefined ? {} : { status }),
     } as DeploymentData);
   }
+}
+
+// The `Provider` of `clusterctl`, at `clusterctl.cluster.x-k8s.io/v1alpha3`, its one version: an entry of the inventory
+// that `clusterctl` keeps of each provider that it installed, in the namespace of that provider, which the read of the
+// providers reads for the overview alone, for the versions, the types and the namespaces of the providers (SPEC-0006,
+// P3, P10, P20; C2). Its fields stand beside its metadata, at the top of the object, where the constructor of the host
+// copies them (SPEC-0006, H14), and the kind has no status. Of them the model types those that the overview reads,
+// written from the schema of the definition of the release, which requires none of them and gives `type` no closed set
+// of values (`providers.yaml`): the deprecated `watchedNamespace` is not read, and the type of a provider is told among
+// those of R2.87 by the functions of the views. It is not in `customResources`, since it has no page (SPEC-0004, P1).
+export interface InventoryFields {
+  // The name of the provider, such as `kubeadm` for the bootstrap provider of kubeadm.
+  readonly providerName?: string;
+  // The type of the provider, such as `BootstrapProvider`.
+  readonly type?: string;
+  // The version of its components that `clusterctl` installed, such as `v1.14.4`.
+  readonly version?: string;
+}
+
+export class ClusterctlProvider
+  extends Renderer.K8sApi.LensExtensionKubeObject<Metadata, never, NoFields>
+  implements InventoryFields
+{
+  declare kind: "Provider";
+  declare apiVersion: "clusterctl.cluster.x-k8s.io/v1alpha3";
+  declare readonly providerName?: string;
+  declare readonly type?: string;
+  declare readonly version?: string;
+
+  static readonly kind = "Provider";
+  static readonly namespaced = true;
+  static readonly apiBase = "/apis/clusterctl.cluster.x-k8s.io/v1alpha3/providers";
+
+  static readonly crd: CRD = {
+    apiVersions: ["clusterctl.cluster.x-k8s.io/v1alpha3"],
+    plural: "providers",
+    singular: "provider",
+  };
 }
 
 // The models of the context, in the order in which "What the view reads" of SPEC-0004 lists them.

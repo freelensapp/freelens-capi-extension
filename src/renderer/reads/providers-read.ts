@@ -18,7 +18,12 @@
 //   reaches the store, and no rule lists or watches every Deployment, as decided under the delegation for M1 on
 //   2026-11-30;
 // - the seven kinds of the Cluster API Operator that the cluster serves, each through a store of the extension's own
-//   class built with the API that the host registered for it, with no selector.
+//   class built with the API that the host registered for it, with no selector;
+// - the `Provider` objects of `clusterctl`, the inventory, only while the overview holds the read, through a store of
+//   the extension's own class built with the API that the host registered for the kind, with no selector, since every
+//   object of the kind is an entry of the inventory and the one of the fixtures carries no label (SPEC-0006, P3, C1).
+//   Its store starts as the first holder that needs it takes the read and stops alone as the last of them lets it go,
+//   by the same microtask; it is apart from the sources of `controllers`, which no view takes from it (P20).
 //
 // It starts once the host has registered the API of the Clusters at v1beta2, the one state in which a view evaluates
 // the model (SPEC-0004, P20), with the stores of the kinds that the cluster serves alone. Each store loads the
@@ -46,13 +51,13 @@ import { observable, reaction, runInAction } from "mobx";
 import { NO_PROVIDERS, PROVIDER_LABEL, providersReadEnded, sourceOf } from "../../common/views/providers";
 import { failureOf, NO_READS, reduceReads } from "../../common/views/read-state";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
-import { OPERATOR_MODELS, ProviderDeployment } from "../api/context/context-models";
+import { ClusterctlProvider, OPERATOR_MODELS, ProviderDeployment } from "../api/context/context-models";
 import { storeKey } from "./page-reads";
 import { ProviderObjectStore } from "./provider-object-store";
 import { StoreAdapter } from "./store-adapter";
 
 import type { KubeObjectData } from "../../common/status/index";
-import type { ProvidersObjects, SourceRecord } from "../../common/views/providers";
+import type { ProviderSource, ProvidersObjects, SourceRecord } from "../../common/views/providers";
 import type { KindDescriptor, ReadEvent, ReadFailure, ReadsState } from "../../common/views/read-state";
 import type { HostStore, Load, ReadStore, ReadsListener } from "./store-adapter";
 
@@ -92,6 +97,26 @@ function deploymentsDescriptor(): KindDescriptor {
   return { kind: ProviderDeployment.kind, noun: "Deployments of the providers", resource, group, feeds: "deployments" };
 }
 
+// The `Provider` objects of `clusterctl`, the inventory, from their model, for the words of a refusal and of a
+// permission (P3, P15).
+function inventoryDescriptor(): KindDescriptor {
+  return {
+    kind: ClusterctlProvider.kind,
+    noun: "Provider objects of clusterctl",
+    resource: ClusterctlProvider.crd.plural,
+    group: ClusterctlProvider.crd.apiVersions[0].split("/")[0],
+    feeds: "inventory",
+  };
+}
+
+// What a holder needs of the read beside the Deployments and the kinds of the operator, which every view needs: the
+// inventory, which the overview alone needs (P20).
+export interface ProvidersNeeds {
+  readonly inventory?: boolean;
+  // The clock of the read, for the time of a read that is not followed; the first holder gives it.
+  readonly now?: () => number;
+}
+
 // A source that the read needs: its descriptor, its API and the class of its store.
 interface Needed {
   readonly descriptor: KindDescriptor;
@@ -122,6 +147,7 @@ export class ProvidersRead implements ReadsListener {
   readonly #state = observable.box<ReadsState>(NO_READS, { deep: false });
   readonly #records = observable.box<Readonly<Record<string, SourceRecord>>>({}, { deep: false });
   readonly #built = observable.array<Built>([], { deep: false });
+  readonly #inventoryHeld = observable.box(false);
   readonly #byAdapter = new WeakMap<ReadStore, Built>();
   readonly #now: () => number;
   #controller: AbortController | undefined;
@@ -130,6 +156,8 @@ export class ProvidersRead implements ReadsListener {
   #nextLoad = 0;
   #readAnewInTask = false;
   holders = 0;
+  // The holders that need the inventory, which its store follows (P20).
+  inventoryHolders = 0;
 
   constructor(now: () => number = Date.now) {
     this.#now = now;
@@ -144,31 +172,60 @@ export class ProvidersRead implements ReadsListener {
     return this.#built.map((built) => built.store);
   }
 
-  // What the read holds, for the context of every view.
+  // What the read holds, for the context of every view: the sources of `controllers`, and the inventory apart, while a
+  // holder needs it and the cluster serves its kind.
   objects(): ProvidersObjects {
     const records = this.#records.get();
+    const sourceOfBuilt = (built: Built): ProviderSource =>
+      sourceOf(
+        built.descriptor,
+        built.key,
+        this.reads,
+        built.store.items as unknown as readonly KubeObjectData[],
+        records[built.key] ?? NO_RECORD,
+      );
+    const inventory = this.#built.find((built) => built.descriptor.feeds === "inventory");
+    const sources = this.#built.filter((built) => built.descriptor.feeds !== "inventory").map(sourceOfBuilt);
 
-    return {
-      sources: this.#built.map((built) =>
-        sourceOf(
-          built.descriptor,
-          built.key,
-          this.reads,
-          built.store.items as unknown as readonly KubeObjectData[],
-          records[built.key] ?? NO_RECORD,
-        ),
-      ),
-    };
+    return inventory === undefined ? { sources } : { sources, inventory: sourceOfBuilt(inventory) };
+  }
+
+  // A holder that needs the inventory takes it: its store starts as the first of them does.
+  holdInventory(): void {
+    this.inventoryHolders++;
+    runInAction(() => this.#inventoryHeld.set(true));
+  }
+
+  // The last holder that needs the inventory has let it go, as the microtask of its release finds: its store stops alone,
+  // and the read forgets it.
+  letInventoryGo(): void {
+    if (this.inventoryHolders === 0) runInAction(() => this.#inventoryHeld.set(false));
   }
 
   // The sources that the read needs: none before the host has registered the API of the Clusters at v1beta2; then the
-  // Deployments, and each kind of the operator for which the host registered an API, which a kind that the cluster
-  // does not serve has not (P3).
-  #needed(): { readonly served: boolean; readonly operator: readonly Needed[] } {
+  // Deployments, each kind of the operator for which the host registered an API, which a kind that the cluster does not
+  // serve has not, and, while a holder needs it, the inventory, when the host registered an API for it (P3, P20).
+  #needed(): {
+    readonly served: boolean;
+    readonly operator: readonly Needed[];
+    readonly inventory: Needed | undefined;
+  } {
     const served = Renderer.K8sApi.apiManager.getApiByKind(Cluster.kind, Cluster.crd.apiVersions[0]) !== undefined;
+    const inventoryApi =
+      served && this.#inventoryHeld.get()
+        ? Renderer.K8sApi.apiManager.getApiByKind(ClusterctlProvider.kind, ClusterctlProvider.crd.apiVersions[0])
+        : undefined;
 
     return {
       served,
+      inventory:
+        inventoryApi === undefined
+          ? undefined
+          : {
+              descriptor: inventoryDescriptor(),
+              api: inventoryApi as unknown as HostApi,
+              Store: ProviderObjectStore as unknown as Needed["Store"],
+            },
       operator: served
         ? OPERATOR_MODELS.flatMap((model): Needed[] => {
             const api = Renderer.K8sApi.apiManager.getApiByKind(model.kind, model.crd.apiVersions[0]);
@@ -275,7 +332,7 @@ export class ProvidersRead implements ReadsListener {
     let running = new Set<Built>();
     const stopStores = reaction(
       () => this.#needed(),
-      ({ served, operator }) => {
+      ({ served, operator, inventory }) => {
         if (served) this.#deploymentApi ??= providerDeploymentApi() as unknown as HostApi;
 
         const needs: Needed[] =
@@ -287,6 +344,7 @@ export class ProvidersRead implements ReadsListener {
                   Store: ProviderDeploymentStore as unknown as Needed["Store"],
                 },
                 ...operator,
+                ...(inventory === undefined ? [] : [inventory]),
               ]
             : [];
         const needed = new Set(needs.map((need) => this.#build(need)));
@@ -333,10 +391,15 @@ export class ProvidersRead implements ReadsListener {
   takenAnew(): void {
     if (this.#readAnewInTask) return;
 
-    const { sources } = this.objects();
+    const { sources, inventory } = this.objects();
+    const all = inventory === undefined ? sources : [...sources, inventory];
 
     for (const built of this.#built) {
-      const source = sources.find((each) => each.key === built.key);
+      const source = all.find((each) => each.key === built.key);
+
+      // The inventory, which no holder needs any more, stops at the end of the task: it is not read anew for a holder
+      // that does not need it.
+      if (built.descriptor.feeds === "inventory" && this.inventoryHolders === 0) continue;
 
       if (source === undefined || (source.state !== "held" && !source.notFollowed)) continue;
       this.#cycle(built, "start");
@@ -419,19 +482,22 @@ const current = observable.box<ProvidersRead | undefined>(undefined, { deep: fal
 
 // Takes the read of the providers, for an effect of a view, and returns the function that lets it go. The read is
 // built and started when no view holds it; the last holder lets it go by a microtask, which ends it only if no view
-// holds it then (H17).
-export function holdProvidersRead(now?: () => number): () => void {
+// holds it then (H17). A holder that needs the inventory, the overview alone, says so, and the store of the inventory
+// starts as the first such holder takes the read and stops alone, by the same microtask, as the last lets it go.
+export function holdProvidersRead(needs: ProvidersNeeds = {}): () => void {
   let read = current.get();
 
   if (read === undefined) {
-    const built = new ProvidersRead(now);
+    const built = new ProvidersRead(needs.now);
 
     runInAction(() => current.set(built));
     built.holders++;
+    if (needs.inventory === true) built.holdInventory();
     built.start();
     read = built;
   } else {
     read.holders++;
+    if (needs.inventory === true) read.holdInventory();
     read.takenAnew();
   }
 
@@ -442,7 +508,9 @@ export function holdProvidersRead(now?: () => number): () => void {
     if (released) return;
     released = true;
     held.holders--;
+    if (needs.inventory === true) held.inventoryHolders--;
     queueMicrotask(() => {
+      if (needs.inventory === true) held.letInventoryGo();
       if (held.holders > 0 || current.get() !== held) return;
       held.stop();
       runInAction(() => current.set(undefined));

@@ -3,8 +3,9 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// The stores that the page of the Clusters reads (SPEC-0004, "What the view reads", P1 to P3, P19): the store of the
-// host for the Clusters, those of the kinds of the context that the cluster serves, each reached through its model,
+// The stores that the page of the Clusters reads (SPEC-0004, "What the view reads", P1 to P3, P19), and the list of
+// the overview with them, named by one function, `pageKinds`, so that the two lists never read different kinds of
+// Cluster API (SPEC-0006, P3): the store of the host for the Clusters, those of the kinds of the context that the cluster serves, each reached through its model,
 // but the seven kinds of the operator, which the read of the providers reads for every view of the frame (SPEC-0006,
 // P3, P20), and those of the kinds of control plane and of infrastructure cluster that the
 // references of the Clusters name, at the version that the contract of their definition gives (P3), found by kind and
@@ -201,6 +202,58 @@ export function tenantKind(
   const store = api === undefined ? undefined : (Renderer.K8sApi.apiManager.getStore(api) as AnyStore | undefined);
 
   return { ...descriptorOf(store, TENANT_KIND, "TenantControlPlanes", "tenant", TENANT_GROUP, TENANT_RESOURCE), gate };
+}
+
+// What a list of the Clusters reads, the page of the Clusters and the list of the overview alike (SPEC-0006, P3): the
+// kinds of the context, and those of control plane and of infrastructure cluster that the references of the rows name,
+// the store of each once, in the order of the page (SPEC-0004, P1 to P3, P19); the details show the infrastructure
+// cluster. They are read in the render: the host makes the store of a kind of a definition when it is first asked for
+// it, which a derivation of mobx may not do.
+export interface PageKinds {
+  readonly referenceIds: readonly string[];
+  readonly context: ContextKinds;
+  readonly controlPlanes: ReadonlyMap<string, ProviderKind>;
+  readonly infrastructures: ReadonlyMap<string, ProviderKind>;
+  // The TenantControlPlanes of Kamaji, when a listed Cluster names a KamajiControlPlane (SPEC-0028, P16).
+  readonly tenants: TenantKind | undefined;
+  readonly readKinds: readonly ReadKind[];
+  readonly stores: readonly PageStore[];
+}
+
+export function pageKinds(
+  items: readonly { readonly spec?: unknown }[],
+  clusterStore: PageStore,
+  definitions: DefinitionReads,
+): PageKinds {
+  // The kinds of a provider that the references of the listed Clusters name (SPEC-0004, P3).
+  const controlPlaneReferences = referencesOf(items, "controlPlaneRef");
+  const infrastructureReferences = referencesOf(items, "infrastructureRef");
+  const context = contextKinds();
+  const controlPlanes = controlPlaneKinds([...controlPlaneReferences.values()], definitions);
+  const infrastructures = infrastructureKinds([...infrastructureReferences.values()], definitions);
+  const tenants = tenantKind([...controlPlaneReferences.values()], definitions);
+  const readKinds = [
+    context.machines,
+    context.machineSets,
+    context.machineDeployments,
+    context.machinePools,
+    context.kubeadmControlPlanes,
+    context.healthChecks,
+    context.clusterClasses,
+    ...controlPlanes.values(),
+    ...infrastructures.values(),
+    ...(tenants === undefined ? [] : [tenants]),
+  ];
+
+  return {
+    referenceIds: [...new Set([...controlPlaneReferences.keys(), ...infrastructureReferences.keys()])].sort(),
+    context,
+    controlPlanes,
+    infrastructures,
+    tenants,
+    readKinds,
+    stores: uniqueStores([clustersKind(clusterStore), ...readKinds]),
+  };
 }
 
 // Each store of the host once, in the order in which the page names them.

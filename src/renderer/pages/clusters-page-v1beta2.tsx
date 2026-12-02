@@ -42,16 +42,7 @@ import { publishPageSource } from "../reads/cluster-source";
 import { DefinitionReads } from "../reads/definitions";
 import { frameContextOf } from "../reads/frame-context";
 import { PageReads, storeKey, storesKey } from "../reads/page-reads";
-import {
-  clustersKind,
-  contextKinds,
-  controlPlaneKinds,
-  infrastructureKinds,
-  referencesOf,
-  storeOfModel,
-  tenantKind,
-  uniqueStores,
-} from "../reads/page-stores";
+import { clustersKind, pageKinds, storeOfModel } from "../reads/page-stores";
 import { holdProvidersRead, providersObjects } from "../reads/providers-read";
 import styles from "./clusters-page.module.scss";
 import { TREE_PAGE } from "./page-ids";
@@ -68,7 +59,7 @@ import type { KindDescriptor, ReadsState } from "../../common/views/read-state";
 import type { ClusterApi } from "../api/cluster/cluster-v1beta2";
 import type { ViewHost } from "../details/cluster-details-v1beta2";
 import type { ClusterSource } from "../reads/cluster-source";
-import type { ContextKinds, PageStore, ProviderKind, ReadKind, TenantKind } from "../reads/page-stores";
+import type { PageKinds, PageStore, ProviderKind, ReadKind } from "../reads/page-stores";
 import type { HostStore } from "../reads/store-adapter";
 
 const {
@@ -172,53 +163,6 @@ function objectsOf(kind: ReadKind): KindObjects<never> {
   return {
     key: kind.store === undefined ? undefined : storeKey(kind.store),
     items: (kind.store?.items ?? []) as never[],
-  };
-}
-
-// What the page reads: the kinds of the context, and those of control plane and of infrastructure cluster that the
-// references of the rows name, the store of each once, in the order of the page (P1 to P3, P19); the details show the
-// infrastructure cluster. They are read in the render: the host makes the store of a kind of a definition when it is
-// first asked for it, which a derivation of mobx may not do.
-interface PageKinds {
-  readonly referenceIds: readonly string[];
-  readonly context: ContextKinds;
-  readonly controlPlanes: ReadonlyMap<string, ProviderKind>;
-  readonly infrastructures: ReadonlyMap<string, ProviderKind>;
-  // The TenantControlPlanes of Kamaji, when a listed Cluster names a KamajiControlPlane (SPEC-0028, P16).
-  readonly tenants: TenantKind | undefined;
-  readonly readKinds: readonly ReadKind[];
-  readonly stores: readonly PageStore[];
-}
-
-function pageKinds(items: readonly Cluster[], clusterStore: PageStore, definitions: DefinitionReads): PageKinds {
-  // The kinds of a provider that the references of the listed Clusters name (P3).
-  const controlPlaneReferences = referencesOf(items, "controlPlaneRef");
-  const infrastructureReferences = referencesOf(items, "infrastructureRef");
-  const context = contextKinds();
-  const controlPlanes = controlPlaneKinds([...controlPlaneReferences.values()], definitions);
-  const infrastructures = infrastructureKinds([...infrastructureReferences.values()], definitions);
-  const tenants = tenantKind([...controlPlaneReferences.values()], definitions);
-  const readKinds = [
-    context.machines,
-    context.machineSets,
-    context.machineDeployments,
-    context.machinePools,
-    context.kubeadmControlPlanes,
-    context.healthChecks,
-    context.clusterClasses,
-    ...controlPlanes.values(),
-    ...infrastructures.values(),
-    ...(tenants === undefined ? [] : [tenants]),
-  ];
-
-  return {
-    referenceIds: [...new Set([...controlPlaneReferences.keys(), ...infrastructureReferences.keys()])].sort(),
-    context,
-    controlPlanes,
-    infrastructures,
-    tenants,
-    readKinds,
-    stores: uniqueStores([clustersKind(clusterStore), ...readKinds]),
   };
 }
 

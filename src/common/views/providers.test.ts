@@ -243,3 +243,36 @@ describe("the lines of the details (P20)", () => {
     expect(providersLines(providersOf(source("deployments", [capi]), source("CoreProvider", [])))).toEqual([]);
   });
 });
+
+describe("the inventory of clusterctl, apart from the sources (P3, P20)", () => {
+  // The `Provider` objects of `clusterctl` as the read gives them to the overview, beside its sources.
+  const INVENTORY: KindDescriptor = {
+    kind: "Provider",
+    noun: "Provider objects of clusterctl",
+    resource: "providers",
+    group: "clusterctl.cluster.x-k8s.io",
+    feeds: "inventory",
+  };
+  const read = providersOf(source("deployments", [capi]));
+  const inventoryOf = (state: "pending" | "held" | "read", notFollowed = false) => ({
+    ...source("deployments", [], {
+      state,
+      notFollowed,
+      readAt: 500,
+      ...(state === "held" ? { failures: [REFUSAL] } : {}),
+    }),
+    ...INVENTORY,
+    key: "/providers/inventory",
+  });
+
+  it("changes neither the end of the first read, nor the version that keys the model, nor the time of a read that is not followed, nor the lines of the details", () => {
+    for (const inventory of [inventoryOf("pending"), inventoryOf("held"), inventoryOf("read", true)]) {
+      const withInventory = { ...read, inventory };
+
+      expect(providersReadEnded(withInventory), inventory.state).toBe(true);
+      expect(providersVersion(withInventory), inventory.state).toBe(providersVersion(read));
+      expect(readOnceAt(withInventory), inventory.state).toBeUndefined();
+      expect(providersLines(withInventory), inventory.state).toEqual([]);
+    }
+  });
+});
