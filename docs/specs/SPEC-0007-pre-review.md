@@ -3635,6 +3635,11 @@ commit of its own on the same branch:
   that cannot be read, and a folder of `xvfb-run` that cannot be removed, are
   problems of the end, each said once, and the profile is removed in a
   `finally` of its own, whatever the end does.
+- The entry of the child of the sidebar expands its parent first, a step of
+  its own: the host draws the children of an entry of the sidebar only while
+  it is expanded, which a new profile does not keep, and the step clicks the
+  parent only while the child is not drawn, so that it never closes it. The
+  second run in CI found the child not drawn.
 
 What only CI shows of the fix round: every change to the walks, the sessions
 and the command, whose unit cases try their functions with no effect alone;

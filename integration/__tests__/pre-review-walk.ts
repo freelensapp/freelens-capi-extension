@@ -64,7 +64,7 @@ import {
   openExtensionPage,
   selectNamespaces,
 } from "./extension-helpers";
-import { CLUSTER_SIDEBAR } from "./extension-pages";
+import { CLUSTER_SIDEBAR, entryBeforeOpening, ROOT_ENTRY } from "./extension-pages";
 import { shoot } from "./theme-shots";
 import { lineProblems, partsProblems } from "./tree-checks";
 import {
@@ -807,6 +807,18 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
         throw new Error(`${entry.place} ${entry.state}: no node for the step ${JSON.stringify(step)}`);
       await left(frame);
       await navigateCluster(frame, treeAddressOf("cluster" in entry.way ? entry.way.cluster : undefined, row.id));
+    } else if ("expandParent" in step) {
+      // The host draws the children of an entry of the sidebar while it is expanded, which its storage of the sidebar
+      // keeps and a click on the entry toggles (freelens:packages/core/src/renderer/components/layout/sidebar-item.tsx:
+      // 36-66, 86-92): the entry is clicked only while its child is not drawn, so that the step never closes it. The
+      // test ids are those that the host makes from the name of the extension and the id of each entry.
+      const prefix = (entryBeforeOpening(extensionPageAddress("")) ?? "").slice(0, -ROOT_ENTRY.length);
+      const view = entry.view as { readonly id?: string; readonly parentId?: string };
+      const sidebar = frame.getByTestId(CLUSTER_SIDEBAR);
+      const child = sidebar.getByTestId(`${prefix}${view.id ?? ""}`);
+
+      if ((await child.count()) === 0) await sidebar.getByTestId(`link-for-${prefix}${view.parentId ?? ""}`).click();
+      await child.waitFor({ state: "visible", timeout: 60 * 1000 });
     } else if ("click" in step) {
       await rootOf(frame, entry)
         .getByRole(step.click.role as "button", { name: step.click.name, exact: true })

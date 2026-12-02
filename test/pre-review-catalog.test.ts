@@ -393,6 +393,21 @@ describe("the subtree that the readers of a place read (P10)", () => {
   });
 });
 
+describe("the entries of the sidebar of the demo (P7)", () => {
+  it("expand the parent of an entry of the sidebar that has one, which the host draws closed in a new profile, before its parts are read", () => {
+    const sidebar = CATALOG.filter((entry) => entry.place === "sidebar");
+    const child = (entry: Entry) => entry.view.field === "clusterPageMenus" && entry.view.parentId !== undefined;
+
+    expect(sidebar.filter(child)).toHaveLength(1);
+    for (const entry of sidebar) {
+      expect(
+        entry.steps.some((step) => "expandParent" in step),
+        entryName(entry),
+      ).toBe(child(entry));
+    }
+  });
+});
+
 describe("the parts of the details of a node (P9)", () => {
   it("wait, on the node of the Cluster, for the parts that the view of a Cluster draws in the tree, and on any other for the metadata of the details of an object", () => {
     const nodes = CATALOG.filter((entry) => entry.place === "node-details");

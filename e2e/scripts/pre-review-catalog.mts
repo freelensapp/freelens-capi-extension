@@ -140,7 +140,10 @@ export type Step =
   | { readonly refresh: true }
   // The details of the first node of a kind, in the order of the tree, or of the first node that is not found (P12).
   | { readonly nodeOf: string }
-  | { readonly nodeNotFound: true };
+  | { readonly nodeNotFound: true }
+  // The parent of an entry of the sidebar expanded, which the host draws closed in a new profile and which alone draws
+  // its children (freelens:packages/core/src/renderer/components/layout/sidebar-item.tsx:36-66).
+  | { readonly expandParent: true };
 
 // What must be there, found once (P9): an element by its role and its name; an element whose text starts with words;
 // an element by the test id that the sessions of the views read for it (R13); or the titles of the columns of a list,
@@ -625,7 +628,8 @@ export const DEMO_ENTRIES: readonly Entry[] = [
     state: "demo",
     way: { page: "clusters" },
     namespaces: "demo",
-    steps: [],
+    // The child is drawn while its parent, the root entry, is expanded, which a new profile does not keep.
+    steps: [{ expandParent: true }],
     parts: [{ text: "Workload Clusters" }],
     rules: [],
     // The entry of the page under the root entry, expanded, in a screenshot of its own.
