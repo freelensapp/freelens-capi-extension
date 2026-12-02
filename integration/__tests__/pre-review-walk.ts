@@ -759,6 +759,23 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
       // The search of a list of the host filters a moment after its input changes: the walk waits for what a search
       // that matches nothing shows, no row (SPEC-0004, "Notes and deviations").
       await until(`the search "${step.search}" to leave no row`, async () => (await rows.count()) === 0);
+    } else if ("searchMatching" in step) {
+      const root = rootOf(frame, entry);
+
+      await root.locator('input[placeholder^="Search"]').first().fill(step.searchMatching);
+      // The tree says how many nodes match a moment after its search changes, and keeps their rows.
+      await until(`the search "${step.searchMatching}" to match some nodes`, async () =>
+        /^[1-9]\d* nodes? match(es)?$/.test(((await root.getByTestId("capi-tree-matches").textContent()) ?? "").trim()),
+      );
+    } else if ("refresh" in step) {
+      const tree = treeOf(frame);
+
+      await rootOf(frame, entry).getByTestId("capi-tree-refresh").click();
+      // The refresh reads the tree again and keeps every row drawn (SPEC-0005): the walk waits for its rows.
+      await until(
+        "the tree to draw its rows after the refresh",
+        async () => (await tree.locator('[role="row"][id]').count()) > 0,
+      );
     } else if ("nodeOf" in step || "nodeNotFound" in step) {
       const tree = treeOf(frame);
 

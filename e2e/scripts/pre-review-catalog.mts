@@ -132,8 +132,12 @@ export type Step =
   | { readonly key: string }
   // Every node of the tree expanded, from the top (`expandAll` of `tree-page.ts`).
   | { readonly expandAll: true }
-  // Words in the search of the page.
+  // Words in the search of the page, which match nothing.
   | { readonly search: string }
+  // Words in the search of the tree, which match some nodes, with the count that the tree gives of them (P7).
+  | { readonly searchMatching: string }
+  // The refresh of the tree, which reads it again (P7).
+  | { readonly refresh: true }
   // The details of the first node of a kind, in the order of the tree, or of the first node that is not found (P12).
   | { readonly nodeOf: string }
   | { readonly nodeNotFound: true };
@@ -701,6 +705,27 @@ export const DEMO_ENTRIES: readonly Entry[] = [
         walkthrough: expanded ? "Walk through the tree of a Cluster 2" : "Walk through the tree of a Cluster 1",
       }),
     ),
+  ),
+  // On `freelens-capi-md` also the search with words that match, with its count, and the refresh (P7; TRY-IT.md).
+  ...(
+    [
+      [{ searchMatching: "freelens-capi-md" }, "search"],
+      [{ refresh: true }, "refreshed"],
+    ] as const
+  ).map(([step, part]) =>
+    demo({
+      view: TREE_PAGE,
+      place: "cluster-tree",
+      state: "demo-md",
+      way: { page: "cluster-tree", cluster: DEMO_CLUSTERS["demo-md"] },
+      namespaces: "of-state",
+      steps: [step],
+      parts: [{ columns: TREE_COLUMNS }],
+      rules: ["nested-links", "empty-cells", "one-line", "tooltips", "overlap", "raw-digits", "colors", "contrast"],
+      shots: [{ part, widths: BASE_WIDTH }],
+      judgment: [CUT_VALUES, WORDS],
+      walkthrough: "Walk through the tree of a Cluster 4",
+    }),
   ),
   ...Object.entries(DEMO_CLUSTERS).flatMap(([state, address]) =>
     (DEMO_NODE_KINDS[state] ?? []).map((kind, index) =>
