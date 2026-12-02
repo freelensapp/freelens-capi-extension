@@ -21,6 +21,7 @@ import {
   emptyRowProblems,
   emptyStateProblems,
   failedRequestProblems,
+  judgedCells,
   NOT_FOUND_STATES,
   nestedLinkProblems,
   nothingRead,
@@ -864,7 +865,7 @@ export async function checkEntry(
     const columns: readonly string[] = entry.place === "clusters" ? CLUSTERS_COLUMN_IDS : TREE_COLUMNS;
 
     if (has("empty-cells")) {
-      count("empty-cells", rows.cells.filter((cell) => cell.column !== null).length);
+      count("empty-cells", judgedCells(rows.cells, columns).length);
       problems.push(...emptyCellProblems(where, rows.cells, columns));
       if (entry.place === "clusters")
         problems.push(...rowCountProblems(where, rows.rows.length, await readHeader(target.frame)));

@@ -99,11 +99,16 @@ export interface Cell {
   readonly icon?: string;
 }
 
+// The cells that the rule of the empty cells judges: those under a head whose id or title is one of the columns of the
+// rule (R14). The rule counts them, so that a head renamed out of the columns reads nothing, and is not passed.
+export function judgedCells(cells: readonly Cell[], columns: readonly string[]): Cell[] {
+  return cells.filter((cell) => cell.column !== null && columns.includes(cell.column));
+}
+
 // Each cell of a column of the list with no text and no icon with a name: a missing value says so. A cell that is under
 // none of the columns, the empty cell of the menu, is no cell of a column (R14).
 export function emptyCellProblems(where: string, cells: readonly Cell[], columns: readonly string[]): string[] {
-  return cells
-    .filter((cell) => cell.column !== null && columns.includes(cell.column))
+  return judgedCells(cells, columns)
     .filter((cell) => cell.text.trim() === "" && (cell.icon ?? "").trim() === "")
     .map((cell) => `${where}: the cell ${cell.column} of the row ${cell.row} is empty`);
 }

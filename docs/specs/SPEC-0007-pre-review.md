@@ -3082,6 +3082,10 @@ readers, under the delegation for M1:
   on that element; the host wraps in `.content` the cells of the head alone.
   The rule counts the cells that it judged, and writes under "Measured" how
   many were cut.
+- The rule of the empty cells counts the cells that it judges, those under a
+  head whose id or title is one of its columns (`judgedCells`): a head renamed
+  out of them reads nothing, and fails, rather than passing cells that it never
+  judged.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on

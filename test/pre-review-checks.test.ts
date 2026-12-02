@@ -16,6 +16,7 @@ import {
   emptyStateProblems,
   failedRequestProblems,
   isRawWord,
+  judgedCells,
   keyboardProblems,
   NOT_FOUND_STATES,
   nestedLinkProblems,
@@ -117,6 +118,17 @@ describe("the rules of the kit that a page shows (P10)", () => {
       `${WHERE}: the cell version of the row freelens-capi-healthy is empty`,
     ]);
     expect(emptyCellProblems(WHERE, cells.slice(1), CLUSTERS_COLUMN_IDS)).toEqual([]);
+  });
+
+  it("count the cells that the rule judges, those under a column of the rule, and not a cell under another head", () => {
+    const cells = [
+      { row: "freelens-capi-healthy", column: "name", text: "freelens-capi-healthy" },
+      { row: "freelens-capi-healthy", column: null, text: "" },
+    ];
+
+    expect(judgedCells(cells, CLUSTERS_COLUMN_IDS)).toEqual([cells[0]]);
+    // A head renamed out of the columns of the rule, whose empty cell the rule would not judge, is no cell read.
+    expect(judgedCells([{ row: "freelens-capi-healthy", column: "Name", text: "" }], CLUSTERS_COLUMN_IDS)).toEqual([]);
   });
 
   it("fail on a row of the details with no value", () => {
