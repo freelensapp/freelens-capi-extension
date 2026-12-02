@@ -60,9 +60,14 @@ function isProviderType(value: string | undefined): value is ProviderType {
   return value !== undefined && (PROVIDER_TYPES as readonly string[]).includes(value);
 }
 
-// The type that the prefix of a manifest label says: the core for a label with no prefix of a type, as `cluster-api`.
-export function typeOfLabel(label: string): ProviderType {
-  return LABEL_PREFIXES.find(([, prefix]) => label.startsWith(prefix))?.[0] ?? "CoreProvider";
+// The label of the core, its name alone (C2).
+const CORE_LABEL = "cluster-api";
+
+// The type that a manifest label says: that of its prefix, the core for `cluster-api`; not known for a label with no
+// prefix of a type, which `clusterctl` gives no provider but the core (C2).
+export function typeOfLabel(label: string): ProviderType | undefined {
+  if (label === CORE_LABEL) return "CoreProvider";
+  return LABEL_PREFIXES.find(([, prefix]) => label.startsWith(prefix))?.[0];
 }
 
 // The manifest label of an object of the operator, from its kind and its name (SPEC-0003, P24).
@@ -219,7 +224,9 @@ export type ProviderNamespaceWhy =
 
 export interface ProviderRow {
   readonly label: string;
-  readonly type: ProviderType;
+  // The type that the inventory records, else the kind of its object of the operator, else the one that its label
+  // says; undefined where none of them says one, a type not known.
+  readonly type: ProviderType | undefined;
   readonly version: ProviderVersion;
   // The namespace of its object of the inventory, else of its object of the operator, else of its Deployment.
   readonly namespace: string | undefined;
@@ -273,7 +280,11 @@ function clusterIdOf(object: KubeObjectData): string {
 }
 
 // The Clusters that a provider serves, by the fields that P10 names, each Cluster once, in the order of the list.
-function clustersServed(type: ProviderType, kinds: readonly ProviderKind[], input: ProvidersPartInput): string[] {
+function clustersServed(
+  type: ProviderType | undefined,
+  kinds: readonly ProviderKind[],
+  input: ProvidersPartInput,
+): string[] {
   const names = (reference: { readonly group: string; readonly kind: string } | undefined) =>
     reference !== undefined && kinds.some((each) => each.group === reference.group && each.kind === reference.kind);
 
@@ -359,6 +370,11 @@ function controllerOf(
     };
   }
   return operatorUnknown(objects);
+}
+
+// The rank of a type in the order of `clusterctl`, a type not known last.
+function typeRank(type: ProviderType | undefined): number {
+  return type === undefined ? PROVIDER_TYPES.length : PROVIDER_TYPES.indexOf(type);
 }
 
 // Why the objects of the operator of a provider whose Deployments the read does not hold leave its controller not
@@ -459,7 +475,12 @@ export function providerRows(input: ProvidersPartInput): ProviderRow[] {
     // The fields of an entry of the inventory stand beside its metadata (C2).
     const entryFields = fieldsOf(entry);
     const recorded = textOf(entryFields?.type);
-    const type = isProviderType(recorded) ? recorded : typeOfLabel(label);
+    const kindOfObject = textOf(object?.kind);
+    const type = isProviderType(recorded)
+      ? recorded
+      : isProviderType(kindOfObject)
+        ? kindOfObject
+        : typeOfLabel(label);
     const kinds = kindsByLabel.get(label) ?? [];
     const inventoryVersion = textOf(entryFields?.version);
     const installed = textOf(fieldsOf(object?.status)?.installedVersion);
@@ -530,7 +551,7 @@ export function providerRows(input: ProvidersPartInput): ProviderRow[] {
 
   return rows.sort(
     (one, other) =>
-      PROVIDER_TYPES.indexOf(one.type) - PROVIDER_TYPES.indexOf(other.type) || one.label.localeCompare(other.label),
+      typeRank(one.type) - typeRank(other.type) || one.label.localeCompare(other.label),
   );
 }
 
@@ -631,10 +652,28 @@ export function namespaceWords(row: ProviderRow): { readonly text: string; reado
 // The words of the column Clusters (P10): the number of the Clusters that the provider serves, every Cluster for the
 // core; N/A, with its tooltip, for another provider that no field of a Cluster that the overview reads names.
 export function clustersWords(row: ProviderRow): { readonly text: string; readonly tooltip: string | undefined } {
+  if (row.type === undefined) {
+    return {
+      text: "N/A",
+      tooltip: "The type of this provider is not known, and the Clusters that a provider serves follow from its type.",
+    };
+  }
   if (row.clusters.length === 0 && row.type !== "CoreProvider") {
     return { text: "N/A", tooltip: "No field of a Cluster that the overview reads names a kind of this provider." };
   }
   return { text: String(row.clusters.length), tooltip: undefined };
+}
+
+// The words of the column Type (P10): the type; "Not known", with why, for a label with no prefix of a type that no
+// object of the inventory or of the operator records.
+export function typeWords(row: ProviderRow): { readonly text: string; readonly tooltip: string | undefined } {
+  return row.type === undefined
+    ? {
+        text: "Not known",
+        tooltip:
+          "The label of this provider has no prefix of a type of clusterctl, and no object of the inventory of clusterctl or of the Cluster API Operator records its type.",
+      }
+    : { text: row.type, tooltip: undefined };
 }
 
 // The words of the column Kinds (P10): the number of its definitions, its tooltip each kind with its group, its served

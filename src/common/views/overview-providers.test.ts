@@ -21,6 +21,7 @@ import {
   providerRows,
   providersNotices,
   typeOfLabel,
+  typeWords,
   versionWords,
 } from "./overview-providers";
 import { PROVIDER_LABEL } from "./providers";
@@ -423,7 +424,8 @@ describe("the Clusters that a provider serves", () => {
 });
 
 describe("the type of a manifest label (C2)", () => {
-  it("is that of its prefix, and the core for a label with none", () => {
+  it("is that of its prefix, the core for cluster-api, and not known for another label with no prefix of a type", () => {
+    expect(["widgets", "capi", "cluster-api-extra"].map(typeOfLabel)).toEqual([undefined, undefined, undefined]);
     expect(
       [
         "cluster-api",
@@ -443,6 +445,51 @@ describe("the type of a manifest label (C2)", () => {
       "RuntimeExtensionProvider",
       "AddonProvider",
     ]);
+  });
+
+  it("gives a provider whose label has no prefix of a type a type not known, with its words, last, serving no Cluster, never a second core", () => {
+    const widgets = definition("widgets", "widgets.example.com", "Widget", { [PROVIDER_LABEL]: "widgets" });
+    const cluster: KubeObjectData = {
+      apiVersion: "cluster.x-k8s.io/v1beta2",
+      kind: "Cluster",
+      metadata: { name: "one", namespace: "ns" },
+      spec: {},
+    };
+    const rows = providerRows(
+      input({ definitions: { state: "read", items: [...FIRST_TIER, widgets] }, clusters: [cluster] }),
+    );
+    const row = rowOf(rows, "widgets");
+
+    expect(rows.map((each) => [each.label, each.type])).toEqual([
+      ["cluster-api", "CoreProvider"],
+      ["bootstrap-kubeadm", "BootstrapProvider"],
+      ["control-plane-kamaji", "ControlPlaneProvider"],
+      ["control-plane-kubeadm", "ControlPlaneProvider"],
+      ["infrastructure-docker", "InfrastructureProvider"],
+      ["widgets", undefined],
+    ]);
+    expect(row?.clusters).toEqual([]);
+    expect(row === undefined ? undefined : typeWords(row)).toEqual({
+      text: "Not known",
+      tooltip:
+        "The label of this provider has no prefix of a type of clusterctl, and no object of the inventory of clusterctl or of the Cluster API Operator records its type.",
+    });
+    expect(row === undefined ? undefined : clustersWords(row)).toEqual({
+      text: "N/A",
+      tooltip: "The type of this provider is not known, and the Clusters that a provider serves follow from its type.",
+    });
+    expect(rowOf(rows, "cluster-api")?.clusters).toEqual(["ns/one"]);
+  });
+
+  it("takes the type of a provider from the kind of its object of the operator, which names it by its own name", () => {
+    const object = operatorObject("CoreProvider", "core", "capi-system", "v1.14.4", "v1.14.4", "True");
+    const row = rowOf(
+      providerRows(input({ providers: { sources: [source("deployments", []), source("controllers", [object])] } })),
+      "core",
+    );
+
+    expect(row?.type).toBe("CoreProvider");
+    expect(row === undefined ? undefined : typeWords(row)).toEqual({ text: "CoreProvider", tooltip: undefined });
   });
 });
 

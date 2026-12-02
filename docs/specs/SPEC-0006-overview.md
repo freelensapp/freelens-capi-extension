@@ -4024,8 +4024,16 @@ and not by the maintainer, each for the review of the milestone:
   the overview gives the model and the Clusters and the Machines read, and
   gives each row its label, its type, its version, its namespace, its kinds,
   its contracts, its column Controller, the Deployments of its label for the
-  tooltip, and the Clusters that it serves. A label with no prefix of a type
-  is the core, as C2 gives the core its name alone. The column Controller is
+  tooltip, and the Clusters that it serves. Decided while fixing the second
+  review, in the place of a first reading that made every label with no
+  prefix of a type the core: the type is the one that the inventory records,
+  else the kind of the object of the operator that names the provider, whose
+  kind and name give its label (SPEC-0003, P24), else the one that the prefix
+  of the label says, `cluster-api` being the core, as C2 gives it its name
+  alone; a label with no prefix of a type that none of them records is a
+  provider of a type not known, "Not known" in the column Type with why, last
+  in the order of the rows, and its Clusters N/A with why, since the Clusters
+  that a provider serves follow from its type. The column Controller is
   the entry of `controllers` for the label, so that the part and the marks
   never disagree, the spinner while `controllers` is not given yet, and "Not
   known" with one of five reasons: nothing that was read names it, a source
