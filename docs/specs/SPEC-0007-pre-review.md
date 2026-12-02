@@ -3211,37 +3211,32 @@ readers, under the delegation for M1:
   the dash is the host's, and the rule asks the view to hide an optional row or
   to say "N/A" (P10). The rule reads the text of the value, which holds no
   dash.
-- Decided while making the plants agree with these readers: `NO_TOOLTIP`
-  puts in the place of the badge of a name a copy of it, which holds the name
-  made longer than its cell, and runs at the size of the walk. The walk hovers
-  a cell that is cut on the element that cuts it, by its test id, and waits
-  for that element to receive the pointer: a badge deaf to the pointer took no
-  hover, and showed no tooltip only once the bound of the tooltips had passed,
-  while the hover went on trying. The host binds the tooltip to the element of
-  the badge, with listeners of the pointer (freelens:tooltip.tsx:86-88), which
-  a copy does not carry. The check makes the window 1024 px wide for the rule
-  of the tooltips and gives it back, and the plant follows its row through
-  both.
+- Decided while making the plants agree with these readers: the badge of
+  `NO_TOOLTIP` is a copy, never a badge deaf to the pointer, and the plant
+  runs at the size of the walk. The walk hovers a cell that is cut on the
+  element that cuts it, by its test id, and waits for that element to receive
+  the pointer: a badge deaf to the pointer took no hover, and showed no tooltip
+  only once the bound of the tooltips had passed, while the hover went on
+  trying. The host binds the tooltip to the element of the badge, with
+  listeners of the pointer (freelens:tooltip.tsx:86-88), which a copy does not
+  carry. The check makes the window 1024 px wide for the rule of the tooltips
+  and gives it back, and the plant follows its row through both.
 - Decided while making the plants agree with these readers: every other plant
   changes the element that the reader of its check reads now, and expects the
   words that the check writes now, after the name of the entry, so no word of
   a plant changed. `EMPTY_ROW` empties the value of the row Tree, which the
-  reader of the rows of the details reads as its text, with no dash;
-  `NO_EMPTY_STATE` removes `.NoItems`, where the reader reads the empty state;
-  `BORDER`, `LOW_CONTRAST` and `PARTS_TOGETHER` change a mark, the badge that
-  carries `data-tone`, which the reader of the marks reads window by window,
-  and the reader of the parts among the children of what holds it; and
-  `TWO_LINES` lets the button of the name wrap, which every name of the
-  fixtures does at its hyphens. `OVERFLOW` stays planted out of the flow: this
-  pull request adds no reader of the widths of a view, and the plant widens
-  the document, which the reader of the widths reads.
+  reader of the rows of the details reads as its text, with no dash; the marks
+  that `BORDER`, `LOW_CONTRAST` and `PARTS_TOGETHER` change are read window by
+  window by the reader of the marks, and by the reader of the parts among the
+  children of what holds them; and every name of the fixtures, which
+  `TWO_LINES` lets wrap, wraps at its hyphens. `OVERFLOW` stays planted out of
+  the flow, since this pull request adds no reader of the widths of a view.
 - Decided while making the plants agree with these readers: a second
   reference with the same text, or the same target, needs no other change than
-  the one above on the links of the host. The walk follows it through its own
-  control, by its place among those that share it, and judges that what opened
-  is what the reference read names, the details of the host at the address of
-  its `href`, or the target of its `data-capi-opens` (`openedProblems`), so a
-  control that is not the one read fails there.
+  the one above on the links of the host, since the walk judges that what
+  opened is what the reference read names, the details of the host at the
+  address of its `href`, or the target of its `data-capi-opens`
+  (`openedProblems`): a control that is not the one read fails there.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on
