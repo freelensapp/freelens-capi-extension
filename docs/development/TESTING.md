@@ -214,6 +214,7 @@ at their releases, and nothing else.
 | `pnpm e2e:fixtures:up <state>...`             | Applies the fixtures of each state named, or of every state with `all`, to the cluster of the definitions                                                                                           |
 | `pnpm e2e:fixtures:down [<state>...]`         | Removes them from it, those of every state when it is given none                                                                                                                                    |
 | `pnpm e2e:fixtures:check [<state>...]`        | Applies the fixtures of each state, reads them back and compares them with their files, then removes them                                                                                           |
+| `pnpm pre-review`                             | The pass before a milestone review, in its three forms ("The walk of the pass before a milestone review", "The command of the pass")                                                                |
 
 The three kind clusters have different names and can be up at the same time.
 The demo is the cluster of the real project.
@@ -614,10 +615,13 @@ extension that the profile of Freelens dev has, and leaves none.
 The pass before a milestone review (SPEC-0007) opens every view of the
 milestone in every state that reading alone reaches, checks what a script can
 check, and, under its command, photographs what it opened and writes a report.
-Its first part, here, is the walk on the cluster of the definitions; the walk on
-the demo cluster, the command `pnpm pre-review` and the report come with the
-second, and the full pass in CI with the third (SPEC-0007, "The plan of the pull
-requests").
+Its first part is the walk on the cluster of the definitions; the second brings
+the command `pnpm pre-review`, its report and the walk on the demo cluster, and
+the third the full pass in CI (SPEC-0007, "The plan of the pull requests").
+Under the command the walk takes the screenshots of each entry at the sizes of
+its run, in CSS pixels, makes the check of the resize of a column on the page
+of the Clusters, and appends a record of each check, measure and screenshot to
+the folder of its theme.
 
 - **The catalog**, `e2e/scripts/pre-review-catalog.mts`, is data: one entry for
   each thing that the walk opens, by the registration that it belongs to, its
@@ -688,6 +692,45 @@ requests").
   and on a call of the API of the host or a request that is no read, each
   pattern tried on a line written for it; it does not read the session of the
   plants.
+
+### The command of the pass
+
+`pnpm pre-review` runs `e2e/scripts/pre-review.mts`, the one module of the pass
+that acts; what it decides is in `e2e/scripts/pre-review-command.mts`, the report
+in `e2e/scripts/pre-review-report.mts`, and the reporter that it gives Vitest in
+`e2e/scripts/pre-review-reporter.mts`, each with its unit test (SPEC-0007, P2,
+P13, P14, P16).
+
+- **The first form**, `pnpm pre-review`, is the pass on a workstation: it
+  checks what it needs, builds the extension, and for each theme, a dark
+  variant before a light one, `freelens` and `high-contrast` by default, makes
+  a profile in a folder of its own under the temporary directory, with a copy
+  of the kubeconfig of the scripts for each cluster that is up, the folder of
+  the restricted session and the preferences `theme` and `themeVariant`;
+  starts Freelens dev from the checkout of `--freelens` (`freelens/` by
+  default) with that profile and `TURBO_LOG_ORDER=stream`, in a session and a
+  process group of its own, on Linux under `xvfb-run -a`; checks that the
+  application took that profile; applies the fixtures of every state; runs the
+  sessions of each cluster, one file in each invocation of Vitest, the walk
+  first, with every variable that they read and `CI` removed; ends the
+  application by its process group and removes the profile. It writes the
+  report, prints its path and its first lines, and exits with 0, 1, 2 or 3
+  (P16). `--theme <name>:<variant>`, `--cluster <cluster>`, `--walk-only` and
+  `--sizes base` narrow it, and it then ends with 3 at best.
+- **The second form**, `pnpm pre-review walk`, is one walk against an
+  application that whoever started it names with `--attach` and `--profile`,
+  for the workflow of the pass; it writes records and no report.
+- **The third form**, `pnpm pre-review report <folder>...`, writes one report
+  from the folders of several walks.
+- **The folder of a run** is outside the repository: by default a new folder,
+  named by its time in UTC and its commit, in
+  `freelens-capi-extension-pre-review` beside the state folder of the scripts,
+  and never inside the checkout or the state folder. It holds a folder for each
+  theme with its screenshots, `<cluster>.records.jsonl`, which the walk appends
+  as it goes, and `<cluster>.sessions.jsonl`, the lines of the reporter, each
+  closed by a last line; and `report.md`. Every line is cleaned of the paths of
+  the checkout, of the home and of the temporary directory. The command deletes
+  no run.
 
 ## Continuous integration
 
@@ -1108,6 +1151,25 @@ clusterctl, which every run writes again, and the cache of kubectl; in the
 cache of Docker, the images it pulled for the nodes and the load balancers;
 and the `kind` network of Docker, which kind shares between all its clusters.
 Removing the state folder removes what it holds.
+
+### What the command of the pass writes and downloads
+
+`pnpm pre-review` writes to no cluster: it applies the fixtures through the
+scripts, which check their target, and its walks only read (SPEC-0007,
+"Safety"). On the machine it writes the folder of its run, outside the
+repository and the state folder, which it refuses as an output; for each theme
+a profile of Freelens dev under the temporary directory, readable by the user
+alone, with copies of the kubeconfigs of the scripts for the clusters of the
+run, which it removes when the application ends; and `dist/`, which it builds.
+It never runs `sudo`: on Linux the sandbox helper of Electron must be setuid
+root already, as the workflows make it. It refuses to start with a variable of
+a planted run set, and drives no application that it did not start, but the
+one that the second form names. The command itself downloads nothing; the
+sessions that it runs download what they download alone, the package of the
+Kamaji extension at its first run, through the scripts and their cache. The
+records, the lines of the reporter and the report hold no path of the checkout,
+of the home or of the temporary directory, which one function replaces with a
+word in every line written.
 
 ### The writes of the session of the tree
 

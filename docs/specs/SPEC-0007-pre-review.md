@@ -3290,5 +3290,111 @@ it is merged, in CI from a throwaway branch that is no part of the pull
 request, made once the fixes of its reviews are in, since no machine at hand
 runs the application: until then they are not written down as seen failing.
 
+The second pull request, the walk on the demo cluster, the command and the
+report, in part. It adds the readers of the resize of a column and of the
+keyboard path, with the functions that judge what they leave; `CommandFailure`
+and the `name` of `TargetRefusal` in the scripts; `EnvironmentFailure` in the
+helpers; the reporter of the pass; what the command decides, in a module with no
+effect; the writer of the report; the records, the screenshots and the resize
+of the walk on the cluster of the definitions under the command; the command
+`pnpm pre-review` in its three forms; and the unit tests of the report, of the
+command and of the reporter, each case seen failing once against a broken line,
+the line printed as it was mutated. Decided while implementing, each where the
+spec is silent:
+
+- What the command decides is in `e2e/scripts/pre-review-command.mts`, a module
+  with no effect, beside the entry `e2e/scripts/pre-review.mts`, which acts, as
+  `commands.mts` stands beside `environment.mts`; `test/pre-review-command.test.ts`
+  imports the first, never the entry, which runs as it is imported.
+- `CommandFailure` is thrown by `completed` of `e2e/scripts/commands.mts`, the
+  part of the runner of the scripts that judges how a command ended, exported
+  for its unit case with results made by hand, and by the call of kubectl as the
+  second identity; the messages are those of the plain `Error` before it. Each
+  class sets `name` as a field, with no `override`, which the stripping of types
+  of Node takes as it is.
+- `EnvironmentFailure` is a class of `integration/__tests__/extension-helpers.ts`
+  with its `name`. The walk throws it for a theme that is not the one of the
+  walk, and records a failure of the environment for a screenshot of the large
+  size that is not 1920 by 1080 and for a width or a storage that the resize did
+  not give back, after which it opens no entry and records each as not run. The
+  other places of the harness that P16 lists still throw a plain `Error`.
+- F14, read whole in Vitest 5.1.1, with the reporter, on a probe of cases made
+  for it run in a copy of the repository: a case that passed and one that failed
+  on an assertion, `AssertionError`; a class that sets its `name`, by that name;
+  one that sets none, "Error"; `it.skip`, `it.runIf(false)` and the cases of
+  `describe.skipIf(true)` alike, `skipped`, with no error; an error of an
+  `afterAll` among the errors of its suite, not of a case; and a file whose
+  import throws, no case and its error among those of the file, by its name. So
+  the reporter writes a line for each case, and one for the errors of a file or
+  of a suite that no case holds; the errors of a file with no case are a failure
+  of the environment whatever their names, and every other error is classed by
+  its name.
+- The reporter writes to the file that `TEST_PRE_REVIEW_SESSIONS` names, in the
+  profile, which the command sets for each session; the command then writes the
+  lines of the sessions of P8, cleaned, in `<cluster>.sessions.jsonl` of the
+  folder of the theme, and closes it with the sessions that it ran. The table of
+  the variables of P2 did not name that variable.
+- The walk writes its records itself, cleaned by `cleanLine` of the report, in
+  the folder of its theme as each is made, so that a walk cut by the limit of
+  its step leaves every record that it made (P13, P16): a record is a check of
+  an entry by its rule, the five checks of P9 among them, with what its reader
+  read and its problems; a measure; a screenshot with its size read back from
+  its file; a check not run with its reason; and the closing line. The check of
+  the theme is one for the walk, and so is that of the writes, at its end: each
+  entry records both.
+- The walk takes its screenshots in CSS pixels, so that a file of the large
+  size is 1920 by 1080 on a screen of any density, as P12 reads it back;
+  `shoot` of `theme-shots.ts` takes that as an option, and the sessions keep
+  the pixels of the device.
+- The resize drags the edge of the first column of the list, the name, 60
+  pixels to the right with the mouse of the window in six steps, and waits 10
+  seconds at most for the storage to hold the widths of the drag and then for
+  `{}` after the resets. A drag that leaves the width of its column as it was is
+  a failed check of the rule; a width that is not back, or a storage that is not
+  `{}`, a failure of the environment (P10, P16).
+- The keyboard path starts from a focusable element made at the start of the
+  body and removed, as a reader of a token makes and removes its element, so
+  that the first Tab goes to the first control of the frame; it stops after 300
+  stops, which no frame of M1 reaches (F10: 37), and fails then. It reads how a
+  control of the host shows its focus as found: an outline, a shadow, or a line
+  that the `::after` of its label draws. Enter and Escape are pressed on the name
+  of the first row of the page of the Clusters, and Escape on the details of a
+  node from their first control. A reader removes an element that it made with
+  `removeChild`, since the test that the walk only reads counts a call of
+  `remove`.
+- The profile of a theme is a folder of `mkdtemp` under the temporary directory
+  as the process reads it, with the copies of the kubeconfigs, the folder of the
+  restricted session, readable by the user alone, and the main log. Node gives
+  the start a session and a process group of its own with `detached`, which is
+  `setsid`, so the end sends `TERM` to the group that the id of the start names,
+  and reads what is left by that session on Linux.
+- The folder of a run is named by its time in UTC, to the second, and the first
+  twelve characters of its commit. The sessions of a cluster share the ceiling
+  of P2 for that cluster, 25 or 40 minutes, from the start of the first.
+- A walk of the second form that the environment keeps from starting, the
+  endpoint, the profile or the cluster, leaves records whose closing line says
+  so, from which the third form writes a report with every row not run.
+
+What the spec left unsaid, beside the decisions above: the third form, as P2
+gives it, takes no argument for the walks that a run asked, which P4 and P16
+need to tell a walk that no folder holds and "Incomplete by request"; it judges
+against the full pass until the pull request of the workflow gives it the walks,
+and the function of the report already takes them. P13 has the command write
+the records cleaned, while a walk cut by its step must leave them: the walk
+cleans them itself.
+
+The first full pass on a workstation was not run in this pull request: no
+machine at hand runs Freelens, and no worker and no Docker were available to
+the work. So the first form is recorded as not run, unverified and not passed;
+the job of the first form in the workflow of the third pull request runs it with
+two themes on every run, a start after an end among them, and is where it is
+first seen ("The full pass"). Of the four planted runs of the command, the first
+was seen failing on a machine with no application: with nothing answering on the
+endpoint of `--attach`, the second form exited with 2 and left records whose
+closing line says that the environment failed, from which the third form wrote a
+report whose rows were all `not run`, with exit 2. The other three need the
+application, and are seen in CI: a theme that the host does not have, a start
+on another profile, and `--walk-only` on a run where every check holds.
+
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

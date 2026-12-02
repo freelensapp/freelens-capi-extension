@@ -233,6 +233,9 @@ pnpm e2e:fixtures:down            # Removes the fixtures from the cluster of the
 pnpm e2e:fixtures:check           # Applies each fixture set, reads it back and compares it with its files
 pnpm demo:up                      # e2e:cluster:up, then how to open it in Freelens
 pnpm demo:down                    # Alias for e2e:cluster:down
+pnpm pre-review                   # The pass before a milestone review: Freelens dev in each theme, the walks, the report (SPEC-0007)
+pnpm pre-review walk --attach <endpoint> --profile <folder> --theme <name>:<variant> --cluster <cluster> --output <folder>
+pnpm pre-review report <folder>... [--output <folder>] # One report from the folders of several walks
 
 # Build
 pnpm build                # Both Vite runs, without the type check
