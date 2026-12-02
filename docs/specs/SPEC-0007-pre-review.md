@@ -3684,7 +3684,11 @@ commit of its own on the same branch:
 What only CI shows of the fix round: every change to the walks, the sessions
 and the command, whose unit cases try their functions with no effect alone;
 the cause of the two kinds that the first run did not find stays a reading of
-its log until the next run finds them.
+its log until the next run finds them. What only a run shows of the second
+round: the walks' own end judged in a real pass, the expansion of the parent
+in the sidebar of the host, the interrupts and the end of the application on
+a workstation, and the cause of the ClusterResourceSet that the step did not
+find.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).
