@@ -30,6 +30,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDefinitions } from "../../e2e/scripts/commands.mts";
 import { fixtureResourcesOn } from "../../e2e/scripts/fixtures.mts";
 import { CATALOG, entryName } from "../../e2e/scripts/pre-review-catalog.mts";
+import { closingRecord } from "../../e2e/scripts/pre-review-report.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
 import {
   appReady,
@@ -271,14 +272,6 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
       await attempt(() => app.close(), undefined);
     }
     await attempt(() => cluster.close(), undefined);
-    // The closing line of the records, under the command: how the walk ended (P13, P16).
-    writeRecord({
-      type: "end",
-      how: environmentFailure === undefined ? "ended" : "environment",
-      ...(environmentFailure === undefined ? {} : { failure: environmentFailure }),
-      started,
-      ended: new Date().toISOString(),
-    });
 
     const failed = [
       ...(errors.length === 0 ? [] : [`The app logged errors:\n${errors.join("\n")}`]),
@@ -287,6 +280,15 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
       ),
     ];
 
+    // The closing line of the records, under the command: how the walk ended, a failure of its environment when its
+    // end failed too, after the end, so that the report never reads a walk whose end failed as one that ended (P13,
+    // P16).
+    writeRecord(
+      closingRecord(started, new Date().toISOString(), [
+        ...(environmentFailure === undefined ? [] : [environmentFailure]),
+        ...failed,
+      ]),
+    );
     if (failed.length > 0) throw new Error(failed.join("\n\n"));
   }, 300 * 1000);
 

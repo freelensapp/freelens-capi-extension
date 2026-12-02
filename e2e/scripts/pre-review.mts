@@ -52,6 +52,7 @@ import {
   realFolderOf,
   runFolderOf,
   sessionEnvironment,
+  sessionsClosing,
   sessionsOf,
   signalsGroup,
   startEnvironment,
@@ -265,9 +266,7 @@ function runSessions(cluster: WalkCluster, walkOnly: boolean, env: Record<string
     appendFileSync(join(folder, `${cluster}.sessions.jsonl`), `${cleanLine(JSON.stringify(line), MACHINE)}\n`);
   }
 
-  const end: SessionsEnd = { type: "end", sessions: sessions.slice(1), ended: ended.slice(1) };
-
-  appendFileSync(join(folder, `${cluster}.sessions.jsonl`), `${JSON.stringify(end)}\n`);
+  appendFileSync(join(folder, `${cluster}.sessions.jsonl`), `${JSON.stringify(sessionsClosing(sessions, ended))}\n`);
 }
 
 // The walks of the folders of a run, each a folder of a theme with the records of a cluster, and what each recorded of

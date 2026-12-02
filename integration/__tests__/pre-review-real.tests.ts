@@ -36,6 +36,7 @@ import {
   nodeKindOf,
   nodePartsOf,
 } from "../../e2e/scripts/pre-review-catalog.mts";
+import { closingRecord } from "../../e2e/scripts/pre-review-report.mts";
 import {
   appReady,
   connectApp,
@@ -246,13 +247,6 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
       await attempt(() => app.close(), undefined);
     }
     await attempt(() => real.close(), undefined);
-    writeRecord({
-      type: "end",
-      how: environmentFailure === undefined ? "ended" : "environment",
-      ...(environmentFailure === undefined ? {} : { failure: environmentFailure }),
-      started,
-      ended: new Date().toISOString(),
-    });
 
     const failed = [
       ...(errors.length === 0 ? [] : [`The app logged errors:\n${errors.join("\n")}`]),
@@ -261,6 +255,13 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
       ),
     ];
 
+    // The closing line, as on the cluster of the definitions: a failure of the environment when the end failed too.
+    writeRecord(
+      closingRecord(started, new Date().toISOString(), [
+        ...(environmentFailure === undefined ? [] : [environmentFailure]),
+        ...failed,
+      ]),
+    );
     if (failed.length > 0) throw new Error(failed.join("\n\n"));
   }, 300 * 1000);
 

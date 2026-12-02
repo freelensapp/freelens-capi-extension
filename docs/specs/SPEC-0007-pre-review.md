@@ -3613,6 +3613,20 @@ fixing it, each a commit of its own on its branch, before its join with
   plant on nothing. The refresh step waits for the refresh to end, its control
   enabled again.
 
+The second fix round, after a narrow review of what the command does to the
+processes and the folders of a workstation, decided while fixing it, each a
+commit of its own on the same branch:
+
+- The end of the walk's own Vitest is judged as that of every session: the
+  closing line of the file of the sessions keeps how every invocation ended,
+  the walk's first, and the report judges the walk's against the records of
+  the walk, `--walk-only` too, where a failed check or a closing line of a
+  failure of the environment counts the 1 of Vitest. A walk whose end failed,
+  the disconnect, the close of the application or of the cluster, or errors
+  that the application logged, writes its closing line after that end, as a
+  failure of the environment with each failure on one line, so that a walk
+  that fails after its checks never ends a run where every check passed.
+
 What only CI shows of the fix round: every change to the walks, the sessions
 and the command, whose unit cases try their functions with no effect alone;
 the cause of the two kinds that the first run did not find stays a reading of

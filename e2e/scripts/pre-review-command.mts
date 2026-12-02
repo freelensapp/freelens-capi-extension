@@ -13,6 +13,7 @@
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
 
 import type { WalkCluster } from "./pre-review-catalog.mts";
+import type { SessionEnd, SessionsEnd } from "./pre-review-report.mts";
 
 // A theme of the host by its `metadata.name`, and its variant (P3; H3).
 export interface Theme {
@@ -271,6 +272,13 @@ export function sessionsOf(cluster: WalkCluster, walkOnly: boolean): string[] {
       : ["clusters-real.tests.ts", "cluster-tree-real.tests.ts"];
 
   return [walk, ...(walkOnly ? [] : others)].map((file) => `integration/__tests__/${file}`);
+}
+
+// The closing line of the file of the sessions of a walk (P13, P16): the sessions that the command ran beside the walk,
+// and how every invocation of Vitest ended, the walk's own first, which the report judges against the records of the
+// walk; never the sessions alone, so that a walk whose own Vitest failed after its closing line is judged too.
+export function sessionsClosing(sessions: readonly string[], ended: readonly SessionEnd[]): SessionsEnd {
+  return { type: "end", sessions: sessions.slice(1), ended: [...ended] };
 }
 
 // The name of a kind cluster of the scripts for a cluster of the walk (P2).

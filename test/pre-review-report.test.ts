@@ -4,9 +4,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CATALOG } from "../e2e/scripts/pre-review-catalog.mts";
+import { sessionsClosing, sessionsOf } from "../e2e/scripts/pre-review-command.mts";
 import {
   checkRows,
   cleanLine,
+  closingRecord,
   decisionsOf,
   delegationSection,
   factsOfRuns,
@@ -311,6 +313,82 @@ describe("how each session of P8 ended (P2, P16)", () => {
     expect(sessionEndProblems({ file, status: 2, signal: null, limit: false }, [failed])).toEqual([
       `${file} ended with the status 2`,
     ]);
+  });
+
+  it("judge the end of the walk's own Vitest against the records of the walk, with --walk-only too, so that a walk that failed after its closing line never ends a run where every check passed", () => {
+    const own = "integration/__tests__/pre-review.tests.ts";
+    const ofRun = (
+      walkOnly: boolean,
+      status: number,
+      records: readonly WalkRecord[] = held("freelens-dark").records,
+    ) => {
+      const sessions = sessionsOf("definitions", walkOnly);
+
+      return walk("freelens-dark", records, {
+        sessions: sessions.slice(1).map((each) => ({ ...passed, file: each })),
+        sessionsEnd: sessionsClosing(
+          sessions,
+          sessions.map((each, index) => ({ file: each, status: index === 0 ? status : 0, signal: null, limit: false })),
+        ),
+        expectedSessions: sessions.slice(1),
+      });
+    };
+
+    for (const walkOnly of [false, true]) {
+      expect(sessionRows([ofRun(walkOnly, 1)]).environment).toEqual([
+        `freelens-dark definitions: ${own} ended with the status 1`,
+      ]);
+      expect(sessionRows([ofRun(walkOnly, 0)]).environment).toEqual([]);
+    }
+    // The 1 of a failed check of the walk, or of a closing line that says that its environment failed, which the report
+    // counts already.
+    expect(sessionRows([ofRun(false, 1, [check("every-state", "errors", ["an error"]), end])]).environment).toEqual([]);
+    expect(
+      sessionRows([ofRun(false, 1, [closingRecord("s", "e", ["The end of the walk failed: the close timed out"])])])
+        .environment,
+    ).toEqual([]);
+
+    const { text, exit } = writeReport(
+      { ...FACTS, asked: ["freelens-dark definitions"] },
+      [ofRun(false, 1)],
+      [],
+      PATHS,
+      SMALL,
+    );
+
+    expect(exit).toBe(2);
+    expect(text.split("\n")[2]).toMatch(/^\*\*The environment failed: .*pre-review\.tests\.ts ended with the status 1/);
+  });
+
+  it("close the records of a walk whose end failed as a failure of the environment, each failure on one line, and one with no failure as ended", () => {
+    expect(closingRecord("s", "e", [])).toEqual({ type: "end", how: "ended", started: "s", ended: "e" });
+    expect(
+      closingRecord("s", "e", [
+        "The app logged errors:\nError: one\nError: two",
+        "The end of the walk failed: the close timed out",
+      ]),
+    ).toEqual({
+      type: "end",
+      how: "environment",
+      failure: "The app logged errors: Error: one Error: two; The end of the walk failed: the close timed out",
+      started: "s",
+      ended: "e",
+    });
+
+    const records = [
+      ...held("freelens-dark").records.filter((record) => record.type !== "end"),
+      closingRecord("s", "e", ["The end of the walk failed: the close timed out"]),
+    ];
+    const { text, exit } = writeReport(
+      { ...FACTS, asked: ["freelens-dark definitions"] },
+      [walk("freelens-dark", records)],
+      [],
+      PATHS,
+      SMALL,
+    );
+
+    expect(exit).toBe(2);
+    expect(text.split("\n")[2]).toMatch(/^\*\*The environment failed: .*the close timed out/);
   });
 
   it("never end a run whose session was cut with every line passed as one where every check passed", () => {
