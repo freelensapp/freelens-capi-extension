@@ -9,36 +9,50 @@
 // cluster, and changes what that identity may read from one step to the next:
 //
 // 1. the Clusters refused in the namespace of `paused` alone: Partial, with the mark of the host for the failure of its
-//    load; over the whole cluster: Restricted; in the namespace of `healthy`: its Clusters; refused in both: Restricted,
-//    "not counted" in the place of the count, next to the mark of the host (P25, P26);
+//    load; over the whole cluster: Restricted; in the namespace of `healthy`: its Clusters; refused in both:
+//    Restricted, "not counted" in the place of the count, next to the mark of the host (P25, P26); and the overview,
+//    its notice of Partial and its panel of the Clusters Not counted, then, refused in both, its parts that could not
+//    be read (SPEC-0006, case 1);
 // 2. the Machines refused in the namespace of `paused` alone, then in both: the Clusters of both, a notice that names
-//    the Machines, with the permission, and activities that read Unknown, never Idle (P25);
+//    the Machines, with the permission, and activities that read Unknown, never Idle (P25); and the panel of the
+//    Machines of the overview Not counted (SPEC-0006, case 2);
 // 4. every kind of the page over the whole cluster, and no watch of every resource of the core group: the notice of a
 //    list that the host reads once and does not follow, and none with one namespace, where a label that kubectl sets
 //    reaches a search that showed no row, with no reload (P34);
 // 5. to 8. the tree of the Cluster of `healthy` (SPEC-0005, "With a restricted identity"): the Clusters refused in its
-//    namespace, Restricted in the place of the tree; the KubeadmConfigs, the Machines and the ClusterResourceSetBindings
-//    refused there, Partial, the notice of each kind and the tree that `tree-expectations.ts` writes for it, with the
-//    words of P12 in the cells of the nodes that cannot be read;
+//    namespace, Restricted in the place of the tree; the KubeadmConfigs, the Machines and the
+//    ClusterResourceSetBindings refused there, Partial, the notice of each kind and the tree that
+//    `tree-expectations.ts` writes for it, with the words of P12 in the cells of the nodes that cannot be read;
+// 10. the `Provider` objects of `clusterctl` refused, the other reads of the providers granted: the part of the
+//    providers of the overview alone says it, its row `infrastructure-docker` from its definitions (SPEC-0006, case
+//    10);
 // 3. S2, with an identity that may not list the definitions: a link to the infrastructure cluster when it may get its
 //    definition by its name, else text with the reason and the permission (P3); and the control plane of the Cluster of
-//    `kamaji-healthy`, a KamajiControlPlane, a link to the details of the host at the version that the contract label of
-//    its definition, read by its name, gives, with its row Tenant as the text of an extension not enabled, the case of
-//    P17 that this identity is shown, since the session installs no Kamaji extension and so its identity needs no grant
-//    on the TenantControlPlanes (SPEC-0028, "Tests");
-// 9. in the frame of case 3, the tree of `healthy` with the definition of the DevMachines refused: their nodes not read,
-//    with the reason and the permission, and the node of their kind; and with that definition, their rows;
+//    `kamaji-healthy`, a KamajiControlPlane, a link to the details of the host at the version that the contract label
+//    of its definition, read by its name, gives, with its row Tenant as the text of an extension not enabled, the case
+//    of P17 that this identity is shown, since the session installs no Kamaji extension and so its identity needs no
+//    grant on the TenantControlPlanes (SPEC-0028, "Tests");
+// 9. in the frame of case 3, the tree of `healthy` with the definition of the DevMachines refused: their nodes not
+//    read, with the reason and the permission, and the node of their kind; and with that definition, their rows;
+// 11. in the frame of case 3, the read of the providers granted: the part of the providers of the overview with the row
+//    of the inventory alone, its kinds and contracts N/A with the permission (SPEC-0006, case 11);
 // 12., 13. and 15. the read of the providers refused, granted over the whole cluster and not followed, and granted in
 //    some namespaces (SPEC-0006, "With a restricted identity"): every view whole, the overview among them in cases 12
 //    and 13, its part of the providers saying the refusal of each read with Not known, or the read made once and not
-//    followed, with the notice for the controllers over its parts.
+//    followed, with the notice for the controllers over its parts;
+// 14. last, an identity that may not list the namespaces: on a second kubeconfig file, whose context names the
+//    namespace of `healthy`, a cluster of its own, and then on the first cluster with that namespace among its
+//    accessible namespaces in its settings in the root window, the part of the providers and the details say that the
+//    read covered that namespace alone (SPEC-0006, case 14).
 //
 // A step that refuses a kind in a namespace that the frame read before loads the frame again: the API of the host keeps
-// the version of its last list in each namespace, and a watch would start from it and be refused. Case 3 runs last,
-// in a frame loaded again once its access refuses the list of the definitions, which the host makes as the frame
-// starts and keeps, and case 9 after it, in the same frame. After a load of the frame the session opens the page itself,
-// since the frame may start on the start page of the host. With TEST_SCREENSHOTS_DIR set, cases 5 and 6 take the
-// screenshots of Restricted and Partial for the check of the themes (SPEC-0005, "Manual verification").
+// the version of its last list in each namespace, and a watch would start from it and be refused. Case 10 runs before
+// case 3, case 3 in a frame loaded again once its access refuses the list of the definitions, which the host makes as
+// the frame starts and keeps, cases 9 and 11 after it, in the same frame, and case 14 last. After a load of the frame
+// the session opens the page itself, since the frame may start on the start page of the host. With TEST_SCREENSHOTS_DIR
+// set, cases 5 and 6 take the screenshots of Restricted and Partial for the check of the themes (SPEC-0005, "Manual
+// verification"), and cases 1, 2, 10, 11, 12 and 14 those of the overview and of the details (SPEC-0006, "Manual
+// verification", and the notes of its fourth pull request).
 //
 // The identity is a ServiceAccount in a namespace of its own, with a token from a TokenRequest, which the session
 // writes, with the API server and the authority of the kubeconfig of the scripts, into a kubeconfig file in the folder
@@ -46,10 +60,11 @@
 // step grants what it allows through roles that read alone, and waits until the cluster answers so for the identity.
 // The session writes only to the cluster of the definitions, through the scripts of the test environment, which check
 // the target before every request. A refusal that a case expects is left out of the errors when it arrives, by its
-// status and its address, the frame that sent it and the page that frame shows; any other refusal, and any other
-// error, fails the session; each case checks that the refusals that it waits for arrived. Its end, also when a case
-// failed, deletes the file, every object of RBAC, the ServiceAccount and its namespace, and checks that they are gone.
-// The token is never logged.
+// status and its address, the frame that sent it and the page that frame shows; any other refusal, and any other error,
+// fails the session; each case that leaves out refusals of its own checks that they arrived, but cases 10 and 14, whose
+// refusals are those of the read of the providers, left out for the whole session, and the list of the namespaces,
+// which a frame need not send again. Its end, also when a case failed, deletes the files, every object of RBAC, the
+// ServiceAccount and its namespace, and checks that they are gone. The token is never logged.
 
 import { existsSync, mkdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import * as path from "node:path";

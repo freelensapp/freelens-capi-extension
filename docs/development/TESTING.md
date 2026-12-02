@@ -1278,20 +1278,24 @@ it, and it follows these rules:
   of the overview too, with the refusal of each read and Not known, and with the
   read made once and not followed and the notice over its parts. Cases 1 and 2
   open the overview too, Partial and Restricted for the Clusters, the panel of
-  the Machines read in part and then not counted; case 10 grants the read over
-  the whole cluster but the `Provider` objects of `clusterctl`, whose refusal
-  the part of the providers alone says; case 11, in the frame that may not list
-  the definitions, grants the read whole, and the part shows the row of the
-  inventory alone; and case 14, last, takes away the list of the namespaces and
-  names the namespace of `healthy` in the context of the kubeconfig of the
-  identity, which it writes again, with the read granted there alone, and the
-  part and the details say what the read covered, the file written back without
-  the namespace at its end (SPEC-0006, "With a restricted identity"). A step
-  that refuses a kind in a namespace that the frame read before loads the frame
-  again, which then keeps no version from which a watch of that namespace would
-  start, so that the only reads refused are the lists and the gets that its
-  cases expect, which the session checks arrived, and never a watch (SPEC-0004,
-  "Notes and deviations").
+  the Clusters and that of the Machines Not counted, since the page holds a kind
+  back in both namespaces of a load that failed in one; case 10 grants the read
+  over the whole cluster but the `Provider` objects of `clusterctl`, whose
+  refusal the part of the providers alone says; case 11, in the frame that may
+  not list the definitions, grants the read whole, and the part shows the row of
+  the inventory alone; and case 14, last, takes away the list of the namespaces,
+  writes a second kubeconfig file of the identity, whose context names the
+  namespace of `healthy`, a cluster of its own in the catalog, with the read
+  granted there alone, and the part and the details say what the read covered;
+  the file is removed at its end. Its second part adds that namespace to the
+  accessible namespaces of the first cluster, in its settings in the root
+  window, and checks the same words, the list emptied at its end, also when a
+  check failed (SPEC-0006, "With a restricted identity"). A step that refuses a
+  kind in a namespace that the frame read before loads the frame again, which
+  then keeps no version from which a watch of that namespace would start, so
+  that the only reads refused are the lists and the gets that its cases expect,
+  which the session checks arrived, but in cases 10 and 14, and never a watch
+  (SPEC-0004, "Notes and deviations").
 - **A token that stays on the machine.** The token comes from a TokenRequest
   and lasts an hour. It goes from kubectl into a kubeconfig file alone,
   `freelens-capi-restricted.kubeconfig`, readable by its user alone, with the

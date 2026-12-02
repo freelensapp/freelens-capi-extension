@@ -1451,25 +1451,28 @@ logged by either process:
   refusal of each read, the message of the answer and the permission, with Not
   known in its column Controller and no notice over its parts; and the read
   made once and not followed, with its time, Not available in the row
-  `cluster-api`, and the notice for the controllers over its parts. Cases 1
-  and 2 open the overview as well: the notice of Partial over its parts, the
-  panel of the Clusters read in part and the objects of `paused` counted
+  `cluster-api`, and the notice for the controllers over its parts. Cases 1 and
+  2 open the overview as well: the notice of Partial over its parts, the panel
+  of the Clusters Not counted, since the page holds a kind back in both
+  namespaces of a load that failed in one, and the objects of `paused` counted
   nowhere, then, refused in both namespaces, the list that says in the place of
   its rows that the user may not list the Clusters and every part but the
-  providers saying that they could not be read; the panel of the Machines read
-  in part, then "Not counted". Case 10 grants the read of the providers over the
+  providers saying that they could not be read; the panel of the Machines "Not
+  counted" in both steps. Case 10 grants the read of the providers over the
   whole cluster but the `Provider` objects of `clusterctl` (`but` of the grant),
   whose refusal the part of the providers alone says, the row
   `infrastructure-docker` from its definitions; case 11, in the frame of case 3,
   which may not list the definitions, grants the read whole, and the part holds
   the row of the inventory alone, its kinds and contracts N/A with the
   permission; case 14, the last, grants no list of the namespaces
-  (`namespaces: false` of the access), writes the kubeconfig of the identity
-  again with the namespace of `healthy` in its context, opens the cluster again,
-  and the part of the providers and the details say that the read covered that
-  namespace alone, every controller Not known; it writes the file back without
-  the namespace at its end. Its second part, the accessible namespaces of the
-  cluster set in Freelens, is not run (SPEC-0006, "Notes and deviations").
+  (`namespaces: false` of the access), writes a second kubeconfig file of the
+  identity, whose context names the namespace of `healthy`, a cluster of its own
+  in the catalog, opens it, and the part of the providers and the details say
+  that the read covered that namespace alone, every controller Not known; it
+  removes the file at its end. Its second part adds that namespace to the
+  accessible namespaces of the first cluster, in its settings in the root
+  window, opens it and checks the same, and empties the list at its end, also
+  when a check failed (SPEC-0006, "Notes and deviations").
 - `controllers.tests.ts` is the session of the controllers (SPEC-0006, P21), on
   the cluster of the definitions with the namespaces of `healthy` and of
   `no-status` selected. It makes through the scripts, with `applyObjects`, in
