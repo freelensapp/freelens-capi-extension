@@ -1587,7 +1587,8 @@ logged by either process:
   labels through the scripts.
 
 The sessions of the real tier, `clusters-real.tests.ts`,
-`clusters-sveltos.tests.ts` and `cluster-tree-real.tests.ts`, open the cluster
+`clusters-sveltos.tests.ts`, `cluster-tree-real.tests.ts` and
+`pre-review-real.tests.ts`, open the cluster
 of the real project instead, and
 run in the job of the real project of `test-environment.yaml`, on each release
 of the matrix, with `pnpm test:integration:real-project`; `pnpm
@@ -1636,6 +1637,20 @@ kubeconfig of the scripts for that cluster alone:
   MachineDeployment, from the tooltip of their cell Replicas, each row brought
   into the window of the list first; each side read again until they agree,
   five minutes at most. It writes nothing.
+- `pre-review-real.tests.ts` is the walk of the pass before a milestone review
+  on the demo cluster (SPEC-0007, P5 to P11): it waits once for the health of
+  each Cluster of the demo in its row, `freelens-capi-md` Healthy and
+  `freelens-capi-mp` Degraded, five minutes at most, and says what it found;
+  opens every entry of the demo of the catalog, the sidebar, the page of the
+  Clusters in `default`, the details and the panel of both Clusters, their trees
+  as they open and with every node expanded, and the details of the first node of
+  each kind of each tree; runs on each the checks of the walk that the catalog
+  gives it, follows every reference of the details, and runs the keyboard path
+  on one entry of each place (`checkKeyboard`); and checks last that the frames
+  sent no request but a GET. Under the command it photographs and records as the
+  walk on the cluster of the definitions does. It writes nothing. The plants of
+  its keyboard path, `NO_OUTLINE` and `NO_ENTER`, are a part of
+  `pre-review-plants.tests.ts` that runs on the demo cluster.
 
 The tests are deterministic, so nothing retries them: the config sets no
 `retry`, and the workflow runs the step once, under `timeout 1500`, and the job

@@ -3419,31 +3419,59 @@ report whose rows were all `not run`, with exit 2. The other three need the
 application, and are seen in CI: a theme that the host does not have, a start
 on another profile, and `--walk-only` on a run where every check holds.
 
-TRY-IT.md gains what the second pull request can say without the walk of the
-demo: the checkout of Freelens of the pass and its sandbox helper in part 1,
-how to change the theme in part 3, part 5, the pass before a review, and in part
-6 the folders of the pass left in place; and in part 4 the activities of
-`freelens-capi-mp`, never Idle (F12). The marks of its steps come with the
-entries of the demo.
+The walk on the demo cluster, decided while implementing it:
+
+- The entries of the demo (P7): the sidebar, by two entries, one for each of its
+  registrations, the root entry and the page under it, each photographed,
+  `sidebar-demo.png` and `sidebar-demo-clusters.png`, with no rule of P10, since
+  the sidebar is the host's, and the checks of P9; the page of the Clusters in
+  `default`, the namespace of the demo, a value of the namespaces of an entry of
+  its own; the details and the panel of both Clusters; their trees as they open
+  and with every node expanded; and the details of the first node of each kind
+  that the walk of the tree of TRY-IT.md names, with those of the fixtures of
+  `healthy` and `machine-pools`, captured from Clusters of the same templates:
+  eleven kinds for `freelens-capi-md` and nine for `freelens-capi-mp`, each
+  photographed. The references are followed on all of them but the sidebar and
+  the page, and the keyboard path runs on the entries of `freelens-capi-md`, one
+  of each place, the page of the Clusters with both rows, and the node of the
+  Cluster.
+- `pre-review-real.tests.ts` waits for the health of each Cluster in the mark
+  `capi-cluster-health` of its row, once, before the first entry that opens it,
+  outside the deadline of its place, and gives each case twice five minutes
+  more than its limit for those waits. Its places share 15 minutes, a ceiling
+  until a run measures them (F7). It reaches the demo through
+  `openRealProject`, as the sessions of the real tier do, and installs no Kamaji
+  extension.
+- The plants `NO_OUTLINE` and `NO_ENTER` are a part of the session of the
+  plants that runs on the demo cluster, on the page of the Clusters, each first
+  on the page as it is: `NO_OUTLINE` sets `outline: none` with `important` on
+  the button of each name, and `NO_ENTER` a listener in the capture of the
+  keydown of each name that stops Enter.
+- TRY-IT.md gains the checkout of Freelens of the pass and its sandbox helper in
+  part 1, how to change the theme in part 3, part 5, the pass before a review,
+  the folders of the pass left in place in part 6, and in part 4 the activities
+  of `freelens-capi-mp`, never Idle (F12).
+- The marks of TRY-IT.md name an entry by its place and its state; a step that
+  opens nothing of the walk says why: `clusterctl`, the commands of the cluster
+  of the definitions, and the Kamaji extension, which the session of the two
+  extensions installs. The test of the walkthrough asserts every rule on the
+  document as it is.
 
 What the second pull request still leaves, in its own branch, before it is
-reviewed: the walk on the demo cluster, which is the rest of its row of the
-plan. That is the entries of the demo in the catalog (P7), every node of both
-trees checked and one of each kind photographed, with the views of the sidebar
-leaving the list of the pending views; the marks of TRY-IT.md, with the case of
-the test of the walkthrough on the document as it is for the marks (P15);
-`pre-review-real.tests.ts`, with the wait for the health of each Cluster of the
-demo (P6; F12), the references of the details of the demo, the keyboard path of
-`checkKeyboard` on one entry of each place and its plants, `NO_OUTLINE`,
-`NO_ENTER`, `NO_FOCUS_BACK` and the keyboard half of `MISSING_PART` (P11; F10),
-among the sessions of the real tier of `vitest.integration.config.ts` and in the
-paths of `test-environment.yaml`, leaving the list of the pending modules of the
-test that the walk only reads; TESTING.md, the session in "Tests of the real
-tier"; `EnvironmentFailure` at the other places of the harness that P16 lists;
-and the measure of the walk of the demo, of the start and of the command (F7).
-The third pull request keeps its row: the workflow of the pass, with the
-argument of the third form for the walks that a run asked, the first full run in
-CI, and the three planted runs of the command that need the application.
+reviewed: every node of both trees of the demo checked, of which the walk opens
+the first of each kind; the search of the tree of `freelens-capi-md` with words
+that match and its refresh, whose entries need a step that waits for a search
+that keeps rows, and whose step of TRY-IT.md is marked by the tree for now; the
+planted build `NO_FOCUS_BACK`; and the keyboard half of `MISSING_PART`, which
+the keyboard path cannot see, since it reads the controls that the page holds,
+so that a button removed is no control that it expects, while the parts of P9
+fail on it. `EnvironmentFailure` is still to be raised at the other places of the
+harness that P16 lists, and the walk of the demo, the start and the command are
+to be measured (F7). None of the sessions of this pull request has run: only the
+CI of its branch runs them. The third pull request keeps its row: the workflow
+of the pass, with the argument of the third form for the walks that a run
+asked, the first full run in CI, and the three planted runs of the command that
+need the application.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

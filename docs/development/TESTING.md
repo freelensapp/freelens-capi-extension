@@ -552,7 +552,7 @@ was killed left them.
 
 ### The sessions of the real tier in Freelens
 
-Three sessions of the integration tests open the cluster of the real project in
+Four sessions of the integration tests open the cluster of the real project in
 Freelens dev, through a copy of the kubeconfig of the scripts that the profile
 syncs, and reach it themselves through the scripts, with `openRealProject`, as
 a test of the real tier does: `pnpm test:integration:real-project` runs them,
@@ -600,6 +600,13 @@ the real project").
   details; and the counters of the control plane and of the MachineDeployment,
   from the tooltip of their cell Replicas. Each comparison reads both sides
   again, five minutes at most, until they agree. It writes nothing.
+- `integration/__tests__/pre-review-real.tests.ts` is the walk of the pass
+  before a milestone review on the demo cluster (SPEC-0007, "With the real
+  project"): it waits once for the health of each Cluster of the demo, opens
+  every entry of the demo of the catalog, with the checks that the catalog gives
+  each, follows every reference of the details, runs the keyboard path on one
+  entry of each place, and checks last that the frames sent no write. It writes
+  nothing.
 
 They write only to the cluster of the real project, through the scripts, and
 undo what they write at their end, also when a step failed: the session of S6
@@ -671,8 +678,9 @@ the folder of its theme.
   case set by a variable `TEST_PLANT_<NAME>`: `BORDER`, `EMPTY_CELL`,
   `RAW_DIGITS`, `TWO_LINES`, `PARTS_TOGETHER`, `NO_TOOLTIP`, `OVERFLOW`,
   `NO_EMPTY_STATE`, `MISSING_PART`, `EMPTY_ROW`, `NESTED_LINK`, `OVERLAP`,
-  `LOW_CONTRAST` (in `high-contrast`), `PAGE_ERROR`, `FAILED_REQUEST`, `WRITE`
-  and `WRITE_CORE`. Each opens one entry and runs the readers and the functions
+  `LOW_CONTRAST` (in `high-contrast`), `PAGE_ERROR`, `FAILED_REQUEST`, `NO_RESET`,
+  `WRITE` and `WRITE_CORE`, and, on the demo cluster, `NO_OUTLINE` and
+  `NO_ENTER`. Each opens one entry and runs the readers and the functions
   of the checks on it twice: on the page as it is, where the words of the plant
   must not be found, and after the plant, a defect in the page on the element
   that the reader of its check reads, found by the test ids of the sessions of
@@ -686,7 +694,8 @@ the folder of its theme.
   "Notes and deviations"). `NO_RESET` skips the resets of the check of the
   resize, which runs under the command alone, expects a failure of the
   environment, and gives every column back itself; the plants of the keyboard
-  path come with the walk on the demo cluster.
+  path, `NO_OUTLINE` and `NO_ENTER`, run on the demo cluster, where the keyboard
+  path runs, with `TEST_KIND_CLUSTER_NAME` naming it.
 - **Only reads.** `test/pre-review-read-only.test.ts` reads the modules of the
   walk, by the paths of P1, and fails on a call of kubectl with a verb other
   than `get` or with a verb that the call does not write, on kubectl run
