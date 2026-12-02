@@ -3128,6 +3128,12 @@ readers, under the delegation for M1:
   title that they had before the click; and a second reference with the same
   text, or the same target, is followed through its own control, by its place
   among those that share it.
+- The color under a mark, for its ratio, composes the backgrounds of the
+  elements under it that are not transparent, from the nearest, down to the
+  first that is opaque (`underOf`): one with an alpha lets the next show
+  through, where the reader took the nearest as opaque. White, the canvas of a
+  frame, is under them when none is opaque; whether a theme leaves a frame with
+  no opaque background is seen in the app alone.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on

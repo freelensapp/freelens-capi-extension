@@ -33,6 +33,7 @@ import {
   rowCountProblems,
   tooltipProblems,
   treeWindowProblems,
+  underOf,
 } from "../../e2e/scripts/pre-review-checks.mts";
 import {
   extensionPageAddress,
@@ -461,7 +462,7 @@ export interface ReadMark {
 // Each is told by its row: the Cluster of a row of the page, the id of a row of the tree, or the label of a row of the
 // details.
 export async function readMarks(root: Locator): Promise<ReadMark[]> {
-  return root.evaluate((element, tokens) => {
+  const marks = await root.evaluate((element, tokens) => {
     const marks: ReadMark[] = [];
 
     // The color of a token, read through an element made for it in the frame, and removed (F5).
@@ -509,10 +510,14 @@ export async function readMarks(root: Locator): Promise<ReadMark[]> {
             )
           : [...row.querySelectorAll("[data-tone]")]
       ).indexOf(mark);
-      let under = mark.parentElement;
+      // The backgrounds of the elements under the mark, from the nearest, every one that is not transparent, which
+      // `underOf` composes: one with an alpha lets the next show through it.
+      const layers: string[] = [];
 
-      while (under !== null && ["rgba(0, 0, 0, 0)", "transparent"].includes(getComputedStyle(under).backgroundColor)) {
-        under = under.parentElement;
+      for (let under = mark.parentElement; under !== null; under = under.parentElement) {
+        const background = getComputedStyle(under).backgroundColor;
+
+        if (!["rgba(0, 0, 0, 0)", "transparent"].includes(background)) layers.push(background);
       }
 
       const word = (mark.textContent ?? "").trim();
@@ -536,12 +541,17 @@ export async function readMarks(root: Locator): Promise<ReadMark[]> {
           unknown,
           color: style.color,
           background: style.backgroundColor,
-          under: under === null ? "rgb(255, 255, 255)" : getComputedStyle(under).backgroundColor,
+          under: layers.join(";"),
         },
       });
     }
     return marks;
   }, TONE_TOKENS);
+
+  return marks.map((mark) => ({
+    ...mark,
+    contrast: { ...mark.contrast, under: underOf(mark.contrast.under.split(";").filter((layer) => layer !== "")) },
+  }));
 }
 
 // The widths of the frame: of its window and of its document, and, on the page of the tree, of the content of its list

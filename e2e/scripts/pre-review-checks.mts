@@ -599,6 +599,21 @@ export interface MarkContrast {
   readonly under: string;
 }
 
+// The color under a mark, from the backgrounds of the elements under it that are not transparent, the nearest first:
+// each is composed over those after it, from the first that is opaque, and the farthest over white, the canvas of a
+// frame whose elements give none (P11).
+export function underOf(layers: readonly string[]): string {
+  const colors = layers.map(parseColor);
+
+  if (colors.some((color) => color === undefined)) return layers.join("; ");
+
+  const opaque = colors.findIndex((color) => (color as Rgba).a >= 1);
+  const stack = (opaque === -1 ? colors : colors.slice(0, opaque + 1)) as Rgba[];
+  const color = stack.reduceRight<Rgba>((below, over) => composed(over, below), { r: 255, g: 255, b: 255, a: 1 });
+
+  return `rgb(${[color.r, color.g, color.b].map((channel) => Math.round(channel * 10) / 10).join(", ")})`;
+}
+
 // The ratio of the word of a mark on its background composed over what is under it.
 export function contrastOf(mark: MarkContrast): number | undefined {
   const color = parseColor(mark.color);

@@ -33,6 +33,7 @@ import {
   storageProblems,
   tooltipProblems,
   treeWindowProblems,
+  underOf,
   widthProblems,
 } from "../e2e/scripts/pre-review-checks.mts";
 import { writesOfAnyGroup, writesOfTheFrame } from "../integration/__tests__/tree-checks";
@@ -451,6 +452,16 @@ describe("the colors, in the forms of F5 (P10)", () => {
     expect(colorProblems(WHERE, [{ ...mark, color: "rgb(142, 146, 151)", holder: "rgb(85, 85, 85)" }])).toEqual([
       `${WHERE}: the mark Healthy of the row freelens-capi-healthy: the word is rgb(142, 146, 151), not the color of what holds it, rgb(85, 85, 85)`,
     ]);
+  });
+});
+
+describe("the color under a mark (P11)", () => {
+  it("compose the backgrounds under a mark from the first that is opaque, over white when none is", () => {
+    expect(underOf(["rgb(30, 30, 30)", "rgb(255, 255, 255)"])).toBe("rgb(30, 30, 30)");
+    expect(underOf(["rgba(0, 0, 0, 0.5)", "rgb(255, 0, 0)"])).toBe("rgb(127.5, 0, 0)");
+    expect(underOf(["rgba(0, 0, 0, 0.5)"])).toBe("rgb(127.5, 127.5, 127.5)");
+    expect(underOf([])).toBe("rgb(255, 255, 255)");
+    expect(underOf(["no color"])).toBe("no color");
   });
 });
 
