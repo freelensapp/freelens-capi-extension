@@ -26,6 +26,7 @@ import {
   viewName,
 } from "../e2e/scripts/pre-review-catalog.mts";
 import { SET_STATES } from "../e2e/scripts/sets.mts";
+import { CLUSTER_SIDEBAR } from "../integration/__tests__/extension-pages";
 
 import type { Entry, NotOpened } from "../e2e/scripts/pre-review-catalog.mts";
 
@@ -366,5 +367,20 @@ describe("the states that no walk opens (SPEC-0007, P7)", () => {
       "C: the pending proof src/renderer/index.test.tsx is there: SPEC-0099 brings it",
       "E: no proof",
     ]);
+  });
+});
+
+describe("the subtree that the readers of a place read (P10)", () => {
+  // The function of the walk that gives it, read as text: the walk drives Freelens, which no unit case starts.
+  const walk = readFileSync(join(repository, "integration/__tests__/pre-review-walk.ts"), "utf8");
+  const rootOf = walk.slice(
+    walk.indexOf("export function rootOf("),
+    walk.indexOf("\n}\n", walk.indexOf("export function rootOf(")),
+  );
+
+  it("find the sidebar of a frame by the test id that the host draws on it, for which the helpers wait as a frame starts", () => {
+    expect(CLUSTER_SIDEBAR).toBe("cluster-sidebar");
+    expect(rootOf).toMatch(/case "sidebar":\s*return frame\.getByTestId\(CLUSTER_SIDEBAR\);/);
+    expect(rootOf).not.toMatch(/\.Sidebar/);
   });
 });

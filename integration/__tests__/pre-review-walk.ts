@@ -62,6 +62,7 @@ import {
   openExtensionPage,
   selectNamespaces,
 } from "./extension-helpers";
+import { CLUSTER_SIDEBAR } from "./extension-pages";
 import { shoot } from "./theme-shots";
 import { lineProblems, partsProblems } from "./tree-checks";
 import {
@@ -707,7 +708,7 @@ export function rootOf(frame: Frame, entry: Entry): Locator {
     case "node-details":
       return detailsOf(frame);
     case "sidebar":
-      return frame.locator(".Sidebar");
+      return frame.getByTestId(CLUSTER_SIDEBAR);
   }
 }
 

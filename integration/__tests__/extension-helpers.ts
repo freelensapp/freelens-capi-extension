@@ -16,7 +16,7 @@ import { promisify } from "node:util";
 import { chromium } from "playwright";
 import { PRINTER_FIELDS, printerFieldsOf } from "./definition-fields";
 import { API_KUBE_PREFIX, isExpectedRefusal, isExpectedThrottling, isRefusedModuleLoad } from "./expected-refusals";
-import { entryBeforeOpening, extensionName, extensionPageAddress } from "./extension-pages";
+import { CLUSTER_SIDEBAR, entryBeforeOpening, extensionName, extensionPageAddress } from "./extension-pages";
 
 import type { Browser, ConsoleMessage, Frame, Locator, Page, Request } from "playwright";
 
@@ -903,7 +903,7 @@ export async function openCluster(session: AppSession, name: string): Promise<Fr
     throw new Error(`The cluster ${name} has no frame`);
   }
 
-  await untilFrameRenders(session, frame, "[data-testid=cluster-sidebar]", before, async () => {
+  await untilFrameRenders(session, frame, `[data-testid=${CLUSTER_SIDEBAR}]`, before, async () => {
     await frame.evaluate(() => globalThis.location.reload());
   });
 
@@ -1036,7 +1036,7 @@ export async function reloadClusterFrame(session: AppSession, frame: Frame) {
   await untilFrameRenders(
     session,
     frame,
-    "html:not([data-capi-reloading]) [data-testid=cluster-sidebar]",
+    `html:not([data-capi-reloading]) [data-testid=${CLUSTER_SIDEBAR}]`,
     before,
     reload,
   );
