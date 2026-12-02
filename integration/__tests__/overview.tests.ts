@@ -1,0 +1,1550 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+// The session of the overview of a management cluster (SPEC-0006, "Tests", "In Freelens, on the definitions and the
+// fixtures"), on the cluster of the definitions with the fixtures of every state, each in its namespace, the
+// namespaces of every state selected in the filter of the page, the root page 1280 by 900 CSS pixels. It reads what it
+// expects from `overview-expectations.ts`, written by hand, added up over the states that it selects:
+//
+// 1. the entry and the page: the two children of the root entry, text only, the overview first, marked active with
+//    the root entry; the title and the namespace filter of the host in the header, whose choice sets the namespaces
+//    that the list loads, read from the requests of the frame; and no row of the list drawn while the counts of the
+//    filter show the spinner of the host, which an observer of the DOM records from the click on the entry (P1, P12);
+// 2. the numbers as charts, the legend of each ring with its counts and the color of the token of each group, its
+//    title a button with the noun and the total; then as cards, picked in the preferences of the root frame with no
+//    load of the frame, each card one button with its title, its total, its share healthy, its count failing and its
+//    statuses in the order of P4, each part of its bar in the value of its token; and 1024 px wide, the panels in
+//    fewer columns, no part scrolling inside and the page not across (P4, P9, P16);
+// 3. what needs a look: the Clusters of the expectations, the Cluster of `kamaji-healthy` not among them, its activity
+//    Unknown with the note of SPEC-0028, P9 with "Every Cluster"; the cell Where of each Cluster listed, every cell
+//    one line, the parts of the cells of Activity and Condition apart, the rows sorted by Condition, worst first; the
+//    list drawing twenty rows in a height of its own, scrolling them itself, and the page scrolling as a whole; and
+//    whether the list layout draws its rows in a column whose height the page gives, which it records (P5, P6);
+// 4. the filter: each button with its count, the one of the list pressed, "Every Cluster", "Unhealthy" and "Stale",
+//    each press an entry of the history that Back undoes (P2, P7);
+// 5. the doors of the parts: the card of the Machines, the first group of "Why", and the counts of the Clusters of
+//    `control-plane-kamaji` and of `control-plane-kubeadm`, each writing `show` and moving the focus to the button of
+//    the filter, in view; whether the page could bring the header of the list into view there, which it records; and
+//    the same doors by the keyboard (P8, P10, P14);
+// 6. what is changing: the rows of the expectations in the order of P9, the button that shows every Cluster that is
+//    changing; the name of a Cluster opening its details at 480 px of the frame, Escape closing them with the focus
+//    back on the name, and the part of the column Through opening the tree at its node (P9, P11);
+// 7. the providers: the five rows in their order, `infrastructure-docker` with the inventory of `no-status`, the others
+//    N/A with why, their types, and Not known with why in the column Controller; the inventory read whatever the
+//    filter selects (P3, P10);
+// 8. live, on `healthy`: a status written on a worker Machine through the status subresource moves it to Unhealthy in
+//    the numbers, lists its Cluster with the Machine in its cell Where, and adds a group to "Why", with no reload; the
+//    session undoes it, also when a check failed (P13);
+// 9. the details over the overview, from a click on a row: their row Tree opens the tree of the Cluster, a reference
+//    of Cluster API opens the tree at its node, and no door opens the details of the host for an object of Cluster
+//    API (P11; SPEC-0001, A7);
+// 10. the check of "Safety": every request of the frame to the groups that the overview reads is a GET, a list or a
+//    watch, and every object of the fixtures has the version that it had or that a write of the session gave it.
+//
+// The session writes to the cluster of the definitions alone, through the scripts of the test environment, which
+// check the target before every request: the status of one worker Machine of `healthy`, which it undoes. It records
+// the version that the answer to each write gives, and fails at once when it is the one before the write, so that the
+// check of "Safety" tells its writes from those of the frame (kit, `docs/testing.md`, "Checks worth trusting").
+//
+// Its planted run: TEST_PLANT_WRITE patches a label of a fixture from the frame, and the check of "Safety" fails. With
+// TEST_SCREENSHOTS_DIR set the session takes the screenshots of the check of the themes; with TEST_THEME and
+// TEST_THEME_VARIANT set it checks the theme that the profile names (SPEC-0006, "Manual verification").
+//
+// The marks of the fixtures hold for 25 minutes after their apply: the session fails at its start, saying so, when the
+// Clusters of the fixtures were created longer ago (SPEC-0004, "Notes and deviations").
+
+import { mkdirSync } from "node:fs";
+import * as path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { openDefinitions } from "../../e2e/scripts/commands.mts";
+import { fixtureResourcesOn } from "../../e2e/scripts/fixtures.mts";
+import { statesOf } from "../../e2e/scripts/sets.mts";
+import {
+  appReady,
+  connectApp,
+  disconnectKindCluster,
+  expectNoKamajiExtension,
+  installExtension,
+  navigateCluster,
+  openExtensionPage,
+  openKindCluster,
+  recordRequests,
+  selectNamespaces,
+} from "./extension-helpers";
+import { entryBeforeOpening, extensionPageAddress, ROOT_ENTRY } from "./extension-pages";
+import {
+  EXPECTED_CHANGES,
+  EXPECTED_LOOKS,
+  EXPECTED_REASONS,
+  GROUP_ORDER,
+  groupLabel,
+  mergedReasons,
+  summedPanel,
+  whereLinesOfReasons,
+  whereOfReasons,
+} from "./overview-expectations";
+import { partsProblems } from "./tree-checks";
+import { TREE_CLUSTERS } from "./tree-expectations";
+import { detailsOf, rendered, TREE_PAGE, tooltipLines, treeOf, until } from "./tree-page";
+
+import type { Frame, Locator, Page } from "playwright";
+
+import type { DefinitionsSession } from "../../e2e/scripts/commands.mts";
+import type { AppSession, SentRequest } from "./extension-helpers";
+import type { MeasuredMarksCell } from "./tree-checks";
+
+const viewTimeout = { timeout: 60 * 1000 };
+const stepTimeout = 300 * 1000;
+const VIEWPORT = { width: 1280, height: 900 };
+const NARROW = { width: 1024, height: 900 };
+
+// The minutes after the apply of the fixtures within which the marks of the expectations hold.
+const WINDOW_MINUTES = 25;
+
+// The left edge of the drawer of the host in a frame 1205 px wide, as the probe of SPEC-0005 measured it (H19).
+const DRAWER_LEFT = 480;
+
+// The list draws twenty rows of 33 px in a height of its own (P6).
+const LIST_ROWS = 20;
+
+const OVERVIEW = extensionPageAddress("overview");
+// The entries of the sidebar: the root entry of the extension and its two children (P1).
+const ROOT_ITEM = entryBeforeOpening(OVERVIEW) as string;
+const OVERVIEW_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}overview`;
+const CLUSTERS_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}clusters`;
+
+// The panels of P4, by the kind in their test ids, with their nouns.
+const PANELS: readonly (readonly [kind: string, noun: string])[] = [
+  ["Cluster", "Clusters"],
+  ["ControlPlane", "Control planes"],
+  ["MachineDeployment", "MachineDeployments"],
+  ["MachinePool", "MachinePools"],
+  ["Machine", "Machines"],
+  ["ClusterClass", "ClusterClasses"],
+];
+
+// The order of the health of a Cluster by which the list sorts its column Condition at first, worst first, a Cluster
+// with no health last (SPEC-0004, P11).
+const HEALTH_RANK = ["Unhealthy", "Degraded", "Unknown", "Healthy"];
+
+// The providers of the cluster of the definitions, the rows of the part of the providers in their order (P10).
+const PROVIDERS = [
+  "cluster-api",
+  "bootstrap-kubeadm",
+  "control-plane-kamaji",
+  "control-plane-kubeadm",
+  "infrastructure-docker",
+];
+const PROVIDER_TYPES: Readonly<Record<string, string>> = {
+  "cluster-api": "CoreProvider",
+  "bootstrap-kubeadm": "BootstrapProvider",
+  "control-plane-kamaji": "ControlPlaneProvider",
+  "control-plane-kubeadm": "ControlPlaneProvider",
+  "infrastructure-docker": "InfrastructureProvider",
+};
+
+// The `Provider` of `clusterctl` of `no-status`, the inventory of the cluster of the definitions.
+const INVENTORY = { label: "infrastructure-docker", version: "v1.14.4", type: "InfrastructureProvider" };
+
+// The status that step 8 writes on a worker Machine of `healthy`.
+const NOT_READY = {
+  type: "Ready",
+  status: "False",
+  reason: "NotReady",
+  message: "Ready set to False by the session of the overview",
+} as const;
+const NOT_READY_WORKER = "freelens-capi-healthy-md-0-m9x7h-m5gtb-5pzv9";
+
+// The note of the activity Unknown of a Kamaji Cluster (SPEC-0028, P9).
+const KAMAJI_NOTE =
+  "has none of the conditions RollingOut, ScalingUp and ScalingDown, so whether it rolls out or scales cannot be read.";
+
+const states = statesOf(["all"]);
+const STATES = states.map((state) => state.name);
+const namespaces = states.map((state) => state.namespace);
+// The namespace of a state that needs no look, which the filter adds in step 1, so that the step reads the list of its
+// Clusters that the choice makes.
+const LATE = states.find((state) => state.name === "without-topology")?.namespace ?? "";
+const folder = process.env.TEST_SCREENSHOTS_DIR || undefined;
+
+// The namespace and the name of the Cluster of a state, and its id, `<namespace>/<name>`.
+function clusterOf(state: string): { namespace: string; name: string; id: string } {
+  const found = states.find((each) => each.name === state);
+
+  if (found === undefined) throw new Error(`No state ${state}`);
+  return { namespace: found.namespace, name: TREE_CLUSTERS[state], id: `${found.namespace}/${TREE_CLUSTERS[state]}` };
+}
+
+// The state of a Cluster, by its id.
+function stateOfCluster(id: string): string {
+  const found = STATES.find((state) => clusterOf(state).id === id);
+
+  if (found === undefined) throw new Error(`No state has the Cluster ${id}`);
+  return found;
+}
+
+// The Clusters that need a look over every state, by their ids, sorted.
+const LOOKS = STATES.flatMap((state) => EXPECTED_LOOKS[state] ?? []).sort();
+
+async function open(): Promise<DefinitionsSession | undefined> {
+  try {
+    return await openDefinitions();
+  } catch (error) {
+    const reason = `the cluster of the definitions cannot be reached through the scripts: ${error instanceof Error ? error.message : error}`;
+
+    if (process.env.CI) throw new Error(`Cannot run the session of the overview: ${reason}`);
+    console.warn(`Skipping the session of the overview: ${reason}`);
+    return undefined;
+  }
+}
+
+const definitions = (await appReady({ cluster: true, namespace: clusterOf("healthy").namespace }))
+  ? await open()
+  : undefined;
+
+describe.skipIf(definitions === undefined)("the overview of a management cluster (SPEC-0006)", () => {
+  const cluster = definitions as DefinitionsSession;
+  let session: AppSession | undefined;
+  let frame: Frame | undefined;
+  let recorder: { requests(): SentRequest[]; stop(): void } | undefined;
+  // The moment from which the frame shows a page of the extension, before which the host may show the page that it
+  // restored as the cluster opened, whose requests are its own.
+  let from = Number.POSITIVE_INFINITY;
+  let before: Map<string, string> | undefined;
+  // The version that each write of the session gave an object, by kind, namespace and name.
+  const ownWrites = new Map<string, string>();
+  // What the session wrote and did not undo yet, with how to undo it, which its end runs.
+  const pending = new Map<string, () => void>();
+
+  function opened(): { session: AppSession; frame: Frame } {
+    if (!session || !frame) throw new Error("The cluster is not open");
+    return { session, frame };
+  }
+
+  function versionOf(resource: string, namespace: string, name: string): string {
+    return cluster
+      .kubectl([
+        "get",
+        resource,
+        name,
+        "--namespace",
+        namespace,
+        "--ignore-not-found",
+        "--output",
+        "jsonpath={.metadata.resourceVersion}",
+      ])
+      .trim();
+  }
+
+  function recordWrite(key: string, previous: string, version: string, what: string) {
+    if (version === "" || version === previous) {
+      throw new Error(
+        `${what} gave the version ${version || "(none)"}, which it had before the write: the session cannot record its own write`,
+      );
+    }
+    ownWrites.set(key, version);
+  }
+
+  // The version of every object of the fixtures, by kind, namespace and name.
+  function versionsOfFixtures(): Map<string, string> {
+    const listed = cluster.kubectl([
+      "get",
+      fixtureResourcesOn("definitions").join(","),
+      "--all-namespaces",
+      "--output",
+      'jsonpath={range .items[*]}{.kind}{"\\t"}{.metadata.namespace}{"\\t"}{.metadata.name}{"\\t"}{.metadata.resourceVersion}{"\\n"}{end}',
+    ]);
+
+    return new Map(
+      listed
+        .split("\n")
+        .filter((line) => line.length > 0)
+        .map((line) => line.split("\t"))
+        .filter(([, namespace]) => namespaces.includes(namespace ?? ""))
+        .map(([kind, namespace, name, version]) => [`${kind}/${namespace}/${name}`, version ?? ""]),
+    );
+  }
+
+  // Takes a screenshot of the root window into the folder of the screenshots, when there is one.
+  async function shot(name: string) {
+    if (folder === undefined) return;
+
+    const file = path.join(folder, `overview-${name}.png`);
+
+    await opened().session.window.screenshot({ path: file });
+    console.log(`screenshot ${file}`);
+  }
+
+  function overviewOf(): Locator {
+    return opened().frame.getByTestId("capi-overview-page");
+  }
+
+  // The overview, opened by its address, with the value of `show` given, once its list shows rows or says that it has
+  // none.
+  async function openOverview(show?: string): Promise<Locator> {
+    await navigateCluster(
+      opened().frame,
+      show === undefined ? OVERVIEW : `${OVERVIEW}?show=${encodeURIComponent(show)}`,
+    );
+
+    const overview = overviewOf();
+
+    await overview.getByTestId("capi-overview-providers").waitFor(viewTimeout);
+    return overview;
+  }
+
+  // The list of the overview, and its rows.
+  function listOf(overview: Locator): Locator {
+    return overview.locator(".KubeObjectListLayout");
+  }
+
+  function rowsOf(overview: Locator): Locator {
+    return listOf(overview)
+      .locator(".TableRow")
+      .filter({ has: opened().frame.getByTestId("capi-overview-name") });
+  }
+
+  // The ids of the Clusters of the rows that the list draws, in their order.
+  async function rowIds(overview: Locator): Promise<string[]> {
+    return rowsOf(overview).evaluateAll((rows) =>
+      rows.map((row) => {
+        const name = row.querySelector<HTMLElement>("[data-capi-cluster]")?.dataset.capiCluster ?? "";
+
+        return name;
+      }),
+    );
+  }
+
+  // The address that a name of the list carries is that of the details, `<namespace>/<name>` or `<name>` for a Cluster
+  // of `default`: the list of the fixtures has none there.
+  function idsOf(addresses: readonly string[]): string[] {
+    return [...addresses].sort();
+  }
+
+  // Every Cluster that the list keeps, read by scrolling it from its top to its end.
+  async function allRowIds(overview: Locator): Promise<string[]> {
+    const scroller = listOf(overview).locator(".VirtualList .list, .VirtualList > div").first();
+    const seen = new Set<string>();
+
+    await scroller.evaluate((element) => {
+      element.scrollTop = 0;
+    });
+    for (;;) {
+      await rendered(scroller);
+      for (const id of await rowIds(overview)) seen.add(id);
+
+      const moved = await scroller.evaluate((element) => {
+        const before = element.scrollTop;
+
+        element.scrollTop = before + element.clientHeight / 2;
+        return element.scrollTop !== before;
+      });
+
+      if (!moved) break;
+    }
+    await scroller.evaluate((element) => {
+      element.scrollTop = 0;
+    });
+    return [...seen].sort();
+  }
+
+  // The button of the filter of a value, by the value that it writes, `""` for the Clusters that need a look.
+  function filterButton(overview: Locator, value: string): Locator {
+    return overview.locator(`[data-testid="capi-overview-filter"][data-capi-filter="${value}"]`);
+  }
+
+  // The words and the count of each button of the filter, by its value, once no count waits.
+  async function filterButtons(overview: Locator): Promise<{ value: string; text: string; pressed: boolean }[]> {
+    await until(
+      "the counts of the filter",
+      async () => (await overview.getByTestId("capi-overview-filter-spinner").count()) === 0,
+    );
+    return overview.getByTestId("capi-overview-filter").evaluateAll((buttons) =>
+      buttons.map((button) => ({
+        value: button.getAttribute("data-capi-filter") ?? "",
+        text: (button.textContent ?? "").trim(),
+        pressed: button.getAttribute("aria-pressed") === "true",
+      })),
+    );
+  }
+
+  // The value of `show` in the address of the frame.
+  function showOf(): string | null {
+    return new URL(opened().frame.url()).searchParams.get("show");
+  }
+
+  // The test id and the value of the element that has the focus in the frame.
+  function focused(): Promise<{ testId: string | null; filter: string | null; inView: boolean }> {
+    return opened().frame.evaluate(() => {
+      const element = document.activeElement as HTMLElement | null;
+      const box = element?.getBoundingClientRect();
+
+      return {
+        testId: element?.getAttribute("data-testid") ?? null,
+        filter: element?.getAttribute("data-capi-filter") ?? null,
+        inView:
+          box !== undefined && box.top >= 0 && box.bottom <= document.documentElement.clientHeight && box.height > 0,
+      };
+    });
+  }
+
+  // The lines of a tooltip, each line of a block of text a line.
+  async function linesOf(target: Locator): Promise<string[]> {
+    return (await tooltipLines(opened().frame, opened().session.window, target))
+      .flatMap((line) => line.split("\n"))
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+  }
+
+  // The words of the groups of "Why", every group shown, each `<kind> | <group> | <rests on> | <objects> | <Clusters>`.
+  async function reasonRows(overview: Locator): Promise<string[]> {
+    const why = overview.getByTestId("capi-overview-why");
+
+    await until(
+      "the groups of Why",
+      async () => (await why.getByTestId("capi-overview-why-spinner").count()) === 0 && (await why.count()) > 0,
+    );
+    if ((await why.getByTestId("capi-overview-why-all").count()) > 0) {
+      await why.getByTestId("capi-overview-why-all").click();
+    }
+    return why
+      .getByTestId("capi-overview-why-row")
+      .evaluateAll((rows) =>
+        rows.map((row) =>
+          [...row.querySelectorAll(":scope > .TableCell")].map((cell) => (cell.textContent ?? "").trim()).join(" | "),
+        ),
+      );
+  }
+
+  // Back in the frame, as the button of the browser does.
+  async function back() {
+    await opened().frame.evaluate(() => globalThis.history.back());
+  }
+
+  // A mark in the frame of the cluster, which a load of the frame takes away.
+  async function markFrame(): Promise<void> {
+    await opened().frame.evaluate(() => {
+      (globalThis as unknown as { capiOverviewMark?: number }).capiOverviewMark = 1;
+    });
+  }
+
+  async function frameMarked(): Promise<boolean> {
+    return opened().frame.evaluate(
+      () => (globalThis as unknown as { capiOverviewMark?: number }).capiOverviewMark === 1,
+    );
+  }
+
+  // The style of the overview, picked by its tile in the preferences of the root frame (H12), and the cluster shown
+  // again, with no load of its frame (H2, H18).
+  async function pickStyle(style: "charts" | "cards") {
+    const { window } = opened().session;
+    const id = new URL(opened().frame.url()).host.split(".")[0];
+
+    await navigateRoot(window, "/preferences/personalization");
+    await window.getByTestId(`overview-style-${style}`).click();
+    await until(`the overview style ${style}`, () =>
+      window
+        .evaluate(() => globalThis.FreelensExtensionApi.Common?.App.Preferences.getOverviewStyle())
+        .then((value) => value === style),
+    );
+    await navigateRoot(window, `/cluster/${id}`);
+    await overviewOf().waitFor(viewTimeout);
+  }
+
+  beforeAll(async () => {
+    const { namespace, name } = clusterOf("healthy");
+    const created = Date.parse(
+      cluster.kubectl([
+        "get",
+        "clusters.v1beta2.cluster.x-k8s.io",
+        name,
+        "--namespace",
+        namespace,
+        "--output",
+        "jsonpath={.metadata.creationTimestamp}",
+      ]),
+    );
+    const minutes = (Date.now() - created) / 60000;
+
+    if (!(minutes <= WINDOW_MINUTES)) {
+      throw new Error(
+        `The fixtures were applied ${Math.round(minutes)} minutes ago: the expectations hold for ${WINDOW_MINUTES} minutes after the apply. Apply them again with pnpm e2e:fixtures:up all`,
+      );
+    }
+    if (folder !== undefined) mkdirSync(folder, { recursive: true });
+    before = versionsOfFixtures();
+    session = await connectApp();
+    await session.window.setViewportSize(VIEWPORT);
+    recorder = recordRequests(session.window);
+    await installExtension(session);
+    await expectNoKamajiExtension(session);
+    frame = await openKindCluster(session);
+    await openExtensionPage(frame, "clusters");
+    await frame.getByTestId("capi-clusters-page").waitFor(viewTimeout);
+    from = Date.now();
+    await selectNamespaces(
+      frame,
+      namespaces.filter((each) => each !== LATE),
+    );
+  }, stepTimeout);
+
+  afterAll(async () => {
+    const failures: unknown[] = [];
+    const attempt = async <T>(step: () => T | Promise<T>, otherwise: T): Promise<T> => {
+      try {
+        return await step();
+      } catch (error) {
+        failures.push(error);
+        return otherwise;
+      }
+    };
+    const errors = await attempt(async () => (await session?.stopCollecting()) ?? [], [] as string[]);
+
+    recorder?.stop();
+    for (const [what, undo] of pending) {
+      await attempt(() => {
+        console.log(`the end of the session undoes ${what}`);
+        undo();
+      }, undefined);
+    }
+    if (session) {
+      const app = session;
+
+      await attempt(() => app.window.setViewportSize(VIEWPORT), undefined);
+      await attempt(() => disconnectKindCluster(app), undefined);
+      await attempt(() => app.close(), undefined);
+    }
+    await attempt(() => cluster.close(), undefined);
+
+    const failed = [
+      ...(errors.length === 0 ? [] : [`The app logged errors:\n${errors.join("\n")}`]),
+      ...failures.map(
+        (failure) => `The end of the session failed: ${failure instanceof Error ? failure.message : String(failure)}`,
+      ),
+    ];
+
+    if (failed.length > 0) throw new Error(failed.join("\n\n"));
+  }, stepTimeout);
+
+  it("applies the theme and the variant that the profile names, in the root frame and in that of the cluster (the theme)", async () => {
+    const { session, frame } = opened();
+    const theme = process.env.TEST_THEME || undefined;
+    const variant = process.env.TEST_THEME_VARIANT || undefined;
+
+    if (theme === undefined && variant === undefined) {
+      console.log("TEST_THEME and TEST_THEME_VARIANT are not set: the theme is not checked");
+      return;
+    }
+    for (const [where, page] of [
+      ["the root frame", session.window],
+      ["the frame of the cluster", frame],
+    ] as const) {
+      const active = await page.evaluate(() => {
+        const current = globalThis.FreelensExtensionApi.Renderer?.Theme.activeTheme.get();
+
+        return { name: current?.name, type: current?.type, light: document.body.classList.contains("theme-light") };
+      });
+
+      console.log(`${where}: the theme ${active.name}, ${active.type}`);
+      if (theme !== undefined) expect(active.name, where).toBe(theme);
+      if (variant !== undefined) expect(active.type, where).toBe(variant);
+      expect(active.light, where).toBe(active.type === "light");
+    }
+  });
+
+  it(
+    "step 1: opens the overview from the first child of the root entry, text only and marked active, with the title and the namespace filter of the host, which sets the namespaces that the list loads, and draws no row of the list before the first pass has ended (P1, P12; H8, H9, H19)",
+    async () => {
+      const { session, frame } = opened();
+      const children = () =>
+        frame.evaluate(
+          ({ root }) =>
+            [...document.querySelectorAll(`[data-testid="${root}"] [data-parent-id-test="${root}"]`)].map((child) => ({
+              id: child.getAttribute("data-testid") ?? "",
+              text: (child.querySelector(":scope > a")?.textContent ?? "").trim(),
+              // The icons of the entry, but the pin of the favorites, which the host gives every child.
+              icons: [...child.querySelectorAll(":scope > a .Icon, :scope > a svg")].filter(
+                (icon) => !(icon.closest("[data-testid]")?.getAttribute("data-testid") ?? "").startsWith("pin-icon-"),
+              ).length,
+              active: child.getAttribute("data-is-active-test"),
+            })),
+          { root: ROOT_ITEM },
+        );
+
+      // The children show while the root entry is expanded: a click on its link expands it, and navigates nowhere (H8).
+      if ((await children()).length === 0) {
+        await frame.evaluate((root) => {
+          document.querySelector<HTMLElement>(`[data-testid="link-for-${root}"]`)?.click();
+        }, ROOT_ITEM);
+        await until("the children of the root entry", async () => (await children()).length > 0);
+      }
+      expect((await children()).map((child) => [child.id, child.text])).toEqual([
+        [OVERVIEW_ITEM, "Management Cluster"],
+        [CLUSTERS_ITEM, "Workload Clusters"],
+      ]);
+      expect((await children()).map((child) => child.icons)).toEqual([0, 0]);
+
+      // An observer of the DOM records, from the click on, every list of rows that the overview draws, with whether the
+      // counts of the filter show the spinner of the host meanwhile (P12).
+      await frame.evaluate(() => {
+        const records: { rows: number; spinner: boolean; listSpinner: boolean }[] = [];
+        const read = () => {
+          const page = document.querySelector('[data-testid="capi-overview-page"]');
+
+          if (!page) return;
+          records.push({
+            rows: page.querySelectorAll('.KubeObjectListLayout .TableRow [data-testid="capi-overview-name"]').length,
+            spinner: page.querySelector('[data-testid="capi-overview-filter-spinner"]') !== null,
+            listSpinner: page.querySelector(".KubeObjectListLayout .Spinner") !== null,
+          });
+        };
+        const observer = new MutationObserver(read);
+
+        observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+        (globalThis as unknown as { capiOverviewDraws?: unknown }).capiOverviewDraws = { records, observer };
+      });
+      await frame.evaluate((item) => {
+        document.querySelector<HTMLElement>(`[data-testid="link-for-${item}"]`)?.click();
+      }, OVERVIEW_ITEM);
+
+      const overview = overviewOf();
+
+      await overview.waitFor(viewTimeout);
+      expect(new URL(frame.url()).pathname).toBe(OVERVIEW);
+      await until("the first pass of the evaluation", async () => (await rowsOf(overview).count()) > 0);
+
+      const draws = await frame.evaluate(() => {
+        const recorded = (
+          globalThis as unknown as {
+            capiOverviewDraws: {
+              records: { rows: number; spinner: boolean; listSpinner: boolean }[];
+              observer: MutationObserver;
+            };
+          }
+        ).capiOverviewDraws;
+
+        recorded.observer.disconnect();
+        return recorded.records;
+      });
+
+      console.log(
+        `step 1: ${draws.length} mutations recorded from the click; with the spinner of the counts ${draws.filter((draw) => draw.spinner).length}, of the list ${draws.filter((draw) => draw.listSpinner).length}`,
+      );
+      expect(draws.filter((draw) => draw.rows > 0 && draw.spinner)).toEqual([]);
+
+      // The overview active, with the root entry, and the Clusters not.
+      const active = await frame.evaluate(
+        (ids) => ids.map((id) => document.querySelector(`[data-testid="${id}"]`)?.getAttribute("data-is-active-test")),
+        [ROOT_ITEM, OVERVIEW_ITEM, CLUSTERS_ITEM],
+      );
+
+      expect(active).toEqual(["true", "true", "false"]);
+
+      // The title and the namespace filter of the host in the header of the page (H4, H9).
+      expect(((await overview.locator("h5").first().textContent()) ?? "").trim()).toBe("Management Cluster");
+      await overview.locator("#capi-overview-namespace-filter").waitFor(viewTimeout);
+
+      // The choice of the filter sets the namespaces that the list loads: the namespace that it adds, the frame lists
+      // the Clusters there, and its Cluster joins "Every Cluster" (H19).
+      const chosen = Date.now();
+
+      await selectNamespaces(frame, namespaces);
+      await until(`the list of the Clusters of ${LATE}`, async () =>
+        (recorder?.requests() ?? []).some(
+          (request) =>
+            request.at >= chosen &&
+            request.method === "GET" &&
+            request.url.includes(`/apis/cluster.x-k8s.io/v1beta2/namespaces/${LATE}/clusters`),
+        ),
+      );
+      await shot("top-charts");
+      expect(await session.errors()).toEqual([]);
+    },
+    stepTimeout,
+  );
+
+  it(
+    "step 2: shows the numbers as charts and as cards, each count as the expectations give it, each group in the value of its token, and in fewer columns 1024 px wide, no part scrolling inside and the page not across (P4, P9, P16; H2, H3, H6)",
+    async () => {
+      const { session, frame } = opened();
+      const overview = await openOverview();
+
+      // The value of each token in the frame, as the theme gives it, in the form in which the browser computes a color.
+      const tokenValues = await frame.evaluate(
+        (tokens) => {
+          const probe = document.createElement("span");
+
+          document.body.append(probe);
+
+          const values = Object.fromEntries(
+            tokens.map((token) => {
+              probe.style.backgroundColor = token === "transparent" ? "transparent" : `var(--${token})`;
+              return [token, getComputedStyle(probe).backgroundColor];
+            }),
+          );
+
+          probe.remove();
+          return values;
+        },
+        [...new Set(GROUP_ORDER.map(([, token]) => token))],
+      );
+      const tokenOf = (words: string) => tokenValues[GROUP_ORDER.find(([each]) => each === words)?.[1] ?? ""] ?? "";
+
+      // As charts, the default of the profile (H2): the title of each ring a button with the noun and the total, and
+      // each badge of its legend the label and the count of a group, its mark in the value of its token (H6).
+      for (const [kind, noun] of PANELS) {
+        const expected = summedPanel(kind, STATES);
+        const total = expected.reduce((sum, group) => sum + group.count, 0);
+        const panel = overview.getByTestId(`capi-overview-panel-${kind}`);
+
+        await expect
+          .poll(
+            async () => ((await panel.getByTestId(`capi-overview-panel-${kind}-title`).textContent()) ?? "").trim(),
+            {
+              ...viewTimeout,
+              message: kind,
+            },
+          )
+          .toBe(`${noun} (${total})`);
+
+        const legend = await panel.locator(".LegendBadge").evaluateAll((badges) =>
+          badges.map((badge) => ({
+            text: (badge.textContent ?? "").trim(),
+            color: getComputedStyle(badge.querySelector(".StatusBrick") ?? badge).backgroundColor,
+          })),
+        );
+
+        expect(
+          legend.map((badge) => badge.text),
+          kind,
+        ).toEqual(expected.map((group) => `${groupLabel(group)}: ${group.count}`));
+        expect(
+          legend.map((badge) => badge.color),
+          kind,
+        ).toEqual(expected.map((group) => tokenOf(group.words)));
+      }
+
+      // As cards, picked in the preferences of the root frame, with no load of the frame (H12, H18); Charts again at
+      // the end, also when a check failed.
+      await markFrame();
+      try {
+        await pickStyle("cards");
+        expect(await frameMarked()).toBe(true);
+        for (const [kind, noun] of PANELS) {
+          const expected = summedPanel(kind, STATES);
+          const counted = expected.reduce((sum, group) => sum + group.count, 0);
+          const card = overview.locator(`button.StatusCard[data-testid="capi-overview-panel-${kind}"]`);
+
+          await card.waitFor(viewTimeout);
+
+          const read = await card.evaluate((element) => ({
+            title: (element.querySelector(".StatusCard-title")?.textContent ?? "").trim(),
+            total: (element.querySelector(".StatusCard-total")?.textContent ?? "").trim(),
+            health: (element.querySelector(".StatusCard-health")?.textContent ?? "").trim(),
+            failing: (element.querySelector(".StatusCard-failing")?.textContent ?? "").trim(),
+            statuses: [...element.querySelectorAll(".StatusCard-legendRow")].map(
+              (row) =>
+                `${(row.querySelector(".StatusCard-label")?.textContent ?? "").trim()} ${(row.querySelector(".StatusCard-count")?.textContent ?? "").trim()}`,
+            ),
+            segments: [...element.querySelectorAll<HTMLElement>(".StatusCard-segment")].map(
+              (segment) => getComputedStyle(segment).backgroundColor,
+            ),
+            buttons: element.querySelectorAll("button").length,
+          }));
+          const healthy = expected.find((group) => group.words === "Healthy")?.count ?? 0;
+          const failing = expected
+            .filter((group) => group.words === "Unhealthy" || group.words === "Unhealthy, past its threshold")
+            .reduce((sum, group) => sum + group.count, 0);
+
+          expect(read.title, kind).toBe(noun);
+          expect(read.total, kind).toBe(String(counted));
+          expect(read.health, kind).toBe(counted === 0 ? "" : `${Math.round((healthy / counted) * 100)}% healthy`);
+          expect(read.failing, kind).toBe(failing === 0 ? "" : `${failing} failing`);
+          expect(read.statuses, kind).toEqual(expected.map((group) => `${groupLabel(group)} ${group.count}`));
+          expect(read.segments, kind).toEqual(expected.map((group) => tokenOf(group.words)));
+          // The card is one button, with no button inside it.
+          expect(read.buttons, kind).toBe(0);
+        }
+        await shot("top-cards");
+        await overview.locator(".KubeObjectListLayout").scrollIntoViewIfNeeded();
+        await shot("list-cards");
+      } finally {
+        await pickStyle("charts");
+      }
+      expect(await frameMarked()).toBe(true);
+
+      // 1024 px wide: the panels in fewer columns, "Why" and "What is changing" as the width lets them, no part that
+      // scrolls inside, and the page not across (P4, P9; kit, `docs/design.md`, "Interaction and performance").
+      const layout = () =>
+        overview.evaluate((page) => {
+          const panels = [...page.querySelectorAll('[data-testid^="capi-overview-panel-"]')].filter((panel) =>
+            /^capi-overview-panel-[A-Za-z]+$/.test(panel.getAttribute("data-testid") ?? ""),
+          );
+          const firstTop = panels[0]?.getBoundingClientRect().top ?? 0;
+          const why = page.querySelector('[data-testid="capi-overview-why"]')?.getBoundingClientRect();
+          const changes = page.querySelector('[data-testid="capi-overview-changes"]')?.getBoundingClientRect();
+          const parts = [
+            ...page.querySelectorAll<HTMLElement>(
+              '[data-testid="capi-overview-why"], [data-testid="capi-overview-changes"], [data-testid="capi-overview-providers"], [data-testid="capi-overview-panels"]',
+            ),
+            ...panels,
+          ];
+
+          return {
+            columns: panels.filter((panel) => Math.abs(panel.getBoundingClientRect().top - firstTop) < 1).length,
+            sideBySide: why !== undefined && changes !== undefined && Math.abs(why.top - changes.top) < 1,
+            scrollingInside: parts
+              .filter(
+                (part) =>
+                  (part as HTMLElement).scrollHeight > (part as HTMLElement).clientHeight + 1 ||
+                  (part as HTMLElement).scrollWidth > (part as HTMLElement).clientWidth + 1,
+              )
+              .map((part) => part.getAttribute("data-testid") ?? ""),
+            across: page.scrollWidth > page.clientWidth + 1,
+          };
+        });
+      const wide = await layout();
+
+      await session.window.setViewportSize(NARROW);
+      try {
+        await rendered(overview);
+
+        const narrow = await layout();
+
+        console.log(
+          `step 2: 1280 px wide, ${wide.columns} columns of panels, Why and What is changing ${wide.sideBySide ? "side by side" : "one under the other"}; 1024 px wide, ${narrow.columns} columns, ${narrow.sideBySide ? "side by side" : "one under the other"}`,
+        );
+        expect(narrow.columns).toBeLessThan(wide.columns);
+        expect(wide.scrollingInside).toEqual([]);
+        expect(narrow.scrollingInside).toEqual([]);
+        expect(wide.across).toBe(false);
+        expect(narrow.across).toBe(false);
+      } finally {
+        await session.window.setViewportSize(VIEWPORT);
+      }
+      expect(await session.errors()).toEqual([]);
+    },
+    stepTimeout,
+  );
+
+  it(
+    "step 3: lists the Clusters that need a look, with their cell Where, every cell one line, sorted by Condition, worst first, twenty rows in a height of their own that scroll themselves, the page scrolling as a whole, and records whether the list layout draws its rows in a column whose height the page gives (P5, P6)",
+    async () => {
+      const { session, frame } = opened();
+      const overview = await openOverview();
+      const title = async () => ((await listOf(overview).locator(".header h5").first().textContent()) ?? "").trim();
+
+      await expect.poll(title, viewTimeout).toBe("Clusters that need a look");
+      await expect.poll(async () => idsOf(await allRowIds(overview)), viewTimeout).toEqual(LOOKS);
+      expect(LOOKS).not.toContain(clusterOf("kamaji-healthy").id);
+      // The count of the header counts the rows that the filter keeps.
+      expect(
+        ((await listOf(overview).locator(".header").first().textContent()) ?? "").includes(String(LOOKS.length)),
+      ).toBe(true);
+
+      // The cell Where of each Cluster listed, its words and the lines of its tooltip, from the groups of "Why" of its
+      // state; the stale ones, which the groups of "Why" do not count, left out.
+      for (const id of LOOKS) {
+        const state = stateOfCluster(id);
+        const row = await rowOfCluster(overview, id);
+        const where = row.getByTestId("capi-overview-where");
+        const text = ((await where.textContent()) ?? "").trim().replace(/ \(\d+ stale\)| \(stale\)/g, "");
+
+        expect(text, id).toBe(whereOfReasons(EXPECTED_REASONS[state] ?? []));
+
+        const said = new Map<string, number>();
+
+        for (const line of await linesOf(where)) {
+          const match = /^(\S+) \S+: (.+?), (.+)$/.exec(line);
+
+          if (match === null) continue;
+
+          const key = `${match[1]} | ${match[2]} | ${match[3]}`;
+
+          said.set(key, (said.get(key) ?? 0) + 1);
+        }
+        expect(Object.fromEntries(said), id).toEqual(whereLinesOfReasons(EXPECTED_REASONS[state] ?? []));
+      }
+
+      // Every cell of the rows drawn one line, read from the lines that the browser gives each text, and the parts of
+      // the cells of Activity and Condition at least 2 px apart (SPEC-0004, P12).
+      const lines = await listOf(overview).evaluate((list) =>
+        [...list.querySelectorAll(".TableRow")].flatMap((row) =>
+          [...row.querySelectorAll(":scope > .TableCell")].flatMap((cell) => {
+            const tops = new Set<number>();
+            const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+
+            for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+              if ((node.textContent ?? "").trim() === "" || node.parentElement?.closest('[role="tooltip"]')) continue;
+
+              const range = document.createRange();
+
+              range.selectNodeContents(node);
+              for (const rect of range.getClientRects()) {
+                if (rect.width > 0) tops.add(Math.round(rect.top / 4));
+              }
+            }
+            return tops.size > 1 ? [`${(cell.textContent ?? "").trim()}: ${tops.size} lines`] : [];
+          }),
+        ),
+      );
+
+      expect(lines).toEqual([]);
+
+      const cells: MeasuredMarksCell[] = await listOf(overview).evaluate((list) =>
+        [...list.querySelectorAll(".TableRow")].flatMap((row) =>
+          [
+            ...row.querySelectorAll<HTMLElement>(
+              '[data-testid="capi-cluster-activities"], [data-testid="capi-cluster-condition"]',
+            ),
+          ].map((cell) => ({
+            row: row.querySelector<HTMLElement>("[data-capi-cluster]")?.dataset.capiCluster ?? "",
+            testId: cell.getAttribute("data-testid") ?? "",
+            parts: [...cell.children].flatMap((part) => {
+              const box = part.getBoundingClientRect();
+
+              return part.getAttribute("role") === "tooltip" || box.width === 0 || box.height === 0
+                ? []
+                : [{ text: (part.textContent ?? "").trim(), left: box.left, right: box.right }];
+            }),
+          })),
+        ),
+      );
+
+      expect(cells.length).toBeGreaterThan(0);
+      expect(partsProblems(cells)).toEqual([]);
+
+      // Sorted by Condition at first, worst first (P6).
+      const healths = await rowsOf(overview).evaluateAll((rows) =>
+        rows.map((row) => row.querySelector('[data-testid="capi-cluster-health"]')?.getAttribute("data-word") ?? ""),
+      );
+      const ranks = healths.map((word) => {
+        const rank = HEALTH_RANK.indexOf(word);
+
+        return rank < 0 ? HEALTH_RANK.length : rank;
+      });
+
+      expect(ranks, healths.join(", ")).toEqual([...ranks].sort((one, other) => one - other));
+
+      // The Cluster of kamaji-healthy, Healthy with its activity Unknown, with "Every Cluster": the note of SPEC-0028, P9.
+      await filterButton(overview, "all").click();
+      await expect.poll(title, viewTimeout).toBe("Every Cluster");
+
+      const kamaji = clusterOf("kamaji-healthy");
+      const kamajiRow = await rowOfCluster(overview, kamaji.id);
+      const activity = await linesOf(kamajiRow.getByTestId("capi-cluster-activity").first());
+
+      expect(activity.filter((line) => line.startsWith("Unknown"))).toEqual([
+        `Unknown: Its control plane, KamajiControlPlane ${kamaji.name}, ${KAMAJI_NOTE}`,
+      ]);
+
+      // Twenty rows in a height of their own, which the list scrolls itself, the page scrolling as a whole; and whether
+      // the list layout draws its rows in the column whose height the page gives, by a change of that height, which the
+      // step records (the facts that no probe reached, 1).
+      await search(overview, "");
+
+      const measured = await overview.evaluate((page) => {
+        const list = page.querySelector<HTMLElement>(".KubeObjectListLayout");
+        const column = list?.parentElement;
+        const scroller = list?.querySelector<HTMLElement>(".VirtualList .list, .VirtualList > div");
+        const rows = list?.querySelectorAll('.TableRow [data-testid="capi-overview-name"]').length ?? 0;
+        const read = () => ({
+          column: column?.getBoundingClientRect().height ?? 0,
+          scroller: scroller?.clientHeight ?? 0,
+          scrollable: (scroller?.scrollHeight ?? 0) > (scroller?.clientHeight ?? 0) + 1,
+        });
+        const before = read();
+
+        // The column given another height, as the page could give it: does the list of the host follow?
+        const height = column?.style.height ?? "";
+
+        if (column) column.style.height = `${(before.column || 0) - 99}px`;
+
+        const shrunk = read();
+
+        if (column) column.style.height = height;
+        return {
+          rows,
+          before,
+          shrunk,
+          page: { scrollable: page.scrollHeight > page.clientHeight + 1, scrollTop: page.scrollTop },
+        };
+      });
+
+      console.log(
+        `step 3, the list in a column whose height the page gives: the column ${measured.before.column} px high, the list of the host ${measured.before.scroller} px, ${measured.rows} rows drawn, scrolling itself: ${measured.before.scrollable}; the column 99 px lower, the list ${measured.shrunk.scroller} px, so it ${Math.abs(measured.before.scroller - measured.shrunk.scroller - 99) < 2 ? "follows" : "does not follow"} the height of the column`,
+      );
+      expect(measured.rows).toBeGreaterThanOrEqual(LIST_ROWS);
+      expect(measured.before.scrollable).toBe(true);
+      expect(measured.page.scrollable).toBe(true);
+      await listOf(overview).scrollIntoViewIfNeeded();
+      await shot("list-charts");
+      expect(await session.errors()).toEqual([]);
+      void frame;
+    },
+    stepTimeout,
+  );
+
+  // The row of a Cluster in the list, found once the search of the host keeps it alone: until the search has filtered,
+  // a hover or a click lands where the whole list has the row (AGENTS.md, "Workflows").
+  async function rowOfCluster(overview: Locator, id: string): Promise<Locator> {
+    const name = id.slice(id.indexOf("/") + 1);
+
+    await search(overview, name);
+
+    const row = rowsOf(overview).filter({
+      has: opened().frame.locator(`[data-capi-cluster="${id}"]`),
+    });
+
+    await until(
+      `the row of ${id} alone`,
+      async () => (await rowsOf(overview).count()) === 1 && (await row.count()) === 1,
+    );
+    return row;
+  }
+
+  async function search(overview: Locator, words: string) {
+    const input = listOf(overview).locator('input[placeholder^="Search"]');
+
+    await input.fill(words);
+    // The search of the host filters 250 ms after its input changes.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await rendered(listOf(overview));
+  }
+
+  it(
+    "step 4: gives each button of the filter its count, presses the one of the list, and adds an entry to the history at each press, which Back undoes (P2, P7)",
+    async () => {
+      const { session } = opened();
+      const overview = await openOverview();
+      const buttons = await filterButtons(overview);
+      const countOf = (value: string) => {
+        const text = buttons.find((button) => button.value === value)?.text ?? "";
+
+        return Number(/(\d+)$/.exec(text)?.[1] ?? Number.NaN);
+      };
+
+      expect(buttons.filter((button) => button.pressed).map((button) => button.value)).toEqual([""]);
+      expect(countOf("")).toBe(LOOKS.length);
+      expect(countOf("all")).toBe(states.length);
+
+      // Every Cluster of the fixtures with "Every Cluster".
+      await filterButton(overview, "all").click();
+      await expect.poll(showOf, viewTimeout).toBe("all");
+      await expect
+        .poll(async () => idsOf(await allRowIds(overview)), viewTimeout)
+        .toEqual(STATES.map((state) => clusterOf(state).id).sort());
+      expect((await filterButtons(overview)).filter((button) => button.pressed).map((button) => button.value)).toEqual([
+        "all",
+      ]);
+
+      // "Unhealthy": none whose health is another.
+      const unhealthy = buttons.find((button) => button.value === "health:Unhealthy");
+
+      expect(unhealthy, buttons.map((button) => button.value).join(", ")).toBeDefined();
+      await filterButton(overview, "health:Unhealthy").click();
+      await expect.poll(showOf, viewTimeout).toBe("health:Unhealthy");
+      await until(
+        "the list of Unhealthy",
+        async () => (await rowsOf(overview).count()) === countOf("health:Unhealthy"),
+      );
+
+      const healths = await rowsOf(overview).evaluateAll((rows) =>
+        rows.map((row) => row.querySelector('[data-testid="capi-cluster-health"]')?.getAttribute("data-word") ?? ""),
+      );
+
+      expect(healths.filter((word) => word !== "Unhealthy")).toEqual([]);
+
+      // "Stale": those of paused and of kamaji-paused among others.
+      await filterButton(overview, "stale").click();
+      await expect.poll(showOf, viewTimeout).toBe("stale");
+
+      const stale = await allRowIds(overview);
+
+      expect(stale).toEqual(expect.arrayContaining([clusterOf("paused").id, clusterOf("kamaji-paused").id]));
+      expect(stale.length).toBe(countOf("stale"));
+
+      // Back shows the list of before, with the button of its value pressed.
+      await back();
+      await expect.poll(showOf, viewTimeout).toBe("health:Unhealthy");
+      await expect
+        .poll(
+          async () => (await filterButtons(overview)).filter((button) => button.pressed).map((button) => button.value),
+          viewTimeout,
+        )
+        .toEqual(["health:Unhealthy"]);
+      await back();
+      await expect.poll(showOf, viewTimeout).toBe("all");
+      await back();
+      await expect.poll(showOf, viewTimeout).toBe(null);
+
+      // An address that names no list says so in the title of the list, which shows the Clusters that need a look, and
+      // one that names no Cluster in its details says so in their place (P2, P15).
+      await openOverview("no-such-list");
+      await expect
+        .poll(
+          async () => ((await listOf(overview).locator(".header h5").first().textContent()) ?? "").trim(),
+          viewTimeout,
+        )
+        .toBe('Clusters that need a look: the address names no such list, "no-such-list"');
+      await expect.poll(async () => idsOf(await allRowIds(overview)), viewTimeout).toEqual(LOOKS);
+      await shot("address-no-list");
+      await navigateCluster(
+        opened().frame,
+        `${OVERVIEW}?details=${encodeURIComponent(`${clusterOf("healthy").namespace}/freelens-capi-no-such-cluster`)}`,
+      );
+      await opened().frame.getByTestId("capi-cluster-details").waitFor(viewTimeout);
+      await expect
+        .poll(
+          async () =>
+            ((await opened().frame.getByTestId("capi-cluster-details").textContent()) ?? "").includes(
+              "freelens-capi-no-such-cluster",
+            ),
+          viewTimeout,
+        )
+        .toBe(true);
+      await shot("address-no-cluster");
+      await opened().session.window.keyboard.press("Escape");
+      expect(await session.errors()).toEqual([]);
+    },
+    stepTimeout,
+  );
+
+  it(
+    "step 5: opens from each door of the parts the Clusters that it names, writing show and moving the focus alone to the button of the filter, in view, by the mouse and by the keyboard, and records whether the header of the list could come into view there (P8, P10, P14)",
+    async () => {
+      const { session, frame } = opened();
+      const overview = await openOverview();
+      const keyboard = session.window.keyboard;
+      const groups = mergedReasons(STATES);
+
+      // The groups of "Why", every group shown, as the expectations of the states add up.
+      expect([...(await reasonRows(overview))].sort((one, other) => one.localeCompare(other))).toEqual(groups);
+
+      // The card of the Machines, here the title of their ring: the Clusters that hold a Machine that needs a look.
+      await overview.getByTestId("capi-overview-panel-Machine-title").click();
+      await expect.poll(showOf, viewTimeout).toBe("holds:Machine");
+      await expect.poll(async () => (await focused()).filter, viewTimeout).toBe("holds:Machine");
+      expect((await focused()).inView).toBe(true);
+
+      // Whether the page could bring the header of the list into view there (the facts that no probe reached, 2): where
+      // the header stands once the door moved the focus, and where it stands once it is scrolled into view.
+      const header = listOf(overview).locator(".header").first();
+      const place = await header.evaluate((element) => {
+        const page = element.closest<HTMLElement>('[data-testid="capi-overview-page"]');
+        const box = () => element.getBoundingClientRect();
+        const atDoor = { top: box().top, bottom: box().bottom, scrollTop: page?.scrollTop ?? 0 };
+
+        element.scrollIntoView({ block: "nearest" });
+
+        const scrolled = { top: box().top, bottom: box().bottom, scrollTop: page?.scrollTop ?? 0 };
+        const height = document.documentElement.clientHeight;
+
+        if (page) page.scrollTop = atDoor.scrollTop;
+        return { atDoor, scrolled, height };
+      });
+      const inView = (box: { top: number; bottom: number }) => box.top >= 0 && box.bottom <= place.height;
+
+      console.log(
+        `step 5, the header of the list from a door: in view as the door moved the focus: ${inView(place.atDoor)}, at ${Math.round(place.atDoor.top)} px; scrolled into view: ${inView(place.scrolled)}, at ${Math.round(place.scrolled.top)} px, the page scrolled from ${place.atDoor.scrollTop} to ${place.scrolled.scrollTop} px`,
+      );
+      await shot("list-holds-machine");
+
+      // The count of the Clusters of the first group of "Why": the Clusters of that group.
+      await back();
+      await expect.poll(showOf, viewTimeout).toBe(null);
+
+      const first = overview.getByTestId("capi-overview-why-row").first();
+      const firstClusters = Number(
+        ((await first.getByTestId("capi-overview-why-clusters").textContent()) ?? "").trim(),
+      );
+
+      await first.getByTestId("capi-overview-why-clusters").click();
+      await expect.poll(() => (showOf() ?? "").startsWith("reason:"), viewTimeout).toBe(true);
+      await expect.poll(async () => (await focused()).filter, viewTimeout).toBe(showOf());
+      await expect.poll(async () => (await allRowIds(overview)).length, viewTimeout).toBe(firstClusters);
+
+      // The counts of control-plane-kamaji and of control-plane-kubeadm: the nine Kamaji Clusters, and those whose
+      // control plane is a KubeadmControlPlane (P10).
+      const kamaji = STATES.filter((state) => state.startsWith("kamaji-")).map((state) => clusterOf(state).id);
+      const kubeadm = STATES.filter((state) => !state.startsWith("kamaji-") && state !== "no-status").map(
+        (state) => clusterOf(state).id,
+      );
+
+      for (const [label, expected] of [
+        ["control-plane-kamaji", kamaji],
+        ["control-plane-kubeadm", kubeadm],
+      ] as const) {
+        const row = overview
+          .getByTestId("capi-overview-provider")
+          .filter({ has: frame.getByTestId("capi-overview-provider-label").getByText(label, { exact: true }) });
+
+        await row.getByTestId("capi-overview-provider-clusters").click();
+        await expect.poll(showOf, viewTimeout).toBe(`provider:${label}`);
+        await expect.poll(async () => (await focused()).filter, viewTimeout).toBe(`provider:${label}`);
+        await expect
+          .poll(async () => idsOf(await allRowIds(overview)), viewTimeout)
+          .toEqual(expect.arrayContaining([...expected].sort()));
+        if (label === "control-plane-kamaji") expect(idsOf(await allRowIds(overview))).toEqual([...expected].sort());
+      }
+
+      // The same by the keyboard: Tab to the title of the ring of the Machines, then Enter.
+      await openOverview();
+      await overview.getByTestId("capi-overview-panel-Cluster-title").focus();
+      await keyboard.press("Tab");
+      await keyboard.press("Tab");
+      await keyboard.press("Tab");
+      await keyboard.press("Tab");
+      await expect.poll(async () => (await focused()).testId, viewTimeout).toBe("capi-overview-panel-Machine-title");
+      await keyboard.press("Enter");
+      await expect.poll(showOf, viewTimeout).toBe("holds:Machine");
+      await expect.poll(async () => (await focused()).filter, viewTimeout).toBe("holds:Machine");
+      expect(await session.errors()).toEqual([]);
+    },
+    stepTimeout,
+  );
+
+  it(
+    "step 6: lists what is changing in the order of P9, opens the details of a Cluster over the overview at 480 px, closes them on Escape with the focus back on the name, and opens the tree at the node of a part (P9, P11)",
+    async () => {
+      const { session, frame } = opened();
+      const overview = await openOverview();
+      const changes = overview.getByTestId("capi-overview-changes");
+
+      await until(
+        "the rows of What is changing",
+        async () => (await changes.getByTestId("capi-overview-changes-spinner").count()) === 0,
+      );
+
+      // The rows of the expectations at the capture, every state together: the activities that are Blocked first and
+      // Paused last, the step reads the Cluster, the activity and its part of each row in order.
+      const expected = STATES.flatMap((state) => EXPECTED_CHANGES[state]?.capture ?? []);
+      const rows = await changes.getByTestId("capi-overview-change").evaluateAll((elements) =>
+        elements.map((row) => {
+          const cells = [...row.querySelectorAll(":scope > .TableCell")].map((cell) => (cell.textContent ?? "").trim());
+
+          return { cluster: row.querySelector<HTMLElement>("[data-capi-cluster]")?.dataset.capiCluster ?? "", cells };
+        }),
+      );
+
+      // Eight at first, the rest behind the count of the title.
+      expect(rows.length).toBe(Math.min(8, expected.length));
+      for (const row of rows) {
+        expect(
+          expected.some((line) => line.startsWith(`${row.cluster} | ${row.cells[1]?.split(/\s/)[0] ?? ""}`)),
+          `${row.cluster}: ${row.cells.join(" | ")}`,
+        ).toBe(true);
+      }
+
+      const pausedAt = rows.findIndex((row) => (row.cells[1] ?? "").startsWith("Paused"));
+
+      if (pausedAt >= 0) {
+        expect(rows.slice(pausedAt).every((row) => (row.cells[1] ?? "").startsWith("Paused"))).toBe(true);
+      }
+
+      // Its button shows every Cluster that is changing.
+      await changes.getByTestId("capi-overview-changes-all").click();
+      await expect.poll(showOf, viewTimeout).toBe("changing");
+      await expect
+        .poll(async () => (await allRowIds(overview)).length, viewTimeout)
+        .toBe(new Set(expected.map((line) => line.split(" | ")[0])).size);
+
+      // The name of a Cluster opens its details over the overview, their left edge at 480 px of the frame; Escape
+      // closes them, the focus back on the name (P11; SPEC-0005, H19).
+      const name = changes.getByTestId("capi-overview-change").first().locator("[data-capi-cluster]");
+      const address = await name.getAttribute("data-capi-cluster");
+
+      await name.click();
+
+      const details = frame.getByTestId("capi-cluster-details");
+
+      await details.waitFor(viewTimeout);
+      await until("the drawer to end its slide", () =>
+        details.evaluate(
+          (element) =>
+            Math.abs(
+              (element.closest(".Drawer") ?? element).getBoundingClientRect().right -
+                document.documentElement.clientWidth,
+            ) <= 0.5,
+        ),
+      );
+
+      const left = await details.evaluate(
+        (element) => (element.closest(".Drawer") ?? element).getBoundingClientRect().left,
+      );
+
+      expect(Math.round(left)).toBe(DRAWER_LEFT);
+      await shot("details");
+      await session.window.keyboard.press("Escape");
+      await details.waitFor({ state: "detached", ...viewTimeout });
+      await expect
+        .poll(
+          () => frame.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.capiCluster ?? null),
+          viewTimeout,
+        )
+        .toBe(address);
+
+      // The part of the column Through opens the tree of its Cluster at its node, with its details (SPEC-0005, P2).
+      const through = changes.getByTestId("capi-overview-change-through").first();
+
+      if ((await through.count()) > 0) {
+        const part = ((await through.textContent()) ?? "").trim();
+
+        await through.click();
+        await treeOf(frame).waitFor(viewTimeout);
+        expect(new URL(frame.url()).pathname).toBe(TREE_PAGE);
+        await expect
+          .poll(
+            async () => ((await detailsOf(frame).locator(".drawer-title, .title").first().textContent()) ?? "").trim(),
+            viewTimeout,
+          )
+          .toContain(part.split(" ").slice(1).join(" "));
+      }
+      expect(await session.errors()).toEqual([]);
+    },
+    stepTimeout,
+  );
+
+  it(
+    "step 7: shows the five providers in their order, infrastructure-docker from the inventory of no-status, the others N/A with why, every type, and Not known with why in the column Controller, the inventory read whatever the filter selects (P3, P10)",
+    async () => {
+      const { frame } = opened();
+      const overview = await openOverview();
+      const providerRow = (label: string) =>
+        overview
+          .getByTestId("capi-overview-provider")
+          .filter({ has: frame.getByTestId("capi-overview-provider-label").getByText(label, { exact: true }) });
+      const cellsOf = (label: string) =>
+        providerRow(label).evaluate((row) =>
+          [...row.querySelectorAll(":scope > .TableCell")].map((cell) => (cell.textContent ?? "").trim()),
+        );
+      const labels = () => overview.getByTestId("capi-overview-provider-label").allTextContents();
+
+      await expect.poll(labels, viewTimeout).toEqual(PROVIDERS);
+      for (const label of PROVIDERS) {
+        const [, type, version, namespace, kinds, , controller] = await cellsOf(label);
+
+        expect(type, label).toBe(PROVIDER_TYPES[label]);
+        expect(Number(kinds), label).toBeGreaterThan(0);
+        if (label === INVENTORY.label) {
+          expect(version, label).toBe(INVENTORY.version);
+          expect(namespace, label).toBe(clusterOf("no-status").namespace);
+        } else {
+          expect(version, label).toBe("N/A");
+          expect(namespace, label).toBe("N/A");
+        }
+        expect(controller, label).toContain("Not known");
+
+        const why = await linesOf(providerRow(label).getByTestId("capi-overview-controller"));
+
+        expect(why[0], label).toMatch(/^Not known: \S/);
+      }
+
+      // The inventory is read whatever the filter selects: the namespace of healthy alone.
+      await selectNamespaces(frame, [clusterOf("healthy").namespace]);
+      try {
+        await expect.poll(async () => (await cellsOf(INVENTORY.label))[2], viewTimeout).toBe(INVENTORY.version);
+        expect((await cellsOf(INVENTORY.label))[3]).toBe(clusterOf("no-status").namespace);
+      } finally {
+        await selectNamespaces(frame, namespaces);
+      }
+      expect(await opened().session.errors()).toEqual([]);
+    },
+    stepTimeout,
+  );
+
+  it(
+    "step 8: moves a worker Machine of healthy to Unhealthy, lists its Cluster with the Machine in its cell Where, and adds a group to Why, with no reload (P13)",
+    async () => {
+      const { frame } = opened();
+      const overview = await openOverview();
+      const { namespace, id } = clusterOf("healthy");
+      const machines = "machines.v1beta2.cluster.x-k8s.io";
+      const machinesTitle = () =>
+        overview
+          .getByTestId("capi-overview-panel-Machine-title")
+          .textContent()
+          .then((text) => (text ?? "").trim());
+      const unhealthyMachines = async () => {
+        const legend = await overview
+          .getByTestId("capi-overview-panel-Machine")
+          .locator(".LegendBadge")
+          .allTextContents();
+        const found = legend
+          .map((text) => text.trim())
+          .find((text) => /^Unhealthy(?: \(\d+ stale\))?: \d+$/.test(text));
+
+        return Number(/(\d+)$/.exec(found ?? "")?.[1] ?? 0);
+      };
+      const before = await unhealthyMachines();
+      const totalBefore = await machinesTitle();
+      const reasonsBefore = await reasonRows(overview);
+
+      expect(LOOKS).not.toContain(id);
+      await markFrame();
+
+      const object = JSON.parse(
+        cluster.kubectl(["get", machines, NOT_READY_WORKER, "--namespace", namespace, "--output", "json"]),
+      ) as { status: { conditions: Record<string, unknown>[] } };
+      const at = object.status.conditions.findIndex((condition) => condition.type === NOT_READY.type);
+      const original = object.status.conditions[at];
+      const setCondition = (condition: Record<string, unknown>) =>
+        cluster
+          .kubectl([
+            ...["patch", machines, NOT_READY_WORKER, "--namespace", namespace, "--subresource", "status"],
+            ...["--type", "json", "--patch"],
+            JSON.stringify([
+              { op: "test", path: `/status/conditions/${at}/type`, value: NOT_READY.type },
+              { op: "replace", path: `/status/conditions/${at}`, value: condition },
+            ]),
+            ...["--output", "jsonpath={.metadata.resourceVersion}"],
+          ])
+          .trim();
+      const key = `Machine/${namespace}/${NOT_READY_WORKER}`;
+
+      expect(at).toBeGreaterThanOrEqual(0);
+      pending.set(`the condition Ready of ${NOT_READY_WORKER}`, () => {
+        setCondition(original);
+      });
+      try {
+        recordWrite(
+          key,
+          versionOf(machines, namespace, NOT_READY_WORKER),
+          setCondition({
+            ...original,
+            ...NOT_READY,
+            lastTransitionTime: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
+          }),
+          "The status of the session",
+        );
+        await expect.poll(unhealthyMachines, viewTimeout).toBe(before + 1);
+        expect(await machinesTitle()).toBe(totalBefore);
+        await expect.poll(async () => (await allRowIds(overview)).includes(id), viewTimeout).toBe(true);
+
+        const row = await rowOfCluster(overview, id);
+
+        expect(((await row.getByTestId("capi-overview-where").textContent()) ?? "").trim()).toContain(
+          "Machines: 1 Unhealthy",
+        );
+        await search(overview, "");
+
+        const reasonsAfter = await reasonRows(overview);
+
+        expect(reasonsAfter.length).toBe(reasonsBefore.length + 1);
+        expect(reasonsAfter.filter((group) => !reasonsBefore.includes(group))).toEqual([
+          `Machine | Unhealthy | Ready False ${NOT_READY.reason} | 1 | 1`,
+        ]);
+        // With no reload: the frame keeps the mark that the session left in it.
+        expect(await frameMarked()).toBe(true);
+      } finally {
+        recordWrite(
+          key,
+          versionOf(machines, namespace, NOT_READY_WORKER),
+          setCondition(original),
+          "The undo of the status of the session",
+        );
+        pending.delete(`the condition Ready of ${NOT_READY_WORKER}`);
+      }
+      await expect.poll(unhealthyMachines, viewTimeout).toBe(before);
+      void frame;
+      expect(await opened().session.errors()).toEqual([]);
+    },
+    stepTimeout,
+  );
+
+  it(
+    "step 9: opens the details of a Cluster over the overview from a click on its row, whose row Tree and references of Cluster API open the tree, and no door the details of the host for an object of Cluster API (P11; SPEC-0001, A7)",
+    async () => {
+      const { frame } = opened();
+      const overview = await openOverview("all");
+      const { id, namespace, name } = clusterOf("rolling-out");
+      const row = await rowOfCluster(overview, id);
+
+      // A click on the row, off its name.
+      await row.getByTestId("capi-overview-where").click();
+
+      const details = frame.getByTestId("capi-cluster-details");
+
+      await details.waitFor(viewTimeout);
+      expect(new URL(frame.url()).searchParams.get("details")).toBe(`${namespace}/${name}`);
+
+      // The control plane, a reference of Cluster API, opens the tree at its node, never the details of the host.
+      const controlPlane = details.getByTestId("capi-details-section-control-plane").locator("button").first();
+
+      await controlPlane.click();
+      await treeOf(frame).waitFor(viewTimeout);
+
+      const url = new URL(frame.url());
+
+      expect(url.pathname).toBe(TREE_PAGE);
+      expect(url.searchParams.get("cluster")).toBe(`${namespace}/${name}`);
+      expect(url.searchParams.get("kube-details")).toBe(null);
+
+      // The row Tree of the details opens the tree of the Cluster.
+      await openOverview("all");
+      await (await rowOfCluster(overview, id)).getByTestId("capi-overview-where").click();
+      await details.getByTestId("capi-details-section-tree").waitFor(viewTimeout);
+      await details.getByTestId("capi-details-open-tree").click();
+      await treeOf(frame).waitFor(viewTimeout);
+      expect(new URL(frame.url()).searchParams.get("cluster")).toBe(`${namespace}/${name}`);
+      expect(new URL(frame.url()).searchParams.get("kube-details")).toBe(null);
+      expect(await opened().session.errors()).toEqual([]);
+    },
+    stepTimeout,
+  );
+
+  it.runIf(process.env.TEST_PLANT_WRITE)(
+    "plants a write from the frame of the cluster, which the check of Safety sees (10)",
+    async () => {
+      const { namespace, name } = clusterOf("healthy");
+
+      pending.set("the planted label", () => {
+        cluster.kubectl([
+          ...["patch", "clusters.v1beta2.cluster.x-k8s.io", name, "--namespace", namespace, "--type", "merge"],
+          ...["--patch", JSON.stringify({ metadata: { labels: { "freelens-capi-planted": null } } })],
+        ]);
+      });
+      await opened().frame.evaluate(
+        async ({ namespace, name }) => {
+          const api = globalThis.FreelensExtensionApi.Renderer?.K8sApi.apiManager.getApi(
+            (item) => item.kind === "Cluster" && item.apiVersionWithGroup === "cluster.x-k8s.io/v1beta2",
+          );
+
+          await api?.patch(
+            { name, namespace },
+            { metadata: { labels: { "freelens-capi-planted": "write" } } },
+            "merge",
+          );
+        },
+        { namespace, name },
+      );
+    },
+  );
+
+  it("step 10: sends no request but a GET, a list or a watch, to the groups that the overview reads, and leaves every object of the fixtures at the version that it had or that a write of the session gave it (Safety)", () => {
+    // The groups of Cluster API and of its providers, `clusterctl.cluster.x-k8s.io` of the inventory among them, of the
+    // definitions, and `apps` of the Deployments (SPEC-0006, "Safety").
+    const groups = /\/api-kube\/apis\/(?:[^/]*cluster\.x-k8s\.io|apiextensions\.k8s\.io|apps)\//;
+    const writes = (recorder?.requests() ?? []).filter(
+      (request) => request.at >= from && groups.test(request.url) && request.method !== "GET",
+    );
+    const after = versionsOfFixtures();
+    const changed = [...(before ?? new Map<string, string>())]
+      .filter(([key, version]) => after.get(key) !== (ownWrites.get(key) ?? version))
+      .map(([key]) => key);
+
+    expect({
+      writes: writes.map((write) => `${write.method} ${write.url}`),
+      changed,
+    }).toEqual({ writes: [], changed: [] });
+  });
+});
+
+// Navigates the root frame with the navigation of the extension API (AGENTS.md, "Driving the UI").
+async function navigateRoot(window: Page, address: string) {
+  await window.evaluate((address) => {
+    globalThis.FreelensExtensionApi.Renderer?.Navigation.navigate(address);
+  }, address);
+}
