@@ -1378,10 +1378,12 @@ export async function checkKeyboard(
 
       if (!document.hasFocus() || active === null || active === document.body) return undefined;
 
+      // Its name as the tree of accessibility gives it: its label, else its text as the page renders it, which leaves
+      // out the rules of the `<style>` of an inline icon that its whole text holds.
       const label = (each: Element) =>
         (each.getAttribute("data-capi-cluster") ??
           each.getAttribute("aria-label") ??
-          (each.textContent ?? "").trim().slice(0, 40)) ||
+          ((each as HTMLElement).innerText ?? each.textContent ?? "").trim().slice(0, 40)) ||
         each.getAttribute("data-testid") ||
         each.tagName.toLowerCase();
       const ofExtension = element.contains(active) && active.matches(selector);
@@ -1455,7 +1457,7 @@ export async function checkKeyboard(
           (
             control.getAttribute("data-capi-cluster") ??
               control.getAttribute("aria-label") ??
-              (control.textContent ?? "").trim().slice(0, 40)
+              ((control as HTMLElement).innerText ?? control.textContent ?? "").trim().slice(0, 40)
           ) ||
           control.getAttribute("data-testid") ||
           control.tagName.toLowerCase()
