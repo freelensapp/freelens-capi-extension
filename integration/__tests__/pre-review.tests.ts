@@ -244,6 +244,10 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
     it(
       `opens the entries of the place ${place}, ${group.length} of them, and checks each, within ${limit} s (2; P6, P9 to P11)`,
       async ({ signal }) => {
+        // The loop opens no entry after this, so that the entry in flight ends within the limit of the place, which
+        // Vitest counts from the start of the case, the wait for the loop before it included.
+        const deadline = Date.now() + (limit - LAST_ENTRY_SECONDS) * 1000;
+
         await driving;
 
         let ended = () => {};
@@ -253,8 +257,6 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
         });
         try {
           const started = Date.now();
-          // The loop opens no entry after this, so that the entry in flight ends within the limit of the place.
-          const deadline = started + (limit - LAST_ENTRY_SECONDS) * 1000;
           const problems: string[] = [];
           const measured: string[] = [];
 
