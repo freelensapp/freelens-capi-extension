@@ -96,7 +96,7 @@ export const COLUMNS = [
 ];
 
 // A row whose marks of state show the spinner sorts after every other (P28).
-const PENDING_RANK = Number.MAX_SAFE_INTEGER;
+export const PENDING_RANK = Number.MAX_SAFE_INTEGER;
 
 // The versions of the group of Cluster API at which the host registered an API of Clusters, from its registry, which
 // sends no request (P20).
@@ -175,7 +175,7 @@ function providerObjectsOf(kinds: ReadonlyMap<string, ProviderKind>): Map<string
   );
 }
 
-function contextObjectsOf(
+export function contextObjectsOf(
   reads: ReadsState,
   { context, controlPlanes, infrastructures, tenants }: PageKinds,
 ): ContextObjects {
@@ -197,7 +197,7 @@ function contextObjectsOf(
 
 // The kinds that the notices of the page name, each once, by its store, as its model names it when it has one; the
 // Clusters apart.
-function noticeKindsOf(kinds: PageKinds, clusterStore: PageStore): (ReadKind & { readonly key: string })[] {
+export function noticeKindsOf(kinds: PageKinds, clusterStore: PageStore): (ReadKind & { readonly key: string })[] {
   const found = new Map<string, ReadKind & { readonly key: string }>();
 
   for (const kind of kinds.readKinds) {
@@ -211,7 +211,7 @@ function noticeKindsOf(kinds: PageKinds, clusterStore: PageStore): (ReadKind & {
 // What the page keeps for its mount: the reads of its stores, the definitions it read, the results of the model, the
 // rows, computed once for each change of the items of the store of Clusters or of the state of the reads, and the
 // indexes of the context of the model.
-class ListModel {
+export class ListModel {
   readonly reads: PageReads;
   readonly definitions = new DefinitionReads();
   readonly memo = new StatusMemo();
@@ -226,11 +226,13 @@ class ListModel {
     ),
   );
 
-  constructor(clusterStore: PageStore) {
+  // The rows that the header of the layout counts: the Clusters of the namespaces loaded, unless the page gives the
+  // layout fewer, as the overview gives it those that its filter keeps (SPEC-0006, P6).
+  constructor(clusterStore: PageStore, rows?: () => number) {
     this.clusterStore = clusterStore;
     this.clustersKey = storeKey(clusterStore);
     // The header of the layout counts the rows that the page gives it.
-    this.reads = new PageReads(frameContextOf(clusterStore.api as ClusterApi), () => this.items.length);
+    this.reads = new PageReads(frameContextOf(clusterStore.api as ClusterApi), rows ?? (() => this.items.length));
   }
 
   get items(): Cluster[] {
@@ -254,7 +256,7 @@ class ListModel {
 
 // The reads of the page, as a view of one Cluster takes them when the page reads the namespace of its Cluster: its
 // details, and the panel in the details of the host while the page is mounted (P16, P31).
-class PageSource implements ClusterSource {
+export class PageSource implements ClusterSource {
   readonly #model: ListModel;
 
   constructor(model: ListModel) {
@@ -296,9 +298,9 @@ class PageSource implements ClusterSource {
 // The count of the header, in the place of which the page puts nothing while the list is not ready, since no read
 // has ended that it counts, and "not counted" when a read failed and no row is listed (P25). Every other child of the
 // `info` that the layout hands the customizers of a page is kept: the marks of the host follow the count there.
-type HeaderInfo = Renderer.Component.HeaderPlaceholders["info"];
+export type HeaderInfo = Renderer.Component.HeaderPlaceholders["info"];
 
-function replaceCount(info: HeaderInfo, count: ReactNode): HeaderInfo {
+export function replaceCount(info: HeaderInfo, count: ReactNode): HeaderInfo {
   if (React.isValidElement<{ children?: ReactNode }>(info) && info.type === React.Fragment) {
     const children = [info.props.children].flat();
 
@@ -323,7 +325,7 @@ function CountersView({ cell, testId }: { cell: RowCells["controlPlane"]; testId
 }
 
 // The activities, on one line, with every activity, its state and its duration in the tooltip of the cell.
-function ActivityView({ cell }: { cell: RowCells["activity"] }) {
+export function ActivityView({ cell }: { cell: RowCells["activity"] }) {
   return (
     <MarksCell
       tooltip={cell.marks.map((mark, index) => <MarkLine key={`${mark.word}-${index}`} mark={mark} />)}
@@ -342,7 +344,7 @@ function poolsWords(count: number): string {
 
 // The health, on one line, with the word stale and the note of the MachinePools of unknown health, and all of it in
 // the tooltip of the cell, each cause of stale with when it began (P12).
-function HealthView({ cell }: { cell: RowCells["health"] }) {
+export function HealthView({ cell }: { cell: RowCells["health"] }) {
   if (cell.mark === undefined) {
     return (
       <WithTooltip
@@ -386,7 +388,7 @@ function HealthView({ cell }: { cell: RowCells["health"] }) {
   );
 }
 
-function StatusView({ cell }: { cell: RowCells["status"] }) {
+export function StatusView({ cell }: { cell: RowCells["status"] }) {
   const tooltip = cell.reported ? (
     <div className={styles.tooltip}>
       {cell.lines.length === 0

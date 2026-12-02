@@ -15,20 +15,38 @@ planes and providers, in [Freelens](https://freelens.app).
 
 It is in development and has no release yet. It reads, and writes nothing.
 
-In the sidebar of a cluster, the entry "Cluster API" opens "Workload
-Clusters": the Clusters of the namespaces that the namespace filter selects,
-live. Each row shows the available Machines of the desired ones of its control
-plane and of its workers, its version and its ClusterClass, then its state in
-three columns: what the Cluster is doing and for how long, its health in the
-words of the project with a mark when that health is stale, and the headline
-of the message of its `Available` condition, whole in the tooltip. A click on a
-row, or Enter on its name, opens the details of the Cluster: its health, the
-condition it rests on and what sets its tone, its activities, its control plane
-and its workers part by part, its infrastructure, its topology, its network,
-and its conditions, each with its weight. The same details show in the details
-that Freelens opens for a Cluster, after its metadata. A read that the cluster
-refuses or that fails is said as such, with the permission it takes, never as
-an empty list.
+In the sidebar of a cluster, the entry "Cluster API" has two children,
+"Management Cluster" and "Workload Clusters".
+
+"Management Cluster" is the overview of the management cluster, live, on one
+page. Under the namespace filter of its header it counts the Clusters, their
+control planes, MachineDeployments, MachinePools and Machines, and their
+ClusterClasses, by health, as cards or as charts, by the overview style that the
+user chose in the preferences of Freelens; "Why" groups the objects that need a
+look by their kind, their health and the condition, the status and the reason
+that their health rests on; "What is changing" lists the activities of the
+Clusters with their start and their threshold; "Providers" lists each provider
+with its type, its version, its namespace, its kinds and their contracts,
+whether its controller runs, and the Clusters that it serves; and the list of
+the Clusters shows those that need a look, with where, kind by kind, or those
+that a button of its filter keeps. Each card or ring, each count of Clusters in
+"Why" and in "Providers", and each button of the filter shows the Clusters that
+it counts in that list, and every name opens the details of its Cluster over the
+page. On a cluster without Cluster API the page says so, and what it found.
+
+"Workload Clusters" lists the Clusters of the namespaces that the namespace
+filter selects, live. Each row shows the available Machines of the desired ones
+of its control plane and of its workers, its version and its ClusterClass, then
+its state in three columns: what the Cluster is doing and for how long, its
+health in the words of the project with a mark when that health is stale, and
+the headline of the message of its `Available` condition, whole in the tooltip.
+A click on a row, or Enter on its name, opens the details of the Cluster: its
+health, the condition it rests on and what sets its tone, its activities, its
+control plane and its workers part by part, its infrastructure, its topology,
+its network, and its conditions, each with its weight. The same details show in
+the details that Freelens opens for a Cluster, after its metadata. A read that
+the cluster refuses or that fails is said as such, with the permission it takes,
+never as an empty list.
 
 The row Tree of the details opens the tree of the Cluster, "Cluster Tree":
 every object that makes the Cluster, those of its providers included, one row
@@ -70,11 +88,11 @@ deletes an object, and offers none of the actions of Freelens that would, such
 as the removal of the selected rows. It reads through the connection of
 Freelens, with the permissions of the user of the cluster, and asks for none.
 
-These are the requests that the page of the Clusters sends, in the namespaces
-that the namespace filter selects, or over the whole cluster when it selects
-every namespace, and the details of a Cluster in its namespace. Each needs
-`get`, `list` and `watch` on its resources in those namespaces, or over the
-whole cluster:
+These are the requests that the page of the Clusters and the overview send, in
+the namespaces that the namespace filter selects, or over the whole cluster when
+it selects every namespace, and the details of a Cluster in its namespace. Each
+needs `get`, `list` and `watch` on its resources in those namespaces, or over
+the whole cluster:
 
 | Read                                                                                            | Group                           | Resources                                                                                                |
 | ----------------------------------------------------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -83,35 +101,41 @@ whole cluster:
 | The kubeadm control plane                                                                       | `controlplane.cluster.x-k8s.io` | `kubeadmcontrolplanes`                                                                                   |
 | The control plane and the infrastructure cluster that a Cluster names, of any provider          | the group of each provider      | the plural of each kind                                                                                  |
 
-Every view, the page of the Clusters, the details of a Cluster and the tree of
-a Cluster, also reads, over the whole cluster and whatever namespaces the
-filter selects, what tells whether the controller of each provider runs: the
-Deployments that carry the label `cluster.x-k8s.io/provider`, of which it reads
-the label and the availability alone, and the objects of the Cluster API
-Operator. It reads them once for all the views of a cluster, and keeps of a
+Every view, the overview, the page of the Clusters, the details of a Cluster and
+the tree of a Cluster, also reads, over the whole cluster and whatever
+namespaces the filter selects, what tells whether the controller of each
+provider runs: the Deployments that carry the label `cluster.x-k8s.io/provider`,
+of which it reads the label and the availability alone, and the objects of the
+Cluster API Operator; and the overview, for the versions, the types and the
+namespaces of the providers, the `Provider` objects of `clusterctl`, the
+inventory that `clusterctl` writes as it installs them, which no other view
+reads. It reads them once for all the views of a cluster, and keeps of a
 Deployment its name, its namespace, its `uid`, its `resourceVersion`, its
 `selfLink`, its labels, and of its status its `Available` condition and the
 counts of its replicas. Each needs `list` and `watch` over the whole cluster:
 
-| Read                                                                     | Group                       | Resources                                                                                                                                                 |
-| ------------------------------------------------------------------------ | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The Deployments of the controllers, by the label of a provider           | `apps`                      | `deployments`                                                                                                                                             |
-| The providers that the Cluster API Operator installed, and their `Ready` | `operator.cluster.x-k8s.io` | `coreproviders`, `bootstrapproviders`, `controlplaneproviders`, `infrastructureproviders`, `addonproviders`, `ipamproviders`, `runtimeextensionproviders` |
+| Read                                                                     | Group                         | Resources                                                                                                                                                 |
+| ------------------------------------------------------------------------ | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The Deployments of the controllers, by the label of a provider           | `apps`                        | `deployments`                                                                                                                                             |
+| The providers that the Cluster API Operator installed, and their `Ready` | `operator.cluster.x-k8s.io`   | `coreproviders`, `bootstrapproviders`, `controlplaneproviders`, `infrastructureproviders`, `addonproviders`, `ipamproviders`, `runtimeextensionproviders` |
+| The inventory of `clusterctl`, for the overview alone                    | `clusterctl.cluster.x-k8s.io` | `providers`                                                                                                                                               |
 
-Without them every view works and marks no object for a controller that does
-not run: the details of a Cluster, and those of a node of its tree, say that
-the availability of the controllers is not known, with the message of the
-cluster and the permission. A user whose rights stop at some namespaces may be
-granted them in the accessible namespaces of the cluster in Freelens, in every
-one of them, the namespaces of the providers among them, which Freelens then
-reads and follows namespace by namespace; or in the namespaces that the user
-selects in the filter, which the views read and follow after the read over the
-whole cluster is refused. For a user who may not list the namespaces, the read
-covers the namespace of the kubeconfig alone, or none, and the details say
-which. For a user who may not watch every resource of the core group over the
-whole cluster, the read is made once and not followed, as a list is (below):
-the views keep its marks, say its time, and read it again when a view of the
-cluster opens.
+Without them every view works and marks no object for a controller that does not
+run: the overview, in its part of the providers, and the details of a Cluster,
+and those of a node of its tree, say that the availability of the controllers is
+not known, with the message of the cluster and the permission; without the
+inventory, the overview says so in its part of the providers, and shows the
+versions that the objects of the operator give. A user whose rights stop at some
+namespaces may be granted them in the accessible namespaces of the cluster in
+Freelens, in every one of them, the namespaces of the providers among them,
+which Freelens then reads and follows namespace by namespace; or in the
+namespaces that the user selects in the filter, which the views read and follow
+after the read over the whole cluster is refused. For a user who may not list
+the namespaces, the read covers the namespace of the kubeconfig alone, or none,
+and the details say which. For a user who may not watch every resource of the
+core group over the whole cluster, the read is made once and not followed, as a
+list is (below): the views keep its marks, say its time, and read it again when
+a view of the cluster opens.
 
 The tree of a Cluster reads the same kinds and these, in the namespace of its
 Cluster alone, whatever namespaces the filter selects, and its ClusterClass in

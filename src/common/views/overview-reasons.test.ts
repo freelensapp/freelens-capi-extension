@@ -56,8 +56,21 @@ function reasonObject(set: ObjectSet, object: KubeObject, cluster = set.clusterO
   };
 }
 
+// A ClusterClass is an object of the overview only when a Cluster read names it in its class reference (P4, P5): the
+// ClusterClass of `no-status`, which its Cluster, with no topology, does not name, is in no group.
+function namedClass(set: ObjectSet, object: KubeObject): boolean {
+  return (
+    object.kind !== "ClusterClass" ||
+    set
+      .ofKind("Cluster")
+      .some((cluster) => path(cluster, "spec", "topology", "classRef", "name") === object.metadata.name)
+  );
+}
+
 function objectsOf(set: ObjectSet, kinds: readonly string[] = KINDS): ReasonObject[] {
-  return set.objects.filter((object) => kinds.includes(object.kind)).map((object) => reasonObject(set, object));
+  return set.objects
+    .filter((object) => kinds.includes(object.kind) && namedClass(set, object))
+    .map((object) => reasonObject(set, object));
 }
 
 // A group as the expectations write it: `<kind> | <group of P4> | <what it rests on> | <objects> | <Clusters>`.
@@ -313,7 +326,8 @@ describe("the order and the number of the groups", () => {
   });
 
   it("is eight at first, then every group", () => {
-    const reasons = reasonsOf(objectsOf(setOf("no-status")));
+    // The groups of two states, more than eight together.
+    const reasons = reasonsOf([...objectsOf(setOf("no-status")), ...objectsOf(setOf("provisioning"))]);
 
     expect(reasons.groups.length).toBeGreaterThan(FIRST_REASONS);
     expect(shownReasons(reasons, false).shown).toEqual(reasons.groups.slice(0, 8));

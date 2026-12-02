@@ -19,6 +19,7 @@ import {
   IDENTITY_USER,
   INFRASTRUCTURE,
   INFRASTRUCTURE_DEFINITION,
+  INVENTORY,
   identityObjects,
   KAMAJI_CONTROL_PLANE,
   KAMAJI_CONTROL_PLANE_DEFINITION,
@@ -45,6 +46,7 @@ import {
 import { followedObjectsOf, followedReferencesOf, isClusterApiKind } from "../src/common/views/references";
 import { Cluster } from "../src/renderer/api/cluster/cluster-v1beta2";
 import {
+  ClusterctlProvider,
   CONTEXT_MODELS,
   OPERATOR_MODELS,
   ProviderDeployment,
@@ -466,7 +468,10 @@ describe("the read of the providers for the restricted identity (SPEC-0006, P20)
 
     expect(DEPLOYMENTS).toEqual({ group, version, plural });
     expect(OPERATOR_KINDS).toEqual(OPERATOR_MODELS.map(kindOfModel));
-    expect(PROVIDERS_READ_KINDS).toEqual([DEPLOYMENTS, ...OPERATOR_KINDS]);
+    // The inventory of `clusterctl`, which the read reads while the overview holds it (SPEC-0006, P3, P20), at the
+    // version and by the resource of its model.
+    expect(INVENTORY).toEqual(kindOfModel(ClusterctlProvider));
+    expect(PROVIDERS_READ_KINDS).toEqual([DEPLOYMENTS, ...OPERATOR_KINDS, INVENTORY]);
     expect(PAGE_KINDS.filter((each) => each.group === "operator.cluster.x-k8s.io")).toEqual([]);
     expect(PROVIDER_LABEL_SELECTOR).toBe("cluster.x-k8s.io/provider");
   });
@@ -485,6 +490,10 @@ describe("the read of the providers for the restricted identity (SPEC-0006, P20)
       expect.objectContaining({ path: "/apis/apps/v1/namespaces/default/deployments" }),
     );
     expect(refusals).toContainEqual({ path: "/apis/operator.cluster.x-k8s.io/v1alpha2/coreproviders" });
+    expect(refusals).toContainEqual({ path: "/apis/clusterctl.cluster.x-k8s.io/v1alpha3/providers" });
+    expect(refusals).toContainEqual({
+      path: `/apis/clusterctl.cluster.x-k8s.io/v1alpha3/namespaces/${HEALTHY}/providers`,
+    });
     expect(refusals).toContainEqual({
       path: "/apis/operator.cluster.x-k8s.io/v1alpha2/namespaces/default/coreproviders",
     });
@@ -505,6 +514,7 @@ describe("the read of the providers for the restricted identity (SPEC-0006, P20)
         resources: OPERATOR_KINDS.map((each) => each.plural),
         verbs: ["get", "list", "watch"],
       },
+      { apiGroups: ["clusterctl.cluster.x-k8s.io"], resources: ["providers"], verbs: ["get", "list", "watch"] },
     ]);
     expect(
       objects.filter((object) => object.kind === "ClusterRoleBinding" && object.metadata.name.endsWith("-providers")),
