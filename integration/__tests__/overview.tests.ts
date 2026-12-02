@@ -1439,7 +1439,16 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       // closes them, the focus back on the name (P11; SPEC-0005, H19).
       const name = changes.getByTestId("capi-overview-change").first().locator("[data-capi-cluster]");
       const address = await name.getAttribute("data-capi-cluster");
+      // The width of the name and of its cell, which the log keeps: the first run in CI found the name not visible,
+      // which the notes of SPEC-0006 record as a defect of the view, left to the main session.
+      const widths = await name.evaluate((button) => ({
+        name: Math.round(button.getBoundingClientRect().width),
+        cell: Math.round(button.parentElement?.getBoundingClientRect().width ?? 0),
+      }));
 
+      console.log(
+        `step 6, the name of the first row of What is changing: ${widths.name} px in a cell of ${widths.cell} px`,
+      );
       await name.click();
 
       const details = frame.getByTestId("capi-cluster-details");
