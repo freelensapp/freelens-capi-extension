@@ -780,15 +780,23 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
       );
     } else if ("nodeOf" in step || "nodeNotFound" in step) {
       const tree = treeOf(frame);
+      let row: Awaited<ReturnType<typeof allRows>>[number] | undefined;
 
-      await expandAll(tree);
-
-      const rows = await allRows(tree);
-      const row =
-        "nodeOf" in step
-          ? rows.find((each) => nodeKindOf(each.id) === step.nodeOf)
-          : rows.find((each) => each.activityWords === "Not found");
-
+      // The tree draws the node of an object once it has read its kind, and it reads the kinds that other Clusters
+      // share, the ClusterClass and the ClusterResourceSets, apart from the objects of the Cluster: the step looks
+      // again, every node expanded, until a node of its kind is drawn, within the time of a view. Read once, right after
+      // the page opened, it found none of those two on the demo, whose case of every node found both later.
+      await until(`a node for the step ${JSON.stringify(step)}`, async () => {
+        await expandAll(tree);
+        row = (await allRows(tree)).find((each) =>
+          "nodeOf" in step ? nodeKindOf(each.id) === step.nodeOf : each.activityWords === "Not found",
+        );
+        return row !== undefined;
+      }).catch((error: unknown) => {
+        throw new Error(
+          `${entry.place} ${entry.state}: no node for the step ${JSON.stringify(step)}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
       if (row === undefined)
         throw new Error(`${entry.place} ${entry.state}: no node for the step ${JSON.stringify(step)}`);
       await left(frame);
