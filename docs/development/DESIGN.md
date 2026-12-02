@@ -885,7 +885,11 @@ the way from it to the objects behind it, as the overview does (SPEC-0006):
 - **The filter of the list.** Buttons over the list, each with the number of the
   Clusters that it keeps, toggles with `aria-pressed`, the one of the Clusters
   that need a look first and pressed at first; the search of the host keeps
-  among them those that match its words. The search alone cannot keep one
+  among them those that match its words. The focus of a button of the filter,
+  where every door moves it, is a ring outside its box in the token
+  `--textColorAccent`, since the pressed one is filled with `--primary`, on
+  which an outline of that token would not show (SPEC-0006, P14). The search
+  alone cannot keep one
   health, since it matches a word inside another, so the filter lives in the
   overview until the lists filter by state (SPEC-0006, P7). Until the first
   pass of the evaluation of the Machines has ended, the list shows the spinner

@@ -4420,6 +4420,12 @@ the milestone:
   that the host would receive, its overview style and its active theme are
   observable, and it has the `NamespaceSelectFilter` of the host and the
   `filters` of the header of a list layout.
+- **The focus of the buttons of the filter.** A pressed button of the filter is
+  filled with `--primary`, and every door moves the focus to the button that it
+  pressed, so the focus of every button of the filter is a ring outside its
+  box, 2 px off it, in `--textColorAccent`, the token of the text that stands
+  out most from the background, never `--primary`, on which it would not show;
+  the other buttons keep their outline in `--primary` inside their box (P14).
 
 What the third pull request leaves. Of point 3 of the plan: the part of case 14
 of the restricted session on the overview, since the case itself is not in the

@@ -276,8 +276,15 @@
 // The focus of every button of the extension, which the reset of the host takes away from every element: an outline in
 // a token of the theme, drawn inside the box (P14; DESIGN.md, "Navigation").
 .nameButton:focus-visible,
-.door:focus-visible,
-.filterButton:focus-visible {
+.door:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: -2px;
+}
+
+// The buttons of the filter, where every door moves the focus, and the pressed one filled with `--primary`: a ring
+// outside the box, in the token of the text that stands out most from the background, never `--primary`, so that the
+// focus shows on a pressed button as on the others (P14).
+.filterButton:focus-visible {
+  outline: 2px solid var(--textColorAccent);
+  outline-offset: 2px;
 }

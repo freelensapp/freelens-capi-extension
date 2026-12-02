@@ -343,13 +343,25 @@ describe("the overview of a management cluster (SPEC-0006, P4, P6, P9, P14, P16)
   });
 
   it("draws the focus of its buttons with a token of the theme, inside their box (P14)", () => {
-    const rule = declarationsOf(
-      overview,
-      ".nameButton:focus-visible,\n.door:focus-visible,\n.filterButton:focus-visible",
-    );
+    const rule = declarationsOf(overview, ".nameButton:focus-visible,\n.door:focus-visible");
 
     expect(rule).toMatch(/outline: 2px solid var\(--primary\);/);
     expect(rule).toMatch(/outline-offset: -2px;/);
+  });
+
+  // A door moves the focus to a button of the filter, pressed by definition and filled with `--primary`: the ring of
+  // its focus stands outside the box, in a token other than `--primary`, so that it shows on the fill (P14).
+  it("draws the focus of every button of the filter, the pressed one among them, as a ring outside the box in a token other than --primary (P14)", () => {
+    const rule = declarationsOf(overview, ".filterButton:focus-visible");
+    const pressed = declarationsOf(overview, '.filterButton[aria-pressed="true"]');
+
+    expect(rule).toMatch(/outline: 2px solid var\(--[\w-]+\);/);
+    expect(rule).not.toMatch(/var\(--primary\)/);
+    expect(rule).toMatch(/outline-offset: [1-9]\d*px;/);
+    expect(pressed).toMatch(/background: var\(--primary\);/);
+    expect(pressed).toMatch(/color: var\(--textColorOnPrimary\);/);
+    // No other rule draws the focus of the buttons of the filter.
+    expect(overview.match(/\.filterButton[^{,]*:focus/g)).toEqual([".filterButton:focus-visible"]);
   });
 });
 
