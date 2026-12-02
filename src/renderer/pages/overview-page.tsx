@@ -469,7 +469,10 @@ function pictureOf(
   const early = clusters.map(({ cluster }) => cluster);
   const rows = new Map(clusters.map(({ cluster, row }) => [cluster.id, row]));
   const firstPassEnded = evaluation.ended > 0;
-  const shown = firstPassEnded ? evaluation.shown : undefined;
+  // The values of the last complete pass, of the Clusters that the list still reads alone: a Cluster that the filter
+  // left since is counted nowhere, while the pass that follows the change runs (P3; H19).
+  const read = new Set(early.map((cluster) => cluster.id));
+  const shown = firstPassEnded ? new Map([...evaluation.shown].filter(([id]) => read.has(id))) : undefined;
   const panels = panelsOf(reads, kinds, clusterStore, early, shown);
   const everything = shown === undefined ? [] : [...shown.values()].flatMap(objectsOfCluster);
   const reasons = shown === undefined ? undefined : reasonsOf(everything.filter(needsLook));

@@ -804,6 +804,8 @@ describe("the computation of the page (P3, P12; H19)", () => {
 
     // The filter leaves the namespace of rolling-out; the stores still hold its objects, as the host keeps them (H19).
     act(() => select(["freelens-capi-healthy"]));
+    // While the pass that follows the change runs, the values of the last complete pass leave the Cluster out too.
+    expect(screen.getByTestId("capi-overview-panel-Machine-title").textContent).toBe("Machines (3)");
     await runSlices();
 
     expect(screen.getByTestId("capi-overview-panel-Cluster-title").textContent).toBe("Clusters (1)");
