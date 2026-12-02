@@ -4156,34 +4156,33 @@ and not by the maintainer, each for the review of the milestone:
   with no status is in the group with no health. Left unsaid by the spec: P5
   lets a deleting object with the mark Older generation need a look, as the
   KamajiControlPlane of `kamaji-deleting`, in the group with no health, which
-  the expectations of that state say (below, "The groups of "Why" on every
-  state").
+  the expectations of that state say, as the bullet on the groups of "Why" on
+  every state records below.
 - **The filter.** `src/common/views/overview-filter.ts` reads what the other
-  parts computed of each Cluster, its result, whether it needs a look, the
-  kinds of the numbers of which it holds an object that needs a look, the
-  groups of "Why" that hold one of its objects and the providers that serve
-  it, and gives the Clusters that each value keeps, the counts, with the
-  spinner while a Cluster that they count waits, and the buttons. Decided while
-  fixing the first review, as P7 is read: a count waits while a Cluster waits
-  when it rests on the results of the model, those of the empty value, of
-  `holds:`, of a word of health, of `stale`, of `changing` and of `reason:`,
-  whose groups of "Why" rest on the results of the objects of the Cluster;
-  `all`, which keeps every Cluster read, and `provider:`, which rests on the
-  references of the Clusters and of their Machines and on the definitions,
-  rest on no result and stay numbers. A word of
-  health is matched whole; `changing` reads the activities that hold, which
-  never hold Idle or Unknown; and `stale` keeps a mark Paused. Where the spec
-  is silent: the words of the button of a value that a card, a group or a
-  provider set, "With Machines that need a look", "That need a look
-  themselves" for the Clusters, "With" and the kind of a group with its words,
-  and "Served by" and the label of a provider; and a value that names no list
-  presses "Need a look". Decided while fixing the first review: the words of
-  a group are those that "Why" gives it, the words of its group of P4 and what
-  it rests on, as "With Machine objects Unknown: Ready not written", which the
-  function takes from the groups of "Why"; for a group that "Why" does not
-  hold, as one that the address alone names, the words of its group of P4 and
-  the parts of what it rests on that are not empty; and those of a provider
-  are its label, as its row says it.
+  parts computed of each Cluster, its result, whether it needs a look, the kinds
+  of the numbers of which it holds an object that needs a look, the groups of
+  "Why" that hold one of its objects and the providers that serve it, and gives
+  the Clusters that each value keeps, the counts, with the spinner while a
+  Cluster that they count waits, and the buttons. Decided while fixing the first
+  review, as P7 is read: a count waits while a Cluster waits when it rests on
+  the results of the model, those of the empty value, of `holds:`, of a word of
+  health, of `stale`, of `changing` and of `reason:`, whose groups of "Why" rest
+  on the results of the objects of the Cluster; `all`, which keeps every Cluster
+  read, and `provider:`, which rests on the references of the Clusters and of
+  their Machines and on the definitions, rest on no result and stay numbers. A
+  word of health is matched whole; `changing` reads the activities that hold,
+  which never hold Idle or Unknown; and `stale` keeps a mark Paused. Where the
+  spec is silent: the words of the button of a value that a card, a group or a
+  provider set, "With Machines that need a look", "That need a look themselves"
+  for the Clusters, "With" and the kind of a group with its words, and "Served
+  by" and the label of a provider; and a value that names no list presses "Need
+  a look". Decided while fixing the first review: the words of a group are those
+  that "Why" gives it, the words of its group of P4 and what it rests on, as
+  "With Machine objects Unknown: Ready not written", which the function takes
+  from the groups of "Why"; for a group that "Why" does not hold, as one that
+  the address alone names, the words of its group of P4 and the parts of what it
+  rests on that are not empty; and those of a provider are its label, as its row
+  says it.
 - **The numbers, what needs a look and the slices.**
   `src/common/views/overview-counts.ts` holds the thirteen groups of P4,
   which "Why" and the address read, the rule of P5 for one object and for the
