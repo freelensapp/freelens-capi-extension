@@ -348,6 +348,18 @@ describe("the overview of a management cluster (SPEC-0006, P4, P6, P9, P14, P16)
     expect(rule).toMatch(/min-height: 0;/);
   });
 
+  // The cell of a Cluster in "What is changing" is a flex box of the host, where a name that may shrink lost all of
+  // its width to the namespace after it in the first run of the session of the overview: the name keeps its width and
+  // the namespace gives way, cut with an ellipsis (P9).
+  it("keeps the width of the name of a Cluster in What is changing and cuts the namespace after it (P9)", () => {
+    const namespace = declarationsOf(overview, ".namespaceText");
+
+    expect(declarationsOf(overview, ".cluster .nameButton")).toMatch(/flex-shrink: 0;/);
+    expect(namespace).toMatch(/min-width: 0;/);
+    expect(namespace).toMatch(/overflow: hidden;/);
+    expect(namespace).toMatch(/text-overflow: ellipsis;/);
+  });
+
   it("draws the focus of its buttons with a token of the theme, inside their box (P14)", () => {
     const rule = declarationsOf(overview, ".nameButton:focus-visible,\n.door:focus-visible");
 

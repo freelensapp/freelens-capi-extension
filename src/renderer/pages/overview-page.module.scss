@@ -133,8 +133,18 @@
   }
 }
 
+// The name and the namespace of a Cluster in a cell of "What is changing", both children of the cell of the host, a
+// flex box: the name keeps its width, cut with an ellipsis at the width of the cell, and the namespace after it gives
+// way, cut in turn, since a name squeezed to no width can be neither read nor pressed (P9).
+.cluster .nameButton {
+  flex-shrink: 0;
+}
+
 .namespaceText {
+  min-width: 0;
   margin-left: 0.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 // The notices of the part of the providers, over its table (P15).

@@ -4693,8 +4693,13 @@ reviews of the pull request and its first run in CI (46957780232):
   and the namespace beside it, a text that does not wrap; the cell of the host
   is a flexible box (host, `renderer/components/table/table-cell.scss:11-18`),
   where the button can shrink to nothing and the text cannot, so in a cell
-  narrower than the namespace the name takes no width. The step keeps its click
-  and fails until the page gives the name its room.
+  narrower than the namespace the name takes no width. Fixed by the main session
+  in this pull request, as decided while fixing: in that cell the name keeps its
+  width, cut with an ellipsis at the width of the cell, and the namespace after
+  it gives way, cut with an ellipsis in turn (`.cluster .nameButton` and
+  `.namespaceText` of `overview-page.module.scss`), with a case of
+  `src/renderer/styles.test.ts`, seen failing with the name allowed to shrink.
+  Only the step in CI shows the name pressed.
 - **Case 14 (review B, 1 and 2).** The first file could not serve: the host
   copies the namespace of the context into the proxy kubeconfig of a cluster
   once, at its first connect, and reuses that file while the cluster stays in
