@@ -763,15 +763,26 @@ function thresholdWords(row: ChangeRow): string {
 // that shows every Cluster that is changing in the list (P9).
 function ChangesView({
   changes,
+  pending,
   openCluster,
   openPart,
   show,
 }: {
   changes: ReturnType<typeof changeRows>;
+  // The first load of the Clusters has not ended, or a Cluster waits for an input: the spinner, never a zero (P15).
+  pending: boolean;
   openCluster: (namespace: string, name: string, opener: HTMLElement) => void;
   openPart: (row: ChangeRow) => void;
   show: (value: Show) => void;
 }) {
+  if (pending) {
+    return (
+      <section className={styles.part} data-testid="capi-overview-changes" aria-label="What is changing">
+        <h6 className={styles.partTitle}>What is changing</h6>
+        <Spinner data-testid="capi-overview-changes-spinner" />
+      </section>
+    );
+  }
   return (
     <section className={styles.part} data-testid="capi-overview-changes" aria-label="What is changing">
       <h6 className={styles.partTitle}>{`What is changing (${changes.rows.length + changes.more})`}</h6>
@@ -1091,6 +1102,27 @@ function WhereView({ cell }: { cell: WhereCell | undefined }) {
   );
 }
 
+// The title of the list, the words of the value of its filter (P6, P7): "Clusters that need a look" for the empty
+// value, with the value as written when the address names no such list (P15).
+export function listTitleOf(show: Show, words: string): string {
+  switch (show.show) {
+    case "look":
+      return "Clusters that need a look";
+    case "invalid":
+      return `Clusters that need a look: the address names no such list, "${show.value}"`;
+    case "all":
+      return "Every Cluster";
+    case "health":
+      return `${show.health} Clusters`;
+    case "stale":
+      return "Stale Clusters";
+    case "changing":
+      return "Clusters that are changing";
+    default:
+      return `Clusters ${words.charAt(0).toLowerCase()}${words.slice(1)}`;
+  }
+}
+
 // The parameters of the page that the host gives (P2).
 type PageParam = Renderer.Navigation.PageParam<string>;
 
@@ -1283,10 +1315,7 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
     status: (cluster: Cluster) => cellsOf(cluster)?.status.text ?? "",
     age: (cluster: Cluster) => -cluster.getCreationTimestamp(),
   };
-  const shownTitle =
-    address.show.show === "invalid"
-      ? `Clusters that need a look: the address names no such list, "${address.show.value}"`
-      : (buttons.find((button) => button.pressed)?.words ?? "Need a look");
+  const shownTitle = listTitleOf(address.show, buttons.find((button) => button.pressed)?.words ?? "");
 
   return (
     <div className={styles.page} data-testid="capi-overview-page" ref={root}>
@@ -1324,7 +1353,13 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
           {clustersUnread ? (
             unreadClusters
           ) : (
-            <ChangesView changes={picture.changes} openCluster={openDetails} openPart={openPart} show={show} />
+            <ChangesView
+              changes={picture.changes}
+              pending={outcome.state === "loading" || early.some(({ row }) => row.pending)}
+              openCluster={openDetails}
+              openPart={openPart}
+              show={show}
+            />
           )}
         </Part>
       </div>

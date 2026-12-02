@@ -222,6 +222,17 @@ describe("the page (P1, P14)", () => {
 });
 
 describe("the states that are not the happy one (P15)", () => {
+  it("shows the spinner of the host in the place of What is changing until the first load of the Clusters ends, never a part that says nothing", () => {
+    const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS]);
+
+    hold(stores, ["rolling-out"]);
+    select(["freelens-capi-rolling-out"]);
+    render(pageOf());
+
+    expect(screen.getByTestId("capi-overview-changes-spinner")).toBeDefined();
+    expect(screen.queryByTestId("capi-overview-changes-none")).toBeNull();
+  });
+
   it("says that Cluster API is not installed, what installs it, whether the operator is served, and the providers from the definitions alone, with no read of the providers", () => {
     runInAction(() => {
       host.crdStore.isLoaded = true;
@@ -253,7 +264,8 @@ describe("the list (P6, P7, P12)", () => {
 
     await opened(["healthy", "rolling-out"], show);
 
-    // The first pass waits for its slices.
+    // The first pass waits for its slices; the part of the changes, which reads the Clusters alone, draws first.
+    expect(screen.getAllByTestId("capi-overview-change").length).toBeGreaterThan(0);
     expect(lastLayout().items).toEqual([]);
     expect(lastLayout().isReady).toBe(false);
     expect(screen.queryAllByTestId("host-row")).toHaveLength(0);
@@ -292,6 +304,8 @@ describe("the list (P6, P7, P12)", () => {
     expect(props.addRemoveButtons.onRemove).toBeUndefined();
     expect(props.tableProps.sortByDefault).toEqual({ sortBy: "condition", orderBy: "asc" });
     expect(props.renderTableHeader).toBe(OVERVIEW_COLUMNS);
+    // Its title, the words of the filter (P6).
+    expect((props as unknown as { renderHeaderTitle: string }).renderHeaderTitle).toBe("Clusters that need a look");
     expect(screen.queryByTestId("host-list-namespace-filter")).toBeNull();
   });
 
