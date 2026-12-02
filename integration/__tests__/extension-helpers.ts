@@ -112,6 +112,14 @@ const sameAddress = (url: string) => (URL.canParse(url) ? new URL(url).href : ur
 // the reporter of the pass, which gets an error of a worker as a plain object, classes it by its name (F14).
 export class EnvironmentFailure extends Error {
   name = "EnvironmentFailure";
+
+  // The error that it wraps keeps its stack as the cause, which Vitest prints after it.
+  constructor(message: string, options?: { readonly cause?: unknown }) {
+    super(message, options);
+    if (options?.cause instanceof Error && options.cause.stack !== undefined) {
+      this.stack = `${this.stack ?? message}\nCaused by: ${options.cause.stack}`;
+    }
+  }
 }
 
 export interface AppSession {
@@ -867,7 +875,7 @@ export async function openKindCluster(session: AppSession): Promise<Frame> {
   return openCluster(session, `kind-${kindClusterName}`).catch((error: unknown) => {
     // The catalog that does not list the cluster, or its frame that does not start, is a failure of the environment
     // (SPEC-0007, P16), with the message that it had.
-    throw new EnvironmentFailure(error instanceof Error ? error.message : String(error));
+    throw new EnvironmentFailure(error instanceof Error ? error.message : String(error), { cause: error });
   });
 }
 
@@ -1064,6 +1072,7 @@ export async function navigateCluster(frame: Frame, address: string) {
       .catch((error: unknown) => {
         throw new EnvironmentFailure(
           `The frame shows no entry of the sidebar ${entry}: ${error instanceof Error ? error.message : String(error)}`,
+          { cause: error },
         );
       });
   }
