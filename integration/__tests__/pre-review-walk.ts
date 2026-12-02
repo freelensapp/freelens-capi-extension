@@ -1072,7 +1072,10 @@ export async function followReferences(
       ).length;
     const control =
       reference.tag === "a"
-        ? root.locator("a[href]").filter({ hasText: reference.text }).nth(same)
+        ? root
+            .locator("a[href]")
+            .filter({ hasText: new RegExp(`^\\s*${escaped(reference.text)}\\s*$`) })
+            .nth(same)
         : root.locator(`button[data-capi-opens="${reference.opens}"]`).nth(same);
     // The title of the details of the extension that the reference is followed from, under which a link of the host
     // opens its details; none for the panel, which is inside the details of the host.
