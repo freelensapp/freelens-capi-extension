@@ -23,6 +23,7 @@ import { pausedByAnnotation } from "./cluster-tree";
 import { nameOf, namespaceOf, textOf } from "./objects";
 import { groupOfObject, needsLook } from "./overview-counts";
 import { reasonsOf, TOOLTIP_OBJECTS } from "./overview-reasons";
+import { classReferenceOf } from "./references";
 import { COUNT_ORDER } from "./tree-rows";
 
 import type { ClusterObjects, InputState, Part, Referenced } from "./context";
@@ -118,15 +119,9 @@ export function overviewClusterOf(objects: ClusterObjects): OverviewCluster {
   const spec = cluster.spec as Readonly<Record<string, unknown>> | undefined;
   const controlPlane = referenceOf(spec?.controlPlaneRef);
   const infrastructure = referenceOf(spec?.infrastructureRef);
-  const classRef = referenceOf((spec?.topology as Readonly<Record<string, unknown>> | undefined)?.classRef);
-  const classNamespace =
-    textOf(
-      (
-        (spec?.topology as Readonly<Record<string, unknown>> | undefined)?.classRef as
-          | Readonly<Record<string, unknown>>
-          | undefined
-      )?.namespace,
-    ) || namespace;
+  // The class by the one reading of its reference that the context reads it with, so that the object says the
+  // namespace that was read (SPEC-0004, P18).
+  const classReference = classReferenceOf(cluster);
 
   return {
     id,
@@ -147,7 +142,13 @@ export function overviewClusterOf(objects: ClusterObjects): OverviewCluster {
       machines: manyOf(id, objects.machines, "Machine", namespace),
       healthChecks: manyOf(id, objects.healthChecks, "MachineHealthCheck", namespace),
       infrastructure: singleOf(id, objects.infrastructure, infrastructure.kind, infrastructure.name, namespace),
-      clusterClass: singleOf(id, objects.clusterClass, "ClusterClass", classRef.name, classNamespace),
+      clusterClass: singleOf(
+        id,
+        objects.clusterClass,
+        "ClusterClass",
+        classReference?.name ?? "",
+        classReference?.namespace ?? namespace,
+      ),
     },
   };
 }
