@@ -3215,9 +3215,19 @@ readers, under the delegation for M1:
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on
 `main` it keeps `kamaji.clastix.io` too, since SPEC-0028, so its gap is the
-core API and every other group, which `WRITE_CORE` shows. The facts F7 and F14
-stay with the second pull request, which measures the walk and writes the
-reporter.
+core API and every other group, which `WRITE_CORE` shows. F14 stays with the
+second pull request, which writes the reporter. F7 is measured for the walk on
+this cluster by the first run of this pull request in CI, in the job of the
+integration tests on `ubuntu-24.04-arm` (P4): the step of the tests ran 774 of
+its 1500 seconds, of which the walk took about two minutes, from the start of
+its session to the end of its check of "Safety", at 1280 by 900 with no
+screenshot, no resize and no tooltip; its 70 entries opened in 8.9, 50.9,
+18.4, 20.9 and 8.4 seconds by place, with the 30 references that four of them
+followed.
+So the limit of the step needs no change, the walk needs no step of its own
+and no apply of its own (P4, P6), and the places share the room that the step
+leaves (the limits above). The second pull request measures the walk of the
+demo, the start of the application and the command.
 
 What this pull request leaves: the resize of a column, the screenshots and the
 sizes, which run under the command; the keyboard path and its plants, and
@@ -3228,10 +3238,11 @@ reporter, the `name` of the classes of the errors of the environment and
 the screenshots of the session of the tree, and the unit tests of the report,
 of the command, of the reporter and of the walkthrough: the second pull
 request. The workflow of the pass and its first full run: the third. The
-planted runs of this one, the session of the two extensions with
-`TEST_PLANT_SECRET_READ` among them, are still to be seen, in CI from a branch
-that is no part of the pull request, since no machine at hand runs the
-application: until then they are not written down as seen failing.
+planted runs of this one, the planted builds and the session of the two
+extensions with `TEST_PLANT_SECRET_READ` among them, are seen failing before
+it is merged, in CI from a throwaway branch that is no part of the pull
+request, made once the fixes of its reviews are in, since no machine at hand
+runs the application: until then they are not written down as seen failing.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

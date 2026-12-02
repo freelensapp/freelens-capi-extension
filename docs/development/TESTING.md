@@ -762,8 +762,9 @@ requests").
   on that cluster in the theme of the profile, with no screenshot and no
   resize, and checks last that the frames sent no write, to any group, and that
   every object of the fixtures kept its version ("The walk of the pass before a
-  milestone review"); its length is measured against the limit of the step in
-  the first run of its pull request (SPEC-0007, F7). The sessions of the
+  milestone review"); the first run of its pull request measured it at about
+  two minutes, in a step of the tests of 774 seconds, which needs no other
+  limit (SPEC-0007, F7). The sessions of the
   Clusters and of the tree, and case 3 of the restricted session, install no
   Kamaji extension, and read the row Tenant
   as the text of an extension that is not enabled ("Safety"). The job has an
