@@ -755,8 +755,11 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await page.locator(".header .load-error").waitFor(viewTimeout);
 
         // The overview, with the same namespaces (SPEC-0006, case 1): the notice of Partial over the parts, which names
-        // the Clusters and the permission, the panel of the Clusters read in part, and the objects of paused counted
-        // nowhere, since their Cluster was not read (P4).
+        // the Clusters and the permission; the panel of the Clusters Not counted, with the message of the refusal and
+        // the permission, never a zero, since the page holds a kind back in every namespace of a load that failed in
+        // one of them, and the host loads both namespaces together (SPEC-0006, "Notes and deviations", the panels of
+        // the third pull request and the fix round of the fourth); and the objects of paused counted nowhere, since
+        // their Cluster was not read (P4).
         const overview = await openOverview();
         const overviewPartial = overview.getByTestId("capi-notice-list-partial");
 
@@ -764,8 +767,10 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         expect(await overviewPartial.textContent()).toContain("The Clusters could not all be read");
         expect(await overviewPartial.textContent()).toContain(LIST_PERMISSION);
         await expect
-          .poll(() => panelTitle(overview, "Cluster"), viewTimeout)
-          .toBe(`Clusters, read in part (${panelTotal("healthy", "Cluster")})`);
+          .poll(() => panelState(overview, "Cluster"), viewTimeout)
+          .toMatch(/^Not counted: .+ Reading them takes list and watch on clusters of cluster\.x-k8s\.io\.$/);
+        expect(await panelState(overview, "Cluster")).toContain(refusalMessage(listPath(CLUSTERS, PAUSED)));
+        expect(await overview.getByTestId("capi-overview-panel-Cluster-title").count()).toBe(0);
         await expect
           .poll(() => panelTitle(overview, "Machine"), viewTimeout)
           .toBe(`Machines (${panelTotal("healthy", "Machine")})`);
@@ -889,22 +894,23 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
           await expect.poll(() => activitiesOf(page, HEALTHY_CLUSTER), viewTimeout).toEqual(["Unknown"]);
           await expect.poll(() => activitiesOf(page, PAUSED_CLUSTER), viewTimeout).toEqual(["Paused", "Unknown"]);
 
-          // The overview (SPEC-0006, case 2): the panel of the Machines read in part, the Machines of healthy alone
-          // counted, then, refused in both, "Not counted" with the reason and the permission, never a zero (P4).
+          // The overview (SPEC-0006, case 2): the panel of the Machines "Not counted", with the message of the refusal
+          // of paused, then of both, and the permission, never a zero (P4): refused in paused alone, the page holds the
+          // Machines back in both namespaces of the load, which the host makes together, as in case 1.
           const overview = await openOverview();
 
-          if (step === MACHINES_IN_PAUSED) {
-            await expect
-              .poll(() => panelTitle(overview, "Machine"), viewTimeout)
-              .toBe(`Machines, read in part (${panelTotal("healthy", "Machine")})`);
-          } else {
-            const state = overview.getByTestId("capi-overview-panel-Machine-state");
+          await expect
+            .poll(() => panelState(overview, "Machine"), viewTimeout)
+            .toMatch(/^Not counted: .+ Reading them takes list and watch on machines of cluster\.x-k8s\.io\.$/);
+          // The message of the first refusal of the load, of one of the namespaces refused.
+          const said = await panelState(overview, "Machine");
 
-            await state.waitFor(viewTimeout);
-            expect(await state.textContent()).toMatch(/^Not counted: .+ Reading them takes .*machines/);
-            expect(await overview.getByTestId("capi-overview-panel-Machine-title").count()).toBe(0);
-            await shot("overview-not-counted");
-          }
+          expect(
+            refused.some((namespace) => said.includes(refusalMessage(listPath(MACHINES, namespace)))),
+            said,
+          ).toBe(true);
+          expect(await overview.getByTestId("capi-overview-panel-Machine-title").count()).toBe(0);
+          if (step === MACHINES_IN_BOTH) await shot("overview-not-counted");
           await openPage();
 
           // The details of the Cluster of healthy say that the Machines could not be read, why, and the permission.
@@ -1484,6 +1490,11 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
   // The title of the ring of a panel of the overview, its noun and its total, as charts show it (SPEC-0006, P4).
   async function panelTitle(overview: Locator, kind: string): Promise<string> {
     return ((await overview.getByTestId(`capi-overview-panel-${kind}-title`).textContent()) ?? "").trim();
+  }
+
+  // The words of a panel of the overview that cannot count, in the place of its numbers (SPEC-0006, P4).
+  async function panelState(overview: Locator, kind: string): Promise<string> {
+    return ((await overview.getByTestId(`capi-overview-panel-${kind}-state`).textContent()) ?? "").trim();
   }
 
   // The cells of the row of a provider in the part of the providers, in words.
