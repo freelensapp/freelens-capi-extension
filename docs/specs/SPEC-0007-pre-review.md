@@ -4339,5 +4339,76 @@ The round of the review of the third pull request, each decision taken while fix
 Each new or changed case was seen failing once against the code before it, in a copy of the worktree with the module
 cache of Vitest off, the broken line printed as it was mutated.
 
+The round of the third pull request that fixes what the first full pass on a workstation showed, at 55e2f0a, as the
+paragraphs of the second pull request record it, each decision taken while fixing it:
+
+- The signals. The command handles SIGINT, SIGTERM and SIGHUP as they arrive, for its whole run and whatever it runs, in
+  the first form and in the second: it runs each invocation of Vitest, the build and the apply of the fixtures as a child
+  in a process group of its own, which it awaits without blocking its event loop, and no longer with `spawnSync`
+  (`runChild` of `e2e/scripts/pre-review-run.mts`). On a signal it sends TERM to the group of the child that runs, KILL
+  after ten seconds to what is left of it, and waits until no process of the group is left; it starts no other session,
+  walk or theme; it ends the application as its end does, the group of the start while its leader is alive, the profile,
+  and the folder of `xvfb-run` of the start by its name, which the end now also reads for a start that a signal or a
+  failure ended before its endpoint answered; and it writes the report from the records that the run has, and exits with
+  what P16 gives: 3, Incomplete, with "the run was interrupted by <signal>" among its reasons, or 1 or 2 when a failed
+  check or a failed environment was recorded before. Every row that was not run says that the run was interrupted by
+  that signal, each session that the signal cut or left out as a row of its file, and none of them is a failure of the
+  environment. The run leaves the signal in its folder, a closing line `how: "interrupted"` for each walk of the theme
+  that ran with no closing line of its own and a line of `run.jsonl`, so that a walk cut by the signal reads as
+  interrupted, not as cut (P13), and the third form writes from the folder the report that the command wrote. A second
+  signal while the end runs is said once and does not cut it: an end cut short would leave the application, the profile
+  with the copies of the kubeconfigs, and no report; KILL stops the command at once, and leaves them. What the command
+  runs that a case can call is in `e2e/scripts/pre-review-run.mts`, which the workflow of the pass now names among its
+  paths: `test/pre-review-run.test.ts` runs the function that runs the sessions on real child processes that stand for
+  Vitest, each with a grandchild, sends each signal while the first runs and a second one while the end runs, and holds
+  that the handler acts within five seconds, that no next session starts, that no process of a child is left, that the
+  exit is 3 and the first lines of the report say Incomplete with the signal, and that the report of the folder is the
+  same; seen failing with each invocation run by `spawnSync`. The sentence of the second round, "A signal that comes
+  while a session of Vitest runs is handled once that session returns", no longer holds: a signal is handled as it
+  comes.
+- "Screenshots" lists every PNG file of the folder of each theme, those of the sessions included, each with its size
+  read from its first bytes; a file whose size is not the one that its name gives, 1024 by 900 for `-1024`, 1920 by 1080
+  for `-1920` and 1280 by 900 for every other, is a failure of the environment, exit 2, as P12 and F3 have it for the
+  large size. The sessions take their screenshots in CSS pixels, as the walk does, so that a screen with a scale of 2
+  gives the sizes of P12: the restricted session and the session of the two extensions, which the command runs, and
+  those of the overview and of the controllers, which it does not.
+- The head says for each walk the sizes that it took, read from the screenshots that it recorded, beside the sizes that
+  the run asked of it; and the line of the cluster names, in a sentence, the states whose fixtures were applied to the
+  cluster of the definitions, those of the checkout, which the command and the workflow apply whole (P2, P4, P6), and
+  the demo cluster at the release of the pins, each cluster when the run asked a walk of it.
+- "Measured" gives, for each theme, the lowest ratio of a mark of a mixed tone with its mark and its entry, and the
+  lowest of the tone of Unknown apart, one line each; the color that the word of a mark inherits in each place and each
+  theme (F9), which the walk now records for each entry of the rule of the colors, and which a run before this round
+  does not hold, so that the report says that no walk recorded it; and, for each place and each theme, the controls of
+  the host on the keyboard path on one line, each once under the name that a person reads, grouped by where Tab stops
+  and how each shows its focus, the icons and the controls with no name counted. The report leaves out of a name the
+  words of the font of the icons and the line breaks, and the walk now names a control by its label, else by its text
+  without its icons, else by its title or its placeholder, else as an icon. Every other measure is written as the walk
+  recorded it, on one line.
+- The third form on a copy of the folder of the run, its commit set to the head of the checkout, which the report
+  requires: "Screenshots" holds 516 lines before the round and 572 after it, "Measured" 2471 and 304; the checks, "Not
+  opened", "For human judgment" and the decisions are the same, and every line of "Screenshots" before it is there, as
+  is every measure that is not a line of contrast or of the keyboard.
+- The screenshots that a person looks at. A screenshot of a whole view is taken once its page is at its top: the page
+  of the extension and each of its ancestors that scrolls are reset, as P12 resets the lists, and read back, with the
+  pointer away and no tooltip open (`settle` of `integration/__tests__/theme-shots.ts`); what still does not hold after
+  three seconds is a failure of the environment of the walk, as a screenshot of the large size that is not of its size,
+  and a failed case of the session that takes the screenshot. This extends P12, which fixes the lists at their top, to
+  the page. Every walk expands the root entry of the sidebar, "Cluster API", at its start, before its first screenshot,
+  so that each shows the entry of the page that is open, which the host draws only while the root entry is expanded and
+  which a new profile does not keep. The three rules need the application to be seen failing: three planted runs,
+  SCROLLED, TOOLTIP and NO_EXPAND, are prepared for throwaway branches as the three above, a checker and a plant each,
+  their checkers tried with bash on reports made by hand.
+
+Each new or changed case of this round was seen failing once against the code before it, in a copy of the worktree with
+the module cache of Vitest off, the broken line printed as it was mutated. What only a run shows of it: the signals on a
+workstation, Ctrl-C to the group of the process and TERM to the command, as the first run tried them, and SIGHUP, and a
+signal during the start and during the apply of the fixtures; the screenshots of the sessions in CSS pixels on a screen
+with a scale of 2; the page of the overview at its top in its screenshots, and no tooltip in those of the sessions, read
+back; the root entry of the sidebar expanded in every screenshot of the cluster of the definitions; the names of the
+controls of the host that the walk now gives, and the color that the word of a mark inherits; the length of the pass on
+a runner of CI, from which the limits of P2 are revised; and the three planted runs of this round, until each has run
+and failed where it should.
+
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

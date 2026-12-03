@@ -380,10 +380,15 @@ It needs what the walks above need, both clusters up, `pnpm demo:up` and
 machine needs"; it starts Freelens dev itself, once for each theme, with a
 profile of its own, and refuses to start when an application already answers
 on the port of the tests. It takes the four themes `freelens` and
-`high-contrast`, dark and light, and may take hours: a start and the sessions
-of both clusters in each theme. `--theme <name>:<variant>`, `--cluster demo` or
+`high-contrast`, dark and light, a start and the sessions of both clusters in
+each theme, about an hour on a workstation with 16 CPUs: the first full run
+took 58 minutes. `--theme <name>:<variant>`, `--cluster demo` or
 `--cluster definitions` and `--walk-only` run less of it, and the report then
-says that the run is incomplete.
+says that the run is incomplete. Ctrl-C, a TERM or a closed terminal stops it
+as it comes: the session that runs is ended, then Freelens dev, and the report
+is written with what ran, "Incomplete", each check that did not run saying
+that the run was interrupted. That end takes a minute at most, and a second
+Ctrl-C does not cut it, since Freelens dev and its profile would be left.
 
 It prints the path of the report, `report.md`, in a folder of its own beside
 the private state of the scripts, with a folder of screenshots for each theme.

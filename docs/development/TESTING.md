@@ -795,11 +795,13 @@ the folder of its theme.
 
 ### The command of the pass
 
-`pnpm pre-review` runs `e2e/scripts/pre-review.mts`, the one module of the pass
-that acts; what it decides is in `e2e/scripts/pre-review-command.mts`, the
-report in `e2e/scripts/pre-review-report.mts`, and the reporter that it gives
-Vitest in `e2e/scripts/pre-review-reporter.mts`, each with its unit test
-(SPEC-0007, P2, P13, P14, P16).
+`pnpm pre-review` runs `e2e/scripts/pre-review.mts`, its entry; what it decides
+is in `e2e/scripts/pre-review-command.mts`, the report in
+`e2e/scripts/pre-review-report.mts`, the reporter that it gives Vitest in
+`e2e/scripts/pre-review-reporter.mts`, and what it runs that a case can call,
+the signals, its children each in a process group of its own, the sessions of a
+walk and the report of the folders of a run, in `e2e/scripts/pre-review-run.mts`,
+each with its unit test (SPEC-0007, P2, P13, P14, P16).
 
 - **The first form**, `pnpm pre-review`, is the pass on a workstation: it
   checks what it needs, builds the extension, and for each theme, a dark
@@ -816,7 +818,17 @@ Vitest in `e2e/scripts/pre-review-reporter.mts`, each with its unit test
   application by its process group and removes the profile. It writes the
   report, prints its path and its first lines, and exits with 0, 1, 2 or 3
   (P16). `--theme <name>:<variant>`, `--cluster <cluster>`, `--walk-only` and
-  `--sizes base` narrow it, and it then ends with 3 at best.
+  `--sizes base` narrow it, and it then ends with 3 at best. The full pass took
+  58 minutes on a workstation with 16 CPUs. It awaits each child, an invocation
+  of Vitest, the build or the apply of the fixtures, in a process group of its
+  own, so that SIGINT, SIGTERM and SIGHUP are handled as they come, whatever it
+  runs: the group of the child that runs is ended, no session, walk or theme
+  starts after it, the application is ended as its end does, and the report is
+  written from what ran, Incomplete, each row that was not run saying that the
+  run was interrupted by that signal, with 3, or 1 or 2 when a failed check or a
+  failed environment came before. The signal is left in the folder, so that the
+  third form writes the same report. A second signal while that end runs is
+  said and does not cut it.
 - **The second form**, `pnpm pre-review walk`, is one walk against an
   application that whoever started it names with `--attach` and `--profile`,
   for the workflow of the pass; it writes records and no report.
@@ -825,8 +837,12 @@ Vitest in `e2e/scripts/pre-review-reporter.mts`, each with its unit test
   asked: those of the full pass, or those that `--theme`, `--cluster` and
   `--walk-only` name, as the last job of the workflow of the pass gives them
   from the inputs of a dispatch. A walk asked that no folder holds is a failure
-  of the environment, and a run that its arguments narrowed, with nothing else
-  left out, is "Incomplete by request" (P4, P16). The second form judges its one
+  of the environment, but in a run that a signal interrupted, and a run that its
+  arguments narrowed, with nothing else left out, is "Incomplete by request"
+  (P4, P16). Its "Screenshots" lists every file of the folder of each theme,
+  those of the sessions included, each with its size read from the file, and a
+  file whose size is not the one that its name gives is a failure of the
+  environment (P12). The second form judges its one
   walk on its theme and its cluster alone, so it ends with 0 when that walk is
   whole and every check held.
 - **The folder of a run** is outside the repository: by default a new folder,
@@ -961,10 +977,10 @@ Vitest in `e2e/scripts/pre-review-reporter.mts`, each with its unit test
   The session of the template installs the extension, as before.
 - `pre-review.yaml`, when it is dispatched, and on a pull request that changes
   it or the command of the pass, `e2e/scripts/pre-review.mts` and its modules of
-  the command, of the report and of the reporter; never on a push, a tag or a
-  schedule (SPEC-0007, P4). A dispatch names the themes, the clusters and
-  whether to leave out the sessions of the views beside the walks, the full pass
-  by default, which a pull request walks. Its first job reads them, refuses a
+  the command, of the report, of the reporter and of what it runs; never on a
+  push, a tag or a schedule (SPEC-0007, P4). A dispatch names the themes, the
+  clusters and whether to leave out the sessions of the views beside the walks,
+  the full pass by default, which a pull request walks. Its first job reads them, refuses a
   theme that is not `<name>:<variant>` and a cluster that is not `definitions`
   or `demo`, and orders the themes as the command does; the first walk that the
   run asks of each cluster takes the small and the large sizes, every other the
