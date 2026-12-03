@@ -16,7 +16,7 @@ import { promisify } from "node:util";
 import { chromium } from "playwright";
 import { PRINTER_FIELDS, printerFieldsOf } from "./definition-fields";
 import { API_KUBE_PREFIX, isExpectedRefusal, isExpectedThrottling, isRefusedModuleLoad } from "./expected-refusals";
-import { entryBeforeOpening, extensionName, extensionPageAddress } from "./extension-pages";
+import { CLUSTER_SIDEBAR, entryBeforeOpening, extensionName, extensionPageAddress } from "./extension-pages";
 
 import type { Browser, ConsoleMessage, Frame, Locator, Page, Request } from "playwright";
 
@@ -106,6 +106,36 @@ const sameAddress = (url: string) => (URL.canParse(url) ? new URL(url).href : ur
 /**
  * A connection to Freelens dev, with the errors that either process logs.
  */
+// A failure of the environment, which the helpers and the walks raise where the environment and not a view failed, by
+// where it is raised and never by its text (SPEC-0007, P16): the application, its cluster or its theme that are not the
+// ones of the run, or a width of a column that the walk could not give back. Its `name` is that of its class, so that
+// the reporter of the pass, which gets an error of a worker as a plain object, classes it by its name (F14).
+export class EnvironmentFailure extends Error {
+  name = "EnvironmentFailure";
+
+  // The error that it wraps keeps its stack as the cause, which Vitest prints after it.
+  constructor(message: string, options?: { readonly cause?: unknown }) {
+    super(message, options);
+    if (options?.cause instanceof Error && options.cause.stack !== undefined) {
+      this.stack = `${this.stack ?? message}\nCaused by: ${options.cause.stack}`;
+    }
+  }
+}
+
+/**
+ * Runs a step that the environment gives a session, such as the application that it connects to, the package that it
+ * installs or the cluster that it opens, and raises an error of the step as a failure of the environment (SPEC-0007,
+ * P16), with the message that it had and the error as its cause. An error that already is one is kept as it is.
+ */
+export async function environmentStep<T>(step: () => Promise<T>): Promise<T> {
+  try {
+    return await step();
+  } catch (error) {
+    if (error instanceof EnvironmentFailure) throw error;
+    throw new EnvironmentFailure(error instanceof Error ? error.message : String(error), { cause: error });
+  }
+}
+
 export interface AppSession {
   browser: Browser;
   /** The root frame's page, where the catalog, the extensions and the preferences render. */
@@ -506,12 +536,14 @@ function collectErrors(window: Page) {
 }
 
 /**
- * Connects to Freelens dev and collects the errors either process logs until
+ * Connects to Freelens dev, on its endpoint unless another is given, and collects the errors either process logs until
  * the session stops collecting or is closed. Closing a browser connected over
- * CDP closes only the connection; the app keeps running.
+ * CDP closes only the connection; the app keeps running. An application that
+ * does not answer on the endpoint is a failure of the environment (SPEC-0007,
+ * P16), with the message that the connection had.
  */
-export async function connectApp(): Promise<AppSession> {
-  const browser = await chromium.connectOverCDP(cdpUrl);
+export async function connectApp(endpoint = cdpUrl): Promise<AppSession> {
+  const browser = await environmentStep(() => chromium.connectOverCDP(endpoint));
 
   try {
     const window = await rootPage(browser);
@@ -576,7 +608,11 @@ async function rootPage(browser: Browser): Promise<Page> {
       .find((page) => URL.canParse(page.url()) && new URL(page.url()).hostname === "renderer.freelens.app");
 
     if (page) {
-      await page.waitForFunction(() => globalThis.FreelensExtensionApi?.Renderer !== undefined, null, viewTimeout);
+      // A window whose API does not come is an application with no API, a failure of the environment (SPEC-0007, P16),
+      // with the message that the wait had.
+      await environmentStep(() =>
+        page.waitForFunction(() => globalThis.FreelensExtensionApi?.Renderer !== undefined, null, viewTimeout),
+      );
 
       return page;
     }
@@ -584,7 +620,7 @@ async function rootPage(browser: Browser): Promise<Page> {
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
 
-  throw new Error(`No Freelens window on ${cdpUrl}`);
+  throw new EnvironmentFailure(`No Freelens window on ${cdpUrl}`);
 }
 
 /**
@@ -594,15 +630,18 @@ async function rootPage(browser: Browser): Promise<Page> {
  */
 export async function navigate(window: Page, url: string) {
   console.log(`navigate to ${url}`);
-  await window.evaluate((url) => {
-    const renderer = globalThis.FreelensExtensionApi.Renderer;
 
-    if (!renderer) {
-      throw new Error("The page has no Renderer API");
-    }
+  // The function runs in the page, from its text, where no class of this module is defined: it says whether the page
+  // has the API, and the failure of the environment is raised here (SPEC-0007, P16).
+  const navigated = await window.evaluate((url) => {
+    const renderer = globalThis.FreelensExtensionApi?.Renderer;
 
+    if (!renderer) return false;
     renderer.Navigation.navigate(url);
+    return true;
   }, url);
+
+  if (!navigated) throw new EnvironmentFailure("The page has no Renderer API");
 }
 
 /**
@@ -648,9 +687,26 @@ async function uninstallExtension(window: Page, row: Locator, name = extensionNa
  * Installs this checkout in place from the Extensions page and waits until it
  * is enabled. An installation of the checkout that is already enabled is
  * kept, unless `reinstall` is set; any other installation of the extension is
- * uninstalled first.
+ * uninstalled first (`installCheckout`).
  */
-export async function installExtension({ window }: AppSession, { reinstall = false } = {}) {
+export async function installExtension(session: AppSession, options: { reinstall?: boolean } = {}) {
+  // The extension that is not installed and enabled, whatever kept it, such as a status that never reads Enabled, is a
+  // failure of the environment (SPEC-0007, P16), with the message that it had. A checkout that the host marks
+  // Incompatible is the exception: its own `engines.freelens` is what the host refuses, a defect of the extension under
+  // review, which fails the check, saying so, with what the host shows of it.
+  const incompatible = await environmentStep(() => installCheckout(session, options));
+
+  if (incompatible !== undefined) throw new Error(incompatible);
+}
+
+/**
+ * Installs this checkout (`installExtension`), and says what the host shows of it when it marks it Incompatible, without
+ * waiting for the status to read Enabled.
+ */
+async function installCheckout(
+  { window }: AppSession,
+  { reinstall = false }: { reinstall?: boolean },
+): Promise<string | undefined> {
   await navigate(window, "/extensions");
 
   const table = window.getByTestId("extensions-table");
@@ -687,9 +743,21 @@ export async function installExtension({ window }: AppSession, { reinstall = fal
   await window.getByTestId("confirmation-dialog").getByTestId("confirm").click(viewTimeout);
 
   // The status column reads "Incompatible" if the host refuses
-  // `engines.freelens`.
-  await enabled.waitFor(viewTimeout);
+  // `engines.freelens`: the wait ends there, and not when its time for
+  // "Enabled" is out.
+  const incompatible = row.locator("td").nth(2).getByText("Incompatible", { exact: true });
+
+  await enabled.or(incompatible).waitFor(viewTimeout);
+
+  if (await incompatible.count()) {
+    const shown = (await row.innerText()).replaceAll(/\s+/g, " ").trim();
+
+    return `The host marks ${extensionName} Incompatible, which it does when it refuses \`engines.freelens\` of the checkout: its row reads "${shown}"`;
+  }
+
   await dismissNotifications(window);
+
+  return undefined;
 }
 
 /**
@@ -711,9 +779,15 @@ async function extensionRow(window: Page, name: string): Promise<Locator> {
  * installs a release tarball, and waits until it is enabled: the host checks
  * the tarball against the `.sha256` beside it and enables a build that it
  * verified (freelens:packages/core/src/renderer/components/extensions/attempt-install/install-from-file.injectable.tsx).
- * Any installation of that extension is uninstalled first.
+ * Any installation of that extension is uninstalled first (`installFile`).
  */
-export async function installExtensionFile({ window }: AppSession, file: string, name: string) {
+export async function installExtensionFile(session: AppSession, file: string, name: string) {
+  // The package that does not end installed and enabled, a pinned one that is not the code under review, is a failure of
+  // the environment (SPEC-0007, P16), with the message that it had, as for this checkout.
+  return environmentStep(() => installFile(session, file, name));
+}
+
+async function installFile({ window }: AppSession, file: string, name: string) {
   const row = await extensionRow(window, name);
 
   if (await row.count()) {
@@ -803,7 +877,7 @@ export async function expectNoKamajiExtension({ window }: AppSession) {
   const row = await extensionRow(window, KAMAJI_EXTENSION);
 
   if (await row.count()) {
-    throw new Error(
+    throw new EnvironmentFailure(
       `The profile of Freelens holds the Kamaji extension, ${KAMAJI_EXTENSION}: this session expects none installed, for the row Tenant of an extension that is not enabled and for no request of kamaji.clastix.io. Uninstall it from the Extensions page, and run the session again.`,
     );
   }
@@ -856,7 +930,9 @@ export function recordWatchFailures(window: Page, group: string): { failures(): 
  * `kind-<name>` (see `openCluster`).
  */
 export async function openKindCluster(session: AppSession): Promise<Frame> {
-  return openCluster(session, `kind-${kindClusterName}`);
+  // The catalog that does not list the cluster, or its frame that does not start, is a failure of the environment
+  // (SPEC-0007, P16), with the message that it had.
+  return environmentStep(() => openCluster(session, `kind-${kindClusterName}`));
 }
 
 /**
@@ -891,7 +967,7 @@ export async function openCluster(session: AppSession, name: string): Promise<Fr
     throw new Error(`The cluster ${name} has no frame`);
   }
 
-  await untilFrameRenders(session, frame, "[data-testid=cluster-sidebar]", before, async () => {
+  await untilFrameRenders(session, frame, `[data-testid=${CLUSTER_SIDEBAR}]`, before, async () => {
     await frame.evaluate(() => globalThis.location.reload());
   });
 
@@ -1047,7 +1123,7 @@ export async function reloadClusterFrame(session: AppSession, frame: Frame) {
   await untilFrameRenders(
     session,
     frame,
-    "html:not([data-capi-reloading]) [data-testid=cluster-sidebar]",
+    `html:not([data-capi-reloading]) [data-testid=${CLUSTER_SIDEBAR}]`,
     before,
     reload,
   );
@@ -1066,7 +1142,19 @@ export async function navigateCluster(frame: Frame, address: string) {
 
   const entry = entryBeforeOpening(address);
 
-  if (entry !== undefined) await frame.getByTestId(entry).waitFor({ state: "attached", ...viewTimeout });
+  // The entry of the sidebar that a frame shows once it has loaded the extensions: one that does not come is a failure
+  // of the environment (SPEC-0007, P16).
+  if (entry !== undefined) {
+    await frame
+      .getByTestId(entry)
+      .waitFor({ state: "attached", ...viewTimeout })
+      .catch((error: unknown) => {
+        throw new EnvironmentFailure(
+          `The frame shows no entry of the sidebar ${entry}: ${error instanceof Error ? error.message : String(error)}`,
+          { cause: error },
+        );
+      });
+  }
   await frame.evaluate((target) => {
     window.history.pushState({}, "", target);
     window.dispatchEvent(new PopStateEvent("popstate"));
@@ -1297,22 +1385,32 @@ export async function openExtensionPage(frame: Frame, pageId: string, extension 
  */
 export async function selectNamespaces(frame: Frame, namespaces: readonly string[]) {
   console.log(`select the namespaces ${namespaces.length ? namespaces.join(", ") : "of the whole cluster"}`);
-  await frame.evaluate(
-    (names: string[]) => {
-      const store = globalThis.FreelensExtensionApi.Renderer?.K8sApi.namespaceStore;
 
-      if (!store) {
-        throw new Error("The frame has no store of namespaces");
-      }
+  // The function runs in the frame, from its text, where no class of this module is defined: it says what the frame
+  // lacks, and the failure of the environment, a frame with no API of the host or no store of namespaces, is raised
+  // here (SPEC-0007, P16), as `navigate` does.
+  const lacks = await frame.evaluate(
+    (names: string[]) => {
+      const renderer = globalThis.FreelensExtensionApi?.Renderer;
+
+      if (!renderer) return "The frame has no Renderer API";
+
+      const store = renderer.K8sApi?.namespaceStore;
+
+      if (!store) return "The frame has no store of namespaces";
 
       if (names.length) {
         store.selectNamespaces(names);
       } else {
         store.selectAll();
       }
+
+      return undefined;
     },
     [...namespaces],
   );
+
+  if (lacks !== undefined) throw new EnvironmentFailure(lacks);
 }
 
 /** A request that the renderer sent, by its method and its address, and when the session saw it go. */

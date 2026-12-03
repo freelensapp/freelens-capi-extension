@@ -2646,12 +2646,12 @@ The plants, each a variable `TEST_PLANT_...` of that session:
 
 The two writes are planted on the cluster of the definitions alone. The
 plants that write to no cluster run on the demo cluster too, on one entry
-each, with `TEST_KIND_CLUSTER_NAME` naming it (R12), since the walk of the
-demo has its own wiring of the readers, of the recorder and of the keyboard
-path. The plants of the keyboard path, `NO_OUTLINE`, `NO_ENTER`,
-`NO_FOCUS_BACK` and the keyboard half of `MISSING_PART`, run on the demo
-cluster alone, where the keyboard path runs, so they are seen in the second
-pull request (F10).
+each, with `TEST_KIND_CLUSTER_NAME` naming it (R12): they prove the checks on
+the pages of the demo, with the setup of the walk of the demo that their cases
+repeat, and not the wiring of the walk itself, which no case runs. The plants
+of the keyboard path, `NO_OUTLINE`, `NO_ENTER`, `NO_FOCUS_BACK` and the
+keyboard half of `MISSING_PART`, run on the demo cluster alone, where the
+keyboard path runs, so they are seen in the second pull request (F10).
 
 They are run in the pull request that adds their check, on a machine at
 hand that runs the application, or in CI from a branch that is no part of
@@ -2793,6 +2793,21 @@ is in this list.
 - **SPEC-0002, "Scope"**, which leaves the pass to a spec of its own:
   nothing of it changes, and `pnpm pre-review` joins its commands in
   TESTING.md.
+- **SPEC-0004 and SPEC-0005: the helpers of the sessions.** Where the
+  application has no window or no API or does not answer on its endpoint
+  (`connectApp`), the catalog does not list the cluster or its frame does not
+  start (`openKindCluster`, and the open of the restricted identity), the frame
+  shows no entry of the sidebar (`navigateCluster`), or has no API of the host
+  or no store of namespaces (`selectNamespaces`), the extension is not
+  installed and enabled (`installExtension`, `installExtensionFile`), the
+  pinned package of the Kamaji extension cannot be downloaded, or the profile
+  holds the Kamaji extension, the helpers raise an `EnvironmentFailure`, which
+  extends `Error`, with the same message and the error that it wraps as its
+  cause (P16). A checkout that the host marks Incompatible is no such failure:
+  its own `engines.freelens` is what the host refuses, so `installExtension`
+  fails the check saying so. A session that catches an `Error` gets what it
+  got. In the second pull request and its fix rounds; the notes of both specs
+  say so.
 - **SPEC-0002: `TargetRefusal` and `CommandFailure`.** The class of the
   scripts (e2e/scripts/commands.mts:319) sets its `name` to the name of the
   class, so that the reporter of the pass classes it by that name (P16;
@@ -3369,6 +3384,797 @@ extensions with `TEST_PLANT_SECRET_READ` among them, are seen failing before
 it is merged, in CI from a throwaway branch that is no part of the pull
 request, made once the fixes of its reviews are in, since no machine at hand
 runs the application: until then they are not written down as seen failing.
+
+The second pull request, the walk on the demo cluster, the command and the
+report, in part. It adds the readers of the resize of a column and of the
+keyboard path, with the functions that judge what they leave; `CommandFailure`
+and the `name` of `TargetRefusal` in the scripts; `EnvironmentFailure` in the
+helpers; the reporter of the pass; what the command decides, in a module with no
+effect; the writer of the report; the records, the screenshots and the resize
+of the walk on the cluster of the definitions under the command; the command
+`pnpm pre-review` in its three forms; and the unit tests of the report, of the
+command and of the reporter, each case seen failing once against a broken line,
+the line printed as it was mutated. Decided while implementing, each where the
+spec is silent:
+
+- What the command decides is in `e2e/scripts/pre-review-command.mts`, a module
+  with no effect, beside the entry `e2e/scripts/pre-review.mts`, which acts, as
+  `commands.mts` stands beside `environment.mts`;
+  `test/pre-review-command.test.ts` imports the first, never the entry, which
+  runs as it is imported.
+- `CommandFailure` is thrown by `completed` of `e2e/scripts/commands.mts`, the
+  part of the runner of the scripts that judges how a command ended, exported
+  for its unit case with results made by hand, and by the call of kubectl as the
+  second identity; the messages are those of the plain `Error` before it. Each
+  class sets `name` as a field, with no `override`, which the stripping of types
+  of Node takes as it is.
+- `EnvironmentFailure` is a class of
+  `integration/__tests__/extension-helpers.ts` with its `name`. The helpers
+  throw it for a cluster that the catalog does not
+  list or whose frame does not start (`openKindCluster`), and for the entry of
+  the sidebar that a frame does not show before a page of the extension opens,
+  and, through `environmentStep`, for the other steps that the environment gives
+  a session (the fifth round below);
+  the walk throws it for a theme that is not the one of the walk, and records a
+  failure of the environment for a screenshot of the large size that is not
+  1920 by 1080, for a width or a storage that the resize did not give back, and
+  for an `EnvironmentFailure` of the helpers while it opens an entry, after
+  which it opens no entry and records each as not run.
+- F14, read whole in Vitest 5.1.1, with the reporter, on a probe of cases made
+  for it run in a copy of the repository: a case that passed and one that failed
+  on an assertion, `AssertionError`; a class that sets its `name`, by that name;
+  one that sets none, "Error"; `it.skip`, `it.runIf(false)` and the cases of
+  `describe.skipIf(true)` alike, `skipped`, with no error; an error of an
+  `afterAll` among the errors of its suite, not of a case; and a file whose
+  import throws, no case and its error among those of the file, by its name. So
+  the reporter writes a line for each case, and one for the errors of a file or
+  of a suite that no case holds; the errors of a file with no case are a failure
+  of the environment whatever their names, and every other error is classed by
+  its name.
+- The reporter writes to the file that `TEST_PRE_REVIEW_SESSIONS` names, in the
+  profile, which the command sets for each session; the command then writes the
+  lines of the sessions of P8, cleaned, in `<cluster>.sessions.jsonl` of the
+  folder of the theme, and closes it with the sessions that it ran. The table of
+  the variables of P2 did not name that variable.
+- The walk writes its records itself, cleaned by `cleanLine` of the report, in
+  the folder of its theme as each is made, so that a walk cut by the limit of
+  its step leaves every record that it made (P13, P16): a record is a check of
+  an entry by its rule, the five checks of P9 among them, with what its reader
+  read and its problems; a measure; a screenshot with its size read back from
+  its file; a check not run with its reason; and the closing line. The check of
+  the theme is one for the walk, and so is that of the writes, at its end: each
+  entry records both.
+- The walk takes its screenshots in CSS pixels, so that a file of the large
+  size is 1920 by 1080 on a screen of any density, as P12 reads it back;
+  `shoot` of `theme-shots.ts` takes that as an option, and the sessions keep
+  the pixels of the device.
+- The rule of the overflow reads the widths of the frame at each size that the
+  walk takes for the screenshots of an entry, 1024 and 1920 beside 1280, once
+  the screenshot of that size is taken, and its problems and measures join those
+  of the rule of overlap of the entry (P10; F16). The other rules read the page
+  at 1280, but that of the tooltips, at 1024 as before.
+- The resize drags the edge of the first column of the list, the name, 60
+  pixels to the right with the mouse of the window in six steps, and waits 10
+  seconds at most for the storage to hold the widths of the drag and then for
+  `{}` after the resets. A drag that leaves the width of its column as it was is
+  a failed check of the rule; a width that is not back, or a storage that is not
+  `{}`, a failure of the environment (P10, P16).
+- The keyboard path starts from a focusable element made at the start of the
+  body and removed, as a reader of a token makes and removes its element, so
+  that the first Tab goes to the first control of the frame; it stops after 300
+  stops, which no frame of M1 reaches (F10: 37), and fails then. It reads how a
+  control of the host shows its focus as found: an outline, a shadow, or a line
+  that the `::after` of its label draws. Enter and Escape are pressed on the
+  name of the first row of the page of the Clusters, and Escape on the details
+  of a node from their first control. A reader removes an element that it made
+  with `removeChild`, since the test that the walk only reads counts a call of
+  `remove`.
+- The profile of a theme is a folder of `mkdtemp` under the temporary directory
+  as the process reads it, with the copies of the kubeconfigs, the folder of the
+  restricted session, readable by the user alone, and the main log. Node gives
+  the start a session and a process group of its own with `detached`, which is
+  `setsid`, so the end sends `TERM` to the group that the id of the start names,
+  and reads what is left by that session on Linux.
+- The folder of a run is named by its time in UTC, to the second, and the first
+  twelve characters of its commit. The sessions of a cluster share the ceiling
+  of P2 for that cluster, 25 or 40 minutes, from the start of the first.
+- The second form ends with the exit that its walk judges from its folder, as
+  the report judges it, with no report written: with the size of 1280 alone,
+  its default, or `--walk-only`, it ends with 3 at best, as the second table of
+  P16 gives it.
+- A walk of the second form that the environment keeps from starting, the
+  endpoint, the profile or the cluster, leaves records whose closing line says
+  so, from which the third form writes a report with every row not run.
+- `NO_RESET` is a case of the session of the plants on the entry that the
+  catalog gives the resize, `clusters every-state`, on the cluster of the
+  definitions: the check of the resize runs there under the command, so its
+  plant runs there too, and not with the walk on the demo cluster. It runs the
+  check first as it is, where it must hold, then with its resets skipped, where
+  a failure of the environment must name a width not back or a storage that is
+  not `{}`, and then gives back every column that the storage holds and waits
+  for `{}`.
+- The test of the walkthrough holds its function in its own file and tries each
+  rule on copies of a document made for it. On TRY-IT.md as it is it asserts the
+  commands and the flags of `clusterctl`, found on every call of
+  `describe cluster` and the lines that continue it, whatever marks a step; the
+  marks, the entries of the demo and the steps with no mark are asserted on
+  TRY-IT.md once its steps carry their marks, with the entries of the demo.
+
+What the spec left unsaid, beside the decisions above: the third form, as P2
+gives it, takes no argument for the walks that a run asked, which P4 and P16
+need to tell a walk that no folder holds and "Incomplete by request"; it judges
+against the full pass until the pull request of the workflow gives it the walks,
+and the function of the report already takes them. P13 has the command write
+the records cleaned, while a walk cut by its step must leave them: the walk
+cleans them itself.
+
+The first full pass on a workstation was not run while this pull request was
+implemented: no machine at hand to the work ran Freelens then. It ran after the
+sixth round, as the paragraph of that run says, below; the job of the first form
+in the workflow of the third pull request runs it with two themes on every run,
+a start after an end among them ("The full pass"). Of the four planted runs of
+the command, the first
+was seen failing on a machine with no application: with nothing answering on the
+endpoint of `--attach`, the second form exited with 2 and left records whose
+closing line says that the environment failed, from which the third form wrote a
+report whose rows were all `not run`, with exit 2. The other three need the
+application, and are seen in CI: a theme that the host does not have, a start
+on another profile, and `--walk-only` on a run where every check holds.
+
+The walk on the demo cluster, decided while implementing it:
+
+- The entries of the demo (P7): the sidebar, by two entries, one for each of its
+  registrations, the root entry and the page under it, each photographed,
+  `sidebar-demo.png` and `sidebar-demo-clusters.png`, with no rule of P10, since
+  the sidebar is the host's, and the checks of P9; the page of the Clusters in
+  `default`, the namespace of the demo, a value of the namespaces of an entry of
+  its own; the details and the panel of both Clusters; their trees as they open
+  and with every node expanded; and the details of the first node of each kind
+  that the walk of the tree of TRY-IT.md names, with those of the fixtures of
+  `healthy` and `machine-pools`, captured from Clusters of the same templates:
+  every kind that the tree of each holds, fourteen for `freelens-capi-md` and
+  eleven for `freelens-capi-mp`, each photographed (the fix round below). The
+  references are followed on all of them but the sidebar and the page, and the
+  keyboard path runs on the entries of `freelens-capi-md`, one of each place,
+  the page of the Clusters with both rows, and the node of the Cluster.
+- `pre-review-real.tests.ts` waits for the health of each Cluster in the mark
+  `capi-cluster-health` of its row, once, before the first entry that opens it,
+  outside the deadline of its place, and gives each case twice four minutes more
+  than its limit for those waits. Its places share 12 minutes, a ceiling until a
+  run measures them (F7; the fix round below). It reaches the demo through
+  `openRealProject`, as the sessions of the real tier do, and installs no Kamaji
+  extension.
+- The plants `NO_OUTLINE` and `NO_ENTER` are a part of the session of the
+  plants that runs on the demo cluster, on the page of the Clusters, each first
+  on the page as it is: `NO_OUTLINE` sets `outline: none` with `important` on
+  the button of each name, and `NO_ENTER` a listener in the capture of the
+  keydown of each name that stops Enter.
+- The plants that write to no cluster run on the demo cluster too, on one entry
+  each, as "Seen failing" says: `BORDER`, `EMPTY_CELL`, `RAW_DIGITS`,
+  `TWO_LINES`, `PARTS_TOGETHER`, `NO_TOOLTIP`, `OVERFLOW`, `PAGE_ERROR` and
+  `FAILED_REQUEST` on the page of the Clusters in `default`, and `EMPTY_ROW`,
+  `NESTED_LINK` and `OVERLAP` on the details of `freelens-capi-md`, each a case
+  of a part of the session of the plants that a run on the demo cluster runs.
+  Until that part was added, a run on the demo cluster ran the plants of the
+  keyboard path alone, and every other case skipped. Four plants have no case on
+  the demo cluster, which departs from that sentence: `NO_RESET`, whose check,
+  the resize, runs under the command on the cluster of the definitions alone
+  (above); `NO_EMPTY_STATE`, since no entry of the demo has the rule of the
+  empty state; `LOW_CONTRAST`, which needs the profile in `high-contrast` and a
+  mark of Unknown beside a mark of a mixed tone, and TRY-IT.md lists no mark of
+  Unknown among those of the demo; and the parts half of `MISSING_PART`, which
+  shares its variable with the keyboard half, so that a run on the demo cluster
+  holds one case of the plant. The case of `PARTS_TOGETHER` needs a cell of two
+  marks, which the demo draws late: the second mark of the activities of
+  `freelens-capi-mp`, Remediating Blocked, shows from about four minutes after
+  the demo is up (TRY-IT.md, part 1), and the first run of the case, from the
+  throwaway branch, reached its plant 1.3 minutes after the demo was up and
+  found none. The case waits for the cell, five minutes at most, before it
+  checks the page and plants, and past the bound fails saying that it waited
+  and for what: the bound is about twice the 2.7 minutes that the first run
+  still had to wait, and ends a run 6.3 minutes after the demo is up. What only
+  a run on the demo cluster shows: that the cell comes within the bound, and
+  that the details of `freelens-capi-md` hold a link in the row of the
+  infrastructure, for `NESTED_LINK`.
+- TRY-IT.md gains the checkout of Freelens of the pass and its sandbox helper in
+  part 1, how to change the theme in part 3, part 5, the pass before a review,
+  the folders of the pass left in place in part 6, and in part 4 the activities
+  of `freelens-capi-mp`, never Idle (F12).
+- The details of every node of both trees are checked in a case of their own,
+  after the places: every row of an object that the tree draws with every node
+  expanded, `<group>/<kind>/<name>`, opened by the address of the tree that
+  names it, with the checks of the details of a node but the references, which
+  the entries of the first node of each kind follow, and with the colors and the
+  contrast where the details draw a mark; no screenshot, each node named in its
+  problems and its records.
+- The search of the tree of `freelens-capi-md` with words that match is a step
+  of its own, `searchMatching`, which waits for the count of the nodes that
+  match, and the refresh another, `refresh`, which presses the refresh of the
+  tree and waits for its rows; each entry is photographed, `search` and
+  `refreshed`.
+- The keyboard path expects the buttons that the parts of its entry name, so
+  that the keyboard half of `MISSING_PART`, which removes the row Tree from the
+  details of `freelens-capi-md` on the demo cluster, fails it with "Tab does not
+  reach the button". A run with `TEST_KIND_CLUSTER_NAME` naming the demo cluster
+  runs the two parts of the session of the plants that are written for it, the
+  plants of the keyboard path and the plants that write to no cluster, and none
+  of the cases of the cluster of the definitions, which a run on that cluster
+  runs alone.
+- The marks of TRY-IT.md name an entry by its place and its state; a step that
+  opens nothing of the walk says why: `clusterctl`, the commands of the cluster
+  of the definitions, and the Kamaji extension, which the session of the two
+  extensions installs. The test of the walkthrough asserts every rule on the
+  document as it is.
+
+What the second pull request still leaves, in its own branch, before it is
+reviewed, once the fourth round below is in: its planted runs seen failing in
+CI from a throwaway branch, the plants of the keyboard path, the plants that
+write to no cluster on the demo cluster and the planted build `NO_FOCUS_BACK`
+among them, beside the three planted builds of the first pull request; the
+measures of the command, which only a run of the command gives (F7); and its
+join with `main` after the fourth pull request of SPEC-0006, which gives the
+page of the overview and its entry of the sidebar their entries (the third round
+below), which the sixth round made. The fourth round made the patch of
+`NO_FOCUS_BACK`, gave `EnvironmentFailure` to the extension that is not
+installed and enabled, and read the measures of the walk of the demo and of
+the start in the runs of the branch at `7410103`; the fifth round, below,
+answers the narrow review of the third and fourth rounds. The sessions of this pull
+request ran first in the CI of its branch at `72c2725`, before the fix round
+below: the walk on the cluster of the definitions failed on the row
+Activities of the details of the node of an IPAddress, a defect of the view
+that `main` fixed before the join; the walk on the demo cluster failed on the
+sidebar, on the details of the node of each Cluster, on two kinds of
+`freelens-capi-md`, on the links of DevCluster and DevMachine, and on the same
+row Activities of templates and bindings; the other sessions of the real tier
+passed. At `7410103`, after the third round, the runs of the integration tests
+and of the test environment passed whole. The third pull request keeps its
+row: the workflow of the pass, with the argument of the third form for the
+walks that a run asked, the first full run in CI, and the three planted runs
+of the command that need the application.
+
+The fix round of the two reviews of the second pull request, decided while
+fixing it, each a commit of its own on its branch, before its join with
+`main`:
+
+- The second form gives its sessions the endpoint of `--attach`, never that of
+  the first form; the setting of the sessions of a walk is built in each form
+  by one function with no effect, `walkSettingOf`, with a unit case for each
+  form.
+- The closing line of the file of the sessions records how each invocation of
+  Vitest ended: its status, its signal, and whether the limit of the walk was
+  reached, before it started or while it ran. A limit or a signal is a failure
+  of the environment, and so is a status that is not 0, but the 1 with which
+  Vitest ends on the failed cases or errors that the lines of the reporter for
+  that file already count, which would otherwise make every failed check a
+  failure of the environment too. The reporter writes, at the end of a run, a
+  line for its unhandled errors, classed by their names, and one for a run
+  that was interrupted, a failure of the environment.
+- A row of "Checks" takes the records of its own entry alone, by the name
+  that the walk gives it (`entryName`), and so does the reason of a check not
+  run. The records of entries that the catalog does not list, those of the
+  case of every node, count once under their place and their rule.
+- An entry of either walk that does not open, or a step of it that throws,
+  writes a failed record of its own, its parts when it did not open, else the
+  rule of the step, and the rest of its checks as not run; a throw of the
+  resize after its drag ends the walk as a failure of the environment (P10).
+  A throw in the start of a walk, its `beforeAll`, closes it with the line of
+  a failure of the environment, whatever the class of what it threw.
+- A case of a session of the views that failed in its environment is `not
+  run`, with the environment that failed, never a failed check. A case that a
+  hook of its suite kept from running carries the names of the errors of the
+  hooks above it, and is `not run`, a failure of the environment only when
+  those names say so.
+- The walk finds the sidebar by the test id that the host draws on it,
+  `cluster-sidebar`, which the helpers wait for too. The details of a node
+  wait for the parts of its kind: the node of the Cluster for the metadata
+  and the status of the view of a Cluster in the tree, any other for the
+  metadata of the details of an object; the case of every node takes them so.
+  The kind of a node is read from its id, with or without a namespace.
+- The kinds of the nodes of the demo are every kind that the tree of each
+  workload cluster holds, as the tree of the fixtures captured from the same
+  template gives them, which a unit case ties to the scripts and to those
+  fixtures: fourteen for `freelens-capi-md`, the templates and the binding of
+  the ClusterResourceSet among them, and eleven for `freelens-capi-mp`. The
+  first run found no node of ClusterClass and ClusterResourceSet in the tree
+  of `freelens-capi-md`, which its case of every node found there later: the
+  step that opens the first node of a kind read the rows once, right after
+  the page opened; it now looks again, every node expanded, until a node of
+  its kind is drawn, within the time of a view. The templates and the binding
+  show the row Activities that `main` fixed, with the join.
+- A link of the details is judged by the name of the object that it names,
+  the last part of the address of its details, against the title of the
+  details of the host, `<Kind>: <name>`, or the name alone, never by its whole
+  text, which on the demo names the kind.
+- A drag whose widths never reached the storage of the frame is a failed
+  check of the resize; a width left in the storage stays a failure of the
+  environment.
+- The case of every node is managed as a place is: one case drives the frame
+  at a time, with a deadline of its own, and a failure of the environment
+  ends the walk. It runs in every run of the walk, as P7 asks of the details
+  of every node, and AGENTS.md says so.
+- The walk on the demo waits for the health of both Clusters before the
+  entries of the demo as a whole, the sidebar and the page of the Clusters.
+- The limits of the walk on the demo fit in the step of the job of the real
+  project, 2400 seconds for the four sessions of the real tier: its start 300,
+  the health of both Clusters 2 times 240, its places 720 and the case of
+  every node 300, 1800 seconds at most, which leaves 600 to the three other
+  sessions, which took about two minutes in the first run.
+- The command: the application of the first form is held from its spawn in
+  one `try` whose end ends it and removes the profile; nothing may answer on
+  the endpoint before the start of each theme; the end sends TERM to the
+  group of the start only while the process that it started is alive or a
+  process of its start recorded while it was alive still shows; the folder of
+  `xvfb-run` is read once the endpoint answers; a failure of the environment
+  in a theme closes each walk of the theme with a line that says so, stops
+  the run there and writes the report; the file of the reporter starts empty
+  for each walk, in the second form in a folder of the walk's own.
+- Every form refuses an output folder inside the checkout or the state folder
+  of the scripts, compared through their links, and the first one that holds
+  files. The third form refuses the arguments of the walks, which it would
+  ignore, until it takes the walks that a run asked.
+- Each walk records its run as it starts, in `run.jsonl` of its folder: its
+  theme and its cluster, the commit and whether the checkout was clean,
+  whether the command built `dist/`, Freelens, the endpoint of an application
+  that the command did not start, and its start, which decides between two
+  walks of one theme and one cluster. The report takes the head from those
+  lines and refuses walks of a commit that is not the one of the checkout.
+- The report counts the rows not run apart from the narrowing of the run,
+  which the verdict Incomplete says on its own; it takes the milestone of the
+  run from the command, `M1` until the roadmap names the next; it cleans every
+  path of the machine longest first, the checkout of Freelens of the run
+  among them, each also percent-encoded.
+- A failed record of an entry says whether the entry did not open, or its
+  checks threw after it opened, under the rule of its parts, or the step that
+  threw, under the rule of that step. The paths of the machine are cleaned also
+  as the file system reaches them through a link, such as the temporary
+  directory of macOS, in the records of the walks and in the files of the
+  command.
+- A screenshot that the walk under the command could not take is a failure of
+  the environment. A stop of the keyboard path is named by its label, or its
+  text as the page renders it, which leaves out the style of an inline icon.
+  The plants of the keyboard path wait for what they plant on, and refuse to
+  plant on nothing. The refresh step waits for the refresh to end, its control
+  enabled again.
+
+The second fix round, after a narrow review of what the command does to the
+processes and the folders of a workstation, decided while fixing it, each a
+commit of its own on the same branch:
+
+- The end of the walk's own Vitest is judged as that of every session: the
+  closing line of the file of the sessions keeps how every invocation ended,
+  the walk's first, and the report judges the walk's against the records of
+  the walk, `--walk-only` too, where a failed check or a closing line of a
+  failure of the environment counts the 1 of Vitest. A walk whose end failed,
+  the disconnect, the close of the application or of the cluster, or errors
+  that the application logged, writes its closing line after that end, as a
+  failure of the environment with each failure on one line, so that a walk
+  that fails after its checks never ends a run where every check passed.
+- A spawn of Freelens dev that fails, such as `xvfb-run` missing on a Linux
+  workstation, is listened for from the spawn on: the wait for the start ends
+  on its error as a failure of the environment, within the `try` that ends the
+  application and removes the profile, and the end reads no process of a start
+  that started none.
+- Nothing before the TERM of the end can throw: a listing of `ps` or `pgrep`
+  that cannot be read, and a folder of `xvfb-run` that cannot be removed, are
+  problems of the end, each said once, and the profile is removed in a
+  `finally` of its own, whatever the end does.
+- The entry of the child of the sidebar expands its parent first, a step of
+  its own: the host draws the children of an entry of the sidebar only while
+  it is expanded, which a new profile does not keep, and the step clicks the
+  parent only while the child is not drawn, so that it never closes it. The
+  second run in CI found the child not drawn.
+- The details of a node of the demo carry the rules of the colors and the
+  contrast only for a kind whose objects have a status, and so a mark, as on
+  the cluster of the definitions: the templates and the binding of the
+  ClusterResourceSet draw none, which the kinds that the tree of each workload
+  cluster holds brought in. A unit case ties the list to the model of the
+  status on the nodes of the tree of the fixtures, each with its role.
+- The step that opens the first node of a kind says, when it finds none, what
+  its last look saw, the rows that it read, their kinds and the last of them,
+  or the error of its last expansion: the wait takes a throw of its check for a no and
+  reads its deadline only between two looks, so that one expansion that waits
+  in vain hid its own error. The second run in CI found no node of
+  ClusterResourceSet in the tree of `freelens-capi-md` within the minute of
+  the step, while the case of every node opened it later; its node sits under
+  the virtual node of the add-ons and its kind is read from its address, which
+  the case of every node opened, so the cause stays to be read in the next
+  run.
+- The folders that the refusals compare are resolved with the native real
+  path, which gives the case of their names as they are on disk, so that on a
+  file system that ignores the case, such as that of macOS, a case variant of
+  the checkout or of the state folder is refused as the folder itself.
+- While the command holds an application that it started, from its spawn to
+  the end of its theme, Ctrl-C, a TERM and a closed terminal end the group of
+  the start while its leader is alive, remove the profile and end the run as
+  Incomplete, 3: the application runs in a session of its own, which those
+  signals do not reach, and Node would exit on them before the end of the
+  theme. A signal that comes while a session of Vitest runs is handled once
+  that session returns, since the command waits for it synchronously; Ctrl-C
+  reaches that session too.
+- The group of the start is signalled only while its leader, the process that
+  the command started, is alive, by the end and by a signal alike: the branch
+  that signalled it on a recorded process that still showed never ran, since
+  the end records only while the leader is alive, and would have sent TERM to
+  a reused id.
+- When the leader of the start had ended before the end, the end says that the
+  processes of its start were neither checked nor ended, a failure of the
+  environment: it recorded none of them, so an Xvfb, turbo or Vite that it
+  left would otherwise go unnoticed.
+- The profile of a theme is made inside the `try` that removes it, after the
+  lines of the runs of its walks, so that nothing leaves it behind, empty or
+  not.
+
+The third fix round, on what the third run of the sessions in CI left, at
+`5eb62d7`, with the first join of this branch with `main`, decided while
+doing it, the join one commit and each fix one of its own:
+
+- Decided while taking `main` in, which had brought the page of the overview
+  and its entry of the sidebar with the third pull request of SPEC-0006 before
+  this one: both stay listed as pending, the page until the sessions of the
+  overview, the fourth pull request of SPEC-0006, give it its entries, and its
+  entry of the sidebar until the walk of the demo, joined with that pull
+  request, opens it (P17); that join empties the list. The case that the list
+  ends with the session of the walk of the demo names those two as the only
+  views pending while the file of that session is there, and the case of a
+  pending view that has an entry keeps them pending. The three steps of the
+  walk of the overview in TRY-IT.md are marked as opening nothing of the walk,
+  a view still pending in the catalog, until entries of the overview mark them.
+- The third run read ten rows of the details with no value, all the row
+  Activities of a kind with no status: on the demo, the two DevMachineTemplates
+  and the KubeadmConfigTemplate of `freelens-capi-md`, its
+  ClusterResourceSetBinding and the DevMachineTemplate of `freelens-capi-mp`,
+  in the case of every node, and the first node of each of those kinds in its
+  own entry too; on the cluster of the definitions, the IPAddress of
+  `no-status`. The join gives each N/A with why (SPEC-0005, "Notes and
+  deviations").
+- The cause of the ClusterResourceSet of `freelens-capi-md` that the step that
+  opens the first node of a kind did not find, in the first three runs, and of
+  its ClusterClass in the first, is read in their logs: the page of the tree
+  keeps the words of its search, what it expanded and the nodes that an
+  address revealed during a search while it stays mounted, and a navigation to
+  another address of the same Cluster keeps it mounted (SPEC-0005, P15). The
+  entry of the search of `freelens-capi-md` left its words for every entry
+  after it on that Cluster. Its refresh read the rows of the search, 175 cells
+  in each run as the search, where the tree with every node expanded had 196,
+  seven columns of 25 rows against 28; and the step read the tree that the
+  search filtered, where `quick-start` and `cni-kindnet` match nothing: 26 rows
+  in the third run, the ClusterClass among them once an address had named it
+  during the search, which reveals a node, never the ClusterResourceSet. The
+  case of every node found both on a tree mounted anew after the entries of
+  `freelens-capi-mp`. The step that read the rows once, which the first round
+  took for the cause, was not it. Each entry of the page of the tree now opens
+  it on a new mount, through the page with no Cluster, as the sessions of the
+  tree open theirs (`navigateTreeAnew` of `tree-page.ts`, which no session of
+  SPEC-0005 calls), so that its refresh reads the tree as it opens; a unit case
+  reads it in the walk, as the case of the sidebar does, since no unit case
+  starts Freelens.
+
+The fourth round, on what the second pull request still left before its
+review, at `7410103` and with no join with `main`, decided while doing it, each
+a commit of its own on the same branch:
+
+- Where the extension is not installed and enabled, whatever kept it, such as
+  a status of its row that never reads Enabled, `installExtension` raises an
+  `EnvironmentFailure`, with the message of the step that failed and its error
+  as the cause, as `openKindCluster` does for a cluster. A walk closed its
+  records as a failure of the environment already, whatever its `beforeAll`
+  threw; a session of P8 failed in its `beforeAll` on the `TimeoutError` of
+  Playwright, which the reporter classes as a failed check. A case of the unit
+  tests of the reporter drives the helper on a window made for it, whose
+  status never reads Enabled, and classes what it throws.
+- The `EnvironmentFailure` that the first round gave an application with no
+  API never reached the session: the helper that navigates the root frame
+  threw it in the function that runs in the page, where no class of the
+  helpers is defined, so the page threw a `ReferenceError`, which Playwright
+  gives the session as a plain `Error`. The page now says whether it has the
+  API, and the helper raises the failure in the process of the session, which
+  a case of the same unit tests shows on a window whose page runs the function
+  from its text, as Playwright runs it. The wait of the root page for the API,
+  which a window with none ends on its timeout, raises one too, with the
+  message of the wait; no unit case reaches it, since it starts from a
+  connection to the application.
+- `NO_FOCUS_BACK` is a patch of
+  `src/renderer/details/cluster-details-drawer.tsx`, whose details give no
+  focus back as they close, as SPEC-0028 planted its build, kept with the three
+  planted builds of the first pull request for the throwaway branch, with one
+  line of context: with three, its blank lines of context lose their space as
+  the three are kept, and `git apply` refused it. It applies to `7410103` and
+  builds, and on it the six cases of the unit tests of the page that give the
+  focus back fail.
+- With it, the keyboard path of the walk held: the details take no focus as they
+  open, so after Enter on the name and Escape the name still had the focus
+  whether or not the details gave it back, as a probe of the unit tests of the
+  page with the same keys showed on the patch. The keyboard path now presses
+  Escape from the first control of the details, as it does on the details of a
+  node, which the same probe with that step fails on the patch and holds on the
+  branch; a unit case reads the step in the walk, as the cases of the sidebar
+  and of the page of the tree read theirs. On the build of the patch the walk on
+  the demo cluster must fail on the keyboard path of `clusters demo` alone, the
+  focus on nothing after Escape and not on the name of the first row.
+- The measures of F7 that the runs of the branch at `7410103` gave, with no
+  command, so with no screenshot and no resize, at 1280 by 900. In the job of
+  the real project of the test environment, on `ubuntu-24.04`, the walk on the
+  demo cluster took about 211 seconds, from the start of the Vitest that ran it
+  first to the first line of the session after it, of which its start, the
+  application connected, the checkout installed and the cluster opened, about
+  12; its places 0.9, 1.5, 12.8, 9.5, 18.3 and 138.4 seconds, 181.4 of the 715
+  that they share, the details of the nodes 138.4 of their 296; the case of
+  every node, 36 nodes, 15.0; and the step of the sessions of the real tier 276
+  of its 2400 seconds. In the job of the integration tests, on
+  `ubuntu-24.04-arm`, the walk on the cluster of the definitions took 20.3,
+  61.4, 19.8, 87.4 and 17.5 seconds by place, 206.4 of the 778 that they share,
+  the place of the tree 87.4 where the first run measured 20.9, now that each of
+  its entries opens the page anew (the third round); the step of the tests 931
+  of its 1500 seconds, where the first run measured 774; and the apply of the
+  fixtures 69. The step that starts Freelens dev, with the caches of the
+  workflows, saw the endpoint answer in about 10 seconds in the test
+  environment, polled every five, and in about 5 in the integration tests,
+  against the 15 minutes of P2. The ceilings of P2 stay until a run of the
+  command gives its own measures.
+- The step of the test environment that starts Freelens dev prints how long
+  its endpoint took to answer, polled every second: "Freelens dev answered on
+  its endpoint <seconds> s after its start".
+- The command records what each part of a run took, in seconds to a tenth, as
+  a measure of the walk of its theme and its cluster, which the report writes
+  under "Measured": "the build of the extension, once for the run", "the start
+  of Freelens dev, from its spawn to its endpoint", "the apply of the fixtures
+  of every state", the file of the walk and of each session with "its
+  invocation of Vitest", and "the end of the application", those of a theme in
+  the records of its first walk. A measure that cannot be written is said and
+  lost: it is no check. A unit case tries the measure, and only a run of the
+  command writes them: the first full run in CI, with the third pull request,
+  or a pass on a workstation.
+
+The fifth round, on the narrow review of the third and fourth rounds, at
+`8464d36` with `de0765a` read, decided while doing it, each a commit of its own
+on the same branch. The review found nothing that blocks. Its first finding, the
+case of `PARTS_TOGETHER` on the demo that had no cell of two marks to plant on
+when it reached it, is answered by the wait that `de0765a` gave the case, which
+only a run on the demo cluster judges, so nothing changes here for it:
+
+- The steps that the environment gives a session end as an
+  `EnvironmentFailure` through one helper, `environmentStep`, which raises the
+  error of the step with its message and the error as its cause and keeps one
+  that already is such. `installExtension`, `openKindCluster` and the wait of
+  the root page for the API of the host use it, and so now do the install of a
+  package from a file, `installExtensionFile`, which the session of the two
+  extensions runs for the Kamaji extension, and the download of its pinned
+  package in that session, whose failed download after three attempts, or
+  digest that is not the pin, ended the session as a failed check. A case of
+  the unit tests of the reporter drives the install from a file on a window
+  whose status never reads Enabled; another the helper, on a download that
+  fails, a step that succeeds and an error that already is one; and a case
+  reads the session of the two extensions in its text, which no unit case
+  starts.
+- The session of the restricted identity runs the wait for the catalog to list
+  the identity and the open of its cluster in one step of the environment, the
+  two cases that `openKindCluster` wraps for the kind cluster; a case reads the
+  session in its text.
+- `connectApp` raises the failure of the environment for an application that
+  does not answer on its endpoint, with the message of the connection; the
+  endpoint is an argument, whose default is the one of the run, so that a case
+  connects to a port that nothing listens on. `selectNamespaces` has the frame
+  say whether it has the API of the host and the store of namespaces, as the
+  helper that navigates the root frame does, and raises the failure in the
+  process of the session, where its class is defined; a case on a window made
+  for it, with no API, with no `Renderer` and with no store, and one where the
+  store is there.
+- A checkout that the host marks Incompatible stays a failed check: its own
+  `engines.freelens` is what the host refuses, a defect of the extension under
+  review and not of the environment. The install waits for the status of the
+  row to read Enabled or Incompatible, and on the second fails at once, not when
+  the time for Enabled is out, saying Incompatible, that the host refuses
+  `engines.freelens` of the checkout, and the text of the row; a status that
+  never reads either stays a failure of the environment. A case on a window
+  whose status reads Incompatible. The two walks close their records as a
+  failure of the environment for any error of their start, as the first round
+  decided, so a walk whose checkout the host refuses says so there, with the
+  words of the row now in its line, and is an incomplete run either way.
+- The keyboard path checks that the focus is inside the details after it
+  focuses their first control, on the page of the Clusters and on the details of
+  a node, since `focus()` on a control that takes none, a disabled button or a
+  link with no `href`, does nothing and leaves the focus on the name, which is
+  the blind spot that the first control closed, and details that draw no control
+  made it wait for the 30 seconds of Playwright and throw an error of the
+  entry. It waits for a control, focuses it and reads the active element with
+  waits of its own, five seconds each, and names a problem for details that hold
+  no control and for a focus that is not inside them, beside what the path
+  judges after Escape. Cases on the function that judges, on the function that
+  enters the details, with details made for it, and on the walk, read in its
+  text.
+- The reason of the pending entry of the sidebar of the overview names the join
+  with the sessions of the overview, #50, which the walk on the demo cluster
+  waits for, and not the second pull request, which this branch is and which
+  lands without that entry; a case reads the reason.
+- The comment of the part of the demo of the session of the plants, TESTING.md
+  and this spec say what the plants on the demo cluster prove: the checks on the
+  pages of the demo with the setup of the walk of the demo, which their cases
+  repeat (the recorder of the responses, the start of the window of each read,
+  the errors before it and the width of the viewport), and not the wiring of the
+  walk itself, which no case runs, so that a drift between that setup and the
+  walk would not show in them.
+
+The sixth round, the second join of this branch with `main`, at `1efaf22`, once
+the fourth pull request of SPEC-0006 (#50), the sessions of the overview, had
+landed there at `f4104c3`, decided while doing it, the join one commit and the
+entries of the overview one of their own:
+
+- `main` is taken in by a merge, with both sides of each conflict kept: the
+  three entries of the overview on the cluster of the definitions, in a place of
+  its own, `overview`, with what the walk reads of it, and the clear of the
+  search of an entry as it leaves (`leaveEntry`), which the walk on the cluster
+  of the definitions runs after each entry; the sessions of the real tier, of
+  the paths of the test environment and of the configuration of Vitest, the
+  overview of the real project beside the walk of the demo; the rule of the
+  empty cells, which this branch records by its rule and `main` runs on the
+  window of the tree alone; the row of SPEC-0006 of the roadmap from `main` and
+  that of SPEC-0007 from this branch, "In PR, the second of three". A file that
+  one side alone changed is that side's, but three of this branch that the join
+  asks to change.
+- What the join asks beside the conflicts: the report gives the place of the
+  overview a title, "The overview", which a record of a place needs; TESTING.md
+  counts five sessions of the real tier, and the walk of the demo leaves its
+  600 seconds to four other sessions (below); and step 4 of the walk of the
+  overview in TRY-IT.md, the cluster with no Cluster API, which `main` added, is
+  marked as opening nothing of the walk, since the session of the overview opens
+  that cluster and the walk does not (P17, "A cluster").
+- In the restricted session `main` empties the accessible namespaces of the
+  cluster of the identity between the wait for the catalog to list it and its
+  open, which the fifth round made one step of the environment: the emptying
+  runs inside that step, in the order of `main` and with its message, so that a
+  setting that a run that was killed left in the profile is a failure of the
+  environment too, and the case that reads the session in its text reads it
+  there. Case 14, which `main` added, waits for the catalog to list the second
+  file of the identity and opens a cluster of the identity twice: each runs in
+  a step of the environment, as in the hook, and the case fails on an open of a
+  cluster of the identity outside one.
+- The clear of the search is a problem of the place, as `main` wrote it, with
+  no record of its own: under the command, a search that the walk did not clear
+  is read through the status of the invocation of Vitest of the walk, which no
+  record counts.
+- The page of the overview and its entry of the sidebar have their entries on
+  the demo cluster, so that no view is pending, as the list that ends with the
+  session of the walk of the demo asks (P5, P17); the case of the pending views
+  asserts that the list is empty, and the case of the reason that named #50 went
+  with the entry. The page is opened in the namespace of the demo at its address
+  with no `show`, its list on the Clusters that need a look, as step 1 of the
+  walk of the overview in TRY-IT.md opens it, with the parts, the rules, the
+  screenshots and the questions of the overview of every state on the cluster of
+  the definitions, the question of the overview one constant for both; it is a
+  place of its own between the panels and the trees, as TRY-IT.md walks them.
+  Its entry of the sidebar opens the overview, so that the sidebar marks its
+  entry, after the entry of the Clusters, which expands the root entry, so that
+  its step clicks no link of the root entry, which would open the page of the
+  Clusters. The keyboard path does not run on the overview, whose controls P11
+  does not name: the session of the overview presses its doors by the keyboard
+  and reads where the focus goes (SPEC-0006, P14).
+- The steps of the walk of the overview in TRY-IT.md that were marked as
+  opening nothing of the walk, a view still pending in the catalog, are marked
+  by their entries: step 1 by the sidebar and the overview of the demo, step 2
+  by the overview of the demo, and step 3 by the overview of every state.
+- The walk on the demo cluster has seven places and 40 entries: the places
+  still share 720 seconds by `limitOf`, the details of the nodes 247 of them,
+  where they took 138.4 at `7410103`, the trees 105, where they took 18.3, and
+  the overview 67. The 600 seconds that the walk leaves in the step of the
+  sessions of the real tier go to four other sessions since the join, the
+  overview of the real project among them: the four took 86 seconds together
+  in the run of the test environment on `main` at `f4104c3`, 47125186232.
+
+The first full pass on a workstation ran after the sixth round, at `55e2f0a`:
+the first form, `pnpm pre-review` with the four themes and both clusters, on a
+workstation with Linux and 16 CPUs, against Freelens dev at `v2.1.0`, both
+clusters brought up first by the scripts, with `pnpm demo:up` and
+`pnpm e2e:cluster:up:definitions`. It ended with 0 and "Every automated check
+passed": 209 rows, each `passed`, 89 of the places and 120 of the cases of the
+sessions, and 572 screenshots; every walk ended by itself, every invocation of
+Vitest with 0, and each file of the sessions with its closing line. The run took
+58 minutes, each theme 13 to 15, and a start followed an end three times. The
+measures of F7, alike in each theme within a few seconds:
+
+| Measure                                                   | Seconds    |
+| --------------------------------------------------------- | ---------- |
+| The build of the extension, once                          | 0.7        |
+| The start of Freelens dev, from the spawn to the endpoint | 5.0        |
+| The apply of the fixtures, in the first theme and after   | 50 and 189 |
+| The walk on the cluster of the definitions                | 187 to 193 |
+| The restricted session                                    | 244 to 248 |
+| The session of the two extensions                         | 25         |
+| The walk on the demo cluster                              | 222 to 224 |
+| The two other sessions on the demo cluster                | 9 and 18   |
+| The end of the application                                | 1.0        |
+
+From the second theme on, the apply first deletes the namespace of each state,
+which the theme before applied, and waits until it is gone. Every measure is
+under its limit of P2: the sessions of the cluster of the definitions took 464
+seconds of their 1500, those of the demo cluster 250 of their 2400, and the
+nearest to its limit is the place of the details of the nodes of the demo, 149
+to 151 seconds of its 247. The limits stay until the first run of the workflow
+gives the durations on a runner of CI, from which, with these, the third pull
+request revises them (F7).
+
+The run failed no row. It showed what no row judges, which the third pull
+request fixes:
+
+- The list "Screenshots" holds the files that the walks recorded, 516 of the
+  572: the 14 of the restricted session and of the session of the two
+  extensions in each theme are in the folder and not in the list, since `shoot`
+  of `theme-shots.ts` writes no record, and it takes them in the pixels of the
+  device, which on a screen with a scale of 2 are twice the CSS pixels that P12
+  gives (P12, P14).
+- The head says "as recorded" for the sizes of every walk, and the cluster of
+  the definitions "with the states every state of the fixtures", where P14 asks
+  for the sizes walked and the states that were applied.
+- The list "Measured" holds a line of contrast for each entry, 552 in all,
+  where P14 asks for the lowest ratio of each theme, with its mark and its
+  entry, and that of Unknown apart; no line of the color that the word of a
+  mark inherits (F9); and lines of the keyboard that carry the text of a
+  control as the DOM has it, with its line breaks and the names of the icons
+  of the font, and the controls of the host twice, as their element and as
+  their link.
+- The third form ends with 2 when the folder of `--output` does not exist;
+  with the folder made first, it wrote from the folder of the run a report the
+  same, byte for byte, as that of the first form.
+- A signal does not end the run as the second round says, "once that session
+  returns": the command runs the sessions with `spawnSync`, one after the
+  other, with no turn of the event loop between them, so the handler of the
+  signal runs only once the sessions of both clusters of the theme are over.
+  Tried on the cluster of the definitions alone: a TERM to the command waited
+  42 seconds for the end of the walk, then ended the application and the run
+  with 3; a Ctrl-C, a SIGINT to the group of the process, ended pnpm, the shell
+  and the walk, while the command, unseen, ran the next two sessions and ended
+  with 3 fifteen minutes later. Neither left a report, and both left the folder
+  of `xvfb-run` of their start, which the end of the application removes by its
+  name and the end on a signal does not.
+- In the 29 screenshots that were looked at, every part, mark and word drew,
+  but the overview is photographed scrolled down, its title out of view; a
+  tooltip of a cell stays open in a screenshot of the session of the two
+  extensions; and the entry "Cluster API" of the sidebar is collapsed in the
+  screenshots of the cluster of the definitions, so that none shows its active
+  child, and expanded in those of the demo.
+
+For the review of the milestone, beside "Measured": at 1024 pixels the page of
+the Clusters cuts every name and every namespace of the cluster of the
+definitions to the same stem, so that its 24 rows read alike, their values whole
+in their tooltips alone, and at 1280 the nine Clusters of Kamaji read alike; on
+the demo cluster it cuts the version and the class with two rows; and the title
+of the tree repeats the name where the namespace is the same. The lowest ratio
+of a mark of a mixed tone is 3.15 in `freelens` dark, at a KamajiControlPlane
+Degraded past its threshold, 4.98 in `freelens` light, and above 13 in
+`high-contrast`. Not tried in this run: macOS, a Linux with no setuid helper of
+the sandbox, a cluster that is not up, the second form, and the workflow.
+
+What only CI shows of the fix round: every change to the walks, the sessions
+and the command, whose unit cases try their functions with no effect alone;
+the cause of the two kinds that the first run did not find stays a reading of
+its log until the next run finds them. What only a run shows of the second
+round: the walks' own end judged in a real pass, the expansion of the parent
+in the sidebar of the host, the interrupts and the end of the application on
+a workstation, and the cause of the ClusterResourceSet that the step did not
+find. What only a run shows of the third: the ClusterResourceSet and the
+ClusterClass found by the step on a tree mounted anew for each entry, the
+refresh of the tree as it opens, the row Activities N/A in the details of the
+templates, the binding and the IPAddress, and the length of the places now
+that each entry of the tree reads its Cluster again, which the fourth round
+read. What only a run shows of the fourth: a session of the command whose
+checkout is not installed and enabled, which no run has met; the keyboard
+path with the focus moved into the details, in the next run of the test
+environment, and `NO_FOCUS_BACK` failing it, from the throwaway branch; the
+seconds of the start, in the next run of the test environment; and the
+measures of the command, in its first run. What only a run shows of the fifth:
+a session of the command that ends as a failure of the environment for the
+package of the Kamaji extension that does not download or install, for the
+restricted identity that the catalog does not list, for no application on the
+endpoint and for a frame with no API, which no run has met; a checkout that the
+real host marks Incompatible, whose row reads as the helper expects; and the
+keyboard path of the demo with the focus read inside the details, on the first
+control of the details of a Cluster and of a node, which the run that passed
+before this round did not read. What only a run shows of the sixth: the walk on
+the cluster of the definitions with the entries of the overview and the clear
+of the search beside the records of this branch; the entries of the overview on
+the demo cluster, their parts, their rules and their screenshots, the entry of
+the sidebar with the overview open, and the length of the place of the
+overview; and the restricted session with the emptying in the step of its hook
+and the steps of case 14.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

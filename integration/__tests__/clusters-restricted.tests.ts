@@ -51,9 +51,10 @@
 // case 3, case 3 in a frame loaded again once its access refuses the list of the definitions, which the host makes as
 // the frame starts and keeps, cases 9 and 11 after it, in the same frame, and case 14 last. After a load of the frame
 // the session opens the page itself, since the frame may start on the start page of the host. With TEST_SCREENSHOTS_DIR
-// set, cases 5 and 6 take the screenshots of Restricted and Partial for the check of the themes (SPEC-0005, "Manual
-// verification"), and cases 1, 2, 10, 11, 12 and 14 those of the overview and of the details (SPEC-0006, "Manual
-// verification", and the notes of its fourth pull request).
+// set, case 1 takes the screenshots of Partial and of Restricted on the page of the Clusters, and cases 5 and 6 those of
+// Restricted and Partial on the tree, for the check of the themes, through the helper that the walk of the pass shares
+// (SPEC-0005, "Manual verification"; SPEC-0007, P8), and cases 1, 2, 10, 11, 12 and 14 those of the overview and of the
+// details (SPEC-0006, "Manual verification", and the notes of its fourth pull request).
 //
 // The identity is a ServiceAccount in a namespace of its own, with a token from a TokenRequest, which the session
 // writes, with the API server and the authority of the kubeconfig of the scripts, into a kubeconfig file in the folder
@@ -67,7 +68,7 @@
 // which a frame need not send again. Its end, also when a case failed, deletes the files, every object of RBAC, the
 // ServiceAccount and its namespace, and checks that they are gone. The token is never logged.
 
-import { existsSync, mkdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { applyObjects, openDefinitions, removeObjects } from "../../e2e/scripts/commands.mts";
@@ -88,6 +89,7 @@ import {
   clusterFrameHost,
   connectApp,
   disconnectCluster,
+  environmentStep,
   expectNoKamajiExtension,
   extensionPageAddress,
   installExtension,
@@ -127,6 +129,7 @@ import {
   refusedProviderReads,
   wrongAnswers,
 } from "./restricted-access";
+import { makeScreenshotsFolder, shoot } from "./theme-shots";
 import { EXPECTED_TREES, outlineRows, RESTRICTED_TREES, TENANT_NOT_ENABLED } from "./tree-expectations";
 import { outlineOfRows, outlineTextOf } from "./tree-outline";
 import {
@@ -306,9 +309,6 @@ function panelTotal(state: string, kind: string): number {
   return (EXPECTED_PANELS[state]?.[kind] ?? []).map(parsedGroup).reduce((sum, group) => sum + group.count, 0);
 }
 
-// The folder of the screenshots of the themes, when the run takes them.
-const screenshots = process.env.TEST_SCREENSHOTS_DIR || undefined;
-
 // What the notices of the page say of a refusal (src/common/views/read-state.ts).
 const LIST_PERMISSION =
   "Listing them takes get, list and watch on clusters of cluster.x-k8s.io, in those namespaces or over the whole cluster.";
@@ -465,15 +465,11 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     );
   }
 
-  // Takes a screenshot of the root window into the folder of the screenshots, when there is one.
+  // Takes a screenshot of the root window into the folder of the screenshots, when there is one, through the helper
+  // that the walk of the pass before a milestone review and the session of the tree share (SPEC-0007, P8).
   async function shot(name: string) {
-    if (screenshots === undefined) return;
-
-    const file = path.join(screenshots, `restricted-${name}.png`);
-
-    mkdirSync(screenshots, { recursive: true });
-    await opened().session.window.screenshot({ path: file });
-    console.log(`screenshot ${file}`);
+    makeScreenshotsFolder();
+    await shoot(opened().session.window, `restricted-${name}.png`);
   }
 
   // The tree of the Cluster of healthy, every node expanded, and its rows once none of them loads; its outline as
@@ -647,26 +643,32 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
 
     const app = session;
 
-    // `vi.waitFor`, as in `grant`: Vitest refuses `expect.poll` in a hook.
-    await vi.waitFor(
-      async () => {
-        if (!(await catalogLists(app, IDENTITY.context))) {
-          throw new Error(
-            `The catalog does not list ${IDENTITY.context}: add the folder ${folder} in Kubeconfig Syncs of the profile of Freelens dev`,
-          );
-        }
-      },
-      { timeout: 120 * 1000, interval: 1000 },
-    );
-    // The accessible namespaces of the cluster emptied before it opens, or the session fails here, saying why.
-    try {
-      await emptyAccessibleNamespaces(app);
-    } catch (error) {
-      throw new Error(
-        `The accessible namespaces of ${IDENTITY.context} could not be emptied in its settings: ${error instanceof Error ? error.message : String(error)}`,
+    // The catalog that does not list the identity, accessible namespaces that the profile kept and that cannot be
+    // emptied, or its frame that does not start, is a failure of the environment (SPEC-0007, P16), with the message that
+    // it had, as for the kind cluster (`openKindCluster`).
+    frame = await environmentStep(async () => {
+      // `vi.waitFor`, as in `grant`: Vitest refuses `expect.poll` in a hook.
+      await vi.waitFor(
+        async () => {
+          if (!(await catalogLists(app, IDENTITY.context))) {
+            throw new Error(
+              `The catalog does not list ${IDENTITY.context}: add the folder ${folder} in Kubeconfig Syncs of the profile of Freelens dev`,
+            );
+          }
+        },
+        { timeout: 120 * 1000, interval: 1000 },
       );
-    }
-    frame = await openCluster(session, IDENTITY.context);
+      // The accessible namespaces of the cluster emptied before it opens, or the session fails here, saying why.
+      try {
+        await emptyAccessibleNamespaces(app);
+      } catch (error) {
+        throw new Error(
+          `The accessible namespaces of ${IDENTITY.context} could not be emptied in its settings: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+
+      return openCluster(app, IDENTITY.context);
+    });
     frameHost = new URL(frame.url()).host;
     // The read of the providers, which every view makes, is refused over the whole cluster in every case, and in each
     // namespace of the filter that its second load reads where the access grants it nothing (SPEC-0006, P3, "With a
@@ -786,6 +788,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         expect(await partial.textContent()).toContain(refusalMessage(listPath(CLUSTERS, PAUSED)));
         expect(await partial.textContent()).toContain(LIST_PERMISSION);
         await page.locator(".header .load-error").waitFor(viewTimeout);
+        await shot("clusters-partial");
 
         // The overview, with the same namespaces (SPEC-0006, case 1): the notice of Partial over the parts, which names
         // the Clusters and the permission; the panel of the Clusters Not counted, with the message of the refusal and
@@ -830,6 +833,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await page.locator(".header .load-error").waitFor(viewTimeout);
         expect(await listedNames(page)).toEqual([]);
         expect(await page.locator(".NoItems").count()).toBe(0);
+        await shot("clusters-restricted");
 
         // The namespace of healthy alone: its Clusters, and no notice.
         await selectNamespaces(frame, [HEALTHY]);
@@ -1984,7 +1988,11 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
           kubeconfigOf(parts.server, parts.certificateAuthorityData, parts.token, HEALTHY, IDENTITY.namespacedContext),
           { mode: 0o600 },
         );
-        await expect.poll(() => catalogLists(session, IDENTITY.namespacedContext), { timeout: 120 * 1000 }).toBe(true);
+        // The catalog that does not list the second file, or its frame that does not start, is a failure of the
+        // environment (SPEC-0007, P16), as in the hook of the session.
+        await environmentStep(() =>
+          expect.poll(() => catalogLists(session, IDENTITY.namespacedContext), { timeout: 120 * 1000 }).toBe(true),
+        );
 
         // The leave-outs of the session for the frame of the identity, registered again for the frame of this cluster
         // before it opens, by the host that its id in the catalog gives it: the frame lists the namespaces as it
@@ -2001,7 +2009,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
             { frameHost: host, path: "/api/v1/namespaces" },
           ]),
         );
-        frame = await openCluster(session, IDENTITY.namespacedContext);
+        frame = await environmentStep(() => openCluster(session, IDENTITY.namespacedContext));
         frameHost = new URL(frame.url()).host;
         if (frameHost !== host) {
           throw new Error(`The frame of ${IDENTITY.namespacedContext} has the host ${frameHost}, not ${host}`);
@@ -2123,7 +2131,8 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await settings.input.fill(HEALTHY);
         await settings.input.press("Enter");
         await expect.poll(settings.items, viewTimeout).toEqual([HEALTHY]);
-        frame = await openCluster(session, IDENTITY.context);
+        // Its frame that does not start is a failure of the environment, as in the hook of the session (SPEC-0007, P16).
+        frame = await environmentStep(() => openCluster(session, IDENTITY.context));
         frameHost = new URL(frame.url()).host;
         await selectNamespaces(frame, [HEALTHY]);
 

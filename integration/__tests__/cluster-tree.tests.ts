@@ -38,8 +38,9 @@
 // gives the element of the tree, and step 9 fails; TEST_PLANT_KEYS drops `preventDefault` of the keys of the tree, and
 // step 5 records whether they scroll the list from the element, asserting nothing of it. Two checks are planted in the
 // page itself, by the branch of the screenshots: rows drawn as each load ends (step 2), and a refresh that empties its
-// stores before it loads them (step 6). With TEST_SCREENSHOTS_DIR set the session takes the screenshots of the themes;
-// with TEST_THEME and TEST_THEME_VARIANT set it checks the theme that the profile names.
+// stores before it loads them (step 6). It takes no screenshot: the walk of the pass before a milestone review takes
+// each of the nine that it took, under its command (SPEC-0007, P8); with TEST_THEME and TEST_THEME_VARIANT set it checks
+// the theme that the profile names.
 //
 // Step 1 holds while the fixtures are young: the session fails at its start, saying so, when the Clusters of the
 // fixtures were created more than 25 minutes before it (SPEC-0004, "Notes and deviations").
@@ -71,7 +72,7 @@ import {
 } from "./extension-helpers";
 import { LARGE_NAMESPACE, largeCluster } from "./large-cluster";
 import { KAMAJI_GROUP, kamajiRequests, requestLines, requestsBetween, secretRequests } from "./request-checks";
-import { checkTheme, makeScreenshotsFolder, shoot } from "./theme-shots";
+import { checkTheme } from "./theme-shots";
 import {
   accessibilityOfTree,
   expansionProblems,
@@ -282,12 +283,6 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
     );
   }
 
-  // Takes a screenshot of the root window into the folder of the screenshots, when there is one, through the helper
-  // that the walk of the pass before a milestone review shares (SPEC-0007, P1, P8).
-  async function shot(name: string) {
-    await shoot(opened().session.window, `tree-${name}.png`);
-  }
-
   // Waits until a drawer of the host has ended its slide, its right edge at the right edge of the frame.
   async function slid(drawer: Locator) {
     await until("the drawer to end its slide", () =>
@@ -394,7 +389,6 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
     }
     // A namespace of the large Cluster that a run that was killed left.
     removeObjects(cluster, LARGE_NAMESPACE);
-    makeScreenshotsFolder();
     before = versionsOfFixtures();
     session = await connectApp();
     await session.window.setViewportSize(VIEWPORT);
@@ -505,7 +499,6 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
         problems.push(...partsProblems(await allMarksCells(tree)).map((problem) => `${state.name}: ${problem}`));
         if (["rolling-out", "deleting", "no-status"].includes(state.name)) {
           await scrollListTo(tree, 0);
-          await shot(`${state.name}-expanded`);
         }
         if (state.name === "kamaji-healthy") {
           // The node of the KamajiControlPlane: its replicas, in the unit of what it counts, and its version; and the
@@ -719,7 +712,6 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
         console.log(
           `${state}: the first ${first?.rows.length ?? 0} rows drawn at ${first?.at.toFixed(1)} ms, after ${answers.length} answers recorded`,
         );
-        if (state === "deleting") await shot("deleting-not-found");
       }
       expect(problems).toEqual([]);
       expect(await session.errors()).toEqual([]);
@@ -1016,7 +1008,6 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
       expect(await none.textContent()).toContain(
         "This page shows the tree of one Cluster, which the details of that Cluster open, from their row Tree.",
       );
-      await shot("no-cluster");
       await navigateCluster(frame, `${TREE_PAGE}?cluster=${encodeURIComponent(name)}`);
 
       const invalid = frame.getByTestId("capi-tree-invalid");
@@ -1025,7 +1016,6 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
       expect(await invalid.textContent()).toBe(
         `The address names no Cluster: the value of cluster is "${name}", which is not <namespace>/<name>.`,
       );
-      await shot("address-with-no-cluster");
       await navigateCluster(frame, treeAddress(namespace, missing));
 
       const notFound = frame.getByTestId("capi-tree-not-found");
@@ -1034,7 +1024,6 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
       expect(await notFound.textContent()).toContain(
         `No Cluster ${namespace}/${missing} is in the namespace ${namespace}, which was read.`,
       );
-      await shot("cluster-not-found");
 
       // The details of a node that the tree does not hold, and an address that names no node.
       const machine = `cluster.x-k8s.io/Machine/${missing}`;
@@ -1048,7 +1037,6 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
         `No such object is in the tree of the Cluster ${namespace}/${name}, which was read: Machine ${missing}.`,
       );
       await slid(detailsOf(frame));
-      await shot("details-of-no-node");
       await navigateCluster(frame, treeAddress(namespace, name, "nothing"));
 
       const noNode = detailsOf(frame).getByTestId("capi-tree-details-invalid");
@@ -1590,7 +1578,6 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
       const drawer = await detailsShow("Machine: freelens-capi-rolling-out-md-0-t96dp-k525t-b5t8n");
 
       await slid(drawer);
-      await shot("rolling-out-machine-details");
       await searchOf().fill("Unhealthy");
       await until("the matches of Unhealthy", async () => (await matches.count()) > 0);
       await searchOf().focus();

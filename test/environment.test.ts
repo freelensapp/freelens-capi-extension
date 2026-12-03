@@ -37,7 +37,9 @@ import {
   applyObjects,
   CAPTURE_LEAVES_OUT,
   COMMAND_NAMES,
+  CommandFailure,
   captureNamespaces,
+  completed,
   DOWN_WORKLOADS,
   IDENTITY_NAMESPACE,
   KAMAJI_WORKLOADS,
@@ -50,6 +52,7 @@ import {
   providersAgainstPins,
   removeCapture,
   removeObjects,
+  TargetRefusal,
   TIER_RESOURCES,
   TIERS,
   takeDown,
@@ -5415,5 +5418,49 @@ describe("the workflow of the captures of Kamaji", () => {
 
     expect(changed).not.toBe(workflow);
     expect(captureWorkflowProblems(changed).join("; ")).toMatch(error);
+  });
+});
+
+// The classes of the errors of the environment that the scripts throw, which a reporter of Vitest gets as plain objects
+// and classes by their `name` alone (SPEC-0007, P16; F14).
+describe("the names of the errors of the environment of the scripts", () => {
+  it("give a TargetRefusal the name of its class", () => {
+    const refusal = new TargetRefusal("the target is not the cluster that the scripts created");
+
+    expect(refusal.name).toBe("TargetRefusal");
+    expect(refusal).toBeInstanceOf(Error);
+    expect({ ...refusal }.name).toBe("TargetRefusal");
+  });
+
+  it("throw a CommandFailure with the message of a plain Error for a command that fails and for one that does not complete", () => {
+    const failed = () =>
+      completed(
+        "kind create",
+        { status: 1, signal: null, stdout: "", stderr: "one\ntwo\nthree\nfour\n", error: undefined },
+        true,
+      );
+    const notCompleted = () =>
+      completed(
+        "kubectl get",
+        { status: null, signal: "SIGTERM", stdout: "", stderr: "", error: new Error("spawnSync kubectl ETIMEDOUT") },
+        false,
+      );
+
+    expect(failed).toThrow(CommandFailure);
+    expect(failed).toThrow("kind create failed with 1: two three four");
+    expect(notCompleted).toThrow(CommandFailure);
+    expect(notCompleted).toThrow("kubectl get did not complete: spawnSync kubectl ETIMEDOUT");
+    for (const command of [failed, notCompleted]) {
+      try {
+        command();
+      } catch (error) {
+        expect(error).toBeInstanceOf(Error);
+        expect((error as Error).name).toBe("CommandFailure");
+        expect({ ...(error as Error) }.name).toBe("CommandFailure");
+      }
+    }
+    expect(completed("kind get", { status: 0, signal: null, stdout: "kind", stderr: "", error: undefined }, true)).toBe(
+      "kind",
+    );
   });
 });

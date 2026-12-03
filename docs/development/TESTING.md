@@ -229,6 +229,7 @@ it. Run again, it uses the kind cluster that it created.
 | `pnpm e2e:fixtures:up <state>...`             | Applies the fixtures of each state named, or of every state with `all`, to the cluster of the definitions                                                                                           |
 | `pnpm e2e:fixtures:down [<state>...]`         | Removes them from it, those of every state when it is given none                                                                                                                                    |
 | `pnpm e2e:fixtures:check [<state>...]`        | Applies the fixtures of each state, reads them back and compares them with their files, then removes them                                                                                           |
+| `pnpm pre-review`                             | The pass before a milestone review, in its three forms ("The walk of the pass before a milestone review", "The command of the pass")                                                                |
 
 The four kind clusters have different names and can be up at the same time.
 The demo is the cluster of the real project.
@@ -601,7 +602,7 @@ was killed left them.
 
 ### The sessions of the real tier in Freelens
 
-Four sessions of the integration tests open the cluster of the real project in
+Five sessions of the integration tests open the cluster of the real project in
 Freelens dev, through a copy of the kubeconfig of the scripts that the profile
 syncs, and reach it themselves through the scripts, with `openRealProject`, as
 a test of the real tier does: `pnpm test:integration:real-project` runs them,
@@ -664,6 +665,13 @@ the real project"; SPEC-0006, "With the real project").
   `freelens-capi-md` is not; and no view carries the mark Controller not
   available. Each comparison reads both sides again, five minutes at most, until
   they agree. It writes nothing.
+- `integration/__tests__/pre-review-real.tests.ts` is the walk of the pass
+  before a milestone review on the demo cluster (SPEC-0007, "With the real
+  project"): it waits once for the health of each Cluster of the demo, opens
+  every entry of the demo of the catalog, with the checks that the catalog gives
+  each, follows every reference of the details, runs the keyboard path on one
+  entry of each place, and checks last that the frames sent no write. It writes
+  nothing.
 
 They write only to the cluster of the real project, through the scripts, and
 undo what they write at their end, also when a step failed: the session of S6
@@ -679,10 +687,13 @@ extension that the profile of Freelens dev has, and leaves none.
 The pass before a milestone review (SPEC-0007) opens every view of the
 milestone in every state that reading alone reaches, checks what a script can
 check, and, under its command, photographs what it opened and writes a report.
-Its first part, here, is the walk on the cluster of the definitions; the walk on
-the demo cluster, the command `pnpm pre-review` and the report come with the
-second, and the full pass in CI with the third (SPEC-0007, "The plan of the pull
-requests").
+Its first part is the walk on the cluster of the definitions; the second brings
+the command `pnpm pre-review`, its report and the walk on the demo cluster, and
+the third the full pass in CI (SPEC-0007, "The plan of the pull requests").
+Under the command the walk takes the screenshots of each entry at the sizes of
+its run, in CSS pixels, makes the check of the resize of a column on the page
+of the Clusters, and appends a record of each check, measure and screenshot to
+the folder of its theme.
 
 - **The catalog**, `e2e/scripts/pre-review-catalog.mts`, is data: one entry for
   each thing that the walk opens, by the registration that it belongs to, its
@@ -702,8 +713,9 @@ requests").
   from the extension that they build and fail on a field that the catalog does
   not know, on a registration with no entry and on an entry with no
   registration: a pull request that registers a view adds its entries. The
-  entries of the sidebar, which the walk opens on the demo cluster alone, are
-  listed as pending until the second part brings them.
+  entries of the sidebar, which the walk opens on the demo cluster alone, and
+  those of the overview there came with the second part, which leaves no view
+  listed as pending.
 - **The checks**, `e2e/scripts/pre-review-checks.mts`, are functions with no
   effect that judge what a reader read (P9 to P11): failed requests, parts, a
   link in a link, empty cells and rows, raw runs of digits, a value cut with no
@@ -735,20 +747,44 @@ requests").
   case set by a variable `TEST_PLANT_<NAME>`: `BORDER`, `EMPTY_CELL`,
   `RAW_DIGITS`, `TWO_LINES`, `PARTS_TOGETHER`, `NO_TOOLTIP`, `OVERFLOW`,
   `NO_EMPTY_STATE`, `MISSING_PART`, `EMPTY_ROW`, `NESTED_LINK`, `OVERLAP`,
-  `LOW_CONTRAST` (in `high-contrast`), `PAGE_ERROR`, `FAILED_REQUEST`, `WRITE`
-  and `WRITE_CORE`. Each opens one entry and runs the readers and the functions
-  of the checks on it twice: on the page as it is, where the words of the plant
+  `LOW_CONTRAST` (in `high-contrast`), `PAGE_ERROR`, `FAILED_REQUEST`,
+  `NO_RESET`, `WRITE` and `WRITE_CORE`, and, on the demo cluster, `NO_OUTLINE`
+  and `NO_ENTER`. Each opens one entry and runs the readers and the functions of
+  the checks on it twice: on the page as it is, where the words of the plant
   must not be found, and after the plant, a defect in the page on the element
   that the reader of its check reads, found by the test ids of the sessions of
   the views, where they must; a plant on the rows of a list follows its row,
-  planted again each time the list draws it anew. The two writes label an
-  object of `healthy` through the API of the host in the frame, and the end of
-  the session removes the label through the scripts. The command never runs
-  this session (P1). The planted builds `COLOR`, `DEAD_LINK` and `MISSING_ROW`
-  are no case of it: each is a patch of the views on a branch made to see the
-  plants fail, and the walk itself fails on the build made from it (SPEC-0007,
-  "Notes and deviations"). The plants of the keyboard path and of the resize
-  come with the second part.
+  planted again each time the list draws it anew. The two writes label an object
+  of `healthy` through the API of the host in the frame, and the end of the
+  session removes the label through the scripts. The command never runs this
+  session (P1). The planted builds `COLOR`, `DEAD_LINK`, `MISSING_ROW` and
+  `NO_FOCUS_BACK` are no case of it: each is a patch of the views on a branch
+  made to see the plants fail, and the walk itself fails on the build made from
+  it, on the demo cluster for `NO_FOCUS_BACK` (SPEC-0007, "Notes and
+  deviations"). `NO_RESET` skips the resets of the check of the resize,
+  which runs under the command alone, expects a failure of the environment, and
+  gives every column back itself. On the demo cluster, which
+  `TEST_KIND_CLUSTER_NAME` names, a run holds two parts of their own, and none
+  of the cases above: the plants of the keyboard path, `NO_OUTLINE`, `NO_ENTER`
+  and the keyboard half of `MISSING_PART`, which run on the demo cluster alone,
+  where the keyboard path runs; and the plants that write to no cluster, on one
+  entry of the demo each, which prove the checks on the pages of the demo, with
+  the setup of the walk of the demo that their cases repeat, and not the wiring
+  of the walk itself, which no case runs: `BORDER`, `EMPTY_CELL`,
+  `RAW_DIGITS`, `TWO_LINES`, `PARTS_TOGETHER`, `NO_TOOLTIP`, `OVERFLOW`,
+  `PAGE_ERROR` and `FAILED_REQUEST` on the page of the Clusters in `default`,
+  and `EMPTY_ROW`, `NESTED_LINK` and `OVERLAP` on the details of
+  `freelens-capi-md`. Four have no case on the demo cluster: `NO_RESET`, whose
+  check, the resize, runs under the command on the cluster of the definitions
+  alone; `NO_EMPTY_STATE`, since no entry of the demo has the rule of the empty
+  state; `LOW_CONTRAST`, which needs the profile in `high-contrast` and a mark
+  of Unknown beside a mark of a mixed tone, and TRY-IT.md lists no mark of
+  Unknown among those of the demo; and the parts half of `MISSING_PART`, whose
+  variable runs the keyboard half there, which removes the row Tree as well, so
+  that a run holds one case of the plant. The case of `PARTS_TOGETHER` waits,
+  five minutes at most, for a row of the page to draw a cell of two marks, which
+  the demo draws about four minutes after it is up (TRY-IT.md, part 1), and
+  fails saying that it waited and for what.
 - **Only reads.** `test/pre-review-read-only.test.ts` reads the modules of the
   walk, by the paths of P1, and fails on a call of kubectl with a verb other
   than `get` or with a verb that the call does not write, on kubectl run
@@ -756,6 +792,45 @@ requests").
   and on a call of the API of the host or a request that is no read, each
   pattern tried on a line written for it; it does not read the session of the
   plants.
+
+### The command of the pass
+
+`pnpm pre-review` runs `e2e/scripts/pre-review.mts`, the one module of the pass
+that acts; what it decides is in `e2e/scripts/pre-review-command.mts`, the
+report in `e2e/scripts/pre-review-report.mts`, and the reporter that it gives
+Vitest in `e2e/scripts/pre-review-reporter.mts`, each with its unit test
+(SPEC-0007, P2, P13, P14, P16).
+
+- **The first form**, `pnpm pre-review`, is the pass on a workstation: it
+  checks what it needs, builds the extension, and for each theme, a dark
+  variant before a light one, `freelens` and `high-contrast` by default, makes
+  a profile in a folder of its own under the temporary directory, with a copy
+  of the kubeconfig of the scripts for each cluster that is up, the folder of
+  the restricted session and the preferences `theme` and `themeVariant`;
+  starts Freelens dev from the checkout of `--freelens` (`freelens/` by
+  default) with that profile and `TURBO_LOG_ORDER=stream`, in a session and a
+  process group of its own, on Linux under `xvfb-run -a`; checks that the
+  application took that profile; applies the fixtures of every state; runs the
+  sessions of each cluster, one file in each invocation of Vitest, the walk
+  first, with every variable that they read and `CI` removed; ends the
+  application by its process group and removes the profile. It writes the
+  report, prints its path and its first lines, and exits with 0, 1, 2 or 3
+  (P16). `--theme <name>:<variant>`, `--cluster <cluster>`, `--walk-only` and
+  `--sizes base` narrow it, and it then ends with 3 at best.
+- **The second form**, `pnpm pre-review walk`, is one walk against an
+  application that whoever started it names with `--attach` and `--profile`,
+  for the workflow of the pass; it writes records and no report.
+- **The third form**, `pnpm pre-review report <folder>...`, writes one report
+  from the folders of several walks.
+- **The folder of a run** is outside the repository: by default a new folder,
+  named by its time in UTC and its commit, in
+  `freelens-capi-extension-pre-review` beside the state folder of the scripts,
+  and never inside the checkout or the state folder. It holds a folder for each
+  theme with its screenshots, `<cluster>.records.jsonl`, which the walk appends
+  as it goes, and `<cluster>.sessions.jsonl`, the lines of the reporter, each
+  closed by a last line; and `report.md`. Every line is cleaned of the paths of
+  the checkout, of the home and of the temporary directory. The command deletes
+  no run.
 
 ## Continuous integration
 
@@ -1200,6 +1275,25 @@ clusterctl, which every run writes again, and the cache of kubectl; in the
 cache of Docker, the images it pulled for the nodes and the load balancers;
 and the `kind` network of Docker, which kind shares between all its clusters.
 Removing the state folder removes what it holds.
+
+### What the command of the pass writes and downloads
+
+`pnpm pre-review` writes to no cluster: it applies the fixtures through the
+scripts, which check their target, and its walks only read (SPEC-0007,
+"Safety"). On the machine it writes the folder of its run, outside the
+repository and the state folder, which it refuses as an output; for each theme
+a profile of Freelens dev under the temporary directory, readable by the user
+alone, with copies of the kubeconfigs of the scripts for the clusters of the
+run, which it removes when the application ends; and `dist/`, which it builds.
+It never runs `sudo`: on Linux the sandbox helper of Electron must be setuid
+root already, as the workflows make it. It refuses to start with a variable of
+a planted run set, and drives no application that it did not start, but the
+one that the second form names. The command itself downloads nothing; the
+sessions that it runs download what they download alone, the package of the
+Kamaji extension at its first run, through the scripts and their cache. The
+records, the lines of the reporter and the report hold no path of the checkout,
+of the home or of the temporary directory, which one function replaces with a
+word in every line written.
 
 ### The writes of the session of the tree
 

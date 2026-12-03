@@ -325,17 +325,87 @@ export function widthProblems(
   });
 }
 
+// The drag of the edge of a column changed the width of that column (F8): read before the drag and after it, by more
+// than a tenth of a pixel.
+export function dragProblems(
+  where: string,
+  column: string,
+  before: Readonly<Record<string, number>>,
+  after: Readonly<Record<string, number>>,
+): string[] {
+  const from = before[column];
+  const to = after[column];
+
+  if (from === undefined) return [`${where}: the list has no column ${column} to drag`];
+  return to !== undefined && Math.abs(to - from) >= 0.1
+    ? []
+    : [`${where}: the drag of the edge of the column ${column} left it ${to?.toFixed(1) ?? "gone"} px wide, as before`];
+}
+
 // The id of the table of the page of the Clusters, by which the host saves its widths (F8).
 export const CLUSTERS_TABLE = "clusterApiClustersTable";
 
+// The file of the storage of the frame of a cluster: `<user data>/lens-local-storage/<id of the cluster>.json`, from
+// the user data directory that the application reports and the id of the cluster that its catalog gives (F8, F11).
+export function storageFileOf(userData: string, cluster: string): string {
+  return `${userData.replace(/\/+$/, "")}/lens-local-storage/${cluster}.json`;
+}
+
+// The columns that the storage holds for the table of the page of the Clusters, under the key `column-resizes`: the
+// end of a drag saves every column of the table, and a reset drops one, so the walk gives back each of these by its own
+// reset (P10; F8).
+export function storedColumns(storage: unknown): string[] {
+  const resizes = (storage as { "column-resizes"?: Record<string, unknown> } | null)?.["column-resizes"];
+  const entry = resizes?.[CLUSTERS_TABLE];
+
+  return entry !== null && typeof entry === "object" ? Object.keys(entry) : [];
+}
+
 // The file of the storage of a frame of a cluster, as JSON: its entry of the table of the page of the Clusters, under
-// the key `column-resizes`, is `{}` once every column is given back (F8).
+// the key `column-resizes`, is `{}` once every column is given back (F8). An entry that is not there holds no width to
+// give back: a drag that never reached the storage is the failed check of `savedProblems`, not a failure of the
+// environment.
 export function storageProblems(where: string, storage: unknown): string[] {
   const resizes = (storage as { "column-resizes"?: Record<string, unknown> } | null)?.["column-resizes"];
   const entry = resizes?.[CLUSTERS_TABLE];
 
-  if (entry !== null && typeof entry === "object" && Object.keys(entry).length === 0) return [];
-  return [`${where}: the storage holds ${JSON.stringify(entry ?? null)} for the table ${CLUSTERS_TABLE}, not {}`];
+  if (entry === undefined || entry === null) return [];
+  if (typeof entry === "object" && Object.keys(entry).length === 0) return [];
+  return [`${where}: the storage holds ${JSON.stringify(entry)} for the table ${CLUSTERS_TABLE}, not {}`];
+}
+
+// The host saves the widths of a drag in the storage of the frame (F8): a drag that saved none, its entry not there or
+// empty, is a failed check of the resize (P10).
+export function savedProblems(where: string, storage: unknown): string[] {
+  return storedColumns(storage).length > 0
+    ? []
+    : [`${where}: the drag saved no width of the table ${CLUSTERS_TABLE} in the storage of the frame`];
+}
+
+// P12: the size of a screenshot
+
+// The width and the height of a PNG file, from its header: the chunk IHDR, after the signature of eight bytes and the
+// length and the type of the chunk, gives both as numbers of four bytes; undefined for a file that is no PNG.
+export function pngSize(bytes: Uint8Array): { readonly width: number; readonly height: number } | undefined {
+  const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+  if (bytes.length < 24 || signature.some((byte, index) => bytes[index] !== byte)) return undefined;
+  if (String.fromCharCode(...bytes.slice(12, 16)) !== "IHDR") return undefined;
+
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
+  return { width: view.getUint32(16), height: view.getUint32(20) };
+}
+
+// A screenshot of the large size that is not 1920 by 1080, read back from its file, is a failure of the environment
+// (P12; F3): the viewport of the emulation was not the one asked.
+export function largeSizeProblems(
+  file: string,
+  size: { readonly width: number; readonly height: number } | undefined,
+): string[] {
+  return size?.width === 1920 && size.height === 1080
+    ? []
+    : [`${file} is ${size === undefined ? "no PNG" : `${size.width} by ${size.height}`}, not 1920 by 1080`];
 }
 
 // P10: what a reference opened
@@ -384,6 +454,26 @@ export function opensOf(value: string): { readonly what: string; readonly target
   return at === -1 ? { what: value, target: "" } : { what: value.slice(0, at), target: value.slice(at + 1) };
 }
 
+// The name of the object that a link of the details names: the last part of the address of its details in the host.
+export function linkedName(kubeDetails: string): string {
+  return (
+    kubeDetails
+      .split("/")
+      .filter((part) => part !== "")
+      .at(-1) ?? ""
+  );
+}
+
+// Whether the title of the details of the host names an object of a name: the host writes it as `<Kind>: <name>`
+// (freelens:packages/core/src/renderer/components/kube-object-details/kube-object-details.tsx:58), whatever the text of
+// the link, which may name the kind before the name, as the details of a node do on the demo; a title of the name alone
+// is taken too.
+export function titleNames(title: string, name: string): boolean {
+  const trimmed = title.trim();
+
+  return name !== "" && (trimmed === name || trimmed.endsWith(`: ${name}`));
+}
+
 // Whether what opened is the object that the reference named, with no state of an object that is not found (P10; F17).
 export function openedProblems(where: string, reference: Reference, opened: Opened): string[] {
   const name = `${where}: the reference "${reference.text}"`;
@@ -399,7 +489,7 @@ export function openedProblems(where: string, reference: Reference, opened: Open
 
     return [
       ...(hostTitle.trim() === "" ? [`${name} opened the details of the host with an empty title`] : []),
-      ...(hostTitle.trim() !== "" && !hostTitle.trim().endsWith(reference.text.trim())
+      ...(hostTitle.trim() !== "" && !titleNames(hostTitle, linkedName(reference.kubeDetails))
         ? [`${name} opened the details of the host of ${hostTitle}`]
         : []),
       ...(failed ? [`${name} opened details of the host whose loading failed: not found`] : []),
@@ -720,4 +810,40 @@ export function keyboardProblems(
     }
   }
   return { problems, measured };
+}
+
+// What the keyboard path read of a control that opens details: whether Enter opened them, where the path presses it,
+// how many controls the details held and whether the focus was inside them once their first control took it, whether
+// Escape closed them, and the element that held the focus then, with the one that should hold it, each as the reader
+// names it (P11).
+export interface FocusBack {
+  readonly control: string;
+  readonly opened?: boolean;
+  readonly entered?: { readonly controls: number; readonly inside: boolean };
+  readonly closed: boolean;
+  readonly focused: string;
+  readonly expected: string;
+}
+
+// Enter on the name of a row opens its details, and Escape closes them with the focus back on the name that opened
+// them (SPEC-0004, P15); in the tree, Escape closes the details of a node with the focus back on the element of the tree
+// (SPEC-0005, P17, P18). A path that did not open the details judges nothing after it. Escape is pressed from inside
+// the details: details that hold no control, or whose first control takes no focus, leave the focus where it was, and
+// a focus that is still on the name passes for one that came back to it (`NO_FOCUS_BACK`), so that the path names it.
+export function focusBackProblems(where: string, path: FocusBack): string[] {
+  if (path.opened === false) return [`${where}: Enter on ${path.control} does not open its details`];
+
+  const inside =
+    path.entered === undefined || (path.entered.controls > 0 && path.entered.inside)
+      ? []
+      : [
+          path.entered.controls === 0
+            ? `${where}: the details hold no control to take the focus, so that Escape is not pressed from inside them`
+            : `${where}: the focus is not inside the details after their first control took it, so that Escape is not pressed from inside them`,
+        ];
+
+  if (!path.closed) return [...inside, `${where}: Escape does not close the details opened from ${path.control}`];
+  return path.focused === path.expected
+    ? inside
+    : [...inside, `${where}: after Escape the focus is on ${path.focused || "nothing"}, not on ${path.expected}`];
 }

@@ -4020,3 +4020,30 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
   and failed against the view before in each of its 22 states, on a template
   first; a case of its own reads the N/A of the IPAddress, its tooltip, and
   that it does not expand.
+- Amended by SPEC-0007, in its second pull request, as its "Changes to the
+  approved specs" says:
+  - "Tests" and "Manual verification": the session of the tree takes no
+    screenshot any longer. The walk of the pass takes each of its nine under
+    its command, by the entries of its catalog, in the folder of each theme and
+    under the names of the catalog: the trees of `rolling-out`, `deleting` and
+    `no-status` with every node expanded from their top, the node of
+    `deleting` that is not found, the page with no Cluster named, an address
+    with no Cluster, a Cluster that is not found, the details of no node and
+    the details of a Machine of `rolling-out` (SPEC-0007, P7, P12). The checks
+    of the session, its planted runs and its case of the theme stay; the
+    scroll of a tree to its top before what was its screenshot stays too, since
+    the steps after it read the tree from there.
+  - "With a restricted identity": the restricted session takes its screenshots
+    of Restricted and of Partial on the tree through the shared helper,
+    `theme-shots.ts`, under the same names, beside the two of the page of the
+    Clusters that SPEC-0004, P23 gains (SPEC-0007, P8).
+- Amended by SPEC-0007, in the fix rounds of its second pull request: the
+  helpers that the sessions of the tree share raise an `EnvironmentFailure`,
+  which extends `Error`, with the same message and the error that it wraps as
+  its cause, where the application has no window or no API or does not answer
+  on its endpoint, the frame of the cluster does not start, the frame shows no
+  entry of the sidebar or has no API of the host or no store of namespaces, the
+  extension is not installed and enabled, or the profile holds the Kamaji
+  extension; a checkout that the host marks Incompatible fails the check,
+  saying so (SPEC-0007, "Changes to the approved specs"). The sessions of this
+  spec change nothing else.

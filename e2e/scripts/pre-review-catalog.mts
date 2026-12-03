@@ -10,11 +10,11 @@
 // what to open in each; `registrationProblems`, which the unit cases of the registrations run on the extension that
 // they build, fails when the two disagree (P5; F4).
 //
-// This first part holds the entries of M1 on the cluster of the definitions. The entries of the demo cluster, the
-// sidebar among them, which the walk opens there alone (P7), come with the walk of the demo, and until then the views
-// that only they open are listed as pending, with the pull request that brings them (`PENDING_VIEWS`). The page of the
-// overview of SPEC-0006 came to `main` before this part, and its entries came with the pull request of its sessions,
-// which landed after it (P17).
+// It holds the entries of M1 on the cluster of the definitions and on the demo cluster, the sidebar among the latter,
+// which the walk opens there alone (P7). A view that no entry opens yet is listed as pending, with the pull request
+// that brings it (`PENDING_VIEWS`), and none is: the page of the overview of SPEC-0006 came to `main` before this part,
+// its entries on the cluster of the definitions with the pull request of its sessions, which landed after it, and its
+// entries on the demo cluster, the page and its entry of the sidebar, with the walk of the demo, joined with it (P17).
 //
 // A module with no effect: the sessions of the walk import it, as do its unit tests and the command of the pass.
 
@@ -143,11 +143,18 @@ export type Step =
   | { readonly key: string }
   // Every node of the tree expanded, from the top (`expandAll` of `tree-page.ts`).
   | { readonly expandAll: true }
-  // Words in the search of the page.
+  // Words in the search of the page, which match nothing.
   | { readonly search: string }
+  // Words in the search of the tree, which match some nodes, with the count that the tree gives of them (P7).
+  | { readonly searchMatching: string }
+  // The refresh of the tree, which reads it again (P7).
+  | { readonly refresh: true }
   // The details of the first node of a kind, in the order of the tree, or of the first node that is not found (P12).
   | { readonly nodeOf: string }
-  | { readonly nodeNotFound: true };
+  | { readonly nodeNotFound: true }
+  // The parent of an entry of the sidebar expanded, which the host draws closed in a new profile and which alone draws
+  // its children (freelens:packages/core/src/renderer/components/layout/sidebar-item.tsx:36-66).
+  | { readonly expandParent: true };
 
 // What must be there, found once (P9): an element by its role and its name; an element whose text starts with words;
 // an element by the test id that the sessions of the views read for it (R13); or the titles of the columns of a list,
@@ -158,9 +165,9 @@ export type Part =
   | { readonly testId: string }
   | { readonly columns: readonly string[] };
 
-// The namespaces of the filter of the host: those of every state of the fixtures, those of one state, or one that holds
-// no Cluster, which the walk finds by reading.
-export type Namespaces = "every-state" | "of-state" | "with-no-cluster";
+// The namespaces of the filter of the host: those of every state of the fixtures, those of one state, one that holds
+// no Cluster, which the walk finds by reading, or that of the Clusters of the demo, `default`.
+export type Namespaces = "every-state" | "of-state" | "with-no-cluster" | "demo";
 
 // A refusal that an entry expects, by its status and the path of its request (`expected-refusals.ts`). M1 has none
 // on the clusters of the walk, where it is an administrator (P9).
@@ -269,6 +276,8 @@ const BASE_WIDTH: readonly ShotWidth[] = [1280];
 // The questions for human judgment that every entry with cells or values leaves (P10; P14).
 const CUT_VALUES = "Whether a value that is cut can still be understood, and whether its tooltip carries it whole";
 const WORDS = "Whether each word that fits is the right word";
+// The question of the overview (SPEC-0006, P4 to P9).
+const AT_A_GLANCE = "Whether the numbers, Why and What is changing say at a glance which Clusters need a look, and why";
 
 // The references are followed on the details of `healthy` and `deleting` alone (P10, "Which entries").
 function referencesOn(state: string): readonly Rule[] {
@@ -335,6 +344,22 @@ function hostDetails(state: string): Entry {
   };
 }
 
+// The kind of a node of the tree by its id, `<group>/<kind>/<name>`, or `<group>/<kind>/<namespace>/<name>` for an
+// object of another namespace, such as the ClusterClass that a Cluster names there (SPEC-0005, P6).
+export function nodeKindOf(id: string): string {
+  return id.split("/")[1] ?? "";
+}
+
+// The parts of the details of a node of the tree, by its kind (P9): the node of the Cluster opens the view of a Cluster
+// in the tree, with its metadata and its status and no row Tree (`ClusterView ... inTree` of
+// `src/renderer/details/tree-details-drawer.tsx`); any other node the details of an object, whose first section is its
+// metadata (`src/renderer/details/object-details.tsx`).
+export function nodePartsOf(kind: string): readonly Part[] {
+  return kind === "Cluster"
+    ? [{ testId: "capi-details-section-metadata" }, { testId: "capi-details-section-status" }]
+    : [{ testId: "capi-node-section-metadata" }];
+}
+
 // The details of a node of the tree of a state: the first node of a kind in the order of the tree, or the first node
 // that is not found, over the tree as it opens; with the marks of its status, but for a node that is not found, which
 // has no status, and for a kind whose health is N/A, which draws none (P10, "Every entry with a mark").
@@ -347,7 +372,7 @@ function nodeDetails(state: string, step: Step, part: string, marks: boolean): E
     way: { page: "cluster-tree", cluster: clusterAddressOf(state) },
     namespaces: "of-state",
     steps: [step],
-    parts: [{ testId: part === "not-found" ? "capi-node-section-place" : "capi-node-section-metadata" }],
+    parts: "nodeOf" in step ? nodePartsOf(step.nodeOf) : [{ testId: "capi-node-section-place" }],
     rules: [
       ...referencesOn(state),
       "nested-links",
@@ -566,11 +591,7 @@ export const OVERVIEW_ENTRIES: readonly Entry[] = [
     window: true,
     expects: [],
     shots: [{ widths: PAGE_WIDTHS }],
-    judgment: [
-      CUT_VALUES,
-      WORDS,
-      "Whether the numbers, Why and What is changing say at a glance which Clusters need a look, and why",
-    ],
+    judgment: [CUT_VALUES, WORDS, AT_A_GLANCE],
   },
   {
     view: OVERVIEW_PAGE,
@@ -606,28 +627,307 @@ export const OVERVIEW_ENTRIES: readonly Entry[] = [
   },
 ];
 
-// Every entry of the catalog: those of the cluster of the definitions, for now (P7).
-export const CATALOG: readonly Entry[] = [...DEFINITIONS_ENTRIES, ...OVERVIEW_ENTRIES];
+// The namespace of the Clusters of the demo, and their addresses by the state that the entries of the demo give them
+// (P7; TRY-IT.md).
+export const DEMO_NAMESPACE = "default";
+export const DEMO_CLUSTERS: Readonly<Record<string, string>> = {
+  "demo-md": `${DEMO_NAMESPACE}/freelens-capi-md`,
+  "demo-mp": `${DEMO_NAMESPACE}/freelens-capi-mp`,
+};
+
+// The kinds of the nodes of each tree of the demo whose details the walk opens, the first node of each in the order of
+// the tree, each photographed: every kind that the tree of each workload cluster holds, as the tree of the fixtures
+// captured from a Cluster of the same template gives them, `healthy` for `freelens-capi-md`, both from the template
+// `development` with kindnet applied by a ClusterResourceSet, and `machine-pools` for `freelens-capi-mp`, both from
+// `development-mp` with no network add-on (`e2e/scripts/commands.mts`, `e2e/scripts/states.mts`; P7, P12).
+export const DEMO_NODE_KINDS: Readonly<Record<string, readonly string[]>> = {
+  "demo-md": [
+    "Cluster",
+    "DevCluster",
+    "KubeadmControlPlane",
+    "Machine",
+    "DevMachine",
+    "KubeadmConfig",
+    "DevMachineTemplate",
+    "MachineDeployment",
+    "MachineSet",
+    "KubeadmConfigTemplate",
+    "ClusterClass",
+    "ClusterResourceSet",
+    "ClusterResourceSetBinding",
+    "MachineHealthCheck",
+  ],
+  "demo-mp": [
+    "Cluster",
+    "DevCluster",
+    "KubeadmControlPlane",
+    "Machine",
+    "DevMachine",
+    "KubeadmConfig",
+    "DevMachineTemplate",
+    "MachinePool",
+    "DevMachinePool",
+    "ClusterClass",
+    "MachineHealthCheck",
+  ],
+};
+
+// The kinds of the nodes of the demo whose objects have no status, and so draw no mark in their details, which the
+// rules of the colors and the contrast leave out, as on the cluster of the definitions (P10, "Every entry with a mark"):
+// the templates and the binding of the ClusterResourceSet, as the model of the status reads them (`noStatusRule`); a
+// unit case ties them to the objects of the fixtures captured from the same templates.
+export const MARKLESS_KINDS: readonly string[] = [
+  "DevMachineTemplate",
+  "KubeadmConfigTemplate",
+  "ClusterResourceSetBinding",
+];
+
+const SIDEBAR_ROOT: ViewRef = { field: "clusterPageMenus", id: "cluster-api" };
+const SIDEBAR_CHILD: ViewRef = { field: "clusterPageMenus", id: "clusters", parentId: "cluster-api" };
+const SIDEBAR_OVERVIEW: ViewRef = { field: "clusterPageMenus", id: "overview", parentId: "cluster-api" };
+
+// The keyboard path runs on one entry of each place on the demo cluster, that of `freelens-capi-md`, but the sidebar
+// and the overview, whose controls P11 does not name (P11).
+function keyboardOn(state: string): readonly Rule[] {
+  return state === "demo-md" ? ["keyboard"] : [];
+}
+
+// An entry of the demo cluster: as its counterpart on the cluster of the definitions, with the references followed
+// on the details of both Clusters (P10), the keyboard path where `keyboardOn` gives it, no window of the fixtures, and
+// the step of TRY-IT.md that marks it (P15).
+function demo(entry: Omit<Entry, "cluster" | "window" | "expects">): Entry {
+  return { ...entry, cluster: "demo", window: false, expects: [] };
+}
+
+// The entries of M1 on the demo cluster (P7), in the order of the walk: the sidebar, the page of the Clusters in the
+// namespace of the demo, the details and the panel of each Cluster, the overview in that namespace, the tree of each
+// Cluster as it opens and with every node expanded, and the details of the first node of each kind of each tree.
+export const DEMO_ENTRIES: readonly Entry[] = [
+  demo({
+    view: SIDEBAR_ROOT,
+    place: "sidebar",
+    state: "demo",
+    way: { page: "clusters" },
+    namespaces: "demo",
+    steps: [],
+    parts: [{ text: "Cluster API" }],
+    // The sidebar is the host's: no rule of P10 reads it, and the checks of P9 hold on it.
+    rules: [],
+    shots: [{ widths: BASE_WIDTH }],
+    judgment: ["The icon of the sidebar, in a dark and in a light theme"],
+    walkthrough: "Walk through the Clusters 1",
+  }),
+  demo({
+    view: SIDEBAR_CHILD,
+    place: "sidebar",
+    state: "demo",
+    way: { page: "clusters" },
+    namespaces: "demo",
+    // The child is drawn while its parent, the root entry, is expanded, which a new profile does not keep.
+    steps: [{ expandParent: true }],
+    parts: [{ text: "Workload Clusters" }],
+    rules: [],
+    // The entry of the page under the root entry, expanded, in a screenshot of its own.
+    shots: [{ part: "clusters", widths: BASE_WIDTH }],
+    judgment: [],
+    walkthrough: "Walk through the Clusters 1",
+  }),
+  demo({
+    view: SIDEBAR_OVERVIEW,
+    place: "sidebar",
+    state: "demo",
+    // The overview open, so that its entry is the one that the sidebar marks; the root entry is expanded by the entry
+    // before, so that the step clicks nothing, whose link would open the page of the Clusters.
+    way: { page: "overview" },
+    namespaces: "demo",
+    steps: [{ expandParent: true }],
+    parts: [{ text: "Management Cluster" }],
+    rules: [],
+    shots: [{ part: "overview", widths: BASE_WIDTH }],
+    judgment: [],
+    walkthrough: "Walk through the overview 1",
+  }),
+  demo({
+    view: CLUSTERS_PAGE,
+    place: "clusters",
+    state: "demo",
+    way: { page: "clusters" },
+    namespaces: "demo",
+    steps: [],
+    parts: [{ columns: CLUSTERS_COLUMNS }],
+    rules: [
+      "nested-links",
+      "empty-cells",
+      "one-line",
+      "tooltips",
+      "overlap",
+      "raw-digits",
+      "colors",
+      "contrast",
+      "keyboard",
+    ],
+    shots: [{ widths: PAGE_WIDTHS }],
+    judgment: [CUT_VALUES, WORDS],
+    walkthrough: "Walk through the Clusters 1",
+  }),
+  ...Object.entries(DEMO_CLUSTERS).flatMap(([state, address]) => [
+    demo({
+      view: CLUSTERS_PAGE,
+      place: "cluster-details",
+      state,
+      way: { page: "clusters", details: address },
+      namespaces: "of-state",
+      steps: [],
+      parts: [{ text: `Cluster: ${address.split("/")[1]}` }, { role: "button", name: "Open the tree of this Cluster" }],
+      rules: [
+        "references",
+        "nested-links",
+        "empty-rows",
+        "raw-digits",
+        "overlap",
+        "colors",
+        "contrast",
+        ...keyboardOn(state),
+      ],
+      shots: [{ widths: BASE_WIDTH }],
+      judgment: [WORDS],
+      walkthrough: "Walk through the Clusters 2",
+    }),
+    demo({
+      view: CLUSTER_PANEL,
+      place: "host-details",
+      state,
+      way: { hostList: "clusters.cluster.x-k8s.io", details: address },
+      namespaces: "of-state",
+      steps: [],
+      parts: [{ role: "button", name: "Open the tree of this Cluster" }],
+      rules: [
+        "references",
+        "nested-links",
+        "empty-rows",
+        "raw-digits",
+        "overlap",
+        "colors",
+        "contrast",
+        ...keyboardOn(state),
+      ],
+      shots: [{ widths: BASE_WIDTH }],
+      judgment: [WORDS],
+      walkthrough: "Walk through the Clusters 3",
+    }),
+  ]),
+  // The overview in the namespace of the demo, its list on the Clusters that need a look, as TRY-IT.md opens it, with
+  // the parts and the rules of the overview of every state on the cluster of the definitions (SPEC-0006, P2, P7).
+  demo({
+    view: OVERVIEW_PAGE,
+    place: "overview",
+    state: "demo",
+    way: { page: "overview" },
+    namespaces: "demo",
+    steps: [],
+    parts: [
+      { testId: "capi-overview-panels" },
+      { testId: "capi-overview-why" },
+      { testId: "capi-overview-changes" },
+      { testId: "capi-overview-providers" },
+      { columns: OVERVIEW_COLUMNS },
+    ],
+    rules: ["nested-links", "empty-cells", "one-line", "tooltips", "overlap", "raw-digits", "colors", "contrast"],
+    shots: [{ widths: PAGE_WIDTHS }],
+    judgment: [CUT_VALUES, WORDS, AT_A_GLANCE],
+    walkthrough: "Walk through the overview 1",
+  }),
+  ...Object.entries(DEMO_CLUSTERS).flatMap(([state, address]) =>
+    [false, true].map((expanded) =>
+      demo({
+        view: TREE_PAGE,
+        place: "cluster-tree",
+        state,
+        way: { page: "cluster-tree", cluster: address },
+        namespaces: "of-state",
+        steps: expanded ? [{ expandAll: true }] : [],
+        parts: [{ columns: TREE_COLUMNS }],
+        rules: [
+          "nested-links",
+          "empty-cells",
+          "one-line",
+          "tooltips",
+          "overlap",
+          "raw-digits",
+          "colors",
+          "contrast",
+          ...(expanded ? [] : keyboardOn(state)),
+        ],
+        shots: [expanded ? { part: "expanded", widths: BASE_WIDTH } : { widths: PAGE_WIDTHS }],
+        judgment: [CUT_VALUES, WORDS],
+        walkthrough: expanded ? "Walk through the tree of a Cluster 2" : "Walk through the tree of a Cluster 1",
+      }),
+    ),
+  ),
+  // On `freelens-capi-md` also the search with words that match, with its count, and the refresh (P7; TRY-IT.md).
+  ...(
+    [
+      [{ searchMatching: "freelens-capi-md" }, "search"],
+      [{ refresh: true }, "refreshed"],
+    ] as const
+  ).map(([step, part]) =>
+    demo({
+      view: TREE_PAGE,
+      place: "cluster-tree",
+      state: "demo-md",
+      way: { page: "cluster-tree", cluster: DEMO_CLUSTERS["demo-md"] },
+      namespaces: "of-state",
+      steps: [step],
+      parts: [{ columns: TREE_COLUMNS }],
+      rules: ["nested-links", "empty-cells", "one-line", "tooltips", "overlap", "raw-digits", "colors", "contrast"],
+      shots: [{ part, widths: BASE_WIDTH }],
+      judgment: [CUT_VALUES, WORDS],
+      walkthrough: "Walk through the tree of a Cluster 4",
+    }),
+  ),
+  ...Object.entries(DEMO_CLUSTERS).flatMap(([state, address]) =>
+    (DEMO_NODE_KINDS[state] ?? []).map((kind, index) =>
+      demo({
+        view: TREE_PAGE,
+        place: "node-details",
+        state,
+        way: { page: "cluster-tree", cluster: address },
+        namespaces: "of-state",
+        steps: [{ nodeOf: kind }],
+        parts: nodePartsOf(kind),
+        rules: [
+          "references",
+          "nested-links",
+          "empty-rows",
+          "raw-digits",
+          "overlap",
+          ...(MARKLESS_KINDS.includes(kind) ? [] : (["colors", "contrast"] as const)),
+          ...(index === 0 ? keyboardOn(state) : []),
+        ],
+        shots: [{ part: kind.toLowerCase(), widths: BASE_WIDTH }],
+        judgment: [WORDS],
+        walkthrough: "Walk through the tree of a Cluster 3",
+      }),
+    ),
+  ),
+];
+
+// Every entry of the catalog: those of the cluster of the definitions, the overview among them, then those of the demo
+// cluster (P7).
+export const CATALOG: readonly Entry[] = [...DEFINITIONS_ENTRIES, ...OVERVIEW_ENTRIES, ...DEMO_ENTRIES];
 
 // The places that are opened on every state of the fixtures: the page of the Clusters, through its one entry
 // `every-state`, the details of a Cluster and the tree (P5, P7).
 export const EVERY_STATE_PLACES: readonly Place[] = ["clusters", "cluster-details", "cluster-tree"];
 
-// The registrations that no entry opens yet, each with the pull request that brings its entries: the entries of the
-// sidebar, which the walk opens on the demo cluster alone (P7), come with the walk of the demo; the page of the
-// overview has its entries, which the pull request of its sessions added (P17). The cases of the registrations accept
-// them with no entry, and fail on one of them that has an entry, or that is not registered; and the list ends with the
-// session of the walk of the demo, `PENDING_UNTIL`, whose file fails a unit case while a view is pending.
+// The registrations that no entry opens yet, each with the pull request that brings its entries. The cases of the
+// registrations accept them with no entry, and fail on one of them that has an entry, or that is not registered; and
+// the list ends with the session of the walk of the demo, `PENDING_UNTIL`, whose file fails a unit case while a view is
+// pending. None is: the walk of the demo, joined with the sessions of the overview, opens the page of the overview and
+// its entry of the sidebar on the demo cluster (P7, P17).
 export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
 
-export const PENDING_VIEWS: Readonly<Record<string, string>> = {
-  [viewName({ field: "clusterPageMenus", id: "cluster-api" })]:
-    "The second pull request of SPEC-0007, the walk on the demo cluster",
-  [viewName({ field: "clusterPageMenus", id: "clusters", parentId: "cluster-api" })]:
-    "The second pull request of SPEC-0007, the walk on the demo cluster",
-  [viewName({ field: "clusterPageMenus", id: "overview", parentId: "cluster-api" })]:
-    "The second pull request of SPEC-0007, the walk on the demo cluster",
-};
+export const PENDING_VIEWS: Readonly<Record<string, string>> = {};
 
 // The proof of a state that no walk opens: a test file and a case that it holds, by the words of its title, or a
 // session that an approved spec gives and that is not in the repository yet (P7).

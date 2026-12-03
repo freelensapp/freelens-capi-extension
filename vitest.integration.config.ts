@@ -10,6 +10,8 @@ export const REAL_PROJECT_SESSIONS = [
   "integration/__tests__/clusters-sveltos.tests.ts",
   "integration/__tests__/cluster-tree-real.tests.ts",
   "integration/__tests__/overview-real.tests.ts",
+  // The walk of the pass before a milestone review on the demo cluster (SPEC-0007, P1, P4).
+  "integration/__tests__/pre-review-real.tests.ts",
 ];
 
 // The session of the large management cluster, which runs on the cluster of the definitions in a step of its own of the

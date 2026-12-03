@@ -15,9 +15,9 @@
 //    failed check is recorded with what was expected and what was found, the walk goes on to the next entry, and the
 //    case fails at its end with every problem. It asserts the value of no mark: those belong to the sessions of the
 //    views.
-// 3. The resize of a column, the screenshots and the sizes run under the command of the pass alone, which the second
-//    pull request of SPEC-0007 brings: in the suite of a pull request the walk takes none, in the theme of its profile,
-//    at 1280 by 900 (P4, P10, P12).
+// 3. The resize of a column, the screenshots and the sizes run under the command of the pass alone, `pnpm pre-review`,
+//    with the records of the walk: in the suite of a pull request the walk takes none, in the theme of its profile, at
+//    1280 by 900 (P4, P10, P12, P13).
 // 4. Last, the check of "Safety": no request of the frames that is not a GET, to any group and on any path of the host
 //    of the frame, but `POST /api/metrics` (`writesOfAnyGroup`), and every object of the fixtures at the version that
 //    it had before the walk.
@@ -29,18 +29,31 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDefinitions } from "../../e2e/scripts/commands.mts";
 import { fixtureResourcesOn } from "../../e2e/scripts/fixtures.mts";
-import { CATALOG } from "../../e2e/scripts/pre-review-catalog.mts";
+import { CATALOG, entryName } from "../../e2e/scripts/pre-review-catalog.mts";
+import { closingRecord } from "../../e2e/scripts/pre-review-report.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
 import {
   appReady,
   connectApp,
   disconnectKindCluster,
+  EnvironmentFailure,
   expectNoKamajiExtension,
   installExtension,
   openKindCluster,
   recordRequests,
 } from "./extension-helpers";
-import { checkEntry, followReferences, leaveEntry, openEntry, recordResponses } from "./pre-review-walk";
+import {
+  checkEntry,
+  checkResize,
+  followReferences,
+  leaveEntry,
+  openEntry,
+  photograph,
+  recordResponses,
+  recordsFile,
+  userDataOf,
+  writeRecord,
+} from "./pre-review-walk";
 import { requestLines } from "./request-checks";
 import { checkTheme } from "./theme-shots";
 import { writesOfAnyGroup } from "./tree-checks";
@@ -107,6 +120,45 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
   // The loop of the place that drives the frame, until it ends: a case that reaches its limit fails, and its loop opens
   // no entry after it, but ends the one in flight, so the next case, and the end, start once it has ended.
   let driving: Promise<void> = Promise.resolve();
+  // Under the command (P2, P13): when the walk started, the problems of the case of the theme, which every entry records
+  // as its check of the theme, and the failure of the environment after which the walk ends (P16).
+  const started = new Date().toISOString();
+  const underCommand = recordsFile() !== undefined;
+  let themeProblems: string[] = [];
+  let environmentFailure: string | undefined;
+
+  // Records each check of P9 and each rule of an entry under the command, with what its reader read and its problems.
+  function recordChecks(entry: Entry, read: Record<string, number>, byRule: Record<string, string[]>): void {
+    const where = entryName(entry);
+
+    for (const rule of new Set([...Object.keys(read), ...Object.keys(byRule)])) {
+      writeRecord({
+        type: "check",
+        entry: where,
+        place: entry.place,
+        rule,
+        read: read[rule] ?? 0,
+        problems: byRule[rule] ?? [],
+      });
+    }
+    writeRecord({ type: "check", entry: where, place: entry.place, rule: "theme", read: 2, problems: themeProblems });
+  }
+
+  // Records every check of an entry that was not opened, with its reason (P14, P16).
+  function recordNotRun(entry: Entry, reason: string, recorded: readonly string[] = []): void {
+    for (const rule of ["errors", "requests", "parts", "theme", "writes", ...entry.rules]) {
+      if (!recorded.includes(rule)) {
+        writeRecord({ type: "not-run", entry: entryName(entry), place: entry.place, rule, reason });
+      }
+    }
+  }
+
+  // An entry that did not open, or a step of it that threw, writes a failed record of its own: its parts when it did not
+  // open, else the rule of the step that threw; every check of it that was not recorded is not run (P14, P16).
+  function recordThrown(entry: Entry, rule: string, recorded: readonly string[], problem: string): void {
+    writeRecord({ type: "check", entry: entryName(entry), place: entry.place, rule, read: 0, problems: [problem] });
+    recordNotRun(entry, "the entry did not open, or a step of it threw", [...recorded, rule]);
+  }
 
   function opened(): { session: AppSession; frame: Frame } {
     if (!session || !frame) throw new Error("The cluster is not open");
@@ -180,16 +232,22 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
   }
 
   beforeAll(async () => {
-    before = versionsOfFixtures();
-    withNoCluster = namespaceWithNoCluster();
-    session = await connectApp();
-    await session.window.setViewportSize(VIEWPORT);
-    recorder = recordRequests(session.window);
-    responses = recordResponses(session.window);
-    await installExtension(session);
-    // The walk installs no Kamaji extension: the row Tenant is the text of an extension not enabled (SPEC-0028, P17).
-    await expectNoKamajiExtension(session);
-    frame = await openKindCluster(session);
+    try {
+      before = versionsOfFixtures();
+      withNoCluster = namespaceWithNoCluster();
+      session = await connectApp();
+      await session.window.setViewportSize(VIEWPORT);
+      recorder = recordRequests(session.window);
+      responses = recordResponses(session.window);
+      await installExtension(session);
+      // The walk installs no Kamaji extension: the row Tenant is the text of an extension not enabled (SPEC-0028, P17).
+      await expectNoKamajiExtension(session);
+      frame = await openKindCluster(session);
+    } catch (error) {
+      // What keeps the walk from starting is a failure of its environment, which its closing line says (P16).
+      environmentFailure = `the start of the walk: ${error instanceof Error ? error.message : String(error)}`;
+      throw error;
+    }
   }, 300 * 1000);
 
   afterAll(async () => {
@@ -223,15 +281,29 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
       ),
     ];
 
+    // The closing line of the records, under the command: how the walk ended, a failure of its environment when its
+    // end failed too, after the end, so that the report never reads a walk whose end failed as one that ended (P13,
+    // P16).
+    writeRecord(
+      closingRecord(started, new Date().toISOString(), [
+        ...(environmentFailure === undefined ? [] : [environmentFailure]),
+        ...failed,
+      ]),
+    );
     if (failed.length > 0) throw new Error(failed.join("\n\n"));
   }, 300 * 1000);
 
   it("connects, installs the checkout and opens the cluster, with no error, and reads the theme of both frames (1; R4; F2)", async () => {
     const { session, frame } = opened();
+    // A theme that is not the one of the walk is a failure of the environment, after which the walk ends (R4; P16).
     const [root] = await checkTheme([
       ["the root frame", session.window],
       ["the frame of the cluster", frame],
-    ]);
+    ]).catch((error: unknown) => {
+      themeProblems = [error instanceof Error ? error.message : String(error)];
+      environmentFailure = `the theme of the walk: ${themeProblems[0]}`;
+      throw new EnvironmentFailure(environmentFailure);
+    });
 
     theme = root?.name ?? "";
     expect(await session.errors()).toEqual([]);
@@ -256,13 +328,23 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
           ended = resolve;
         });
         try {
-          const started = Date.now();
+          const begun = Date.now();
           const problems: string[] = [];
           const measured: string[] = [];
 
+          // After a failure of the environment the walk ends, and records every entry that it did not open (P16).
+          if (environmentFailure !== undefined) {
+            for (const entry of group) recordNotRun(entry, `the environment failed: ${environmentFailure}`);
+            return;
+          }
           if (group.some((entry) => entry.window)) {
             const minutes = minutesSinceApply();
 
+            // Under the command, a group that would be opened past the window of the fixtures is not run (P6).
+            if (underCommand && !(minutes + slowest / 60000 <= WINDOW_MINUTES)) {
+              for (const entry of group) recordNotRun(entry, "past the window of the fixtures");
+              return;
+            }
             if (!(minutes + slowest / 60000 <= WINDOW_MINUTES)) {
               throw new Error(
                 `The fixtures are past their window: applied ${Math.round(minutes)} minutes ago, and the slowest group took ${Math.round(slowest / 1000)} s, where the marks hold for ${WINDOW_MINUTES} minutes after the apply. Apply them again with pnpm e2e:fixtures:up all`,
@@ -272,6 +354,12 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
           for (const [index, entry] of group.entries()) {
             const where = `${entry.place} ${entry.state}`;
 
+            // After a failure of the environment the walk opens no entry, and records each that it did not open (P16).
+            if (environmentFailure !== undefined) {
+              for (const left of group.slice(index))
+                recordNotRun(left, `the environment failed: ${environmentFailure}`);
+              break;
+            }
             // A place that reached its limit, or the time after which its last entry would pass it, stops driving the
             // frame, and names every entry that it did not open.
             if (signal.aborted || Date.now() > deadline) {
@@ -280,17 +368,42 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
                   .slice(index)
                   .map(
                     (left) =>
-                      `${left.place} ${left.state}: not opened, the place took ${Math.round((Date.now() - started) / 1000)} s of its ${limit}`,
+                      `${left.place} ${left.state}: not opened, the place took ${Math.round((Date.now() - begun) / 1000)} s of its ${limit}`,
                   ),
               );
+              for (const left of group.slice(index)) recordNotRun(left, "the place reached its limit");
               break;
             }
 
             const since = Date.now();
             const errorsBefore = (await opened().session.errors()).length;
+            // The rule of the step that runs, and the rules recorded, for an entry that throws.
+            let running = "parts";
+            let openedEntry = false;
+            const recorded: string[] = [];
 
             try {
               const root = await openEntry(target(), entry);
+
+              openedEntry = true;
+
+              // Under the command, the screenshots of the entry, before any check changes what the page shows (P12),
+              // with the overflow at the other sizes that the walk takes.
+              let overflow: { problems: string[]; measured: string[] } = { problems: [], measured: [] };
+
+              if (underCommand) {
+                const shots = await photograph(target(), entry);
+
+                overflow = shots.overflow;
+
+                if (shots.environment.length > 0) {
+                  environmentFailure = shots.environment.join("; ");
+                  problems.push(...shots.environment);
+                  recordNotRun(entry, `the environment failed: ${environmentFailure}`);
+                  continue;
+                }
+              }
+
               const checked = await checkEntry(target(), entry, root, {
                 since,
                 responses: (from) => responses?.responses(from) ?? [],
@@ -298,20 +411,76 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
                 errorsBefore,
               });
 
-              problems.push(...checked.problems);
-              measured.push(...checked.measured);
+              problems.push(...checked.problems, ...overflow.problems);
+              measured.push(...checked.measured, ...overflow.measured);
+              recordChecks(entry, checked.read, {
+                ...checked.byRule,
+                overlap: [...(checked.byRule.overlap ?? []), ...overflow.problems],
+              });
+              recorded.push(
+                ...new Set([...Object.keys(checked.read), ...Object.keys(checked.byRule), "overlap", "theme"]),
+              );
               console.log(`${where}: read ${JSON.stringify(checked.read)}`);
               if (entry.rules.includes("references")) {
+                running = "references";
+
                 const followed = await followReferences(target(), entry, (from) => responses?.responses(from) ?? []);
+                const found = [
+                  ...(followed.followed === 0 ? [`${where}: references: nothing read`] : []),
+                  ...followed.problems,
+                ];
 
                 console.log(`${where}: ${followed.followed} references followed`);
-                if (followed.followed === 0) problems.push(`${where}: references: nothing read`);
-                problems.push(...followed.problems);
+                problems.push(...found);
+                writeRecord({
+                  type: "check",
+                  entry: entryName(entry),
+                  place: entry.place,
+                  rule: "references",
+                  read: followed.followed,
+                  problems: found,
+                });
+                recorded.push("references");
+              }
+              // Under the command alone, the resize of a column, after the screenshots of its entry and its checks: a
+              // width that is not given back, or a storage that is not {}, is a failure of the environment, and the walk
+              // ends there (P10, P16).
+              if (underCommand && entry.rules.includes("resize")) {
+                running = "resize";
+
+                const resized = await checkResize(target(), entry, {
+                  userData: await userDataOf(opened().session.window),
+                });
+
+                problems.push(...resized.problems, ...resized.environment);
+                writeRecord({
+                  type: "check",
+                  entry: entryName(entry),
+                  place: entry.place,
+                  rule: "resize",
+                  read: resized.read,
+                  problems: resized.problems,
+                });
+                recorded.push("resize");
+                if (resized.environment.length > 0) environmentFailure = resized.environment.join("; ");
               }
             } catch (error) {
-              problems.push(
-                `${where}: the entry did not open: ${error instanceof Error ? error.message : String(error)}`,
-              );
+              const step =
+                running !== "parts"
+                  ? `the step ${running} threw`
+                  : openedEntry
+                    ? "its checks threw"
+                    : "the entry did not open";
+              const problem = `${where}: ${step}: ${error instanceof Error ? error.message : String(error)}`;
+
+              problems.push(problem);
+              // A failure of the environment that the harness raises ends the walk: nothing after it can be judged (P16).
+              // So does a throw of the resize after its drag, which can leave the list resized for the sessions after
+              // the walk (P10).
+              if (error instanceof EnvironmentFailure || running === "resize") {
+                environmentFailure = error instanceof EnvironmentFailure ? error.message : problem;
+                recordNotRun(entry, `the environment failed: ${environmentFailure}`, recorded);
+              } else recordThrown(entry, running, recorded, problem);
             }
             // An entry that searches clears its search, which the host would give back to the next list.
             try {
@@ -322,9 +491,16 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
               );
             }
           }
-          for (const line of measured) console.log(`measured: ${line}`);
-          console.log(`the place ${place} took ${Math.round((Date.now() - started) / 1000)} s of its ${limit}`);
-          slowest = Math.max(slowest, Date.now() - started);
+          for (const line of measured) {
+            console.log(`measured: ${line}`);
+            writeRecord({ type: "measured", text: line });
+          }
+          console.log(`the place ${place} took ${Math.round((Date.now() - begun) / 1000)} s of its ${limit}`);
+          writeRecord({
+            type: "measured",
+            text: `the place ${place} took ${Math.round((Date.now() - begun) / 1000)} s`,
+          });
+          slowest = Math.max(slowest, Date.now() - begun);
           expect(problems).toEqual([]);
         } finally {
           ended();
@@ -345,6 +521,20 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
       .map(([key]) => key);
 
     console.log(`the check of Safety read ${requests.length} requests and ${after.size} objects`);
+    // The check of the writes of P9 is one for the walk, which every entry records (P14).
+    for (const entry of entries) {
+      writeRecord({
+        type: "check",
+        entry: entryName(entry),
+        place: entry.place,
+        rule: "writes",
+        read: requests.length,
+        problems: [
+          ...(writes.length === 0 ? [] : [`The frames sent requests other than a GET:\n${requestLines(writes)}`]),
+          ...(changed.length === 0 ? [] : [`Objects of the fixtures changed their version:\n${changed.join("\n")}`]),
+        ],
+      });
+    }
     expect(requests.length).toBeGreaterThan(0);
     expect(after.size).toBeGreaterThan(0);
     expect([

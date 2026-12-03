@@ -11,13 +11,17 @@ import {
   contrastOf,
   contrastProblems,
   contrastRatio,
+  dragProblems,
   emptyCellProblems,
   emptyRowProblems,
   emptyStateProblems,
   failedRequestProblems,
+  focusBackProblems,
   isRawWord,
   judgedCells,
   keyboardProblems,
+  largeSizeProblems,
+  linkedName,
   NOT_FOUND_STATES,
   nestedLinkProblems,
   nothingRead,
@@ -27,16 +31,24 @@ import {
   overlapProblems,
   parseColor,
   partProblems,
+  pngSize,
   rawDigitProblems,
   rowCountProblems,
   rowsOfHeader,
+  savedProblems,
+  storageFileOf,
   storageProblems,
+  storedColumns,
+  titleNames,
   tooltipProblems,
   treeWindowProblems,
   underOf,
   widthProblems,
 } from "../e2e/scripts/pre-review-checks.mts";
+import { enterDetails } from "../integration/__tests__/pre-review-walk";
 import { writesOfAnyGroup, writesOfTheFrame } from "../integration/__tests__/tree-checks";
+
+import type { Locator } from "playwright";
 
 import type { FocusControl, MarkColors, MarkContrast, Opened } from "../e2e/scripts/pre-review-checks.mts";
 
@@ -299,6 +311,101 @@ describe("the rules of the kit that a page shows (P10)", () => {
       `${WHERE}: the storage holds {"name":1.4} for the table ${CLUSTERS_TABLE}, not {}`,
     ]);
   });
+
+  it("take a drag that saved no width, its entry of the storage not there, for a failed check of the resize, and never for a failure of the environment (F8)", () => {
+    for (const storage of [
+      undefined,
+      null,
+      {},
+      { "column-resizes": {} },
+      { "column-resizes": { [CLUSTERS_TABLE]: {} } },
+    ]) {
+      expect(savedProblems(WHERE, storage)).toEqual([
+        `${WHERE}: the drag saved no width of the table ${CLUSTERS_TABLE} in the storage of the frame`,
+      ]);
+    }
+    expect(savedProblems(WHERE, { "column-resizes": { [CLUSTERS_TABLE]: { name: 1.4 } } })).toEqual([]);
+    expect(storageProblems(WHERE, undefined)).toEqual([]);
+    expect(storageProblems(WHERE, { "column-resizes": {} })).toEqual([]);
+  });
+
+  it("judge a width given back within a tenth of a pixel, and the drag by the width of its own column alone (F8)", () => {
+    expect(widthProblems(WHERE, { name: 220 }, { name: 220.5 })).toEqual([
+      `${WHERE}: the column name is 220.5 px wide, not 220.0 px as before the drag`,
+    ]);
+    expect(dragProblems(WHERE, "name", { name: 220, age: 80 }, { name: 220, age: 300 })).toEqual([
+      `${WHERE}: the drag of the edge of the column name left it 220.0 px wide, as before`,
+    ]);
+  });
+
+  it("hold on a drag that changed the width of its column, and fail on one that left it as it was (F8)", () => {
+    const before = { name: 220.04, age: 80 };
+
+    expect(dragProblems(WHERE, "name", before, { name: 260.5, age: 70 })).toEqual([]);
+    expect(dragProblems(WHERE, "name", before, { name: 220.1, age: 80 })).toEqual([
+      `${WHERE}: the drag of the edge of the column name left it 220.1 px wide, as before`,
+    ]);
+    expect(dragProblems(WHERE, "version", before, { name: 260.5, age: 70 })).toEqual([
+      `${WHERE}: the list has no column version to drag`,
+    ]);
+  });
+
+  it("give every column that the storage holds for the table, each to be given back by its own reset, and none of another table (F8)", () => {
+    expect(storedColumns({ "column-resizes": { [CLUSTERS_TABLE]: { name: 1.4, age: 0.6 }, other: { x: 1 } } })).toEqual(
+      ["name", "age"],
+    );
+    expect(storedColumns({ "column-resizes": { [CLUSTERS_TABLE]: {} } })).toEqual([]);
+    expect(storedColumns({ "column-resizes": { other: { x: 1 } } })).toEqual([]);
+    expect(storedColumns(null)).toEqual([]);
+  });
+
+  it("read the storage of a frame in the folder of the user data that the application reports, by the id of the cluster (F8, F11)", () => {
+    expect(storageFileOf("/profile/FreelensDev/", "abc123")).toBe(
+      "/profile/FreelensDev/lens-local-storage/abc123.json",
+    );
+    expect(storageFileOf("/profile/FreelensDev", "abc123")).toBe("/profile/FreelensDev/lens-local-storage/abc123.json");
+  });
+});
+
+describe("the size of a screenshot (P12; F3)", () => {
+  // The signature of a PNG and its chunk IHDR, of 1920 by 1080, as a file begins.
+  const header = (width: number, height: number) => {
+    const bytes = new Uint8Array(24);
+    const view = new DataView(bytes.buffer);
+
+    bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+    view.setUint32(16, width);
+    view.setUint32(20, height);
+    return bytes;
+  };
+
+  it("judge the height of the large size as its width, and read no size of a PNG whose first chunk is not IHDR", () => {
+    expect(largeSizeProblems("clusters-every-state-1920.png", { width: 1920, height: 900 })).toEqual([
+      "clusters-every-state-1920.png is 1920 by 900, not 1920 by 1080",
+    ]);
+
+    const other = header(1920, 1080);
+
+    other.set([0x49, 0x44, 0x41, 0x54], 12);
+    expect(pngSize(other)).toBeUndefined();
+  });
+
+  it("read the size of a PNG from its header, and none of a file that is no PNG", () => {
+    expect(pngSize(header(1920, 1080))).toEqual({ width: 1920, height: 1080 });
+    expect(pngSize(header(2560, 1800))).toEqual({ width: 2560, height: 1800 });
+    expect(pngSize(new Uint8Array(24))).toBeUndefined();
+    expect(pngSize(header(1920, 1080).slice(0, 20))).toBeUndefined();
+  });
+
+  it("hold on a screenshot of the large size of 1920 by 1080, and fail on another size or on no PNG", () => {
+    expect(largeSizeProblems("clusters-every-state-1920.png", { width: 1920, height: 1080 })).toEqual([]);
+    expect(largeSizeProblems("clusters-every-state-1920.png", { width: 1280, height: 900 })).toEqual([
+      "clusters-every-state-1920.png is 1280 by 900, not 1920 by 1080",
+    ]);
+    expect(largeSizeProblems("clusters-every-state-1920.png", undefined)).toEqual([
+      "clusters-every-state-1920.png is no PNG, not 1920 by 1080",
+    ]);
+  });
 });
 
 describe("what a reference opened (P10; F17)", () => {
@@ -332,6 +439,34 @@ describe("what a reference opened (P10; F17)", () => {
         `${WHERE}: the reference "freelens-capi-healthy" opened the state ${state}`,
       ]);
     }
+  });
+
+  it("hold on a link whose details of the host are titled with the kind and the name of the object that it names, whatever the words of the link, and fail on another object", () => {
+    const kubeDetails =
+      "/apis/infrastructure.cluster.x-k8s.io/v1beta2/namespaces/default/devclusters/freelens-capi-md-67gb8";
+    const host: Opened = {
+      ...opened,
+      params: { ...opened.params, kubeDetails },
+      hostTitle: "DevCluster: freelens-capi-md-67gb8",
+    };
+    const link = (text: string) => ({ tag: "a" as const, text, kubeDetails });
+
+    expect(linkedName(kubeDetails)).toBe("freelens-capi-md-67gb8");
+    // The link of the details of a node on the demo names the kind, that of the details of a Cluster the name alone.
+    expect(openedProblems(WHERE, link("DevCluster freelens-capi-md-67gb8"), host)).toEqual([]);
+    expect(openedProblems(WHERE, link("freelens-capi-md-67gb8"), host)).toEqual([]);
+    expect(
+      openedProblems(WHERE, link("freelens-capi-md-67gb8"), { ...host, hostTitle: "freelens-capi-md-67gb8" }),
+    ).toEqual([]);
+    expect(
+      openedProblems(WHERE, link("DevCluster freelens-capi-md-67gb8"), {
+        ...host,
+        hostTitle: "DevCluster: another-67gb8",
+      }),
+    ).toEqual([
+      `${WHERE}: the reference "DevCluster freelens-capi-md-67gb8" opened the details of the host of DevCluster: another-67gb8`,
+    ]);
+    expect(titleNames("DevCluster: x-freelens-capi-md-67gb8", "freelens-capi-md-67gb8")).toBe(false);
   });
 
   it("hold on the node, the tree and the page that a button named, and fail on another", () => {
@@ -381,10 +516,13 @@ describe("what a reference opened (P10; F17)", () => {
   });
 
   it("hold on the details of the host of the object that a link named, and fail on those of an object that does not exist", () => {
-    const link = { tag: "a" as const, text: "freelens-capi-healthy-dev", kubeDetails: "/apis/a/b" };
+    // The address of the details of the object in the host, which ends with its name.
+    const address =
+      "/apis/infrastructure.cluster.x-k8s.io/v1beta2/namespaces/freelens-capi-healthy/devclusters/freelens-capi-healthy-dev";
+    const link = { tag: "a" as const, text: "freelens-capi-healthy-dev", kubeDetails: address };
     const host = {
       ...opened,
-      params: { ...opened.params, kubeDetails: "/apis/a/b" },
+      params: { ...opened.params, kubeDetails: address },
       hostTitle: "DevCluster: freelens-capi-healthy-dev",
       hostText: "Created 2 hours ago",
     };
@@ -403,7 +541,7 @@ describe("what a reference opened (P10; F17)", () => {
       `${WHERE}: the reference "freelens-capi-healthy-dev" met 1 GET answered 404`,
     ]);
     expect(openedProblems(WHERE, link, { ...host, params: { kubeDetails: "/apis/c/d" } })).toEqual([
-      `${WHERE}: the reference "freelens-capi-healthy-dev" opened the details of the host at /apis/c/d, not /apis/a/b`,
+      `${WHERE}: the reference "freelens-capi-healthy-dev" opened the details of the host at /apis/c/d, not ${address}`,
     ]);
     // Over the details of the extension that it was followed from, which stay open under them.
     expect(openedProblems(WHERE, { ...link, under: "Cluster: freelens-capi-healthy" }, host)).toEqual([]);
@@ -560,6 +698,119 @@ describe("the keyboard (P11)", () => {
       problems: [],
       measured: [`${WHERE}: the control of the host the search: Tab stops on it, its focus a line of 2 px under it`],
     });
+  });
+
+  it("hold on Enter that opened the details and Escape that closed them with the focus back on the name, and on the tree that has the focus back", () => {
+    const name = "the name freelens-capi-md";
+
+    expect(
+      focusBackProblems(WHERE, { control: name, opened: true, closed: true, focused: name, expected: name }),
+    ).toEqual([]);
+    expect(
+      focusBackProblems(WHERE, {
+        control: "the node Machine",
+        closed: true,
+        focused: "the tree",
+        expected: "the tree",
+      }),
+    ).toEqual([]);
+  });
+
+  it("fail on Enter that opened nothing, on Escape that closed nothing, and on a focus that is not back where it should be", () => {
+    const name = "the name freelens-capi-md";
+
+    expect(
+      focusBackProblems(WHERE, { control: name, opened: false, closed: false, focused: "", expected: name }),
+    ).toEqual([`${WHERE}: Enter on ${name} does not open its details`]);
+    expect(
+      focusBackProblems(WHERE, { control: name, opened: true, closed: false, focused: name, expected: name }),
+    ).toEqual([`${WHERE}: Escape does not close the details opened from ${name}`]);
+    expect(
+      focusBackProblems(WHERE, { control: name, opened: true, closed: true, focused: "", expected: name }),
+    ).toEqual([`${WHERE}: after Escape the focus is on nothing, not on ${name}`]);
+    expect(
+      focusBackProblems(WHERE, {
+        control: "the node Machine",
+        closed: true,
+        focused: "the body",
+        expected: "the tree",
+      }),
+    ).toEqual([`${WHERE}: after Escape the focus is on the body, not on the tree`]);
+  });
+});
+
+describe("the focus into the details before Escape (P11)", () => {
+  const name = "the name freelens-capi-md";
+
+  it("name details that hold no control, and a first control that takes no focus, since Escape pressed with the focus still on the name passes for a focus that came back to it (NO_FOCUS_BACK)", () => {
+    const back = { control: name, opened: true, closed: true, focused: name, expected: name };
+
+    expect(focusBackProblems(WHERE, { ...back, entered: { controls: 2, inside: true } })).toEqual([]);
+    expect(focusBackProblems(WHERE, { ...back, entered: { controls: 0, inside: false } })).toEqual([
+      `${WHERE}: the details hold no control to take the focus, so that Escape is not pressed from inside them`,
+    ]);
+    expect(focusBackProblems(WHERE, { ...back, entered: { controls: 2, inside: false } })).toEqual([
+      `${WHERE}: the focus is not inside the details after their first control took it, so that Escape is not pressed from inside them`,
+    ]);
+    // With the others that the path judges, and where Escape closed nothing.
+    expect(focusBackProblems(WHERE, { ...back, entered: { controls: 2, inside: false }, closed: false })).toHaveLength(
+      2,
+    );
+    expect(focusBackProblems(WHERE, { ...back, entered: { controls: 2, inside: false }, focused: "the body" })).toEqual(
+      [
+        `${WHERE}: the focus is not inside the details after their first control took it, so that Escape is not pressed from inside them`,
+        `${WHERE}: after Escape the focus is on the body, not on ${name}`,
+      ],
+    );
+    // Details that did not open judge nothing of their focus.
+    expect(
+      focusBackProblems(WHERE, {
+        ...back,
+        opened: false,
+        closed: false,
+        entered: { controls: 0, inside: false },
+      }),
+    ).toEqual([`${WHERE}: Enter on ${name} does not open its details`]);
+  });
+
+  // Details as the page gives them to the path: `held` controls, the first of which takes the focus or does not.
+  function detailsOf(held: number, takesFocus: boolean) {
+    const calls: { call: string; options: unknown }[] = [];
+    let focused = false;
+    const details = {
+      locator: () => ({
+        count: async () => held,
+        first: () => ({
+          focus: async (options?: unknown) => {
+            calls.push({ call: "focus", options });
+            focused = takesFocus;
+          },
+        }),
+      }),
+      evaluate: async (_read: unknown, _arg: unknown, options?: unknown) => {
+        calls.push({ call: "evaluate", options });
+
+        return focused;
+      },
+    } as unknown as Locator;
+
+    return { details, calls };
+  }
+
+  it("read how many controls the details hold and whether the focus is inside them once the first took it, with waits of its own that are short, and focus nothing in details that hold none", async () => {
+    const taking = detailsOf(2, true);
+
+    expect(await enterDetails(taking.details, 50)).toEqual({ controls: 2, inside: true });
+    expect(taking.calls).toEqual([
+      { call: "focus", options: { timeout: 50 } },
+      { call: "evaluate", options: { timeout: 50 } },
+    ]);
+    expect(await enterDetails(detailsOf(2, false).details, 50)).toEqual({ controls: 2, inside: false });
+
+    const none = detailsOf(0, false);
+
+    expect(await enterDetails(none.details, 50)).toEqual({ controls: 0, inside: false });
+    expect(none.calls).toEqual([]);
   });
 });
 

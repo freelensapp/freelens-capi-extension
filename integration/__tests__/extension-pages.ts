@@ -18,6 +18,11 @@ export const extensionName = "@freelensapp/capi-extension";
 // cluster (`ROOT_MENU` of `src/renderer/index.tsx`; SPEC-0004, P4).
 export const ROOT_ENTRY = "cluster-api";
 
+// The test id of the sidebar of the frame of a cluster, which the host draws on its element
+// (freelens:packages/core/src/renderer/components/layout/sidebar.tsx:51): the helpers wait for it as a frame starts,
+// and the walk of the pass reads the entries of the extension in it.
+export const CLUSTER_SIDEBAR = "cluster-sidebar";
+
 // The name of an extension as the host writes it in the address of its pages and in the ids of its entries of the
 // sidebar: without its `@`, and with `--` for its `/` (freelens:packages/core/src/extensions/lens-extension.ts:125-127).
 function sanitizedName(extension: string): string {

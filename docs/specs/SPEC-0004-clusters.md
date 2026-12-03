@@ -3099,3 +3099,24 @@ No question is open.
   `healthy`, `deleting` and `rolling-out`, and on `healthy` with a message
   that names a Cluster, whose name is the one button of the form `cluster:`,
   and that a click on it opens what it says.
+- Amended by SPEC-0007, in its second pull request, as its "Changes to the
+  approved specs" says of P23: with `TEST_SCREENSHOTS_DIR` set, the restricted
+  session takes two screenshots more in its case 1, of Partial, once the
+  notice and the mark of the host are there, and of Restricted, once the list
+  holds no row, both on the page of the Clusters, as
+  `restricted-clusters-partial.png` and `restricted-clusters-restricted.png`;
+  and it takes its four through the helper that the walk of the pass and the
+  session of the tree share, `integration/__tests__/theme-shots.ts`
+  (SPEC-0007, P8). Nothing else of the session changes.
+- Amended by SPEC-0007, in the fix rounds of its second pull request, as its
+  "Changes to the approved specs" says of the helpers of the sessions: where
+  the application has no window or no API or does not answer on its endpoint,
+  the catalog does not list the cluster or its frame does not start, the frame
+  shows no entry of the sidebar or has no API of the host or no store of
+  namespaces, the extension, or the pinned package of the Kamaji extension, is
+  not installed and enabled or cannot be downloaded, or the profile holds the
+  Kamaji extension, the helpers raise an `EnvironmentFailure`, which extends
+  `Error`, with the same message and the error that it wraps as its cause; the
+  restricted session ends so where the catalog does not list its identity. A
+  checkout that the host marks Incompatible fails the check, saying so. The
+  sessions of this spec change nothing else.

@@ -10,11 +10,15 @@ import { describe, expect, it } from "vitest";
 import {
   CATALOG,
   clusterAddressOf,
+  DEMO_NODE_KINDS,
   EVERY_STATE_PLACES,
   entryName,
   everyStateProblems,
+  MARKLESS_KINDS,
   NO_MATCH_WORDS,
   NOT_OPENED,
+  nodeKindOf,
+  nodePartsOf,
   OVERVIEW_COLUMN_IDS,
   PENDING_UNTIL,
   PENDING_VIEWS,
@@ -27,8 +31,16 @@ import {
   viewName,
 } from "../e2e/scripts/pre-review-catalog.mts";
 import { SET_STATES } from "../e2e/scripts/sets.mts";
+import { CLUSTER_SIDEBAR } from "../integration/__tests__/extension-pages";
+import { TREE_CLUSTERS } from "../integration/__tests__/tree-expectations";
+import { statusOf } from "../src/common/status/index";
+import { buildTree, indexTree } from "../src/common/views/cluster-tree";
+import { fixtureSet } from "./fixture-sets";
+import { treeSourceOf } from "./tree-sources";
 
 import type { Entry, NotOpened } from "../e2e/scripts/pre-review-catalog.mts";
+import type { KubeObjectData } from "../src/common/status/index";
+import type { ObjectNode, TreeNode } from "../src/common/views/cluster-tree";
 
 const repository = join(import.meta.dirname, "..");
 
@@ -80,13 +92,18 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
     expect(names).toContain("node-details no-status ipaddress");
   });
 
-  it("holds the entries of M1 on the cluster of the definitions alone, in this first part, none of them a view that is pending", () => {
-    expect(new Set(CATALOG.map((entry) => entry.cluster))).toEqual(new Set(["definitions"]));
+  it("holds the entries of M1 on both clusters, the sidebar on the demo cluster alone, none of them a view that is pending", () => {
+    expect(new Set(CATALOG.map((entry) => entry.cluster))).toEqual(new Set(["definitions", "demo"]));
+    expect(new Set(CATALOG.filter((entry) => entry.place === "sidebar").map((entry) => entry.cluster))).toEqual(
+      new Set(["demo"]),
+    );
     expect(CATALOG.filter((entry) => viewName(entry.view) in PENDING_VIEWS)).toEqual([]);
   });
 
   it("gives the page of the overview its entries, which the sessions of the overview add: every state, read by the rules that its list and its parts draw, the search of its list that matches nothing, and a namespace with no Cluster (SPEC-0006, SPEC-0007, P17)", () => {
-    const overview = CATALOG.filter((entry) => viewName(entry.view) === "clusterPages overview");
+    const overview = CATALOG.filter(
+      (entry) => viewName(entry.view) === "clusterPages overview" && entry.cluster === "definitions",
+    );
 
     expect(overview.map(entryName)).toEqual(["overview every-state", "overview no-match", "overview empty"]);
     expect(overview.every((entry) => entry.place === "overview" && entry.cluster === "definitions")).toBe(true);
@@ -120,6 +137,38 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
       ]),
     );
     expect(OVERVIEW_COLUMN_IDS).toEqual(["name", "namespace", "where", "activity", "condition", "status", "age"]);
+  });
+
+  it("gives the overview its entries on the demo cluster, which the walk of the demo adds once joined with the sessions of the overview: the page in the namespace of the demo, its list on the Clusters that need a look, with the parts and the rules of every state, and its entry of the sidebar, its parent expanded, with the overview open (P7, P17)", () => {
+    const demo = CATALOG.filter(
+      (entry) =>
+        entry.cluster === "demo" &&
+        ["clusterPages overview", "clusterPageMenus overview under cluster-api"].includes(viewName(entry.view)),
+    );
+    const every = CATALOG.find((entry) => entryName(entry) === "overview every-state");
+
+    expect(demo.map(entryName)).toEqual(["sidebar demo overview", "overview demo"]);
+    expect(demo.map((entry) => entry.way)).toEqual([{ page: "overview" }, { page: "overview" }]);
+    expect(demo.map((entry) => entry.namespaces)).toEqual(["demo", "demo"]);
+    expect(demo[0]?.steps).toEqual([{ expandParent: true }]);
+    expect(demo[0]?.parts).toEqual([{ text: "Management Cluster" }]);
+    expect(demo[0]?.rules).toEqual([]);
+    expect(demo[1]?.steps).toEqual([]);
+    expect(demo[1]?.parts).toEqual(every?.parts);
+    expect(demo[1]?.rules).toEqual(every?.rules);
+    expect(demo[1]?.judgment).toEqual(every?.judgment);
+    expect(shotNames(demo)).toEqual([
+      "sidebar-demo-overview.png",
+      "overview-demo.png",
+      "overview-demo-1024.png",
+      "overview-demo-1920.png",
+    ]);
+    // The entry of the sidebar after that of the Clusters, which expands the root entry, and the page between the
+    // panels and the trees, as TRY-IT.md walks them.
+    const order = CATALOG.filter((entry) => entry.cluster === "demo").map(entryName);
+
+    expect(order.indexOf("sidebar demo overview")).toBe(order.indexOf("sidebar demo clusters") + 1);
+    expect(order.indexOf("overview demo")).toBe(order.indexOf("host-details demo-mp") + 1);
   });
 
   it("names every screenshot with lower case letters, digits and hyphens, uniquely, the same at each call (P12)", () => {
@@ -193,12 +242,20 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
         "host-details deleting",
         "host-details healthy",
         "node-details deleting",
+        // On the demo cluster, the details of both Clusters, their panels and the nodes whose details the walk opens.
+        "cluster-details demo-md",
+        "cluster-details demo-mp",
+        "host-details demo-md",
+        "host-details demo-mp",
+        ...Object.entries(DEMO_NODE_KINDS).flatMap(([state, kinds]) => kinds.map(() => `node-details ${state}`)),
       ].sort(),
     );
     expect(CATALOG.filter((entry) => entry.place === "host-details").map((entry) => entry.state)).toEqual([
       "healthy",
       "deleting",
       "kamaji-healthy",
+      "demo-md",
+      "demo-mp",
     ]);
     // The resize of a column on one entry of the page of the Clusters alone (P10).
     expect(CATALOG.filter((entry) => entry.rules.includes("resize")).map((entry) => entry.state)).toEqual([
@@ -223,6 +280,37 @@ const NO_CONTROL = [
 // an IPAddress is N/A (`tree-expectations.ts`).
 const NO_MARK = ["node-details deleting not-found", "node-details no-status ipaddress"];
 
+// The state of the fixtures captured from the template of each workload cluster of the demo.
+const DEMO_FIXTURES: Readonly<Record<string, string>> = { "demo-md": "healthy", "demo-mp": "machine-pools" };
+
+// The nodes of the objects of the tree of the Cluster of a state of the fixtures, in the order of the tree.
+function objectNodesOf(state: string): ObjectNode[] {
+  const name = TREE_CLUSTERS[state];
+  const source = treeSourceOf(fixtureSet(state) as unknown as KubeObjectData[], { cluster: { namespace: name, name } });
+  const outcome = buildTree(indexTree(source.clusters, source.objects), name, name);
+  const nodes: ObjectNode[] = [];
+  const walk = (node: TreeNode) => {
+    if (node.form === "object") nodes.push(node);
+    for (const child of node.children) walk(child);
+  };
+
+  if (outcome.state !== "found") throw new Error(`No tree of ${state}`);
+  walk(outcome.tree.root);
+  return nodes;
+}
+
+// Whether the objects of a kind have no status, and so no mark in their details, as the model of the status reads the
+// nodes of the tree of the fixtures captured from the template of a workload cluster of the demo, each with the role
+// that the tree gives it.
+function markless(state: string, kind: string): boolean {
+  const nodes = objectNodesOf(DEMO_FIXTURES[state] ?? state).filter((node) => node.kind === kind);
+
+  return (
+    nodes.length > 0 &&
+    nodes.every((node) => statusOf(node.object, { now: 0, role: node.role }).health.health === "none")
+  );
+}
+
 // The rules that an entry carries, written from the column "Entries" of P10 and from P11, apart from the catalog: every
 // entry is read for overlap and overflow, and for nested links where its view draws a control; the page of every state
 // and each tree of a state for the rules of a list; the details of a Cluster, the panel and the details of an object of
@@ -232,8 +320,12 @@ const NO_MARK = ["node-details deleting not-found", "node-details no-status ipad
 function rulesOf(entry: Entry): string[] {
   const name = `${entry.place} ${entry.state}`;
   const part = entry.shots[0]?.part;
-  const ofState = SET_STATES.some((state) => state.name === entry.state);
+  // An object of the demo is read as an object of a state of the fixtures.
+  const ofState = SET_STATES.some((state) => state.name === entry.state) || entry.cluster === "demo";
   const rules = new Set<string>(["overlap"]);
+
+  // The sidebar is the host's: no rule of P10 reads it (P7).
+  if (entry.place === "sidebar") return [];
   const add = (...each: string[]) => {
     for (const rule of each) rules.add(rule);
   };
@@ -242,10 +334,13 @@ function rulesOf(entry: Entry): string[] {
   if (entry.place === "clusters" && entry.state === "every-state") {
     add("empty-cells", "one-line", "tooltips", "raw-digits", "colors", "contrast", "resize");
   }
+  if (entry.place === "clusters" && entry.state === "demo") {
+    add("empty-cells", "one-line", "tooltips", "raw-digits", "colors", "contrast");
+  }
   if (entry.place === "cluster-tree" && ofState)
     add("empty-cells", "one-line", "tooltips", "raw-digits", "colors", "contrast");
-  // The overview of every state, whose list and parts draw cells and marks (SPEC-0006; P17).
-  if (entry.place === "overview" && entry.state === "every-state") {
+  // The overview of every state, and that of the demo, whose list and parts draw cells and marks (SPEC-0006; P17).
+  if (entry.place === "overview" && (entry.state === "every-state" || entry.state === "demo")) {
     add("empty-cells", "one-line", "tooltips", "raw-digits", "colors", "contrast");
   }
   if ((entry.place === "cluster-details" || entry.place === "host-details") && ofState) {
@@ -253,7 +348,12 @@ function rulesOf(entry: Entry): string[] {
   }
   if (entry.place === "node-details" && ofState) {
     add("empty-rows", "raw-digits");
-    if (!NO_MARK.includes(`${name} ${part}`)) add("colors", "contrast");
+    const step = entry.steps.find((each) => "nodeOf" in each);
+    const kind = step !== undefined && "nodeOf" in step ? step.nodeOf : "";
+
+    if (!NO_MARK.includes(`${name} ${part}`) && !(entry.cluster === "demo" && markless(entry.state, kind))) {
+      add("colors", "contrast");
+    }
   }
   if (
     ["cluster-details", "host-details", "node-details"].includes(entry.place) &&
@@ -261,7 +361,22 @@ function rulesOf(entry: Entry): string[] {
   ) {
     add("references");
   }
+  if (["cluster-details", "host-details", "node-details"].includes(entry.place) && entry.cluster === "demo") {
+    add("references");
+  }
   if (entry.state === "empty" || entry.state === "no-match") add("empty-state");
+  // The keyboard path, on one entry of each place on the demo cluster, those of `freelens-capi-md`, but the sidebar and
+  // the overview, whose controls P11 does not name (P11).
+  if (
+    entry.cluster === "demo" &&
+    (entry.place === "clusters" ||
+      (entry.state === "demo-md" &&
+        (["cluster-details", "host-details"].includes(entry.place) ||
+          (entry.place === "cluster-tree" && part === undefined) ||
+          (entry.place === "node-details" && part === "cluster"))))
+  ) {
+    add("keyboard");
+  }
   return [...rules].sort();
 }
 
@@ -328,9 +443,9 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
     ).toEqual(["The view clusterPageMenus gone is listed as pending and is not registered"]);
   });
 
-  it("list views as pending only while the session of the walk of the demo, which opens them, is not there", () => {
-    expect(Object.keys(PENDING_VIEWS).length).toBeGreaterThan(0);
-    expect(readOf(PENDING_UNTIL)).toBeUndefined();
+  it("list no view as pending once the session of the walk of the demo is there, the page of the overview and its entry of the sidebar opened on the demo cluster", () => {
+    expect(readOf(PENDING_UNTIL)).toBeDefined();
+    expect(Object.keys(PENDING_VIEWS)).toEqual([]);
   });
 });
 
@@ -376,5 +491,174 @@ describe("the states that no walk opens (SPEC-0007, P7)", () => {
       "C: the pending proof src/renderer/index.test.tsx is there: SPEC-0099 brings it",
       "E: no proof",
     ]);
+  });
+});
+
+describe("the subtree that the readers of a place read (P10)", () => {
+  // The function of the walk that gives it, read as text: the walk drives Freelens, which no unit case starts.
+  const walk = readFileSync(join(repository, "integration/__tests__/pre-review-walk.ts"), "utf8");
+  const rootOf = walk.slice(
+    walk.indexOf("export function rootOf("),
+    walk.indexOf("\n}\n", walk.indexOf("export function rootOf(")),
+  );
+
+  it("find the sidebar of a frame by the test id that the host draws on it, for which the helpers wait as a frame starts", () => {
+    expect(CLUSTER_SIDEBAR).toBe("cluster-sidebar");
+    expect(rootOf).toMatch(/case "sidebar":\s*return frame\.getByTestId\(CLUSTER_SIDEBAR\);/);
+    expect(rootOf).not.toMatch(/\.Sidebar/);
+  });
+});
+
+describe("the page of the tree that an entry opens (P5)", () => {
+  // The function of the walk that opens an entry, and the one of the sessions of the tree that it opens the page with,
+  // read as text: they drive Freelens, which no unit case starts.
+  const bodyOf = (file: string, head: string) => {
+    const text = readFileSync(join(repository, file), "utf8");
+
+    return text.slice(text.indexOf(head), text.indexOf("\n}\n", text.indexOf(head)));
+  };
+  const openEntry = bodyOf("integration/__tests__/pre-review-walk.ts", "export async function openEntry(");
+  const anew = bodyOf("integration/__tests__/tree-page.ts", "export async function navigateTreeAnew(");
+
+  it("is a new mount of the page, through the page with no Cluster, so that the search of an entry before it on the same Cluster hides none of its nodes", () => {
+    // The entries of the tree of `freelens-capi-md` that come after its search: its refresh, and the details of its
+    // nodes, the ClusterResourceSet among them, which the search hid when the page stayed mounted.
+    const search = CATALOG.findIndex((entry) => entry.steps.some((step) => "searchMatching" in step));
+    const after = CATALOG.slice(search + 1).filter(
+      (entry) => entry.state === "demo-md" && "page" in entry.way && entry.way.page === "cluster-tree",
+    );
+
+    expect(after.map(entryName)).toContain("node-details demo-md clusterresourceset");
+    expect(openEntry).toContain("await navigateTreeAnew(frame, treeAddressOf(entry.way.cluster, entry.way.details));");
+    expect(openEntry).not.toMatch(/navigateCluster\(frame, treeAddressOf\(entry\.way\.cluster/);
+    expect(anew).toMatch(
+      /await navigateCluster\(frame, TREE_PAGE\);\s*await frame\.getByTestId\("capi-tree-no-cluster"\)\.waitFor\([^)]*\);\s*await navigateCluster\(frame, address\);/,
+    );
+  });
+});
+
+describe("the keyboard path on the page of the Clusters (P11)", () => {
+  // The function of the walk that runs it, read as text: it drives Freelens, which no unit case starts.
+  const walk = readFileSync(join(repository, "integration/__tests__/pre-review-walk.ts"), "utf8");
+  const keyboard = walk.slice(
+    walk.indexOf("export async function checkKeyboard("),
+    walk.indexOf("\n}\n", walk.indexOf("export async function checkKeyboard(")),
+  );
+  const clusters = keyboard.slice(
+    keyboard.indexOf('if (entry.place === "clusters"'),
+    keyboard.indexOf('} else if (entry.place === "node-details")'),
+  );
+
+  it("moves the focus from the name into the details before Escape, and judges that it got there, since details that give no focus back would pass with the focus still on the name (NO_FOCUS_BACK)", () => {
+    expect(clusters).toMatch(
+      /await keyboard\.press\("Enter"\);[\s\S]*const entered = opened \? await enterDetails\(details\) : undefined;\s*await keyboard\.press\("Escape"\);[\s\S]*focusBackProblems\(where, \{[^}]*entered,/,
+    );
+    expect(clusters).not.toMatch(/\.first\(\)\s*\.focus\(\)/);
+  });
+
+  it("does the same on the details of a node, from their first control, with a wait of its own and not the default of Playwright", () => {
+    const node = keyboard.slice(keyboard.indexOf('} else if (entry.place === "node-details")'));
+
+    expect(node).toMatch(
+      /const entered = await enterDetails\(details\);\s*await keyboard\.press\("Escape"\);[\s\S]*focusBackProblems\(where, \{[^}]*entered,/,
+    );
+    expect(node).not.toMatch(/\.first\(\)\s*\.focus\(\)/);
+  });
+});
+
+describe("the entries of the sidebar of the demo (P7)", () => {
+  it("expand the parent of an entry of the sidebar that has one, which the host draws closed in a new profile, before its parts are read", () => {
+    const sidebar = CATALOG.filter((entry) => entry.place === "sidebar");
+    const child = (entry: Entry) => entry.view.field === "clusterPageMenus" && entry.view.parentId !== undefined;
+
+    expect(sidebar.filter(child)).toHaveLength(2);
+    for (const entry of sidebar) {
+      expect(
+        entry.steps.some((step) => "expandParent" in step),
+        entryName(entry),
+      ).toBe(child(entry));
+    }
+  });
+});
+
+describe("the parts of the details of a node (P9)", () => {
+  it("wait, on the node of the Cluster, for the parts that the view of a Cluster draws in the tree, and on any other for the metadata of the details of an object", () => {
+    const nodes = CATALOG.filter((entry) => entry.place === "node-details");
+
+    for (const entry of nodes) {
+      const step = entry.steps.find((each) => "nodeOf" in each);
+
+      if (step === undefined || !("nodeOf" in step)) continue;
+      expect(entry.parts, entryName(entry)).toEqual(nodePartsOf(step.nodeOf));
+    }
+    expect(
+      nodes.filter((entry) => entry.steps.some((step) => "nodeOf" in step && step.nodeOf === "Cluster")),
+    ).not.toHaveLength(0);
+    expect(nodePartsOf("Cluster")).toEqual([
+      { testId: "capi-details-section-metadata" },
+      { testId: "capi-details-section-status" },
+    ]);
+    expect(nodePartsOf("DevCluster")).toEqual([{ testId: "capi-node-section-metadata" }]);
+  });
+
+  it("read the kind of a node from its id, with or without the namespace of the object", () => {
+    expect(nodeKindOf("cluster.x-k8s.io/Cluster/freelens-capi-md")).toBe("Cluster");
+    expect(nodeKindOf("cluster.x-k8s.io/ClusterClass/other/quick-start")).toBe("ClusterClass");
+    expect(nodeKindOf("addons.cluster.x-k8s.io/ClusterResourceSet/cni-kindnet")).toBe("ClusterResourceSet");
+  });
+});
+
+describe("the kinds of the nodes of the demo (P7)", () => {
+  // The kinds of the objects of the tree of the Cluster of a state of the fixtures, each once, in the order of the tree.
+  function kindsOfTree(state: string): string[] {
+    const name = TREE_CLUSTERS[state];
+    const source = treeSourceOf(fixtureSet(state) as unknown as KubeObjectData[], {
+      cluster: { namespace: name, name },
+    });
+    const outcome = buildTree(indexTree(source.clusters, source.objects), name, name);
+    const kinds: string[] = [];
+    const walk = (node: TreeNode) => {
+      if (node.form === "object" && !kinds.includes(node.kind)) kinds.push(node.kind);
+      for (const child of node.children) walk(child);
+    };
+
+    if (outcome.state !== "found") throw new Error(`No tree of ${state}`);
+    walk(outcome.tree.root);
+    return kinds;
+  }
+
+  it("are the kinds of the tree of the fixtures captured from the template of each workload cluster, in the order of the tree", () => {
+    const commands = readFileSync(join(repository, "e2e/scripts/commands.mts"), "utf8");
+    const states = readFileSync(join(repository, "e2e/scripts/states.mts"), "utf8");
+    // The capture of a state of the fixtures, from `name: "<state>"` to the end of its function `capture`.
+    const captureOf = (state: string) => states.slice(states.indexOf(`name: "${state}"`)).split("\n  },\n")[0];
+
+    // The workload clusters of the demo, and the captures of `healthy` and `machine-pools`, from the same templates.
+    expect(commands).toContain('{ name: "freelens-capi-md", flavor: "development", workers: 2, kindnet: true }');
+    expect(commands).toContain('{ name: "freelens-capi-mp", flavor: "development-mp", workers: 1, kindnet: false }');
+    expect(captureOf("healthy")).toContain('{ flavor: "development", controlPlane: 1, workers: 2, kindnet: true }');
+    expect(captureOf("machine-pools")).toContain(
+      '{ flavor: "development-mp", controlPlane: 1, workers: 1, kindnet: false }',
+    );
+    expect(DEMO_NODE_KINDS["demo-md"]).toEqual(kindsOfTree("healthy"));
+    expect(DEMO_NODE_KINDS["demo-mp"]).toEqual(kindsOfTree("machine-pools"));
+  });
+
+  it("leave out of the rules of the colors and the contrast the kinds whose objects have no status, which draw no mark", () => {
+    const kinds = Object.entries(DEMO_NODE_KINDS).flatMap(([state, each]) =>
+      each.filter((kind) => markless(state, kind)),
+    );
+
+    expect([...new Set(kinds)].sort()).toEqual([...MARKLESS_KINDS].sort());
+    expect(MARKLESS_KINDS).toContain("ClusterResourceSetBinding");
+  });
+});
+
+describe("the search and the refresh of the tree of the demo (P7)", () => {
+  it("open the tree of freelens-capi-md with a search that matches and with its refresh, each photographed", () => {
+    const tree = CATALOG.filter((entry) => entry.place === "cluster-tree" && entry.state === "demo-md");
+
+    expect(tree.find((entry) => entry.steps.some((step) => "searchMatching" in step))?.shots[0]?.part).toBe("search");
+    expect(tree.find((entry) => entry.steps.some((step) => "refresh" in step))?.shots[0]?.part).toBe("refreshed");
   });
 });

@@ -239,6 +239,9 @@ pnpm e2e:fixtures:down            # Removes the fixtures from the cluster of the
 pnpm e2e:fixtures:check           # Applies each fixture set, reads it back and compares it with its files
 pnpm demo:up                      # e2e:cluster:up, then how to open it in Freelens
 pnpm demo:down                    # Alias for e2e:cluster:down
+pnpm pre-review                   # The pass before a milestone review: Freelens dev in each theme, the walks, the report (SPEC-0007)
+pnpm pre-review walk --attach <endpoint> --profile <folder> --theme <name>:<variant> --cluster <cluster> --output <folder>
+pnpm pre-review report <folder>... [--output <folder>] # One report from the folders of several walks
 
 # Build
 pnpm build                # Both Vite runs, without the type check
@@ -1645,40 +1648,50 @@ logged by either process:
   and with `TEST_PLANT_SECRET_READ` the Secrets of the namespace, each a
   branch inside the case that it plants for, so that a run with neither
   registers no planted case (SPEC-0007, P8).
-- `pre-review.tests.ts` is the walk of the pass before a milestone review on
-  the cluster of the definitions (SPEC-0007, P5 to P11), with the namespaces
-  of the fixtures of every state: it reads the theme of both frames, which it
-  checks when `TEST_THEME` and `TEST_THEME_VARIANT` name one, then, in a case
-  for each place of its catalog, `e2e/scripts/pre-review-catalog.mts`, each
-  with a limit, the places sharing 13 minutes of the step, one at a time, after
-  a check of the window of the fixtures, opens each entry, waits for its parts
-  and runs on it the readers of `pre-review-walk.ts` and the functions of
-  `e2e/scripts/pre-review-checks.mts` that judge them, each rule on the
-  entries that the catalog gives it: no error and no failed request, the
-  parts, no link in a link where a view draws one, no empty cell or row, no
-  raw run of digits, a cell on one line with its parts apart, a cell that is
-  cut with its tooltip, read with the window 1024 px wide for the entry and
-  given back after, the empty state of a filter that matches nothing, nothing
-  that overlaps or overflows, the colors and the contrast of the marks, and,
-  on `healthy` and `deleting`, every reference of the details followed to what
-  it names; a reader that read nothing fails its check. It records every
-  problem and fails the case at its end, and checks last that the
-  frames sent no request but a GET, to any group, but `POST /api/metrics`
-  (`writesOfAnyGroup` of `tree-checks.ts`), and that every object of the
-  fixtures kept its version. It writes nothing; its screenshots and the resize
-  of a column run under the command of the pass, which the second part of
-  SPEC-0007 brings. `pre-review-plants.tests.ts` holds its planted runs, each a
-  case on a variable `TEST_PLANT_<NAME>` that the session of the plants alone
-  reads, all skipped in a normal run: each opens one entry, runs the check on
-  it, which must hold, plants a defect in the page by the test ids of the views,
-  on the element that the reader of the check reads, and expects the check to
-  fail with its words; `WRITE` and `WRITE_CORE` label the Cluster and the
-  Namespace of `healthy` through the API of the host, and its end removes the
-  labels through the scripts.
+- `pre-review.tests.ts` is the walk of the pass before a milestone review on the
+  cluster of the definitions (SPEC-0007, P5 to P11), with the namespaces of the
+  fixtures of every state: it reads the theme of both frames, which it checks
+  when `TEST_THEME` and `TEST_THEME_VARIANT` name one, then, in a case for each
+  place of its catalog, `e2e/scripts/pre-review-catalog.mts`, each with a limit,
+  the places sharing 13 minutes of the step, one at a time, after a check of the
+  window of the fixtures, opens each entry, waits for its parts and runs on it
+  the readers of `pre-review-walk.ts` and the functions of
+  `e2e/scripts/pre-review-checks.mts` that judge them, each rule on the entries
+  that the catalog gives it: no error and no failed request, the parts, no link
+  in a link where a view draws one, no empty cell or row, no raw run of digits,
+  a cell on one line with its parts apart, a cell that is cut with its tooltip,
+  read with the window 1024 px wide for the entry and given back after, the
+  empty state of a filter that matches nothing, nothing that overlaps or
+  overflows, the colors and the contrast of the marks, and, on `healthy` and
+  `deleting`, every reference of the details followed to what it names; a reader
+  that read nothing fails its check. It records every problem and fails the case
+  at its end, and checks last that the frames sent no request but a GET, to any
+  group, but `POST /api/metrics` (`writesOfAnyGroup` of `tree-checks.ts`), and
+  that every object of the fixtures kept its version. It writes nothing. Under
+  the command of the pass, `pnpm pre-review`, which names the file of its
+  records in `TEST_PRE_REVIEW_RECORDS`, it also takes the screenshots of each
+  entry at the sizes of `TEST_PRE_REVIEW_SIZES`, makes the check of the resize
+  of a column on the page of the Clusters, and appends a record of each check,
+  measure and screenshot, cleaned of the paths of the machine, with a closing
+  line that says how it ended; a failure of the environment there,
+  `EnvironmentFailure`, ends it, and it records each entry that it did not open.
+  The reporter of the command, `e2e/scripts/pre-review-reporter.mts`, writes a
+  line for each case of the other sessions that the command runs to the file of
+  `TEST_PRE_REVIEW_SESSIONS`. `pre-review-plants.tests.ts` holds its planted
+  runs, each a case on a variable `TEST_PLANT_<NAME>` that the session of the
+  plants alone reads, all skipped in a normal run: each opens one entry, runs
+  the check on it, which must hold, plants a defect in the page by the test ids
+  of the views, on the element that the reader of the check reads, and expects
+  the check to fail with its words; `WRITE` and `WRITE_CORE` label the Cluster
+  and the Namespace of `healthy` through the API of the host, and its end
+  removes the labels through the scripts. A run with `TEST_KIND_CLUSTER_NAME`
+  naming the demo cluster holds none of these cases: it runs the two parts of
+  the demo that the bullet of `pre-review-real.tests.ts` below names.
 
 The sessions of the real tier, `clusters-real.tests.ts`,
-`clusters-sveltos.tests.ts`, `cluster-tree-real.tests.ts` and
-`overview-real.tests.ts`, open the cluster of the real project instead, and
+`clusters-sveltos.tests.ts`, `cluster-tree-real.tests.ts`,
+`overview-real.tests.ts` and `pre-review-real.tests.ts`, open the cluster of
+the real project instead, and
 run in the job of the real project of `test-environment.yaml`, on each release
 of the matrix, with `pnpm test:integration:real-project`; `pnpm
 test:integration` leaves them out. Each reaches the real project through the
@@ -1739,6 +1752,32 @@ kubeconfig of the scripts for that cluster alone:
   `freelens-capi-mp` needs a look and `freelens-capi-md` does not; and no view
   carries the mark Controller not available; each side read again until they
   agree, five minutes at most. It writes nothing.
+- `pre-review-real.tests.ts` is the walk of the pass before a milestone review
+  on the demo cluster (SPEC-0007, P5 to P11): it waits once for the health of
+  each Cluster of the demo in its row, `freelens-capi-md` Healthy and
+  `freelens-capi-mp` Degraded, four minutes at most, and says what it found;
+  opens every entry of the demo of the catalog, the sidebar, the page of the
+  Clusters in `default`, the details and the panel of both Clusters, the
+  overview in `default`, the trees of both Clusters as they open and with every
+  node expanded, and the details of the first node of each kind of each tree;
+  runs on each the checks of the walk that the catalog gives it, follows every
+  reference of the details, and runs the keyboard path on one entry of each
+  place but the sidebar and the overview, where P11 names no control of the
+  extension (`checkKeyboard`); and checks last that the frames
+  sent no request but a GET. In a case of its own, with a deadline of its own
+  as a place has, it opens and checks the details of every node of both trees;
+  under the command it also photographs and records as the walk on the cluster
+  of the definitions does. It writes nothing. The
+  plants of its keyboard path, `NO_OUTLINE`, `NO_ENTER` and the keyboard half of
+  `MISSING_PART`, and the plants that write to no cluster, on one entry of the
+  demo each, are the two parts of `pre-review-plants.tests.ts` that a run on the
+  demo cluster runs, with none of its other cases. Four plants have no case on
+  the demo: `NO_RESET`, whose check, the resize, runs under the command on the
+  cluster of the definitions alone; `NO_EMPTY_STATE`, since no entry of the demo
+  has the rule of the empty state; `LOW_CONTRAST`, which needs the profile in
+  `high-contrast` and a mark of Unknown that TRY-IT.md does not list among those
+  of the demo; and the parts half of `MISSING_PART`, whose variable runs its
+  keyboard half there.
 
 The tests are deterministic, so nothing retries them: the config sets no
 `retry`, and the workflow runs the step once, under `timeout 1500`, the session
@@ -1921,13 +1960,14 @@ helpers, and the fixtures from that of the session. Outside CI a session skips
 with a warning when Freelens dev does not answer or the cluster is not
 reachable; in CI (`CI` set) the run fails instead, so that a mistake in the
 workflow does not turn into a silent skip. Beside them, `TEST_SCREENSHOTS_DIR`
-names a folder where the session of the tree, the session of the overview, the
-session of the controllers, the restricted session and the session of the two
-extensions together take the screenshots of the check of the themes,
-`TEST_THEME` and `TEST_THEME_VARIANT` the theme and the variant that the profile
-of the run names, which the sessions of the tree and of the overview check, and
-the variables of the planted runs of a session plant them; a variable counts
-only when it holds a value.
+names a folder where the walk of the pass under its command, the session of the
+overview, the session of the controllers, the restricted session and the session
+of the two extensions together take the screenshots of the check of the themes,
+the session of the tree taking none since the walk takes its nine (SPEC-0007,
+P8), `TEST_THEME` and `TEST_THEME_VARIANT` the theme and the variant that the
+profile of the run names, which the sessions of the tree and of the overview
+check, and the variables of the planted runs of a session plant them; a
+variable counts only when it holds a value.
 
 Run locally, the tests act on the profile of Freelens dev, `FreelensDev`, which
 is apart from that of an installed Freelens: they navigate its window, leave

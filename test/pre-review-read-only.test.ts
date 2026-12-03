@@ -25,9 +25,9 @@ const MODULES = [
   "e2e/scripts/pre-review-checks.mts",
 ];
 
-// The modules of the walk that a later pull request of SPEC-0007 brings: the walk on the demo cluster, with the
-// second. A pending module that is there is read, and the case fails until it leaves this list.
-const PENDING = ["integration/__tests__/pre-review-real.tests.ts"];
+// The modules of the walk that a later pull request of SPEC-0007 brings, none since the walk on the demo cluster came
+// with the second. A pending module that is there is read, and the case fails until it leaves this list.
+const PENDING: readonly string[] = [];
 
 const PLANTS = "integration/__tests__/pre-review-plants.tests.ts";
 

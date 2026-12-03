@@ -29,14 +29,20 @@ export function makeScreenshotsFolder(): void {
 
 // Takes a screenshot of the root window, the sidebar and the frame of the cluster, what a person sees, into a file of
 // the folder of the screenshots, when there is one, and says where; and returns its path, or nothing with no folder.
-export async function shoot(window: Page, file: string): Promise<string | undefined> {
+export async function shoot(
+  window: Page,
+  file: string,
+  { css = false }: { readonly css?: boolean } = {},
+): Promise<string | undefined> {
   const folder = screenshotsFolder();
 
   if (folder === undefined) return undefined;
 
   const at = path.join(folder, file);
 
-  await window.screenshot({ path: at });
+  // The walk of the pass takes its screenshots in CSS pixels, so that a file of the large size is 1920 by 1080 on a
+  // screen of any density (SPEC-0007, P12); the sessions keep the pixels of the device.
+  await window.screenshot({ path: at, ...(css ? { scale: "css" as const } : {}) });
   console.log(`screenshot ${at}`);
   return at;
 }

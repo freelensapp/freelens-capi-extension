@@ -10,23 +10,34 @@
 // (F5). And the loop over the entries of the catalog: how an entry is opened, the namespaces of its filter, its
 // address and its steps, the checks that run on it, and the references that it follows, with the recorder of the
 // responses to the requests of the frames. The planted runs of `pre-review-plants.tests.ts` try the readers ("Seen
-// failing"). The writer of the records of the walk comes with the command of the pass, in the second pull request of
-// SPEC-0007. Its name does not match `*.tests.ts`, so Vitest does not collect it as a session.
+// failing"). The readers of the resize of a column and of the keyboard path, which run under the command and on the demo
+// cluster, are the last two of this module (P10, P11). Its name does not match `*.tests.ts`, so Vitest does not
+// collect it as a session.
 
+import { appendFileSync, readFileSync, realpathSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import * as path from "node:path";
 import {
   CLUSTERS_COLUMN_IDS,
+  DEMO_NAMESPACE,
   entryName,
+  nodeKindOf,
   OVERVIEW_COLUMN_IDS,
+  shotName,
   TREE_COLUMNS,
 } from "../../e2e/scripts/pre-review-catalog.mts";
 import {
   colorProblems,
   contrastProblems,
+  dragProblems,
   emptyCellProblems,
   emptyRowProblems,
   emptyStateProblems,
   failedRequestProblems,
+  focusBackProblems,
   judgedCells,
+  keyboardProblems,
+  largeSizeProblems,
   NOT_FOUND_STATES,
   nestedLinkProblems,
   nothingRead,
@@ -34,12 +45,19 @@ import {
   overflowProblems,
   overlapProblems,
   partProblems,
+  pngSize,
   rawDigitProblems,
   rowCountProblems,
+  savedProblems,
+  storageFileOf,
+  storageProblems,
+  storedColumns,
   tooltipProblems,
   treeWindowProblems,
   underOf,
+  widthProblems,
 } from "../../e2e/scripts/pre-review-checks.mts";
+import { cleanLine } from "../../e2e/scripts/pre-review-report.mts";
 import {
   extensionPageAddress,
   hostLists,
@@ -47,12 +65,15 @@ import {
   openExtensionPage,
   selectNamespaces,
 } from "./extension-helpers";
+import { CLUSTER_SIDEBAR, entryBeforeOpening, ROOT_ENTRY } from "./extension-pages";
+import { shoot } from "./theme-shots";
 import { lineProblems, partsProblems } from "./tree-checks";
 import {
   allRows,
   detailsOf,
   expandAll,
   listOf,
+  navigateTreeAnew,
   rendered,
   TREE_PAGE,
   tooltipLines,
@@ -63,13 +84,14 @@ import {
 
 import type { Response as Answered, Frame, Locator, Page, Request } from "playwright";
 
-import type { Entry, Part, Rule } from "../../e2e/scripts/pre-review-catalog.mts";
+import type { Entry, Part, Rule, ShotWidth } from "../../e2e/scripts/pre-review-catalog.mts";
 import type {
   Box,
   Cell,
   Control,
   CutCell,
   DetailsRow,
+  FocusControl,
   FoundPart,
   MarkColors,
   MarkContrast,
@@ -78,6 +100,7 @@ import type {
   Text,
   Widths,
 } from "../../e2e/scripts/pre-review-checks.mts";
+import type { WalkRecord } from "../../e2e/scripts/pre-review-report.mts";
 import type { AppSession } from "./extension-helpers";
 import type { MeasuredCell, MeasuredMarksCell } from "./tree-checks";
 
@@ -684,6 +707,7 @@ export interface WalkTarget {
 export function namespacesOf(entry: Entry, target: Pick<WalkTarget, "everyState" | "withNoCluster">): string[] {
   if (entry.namespaces === "every-state") return [...target.everyState];
   if (entry.namespaces === "with-no-cluster") return [target.withNoCluster];
+  if (entry.namespaces === "demo") return [DEMO_NAMESPACE];
 
   const address =
     "hostList" in entry.way
@@ -713,7 +737,7 @@ export function rootOf(frame: Frame, entry: Entry): Locator {
     case "node-details":
       return detailsOf(frame);
     case "sidebar":
-      return frame.locator(".Sidebar");
+      return frame.getByTestId(CLUSTER_SIDEBAR);
     case "overview":
       return frame.getByTestId("capi-overview-page");
   }
@@ -729,8 +753,8 @@ function treeAddressOf(cluster: string | undefined, details: string | undefined)
   return treeAddress(namespace, name, details);
 }
 
-// Opens an entry (P5): the namespaces of the filter, the address of its page with its parameters, and the steps after
-// it; and gives the subtree that its readers read.
+// Opens an entry (P5): the namespaces of the filter, the address of its page with its parameters, the page of the tree
+// on a new mount, and the steps after it; and gives the subtree that its readers read.
 export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locator> {
   const { frame } = target;
 
@@ -759,7 +783,10 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
       );
     }
   } else {
-    await navigateCluster(frame, treeAddressOf(entry.way.cluster, entry.way.details));
+    // The tree as it opens: a page of the tree that an entry before left mounted on the same Cluster keeps the words of
+    // its search, which hide every node that they do not match, as the search of `freelens-capi-md` hid its
+    // ClusterResourceSet from the entries after it (SPEC-0005, P15).
+    await navigateTreeAnew(frame, treeAddressOf(entry.way.cluster, entry.way.details));
   }
 
   for (const step of entry.steps) {
@@ -778,21 +805,76 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
       // The search of a list of the host filters a moment after its input changes: the walk waits for what a search
       // that matches nothing shows, no row (SPEC-0004, "Notes and deviations").
       await until(`the search "${step.search}" to leave no row`, async () => (await rows.count()) === 0);
-    } else if ("nodeOf" in step || "nodeNotFound" in step) {
+    } else if ("searchMatching" in step) {
+      const root = rootOf(frame, entry);
+
+      await root.locator('input[placeholder^="Search"]').first().fill(step.searchMatching);
+      // The tree says how many nodes match a moment after its search changes, and keeps their rows.
+      await until(`the search "${step.searchMatching}" to match some nodes`, async () =>
+        /^[1-9]\d* nodes? match(es)?$/.test(((await root.getByTestId("capi-tree-matches").textContent()) ?? "").trim()),
+      );
+    } else if ("refresh" in step) {
       const tree = treeOf(frame);
 
-      await expandAll(tree);
+      const refresh = rootOf(frame, entry).getByTestId("capi-tree-refresh");
 
-      const rows = await allRows(tree);
-      const row =
-        "nodeOf" in step
-          ? rows.find((each) => each.id.split("/").at(-2) === step.nodeOf)
-          : rows.find((each) => each.activityWords === "Not found");
+      await refresh.click();
+      // The refresh reads the tree again and keeps every row drawn (SPEC-0005): the rows kept from before meet a wait
+      // for rows at once, so the walk waits for the refresh to end, its control enabled again, and for its rows.
+      await until(
+        "the refresh of the tree to end, with its rows drawn",
+        async () =>
+          (await refresh.getAttribute("data-disabled")) === null &&
+          (await tree.locator('[role="row"][id]').count()) > 0,
+      );
+    } else if ("nodeOf" in step || "nodeNotFound" in step) {
+      const tree = treeOf(frame);
+      let row: Awaited<ReturnType<typeof allRows>>[number] | undefined;
 
+      // The tree draws the node of an object once it has read its kind, and it reads the kinds that other Clusters
+      // share, the ClusterClass and the ClusterResourceSets, apart from the objects of the Cluster: the step looks
+      // again, every node expanded, until a node of its kind is drawn, within the time of a view. What hid those two
+      // from it on the demo was the search of the entry before, on a page that stayed mounted (`navigateTreeAnew`).
+      // What the last look saw, for the failure: `until` takes a throw of its check for a no and reads its deadline
+      // only between two looks, so that one expansion that waits in vain would otherwise hide its own error.
+      let seen = "no look ended";
+
+      await until(`a node for the step ${JSON.stringify(step)}`, async () => {
+        try {
+          await expandAll(tree);
+
+          const rows = await allRows(tree);
+
+          row = rows.find((each) =>
+            "nodeOf" in step ? nodeKindOf(each.id) === step.nodeOf : each.activityWords === "Not found",
+          );
+          seen = `the last look read ${rows.length} rows, of the kinds ${[...new Set(rows.map((each) => nodeKindOf(each.id)))].filter((kind) => kind !== "").join(", ") || "none"}, the last ${rows.at(-1)?.id ?? "none"}`;
+        } catch (error) {
+          seen = `the last look failed: ${error instanceof Error ? error.message : String(error)}`;
+          throw error;
+        }
+        return row !== undefined;
+      }).catch((error: unknown) => {
+        throw new Error(
+          `${entry.place} ${entry.state}: no node for the step ${JSON.stringify(step)}: ${error instanceof Error ? error.message : String(error)}; ${seen}`,
+        );
+      });
       if (row === undefined)
         throw new Error(`${entry.place} ${entry.state}: no node for the step ${JSON.stringify(step)}`);
       await left(frame);
       await navigateCluster(frame, treeAddressOf("cluster" in entry.way ? entry.way.cluster : undefined, row.id));
+    } else if ("expandParent" in step) {
+      // The host draws the children of an entry of the sidebar while it is expanded, which its storage of the sidebar
+      // keeps and a click on the entry toggles (freelens:packages/core/src/renderer/components/layout/sidebar-item.tsx:
+      // 36-66, 86-92): the entry is clicked only while its child is not drawn, so that the step never closes it. The
+      // test ids are those that the host makes from the name of the extension and the id of each entry.
+      const prefix = (entryBeforeOpening(extensionPageAddress("")) ?? "").slice(0, -ROOT_ENTRY.length);
+      const view = entry.view as { readonly id?: string; readonly parentId?: string };
+      const sidebar = frame.getByTestId(CLUSTER_SIDEBAR);
+      const child = sidebar.getByTestId(`${prefix}${view.id ?? ""}`);
+
+      if ((await child.count()) === 0) await sidebar.getByTestId(`link-for-${prefix}${view.parentId ?? ""}`).click();
+      await child.waitFor({ state: "visible", timeout: 60 * 1000 });
     } else if ("click" in step) {
       await rootOf(frame, entry)
         .getByRole(step.click.role as "button", { name: step.click.name, exact: true })
@@ -930,28 +1012,44 @@ export async function checkEntry(
     // How many errors the session had collected before the entry opened; those after it are the entry's.
     readonly errorsBefore: number;
   },
-): Promise<{ problems: string[]; measured: string[]; read: Record<string, number> }> {
+): Promise<{
+  problems: string[];
+  measured: string[];
+  read: Record<string, number>;
+  byRule: Record<string, string[]>;
+}> {
   const where = entryName(entry);
   const problems: string[] = [];
   const measured: string[] = [];
   const read: Record<string, number> = {};
+  // The problems of each check of P9 and of each rule, which the records of the walk under the command keep apart (P13).
+  const byRule: Record<string, string[]> = {};
+  const push = (rule: string, found: readonly string[]) => {
+    problems.push(...found);
+    byRule[rule] = [...(byRule[rule] ?? []), ...found];
+  };
   const has = (rule: Rule) => entry.rules.includes(rule);
   const count = (rule: string, number: number) => {
     read[rule] = number;
-    problems.push(...nothingRead(where, rule, number));
+    push(rule, nothingRead(where, rule, number));
   };
+  const partsRead = await readParts(root, entry.parts);
 
-  problems.push(...partProblems(where, await readParts(root, entry.parts)));
-  problems.push(...failedRequestProblems(where, options.responses(options.since), entry.expects));
-  problems.push(
-    ...(await target.session.errors()).slice(options.errorsBefore).map((error) => `${where}: an error: ${error}`),
+  read.parts = partsRead.length;
+  push("parts", partProblems(where, partsRead));
+  read.requests = options.responses(options.since).length;
+  push("requests", failedRequestProblems(where, options.responses(options.since), entry.expects));
+  read.errors = 1;
+  push(
+    "errors",
+    (await target.session.errors()).slice(options.errorsBefore).map((error) => `${where}: an error: ${error}`),
   );
 
   if (has("nested-links")) {
     const controls = await readControlsOnceDrawn(root);
 
     count("nested-links", controls.length);
-    problems.push(...nestedLinkProblems(where, controls));
+    push("nested-links", nestedLinkProblems(where, controls));
   }
 
   // The list of the page of the Clusters, of the tree, or of the overview, whose parts above it its readers leave out.
@@ -999,21 +1097,21 @@ export async function checkEntry(
 
     if (has("empty-cells")) {
       count("empty-cells", judgedCells(rows.cells, columns).length);
-      problems.push(...emptyCellProblems(where, rows.cells, columns));
+      push("empty-cells", emptyCellProblems(where, rows.cells, columns));
       if (entry.place === "clusters")
-        problems.push(...rowCountProblems(where, rows.rows.length, await readHeader(target.frame)));
-      else if (entry.place === "cluster-tree") problems.push(...treeWindowProblems(where, windows, last));
+        push("empty-cells", rowCountProblems(where, rows.rows.length, await readHeader(target.frame)));
+      else if (entry.place === "cluster-tree") push("empty-cells", treeWindowProblems(where, windows, last));
     }
     if (has("raw-digits")) {
       count("raw-digits", rows.texts.length);
-      problems.push(...rawDigitProblems(where, rows.texts));
+      push("raw-digits", rawDigitProblems(where, rows.texts));
     }
     if (has("one-line")) {
       count("one-line", lines.size);
-      problems.push(
+      push("one-line", [
         ...lineProblems(where, [...lines.values()]),
         ...partsProblems([...parts.values()]).map((problem) => `${where}: ${problem}`),
-      );
+      ]);
     }
     // The tooltip of each cell that is cut, at the small size of P12, in the suite of a pull request as under the
     // command: the window is made that wide for the entry, once, and given back after, the resize of a column being
@@ -1065,7 +1163,7 @@ export async function checkEntry(
       const cells = [...judged.values()];
 
       count("tooltips", cells.length);
-      problems.push(...tooltipProblems(where, cells));
+      push("tooltips", tooltipProblems(where, cells));
       measured.push(
         `${where}: at ${SMALL_WIDTH} px ${cells.filter((cell) => cell.cut).length} of ${cells.length} cells are cut, each read for its tooltip`,
       );
@@ -1076,18 +1174,18 @@ export async function checkEntry(
 
     if (has("empty-rows")) {
       count("empty-rows", details.rows.length);
-      problems.push(...emptyRowProblems(where, details.rows));
+      push("empty-rows", emptyRowProblems(where, details.rows));
     }
     if (has("raw-digits")) {
       count("raw-digits", details.texts.length);
-      problems.push(...rawDigitProblems(where, details.texts));
+      push("raw-digits", rawDigitProblems(where, details.texts));
     }
     groups.push(...details.boxes);
   }
   if (has("overlap")) {
     groups.push(...(await readHeaderParts(root)));
     count("overlap", groups.length);
-    problems.push(...overlapProblems(where, groups));
+    push("overlap", overlapProblems(where, groups));
 
     // The list of the tree, where the page draws one: a state that is not the happy one draws none.
     const treeList = listOf(treeOf(target.frame));
@@ -1097,7 +1195,7 @@ export async function checkEntry(
     );
     const overflow = overflowProblems(where, options.width, widths);
 
-    problems.push(...overflow.problems);
+    push("overlap", overflow.problems);
     measured.push(...overflow.measured);
   }
   if (has("empty-state")) {
@@ -1109,7 +1207,7 @@ export async function checkEntry(
         .evaluateAll((elements) => elements.map((element) => (element.textContent ?? "").trim()));
 
       count("empty-state", texts.length);
-      problems.push(...emptyStateProblems(where, texts));
+      push("empty-state", emptyStateProblems(where, texts));
     } else {
       count(
         "empty-state",
@@ -1123,7 +1221,7 @@ export async function checkEntry(
     if (entry.place === "cluster-tree") {
       const rows = await treeOf(target.frame).locator('[role="row"][id]').count();
 
-      if (rows > 0) problems.push(`${where}: a search that matches nothing leaves ${rows} rows`);
+      if (rows > 0) push("empty-state", [`${where}: a search that matches nothing leaves ${rows} rows`]);
     }
   }
   if (readsMarks) {
@@ -1135,8 +1233,9 @@ export async function checkEntry(
 
     if (has("colors")) {
       count("colors", found.length);
-      problems.push(
-        ...colorProblems(
+      push(
+        "colors",
+        colorProblems(
           where,
           found.map((mark) => mark.colors),
         ),
@@ -1150,11 +1249,11 @@ export async function checkEntry(
       );
 
       count("contrast", found.length);
-      problems.push(...contrast.problems);
+      push("contrast", contrast.problems);
       measured.push(...contrast.measured);
     }
   }
-  return { problems, measured, read };
+  return { problems, measured, read, byRule };
 }
 
 // Follows every reference of the details of an entry, each from the entry opened again, and judges what it opened
@@ -1237,4 +1336,479 @@ export async function followReferences(
     );
   }
   return { problems, followed: references.length };
+}
+
+// The resize of a column (P10): under the command alone, on one entry of the page of the Clusters, after the last
+// screenshot of that entry. It reads the width of every column of the list by the id of its head, drags the edge of the
+// first one through the protocol, with the mouse of the window, and reads that its width changed (F8). The end of a drag
+// saves every column of the table in the storage of the frame, so it gives back each column that the storage then
+// holds, by a double click on its edge, the reset of the host, which drops one (H7; F8), and reads that every width is
+// the one read before the drag and that the entry of the table in the file of the storage is `{}`. A width that is not
+// back, or a storage that is not `{}`, is a failure of the environment, after which the walk ends (P16): they are given
+// apart from the problems of the rule. With `skipResets`, the plant `NO_RESET` skips the resets, and gives every column
+// back itself once the check has read what it left (`resetColumns`).
+export async function checkResize(
+  target: WalkTarget,
+  entry: Entry,
+  options: { readonly userData: string; readonly skipResets?: boolean },
+): Promise<{ problems: string[]; environment: string[]; read: number }> {
+  const where = entryName(entry);
+  const list = rootOf(target.frame, entry).locator(".ItemListLayout").first();
+  const before = await columnWidths(list);
+  const column = Object.keys(before)[0];
+
+  if (column === undefined) return { problems: nothingRead(where, "resize", 0), environment: [], read: 0 };
+
+  const handle = list.locator(`.TableHead .TableCell[id="${column}"] .resize-handle`);
+  const box = await handle.boundingBox();
+
+  if (box === null) {
+    return { problems: [`${where}: the column ${column} has no edge to drag`], environment: [], read: 1 };
+  }
+
+  const mouse = target.session.window.mouse;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+
+  await mouse.move(x, y);
+  await mouse.down();
+  await mouse.move(x + 60, y, { steps: 6 });
+  await mouse.up();
+  await rendered(list);
+
+  const problems = dragProblems(where, column, before, await columnWidths(list));
+  const file = storageFileOf(options.userData, await clusterIdOf(target.frame));
+  const storage = () => {
+    try {
+      return JSON.parse(readFileSync(file, "utf8")) as unknown;
+    } catch {
+      return undefined;
+    }
+  };
+
+  // The host writes its storage a moment after the end of the drag: the walk waits for the columns that it saved.
+  await until(
+    "the storage to hold the widths of the drag",
+    async () => storedColumns(storage()).length > 0,
+    10 * 1000,
+  ).catch(() => undefined);
+  problems.push(...savedProblems(where, storage()));
+  if (!options.skipResets) await resetColumns(list, storedColumns(storage()));
+  await until(
+    "the storage to hold no width of the table",
+    async () => storageProblems(where, storage()).length === 0,
+    10 * 1000,
+  ).catch(() => undefined);
+
+  return {
+    problems,
+    environment: [...widthProblems(where, before, await columnWidths(list)), ...storageProblems(where, storage())],
+    read: Object.keys(before).length,
+  };
+}
+
+// Gives back each column of a list of the host by its own reset, a double click on the edge of its head (H7; F8).
+export async function resetColumns(list: Locator, columns: readonly string[]): Promise<void> {
+  for (const column of columns) {
+    await list.locator(`.TableHead .TableCell[id="${column}"] .resize-handle`).dblclick();
+  }
+  await rendered(list);
+}
+
+// The width of every column of a list of the host, by the id of its head, to a fraction of a pixel.
+async function columnWidths(list: Locator): Promise<Record<string, number>> {
+  return list
+    .locator(".TableHead .TableCell[id]")
+    .evaluateAll((heads) => Object.fromEntries(heads.map((head) => [head.id, head.getBoundingClientRect().width])));
+}
+
+// The id of the cluster of a frame, which its element in the root frame names, `cluster-frame-<id>`.
+export async function clusterIdOf(frame: Frame): Promise<string> {
+  const id = (await (await frame.frameElement()).getAttribute("id")) ?? "";
+
+  return id.replace(/^cluster-frame-/, "");
+}
+
+// The user data directory that the application took, which the main process set at its start, asked for in the root
+// frame, which has Node (F11).
+export async function userDataOf(window: Page): Promise<string> {
+  return window.evaluate(async () => {
+    const electron = require("electron") as {
+      ipcRenderer: { invoke(channel: string): Promise<{ userData: string }> };
+    };
+
+    return (await electron.ipcRenderer.invoke("app-paths")).userData;
+  });
+}
+
+// The controls of the extension that the keyboard path reads in a place, each where its view draws its focus (P11): the
+// button of the name of each row of the page of the Clusters, the `TextButton` of the details, the panel and the details
+// of a node, the buttons that say what they open, and the element of the tree, one stop, whose focus the row of its
+// active node draws.
+function keyboardControlsOf(entry: Entry): string {
+  switch (entry.place) {
+    case "clusters":
+      return '[data-testid="capi-cluster-name"] button';
+    case "cluster-tree":
+      return '[data-testid="capi-tree"]';
+    case "sidebar":
+      throw new Error(`${entryName(entry)}: the sidebar draws no control of the extension for the keyboard path`);
+    default:
+      return "button[data-capi-opens]";
+  }
+}
+
+// One stop of Tab as the keyboard path reads it: its name, whether it is a control of the extension of the place, and
+// how it shows its focus, the outline where the view draws it for a control of the extension, as found for one of the
+// host.
+interface TabStop {
+  readonly name: string;
+  readonly ofExtension: boolean;
+  readonly outline?: { readonly style: string; readonly width: number; readonly color: string };
+  readonly host?: string;
+}
+
+// The bound of the Tab stops of a frame: the page of the Clusters has 37 (F10).
+const TAB_BOUND = 300;
+
+// The focus into details that are open, before Escape (P11): their first control takes it, and the path reads, in the
+// frame, how many controls the details hold and whether the focus is inside them then, since `focus()` on a control that
+// takes none, a disabled button or a link with no `href`, does nothing and leaves the focus on the name, and the details
+// that draw no control would make it wait for the 30 s of Playwright. The waits are its own and short, `wait`
+// milliseconds each.
+export async function enterDetails(details: Locator, wait = 5 * 1000): Promise<{ controls: number; inside: boolean }> {
+  const controls = details.locator("button, a");
+
+  await until("the details to hold a control", async () => (await controls.count()) > 0, wait).catch(() => undefined);
+
+  const held = await controls.count().catch(() => 0);
+
+  if (held === 0) return { controls: 0, inside: false };
+  await controls
+    .first()
+    .focus({ timeout: wait })
+    .catch(() => undefined);
+
+  const inside = await details
+    .evaluate((element) => element.contains(document.activeElement), undefined, { timeout: wait })
+    .catch(() => false);
+
+  return { controls: held, inside };
+}
+
+// The keyboard path of an entry (P11), on the demo cluster: Tab, pressed from the start of the body of the frame until
+// the focus leaves the frame, each stop read where its view draws its focus, then every control of the extension of
+// the place judged by `keyboardProblems`, the controls of the host measured; and, on the page of the Clusters, Enter
+// on the name of the first row and Escape from the first control of the details, and on the details of a node, Escape
+// from their first control, with the focus back where it should be (`focusBackProblems`). The start of the body is a
+// focusable element made for it, focused and removed, so that the next Tab goes to the first control of the frame, as
+// a reader of a token makes and removes its element (F5).
+export async function checkKeyboard(
+  target: WalkTarget,
+  entry: Entry,
+): Promise<{ problems: string[]; measured: string[]; read: number }> {
+  const where = entryName(entry);
+  const { frame } = target;
+  const keyboard = target.session.window.keyboard;
+  const root = rootOf(frame, entry);
+  const selector = keyboardControlsOf(entry);
+  // The name of an element as the path writes it, and how it shows its focus, read in the frame.
+  const stopOf = () =>
+    root.evaluate((element, selector): TabStop | undefined => {
+      const active = document.activeElement;
+
+      if (!document.hasFocus() || active === null || active === document.body) return undefined;
+
+      // Its name as the tree of accessibility gives it: its label, else its text as the page renders it, which leaves
+      // out the rules of the `<style>` of an inline icon that its whole text holds.
+      const label = (each: Element) =>
+        (each.getAttribute("data-capi-cluster") ??
+          each.getAttribute("aria-label") ??
+          ((each as HTMLElement).innerText ?? each.textContent ?? "").trim().slice(0, 40)) ||
+        each.getAttribute("data-testid") ||
+        each.tagName.toLowerCase();
+      const ofExtension = element.contains(active) && active.matches(selector);
+
+      if (ofExtension) {
+        const row =
+          active.getAttribute("data-testid") === "capi-tree"
+            ? document.getElementById(active.getAttribute("aria-activedescendant") ?? "")
+            : active;
+        const style = row === null ? undefined : getComputedStyle(row);
+
+        return {
+          name: `${active.tagName.toLowerCase()} ${label(active)}`,
+          ofExtension,
+          outline:
+            style === undefined
+              ? undefined
+              : {
+                  style: style.outlineStyle,
+                  width: Number.parseFloat(style.outlineWidth) || 0,
+                  color: style.outlineColor,
+                },
+        };
+      }
+
+      const style = getComputedStyle(active);
+      const after =
+        active.closest("label") === null ? undefined : getComputedStyle(active.closest("label") as Element, "::after");
+      const forms = [
+        style.outlineStyle !== "none" ? `an outline ${style.outlineWidth} ${style.outlineColor}` : "",
+        style.boxShadow !== "none" ? `a shadow ${style.boxShadow}` : "",
+        after !== undefined && after.content !== "none" && after.backgroundColor !== "rgba(0, 0, 0, 0)"
+          ? `a line ${after.height} ${after.backgroundColor} under it`
+          : "",
+      ].filter((form) => form !== "");
+
+      return {
+        name: `${active.tagName.toLowerCase()} ${label(active)}`,
+        ofExtension,
+        host: forms.length === 0 ? "nothing found" : forms.join(", "),
+      };
+    }, selector);
+  const problems: string[] = [];
+  const stops: TabStop[] = [];
+
+  await frame.evaluate(() => {
+    const start = document.createElement("span");
+
+    start.tabIndex = -1;
+    document.body.prepend(start);
+    start.focus();
+    document.body.removeChild(start);
+  });
+  for (let count = 0; ; count++) {
+    if (count === TAB_BOUND) {
+      problems.push(`${where}: Tab did not leave the frame within ${TAB_BOUND} stops`);
+      break;
+    }
+    await keyboard.press("Tab");
+
+    const stop = await stopOf();
+
+    if (stop === undefined) break;
+    stops.push(stop);
+  }
+
+  const controls = await root.evaluate(
+    (element, selector) =>
+      [...element.querySelectorAll(selector)].map((control) => ({
+        name: `${control.tagName.toLowerCase()} ${
+          (
+            control.getAttribute("data-capi-cluster") ??
+              control.getAttribute("aria-label") ??
+              ((control as HTMLElement).innerText ?? control.textContent ?? "").trim().slice(0, 40)
+          ) ||
+          control.getAttribute("data-testid") ||
+          control.tagName.toLowerCase()
+        }`,
+        disabled: (control as HTMLButtonElement).disabled === true,
+      })),
+    selector,
+  );
+  const token = await frame.evaluate(() => {
+    const probe = document.createElement("span");
+
+    probe.style.color = "var(--primary)";
+    document.body.append(probe);
+
+    const color = getComputedStyle(probe).color;
+
+    document.body.removeChild(probe);
+    return color;
+  });
+  const judged: FocusControl[] = [
+    ...controls.map((control) => {
+      const stop = stops.find((each) => each.ofExtension && each.name === control.name);
+
+      return { ...control, ofExtension: true, reached: stop !== undefined, outline: stop?.outline, token };
+    }),
+    ...stops
+      .filter((stop) => !stop.ofExtension)
+      .map((stop) => ({ name: stop.name, ofExtension: false, disabled: false, reached: true, token, host: stop.host })),
+  ];
+  const keys = keyboardProblems(where, judged);
+  // A button that the parts of the entry name is a control that the path expects, also when the page lost it: Tab does
+  // not reach a button that is not there ("Seen failing", `MISSING_PART`).
+  const expected = entry.parts.flatMap((part) => ("role" in part && part.role === "button" ? [part.name] : []));
+  const present = await Promise.all(
+    expected.map(async (name) => (await root.getByRole("button", { name, exact: true }).count()) > 0),
+  );
+
+  problems.push(
+    ...nothingRead(where, "keyboard", controls.length),
+    ...keys.problems,
+    ...expected.flatMap((name, index) =>
+      present[index] ? [] : [`${where}: Tab does not reach the button "${name}", which the page does not hold`],
+    ),
+  );
+
+  if (entry.place === "clusters" && controls.length > 0) {
+    const name = root.locator(selector).first();
+    const details = frame.getByTestId("capi-cluster-details");
+
+    await name.focus();
+    await keyboard.press("Enter");
+
+    const opened = await until("Enter to open the details", async () => (await details.count()) > 0, 15 * 1000)
+      .then(() => true)
+      .catch(() => false);
+
+    // The focus goes into the details before Escape, to their first control, as on the details of a node: the details
+    // take no focus as they open, so that with it still on the name, details that give no focus back would pass
+    // ("Seen failing", `NO_FOCUS_BACK`); where it does not get there, the path says so (`enterDetails`).
+    const entered = opened ? await enterDetails(details) : undefined;
+
+    await keyboard.press("Escape");
+
+    const closed = await until("Escape to close the details", async () => (await details.count()) === 0, 15 * 1000)
+      .then(() => true)
+      .catch(() => false);
+
+    problems.push(
+      ...focusBackProblems(where, {
+        control: controls[0].name,
+        opened,
+        entered,
+        closed,
+        focused: (await stopOf())?.name ?? "",
+        expected: controls[0].name,
+      }),
+    );
+  } else if (entry.place === "node-details") {
+    const details = detailsOf(frame);
+    const entered = await enterDetails(details);
+
+    await keyboard.press("Escape");
+
+    const closed = await until(
+      "Escape to close the details of the node",
+      async () => (await details.count()) === 0,
+      15 * 1000,
+    )
+      .then(() => true)
+      .catch(() => false);
+    const focused = await frame.evaluate(() =>
+      document.activeElement?.getAttribute("data-testid") === "capi-tree"
+        ? "the tree"
+        : (document.activeElement?.tagName.toLowerCase() ?? ""),
+    );
+
+    problems.push(
+      ...focusBackProblems(where, {
+        control: "the details of the node",
+        entered,
+        closed,
+        focused,
+        expected: "the tree",
+      }),
+    );
+  }
+  return { problems, measured: keys.measured, read: controls.length };
+}
+
+// The records of a walk under the command (P13): the file that `TEST_PRE_REVIEW_RECORDS` names, in the folder of the
+// theme, with the variable the walk knows that it runs under the command, which photographs and makes the check of the
+// resize; none in the suite of a pull request.
+export function recordsFile(): string | undefined {
+  return process.env.TEST_PRE_REVIEW_RECORDS || undefined;
+}
+
+// The paths of this machine that no line of a folder holds: the checkout, the home and the temporary directory, and
+// those that their links reach, such as the temporary directory of macOS under `/private` (P13).
+const MACHINE = {
+  checkout: path.resolve(import.meta.dirname, "..", ".."),
+  home: homedir(),
+  temporary: tmpdir(),
+  links: Object.fromEntries(
+    (
+      [
+        [path.resolve(import.meta.dirname, "..", ".."), "<checkout>"],
+        [homedir(), "<home>"],
+        [tmpdir(), "<temporary>"],
+      ] as const
+    ).flatMap(([folder, word]) => {
+      try {
+        const real = realpathSync(folder);
+
+        return real === folder ? [] : [[real, word]];
+      } catch {
+        return [];
+      }
+    }),
+  ),
+};
+
+// Appends a record as it is made, cleaned of the paths of the machine by the function that cleans the report, so that a
+// walk cut by a limit leaves every record that it made (P13, P16).
+export function writeRecord(record: WalkRecord): void {
+  const file = recordsFile();
+
+  if (file !== undefined) appendFileSync(file, `${cleanLine(JSON.stringify(record), MACHINE)}\n`);
+}
+
+// The sizes that the walk takes beside 1280 by 900, from `TEST_PRE_REVIEW_SIZES`: all, or 1280 alone (P2, P12).
+export function walkSizes(): "all" | "base" {
+  return process.env.TEST_PRE_REVIEW_SIZES === "all" ? "all" : "base";
+}
+
+// The size of the window at each width of a screenshot: 900 px high, but the large one, 1080 (P12).
+function viewportOf(width: ShotWidth): { width: number; height: number } {
+  return { width, height: width === 1920 ? 1080 : 900 };
+}
+
+// The screenshots of an entry under the command (P12): at each width of each of its shots that the sizes of the walk
+// take, the window made that size, the pointer away from the rows, every drawer at the end of its slide, then given
+// back to 1280 by 900. Each file is recorded with its size, read back from it; a file of the large size that is not 1920
+// by 1080 is a failure of the environment, which it gives apart (F3; P16). At each size but 1280, which the checks of
+// the entry read, the rule of the overflow reads the widths of the frame too, since a view holds at every size that the
+// walk takes (P10; F16).
+export async function photograph(
+  target: WalkTarget,
+  entry: Entry,
+): Promise<{ environment: string[]; overflow: { problems: string[]; measured: string[] } }> {
+  const window = target.session.window;
+  const environment: string[] = [];
+  const overflow = { problems: [] as string[], measured: [] as string[] };
+  const treeList = listOf(treeOf(target.frame));
+
+  for (const shot of entry.shots) {
+    for (const width of shot.widths) {
+      if (width !== 1280 && walkSizes() !== "all") continue;
+      await window.setViewportSize(viewportOf(width));
+      await window.mouse.move(1, 1);
+      await slid(target.frame);
+
+      const file = shotName(entry, shot, width);
+      const at = await shoot(window, file, { css: true });
+
+      if (width !== 1280 && entry.rules.includes("overlap")) {
+        const found = overflowProblems(
+          entryName(entry),
+          width,
+          await readWidths(
+            target.frame,
+            entry.place === "cluster-tree" && (await treeList.count()) > 0 ? treeList : undefined,
+          ),
+        );
+
+        overflow.problems.push(...found.problems);
+        overflow.measured.push(...found.measured);
+      }
+      // Under the command a screenshot that is not taken, its folder not named, is a failure of the environment (P12).
+      if (at === undefined) {
+        environment.push(`${entryName(entry)}: no screenshot ${file} was taken: TEST_SCREENSHOTS_DIR names no folder`);
+        continue;
+      }
+
+      const size = pngSize(readFileSync(at));
+
+      writeRecord({ type: "shot", file, width: size?.width ?? 0, height: size?.height ?? 0 });
+      if (width === 1920) environment.push(...largeSizeProblems(file, size));
+    }
+  }
+  await window.setViewportSize(viewportOf(1280));
+  await slid(target.frame);
+  return { environment, overflow };
 }
