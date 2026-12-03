@@ -299,3 +299,26 @@ describe("the screenshots of a run in its report (SPEC-0007, P12, P14)", () => {
     }
   });
 });
+
+describe("the head of the report of a run (SPEC-0007, P14)", () => {
+  it("says the sizes that each walk took, read from its records, beside those asked, and the states applied to the cluster of the definitions in a sentence", () => {
+    const output = runFolder({ width: 1280, height: 900 });
+
+    try {
+      const head = reportOfRun([output], runOf(), checkoutOf()).text.split("\n").slice(0, 16);
+
+      expect(head).toContain(
+        "- Sizes walked: freelens-dark definitions 1024 by 900, 1280 by 900 and 1920 by 1080 (--sizes base)",
+      );
+
+      const cluster = head.find((line) => line.startsWith("- Cluster: "));
+
+      expect(cluster).toMatch(
+        /^- Cluster: the cluster of the definitions, with the fixtures of its \d+ states applied: provisioning, healthy, [a-z-, ]+ and kamaji-deleting$/,
+      );
+      expect(cluster).not.toContain("every state of the fixtures");
+    } finally {
+      rmSync(output, { recursive: true, force: true });
+    }
+  });
+});

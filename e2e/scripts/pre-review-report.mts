@@ -635,6 +635,49 @@ export function delegationSection(specs: readonly SpecText[], commit: string, mi
   return lines;
 }
 
+// The words of a list: "a", "a and b", "a, b and c".
+function listed(items: readonly string[]): string {
+  return items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+}
+
+// The sizes that a walk took, read from the screenshots that it recorded, the smallest first, and the sizes that the
+// run asked of it (P12, P14).
+export function sizesWalked(walk: Walk, asked: Readonly<Record<string, string>>): string {
+  const sizes = [
+    ...new Map(
+      walk.records.flatMap((record) =>
+        record.type === "shot" ? [[`${record.width} by ${record.height}`, record.width] as const] : [],
+      ),
+    ),
+  ]
+    .sort(([, one], [, other]) => one - other)
+    .map(([size]) => size);
+  const sizesAsked = asked[`${walk.theme} ${walk.cluster}`];
+
+  return `${sizes.length === 0 ? "no screenshot" : listed(sizes)} (${sizesAsked === undefined || sizesAsked === "not asked" ? "no sizes asked" : `--sizes ${sizesAsked}`})`;
+}
+
+// The clusters of the walks that the run asked, the cluster of the definitions with the states whose fixtures were
+// applied to it, in a sentence (P14).
+export function clusterLine(facts: Pick<RunFacts, "asked" | "states">): string {
+  const clusters = new Set(facts.asked.map((name) => name.split(" ")[1]));
+  const all = clusters.size === 0;
+  const parts = [
+    ...(all || clusters.has("demo")
+      ? ["the demo cluster of `pnpm demo:up`, with Cluster API at the release of the pins and its providers"]
+      : []),
+    ...(all || clusters.has("definitions")
+      ? [
+          facts.states.length === 0
+            ? "the cluster of the definitions, with no state of the fixtures applied"
+            : `the cluster of the definitions, with the fixtures of ${facts.states.length === 1 ? "one state" : `its ${facts.states.length} states`} applied: ${listed(facts.states)}`,
+        ]
+      : []),
+  ];
+
+  return parts.join("; and ");
+}
+
 // The report (P14): its head, its verdict in the first lines, the rows of the checks and of the sessions, "Not opened",
 // the screenshots, "For human judgment", "Measured", and the decisions under the delegation; and the exit of the run
 // (P16).
@@ -761,11 +804,9 @@ export function writeReport(
     `- Date: ${starts[0] ?? "no walk started"} to ${ends.at(-1) ?? "no walk ended"} (UTC)`,
     `- Extension: ${facts.extension.version} at ${facts.extension.commit}${facts.extension.clean ? "" : ", with changes that are in no commit: what was tested is not what is in the commit"}; dist/ ${facts.built === "built" ? "built by the command from that commit" : "found built, and not checked"}`,
     `- Freelens: ${facts.freelens.version}, ${facts.freelens.tag ?? "no tag"} at ${facts.freelens.commit}, ${facts.freelens.v210 ? "the commit of the tag v2.1.0" : "not the commit of the tag v2.1.0"}; Freelens dev${facts.attached === undefined ? "" : `, attached at ${facts.attached}, an application that the command did not start`}`,
-    `- Cluster: the demo cluster of \`pnpm demo:up\`, and the cluster of the definitions with the states ${facts.states.join(", ") || "none"}`,
+    `- Cluster: ${clusterLine(facts)}`,
     `- Themes walked: ${facts.themes.length}, ${facts.themes.join(", ")}`,
-    `- Sizes walked: ${Object.entries(facts.sizes)
-      .map(([walk, sizes]) => `${walk} ${sizes}`)
-      .join("; ")}`,
+    `- Sizes walked: ${walks.map((walk) => `${walk.theme} ${walk.cluster} ${sizesWalked(walk, facts.sizes)}`).join("; ") || "no walk"}`,
     ...(facts.runAgain === undefined ? [] : facts.runAgain.map((again) => `- Run again: ${again}`)),
     "",
     "## Checks",

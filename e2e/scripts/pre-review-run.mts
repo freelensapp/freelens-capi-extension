@@ -23,6 +23,7 @@ import {
   walkSessionsOf,
 } from "./pre-review-command.mts";
 import { cleanLine, factsOfRuns, writeReport } from "./pre-review-report.mts";
+import { SET_STATES } from "./sets.mts";
 
 import type { WalkCluster } from "./pre-review-catalog.mts";
 import type { Exit, Sizes } from "./pre-review-command.mts";
@@ -435,7 +436,9 @@ export function reportOfRun(
     built: recorded.built,
     freelens: recorded.freelens,
     ...(recorded.attached === undefined ? {} : { attached: recorded.attached }),
-    states: ["every state of the fixtures"],
+    // The command and the workflow of the pass apply the fixtures of every state to the cluster of the definitions
+    // (P2, P4, P6), those that the checkout holds.
+    states: SET_STATES.map((state) => state.name),
     environment: run.environment,
     themes: [...new Set(walks.map((each) => each.theme))],
     sizes: Object.fromEntries(
