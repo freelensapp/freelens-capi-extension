@@ -5481,6 +5481,10 @@ const PRE_REVIEW_PATHS = [
   "e2e/scripts/pre-review-reporter.mts",
 ];
 const FULL_PASS_THEMES = "freelens:dark freelens:light high-contrast:dark high-contrast:light";
+// The group of a run: one for each pull request, whose new push cancels the run that still runs for it, and one for each
+// dispatched run, which no other run cancels (P4).
+const PRE_REVIEW_GROUP =
+  "${{ github.event_name == 'pull_request' && format('pre-review-pr-{0}', github.event.pull_request.number) || format('pre-review-run-{0}', github.run_id) }}";
 
 // The items of a sequence under a key, `- item` on lines of their own, unquoted.
 function sequenceOf(key: WorkflowKey | undefined): string[] {
@@ -5504,8 +5508,23 @@ function scriptOf(step: Map<string, WorkflowKey> | undefined): string {
   return run.block.map((line) => line.slice(indent)).join("\n");
 }
 
+// The env of a step as the workflow writes it, each expression `${{ ... }}` of a value given its value in the run, and
+// one that the run does not give empty, as a runner gives an input that a pull request does not have.
+function stepEnvOf(
+  step: Map<string, WorkflowKey> | undefined,
+  expressions: Readonly<Record<string, string>>,
+): Record<string, string> {
+  return Object.fromEntries(
+    [...workflowKeys(step?.get("env")?.block ?? [])].map(([key, { value }]) => [
+      key,
+      value.replace(/\$\{\{\s*([^}]*?)\s*\}\}/g, (_expression, name: string) => expressions[name] ?? ""),
+    ]),
+  );
+}
+
 // The walks that the first job reads, its step run by bash as a runner runs it (`bash -e -o pipefail`), with the inputs
-// of a dispatch, or none, as on a pull request; its outputs as it writes them to GITHUB_OUTPUT.
+// of a dispatch, or none, as on a pull request, given to the step through its own env, as the workflow writes it; its
+// outputs as it writes them to GITHUB_OUTPUT.
 function preReviewWalks(
   text: string,
   inputs: { themes?: string; clusters?: string; walkOnly?: boolean } = {},
@@ -5526,9 +5545,11 @@ function preReviewWalks(
       env: {
         PATH: process.env.PATH,
         GITHUB_OUTPUT: output,
-        THEMES: inputs.themes ?? "",
-        CLUSTERS: inputs.clusters ?? "",
-        WALK_ONLY: inputs.walkOnly === undefined ? "" : String(inputs.walkOnly),
+        ...stepEnvOf(step, {
+          "inputs.themes": inputs.themes ?? "",
+          "inputs.clusters": inputs.clusters ?? "",
+          "inputs.walk_only": inputs.walkOnly === undefined ? "" : String(inputs.walkOnly),
+        }),
       },
     });
     const outputs = Object.fromEntries(
@@ -5545,7 +5566,9 @@ function preReviewWalks(
 }
 
 // A step of a job of the workflow of the pass run by bash in a folder made for it, which stands for RUNNER_TEMP, with a
-// `pnpm` that records its arguments and ends with the status given, and the files given, made there first.
+// `pnpm` that records its arguments and ends with the status given, and the files given, made there first; given the
+// expressions of a run, the step takes its env from the workflow as written, `runner.temp` that folder, and the env
+// given over it.
 function preReviewStep(
   text: string,
   job: string,
@@ -5553,6 +5576,7 @@ function preReviewStep(
   env: Record<string, string>,
   files: readonly string[] = [],
   pnpmStatus = 3,
+  expressions?: Readonly<Record<string, string>>,
 ): { status: number | null; pnpm: string; outputs: string; files: string[]; stdout: string } {
   const lines = text.split("\n");
   const steps = workflowSteps(workflowKeys(lines.slice(lines.indexOf("jobs:") + 1)).get(job)?.block ?? []);
@@ -5567,7 +5591,9 @@ function preReviewStep(
         mode: 0o755,
       },
     );
-    writeFileSync(join(folder, "step.sh"), scriptOf(steps.find((each) => each.get("name")?.value === step)));
+    const run = steps.find((each) => each.get("name")?.value === step);
+
+    writeFileSync(join(folder, "step.sh"), scriptOf(run));
     for (const file of files) {
       mkdirSync(join(folder, file, ".."), { recursive: true });
       writeFileSync(join(folder, file), file.endsWith(".md") ? (env.REPORT ?? "") : "{}\n");
@@ -5579,6 +5605,7 @@ function preReviewStep(
         PATH: `${join(folder, "bin")}:${process.env.PATH}`,
         RUNNER_TEMP: folder,
         GITHUB_OUTPUT: join(folder, "output"),
+        ...(expressions === undefined ? {} : stepEnvOf(run, { ...expressions, "runner.temp": folder })),
         ...env,
       },
     });
@@ -5658,6 +5685,12 @@ function preReviewWorkflowProblems(text: string): string[] {
   ].filter(Boolean);
 
   if (permissions.join(" ") !== "contents: read") problems.push(`its permissions are ${permissions.join(" ")}`);
+
+  const concurrency = workflowKeys(top.get("concurrency")?.block ?? []);
+
+  if (concurrency.get("group")?.value !== PRE_REVIEW_GROUP || concurrency.get("cancel-in-progress")?.value !== "true") {
+    problems.push(`its runs are in the group ${concurrency.get("group")?.value ?? "of no concurrency"}`);
+  }
 
   // The release of Freelens of the matrix of the integration tests (P17).
   const integration = readFileSync(join(root, ".github/workflows/integration-tests.yaml"), "utf8");
@@ -5834,6 +5867,35 @@ function preReviewWorkflowProblems(text: string): string[] {
   ) {
     problems.push(`a pull request asks the third form for ${full.outputs.asked}`);
   }
+
+  // Each job of the walks runs only when the run asks a walk of it: its `if:`, read as a comparison of an output of the
+  // first job, against the outputs of runs that ask none of its walks, and of the full pass (P4). A condition of another
+  // form is taken as one that always runs.
+  const runsWith = (job: string, outputs: Record<string, string>): boolean => {
+    const condition = workflowKeys(jobs.get(job)?.block ?? []).get("if")?.value ?? "";
+    const compared = /^needs\.walks\.outputs\.([a-z_]+) (==|!=) '([^']*)'$/.exec(condition);
+
+    return compared === null || (outputs[compared[1]] === compared[3]) === (compared[2] === "==");
+  };
+  const none: [string, { themes?: string; clusters?: string }][] = [
+    ["first-form", { themes: "high-contrast:dark high-contrast:light" }],
+    ["first-form", { clusters: "demo" }],
+    ["walk-definitions", { themes: "freelens:dark freelens:light" }],
+    ["walk-definitions", { clusters: "demo" }],
+    ["walk-demo", { clusters: "definitions" }],
+  ];
+
+  for (const [job, inputs] of none) {
+    const read = preReviewWalks(text, inputs);
+
+    if (read.status === 0 && runsWith(job, read.outputs)) {
+      problems.push(`the job ${job} runs when the run asks none of its walks, ${JSON.stringify(inputs)}`);
+    }
+  }
+  for (const job of ["first-form", "walk-definitions", "walk-demo"]) {
+    if (full.status === 0 && !runsWith(job, full.outputs))
+      problems.push(`the job ${job} does not run on a pull request`);
+  }
   return problems;
 }
 
@@ -5912,6 +5974,72 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
       preReviewStep(workflow, "report", "Gather the screenshots with the report", {}, ["walks/freelens-dark/a.png"])
         .files,
     ).toEqual(["pre-review/freelens-dark/a.png"]);
+  });
+
+  it("runs the walks of each job with the env that the workflow gives them, red on 1 and on 2 and green on 0 and on 3, --walk-only when the run asks it, and the output the folder that the job uploads (P4, P16)", () => {
+    const lines = workflow.split("\n");
+    const jobs = workflowKeys(lines.slice(lines.indexOf("jobs:") + 1));
+    const run = (walkOnly: string) => ({
+      "needs.walks.outputs.first": "--theme freelens:dark --theme freelens:light",
+      "needs.walks.outputs.walk_only": walkOnly,
+      "matrix.walk.theme": "high-contrast:dark",
+      "matrix.walk.sizes": "base",
+    });
+    const walks = [
+      ["first-form", "Run the walks by the first form"],
+      ["walk-definitions", "Run the walk"],
+      ["walk-demo", "Run the walk"],
+    ] as const;
+
+    for (const [job, step] of walks) {
+      const upload = workflowSteps(jobs.get(job)?.block ?? []).find((each) =>
+        /^actions\/upload-artifact@/.test(each.get("uses")?.value ?? ""),
+      );
+      const uploaded = workflowKeys(upload?.get("with")?.block ?? [])
+        .get("path")
+        ?.value.replace("${{ runner.temp }}", "<temp>")
+        .replace(/\/$/, "");
+      const runs = [0, 1, 2, 3].map((status) => preReviewStep(workflow, job, step, {}, [], status, run("--walk-only")));
+      const only = runs[0].pnpm;
+      const whole = preReviewStep(workflow, job, step, {}, [], 0, run("")).pnpm;
+
+      expect({
+        job,
+        statuses: runs.map((each) => each.status),
+        only: only.includes(" --walk-only"),
+        whole: whole.includes("--walk-only"),
+        output: /--output (\S+)/.exec(only)?.[1],
+      }).toEqual({ job, statuses: [0, 1, 2, 0], only: true, whole: false, output: uploaded });
+    }
+  }, 30_000);
+
+  it("gives the third form the folders where the download puts them and writes the report into the folder that the job uploads, and runs no third form when the job of the walks failed, as its result says (P4, P16)", () => {
+    const lines = workflow.split("\n");
+    const steps = workflowSteps(workflowKeys(lines.slice(lines.indexOf("jobs:") + 1)).get("report")?.block ?? []);
+    const withOf = (action: RegExp) =>
+      workflowKeys(steps.find((each) => action.test(each.get("uses")?.value ?? ""))?.get("with")?.block ?? []);
+    const at = withOf(/^actions\/download-artifact@/)
+      .get("path")
+      ?.value.replace("${{ runner.temp }}/", "");
+    const uploaded = withOf(/^actions\/upload-artifact@/)
+      .get("path")
+      ?.value.replace("${{ runner.temp }}", "<temp>")
+      .replace(/\/$/, "");
+    const run = (result: string) => ({
+      "needs.walks.outputs.asked": "--theme freelens:dark --cluster demo",
+      "needs.walks.result": result,
+    });
+    const files = [`${at}/pre-review-walk-freelens-dark-demo/run.jsonl`];
+
+    expect(withOf(/^actions\/download-artifact@/).get("pattern")?.value).toBe("pre-review-walk-*");
+    expect(preReviewStep(workflow, "report", "Write the report", {}, files, 3, run("success"))).toMatchObject({
+      pnpm: `pnpm pre-review report <temp>/${at}/pre-review-walk-freelens-dark-demo/ --theme freelens:dark --cluster demo --output ${uploaded}`,
+      outputs: "status=3",
+    });
+    expect(preReviewStep(workflow, "report", "Write the report", {}, files, 3, run("failure"))).toMatchObject({
+      pnpm: "",
+      outputs: "status=2",
+    });
   });
 
   it("judges the run red on 1 and on 2, and on 3 unless the first verdict of the report is Incomplete by request (P16)", () => {
@@ -6018,6 +6146,23 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
           "      - name: Apply the fixtures of every state\n        run: pnpm e2e:fixtures:up all\n        env:\n          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}\n",
         ),
       /the job walk-definitions reads a secret: NPM_TOKEN: \$\{\{ secrets\.NPM_TOKEN \}\}/,
+    ],
+    [
+      "one group for every run",
+      (text: string) => text.replace(`  group: ${PRE_REVIEW_GROUP}`, "  group: pre-review"),
+      /its runs are in the group pre-review/,
+    ],
+    [
+      "a job of the first form with no condition",
+      (text: string) =>
+        text.replace("    needs: walks\n    if: needs.walks.outputs.first != ''\n", "    needs: walks\n"),
+      /the job first-form runs when the run asks none of its walks, \{"themes":"high-contrast:dark high-contrast:light"\}/,
+    ],
+    [
+      "a matrix of the cluster of the definitions that runs empty",
+      (text: string) =>
+        text.replace("if: needs.walks.outputs.definitions != '[]'", "if: needs.walks.outputs.definitions != ''"),
+      /the job walk-definitions runs when the run asks none of its walks, \{"themes":"freelens:dark freelens:light"\}/,
     ],
     [
       "another release of Freelens",
