@@ -1,6 +1,6 @@
 # SPEC-0006: The overview of a management cluster
 
-- **Status:** Approved
+- **Status:** Verified
 - **Milestone:** `M1` (see [ROADMAP.md](../development/ROADMAP.md))
 - **Reviewed project:** Cluster API `v1.14.4`, commit
   `4356c154f4a76b8939748ef7ebc2d0793ffe47e8`, and the Cluster API Operator
@@ -4989,3 +4989,17 @@ step 11 failed in two jobs of five, "expected 0 to be greater than 0":
 What the fourth fix round leaves. What only CI shows: step 11 on the runners of
 the five jobs of the run of the screenshots, and the screenshots of the check
 of the themes with the table of "Why" as it is now.
+
+- Verified on 2026-12-03: the four pull requests of the spec, the read of the
+  providers for the controllers of every view (#42), the model of the
+  `Provider` of `clusterctl` and the functions of the overview (#44), the page
+  (#47) and the sessions in Freelens with the jobs of CI (#50), are merged, and
+  every job of CI ran green on `main` after them, at `f4104c3`, the sessions in
+  Freelens 2.1.0 included: the session of the overview on the fixtures of every
+  state, the cluster without Cluster API, the large management cluster, the
+  restricted identity, the session of the controllers and the session of the
+  real tier. The check of the themes, in the freelens and the High Contrast
+  themes of 2.1.0, dark and light, is recorded with the screenshots of #50, and
+  the planted write of the session of the overview failed where it should, in
+  the run of the branch of those screenshots. The spec has no other manual
+  check.
