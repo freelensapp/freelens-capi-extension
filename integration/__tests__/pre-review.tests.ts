@@ -46,6 +46,7 @@ import {
   checkEntry,
   checkResize,
   followReferences,
+  leaveEntry,
   openEntry,
   photograph,
   recordResponses,
@@ -480,6 +481,14 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
                 environmentFailure = error instanceof EnvironmentFailure ? error.message : problem;
                 recordNotRun(entry, `the environment failed: ${environmentFailure}`, recorded);
               } else recordThrown(entry, running, recorded, problem);
+            }
+            // An entry that searches clears its search, which the host would give back to the next list.
+            try {
+              await leaveEntry(target(), entry);
+            } catch (error) {
+              problems.push(
+                `${where}: its search was not cleared: ${error instanceof Error ? error.message : String(error)}`,
+              );
             }
           }
           for (const line of measured) {

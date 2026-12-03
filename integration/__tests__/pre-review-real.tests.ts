@@ -77,8 +77,9 @@ const VIEWPORT = { width: 1280, height: 900 };
 
 // The limits of the walk fit in the step of the job of the real project, which gives the sessions of the real tier
 // 2400 seconds together (F7): its start 300, the health of both Clusters 2 times 240, its places 720 and the case of
-// every node 300, 1800 seconds at most, which leaves 600 to the three other sessions of the real tier, which took about
-// two minutes in the first run of this walk in CI.
+// every node 300, 1800 seconds at most, which leaves 600 to the four other sessions of the real tier: the three before
+// the overview of the real project took about two minutes in the first run of this walk in CI, and the four took 86
+// seconds in the run of `main` at `f4104c3`.
 // The health that the walk waits for, for each Cluster of the demo (P6; F12), and how long.
 const SETTLED: Readonly<Record<string, string>> = { "demo-md": "Healthy", "demo-mp": "Degraded" };
 const SETTLE_MILLISECONDS = 4 * 60 * 1000;

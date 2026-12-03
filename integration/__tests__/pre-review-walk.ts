@@ -22,6 +22,7 @@ import {
   DEMO_NAMESPACE,
   entryName,
   nodeKindOf,
+  OVERVIEW_COLUMN_IDS,
   shotName,
   TREE_COLUMNS,
 } from "../../e2e/scripts/pre-review-catalog.mts";
@@ -709,7 +710,13 @@ export function namespacesOf(entry: Entry, target: Pick<WalkTarget, "everyState"
   if (entry.namespaces === "demo") return [DEMO_NAMESPACE];
 
   const address =
-    "hostList" in entry.way ? entry.way.details : "cluster" in entry.way ? entry.way.cluster : entry.way.details;
+    "hostList" in entry.way
+      ? entry.way.details
+      : "cluster" in entry.way
+        ? entry.way.cluster
+        : "details" in entry.way
+          ? entry.way.details
+          : undefined;
   const namespace = address?.includes("/") ? address.split("/")[0] : undefined;
 
   return namespace === undefined ? [...target.everyState] : [namespace];
@@ -731,6 +738,8 @@ export function rootOf(frame: Frame, entry: Entry): Locator {
       return detailsOf(frame);
     case "sidebar":
       return frame.getByTestId(CLUSTER_SIDEBAR);
+    case "overview":
+      return frame.getByTestId("capi-overview-page");
   }
 }
 
@@ -759,6 +768,11 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
       frame,
       `?kube-details=${encodeURIComponent(`/apis/cluster.x-k8s.io/v1beta2/namespaces/${namespace}/clusters/${name}`)}`,
     );
+  } else if (entry.way.page === "overview") {
+    await openExtensionPage(frame, "overview");
+    if (entry.way.show !== undefined) {
+      await navigateCluster(frame, `${extensionPageAddress("overview")}?show=${encodeURIComponent(entry.way.show)}`);
+    }
   } else if (entry.way.page === "clusters") {
     await openExtensionPage(frame, "clusters");
     if (entry.way.details !== undefined) {
@@ -779,7 +793,13 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
     if ("expandAll" in step) await expandAll(treeOf(frame));
     else if ("search" in step) {
       const root = rootOf(frame, entry);
-      const rows = entry.place === "clusters" ? root.locator(".TableRow") : root.locator('[role="row"][id]');
+      // The rows of the list of the page: on the overview those of its list alone, beside the tables of its parts.
+      const rows =
+        entry.place === "clusters"
+          ? root.locator(".TableRow")
+          : entry.place === "overview"
+            ? root.locator(".ItemListLayout .TableRow")
+            : root.locator('[role="row"][id]');
 
       await root.locator('input[placeholder^="Search"]').first().fill(step.search);
       // The search of a list of the host filters a moment after its input changes: the walk waits for what a search
@@ -869,11 +889,42 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
   await root.waitFor({ state: "visible", timeout: 60 * 1000 });
   // The parts of the entry, each at least once, before any check reads the page: every wait is for the expected
   // content, never for a time.
-  await until(`the parts of ${entry.place} ${entry.state}`, async () =>
-    (await readParts(root, entry.parts)).every((part) => ("count" in part ? part.count > 0 : part.titles.length > 0)),
-  );
+  let missing: string[] = [];
+
+  try {
+    await until(`the parts of ${entry.place} ${entry.state}`, async () => {
+      missing = (await readParts(root, entry.parts))
+        .filter((part) => ("count" in part ? part.count === 0 : part.titles.length === 0))
+        .map((part) => part.label);
+      return missing.length === 0;
+    });
+  } catch (error) {
+    // The parts that the entry did not find, so that a run names them.
+    throw new Error(`${error instanceof Error ? error.message : String(error)}, missing ${missing.join(", ")}`);
+  }
   await slid(frame);
   return root;
+}
+
+// Leaves an entry. The host keeps the words of the search of a list for the frame, by the namespaces of the filter and
+// the placeholder of the input, and gives them back to the next list that mounts with the same ones, in its input and in
+// the address (freelens:packages/core/src/renderer/components/input/search-input-url.tsx:95-110;
+// persistent-search-store.injectable.ts:12-38): the words of the entry of the page of the Clusters that matches nothing
+// came back in the list of the overview, which opened filtered to no row. An entry that searches clears its search as
+// it leaves, with Escape in the input, which the host clears at once, in the address and in what it keeps
+// (search-input.tsx:64-80).
+export async function leaveEntry(target: WalkTarget, entry: Entry): Promise<void> {
+  if (!entry.steps.some((step) => "search" in step)) return;
+
+  const { frame } = target;
+  const input = rootOf(frame, entry).locator('input[placeholder^="Search"]').first();
+  const searched = () => frame.evaluate(() => new URLSearchParams(window.location.search).get("search") ?? "");
+
+  await input.press("Escape");
+  await until(
+    "the search of the list to be empty",
+    async () => (await input.inputValue()) === "" && (await searched()) === "",
+  );
 }
 
 // Waits until the frame holds no drawer, before the address that opens the details of an entry, once the address before
@@ -910,13 +961,15 @@ function escaped(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-// How many times each part of an entry is there, or the titles of the columns of its list (P9).
+// How many times each part of an entry is there, or the titles of the columns of its list (P9): of the list of the host
+// where the page holds one, as the overview does beside the tables of its parts, else of every head of the page.
 export async function readParts(root: Locator, parts: readonly Part[]): Promise<FoundPart[]> {
   const found: FoundPart[] = [];
 
   for (const part of parts) {
     if ("columns" in part) {
-      const titles = await root.locator(".TableHead .TableCell").evaluateAll((heads) =>
+      const list = (await root.locator(".ItemListLayout").count()) > 0 ? ".ItemListLayout " : "";
+      const titles = await root.locator(`${list}.TableHead .TableCell`).evaluateAll((heads) =>
         heads
           .map((head) => {
             const copy = head.cloneNode(true) as Element;
@@ -999,8 +1052,12 @@ export async function checkEntry(
     push("nested-links", nestedLinkProblems(where, controls));
   }
 
-  const isList = entry.place === "clusters" || entry.place === "cluster-tree";
-  const list = entry.place === "clusters" ? root.locator(".ItemListLayout").first() : treeOf(target.frame);
+  // The list of the page of the Clusters, of the tree, or of the overview, whose parts above it its readers leave out.
+  const isList = entry.place === "clusters" || entry.place === "cluster-tree" || entry.place === "overview";
+  const list =
+    entry.place === "clusters" || entry.place === "overview"
+      ? root.locator(".ItemListLayout").first()
+      : treeOf(target.frame);
   // The boxes of the rule of overlap: the cells of each row of a list, or the label and the value of each row of the
   // details, and the parts of each header (P10).
   const groups: (readonly Box[])[] = [];
@@ -1031,14 +1088,19 @@ export async function checkEntry(
       }
       if (readsMarks) for (const mark of await readMarks(root)) marks.set(mark.key, mark);
     });
-    const columns: readonly string[] = entry.place === "clusters" ? CLUSTERS_COLUMN_IDS : TREE_COLUMNS;
+    const columns: readonly string[] =
+      entry.place === "clusters"
+        ? CLUSTERS_COLUMN_IDS
+        : entry.place === "overview"
+          ? OVERVIEW_COLUMN_IDS
+          : TREE_COLUMNS;
 
     if (has("empty-cells")) {
       count("empty-cells", judgedCells(rows.cells, columns).length);
       push("empty-cells", emptyCellProblems(where, rows.cells, columns));
       if (entry.place === "clusters")
         push("empty-cells", rowCountProblems(where, rows.rows.length, await readHeader(target.frame)));
-      else push("empty-cells", treeWindowProblems(where, windows, last));
+      else if (entry.place === "cluster-tree") push("empty-cells", treeWindowProblems(where, windows, last));
     }
     if (has("raw-digits")) {
       count("raw-digits", rows.texts.length);
@@ -1074,7 +1136,7 @@ export async function checkEntry(
             }
 
             const rowOf =
-              entry.place === "clusters"
+              entry.place === "clusters" || entry.place === "overview"
                 ? list.locator(".TableRow").filter({ has: target.frame.locator(`[data-capi-cluster="${cell.row}"]`) })
                 : list.locator(`.TableRow[id="${cell.row}"]`);
             const of = rowOf.first().locator(":scope > .TableCell").nth(cell.place);
@@ -1139,7 +1201,7 @@ export async function checkEntry(
   if (has("empty-state")) {
     // The list of the host draws its empty state in `.NoItems`, where the sessions read it
     // (`clusters-restricted.tests.ts`), with its words in either of its two forms (`emptyStateProblems`).
-    if (entry.place === "clusters") {
+    if (entry.place === "clusters" || entry.place === "overview") {
       const texts = await root
         .locator(".NoItems")
         .evaluateAll((elements) => elements.map((element) => (element.textContent ?? "").trim()));

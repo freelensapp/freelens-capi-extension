@@ -56,7 +56,9 @@ import {
   kindsWords,
   namespaceWords,
   providerRows,
+  providersNoneWords,
   providersNotices,
+  providersPartEnded,
   typeWords,
   versionWords,
 } from "../../common/views/overview-providers";
@@ -72,7 +74,7 @@ import { ClusterDetailsDrawer } from "../details/cluster-details-drawer";
 import { publishPageSource } from "../reads/cluster-source";
 import { storeKey, storesKey } from "../reads/page-reads";
 import { clustersKind, pageKinds, storeOfModel } from "../reads/page-stores";
-import { holdProvidersRead, providersFirstReadEnded, providersObjects } from "../reads/providers-read";
+import { holdProvidersRead, providersObjects } from "../reads/providers-read";
 import {
   ActivityView,
   availability,
@@ -350,7 +352,7 @@ class OverviewModel extends ListModel {
         picture,
         show: value,
         filtered: filteredClusters(show, picture.filter, picture.firstPassEnded),
-        buttons: filterButtons(show, picture.filter, picture.reasons),
+        buttons: filterButtons(show, picture.filter, picture.firstPassEnded, picture.reasons),
       };
     }
     return this.#filter;
@@ -1064,26 +1066,34 @@ function Words({ text, tooltip }: { text: string; tooltip: string | readonly str
 }
 
 // The providers (P10): a row for each provider, the count of its Clusters a door; the notices of the read over the
-// table (P15).
+// table (P15), each once every read that the part says has ended, in their order, so that the part says the same
+// words whatever the order in which the reads end.
 function ProvidersView({
   rows,
   notices,
+  none,
   ended,
   show,
 }: {
   rows: readonly ProviderRow[];
   notices: readonly ProvidersNotice[];
+  // The words in the place of the rows when there is none (`providersNoneWords`).
+  none: string;
   ended: boolean;
   show: (value: Show) => void;
 }) {
   return (
     <section className={styles.part} data-testid="capi-overview-providers" aria-label="Providers">
       <h6 className={styles.partTitle}>{`Providers (${rows.length})`}</h6>
-      {notices.map((notice) => (
-        <ProvidersNoticeView key={notice.id} notice={notice} />
-      ))}
+      {ended ? notices.map((notice) => <ProvidersNoticeView key={notice.id} notice={notice} />) : null}
       {!ended ? (
         <Spinner data-testid="capi-overview-providers-spinner" />
+      ) : rows.length === 0 ? (
+        // What the part looked for, and that it found nothing, in the place of its rows, or what could not be read,
+        // never an empty part for a refusal (P15; kit, `docs/design.md`, "States that are not the happy one").
+        <div className={styles.partState} data-testid="capi-overview-providers-none">
+          {none}
+        </div>
       ) : (
         <Table className={styles.table} tableId="capi-overview-providers">
           <TableHead>
@@ -1462,8 +1472,9 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
       <Part extension={extension} resetKey={resetKey}>
         <ProvidersView
           rows={providers}
-          notices={providersNotices(providersObjects())}
-          ended={providersFirstReadEnded() || index.controllers.state !== "pending"}
+          notices={providersNotices(held)}
+          none={providersNoneWords(definitions, held)}
+          ended={providersPartEnded(held)}
           show={show}
         />
       </Part>
@@ -1659,7 +1670,13 @@ const OverviewState = observer(
           </div>
         ) : (
           <Part extension={extension} resetKey={state.state}>
-            <ProvidersView rows={rows} notices={[]} ended show={() => undefined} />
+            <ProvidersView
+              rows={rows}
+              notices={[]}
+              none={providersNoneWords(definitionsOf(), undefined)}
+              ended
+              show={() => undefined}
+            />
           </Part>
         )}
       </div>

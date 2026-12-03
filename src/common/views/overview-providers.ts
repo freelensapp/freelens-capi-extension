@@ -27,7 +27,7 @@
 import { CONTRACT_LABELS } from "../parsers/contract-label";
 import { statusOf } from "../status/index";
 import { countOf, fieldsOf, labelOf, listOf, nameOf, namespaceOf, textOf } from "./objects";
-import { heldMessage, oneMessage, PROVIDER_LABEL, resourcesOf } from "./providers";
+import { heldMessage, oneMessage, PROVIDER_LABEL, providersReadEnded, resourcesOf } from "./providers";
 import { TIME } from "./read-state";
 
 import type { ContractVersion } from "../parsers/contract-label";
@@ -805,6 +805,14 @@ function wholeClusterPermission(source: ProviderSource): string {
   return `list and watch on ${source.resource} of ${source.group} over the whole cluster, with list on namespaces`;
 }
 
+// Whether every read that the part of the providers of the overview says has ended its first read: every source of the
+// read and the inventory, while the overview holds it. Until then the part shows the spinner in the place of its
+// notices and of its rows, so that its words are the same whatever the order in which the reads end, each refusal in
+// the order of `providersNotices` (P15). The other views wait for the sources alone (`providersReadEnded`).
+export function providersPartEnded(providers: ProvidersObjects): boolean {
+  return providersReadEnded(providers) && providers.inventory?.state !== "pending";
+}
+
 export function providersNotices(providers: ProvidersObjects): ProvidersNotice[] {
   const sources = providers.inventory === undefined ? providers.sources : [providers.inventory, ...providers.sources];
 
@@ -855,4 +863,36 @@ export function providersNotices(providers: ProvidersObjects): ProvidersNotice[]
     }
     return [];
   });
+}
+
+// The words of the part of the providers when it holds no row (P15). That no definition carries the label of a provider
+// and that no source of the read names one, only where the definitions were read and every read of a source ended
+// without a refusal; otherwise what could not be read, since a refusal is never an empty part: the definitions not
+// listed, a source held back, a source read in some namespaces alone after a refusal over the whole cluster. Where the
+// read of the providers does not start, in the states before the list (P15), the definitions alone.
+export function providersNoneWords(definitions: ProviderDefinitions, providers: ProvidersObjects | undefined): string {
+  const sources =
+    providers === undefined
+      ? []
+      : providers.inventory === undefined
+        ? providers.sources
+        : [providers.inventory, ...providers.sources];
+  const held = sources.filter((source) => source.state === "held").map((source) => source.noun);
+  const afterRefusal = sources
+    .filter((source) => readInPart(source) && source.cover?.over === "namespaces" && source.cover.after.length > 0)
+    .map((source) => source.noun);
+  const unread = [
+    ...(definitions.state === "not-listed" ? ["the definitions could not be listed"] : []),
+    ...(held.length > 0 ? [`the ${listed(held)} could not be read`] : []),
+    ...(afterRefusal.length > 0
+      ? [`the ${listed(afterRefusal)} were read in some namespaces alone, after a refusal over the whole cluster`]
+      : []),
+  ];
+
+  if (unread.length > 0) {
+    return `Whether this cluster holds a provider is not known: ${unread.join("; ")}. Nothing that was read names a provider.`;
+  }
+  return providers === undefined
+    ? `No provider was found: no definition carries the label ${PROVIDER_LABEL}.`
+    : `No provider was found: no definition carries the label ${PROVIDER_LABEL}, and no Provider of clusterctl, provider of the Cluster API Operator or Deployment with that label was read.`;
 }

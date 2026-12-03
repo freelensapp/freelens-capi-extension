@@ -1353,6 +1353,41 @@ describe("down", () => {
     ]);
   });
 
+  // The cluster with no definition of Cluster API of SPEC-0006, P18 goes with the cluster of the definitions, when the
+  // scripts recorded it, and is left in place otherwise.
+  it("deletes the other kind clusters of the scripts after the definitions, each only when the state folder records it", () => {
+    const bare = tierOf("freelens-capi-bare");
+    const recorded = system({
+      ...ours(),
+      clusters: [...ours().clusters, "freelens-capi-bare"],
+      nodes: { ...ours().nodes, "freelens-capi-bare": "b1" },
+      records: { ...ours().records, "freelens-capi-bare": "b1" },
+    });
+
+    takeDown(recorded.operations, management, definitions, workloads, undefined, [bare]);
+    expect(recorded.done).toEqual([
+      "delete freelens-capi-management",
+      "delete freelens-capi-definitions",
+      "delete freelens-capi-bare",
+      "remove a b",
+      "remove c",
+      "forget freelens-capi-management",
+      "forget freelens-capi-definitions",
+      "forget freelens-capi-bare",
+    ]);
+
+    const foreign = system({
+      ...ours(),
+      clusters: [...ours().clusters, "freelens-capi-bare"],
+      nodes: { ...ours().nodes, "freelens-capi-bare": "x9" },
+    });
+
+    expect(() => takeDown(foreign.operations, management, definitions, workloads, undefined, [bare])).toThrow(
+      /freelens-capi-bare: it is not the kind cluster that the scripts created/,
+    );
+    expect(foreign.done).not.toContain("delete freelens-capi-bare");
+  });
+
   it("deletes nothing, and keeps the state, when the kind clusters cannot be listed", () => {
     const { operations, done } = system({ ...ours(), failing: "list" });
 
@@ -2597,17 +2632,22 @@ describe("the objects that a session applies to a namespace of its own", () => {
       kind: "Machine",
       metadata: { name: "m", namespace, finalizers: ["machine.cluster.x-k8s.io"] },
     };
+    const free = { apiVersion: "v1", kind: "ConfigMap", metadata: { name: "c", namespace } };
     const requests: string[][] = [];
-    // A session whose kubectl records what it is asked, and answers as a namespace that holds one object with a
-    // finalizer until the apply creates it again, empty.
+    const inputs: (string | undefined)[] = [];
+    const timeouts: (number | undefined)[] = [];
+    // A session whose kubectl records what it is asked, with the input and the limit of each run, and answers as a
+    // namespace that holds one object with a finalizer, and one without, until the apply creates it again, empty.
     const session = {
-      kubectl: (args: string[]) => {
+      kubectl: (args: string[], options?: { input?: string; timeout?: number }) => {
         requests.push(args);
+        inputs.push(options?.input);
+        timeouts.push(options?.timeout);
         if (args[0] === "get" && args[1] === "namespace") return `namespace/${namespace}\n`;
         if (args[0] === "get" && args[1] === resources) {
           const created = requests.some((request) => request[0] === "create" && request[1] === "namespace");
 
-          return JSON.stringify({ items: created ? [] : [held] });
+          return JSON.stringify({ items: created ? [] : [held, free] });
         }
         return "";
       },
@@ -2623,11 +2663,26 @@ describe("the objects that a session applies to a namespace of its own", () => {
     expect(requests.map((args) => args.slice(0, 3).join(" "))).toEqual([
       `get namespace ${namespace}`,
       `get ${resources} --namespace`,
-      "patch machine.v1beta2.cluster.x-k8s.io m",
+      "patch --filename -",
       `delete namespace ${namespace}`,
       `create namespace ${namespace}`,
       `get ${resources} --namespace`,
     ]);
+    // The finalizers go in one run, which patches each object of its list that holds one, by its kind, its name and
+    // its namespace alone.
+    const patch = requests.findIndex((args) => args[0] === "patch");
+
+    expect(requests[patch]).toEqual([
+      ...["patch", "--filename", "-", "--type", "merge"],
+      ...["--patch", JSON.stringify({ metadata: { finalizers: null } })],
+    ]);
+    expect(JSON.parse(inputs[patch] ?? "")).toEqual({
+      apiVersion: "v1",
+      kind: "List",
+      items: [{ apiVersion: "cluster.x-k8s.io/v1beta2", kind: "Machine", metadata: { name: "m", namespace } }],
+    });
+    // Its limit, 15 minutes, about twice what the 3,200 objects of the large management cluster took a run each.
+    expect(timeouts[patch]).toBe(15 * 60_000);
   });
 });
 
@@ -3352,6 +3407,8 @@ describe("the kinds that the scripts read in a namespace", () => {
       "freelens-capi-definitions": [...FIXTURE_RESOURCES, ...KAMAJI_RESOURCES],
       "freelens-capi-management": FIXTURE_RESOURCES,
       [KAMAJI_CLUSTER]: [...FIXTURE_RESOURCES, ...KAMAJI_RESOURCES],
+      // The cluster with no definition of Cluster API holds no fixture, so no kind (SPEC-0006, P18).
+      "freelens-capi-bare": [],
     });
   });
 

@@ -12,15 +12,23 @@
 //
 // It holds the entries of M1 on the cluster of the definitions and on the demo cluster, the sidebar among the latter,
 // which the walk opens there alone (P7). A view that no entry opens yet is listed as pending, with the pull request
-// that brings it (`PENDING_VIEWS`): the page of the overview of SPEC-0006, which came to `main` before this part, and
-// its entry of the sidebar, until the pull request of the sessions of the overview brings their entries (P17).
+// that brings it (`PENDING_VIEWS`). The page of the overview of SPEC-0006 came to `main` before this part, and its
+// entries came with the pull request of its sessions, which landed after it (P17); its entry of the sidebar, which the
+// walk opens on the demo cluster alone, is pending until the walk of the demo, joined with that pull request, opens it.
 //
 // A module with no effect: the sessions of the walk import it, as do its unit tests and the command of the pass.
 
 import { SET_STATES } from "./sets.mts";
 
 // Where an entry opens its state (P5).
-export type Place = "sidebar" | "clusters" | "cluster-details" | "host-details" | "cluster-tree" | "node-details";
+export type Place =
+  | "sidebar"
+  | "clusters"
+  | "cluster-details"
+  | "host-details"
+  | "cluster-tree"
+  | "node-details"
+  | "overview";
 
 // The cluster that an entry is opened on: the demo cluster of `pnpm demo:up`, or the cluster of the definitions with
 // the fixtures of every state (P7).
@@ -119,11 +127,13 @@ export interface Shot {
 }
 
 // What an entry opens: the page of the Clusters, with the Cluster whose details are open; the page of the tree, with its
-// Cluster and the node whose details are open; or the list of the host for the Clusters, with the details of the host
-// of a Cluster, where the panel of the extension opens (P7). A parameter is written as the address holds it.
+// Cluster and the node whose details are open; the overview, with the value of its filter; or the list of the host for
+// the Clusters, with the details of the host of a Cluster, where the panel of the extension opens (P7). A parameter is
+// written as the address holds it.
 export type Way =
   | { readonly page: "clusters"; readonly details?: string }
   | { readonly page: "cluster-tree"; readonly cluster?: string; readonly details?: string }
+  | { readonly page: "overview"; readonly show?: string }
   | { readonly hostList: "clusters.cluster.x-k8s.io"; readonly details: string };
 
 // A step after the page is open, each a click on an element found by its exact name, a key, or an action of the walk
@@ -219,9 +229,18 @@ export const CLUSTERS_COLUMN_IDS = [
 
 export const TREE_COLUMNS = ["Name", "Replicas", "Version", "Activity", "Condition", "Status", "Age"] as const;
 
+// The ids of the heads of the columns of the list of the overview, whose cells the rule of the empty cells reads
+// (SPEC-0006, P6).
+export const OVERVIEW_COLUMN_IDS = ["name", "namespace", "where", "activity", "condition", "status", "age"] as const;
+
+// The titles of the columns of the list of the overview, as the walk reads them from the head of that list alone, apart
+// from the tables of its parts (SPEC-0006, P6).
+export const OVERVIEW_COLUMNS = ["Name", "Namespace", "Where", "Activity", "Condition", "Status", "Age"] as const;
+
 // The registrations of M1 (R7), as the entries name them.
 const CLUSTERS_PAGE: ViewRef = { field: "clusterPages", id: "clusters" };
 const TREE_PAGE: ViewRef = { field: "clusterPages", id: "cluster-tree" };
+const OVERVIEW_PAGE: ViewRef = { field: "clusterPages", id: "overview" };
 const CLUSTER_PANEL: ViewRef = {
   field: "kubeObjectDetailItems",
   kind: "Cluster",
@@ -545,6 +564,71 @@ export const DEFINITIONS_ENTRIES: readonly Entry[] = [
   ),
 ];
 
+// The entries of the overview of SPEC-0006 on the cluster of the definitions, which the pull request of its sessions
+// adds (P17): the page with every Cluster of every state in its list, read by the rules of P10 that it draws something
+// for, its parts by the test ids that its sessions read and its list by the titles of its columns, each found once; the
+// search of its list that matches nothing; and the page on a namespace that holds no Cluster, its state Empty
+// (SPEC-0006, P15).
+export const OVERVIEW_ENTRIES: readonly Entry[] = [
+  {
+    view: OVERVIEW_PAGE,
+    place: "overview",
+    state: "every-state",
+    cluster: "definitions",
+    way: { page: "overview", show: "all" },
+    namespaces: "every-state",
+    steps: [],
+    parts: [
+      { testId: "capi-overview-panels" },
+      { testId: "capi-overview-why" },
+      { testId: "capi-overview-changes" },
+      { testId: "capi-overview-providers" },
+      { columns: OVERVIEW_COLUMNS },
+    ],
+    rules: ["nested-links", "empty-cells", "one-line", "tooltips", "overlap", "raw-digits", "colors", "contrast"],
+    window: true,
+    expects: [],
+    shots: [{ widths: PAGE_WIDTHS }],
+    judgment: [
+      CUT_VALUES,
+      WORDS,
+      "Whether the numbers, Why and What is changing say at a glance which Clusters need a look, and why",
+    ],
+  },
+  {
+    view: OVERVIEW_PAGE,
+    place: "overview",
+    state: "no-match",
+    cluster: "definitions",
+    way: { page: "overview", show: "all" },
+    namespaces: "every-state",
+    steps: [{ search: NO_MATCH_WORDS }],
+    parts: [{ testId: "capi-overview-providers" }],
+    rules: ["nested-links", "overlap", "empty-state"],
+    window: false,
+    expects: [],
+    shots: [{ widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
+  {
+    view: OVERVIEW_PAGE,
+    place: "overview",
+    state: "empty",
+    cluster: "definitions",
+    way: { page: "overview", show: "all" },
+    namespaces: "with-no-cluster",
+    steps: [],
+    // The state Empty of P15: the panels with their empty words, the providers as read, and the empty list of the
+    // host, under the buttons of the filter and the doors of the providers.
+    parts: [{ testId: "capi-overview-panels" }, { testId: "capi-overview-providers" }],
+    rules: ["nested-links", "overlap", "empty-state"],
+    window: false,
+    expects: [],
+    shots: [{ widths: BASE_WIDTH }],
+    judgment: [WORDS],
+  },
+];
+
 // The namespace of the Clusters of the demo, and their addresses by the state that the entries of the demo give them
 // (P7; TRY-IT.md).
 export const DEMO_NAMESPACE = "default";
@@ -792,25 +876,24 @@ export const DEMO_ENTRIES: readonly Entry[] = [
   ),
 ];
 
-// Every entry of the catalog: those of the cluster of the definitions, then those of the demo cluster (P7).
-export const CATALOG: readonly Entry[] = [...DEFINITIONS_ENTRIES, ...DEMO_ENTRIES];
+// Every entry of the catalog: those of the cluster of the definitions, the overview among them, then those of the demo
+// cluster (P7).
+export const CATALOG: readonly Entry[] = [...DEFINITIONS_ENTRIES, ...OVERVIEW_ENTRIES, ...DEMO_ENTRIES];
 
 // The places that are opened on every state of the fixtures: the page of the Clusters, through its one entry
 // `every-state`, the details of a Cluster and the tree (P5, P7).
 export const EVERY_STATE_PLACES: readonly Place[] = ["clusters", "cluster-details", "cluster-tree"];
 
-// The registrations that no entry opens yet, each with the pull request that brings its entries: the page of the
-// overview with the pull request of its sessions, the fourth of SPEC-0006 (P17), and its entry of the sidebar, which the
-// walk opens on the demo cluster alone (P7), with the walk of the demo once it has joined that pull request. The cases
-// of the registrations accept them with no entry, and fail on one of them that has an entry, or that is not registered;
-// and the list ends with the session of the walk of the demo, `PENDING_UNTIL`, whose file is there: a unit case names
-// the two views of the overview as the only ones pending, so that the join with the sessions of the overview has to
-// leave nothing pending.
+// The registrations that no entry opens yet, each with the pull request that brings its entries: the entry of the
+// sidebar of the overview, which the walk opens on the demo cluster alone (P7), with the walk of the demo, joined with
+// the pull request of the sessions of the overview, the fourth of SPEC-0006, which added the entries of its page (P17).
+// The cases of the registrations accept them with no entry, and fail on one of them that has an entry, or that is not
+// registered; and the list ends with the session of the walk of the demo, `PENDING_UNTIL`, whose file is there: a unit
+// case names the entry of the sidebar of the overview as the only view pending, until the entries of the overview on
+// the demo cluster leave nothing pending.
 export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
 
 export const PENDING_VIEWS: Readonly<Record<string, string>> = {
-  [viewName({ field: "clusterPages", id: "overview" })]:
-    "The fourth pull request of SPEC-0006, the sessions of the overview, which add its entries (SPEC-0007, P17)",
   [viewName({ field: "clusterPageMenus", id: "overview", parentId: "cluster-api" })]:
     "The join of this walk with the fourth pull request of SPEC-0006 (#50), the sessions of the overview: the walk on the demo cluster opens the entry of the sidebar of the overview once they are joined (SPEC-0007, P7)",
 };

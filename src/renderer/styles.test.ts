@@ -69,6 +69,53 @@ function columnsOf(text: string): Map<string, { grow: number; shrink: number; ba
   return columns;
 }
 
+// The body of the rule of a selector that starts a line, the rules nested in it included, up to its closing brace.
+function blockOf(text: string, selector: string): string {
+  const start = text.indexOf(`\n${selector} {`);
+
+  if (start === -1) return "";
+
+  const open = text.indexOf("{", start);
+  let depth = 0;
+
+  for (let index = open; index < text.length; index++) {
+    if (text[index] === "{") depth += 1;
+    if (text[index] === "}") depth -= 1;
+    if (depth === 0) return text.slice(open + 1, index);
+  }
+  return "";
+}
+
+// The flex of each column of the tables of the parts of the overview, from the rules of their classes nested in
+// `.table`: a class, or several in a list, with the flex and the minimum width that their cells take.
+function partColumnsOf(text: string): Map<string, { grow: number; shrink: number; basis: string; minWidth?: string }> {
+  const columns = new Map<string, { grow: number; shrink: number; basis: string; minWidth?: string }>();
+
+  for (const match of blockOf(text, ".table").matchAll(/((?:\.\w+\s*,\s*)*\.\w+)\s*\{([^{}]*)\}/g)) {
+    const flex = /flex:\s*([\d.]+)\s+([\d.]+)\s+([^;]+);/.exec(match[2]);
+    const minWidth = /min-width:\s*([^;]+);/.exec(match[2])?.[1];
+
+    if (!flex) continue;
+    for (const name of match[1].matchAll(/\.(\w+)/g)) {
+      columns.set(name[1], { grow: Number(flex[1]), shrink: Number(flex[2]), basis: flex[3].trim(), minWidth });
+    }
+  }
+  return columns;
+}
+
+// A length in em as pixels, at 14 px to the em, as the session of the overview measured the columns in Freelens 2.1.0.
+function pixelsOf(length: string | undefined): number {
+  const match = /^([\d.]+)em$/.exec(length?.trim() ?? "");
+
+  if (match === null) throw new Error(`Not a length in em: ${length}`);
+  return Number(match[1]) * 14;
+}
+
+// What a column takes at its smallest: its room when it never shrinks, its minimum width when it does.
+function smallestOf(column: { shrink: number; basis: string; minWidth?: string }): number {
+  return column.shrink === 0 ? Math.max(pixelsOf(column.basis), pixelsOf(column.minWidth)) : pixelsOf(column.minWidth);
+}
+
 describe("the stylesheets of the view", () => {
   const files = stylesheets(RENDERER);
 
@@ -348,6 +395,18 @@ describe("the overview of a management cluster (SPEC-0006, P4, P6, P9, P14, P16)
     expect(rule).toMatch(/min-height: 0;/);
   });
 
+  // The cell of a Cluster in "What is changing" is a flex box of the host, where a name that may shrink lost all of
+  // its width to the namespace after it in the first run of the session of the overview: the name keeps its width and
+  // the namespace gives way, cut with an ellipsis (P9).
+  it("keeps the width of the name of a Cluster in What is changing and cuts the namespace after it (P9)", () => {
+    const namespace = declarationsOf(overview, ".namespaceText");
+
+    expect(declarationsOf(overview, ".cluster .nameButton")).toMatch(/flex-shrink: 0;/);
+    expect(namespace).toMatch(/min-width: 0;/);
+    expect(namespace).toMatch(/overflow: hidden;/);
+    expect(namespace).toMatch(/text-overflow: ellipsis;/);
+  });
+
   it("draws the focus of its buttons with a token of the theme, inside their box (P14)", () => {
     const rule = declarationsOf(overview, ".nameButton:focus-visible,\n.door:focus-visible");
 
@@ -392,5 +451,76 @@ describe("the columns of the list of the overview (SPEC-0006, P6)", () => {
     for (const name of domain.filter((column) => column !== "name")) {
       expect(columns.get("name")?.shrink, name).toBeLessThan(columns.get(name)?.shrink ?? 0);
     }
+  });
+
+  // In a window 1024 px wide the page gives the list 673 px, of which the head of the host takes 8 px before its first
+  // cell and its cell of the menu 55 px, at 14 px to the em, as the session of the overview measured them in Freelens
+  // 2.1.0: the columns at their smallest, those of state at their room and those of the domain at their minimum, fit
+  // in the rest, or the head of the list reaches past the page, which scrolls across (P6; kit, Interaction and
+  // performance; step 2 of the session).
+  it("fit at their smallest in the width that the page gives the list in a window 1024 px wide, so that the page does not scroll across (P6; kit, Interaction and performance)", () => {
+    const smallest = [...columns.values()].map(smallestOf);
+
+    expect(smallest.reduce((sum, width) => sum + width, 0) + 8 + 55).toBeLessThanOrEqual(673);
+  });
+});
+
+// The width, in pixels, of the narrowest column that a grid gives, from `repeat(auto-fill, minmax(<n>px, 1fr))`.
+function gridMinimumOf(declarations: string): number {
+  const match = /grid-template-columns:\s*repeat\(auto-fill,\s*minmax\((\d+)px,\s*1fr\)\);/.exec(declarations);
+
+  if (match === null) throw new Error(`No minimum width of a column in: ${declarations}`);
+  return Number(match[1]);
+}
+
+// What a rule takes in padding on its two sides across, in pixels, from its shorthand `padding: top right bottom left`.
+function acrossPaddingOf(declarations: string): number {
+  const match = /(?:^|\s)padding:\s*([^;]+);/.exec(declarations);
+
+  if (match === null) throw new Error(`No padding in: ${declarations}`);
+
+  const [top, right = top, , left = right] = match[1].trim().split(/\s+/);
+
+  return pixelsOf(right) + pixelsOf(left);
+}
+
+describe("the table of Why of the overview (SPEC-0006, P8, P9)", () => {
+  const overview = readFileSync(join(RENDERER, "pages", "overview-page.module.scss"), "utf8");
+  const page = readFileSync(join(RENDERER, "pages", "overview-page.tsx"), "utf8");
+  const columns = partColumnsOf(overview);
+  // The classes of the cells of its head, one for each column, in the order in which the page draws them.
+  const head = /tableId="capi-overview-why">\s*<TableHead>([\s\S]*?)<\/TableHead>/.exec(page)?.[1] ?? "";
+  const drawn = [...head.matchAll(/className=\{styles\.(\w+)\}/g)].map((match) => match[1]);
+
+  it("draws the columns that the case below adds up: the kind, the health, what it rests on, the objects and the Clusters", () => {
+    expect(drawn).toEqual(["kind", "health", "restsOn", "number", "number"]);
+  });
+
+  it("keeps the room of its column of state, Health, which never shrinks", () => {
+    expect(columns.get("health")?.shrink).toBe(0);
+    expect(columns.get("health")?.minWidth).toBeDefined();
+  });
+
+  // The narrowest table that its part can give it, in any window: the grid of the parts gives a part 440 px at the
+  // least, in one column or in two, and the part takes 1em of padding on each side of its table, 14 px each at 14 px to
+  // the em, so 440 - 2 * 14 = 412 px, both read from the stylesheet. In a window 1280 px wide, beside "What is
+  // changing", the table had 429 px and its columns at their smallest needed 434 px, as measured on the page in
+  // Freelens 2.1.0: the five minimums at 14 px to the em, 84, 140, 84, 63 and 63 px, which add up to the 434 px, so that
+  // the measure holds no padding or border beside them. The columns at their smallest fit in the narrowest table, and
+  // so in the 429 px of that window and in every other, or the table scrolls inside itself (P8, P9).
+  it("holds its columns, at their smallest, in the narrowest table that its part can give it, in any window, so that it does not scroll inside itself (P8, P9)", () => {
+    const gridMinimum = gridMinimumOf(declarationsOf(overview, ".parts"));
+    const padding = acrossPaddingOf(declarationsOf(overview, ".part"));
+    const smallest = drawn.map((name) => {
+      const column = columns.get(name);
+
+      if (column === undefined) throw new Error(`No rule for the column ${name}`);
+      return smallestOf(column);
+    });
+
+    expect(
+      smallest.reduce((sum, width) => sum + width, 0),
+      `the columns at their smallest, in the narrowest table, ${gridMinimum} px of the grid less ${padding} px of padding`,
+    ).toBeLessThanOrEqual(gridMinimum - padding);
   });
 });

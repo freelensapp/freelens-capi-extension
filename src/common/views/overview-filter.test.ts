@@ -3,9 +3,9 @@
 // `show` keeps and its count; `health:Healthy` keeping no Unhealthy Cluster, against a filter that matches the word as
 // the search of the host does (H10); `stale` keeping the Clusters of `paused` and of `kamaji-paused`, their health marked
 // Paused; `changing` leaving out a Cluster whose one activity is Unknown, as that of `kamaji-healthy`; `holds:`,
-// `reason:` and `provider:` from what the other parts computed; the counts waiting while a Cluster that they count waits
-// for an input; the list waiting for the first pass of the evaluation of the Machines; and the buttons, their order,
-// their words and the one pressed. What needs a look and what each Cluster holds come from the numbers of the overview,
+// `reason:` and `provider:` from what the other parts computed; the counts and the list waiting for the first pass of
+// the evaluation of the Machines, and then each count the rows that the list shows for its value, a Cluster that waits
+// for an input left out of both; and the buttons, their order, their words and the one pressed. What needs a look and what each Cluster holds come from the numbers of the overview,
 // and are given here by hand for the cases that read them.
 
 import { describe, expect, it } from "vitest";
@@ -74,7 +74,7 @@ describe("the values of show", () => {
     }
     expect(EVERY.some((cluster) => cluster.status?.health.health === "Unhealthy")).toBe(true);
     for (const word of ["Unhealthy", "Degraded", "Unknown", "Healthy"] as const) {
-      expect(countOf(parseShow(`health:${word}`), EVERY), word).toBe(
+      expect(countOf(parseShow(`health:${word}`), EVERY, true), word).toBe(
         EVERY.filter((cluster) => cluster.status?.health.health === word).length,
       );
     }
@@ -140,50 +140,92 @@ describe("the values of show", () => {
 });
 
 describe("the counts and the list", () => {
-  it("wait, the spinner in their place, while a Cluster that they count waits for an input", () => {
-    const waiting: FilterCluster[] = [...EVERY.slice(1), { ...EVERY[0], status: undefined, needsLook: undefined }];
+  // The values that rest on the results of the model, and those that rest on none.
+  const REASON = "Machine;unhealthy;Ready;False;NodeNotReady";
+  const ON_RESULTS = [
+    "",
+    "health:Healthy",
+    "health:Unhealthy",
+    "stale",
+    "changing",
+    "holds:Machine",
+    `reason:${REASON}`,
+  ];
+  const ON_NONE = ["all", "provider:cluster-api"];
 
-    expect(countOf(parseShow("health:Healthy"), waiting)).toBeUndefined();
-    expect(countOf(parseShow(""), waiting)).toBeUndefined();
-    expect(countOf(parseShow("all"), waiting)).toBe(EVERY.length);
-    expect(countOf(parseShow("health:Healthy"), EVERY)).toBeGreaterThan(0);
-  });
-
-  it("wait for reason while a Cluster waits, whose groups rest on the results of its objects, and stay numbers for all and provider, which rest on none", () => {
-    const reason = "Machine;unhealthy;Ready;False;NodeNotReady";
+  // The Clusters of every state, served by `cluster-api`, the first in a group of "Why", and the last waiting for an
+  // input: its result, what needs a look, what it holds and its groups of "Why" are not given yet, while the providers
+  // that serve it are.
+  function counted(): FilterCluster[] {
     const [first, ...others] = EVERY;
-    const counted: FilterCluster[] = [
-      { ...first, reasons: [reason], providers: ["cluster-api"] },
+
+    return [
+      { ...first, needsLook: true, holds: ["Machine"], reasons: [REASON], providers: ["cluster-api"] },
       ...others.map((cluster) => ({ ...cluster, providers: ["cluster-api"] })),
     ];
-    // The last Cluster waits for an input: its result, what needs a look, what it holds and its groups of "Why" are
-    // not given yet, while the providers that serve it are.
-    const waiting: FilterCluster[] = [
-      ...counted.slice(0, -1),
-      { ...counted[counted.length - 1], status: undefined, needsLook: undefined, holds: undefined, reasons: undefined },
-    ];
+  }
 
-    expect(countOf(parseShow(`reason:${reason}`), counted)).toBe(1);
-    expect(countOf(parseShow(`reason:${reason}`), waiting)).toBeUndefined();
-    expect(countOf(parseShow("holds:Machine"), waiting)).toBeUndefined();
-    expect(countOf(parseShow("all"), waiting)).toBe(EVERY.length);
-    expect(countOf(parseShow("provider:cluster-api"), waiting)).toBe(EVERY.length);
-    expect(filteredClusters(parseShow(`reason:${reason}`), waiting, true)).toEqual({ state: "shown", ids: [first.id] });
-    expect(filteredClusters(parseShow("provider:cluster-api"), waiting, true)).toEqual({
-      state: "shown",
-      ids: EVERY.map(({ id }) => id),
-    });
+  function waiting(): FilterCluster[] {
+    const clusters = counted();
+    const last = clusters[clusters.length - 1];
+
+    return [
+      ...clusters.slice(0, -1),
+      { ...last, status: undefined, needsLook: undefined, holds: undefined, reasons: undefined },
+    ];
+  }
+
+  it("wait, the spinner in the place of a count and no row, until the first pass of the evaluation of the Machines has ended, for every value that rests on the results of the model, all and provider numbers at once", () => {
+    for (const clusters of [counted(), waiting()]) {
+      for (const value of ON_RESULTS) {
+        expect(countOf(parseShow(value), clusters, false), value).toBeUndefined();
+        expect(filteredClusters(parseShow(value), clusters, false), value).toEqual({ state: "pending" });
+      }
+      for (const value of ON_NONE) {
+        expect(countOf(parseShow(value), clusters, false), value).toBe(EVERY.length);
+        expect(filteredClusters(parseShow(value), clusters, false), value).toEqual({ state: "pending" });
+      }
+    }
   });
 
-  it("show no row until the first pass of the evaluation of the Machines has ended, whatever the value", () => {
-    expect(filteredClusters(parseShow("all"), EVERY, false)).toEqual({ state: "pending" });
-    expect(filteredClusters(parseShow("all"), EVERY, true)).toEqual({ state: "shown", ids: EVERY.map(({ id }) => id) });
+  it("end their wait on the same event, the end of the first pass, and then each count is the number of the rows that the list shows for its value, a Cluster that waits for an input left out of both, so that no row is drawn beside the spinner of a count (P7, P12)", () => {
+    const last = EVERY[EVERY.length - 1].id;
+
+    for (const clusters of [counted(), waiting()]) {
+      for (const value of [...ON_RESULTS, ...ON_NONE]) {
+        const shown = filteredClusters(parseShow(value), clusters, true);
+
+        expect(shown.state, value).toBe("shown");
+        expect(countOf(parseShow(value), clusters, true), value).toBe(shown.state === "shown" ? shown.ids.length : -1);
+      }
+      for (const button of filterButtons(parseShow(""), clusters, true)) {
+        expect(button.count, button.words).toBeDefined();
+      }
+    }
+    // The Cluster that waits is in no list and no count that rests on a result, and in those of all and provider.
+    expect(countOf(parseShow(`reason:${REASON}`), waiting(), true)).toBe(1);
+    expect(countOf(parseShow("holds:Machine"), waiting(), true)).toBe(1);
+    expect(countOf(parseShow("health:Healthy"), waiting(), true)).toBe(
+      EVERY.slice(0, -1).filter((cluster) => cluster.status?.health.health === "Healthy").length,
+    );
+    for (const value of ON_RESULTS) {
+      const shown = filteredClusters(parseShow(value), waiting(), true);
+
+      expect(shown.state === "shown" ? shown.ids : [], value).not.toContain(last);
+    }
+    for (const value of ON_NONE) {
+      expect(countOf(parseShow(value), waiting(), true), value).toBe(EVERY.length);
+      expect(filteredClusters(parseShow(value), waiting(), true), value).toEqual({
+        state: "shown",
+        ids: EVERY.map(({ id }) => id),
+      });
+    }
   });
 });
 
 describe("the buttons of the filter", () => {
   it("come in their order, Need a look first and pressed at first, Every Cluster last", () => {
-    const buttons = filterButtons(parseShow(""), EVERY);
+    const buttons = filterButtons(parseShow(""), EVERY, true);
 
     expect(buttons.map((button) => [button.words, button.pressed])).toEqual([
       ["Need a look", true],
@@ -199,15 +241,17 @@ describe("the buttons of the filter", () => {
   });
 
   it("add, while it holds, the button of a value that a card sets, which says what it keeps, pressed", () => {
-    const buttons = filterButtons(parseShow("holds:Machine"), EVERY);
+    const buttons = filterButtons(parseShow("holds:Machine"), EVERY, true);
 
     expect(buttons.map((button) => [button.words, button.pressed]).slice(-2)).toEqual([
       ["With Machines that need a look", true],
       ["Every Cluster", false],
     ]);
     expect(buttons[0].pressed).toBe(false);
-    expect(filterButtons(parseShow("health:Unknown"), EVERY).find((button) => button.pressed)?.words).toBe("Unknown");
-    expect(filterButtons(parseShow("holds:MachineSet"), EVERY)[0].pressed).toBe(true);
+    expect(filterButtons(parseShow("health:Unknown"), EVERY, true).find((button) => button.pressed)?.words).toBe(
+      "Unknown",
+    );
+    expect(filterButtons(parseShow("holds:MachineSet"), EVERY, true)[0].pressed).toBe(true);
   });
 });
 
@@ -299,15 +343,15 @@ describe("the filter on what the other parts computed", () => {
     expect(reasons.groups.map((group) => `${group.kind} | ${group.group.words} | ${group.restsOn}`)).toContain(
       "Machine | Unknown | Ready not written",
     );
-    expect(own(filterButtons(value, [cluster], reasons))).toMatchObject({
+    expect(own(filterButtons(value, [cluster], true, reasons))).toMatchObject({
       words: "With Machine objects Unknown: Ready not written",
       count: 1,
     });
-    expect(own(filterButtons(value, [cluster]))?.words).toBe("With Machine objects Unknown: Ready");
+    expect(own(filterButtons(value, [cluster], true))?.words).toBe("With Machine objects Unknown: Ready");
   });
 
   it("give the button of a provider Served by and its label, the words of its row", () => {
-    const buttons = filterButtons(parseShow("provider:infrastructure-docker"), EVERY);
+    const buttons = filterButtons(parseShow("provider:infrastructure-docker"), EVERY, true);
 
     expect(buttons.map((button) => [button.words, button.pressed]).slice(-2)).toEqual([
       ["Served by infrastructure-docker", true],

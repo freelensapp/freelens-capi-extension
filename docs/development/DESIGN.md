@@ -849,7 +849,19 @@ the way from it to the objects behind it, as the overview does (SPEC-0006):
   the list, and a read that is not followed is said there and over the list,
   as SPEC-0004, P34 says it of a list. The namespace filter of the host stands
   once in the header of the page, for every part but the providers, and the
-  header of the list leaves its own out (SPEC-0006, P3, P6, P20).
+  header of the list leaves its own out (SPEC-0006, P3, P6, P20). A part of the
+  providers with no row says in one sentence, in the place of its table, what
+  it looked for and that it found nothing, never a table with a header and no
+  row, as where Cluster API is not installed, where it names the definitions
+  alone; and only where the definitions were read and every source ended
+  without a refusal: otherwise it says what could not be read, and that
+  whether the cluster holds a provider is not known (SPEC-0006, P15, "Notes and
+  deviations", the fix rounds of the fourth pull request). The part says
+  nothing of its read, the spinner of the host in its place, until every read
+  that it says has ended, the `Provider` of `clusterctl` among them, which the
+  other views never wait for; then it says each refusal in one order, that of
+  the inventory first, so that its words never depend on the order in which
+  the reads end (the third fix round).
 - **The numbers.** One panel for each kind, its objects counted once, by the
   groups of "Words", as the user chose for the overviews of the host,
   `Common.App.Preferences.getOverviewStyle()` read in an observer: the
@@ -893,8 +905,11 @@ the way from it to the objects behind it, as the overview does (SPEC-0006):
   health, since it matches a word inside another, so the filter lives in the
   overview until the lists filter by state (SPEC-0006, P7). Until the first
   pass of the evaluation of the Machines has ended, the list shows the spinner
-  of the host and no row, since its first filter reads their results; then it
-  applies its filter (SPEC-0006, P5, P12).
+  of the host and no row, since its first filter reads their results, and so
+  does every count that rests on a result of the model; then the list applies
+  its filter and each count is the number of the rows that the list shows for
+  its value, a Cluster that waits for an input left out of both, so that no row
+  stands beside the spinner of a count (SPEC-0006, P5, P7, P12).
 - **The tables of the parts.** The `Table` of the host with no virtual rows,
   eight rows at first, then a button that shows every row in its place, the page
   growing, since no part scrolls inside; a click on a row does what its door

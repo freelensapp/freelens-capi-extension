@@ -18,13 +18,14 @@
 //   themselves; `reason:<group>`, those that hold an object of that group of "Why" (P8); `provider:<label>`, those that
 //   the provider serves (P10): a card, a group or a provider sets them, and the button of its own shows while it holds.
 //
-// A value that names no list keeps the Clusters that need a look (P2, P15). The counts count the Clusters read, each by
-// the results of the model, and a count that rests on them waits, the spinner of the host in its place, while one of
-// those Clusters waits for an input, `reason:` among them, whose groups rest on the results of its objects; `all`,
-// which keeps every Cluster read, and `provider:`, which rests on the references of the Clusters and of their Machines
-// and on the definitions, rest on no result and stay numbers. The list shows no row until the first pass of the
-// evaluation of the Machines has ended, whatever the value of `show`, since its first value rests on the results of the
-// Machines (P5, P12). The function reads what the other parts computed of each Cluster, and adds no rule of status.
+// A value that names no list keeps the Clusters that need a look (P2, P15). The list shows no row until the first pass
+// of the evaluation of the Machines has ended, whatever the value of `show`, since its first value rests on the results
+// of the Machines (P5, P12). A count that rests on the results of the model waits for the same event, the spinner of the
+// host in its place, and then counts the Clusters that the list shows for its value: those that it keeps, a Cluster
+// that waits for an input left out of both until it comes, so that no row is drawn while a count waits, and a count
+// opens the list that it counts (P7). `all`, which keeps every Cluster read, and `provider:`, which rests on the
+// references of the Clusters and of their Machines and on the definitions, rest on no result and are numbers at once.
+// The function reads what the other parts computed of each Cluster, and adds no rule of status.
 
 import { SHOW_HEALTHS } from "./overview-address";
 import { groupId, OVERVIEW_GROUPS } from "./overview-counts";
@@ -87,17 +88,17 @@ function showReasonId(show: Show & { readonly show: "reason" }): string {
   return [show.reason.kind, show.reason.group, ...show.reason.restsOn].map(encodeURIComponent).join(";");
 }
 
-// The number of the Clusters that a value keeps; undefined, the spinner, while one of them waits for an input.
-export function countOf(show: Show, clusters: readonly FilterCluster[]): number | undefined {
-  let count = 0;
+// Whether a value rests on the results of the model: every value but `all` and `provider:`.
+function restsOnResults(show: Show): boolean {
+  return show.show !== "all" && show.show !== "provider";
+}
 
-  for (const cluster of clusters) {
-    const kept = keeps(show, cluster);
-
-    if (kept === undefined) return undefined;
-    if (kept) count++;
-  }
-  return count;
+// The number of the Clusters that a value keeps, the rows that the list shows for it: undefined, the spinner, until the
+// first pass of the evaluation of the Machines has ended, for a value that rests on the results of the model; then the
+// Clusters that it keeps, one that waits for an input left out as the list leaves it out (P7, P12).
+export function countOf(show: Show, clusters: readonly FilterCluster[], firstPassEnded: boolean): number | undefined {
+  if (!firstPassEnded && restsOnResults(show)) return undefined;
+  return clusters.filter((cluster) => keeps(show, cluster) === true).length;
 }
 
 // The rows of the list: none, the spinner of the host in their place, until the first pass of the evaluation of the
@@ -164,12 +165,18 @@ function sameShow(one: Show, other: Show): boolean {
 // The buttons over the list, in their order: "Need a look", the words of the health, "Stale", "Changing", the button of
 // a value that a card, a group or a provider set while it holds, and "Every Cluster" last; the one of the value shown
 // pressed. A press of the pressed button of its own, or of "Need a look", gives the list its first value back. The
-// groups of "Why" give the button of a value of `reason:` their words.
-export function filterButtons(show: Show, clusters: readonly FilterCluster[], reasons?: Reasons): FilterButton[] {
+// groups of "Why" give the button of a value of `reason:` their words. The counts wait, as the list does, until the
+// first pass of the evaluation of the Machines has ended (`countOf`).
+export function filterButtons(
+  show: Show,
+  clusters: readonly FilterCluster[],
+  firstPassEnded: boolean,
+  reasons?: Reasons,
+): FilterButton[] {
   const button = (value: Show, words: string): FilterButton => ({
     show: value,
     words,
-    count: countOf(value, clusters),
+    count: countOf(value, clusters, firstPassEnded),
     pressed: sameShow(value, show),
   });
   const own = ownWords(show, reasons);

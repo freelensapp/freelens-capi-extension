@@ -50,6 +50,7 @@ export const PLACE_TITLES: Readonly<Record<Place, string>> = {
   "host-details": "The panel in the details of the host",
   "cluster-tree": "The page of the tree",
   "node-details": "The details of a node",
+  overview: "The overview",
 };
 
 // A line of the records of a walk (P13): the outcome of one check of one entry, a measure, a screenshot, a check that

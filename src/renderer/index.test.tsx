@@ -386,17 +386,15 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
     );
     expect(viewName({ field: "clusterPages", id: "clusters" })).toBe("clusterPages clusters");
     // The two entries of the sidebar of the Clusters are opened on the demo cluster alone, each by an entry of the
-    // demo. The page of the overview and its entry of the sidebar are pending until the sessions of the overview, the
-    // fourth pull request of SPEC-0006, bring their entries (SPEC-0007, P17), and no entry names them.
-    expect(Object.keys(PENDING_VIEWS)).toEqual([
-      "clusterPages overview",
-      "clusterPageMenus overview under cluster-api",
-    ]);
+    // demo. The page of the overview has its entries, which the sessions of the overview added, and its entry of the
+    // sidebar is pending until the walk of the demo, joined with them, opens it (SPEC-0007, P17): no entry names it.
+    expect(Object.keys(PENDING_VIEWS)).toEqual(["clusterPageMenus overview under cluster-api"]);
     expect(CATALOG.filter((entry) => entry.place === "sidebar").map((entry) => viewName(entry.view))).toEqual([
       "clusterPageMenus cluster-api",
       "clusterPageMenus clusters under cluster-api",
     ]);
     expect(CATALOG.some((entry) => viewName(entry.view) in PENDING_VIEWS)).toBe(false);
+    expect(CATALOG.some((entry) => viewName(entry.view) === "clusterPages overview")).toBe(true);
   });
 
   it("report a page more, by its field and its id", () => {

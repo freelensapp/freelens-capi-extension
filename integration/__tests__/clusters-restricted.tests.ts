@@ -9,38 +9,52 @@
 // cluster, and changes what that identity may read from one step to the next:
 //
 // 1. the Clusters refused in the namespace of `paused` alone: Partial, with the mark of the host for the failure of its
-//    load; over the whole cluster: Restricted; in the namespace of `healthy`: its Clusters; refused in both: Restricted,
-//    "not counted" in the place of the count, next to the mark of the host (P25, P26);
+//    load; over the whole cluster: Restricted; in the namespace of `healthy`: its Clusters; refused in both:
+//    Restricted, "not counted" in the place of the count, next to the mark of the host (P25, P26); and the overview,
+//    its notice of Partial and its panel of the Clusters Not counted, then, refused in both, its parts that could not
+//    be read (SPEC-0006, case 1);
 // 2. the Machines refused in the namespace of `paused` alone, then in both: the Clusters of both, a notice that names
-//    the Machines, with the permission, and activities that read Unknown, never Idle (P25);
+//    the Machines, with the permission, and activities that read Unknown, never Idle (P25); and the panel of the
+//    Machines of the overview Not counted (SPEC-0006, case 2);
 // 4. every kind of the page over the whole cluster, and no watch of every resource of the core group: the notice of a
 //    list that the host reads once and does not follow, and none with one namespace, where a label that kubectl sets
 //    reaches a search that showed no row, with no reload (P34);
 // 5. to 8. the tree of the Cluster of `healthy` (SPEC-0005, "With a restricted identity"): the Clusters refused in its
-//    namespace, Restricted in the place of the tree; the KubeadmConfigs, the Machines and the ClusterResourceSetBindings
-//    refused there, Partial, the notice of each kind and the tree that `tree-expectations.ts` writes for it, with the
-//    words of P12 in the cells of the nodes that cannot be read;
+//    namespace, Restricted in the place of the tree; the KubeadmConfigs, the Machines and the
+//    ClusterResourceSetBindings refused there, Partial, the notice of each kind and the tree that
+//    `tree-expectations.ts` writes for it, with the words of P12 in the cells of the nodes that cannot be read;
+// 10. the `Provider` objects of `clusterctl` refused, the other reads of the providers granted: the part of the
+//    providers of the overview alone says it, its row `infrastructure-docker` from its definitions (SPEC-0006, case
+//    10);
 // 3. S2, with an identity that may not list the definitions: a link to the infrastructure cluster when it may get its
 //    definition by its name, else text with the reason and the permission (P3); and the control plane of the Cluster of
-//    `kamaji-healthy`, a KamajiControlPlane, a link to the details of the host at the version that the contract label of
-//    its definition, read by its name, gives, with its row Tenant as the text of an extension not enabled, the case of
-//    P17 that this identity is shown, since the session installs no Kamaji extension and so its identity needs no grant
-//    on the TenantControlPlanes (SPEC-0028, "Tests");
-// 9. in the frame of case 3, the tree of `healthy` with the definition of the DevMachines refused: their nodes not read,
-//    with the reason and the permission, and the node of their kind; and with that definition, their rows;
+//    `kamaji-healthy`, a KamajiControlPlane, a link to the details of the host at the version that the contract label
+//    of its definition, read by its name, gives, with its row Tenant as the text of an extension not enabled, the case
+//    of P17 that this identity is shown, since the session installs no Kamaji extension and so its identity needs no
+//    grant on the TenantControlPlanes (SPEC-0028, "Tests");
+// 9. in the frame of case 3, the tree of `healthy` with the definition of the DevMachines refused: their nodes not
+//    read, with the reason and the permission, and the node of their kind; and with that definition, their rows;
+// 11. in the frame of case 3, the read of the providers granted: the part of the providers of the overview with the row
+//    of the inventory alone, its kinds and contracts N/A with the permission (SPEC-0006, case 11);
 // 12., 13. and 15. the read of the providers refused, granted over the whole cluster and not followed, and granted in
 //    some namespaces (SPEC-0006, "With a restricted identity"): every view whole, the overview among them in cases 12
 //    and 13, its part of the providers saying the refusal of each read with Not known, or the read made once and not
-//    followed, with the notice for the controllers over its parts.
+//    followed, with the notice for the controllers over its parts;
+// 14. last, an identity that may not list the namespaces: on a second kubeconfig file, whose context names the
+//    namespace of `healthy`, a cluster of its own, and then on the first cluster with that namespace among its
+//    accessible namespaces in its settings in the root window, the part of the providers and the details say that the
+//    read covered that namespace alone (SPEC-0006, case 14). The session empties those accessible namespaces at its
+//    start, failing there when it cannot, and again at its end, since the profile keeps them.
 //
 // A step that refuses a kind in a namespace that the frame read before loads the frame again: the API of the host keeps
-// the version of its last list in each namespace, and a watch would start from it and be refused. Case 3 runs last,
-// in a frame loaded again once its access refuses the list of the definitions, which the host makes as the frame
-// starts and keeps, and case 9 after it, in the same frame. After a load of the frame the session opens the page itself,
-// since the frame may start on the start page of the host. With TEST_SCREENSHOTS_DIR set, case 1 takes the
-// screenshots of Partial and of Restricted on the page of the Clusters, and cases 5 and 6 those of Restricted and
-// Partial on the tree, for the check of the themes, through the helper that the walk of the pass shares (SPEC-0005,
-// "Manual verification"; SPEC-0007, P8).
+// the version of its last list in each namespace, and a watch would start from it and be refused. Case 10 runs before
+// case 3, case 3 in a frame loaded again once its access refuses the list of the definitions, which the host makes as
+// the frame starts and keeps, cases 9 and 11 after it, in the same frame, and case 14 last. After a load of the frame
+// the session opens the page itself, since the frame may start on the start page of the host. With TEST_SCREENSHOTS_DIR
+// set, case 1 takes the screenshots of Partial and of Restricted on the page of the Clusters, and cases 5 and 6 those of
+// Restricted and Partial on the tree, for the check of the themes, through the helper that the walk of the pass shares
+// (SPEC-0005, "Manual verification"; SPEC-0007, P8), and cases 1, 2, 10, 11, 12 and 14 those of the overview and of the
+// details (SPEC-0006, "Manual verification", and the notes of its fourth pull request).
 //
 // The identity is a ServiceAccount in a namespace of its own, with a token from a TokenRequest, which the session
 // writes, with the API server and the authority of the kubeconfig of the scripts, into a kubeconfig file in the folder
@@ -48,10 +62,11 @@
 // step grants what it allows through roles that read alone, and waits until the cluster answers so for the identity.
 // The session writes only to the cluster of the definitions, through the scripts of the test environment, which check
 // the target before every request. A refusal that a case expects is left out of the errors when it arrives, by its
-// status and its address, the frame that sent it and the page that frame shows; any other refusal, and any other
-// error, fails the session; each case checks that the refusals that it waits for arrived. Its end, also when a case
-// failed, deletes the file, every object of RBAC, the ServiceAccount and its namespace, and checks that they are gone.
-// The token is never logged.
+// status and its address, the frame that sent it and the page that frame shows; any other refusal, and any other error,
+// fails the session; each case that leaves out refusals of its own checks that they arrived, but cases 10 and 14, whose
+// refusals are those of the read of the providers, left out for the whole session, and the list of the namespaces,
+// which a frame need not send again. Its end, also when a case failed, deletes the files, every object of RBAC, the
+// ServiceAccount and its namespace, and checks that they are gone. The token is never logged.
 
 import { existsSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
@@ -71,18 +86,21 @@ import { refusalsNotSeen } from "./expected-refusals";
 import {
   appReady,
   catalogLists,
+  clusterFrameHost,
   connectApp,
   disconnectCluster,
   environmentStep,
   expectNoKamajiExtension,
   extensionPageAddress,
   installExtension,
+  navigate,
   navigateCluster,
   openCluster,
   openExtensionPage,
   reloadClusterFrame,
   selectNamespaces,
 } from "./extension-helpers";
+import { EXPECTED_PANELS, parsedGroup } from "./overview-expectations";
 import {
   accessObjects,
   accessReviews,
@@ -94,6 +112,7 @@ import {
   IDENTITY,
   IDENTITY_USER,
   INFRASTRUCTURE_DEFINITION,
+  INVENTORY,
   identityObjects,
   KAMAJI_CONTROL_PLANE_DEFINITION,
   kubeconfigOf,
@@ -254,8 +273,41 @@ const KIND_NOT_READ = "Not read. Its kind could not be read in the namespace of 
 const DEFINITION_REFUSED =
   "Not read. Its definition could not be read: reading it takes get on customresourcedefinitions of apiextensions.k8s.io, for that definition.";
 
-// The page of the Clusters in the frame of a cluster.
+// The page of the Clusters in the frame of a cluster, and the overview (SPEC-0006).
 const PAGE = extensionPageAddress("clusters");
+const OVERVIEW_PAGE = extensionPageAddress("overview");
+
+// The accesses of cases 10, 11 and 14 of the overview (SPEC-0006, "With a restricted identity"): the read of the
+// providers over the whole cluster but the `Provider` of `clusterctl` (case 10); the same read, whole, in the frame of
+// case 3, which may not list the definitions (case 11); and an identity that may not list the namespaces, whose
+// kubeconfig names the namespace of healthy, with that read in that namespace alone (case 14).
+const PROVIDERS_BUT_THE_INVENTORY: Access = {
+  scope: "namespaces",
+  refused: [],
+  definitions: "list",
+  providers: { scope: "cluster", but: [INVENTORY.plural] },
+};
+const PROVIDERS_WITH_DEFINITIONS_BY_NAME: Access = {
+  scope: "namespaces",
+  refused: [],
+  definitions: [...NAMED_DEFINITIONS],
+  providers: { scope: "cluster" },
+};
+const NO_NAMESPACES: Access = {
+  scope: "namespaces",
+  refused: [],
+  definitions: "list",
+  namespaces: false,
+  startPage: ["default", HEALTHY],
+  providers: { scope: "namespaces", namespaces: [HEALTHY] },
+};
+// The `Provider` of `clusterctl` of the fixtures, in the namespace of no-status, the inventory of the cluster.
+const INVENTORY_ROW = { label: "infrastructure-docker", version: "v1.14.4", type: "InfrastructureProvider" };
+
+// The total of a panel of the overview over the objects of a state, as its expectations give it.
+function panelTotal(state: string, kind: string): number {
+  return (EXPECTED_PANELS[state]?.[kind] ?? []).map(parsedGroup).reduce((sum, group) => sum + group.count, 0);
+}
 
 // What the notices of the page say of a refusal (src/common/views/read-state.ts).
 const LIST_PERMISSION =
@@ -317,11 +369,16 @@ const definitions = (await appReady({ cluster: false })) ? await open() : undefi
 describe.skipIf(definitions === undefined)("the Clusters for a user who may read only part of the cluster", () => {
   const cluster = definitions as DefinitionsSession;
   const file = path.join(folder ?? "", IDENTITY.file);
+  // The second kubeconfig of case 14, which that case alone writes and removes.
+  const namespacedFile = path.join(folder ?? "", IDENTITY.namespacedFile);
   let session: AppSession | undefined;
   let frame: Frame | undefined;
   let frameHost = "";
   // The label of case 4, while it is set.
   let labelled: string | undefined;
+  // What the kubeconfig of the identity holds, which case 14 writes into a second file, with the namespace of its
+  // context.
+  let kubeconfigParts: { server: string; certificateAuthorityData: string; token: string } | undefined;
 
   function opened(): { session: AppSession; frame: Frame } {
     if (!session || !frame) {
@@ -558,6 +615,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
   // Removes what a run that was killed left: the file, every object of RBAC of the session, and its namespace.
   function removeLeftovers() {
     rmSync(file, { force: true });
+    rmSync(namespacedFile, { force: true });
     for (const object of existingObjects()) deleteObject(object);
     cluster.kubectl(["delete", "namespace", IDENTITY.namespace, "--ignore-not-found", "--wait", "--timeout", "180s"], {
       timeout: 4 * 60 * 1000,
@@ -576,6 +634,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     const { server, certificateAuthorityData } = cluster.apiServer();
 
     writeFileSync(file, kubeconfigOf(server, certificateAuthorityData, token), { mode: 0o600 });
+    kubeconfigParts = { server, certificateAuthorityData, token };
 
     session = await connectApp();
     await installExtension(session);
@@ -584,8 +643,9 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
 
     const app = session;
 
-    // The catalog that does not list the identity, or its frame that does not start, is a failure of the environment
-    // (SPEC-0007, P16), with the message that it had, as for the kind cluster (`openKindCluster`).
+    // The catalog that does not list the identity, accessible namespaces that the profile kept and that cannot be
+    // emptied, or its frame that does not start, is a failure of the environment (SPEC-0007, P16), with the message that
+    // it had, as for the kind cluster (`openKindCluster`).
     frame = await environmentStep(async () => {
       // `vi.waitFor`, as in `grant`: Vitest refuses `expect.poll` in a hook.
       await vi.waitFor(
@@ -598,6 +658,14 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         },
         { timeout: 120 * 1000, interval: 1000 },
       );
+      // The accessible namespaces of the cluster emptied before it opens, or the session fails here, saying why.
+      try {
+        await emptyAccessibleNamespaces(app);
+      } catch (error) {
+        throw new Error(
+          `The accessible namespaces of ${IDENTITY.context} could not be emptied in its settings: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
 
       return openCluster(app, IDENTITY.context);
     });
@@ -640,9 +708,12 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
       const app = session;
 
       await attempt(() => disconnectCluster(app, IDENTITY.context), undefined);
+      // Again at the end, also when the second part of case 14 could not empty them.
+      await attempt(() => emptyAccessibleNamespaces(app), undefined);
       await attempt(() => app.close(), undefined);
     }
     await attempt(() => rmSync(file, { force: true }), undefined);
+    await attempt(() => rmSync(namespacedFile, { force: true }), undefined);
     await attempt(() => {
       for (const object of existingObjects()) deleteObject(object);
       cluster.kubectl(
@@ -654,7 +725,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     // What the session made is gone: the file, the objects of RBAC, and the namespace with its ServiceAccount.
     const left = await attempt(
       () => [
-        ...(existsSync(file) ? [file] : []),
+        ...[file, namespacedFile].filter((each) => existsSync(each)),
         ...existingObjects().map((object) => `${object.kind} ${object.namespace}/${object.name}`),
         ...cluster
           .kubectl(["get", "namespace", IDENTITY.namespace, "--ignore-not-found", "--output", "name"])
@@ -686,11 +757,18 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     async () => {
       const { session, frame } = opened();
       const leftOutBefore = session.refusalsLeftOut().length;
-      const stop = expectRefusals([
+      const refusals = [
         ...refusedLists(CLUSTERS_IN_PAUSED, [HEALTHY, PAUSED], CLUSTERS_PAGE_KINDS),
         ...refusedLists(CLUSTERS_IN_PAUSED, "every", CLUSTERS_PAGE_KINDS),
         ...refusedLists(CLUSTERS_IN_BOTH, [HEALTHY, PAUSED], CLUSTERS_PAGE_KINDS),
-      ]);
+      ];
+      const stopPage = expectRefusals(refusals);
+      // The same refusals on the overview, which reads the kinds of the page of the Clusters (SPEC-0006, P3).
+      const stopOverview = expectRefusals(refusals, { page: OVERVIEW_PAGE });
+      const stop = () => {
+        stopPage();
+        stopOverview();
+      };
 
       try {
         // The frame has read no Cluster yet, so the first access needs no load of the frame of its own.
@@ -711,6 +789,29 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         expect(await partial.textContent()).toContain(LIST_PERMISSION);
         await page.locator(".header .load-error").waitFor(viewTimeout);
         await shot("clusters-partial");
+
+        // The overview, with the same namespaces (SPEC-0006, case 1): the notice of Partial over the parts, which names
+        // the Clusters and the permission; the panel of the Clusters Not counted, with the message of the refusal and
+        // the permission, never a zero, since the page holds a kind back in every namespace of a load that failed in
+        // one of them, and the host loads both namespaces together (SPEC-0006, "Notes and deviations", the panels of
+        // the third pull request and the fix round of the fourth); and the objects of paused counted nowhere, since
+        // their Cluster was not read (P4).
+        const overview = await openOverview();
+        const overviewPartial = overview.getByTestId("capi-notice-list-partial");
+
+        await overviewPartial.waitFor(viewTimeout);
+        expect(await overviewPartial.textContent()).toContain("The Clusters could not all be read");
+        expect(await overviewPartial.textContent()).toContain(LIST_PERMISSION);
+        await expect
+          .poll(() => panelState(overview, "Cluster"), viewTimeout)
+          .toMatch(/^Not counted: .+ Reading them takes list and watch on clusters of cluster\.x-k8s\.io\.$/);
+        expect(await panelState(overview, "Cluster")).toContain(refusalMessage(listPath(CLUSTERS, PAUSED)));
+        expect(await overview.getByTestId("capi-overview-panel-Cluster-title").count()).toBe(0);
+        await expect
+          .poll(() => panelTitle(overview, "Machine"), viewTimeout)
+          .toBe(`Machines (${panelTotal("healthy", "Machine")})`);
+        await shot("overview-partial");
+        await openPage();
 
         // Every namespace selected, which the host reads over the whole cluster, where grants in namespaces do not
         // reach: Restricted, never the empty list, with the message of the answer, which says that the user may not
@@ -756,6 +857,23 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         expect(await listedNames(page)).toEqual([]);
         expect(await page.locator(".NoItems").count()).toBe(0);
 
+        // The overview, refused in both (SPEC-0006, case 1): the list says in the place of its rows that the user may
+        // not list the Clusters, with "not counted", and every part but the providers says that the Clusters could not
+        // be read (P15).
+        const refusedOverview = await openOverview();
+
+        await refusedOverview.getByTestId("capi-notice-list-restricted").waitFor(viewTimeout);
+        expect(await refusedOverview.getByTestId("capi-notice-list-restricted").textContent()).toContain(
+          LIST_PERMISSION,
+        );
+        await refusedOverview.locator(".header").getByTestId("capi-overview-not-counted").waitFor(viewTimeout);
+        await expect
+          .poll(() => refusedOverview.getByTestId("capi-overview-clusters-unread").count(), viewTimeout)
+          .toBe(3);
+        await refusedOverview.getByTestId("capi-overview-providers").waitFor(viewTimeout);
+        await shot("overview-restricted");
+        await openPage();
+
         // The loads of the refused namespaces end before the refusals stop being expected.
         await settle(page);
         expectRefusalsSeen(
@@ -775,10 +893,16 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     async () => {
       const { session, frame } = opened();
       const leftOutBefore = session.refusalsLeftOut().length;
-      const stop = expectRefusals([
+      const refusals = [
         ...refusedLists(MACHINES_IN_PAUSED, [HEALTHY, PAUSED], CLUSTERS_PAGE_KINDS),
         ...refusedLists(MACHINES_IN_BOTH, [HEALTHY, PAUSED], CLUSTERS_PAGE_KINDS),
-      ]);
+      ];
+      const stopPage = expectRefusals(refusals);
+      const stopOverview = expectRefusals(refusals, { page: OVERVIEW_PAGE });
+      const stop = () => {
+        stopPage();
+        stopOverview();
+      };
 
       try {
         for (const step of [MACHINES_IN_PAUSED, MACHINES_IN_BOTH]) {
@@ -806,6 +930,25 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
           // its pause, which reads no Machine (SPEC-0003, "The closed sets").
           await expect.poll(() => activitiesOf(page, HEALTHY_CLUSTER), viewTimeout).toEqual(["Unknown"]);
           await expect.poll(() => activitiesOf(page, PAUSED_CLUSTER), viewTimeout).toEqual(["Paused", "Unknown"]);
+
+          // The overview (SPEC-0006, case 2): the panel of the Machines "Not counted", with the message of the refusal
+          // of paused, then of both, and the permission, never a zero (P4): refused in paused alone, the page holds the
+          // Machines back in both namespaces of the load, which the host makes together, as in case 1.
+          const overview = await openOverview();
+
+          await expect
+            .poll(() => panelState(overview, "Machine"), viewTimeout)
+            .toMatch(/^Not counted: .+ Reading them takes list and watch on machines of cluster\.x-k8s\.io\.$/);
+          // The message of the first refusal of the load, of one of the namespaces refused.
+          const said = await panelState(overview, "Machine");
+
+          expect(
+            refused.some((namespace) => said.includes(refusalMessage(listPath(MACHINES, namespace)))),
+            said,
+          ).toBe(true);
+          expect(await overview.getByTestId("capi-overview-panel-Machine-title").count()).toBe(0);
+          if (step === MACHINES_IN_BOTH) await shot("overview-not-counted");
+          await openPage();
 
           // The details of the Cluster of healthy say that the Machines could not be read, why, and the permission.
           await page
@@ -1072,6 +1215,81 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
   );
 
   it(
+    "case 10: the Provider objects of clusterctl refused over the whole cluster, the other reads of the providers granted, say so in the part of the providers alone, with the row infrastructure-docker from its definitions and its version and namespace N/A (SPEC-0006, P10, P15)",
+    async () => {
+      const { session, frame } = opened();
+
+      // The refusals of the inventory, over the whole cluster and in the namespaces of the filter, are those that the
+      // session leaves out for its whole length, as every refusal of the read of the providers.
+      await startStep(PROVIDERS_BUT_THE_INVENTORY, { reload: true });
+      await selectNamespaces(frame, [HEALTHY, PAUSED]);
+
+      const overview = await openOverview();
+
+      // The notice of the inventory, in the part of the providers alone, with the kind and the permission.
+      await expect
+        .poll(() => providersNoticesOf(overview), viewTimeout)
+        .toContain("The Provider objects of clusterctl could not be read.");
+      expect(await providersNoticesOf(overview)).toContain(
+        "list and watch on providers of clusterctl.cluster.x-k8s.io over the whole cluster",
+      );
+
+      // The row of the inventory from its definitions: its kinds and its contracts, its version and its namespace N/A.
+      const [, type, version, namespace, kinds, contract] = await providerCells(overview, INVENTORY_ROW.label);
+
+      expect(type).toBe(INVENTORY_ROW.type);
+      expect(version).toBe("N/A");
+      expect(namespace).toBe("N/A");
+      expect(Number(kinds)).toBeGreaterThan(0);
+      expect(contract).not.toBe("N/A");
+
+      // The reason of each N/A, in its tooltip: the inventory that could not be read, and the permission (P10).
+      const cellOf = (place: number) =>
+        overview
+          .getByTestId("capi-overview-provider")
+          .filter({
+            has: frame.getByTestId("capi-overview-provider-label").getByText(INVENTORY_ROW.label, { exact: true }),
+          })
+          .locator(":scope > .TableCell")
+          .nth(place)
+          .locator("> *")
+          .first();
+
+      for (const place of [2, 3]) {
+        const why = (await tooltipLines(frame, session.window, cellOf(place))).join(" ");
+
+        expect(why, `the cell ${place}`).toContain("could not be read");
+        expect(why, `the cell ${place}`).toContain("providers");
+      }
+
+      // No notice over the page for it, no mark of the host in the header of the list, and never Restricted: the parts
+      // as with the grant.
+      const overList = (await overview.locator('[data-testid^="capi-notice-"]').allTextContents()).join("\n");
+
+      expect(overList).not.toContain("Provider objects of clusterctl");
+      expect(await overview.locator(".KubeObjectListLayout .header .load-error").count()).toBe(0);
+      expect(await overview.getByTestId("capi-notice-list-restricted").count()).toBe(0);
+      await overview.getByTestId("capi-overview-panels").waitFor(viewTimeout);
+      await expect
+        .poll(() => panelTitle(overview, "Cluster"), viewTimeout)
+        .toBe(`Clusters (${panelTotal("healthy", "Cluster") + panelTotal("paused", "Cluster")})`);
+      await shot("overview-inventory-refused");
+
+      // The read refused again, in a frame loaded again, so that the notice of a read that is not followed, which the
+      // grant over the whole cluster gives the views (H22), does not reach the next case, as case 13 ends; the filter
+      // goes to `default` alone first, as `startStep` leaves it.
+      const page = await openPage();
+
+      await selectNamespaces(frame, ["default"]);
+      await page.locator(".NoItems").waitFor(viewTimeout);
+      await grant(PROVIDERS_REFUSED);
+      await reloadClusterFrame(session, frame);
+      expect(await session.errors()).toEqual([]);
+    },
+    stepTimeout,
+  );
+
+  it(
     "case 3: a user who may not list the definitions sees the infrastructure cluster as a link when it may get its definition by its name, else as text with the reason and the permission (S2, P3)",
     async () => {
       const { session, frame } = opened();
@@ -1192,6 +1410,72 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     stepTimeout,
   );
 
+  it(
+    "case 11: in the frame that may not list the definitions, with the read of the providers granted, the overview shows the row infrastructure-docker from the inventory alone, its kinds and contracts N/A with the permission (SPEC-0006, P15; SPEC-0004, P20)",
+    async () => {
+      const { session, frame } = opened();
+      // The list of the definitions, which the frame of case 3 could not make, on any page, if a view asks again.
+      const stop = expectRefusals([DEFINITIONS_PATH], { anyPage: true });
+
+      try {
+        // The frame of case 3, whose host could not list the definitions as it started: no load of its own.
+        await grant(PROVIDERS_WITH_DEFINITIONS_BY_NAME);
+        await selectNamespaces(frame, [HEALTHY]);
+
+        const overview = await openOverview();
+
+        // The inventory is read whatever the filter selects: its row, from it, with its version, its type and its
+        // namespace; its kinds and its contracts N/A with the permission; and no other row, since only the
+        // definitions name the others.
+        await expect
+          .poll(() => overview.getByTestId("capi-overview-provider-label").allTextContents(), viewTimeout)
+          .toEqual([INVENTORY_ROW.label]);
+
+        const [, type, version, namespace, kinds, contract] = await providerCells(overview, INVENTORY_ROW.label);
+
+        expect(type).toBe(INVENTORY_ROW.type);
+        expect(version).toBe(INVENTORY_ROW.version);
+        expect(namespace).toBe(statesOf(["no-status"])[0].namespace);
+        expect(kinds).toBe("N/A");
+        expect(contract).toBe("N/A");
+
+        const kindsWhy = await tooltipLines(
+          frame,
+          session.window,
+          overview.getByTestId("capi-overview-provider").locator(":scope > .TableCell").nth(4).locator("> *").first(),
+        );
+
+        expect(kindsWhy.join("\n")).toContain("list on customresourcedefinitions");
+        await shot("overview-definitions-refused");
+
+        // The access of case 9 again, the read refused, in a frame loaded again, so that the notice of the read that
+        // the grant over the whole cluster made once and does not follow (H22) does not reach the next case; the list of
+        // the definitions that the frame makes as it starts is refused as in case 3.
+        const page = await openPage();
+
+        await selectNamespaces(frame, ["default"]);
+        await page.locator(".NoItems").waitFor(viewTimeout);
+        await grant(EVERY_DEFINITION_BY_NAME);
+
+        // The refused list of the definitions comes from the store that the sidebar of the new frame subscribes as it
+        // mounts, after the reload returns: the case waits for it before it stops leaving it out, as case 3 does.
+        const leftOutBeforeReload = session.refusalsLeftOut().length;
+
+        await reloadClusterFrame(session, frame);
+        await expect
+          .poll(
+            () => refusalsNotSeen([DEFINITIONS_PATH], session.refusalsLeftOut().slice(leftOutBeforeReload)),
+            viewTimeout,
+          )
+          .toEqual([]);
+        expect(await session.errors()).toEqual([]);
+      } finally {
+        stop();
+      }
+    },
+    stepTimeout,
+  );
+
   // The Deployments of SPEC-0006, P21, made through the scripts in their namespace, with the status that the cluster
   // writes on each read back, as the session of the controllers reads it, before a view is read.
   async function makeControllers() {
@@ -1270,6 +1554,28 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     return overview;
   }
 
+  // The title of the ring of a panel of the overview, its noun and its total, as charts show it (SPEC-0006, P4).
+  async function panelTitle(overview: Locator, kind: string): Promise<string> {
+    return ((await overview.getByTestId(`capi-overview-panel-${kind}-title`).textContent()) ?? "").trim();
+  }
+
+  // The words of a panel of the overview that cannot count, in the place of its numbers (SPEC-0006, P4).
+  async function panelState(overview: Locator, kind: string): Promise<string> {
+    return ((await overview.getByTestId(`capi-overview-panel-${kind}-state`).textContent()) ?? "").trim();
+  }
+
+  // The cells of the row of a provider in the part of the providers, in words.
+  async function providerCells(overview: Locator, label: string): Promise<string[]> {
+    const row = overview
+      .getByTestId("capi-overview-provider")
+      .filter({ has: opened().frame.getByTestId("capi-overview-provider-label").getByText(label, { exact: true }) });
+
+    await row.waitFor(viewTimeout);
+    return row.evaluate((element) =>
+      [...element.querySelectorAll(":scope > .TableCell")].map((cell) => (cell.textContent ?? "").trim()),
+    );
+  }
+
   // The notices of the part of the providers of the overview, in words.
   async function providersNoticesOf(overview: Locator): Promise<string> {
     return (await overview.getByTestId("capi-overview-providers-notice").allTextContents()).join("\n");
@@ -1326,6 +1632,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         expect(await details.getByTestId("capi-details-notes").textContent()).toContain(
           "The availability of the controller of cluster-api is not known.",
         );
+        await shot("details-providers-refused");
         await closeDetails(details);
 
         // The panel in the details of the host.
@@ -1395,6 +1702,8 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         expect(new Set(await controllerWords(overview))).toEqual(new Set(["Not known"]));
         await overview.getByTestId("capi-overview-panels").waitFor(viewTimeout);
         expect(await overview.locator('[data-testid^="capi-notice-"]').count()).toBe(0);
+        await overview.getByTestId("capi-overview-providers").scrollIntoViewIfNeeded();
+        await shot("overview-providers-refused");
         await leaveTree();
         expect(await session.errors()).toEqual([]);
       } finally {
@@ -1643,6 +1952,215 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
       } finally {
         stop();
         removeObjects(cluster, CONTROLLERS_NAMESPACE);
+      }
+    },
+    stepTimeout,
+  );
+
+  // Case 14 of SPEC-0006, "With a restricted identity", last, since it opens a cluster of the identity of its own, and
+  // its second part after it, which sets the accessible namespaces of the cluster of the identity in its settings.
+  it(
+    "case 14: an identity that may not list the namespaces, whose kubeconfig names the namespace of healthy, reads the providers in that namespace alone, which the part of the providers and the details of healthy say, every controller Not known with that reason (SPEC-0006, P3, P20; H13)",
+    async () => {
+      const { session } = opened();
+      const parts = kubeconfigParts;
+      const first = { frame, frameHost };
+
+      if (parts === undefined) throw new Error("The kubeconfig of the identity was not written");
+
+      // A second kubeconfig file in the folder that the profile syncs, whose context names the namespace of healthy
+      // from its first write: a cluster of its own in the catalog, for which the host makes the proxy kubeconfig, with
+      // that namespace, as it first connects it. The first file could not serve: the host copies the namespace of the
+      // context into the proxy kubeconfig of a cluster once, at its first connect, made in the hook of the session
+      // with no namespace, and keeps that file while the cluster stays in the catalog (SPEC-0006, "Notes and
+      // deviations", the fix round of the fourth pull request).
+      const stops: (() => void)[] = [];
+
+      try {
+        await settle(await openPage());
+        // The list of the namespaces, which the grant below refuses, from the frame of the first cluster, on any page,
+        // from the grant until that cluster is disconnected.
+        stops.push(expectRefusals(["/api/v1/namespaces"], { anyPage: true }));
+        await grant(NO_NAMESPACES);
+        await disconnectCluster(session, IDENTITY.context);
+        writeFileSync(
+          namespacedFile,
+          kubeconfigOf(parts.server, parts.certificateAuthorityData, parts.token, HEALTHY, IDENTITY.namespacedContext),
+          { mode: 0o600 },
+        );
+        // The catalog that does not list the second file, or its frame that does not start, is a failure of the
+        // environment (SPEC-0007, P16), as in the hook of the session.
+        await environmentStep(() =>
+          expect.poll(() => catalogLists(session, IDENTITY.namespacedContext), { timeout: 120 * 1000 }).toBe(true),
+        );
+
+        // The leave-outs of the session for the frame of the identity, registered again for the frame of this cluster
+        // before it opens, by the host that its id in the catalog gives it: the frame lists the namespaces as it
+        // mounts, which the identity may not do, on any page, and the read of the providers is refused where this
+        // access refuses it.
+        const host = await clusterFrameHost(session, IDENTITY.namespacedContext);
+
+        stops.push(
+          session.expectRefusals([
+            ...refusedProviderReads(NO_NAMESPACES, [...NAMESPACES, CONTROLLERS_NAMESPACE]).map((refusal) => ({
+              frameHost: host,
+              ...refusal,
+            })),
+            { frameHost: host, path: "/api/v1/namespaces" },
+          ]),
+        );
+        frame = await environmentStep(() => openCluster(session, IDENTITY.namespacedContext));
+        frameHost = new URL(frame.url()).host;
+        if (frameHost !== host) {
+          throw new Error(`The frame of ${IDENTITY.namespacedContext} has the host ${frameHost}, not ${host}`);
+        }
+        await selectNamespaces(frame, [HEALTHY]);
+
+        // The part of the providers: read in the namespace of healthy alone, with the permission that covers the
+        // rest, and every controller Not known with that reason.
+        const overview = await openOverview();
+
+        await expect.poll(() => providersNoticesOf(overview), viewTimeout).toContain(`read in ${HEALTHY} alone`);
+        expect(await providersNoticesOf(overview)).toContain("Reading the rest takes");
+        await expect
+          .poll(async () => [...new Set(await controllerWords(overview))], viewTimeout)
+          .toEqual(["Not known"]);
+        await shot("overview-one-namespace");
+
+        // The details of healthy say it in their line.
+        const page = await openPage();
+        const details = await detailsOfHealthy(page);
+        const cover = details.getByTestId("capi-details-providers-cover");
+
+        await cover.first().waitFor(viewTimeout);
+        expect(await cover.first().textContent()).toContain(`in the namespace ${HEALTHY} alone`);
+        await closeDetails(details);
+        expect(await session.errors()).toEqual([]);
+      } finally {
+        // The cluster of the second file disconnected before its refusals stop being left out, and the file removed,
+        // also when a check failed; the frame of the session is the first one again, whose cluster the end disconnects.
+        try {
+          await disconnectCluster(session, IDENTITY.namespacedContext);
+        } finally {
+          for (const stop of stops) stop();
+          rmSync(namespacedFile, { force: true });
+          frame = first.frame;
+          frameHost = first.frameHost;
+        }
+      }
+    },
+    stepTimeout,
+  );
+
+  // The settings of the cluster of the identity in the root window, its section Namespace, where Accessible Namespaces
+  // lists the namespaces that the host takes for the cluster before it tries to list them (host,
+  // `main/cluster/cluster-connection.injectable.ts:648-651`), each written to the profile as it is added or removed.
+  // The cluster is the one of that name whose kubeconfig is the file of the identity, never another of the same name.
+  async function accessibleNamespaces(
+    app: AppSession,
+  ): Promise<{ input: Locator; items: () => Promise<string[]>; list: Locator }> {
+    const { window } = app;
+    const files = [
+      file,
+      ...(folder !== undefined && existsSync(folder) ? [path.join(realpathSync(folder), IDENTITY.file)] : []),
+    ];
+    const id = await window.evaluate(
+      ({ name, files }) =>
+        globalThis.FreelensExtensionApi.Renderer?.Catalog.catalogEntities
+          .getItemsForApiKind("entity.k8slens.dev/v1alpha1", "KubernetesCluster")
+          .find(
+            (entity) =>
+              entity.getName() === name &&
+              files.includes((entity.spec as { kubeconfigPath?: string }).kubeconfigPath ?? ""),
+          )
+          ?.getId(),
+      { name: IDENTITY.context, files },
+    );
+
+    if (id === undefined) throw new Error(`The catalog does not list ${IDENTITY.context} from the file ${file}`);
+    await navigate(window, `/entity/${id}/settings`);
+    await window.getByTestId("namespace-tab").click();
+    await window.getByTestId("namespace-header").waitFor(viewTimeout);
+
+    const input = window.locator('input[placeholder="Add new namespaces (comma-separated)..."]');
+    const list = window.locator(".EditableList").filter({ has: input });
+
+    await input.waitFor(viewTimeout);
+    return {
+      input,
+      list,
+      items: async () => (await list.locator(".el-item .el-value").allTextContents()).map((item) => item.trim()),
+    };
+  }
+
+  // Empties the accessible namespaces of the cluster of the identity, which the profile keeps: a run killed in the second
+  // part of case 14 can leave the namespace of healthy there, which the host would then take for the cluster in every
+  // case of a later run (host, `main/cluster/cluster-connection.injectable.ts:648-651`).
+  async function emptyAccessibleNamespaces(app: AppSession): Promise<void> {
+    const settings = await accessibleNamespaces(app);
+
+    for (let left = (await settings.items()).length; left > 0; left -= 1) {
+      await settings.list.locator(".el-item .el-value-remove .Icon").first().click();
+    }
+    // `vi.waitFor`, since the hooks call it, where Vitest refuses `expect.poll`.
+    await vi.waitFor(
+      async () => {
+        const items = await settings.items();
+
+        if (items.length > 0) {
+          throw new Error(`The accessible namespaces of ${IDENTITY.context} still list ${items.join(", ")}`);
+        }
+      },
+      { timeout: viewTimeout.timeout, interval: 500 },
+    );
+  }
+
+  it(
+    "case 14, second part: the namespace of healthy among the accessible namespaces of the cluster in its settings, for an identity that may not list the namespaces, reads the providers in that namespace alone, which the part of the providers and the details of healthy say (SPEC-0006, P3, P20; H13)",
+    async () => {
+      const { session } = opened();
+      // The list of the namespaces, which the identity may not make, on any page of the frame of its first cluster; the
+      // refusals of the read of the providers there are those that the session leaves out for its whole length.
+      const stop = expectRefusals(["/api/v1/namespaces"], { anyPage: true });
+
+      try {
+        // The cluster of the first file, disconnected by the first part, with the access of that part: the namespace of
+        // healthy added to its accessible namespaces, which the host takes as it connects it.
+        const settings = await accessibleNamespaces(session);
+
+        await settings.input.fill(HEALTHY);
+        await settings.input.press("Enter");
+        await expect.poll(settings.items, viewTimeout).toEqual([HEALTHY]);
+        // Its frame that does not start is a failure of the environment, as in the hook of the session (SPEC-0007, P16).
+        frame = await environmentStep(() => openCluster(session, IDENTITY.context));
+        frameHost = new URL(frame.url()).host;
+        await selectNamespaces(frame, [HEALTHY]);
+
+        const overview = await openOverview();
+
+        await expect.poll(() => providersNoticesOf(overview), viewTimeout).toContain(`read in ${HEALTHY} alone`);
+        expect(await providersNoticesOf(overview)).toContain("Reading the rest takes");
+        await expect
+          .poll(async () => [...new Set(await controllerWords(overview))], viewTimeout)
+          .toEqual(["Not known"]);
+
+        const page = await openPage();
+        const details = await detailsOfHealthy(page);
+        const cover = details.getByTestId("capi-details-providers-cover");
+
+        await cover.first().waitFor(viewTimeout);
+        expect(await cover.first().textContent()).toContain(`in the namespace ${HEALTHY} alone`);
+        await closeDetails(details);
+        expect(await session.errors()).toEqual([]);
+      } finally {
+        // The cluster disconnected before its refusals stop being left out, and its accessible namespaces emptied, also
+        // when a check failed, since they are written to the profile.
+        try {
+          await disconnectCluster(session, IDENTITY.context);
+        } finally {
+          stop();
+          await emptyAccessibleNamespaces(session);
+        }
       }
     },
     stepTimeout,

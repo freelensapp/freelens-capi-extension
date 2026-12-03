@@ -13,6 +13,7 @@ import {
   definition,
   FakeStore,
   hostObject,
+  INVENTORY_API,
   serve,
   TREE_APIS,
 } from "../../../test/host-stores";
@@ -259,6 +260,13 @@ describe("the states that are not the happy one (P15)", () => {
     expect(state.textContent).toContain("This cluster serves no kind of the Cluster API Operator.");
     expect(screen.getByTestId("capi-overview-providers")).toBeDefined();
     expect(heldProvidersRead()).toBeUndefined();
+    // No definition carries the label of a provider: the part says what it looked for in the place of its rows, never
+    // an empty table, and names the definitions alone, since the read of the providers does not start here (P15).
+    expect(screen.queryAllByTestId("capi-overview-provider")).toHaveLength(0);
+    expect(screen.getByTestId("capi-overview-providers-none").textContent).toBe(
+      "No provider was found: no definition carries the label cluster.x-k8s.io/provider.",
+    );
+    expect(within(screen.getByTestId("capi-overview-providers")).queryByText("Provider")).toBeNull();
   });
 
   it("says, when the definitions could not be listed, so with the message of the answer and the permission, in the place of the kinds of the operator and of the providers, never an empty part", async () => {
@@ -500,6 +508,54 @@ describe("the list (P6, P7, P12)", () => {
     expect(row?.textContent).toContain(props.sortingCallbacks.status(rolling) as string);
     expect(whereText).toMatch(/^(Control plane|MachineDeployments|MachineSets|Machines): /);
     expect((props.searchFilters[1](rolling) as string[]).join(" ")).toContain(whereText);
+  });
+
+  it("draws no row while a count of the filter waits: the counts end their wait with the list, at the end of the first pass, and then count the rows that the list shows, a Cluster that waits for an input left out of both (P7, P12)", async () => {
+    const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS]);
+    const first = ["freelens-capi-rolling-out"];
+    const both = ["freelens-capi-rolling-out", "freelens-capi-healthy"];
+    const drawn = () => ({
+      rows: screen.queryAllByTestId("host-row").length,
+      spinners: screen.queryAllByTestId("capi-overview-filter-spinner").length,
+    });
+    const counts = () =>
+      Object.fromEntries(
+        screen.getAllByTestId("capi-overview-filter").map((button) => {
+          const [, words, count] = /^(.*?) ?(\d*)$/.exec(button.textContent ?? "") ?? [];
+
+          return [words, count];
+        }),
+      );
+
+    hold(stores, ["healthy", "rolling-out"]);
+    select(first);
+    render(pageOf());
+    await loadEvery(first);
+    await loadEvery(first);
+
+    // Before the first pass: no row, and the spinner in the place of every count that rests on a result.
+    expect(drawn().rows).toBe(0);
+    expect(drawn().spinners).toBe(7);
+    expect(counts()["Every Cluster"]).toBe("1");
+
+    await runSlices();
+    expect(drawn()).toEqual({ rows: 1, spinners: 0 });
+
+    // The filter adds the namespace of healthy, where the frame has read the Clusters and not yet the other kinds: its
+    // Cluster waits for its inputs, and the list and the counts leave it out alike, with no spinner beside the row of
+    // rolling-out; Every Cluster, which rests on no result, counts it.
+    act(() => select(both));
+    await loadEvery(both, ["Cluster"]);
+    await runSlices();
+    expect(drawn()).toEqual({ rows: 1, spinners: 0 });
+    expect(counts()).toMatchObject({ "Need a look": "1", Healthy: "0", "Every Cluster": "2" });
+
+    // Its kinds read, the next pass takes it, in the counts and in the list alike.
+    await loadEvery(both);
+    await loadEvery(both);
+    await runSlices();
+    expect(drawn()).toEqual({ rows: 1, spinners: 0 });
+    expect(counts()).toMatchObject({ "Need a look": "1", Healthy: "1", "Every Cluster": "2" });
   });
 
   it("keeps, with show empty, the Clusters that need a look, and gives each its cell Where", async () => {
@@ -990,6 +1046,120 @@ describe("the reads of the page (P3, P20)", () => {
     expect(screen.getByTestId("capi-overview-panel-Cluster-title").textContent).toBe("Clusters (1)");
     // No notice over the parts for it: the notices of a list carry a test id of their own.
     expect(document.querySelector('[data-testid^="capi-notice-"]')).toBeNull();
+  });
+
+  it("say, with no row, that whether the cluster holds a provider is not known when the definitions could not be listed, never that none was found (P15)", async () => {
+    const known = new Map([...DEFINITIONS, DEV_CLUSTERS].map((each) => [each.metadata?.name, each]));
+    const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS]);
+    const namespaces = ["freelens-capi-healthy"];
+
+    runInAction(() => {
+      host.crdStore.failedLoading = true;
+    });
+    host.crdList.mockRejectedValue(
+      new Error("Failed to list the definitions", { cause: { kind: "Status", code: 403, message: "forbidden" } }),
+    );
+    host.crdGet.mockImplementation((name: string) => Promise.resolve(known.get(name) ?? null));
+    hold(stores, ["healthy"]);
+    select(namespaces);
+    render(pageOf());
+    await loadEvery(namespaces);
+    await runSlices();
+
+    expect(screen.queryAllByTestId("capi-overview-provider")).toHaveLength(0);
+    expect(screen.getByTestId("capi-overview-providers-none").textContent).toBe(
+      "Whether this cluster holds a provider is not known: the definitions could not be listed. Nothing that was read names a provider.",
+    );
+  });
+
+  it("say, with no row, what could not be read when every source of the read was refused, never that none was found (P15)", async () => {
+    for (const [path, resource] of [
+      ["/apis/apps/v1/deployments", "deployments.apps"],
+      ["/apis/operator.cluster.x-k8s.io/v1alpha2/coreproviders", "coreproviders.operator.cluster.x-k8s.io"],
+    ]) {
+      const error = new Error(`Failed to load ${path}`, {
+        cause: { kind: "Status", code: 403, message: `${resource} is forbidden: cannot list resource` },
+      });
+
+      host.cluster.set(path, {
+        items: [],
+        failures: ["", "freelens-capi-healthy", "default"].map((namespace) => ({ namespace, error })),
+      });
+    }
+
+    // The definitions read, none with the label of a provider, so that the part has no row.
+    const stores = serve(undefined, [definition("clusters.cluster.x-k8s.io", "cluster.x-k8s.io", "Cluster")]);
+    const namespaces = ["freelens-capi-healthy"];
+
+    hold(stores, ["healthy"]);
+    select(namespaces);
+    render(pageOf());
+    await loadEvery(namespaces);
+    await runSlices();
+
+    expect(screen.queryAllByTestId("capi-overview-provider")).toHaveLength(0);
+    expect(
+      screen.getAllByTestId("capi-overview-providers-notice").map((notice) => notice.textContent?.split(".")[0]),
+    ).toEqual(["The Deployments of the providers could not be read", "The CoreProviders could not be read"]);
+    expect(screen.getByTestId("capi-overview-providers-none").textContent).toBe(
+      "Whether this cluster holds a provider is not known: the Deployments of the providers and CoreProviders could not be read. Nothing that was read names a provider.",
+    );
+  });
+});
+
+// The refusals of the read of the providers for an identity that may read none of its sources, the Provider objects of
+// clusterctl among them: refused over the whole cluster, and again in the namespace of the filter (SPEC-0006, P3, P15).
+describe("the refusals of the read of the providers, whatever the order in which its reads end (P15)", () => {
+  const DEPLOYMENTS = "/apis/apps/v1/deployments";
+  // The words of the notices of the part in their order: the inventory first, then the sources of the read.
+  const WORDS = [
+    "The Provider objects of clusterctl could not be read.",
+    "The Deployments of the providers could not be read.",
+  ];
+
+  function refuse(path: string, resource: string) {
+    const error = new Error(`Failed to load ${path}`, {
+      cause: { kind: "Status", code: 403, message: `${resource} is forbidden: cannot list resource` },
+    });
+
+    host.cluster.set(path, {
+      items: [],
+      failures: ["", "freelens-capi-healthy"].map((namespace) => ({ namespace, error })),
+    });
+  }
+
+  function notices(): string[] {
+    return screen
+      .queryAllByTestId("capi-overview-providers-notice")
+      .map((notice) => `${(notice.textContent ?? "").split(".")[0]}.`);
+  }
+
+  it.each([
+    ["the Provider objects of clusterctl", INVENTORY_API.apiBase],
+    ["the Deployments", DEPLOYMENTS],
+  ])("say both refusals, in their order, when %s end last, and neither before", async (_last, path) => {
+    host.registerApi(INVENTORY_API, new FakeStore(INVENTORY_API));
+    refuse(INVENTORY_API.apiBase, "providers.clusterctl.cluster.x-k8s.io");
+    refuse(DEPLOYMENTS, "deployments.apps");
+
+    const release = host.deferLoadsOf(path);
+
+    await opened(["healthy"]);
+    await runSlices();
+
+    // One read ended, the other waits: the part says neither, the spinner in its place.
+    expect(notices()).toEqual([]);
+    expect(screen.getByTestId("capi-overview-providers-spinner")).toBeDefined();
+
+    release();
+    await act(async () => {
+      for (let turn = 0; turn < 10; turn++) await Promise.resolve();
+    });
+    await runSlices();
+
+    expect(notices().filter((words) => WORDS.includes(words))).toEqual(WORDS);
+    expect(notices().slice(0, 2)).toEqual(WORDS);
+    expect(screen.queryByTestId("capi-overview-providers-spinner")).toBeNull();
   });
 });
 

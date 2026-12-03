@@ -3296,6 +3296,63 @@ readers, under the delegation for M1:
   since an entry gets that rule only when its view draws an `a` or a `button`;
   an entry that draws none by then still reads nothing. The wait reads the page,
   so it has no unit case: only the walk in CI shows it.
+- Decided while fixing the fourth pull request of SPEC-0006, which landed second
+  (P17): the page of the overview has three entries on the cluster of the
+  definitions, in a place of its own, `overview`, opened at its address with
+  `show=all`, so that its list holds every Cluster of every state: the page, its
+  parts found by the test ids that its sessions read (its panels, "Why", "What
+  is changing", the providers and the names of its list), never by the titles of
+  columns, since its parts hold three tables beside the list, and read by the
+  rules of a list on its list alone, with the ids of its columns
+  (`OVERVIEW_COLUMN_IDS`), and by overlap, nested links, colors and contrast on
+  the whole page; the search of its list that matches nothing, its empty state
+  read as on the page of the Clusters, the rows of the search counted on its
+  list alone; and the page on a namespace that holds no Cluster, its state Empty
+  of SPEC-0006, P15, its panels and its providers there, read for its empty
+  list, its controls and its boxes, as the page of the Clusters with no Cluster
+  is, but for the controls, which the overview still draws, the buttons of its
+  filter and the doors of its providers. The count of the rows against the
+  header of the list stays with the page of the Clusters, whose header the
+  reader of the walk reads, the first of the frame. Its screenshots are those of
+  a page, 1280, 1024 and 1920 px wide, and its questions those of the cells and
+  the words, with whether the numbers, "Why" and "What is changing" say at a
+  glance which Clusters need a look, and why. The page leaves `PENDING_VIEWS`;
+  its entry of the sidebar stays there, with the walk of the demo. The overview
+  is not among the places opened on every state, whose entries open each state
+  apart. The cluster with no Cluster API of SPEC-0006, P18 is not a cluster of
+  the walk yet (P17, "A cluster"): its session reads the overview there. Only CI
+  shows whether the walk passes on the overview; a check that finds a defect of
+  the view is recorded and left to the main session, never a rule made looser.
+- Decided in the second fix round of that pull request: its run in CI waited
+  in vain for the parts of the entry `every-state` of the overview, whose test
+  ids the page draws in the state of its list, so the two other entries did
+  not open. The wait names the parts that it did not find, so that the next run
+  tells which; the parts of the entries stay as they are until it does.
+- Decided in its third fix round, after the next run in CI named the part,
+  `capi-overview-name`, and the whole walk run again before CI showed why: the
+  frame was at `overview?show=all&search=pre-review-no-match`, the list
+  "Filtered: 0 / 24". Freelens 2.1.0 keeps the words of the search of a list
+  for the frame, by the namespaces of the filter and the placeholder of the
+  input, and gives them back to the next list that mounts with the same ones,
+  in its input and in the address
+  (freelens:packages/core/src/renderer/components/input/search-input-url.tsx:
+  95-110; persistent-search-store.injectable.ts:12-38): the words of the entry
+  `no-match` of the page of the Clusters came back in the list of the
+  overview, which drew no row; the place of the overview alone, run before CI,
+  opened it. The walk was wrong, not the view: an entry that searches now
+  clears its search as it leaves (`leaveEntry`), with Escape in the input,
+  which the host clears at once in the address and in what it keeps
+  (search-input.tsx:64-80); a search left uncleared is a problem of the
+  entry. A clear of the search as the next entry opened came too early: the
+  input gives the words back as it mounts, after the address was read. The
+  same run of the place alone found the part wrong too: every row draws the
+  name, so the part was found 24 times and not once (P9). The list of the
+  overview is found, as the list of the page of the Clusters is, by the titles
+  of its columns (`OVERVIEW_COLUMNS`), which the walk reads from the head of
+  the list of the host where the page holds one, apart from the tables of its
+  parts, and from every head of the page else, as for the tree. The unit case
+  of the entries holds the part, seen failing on the part before; the reader
+  and the clear have no unit case, and the walk shows them.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on

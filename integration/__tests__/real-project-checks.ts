@@ -419,3 +419,38 @@ export function countersDifferences(row: DescribedRow, counters: ReadonlyMap<str
     .filter((cell) => view[cell] !== row[cell])
     .map((cell) => `${name}: ${cell} ${view[cell] || "nothing"} in the tree, ${row[cell] || "nothing"} in clusterctl`);
 }
+
+// A row of the table that `clusterctl upgrade plan` prints of the providers of a management group: its name, its
+// namespace, its type and its current version, the first four columns (SPEC-0006, "With the real project", 1; C3).
+export interface PlannedProvider {
+  readonly name: string;
+  readonly namespace: string;
+  readonly type: string;
+  readonly version: string;
+}
+
+// The rows of the tables of the standard output of `clusterctl upgrade plan`: the lines before the header of a table
+// skipped, each row up to the blank line that ends its table; no cell of the first four holds a space.
+export function upgradePlanRows(output: string): PlannedProvider[] {
+  const rows: PlannedProvider[] = [];
+  let inTable = false;
+
+  for (const line of output.replaceAll(COLORS, "").split("\n")) {
+    if (/^NAME\s+NAMESPACE\s+TYPE\s+CURRENT VERSION\b/.test(line)) {
+      inTable = true;
+      continue;
+    }
+    if (line.trim() === "") {
+      inTable = false;
+      continue;
+    }
+    if (!inTable) continue;
+
+    const [name, namespace, type, version] = line.trim().split(/\s+/);
+
+    if (name !== undefined && namespace !== undefined && type !== undefined && version !== undefined) {
+      rows.push({ name, namespace, type, version });
+    }
+  }
+  return rows;
+}
