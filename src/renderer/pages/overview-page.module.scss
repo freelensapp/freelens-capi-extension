@@ -98,10 +98,11 @@
     text-overflow: ellipsis;
   }
 
-  // The table of "Why" has 429 px in a window 1280 px wide, beside "What is changing", in Freelens 2.1.0, where its
-  // columns needed 434 px at their smallest: the column of state, Health, keeps its room, 10em, and the kind, which no
-  // other table draws, shrinks to a minimum that leaves the rest, so that the table does not scroll inside itself
-  // (P8, P9).
+  // The table of "Why" fits in the narrowest part that the grid of the parts gives it, in any window: 440 px less the
+  // 1em of padding of the part on each side, 412 px (it had 429 px in a window 1280 px wide, in Freelens 2.1.0, where
+  // its columns needed 434 px at their smallest). The column of state, Health, keeps its room, 10em, and the kind and
+  // what the group rests on, which no other table draws, shrink to 5em each, so that its columns need 406 px at their
+  // smallest and the table does not scroll inside itself (P8, P9).
   .kind {
     flex: 2 1 8em;
     min-width: 5em;
@@ -120,7 +121,13 @@
     min-width: 10em;
   }
 
-  .restsOn,
+  // What the group rests on, the second column of "Why" that shrinks to 5em: the column Through of "What is changing"
+  // keeps its 6em.
+  .restsOn {
+    flex: 3 1 10em;
+    min-width: 5em;
+  }
+
   .through {
     flex: 3 1 10em;
     min-width: 6em;

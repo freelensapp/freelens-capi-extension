@@ -465,6 +465,25 @@ describe("the columns of the list of the overview (SPEC-0006, P6)", () => {
   });
 });
 
+// The width, in pixels, of the narrowest column that a grid gives, from `repeat(auto-fill, minmax(<n>px, 1fr))`.
+function gridMinimumOf(declarations: string): number {
+  const match = /grid-template-columns:\s*repeat\(auto-fill,\s*minmax\((\d+)px,\s*1fr\)\);/.exec(declarations);
+
+  if (match === null) throw new Error(`No minimum width of a column in: ${declarations}`);
+  return Number(match[1]);
+}
+
+// What a rule takes in padding on its two sides across, in pixels, from its shorthand `padding: top right bottom left`.
+function acrossPaddingOf(declarations: string): number {
+  const match = /(?:^|\s)padding:\s*([^;]+);/.exec(declarations);
+
+  if (match === null) throw new Error(`No padding in: ${declarations}`);
+
+  const [top, right = top, , left = right] = match[1].trim().split(/\s+/);
+
+  return pixelsOf(right) + pixelsOf(left);
+}
+
 describe("the table of Why of the overview (SPEC-0006, P8, P9)", () => {
   const overview = readFileSync(join(RENDERER, "pages", "overview-page.module.scss"), "utf8");
   const page = readFileSync(join(RENDERER, "pages", "overview-page.tsx"), "utf8");
@@ -482,11 +501,16 @@ describe("the table of Why of the overview (SPEC-0006, P8, P9)", () => {
     expect(columns.get("health")?.minWidth).toBeDefined();
   });
 
-  // In a window 1280 px wide the part gives the table 429 px, beside "What is changing", and its columns at their
-  // smallest needed 434 px, as measured on the page in Freelens 2.1.0: the five minimums at 14 px to the em, 84, 140,
-  // 84, 63 and 63 px, which add up to the 434 px, so that the measure holds no padding or border beside them. The
-  // columns at their smallest fit in what the part gives, or the table scrolls inside itself (P8, P9).
-  it("holds its columns, at their smallest, in the width that its part gives it in a window 1280 px wide, so that it does not scroll inside itself (P8, P9)", () => {
+  // The narrowest table that its part can give it, in any window: the grid of the parts gives a part 440 px at the
+  // least, in one column or in two, and the part takes 1em of padding on each side of its table, 14 px each at 14 px to
+  // the em, so 440 - 2 * 14 = 412 px, both read from the stylesheet. In a window 1280 px wide, beside "What is
+  // changing", the table had 429 px and its columns at their smallest needed 434 px, as measured on the page in
+  // Freelens 2.1.0: the five minimums at 14 px to the em, 84, 140, 84, 63 and 63 px, which add up to the 434 px, so that
+  // the measure holds no padding or border beside them. The columns at their smallest fit in the narrowest table, and
+  // so in the 429 px of that window and in every other, or the table scrolls inside itself (P8, P9).
+  it("holds its columns, at their smallest, in the narrowest table that its part can give it, in any window, so that it does not scroll inside itself (P8, P9)", () => {
+    const gridMinimum = gridMinimumOf(declarationsOf(overview, ".parts"));
+    const padding = acrossPaddingOf(declarationsOf(overview, ".part"));
     const smallest = drawn.map((name) => {
       const column = columns.get(name);
 
@@ -494,6 +518,9 @@ describe("the table of Why of the overview (SPEC-0006, P8, P9)", () => {
       return smallestOf(column);
     });
 
-    expect(smallest.reduce((sum, width) => sum + width, 0)).toBeLessThanOrEqual(429);
+    expect(
+      smallest.reduce((sum, width) => sum + width, 0),
+      `the columns at their smallest, in the narrowest table, ${gridMinimum} px of the grid less ${padding} px of padding`,
+    ).toBeLessThanOrEqual(gridMinimum - padding);
   });
 });

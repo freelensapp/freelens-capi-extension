@@ -4875,11 +4875,14 @@ CI of 43e3283 (46980356331) and the run of its screenshots and planted write
   1280 px the table of "Why", beside "What is changing", had 429 px and its
   columns 434 at their smallest, so it scrolled 5 px inside itself, which
   step 2 does not read, since it reads the part and not its table. It fits
-  now, decided under the delegation for M1: the kind, which no other table
-  draws, shrinks to 5em, so that its columns need 420 px at their smallest
-  and Health keeps its room, 10em; a unit case of the stylesheet adds the
-  five minimums up against the 429 px, seen failing with the minimums before
-  (434 px).
+  now, in every window, decided under the delegation for M1: the grid of the
+  parts gives a part 440 px at the least, and the part takes 1em of padding on
+  each side of its table, 14 px each, so the narrowest table has 412 px; the
+  kind and what the group rests on, which no other table draws, shrink to 5em
+  each, so that its columns need 406 px at their smallest, and Health keeps
+  its room, 10em; a unit case of the stylesheet adds the five minimums up
+  against the 412 px, which it reads from the stylesheet, seen failing with
+  the minimums before (434 px) and with the kind alone lowered (420 px).
 - **"Clusters (23)" in the run of the screenshots, not step 8.** Step 8
   passed in every job of 46980386321, in the CI of 43e3283 and in a run of
   the session on 43e3283 before CI. "Clusters (23)" was step 2 of the job of the
@@ -4929,7 +4932,7 @@ runner, which no run of the session before CI met, before the change of the
 counts or after it; the walk at the end of the whole step of the tests, and
 case 12 of the restricted session with its reads ending in either order; the
 screenshots of the check of the themes. What only a run in Freelens shows: the
-table of "Why" at 1280 px, which no step reads and which fits by the sum of its
-minimums alone, as above. The session of the planted runs of the walk needs no
+table of "Why", which no step reads and which fits by the sum of its minimums
+alone, as above. The session of the planted runs of the walk needs no
 clear of the search: it loads the frame again after each plant, which empties
 what the host keeps of the searches of the frame.
