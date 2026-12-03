@@ -69,18 +69,19 @@ const TOOLTIPS = '[role="tooltip"], .Tooltip';
 // a frame that does not answer never takes the time of the others.
 const FRAME_READ_MS = 1000;
 
-// What one read of a frame finds: the scrollers not at their top, the tooltips open, and what still moves; and the
-// elements that the screenshot keeps in view that the frame holds, and how many of them show in the window as the
-// screenshot wants them.
+// What one read of a frame finds: the scrollers not at their top, the tooltips open, what still moves, and the element
+// that still shows its focus; and the elements that the screenshot keeps in view that the frame holds, and how many of
+// them show in the window as the screenshot wants them.
 interface FrameRead {
   readonly scrolled: readonly string[];
   readonly open: readonly string[];
   readonly moving: readonly string[];
+  readonly focused: readonly string[];
   readonly kept: number;
   readonly keptShown: number;
 }
 
-const NOTHING: FrameRead = { scrolled: [], open: [], moving: [], kept: 0, keptShown: 0 };
+const NOTHING: FrameRead = { scrolled: [], open: [], moving: [], focused: [], kept: 0, keptShown: 0 };
 
 // What the screenshot keeps in view (SPEC-0007, P12): the selector of the element that the case or the page brought into
 // the window, whose scrollers keep their scroll, and whether that element lies inside the window from its top to its
@@ -124,14 +125,23 @@ async function frameShows(frame: Frame): Promise<boolean> {
 
 // One read of a frame that shows: the scrollers of the page reset to their top and read back, every element inside the
 // page that scrolls included, but those that hold the element that `keep` selects, which the case or the page brought
-// into view; the tooltips open; what still moves, the charts whose canvas changes between two reads a moment apart and
-// the animations of a finite length that run; and whether the element that `keep` selects shows in the window. A frame
-// that went away while it was read holds nothing of the screenshot.
+// into view; the focus taken off the page and no element that shows a focus outline, read back; the tooltips open; what
+// still moves, the charts whose canvas changes between two reads a moment apart and the animations of a finite length
+// that run; and whether the element that `keep` selects shows in the window. A frame that went away while it was read
+// holds nothing of the screenshot.
 async function readFrame(frame: Frame, { keepScroll: keep, whole = false }: KeptInView): Promise<FrameRead> {
   return frame
     .evaluate(
       async ({ pages, tooltips, keep, whole }) => {
         const scrollers = new Set<Element>();
+
+        // The focus taken off the page: a screenshot is a page at rest, with no outline that a step before it left, the
+        // keyboard path, the expansion of the tree or the selected row of the tree (P12). The element of the frame of a
+        // cluster keeps the focus of the window, so that a key that a case presses after the screenshot still reaches
+        // that frame, whose own focus is taken off when it is read.
+        const active = document.activeElement as HTMLElement | null;
+
+        if (active !== null && active.tagName !== "IFRAME") active.blur?.();
 
         for (const page of document.querySelectorAll(pages)) {
           for (let at: Element | null = page; at !== null; at = at.parentElement) scrollers.add(at);
@@ -232,8 +242,22 @@ async function readFrame(frame: Frame, { keepScroll: keep, whole = false }: Kept
           return whole ? meets && box.top >= view.top - 0.5 && box.bottom <= view.bottom + 0.5 : meets;
         };
 
+        // No element shows a focus outline, read back as the scroll is.
+        const outlined = (() => {
+          try {
+            return [...document.querySelectorAll(":focus-visible")];
+          } catch {
+            return [...document.querySelectorAll(":focus")];
+          }
+        })().filter((element) => element.tagName !== "IFRAME");
+
         return {
           moving,
+          focused: outlined.map(
+            (element) =>
+              element.getAttribute("data-testid") ??
+              `${element.tagName.toLowerCase()}${element.getAttribute("role") === null ? "" : ` ${element.getAttribute("role")}`}`,
+          ),
           kept: kept.length,
           keptShown: kept.filter(inWindow).length,
           scrolled: [...scrollers]
@@ -275,6 +299,7 @@ async function frameProblems(
     problems: [
       ...found.scrolled.map((scrolled) => `the page is not at its top: ${scrolled}`),
       ...found.open.map((text) => `a tooltip is open: "${text}"`),
+      ...(found.focused ?? []).map((element) => `a focus shows: ${element}`),
       ...found.moving,
     ],
     kept: found.kept ?? 0,
@@ -299,7 +324,8 @@ function keptProblems(
 }
 
 // What a screenshot of a whole view fixes first (SPEC-0007, P12): the pointer away from the rows, and so no tooltip open,
-// which it waits for; the scroller of the page at its top in every frame that shows, the page of the extension, each of
+// which it waits for; the focus taken off the page in every frame that shows, and no element that shows a focus outline,
+// read back; the scroller of the page at its top in every frame that shows, the page of the extension, each of
 // its ancestors that scrolls and every element inside it that scrolls, reset as P12 resets the lists and read back, but
 // those that hold the element that the case scrolled into view itself to photograph it, or that the page brought into
 // view, as the page of the tree brings its selected node (`keepScroll`, its selector), whose scroll the screenshot keeps,

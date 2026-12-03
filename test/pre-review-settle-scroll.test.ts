@@ -163,6 +163,34 @@ describe("the lists inside the page, which settle resets as the page (SPEC-0007,
   }, 20000);
 });
 
+describe("the focus, which settle takes off the page (SPEC-0007, P12)", () => {
+  it("takes the focus off the element that holds it, which shows no outline in the screenshot", async () => {
+    const tree = document.createElement("div");
+
+    tree.dataset.testid = "capi-tree";
+    tree.tabIndex = 0;
+    document.body.append(tree);
+    tree.focus();
+    expect(document.activeElement).toBe(tree);
+
+    expect(await settle(windowOfDocument())).toEqual([]);
+    expect(document.activeElement).toBe(document.body);
+  }, 10000);
+
+  it("says an element that keeps its focus, by its test id", async () => {
+    const tree = document.createElement("div");
+
+    tree.dataset.testid = "capi-tree";
+    tree.tabIndex = 0;
+    // An element that takes its focus back as soon as it loses it.
+    tree.blur = () => undefined;
+    document.body.append(tree);
+    tree.focus();
+
+    expect(await settle(windowOfDocument())).toEqual(["a focus shows: capi-tree"]);
+  }, 10000);
+});
+
 describe("the frames that settle reads (SPEC-0007, P12)", () => {
   it("does not read the frame of a cluster that the window keeps with an opacity of 0, which Playwright counts as visible, and reads the one that shows", async () => {
     const shown = document.createElement("iframe");
