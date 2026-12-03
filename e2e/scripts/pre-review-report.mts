@@ -186,7 +186,8 @@ export interface RunFacts {
   readonly interrupted?: string;
   readonly left?: Readonly<Record<string, string>>;
   // Every screenshot of the folder of each theme, those of the sessions of P8 included, each with its size read from
-  // its file, which "Screenshots" lists (P12, P14); without them, the screenshots that the walks recorded.
+  // its file, which "Screenshots" lists (P12, P14); without them, the screenshots that the walks recorded. The size of
+  // those of the walks alone is checked against their names.
   readonly screenshots?: readonly Screenshot[];
   // The walks that were run again, with the times of both.
   readonly runAgain?: readonly string[];
@@ -201,18 +202,19 @@ export interface Screenshot {
   readonly size?: { readonly width: number; readonly height: number };
 }
 
-// The size that the name of a screenshot gives (P12): 1024 by 900 for a name that ends with `-1024`, 1920 by 1080 for
-// one that ends with `-1920`, and 1280 by 900 for every other, those of the sessions of P8 included, which the window has
-// when they take them.
+// The size that the name of a screenshot of a walk gives (P12): 1024 by 900 for a name that ends with `-1024`, 1920 by
+// 1080 for one that ends with `-1920`, and 1280 by 900 for every other.
 export function sizeOfName(file: string): { readonly width: number; readonly height: number } {
   if (file.endsWith("-1024.png")) return { width: 1024, height: 900 };
   if (file.endsWith("-1920.png")) return { width: 1920, height: 1080 };
   return { width: 1280, height: 900 };
 }
 
-// A screenshot whose size, read back from its file, is not the one that its name gives, of the walk or of a session, is
-// a failure of the environment, exit 2, as P12 and F3 have it for the large size: the window was not the size asked,
-// or the screenshot was taken in the pixels of the device on a screen with a scale.
+// A screenshot of a walk whose size, read back from its file, is not the one that its name gives is a failure of the
+// environment, exit 2, as P12 and F3 have it for the large size: the window was not the size asked, or the screenshot
+// was taken in the pixels of the device on a screen with a scale. The check holds for the screenshots of the walks
+// alone, whose sizes the walk sets: a session of P8 sets none and takes the window as it is, whose size "Screenshots"
+// says, read from the file, and which is no failure (SPEC-0007, "Notes and deviations").
 export function screenshotProblems(shot: Screenshot): string[] {
   const named = sizeOfName(shot.file);
 
@@ -221,6 +223,17 @@ export function screenshotProblems(shot: Screenshot): string[] {
     : [
         `${shot.theme}/${shot.file} is ${shot.size === undefined ? "no PNG" : `${shot.size.width} by ${shot.size.height}`}, not the ${named.width} by ${named.height} that its name gives`,
       ];
+}
+
+// The screenshots of the walks among those of the folders: each file that a walk of its theme recorded (P12, P13).
+export function walkScreenshots(screenshots: readonly Screenshot[], walks: readonly Walk[]): Screenshot[] {
+  const recorded = new Set(
+    walks.flatMap((walk) =>
+      walk.records.flatMap((record) => (record.type === "shot" ? [`${walk.theme}/${record.file}`] : [])),
+    ),
+  );
+
+  return screenshots.filter((shot) => recorded.has(`${shot.theme}/${shot.file}`));
 }
 
 // What a walk records of its run in `run.jsonl` of its folder, as it starts (P13, P14): its theme and its cluster, the
@@ -881,7 +894,7 @@ export function writeReport(
     }),
     ...sessions.environment,
     ...(facts.environment ?? []),
-    ...(facts.screenshots ?? []).flatMap(screenshotProblems),
+    ...walkScreenshots(facts.screenshots ?? [], walks).flatMap(screenshotProblems),
   ];
   const all = [...rows, ...sessions.rows, ...unstarted];
   // A run that a signal interrupted is incomplete whatever it ran (P2, P16).

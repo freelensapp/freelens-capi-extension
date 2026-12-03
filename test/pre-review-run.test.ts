@@ -281,16 +281,37 @@ describe("the screenshots of a run in its report (SPEC-0007, P12, P14)", () => {
     }
   });
 
-  it("fails the environment on a screenshot of a session in the pixels of a screen with a scale of 2, as on one of the walk", () => {
-    const output = runFolder({ width: 2560, height: 1800 });
+  it("says the size of a screenshot of a session, read from its file, and never fails on it, whatever the window of the application was", () => {
+    // The window of Freelens 2.1.0 opens at 1440 by 900, and a session sets no size of its own.
+    const output = runFolder({ width: 1440, height: 900 });
 
     try {
       const written = reportOfRun([output], runOf(), checkoutOf());
 
+      // The folder holds no line of the sessions, which is a failure of the environment of its own.
+      expect(written.text.split("\n")[2]).not.toContain("restricted-clusters-partial.png");
+      expect(sectionOf(written.text, "Screenshots")).toContain(
+        "- freelens-dark/restricted-clusters-partial.png: 1440 by 900",
+      );
+      expect(written.text).not.toContain("that its name gives");
+    } finally {
+      rmSync(output, { recursive: true, force: true });
+    }
+  });
+
+  it("fails the environment on a screenshot of the walk whose size is not the one that its name gives, in the pixels of a screen with a scale of 2", () => {
+    const output = runFolder({ width: 2560, height: 1800 });
+
+    try {
+      writeFileSync(join(output, "freelens-dark", "clusters-every-state-1024.png"), pngOf(2048, 1800));
+
+      const written = reportOfRun([output], runOf(), checkoutOf());
+
       expect(written.exit).toBe(2);
       expect(written.text.split("\n")[2]).toContain(
-        "freelens-dark/restricted-clusters-partial.png is 2560 by 1800, not the 1280 by 900 that its name gives",
+        "freelens-dark/clusters-every-state-1024.png is 2048 by 1800, not the 1024 by 900 that its name gives",
       );
+      expect(written.text.split("\n")[2]).not.toContain("restricted-clusters-partial.png");
       expect(sectionOf(written.text, "Screenshots")).toContain(
         "- freelens-dark/restricted-clusters-partial.png: 2560 by 1800",
       );
