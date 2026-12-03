@@ -17,6 +17,7 @@ import {
   leftProblems,
   listingOf,
   mainLogProblems,
+  measureOf,
   narrowedBy,
   newOutputProblems,
   newXvfbFolder,
@@ -477,6 +478,23 @@ describe("the start and the end of the application (P2; F6)", () => {
     });
     expect(newXvfbFolder([], ["xvfb-run.a1", "xvfb-run.b2"])).toEqual({
       note: "2 folder of xvfb-run was made by the start: none removed",
+    });
+  });
+});
+
+describe("what each part of a run took (F7)", () => {
+  it("write a measure of a part, from its start to its end in milliseconds, in seconds to a tenth, as a record that the report writes under Measured", () => {
+    expect(measureOf("the build of the extension, once for the run", 1_000, 13_340)).toEqual({
+      type: "measured",
+      text: "the build of the extension, once for the run: 12.3 s",
+    });
+    expect(measureOf("integration/__tests__/pre-review.tests.ts, its invocation of Vitest", 0, 754_060)).toEqual({
+      type: "measured",
+      text: "integration/__tests__/pre-review.tests.ts, its invocation of Vitest: 754.1 s",
+    });
+    expect(measureOf("the end of the application", 5_000, 5_900)).toEqual({
+      type: "measured",
+      text: "the end of the application: 0.9 s",
     });
   });
 });

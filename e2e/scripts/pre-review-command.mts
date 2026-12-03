@@ -7,16 +7,16 @@
 // effect, which its unit cases try: its arguments in its three forms, the themes and the sizes of its walks, the
 // profile of a theme, the folder of a run, the order of the sessions of each cluster and the variables of each, the
 // check of the profile that the application took, the processes that its end leaves and the folder of `xvfb-run` that
-// its start made, the environment of the start, and the exit of a run from its outcomes; and the error of a spawn that
-// failed, which it only listens for. `pre-review.mts` is the entry that `pnpm pre-review` runs, and the one module of
-// the command that acts.
+// its start made, the environment of the start, what each part of a run took, and the exit of a run from its outcomes;
+// and the error of a spawn that failed, which it only listens for. `pre-review.mts` is the entry that `pnpm pre-review`
+// runs, and the one module of the command that acts.
 
 import { realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import type { ChildProcess } from "node:child_process";
 
 import type { WalkCluster } from "./pre-review-catalog.mts";
-import type { SessionEnd, SessionsEnd } from "./pre-review-report.mts";
+import type { SessionEnd, SessionsEnd, WalkRecord } from "./pre-review-report.mts";
 
 // A theme of the host by its `metadata.name`, and its variant (P3; H3).
 export interface Theme {
@@ -293,6 +293,14 @@ export function sessionsOf(cluster: WalkCluster, walkOnly: boolean): string[] {
 // walk; never the sessions alone, so that a walk whose own Vitest failed after its closing line is judged too.
 export function sessionsClosing(sessions: readonly string[], ended: readonly SessionEnd[]): SessionsEnd {
   return { type: "end", sessions: sessions.slice(1), ended: [...ended] };
+}
+
+// What a part of a run took, from its start to its end, in seconds to a tenth: the build, the start of the application
+// to its endpoint, the apply of the fixtures, each invocation of Vitest and the end of the application, each a record of
+// a walk that the report writes under "Measured" (P14), so that the first runs give the measures of F7 from which the
+// ceilings of P2 are revised.
+export function measureOf(part: string, from: number, to: number): WalkRecord {
+  return { type: "measured", text: `${part}: ${((to - from) / 1000).toFixed(1)} s` };
 }
 
 // The name of a kind cluster of the scripts for a cluster of the walk (P2).

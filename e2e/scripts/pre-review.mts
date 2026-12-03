@@ -43,6 +43,7 @@ import {
   listingOf,
   MILESTONE,
   mainLogProblems,
+  measureOf,
   narrowedBy,
   newOutputProblems,
   newXvfbFolder,
@@ -226,6 +227,17 @@ function jsonLines<T>(file: string): T[] {
     });
 }
 
+// Appends what a part of the run took to the records of a walk, which the report writes under "Measured" (F7). A measure
+// that cannot be written is said and lost: it is no check, and it ends nothing.
+function recordMeasure(folder: string, cluster: WalkCluster, measure: WalkRecord): void {
+  try {
+    mkdirSync(folder, { recursive: true });
+    appendFileSync(join(folder, `${cluster}.records.jsonl`), `${cleanLine(JSON.stringify(measure), MACHINE)}\n`);
+  } catch (error) {
+    console.error(`A measure was not written: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
 // Runs the sessions of a walk, one file in each invocation of Vitest, with the reporter of the pass, whose lines it
 // writes cleaned in the folder of the theme, and closes the file of the sessions with the sessions that it ran (P2,
 // P13, P16).
@@ -250,6 +262,7 @@ function runSessions(cluster: WalkCluster, walkOnly: boolean, env: Record<string
       continue;
     }
 
+    const from = Date.now();
     const result = spawnSync(
       "pnpm",
       ["exec", "vitest", "run", "--config", config, file, `--reporter=${REPORTER}`, "--reporter=default"],
@@ -262,6 +275,7 @@ function runSessions(cluster: WalkCluster, walkOnly: boolean, env: Record<string
       signal: result.signal,
       limit: (result.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT",
     });
+    recordMeasure(folder, cluster, measureOf(`${file}, its invocation of Vitest`, from, Date.now()));
   }
   for (const line of jsonLines<SessionLine>(lines).filter((each) => !sessions.slice(0, 1).includes(each.file))) {
     appendFileSync(join(folder, `${cluster}.sessions.jsonl`), `${cleanLine(JSON.stringify(line), MACHINE)}\n`);
@@ -493,9 +507,14 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
 
   for (const cluster of args.clusters) up.set(cluster, await clusterUp(cluster));
   mkdirSync(output, { recursive: true });
+
+  const building = Date.now();
+
   if (spawnSync("pnpm", ["build"], { cwd: ROOT, stdio: "inherit" }).status !== 0) {
     throw new EnvironmentStop("pnpm build failed");
   }
+
+  const build = measureOf("the build of the extension, once for the run", building, Date.now());
 
   const environment: string[] = [];
 
@@ -528,6 +547,10 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
       process.exit(exit);
     };
 
+    // The walk of the theme that the measures of the theme go to, the first that runs (F7).
+    const first = args.clusters.find((each) => up.get(each) === undefined);
+
+    if (index === 0 && first !== undefined) recordMeasure(folder, first, build);
     // Each walk of the theme records its run as the theme starts, so that one that the environment cuts has it too.
     for (const cluster of args.clusters.filter((each) => up.get(each) === undefined)) {
       const line: WalkRun = {
@@ -576,21 +599,38 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
           `An application answers on ${ENDPOINT} before the start of the theme ${themeFolder(theme)}`,
         );
       }
+      const spawned = Date.now();
+
       started = spawnFreelens(freelens, profile, mainLog);
       for (const signal of INTERRUPTS) process.on(signal, interrupted);
       await waitForStart(started, mainLog);
+      if (first !== undefined) {
+        recordMeasure(
+          folder,
+          first,
+          measureOf("the start of Freelens dev, from its spawn to its endpoint", spawned, Date.now()),
+        );
+      }
 
       const taken = profileTakenProblems(await userDataOf(ENDPOINT), profile);
 
       if (taken.length > 0) throw new EnvironmentStop(taken.join("; "));
       // The fixtures of every state, through the scripts, which check their target, once the application answers
       // (P6); an apply that fails is a failure of the environment.
-      if (
-        kubeconfigs.has("definitions") &&
-        spawnSync("node", ["e2e/scripts/environment.mts", "fixtures-up", "all"], { cwd: ROOT, stdio: "inherit" })
-          .status !== 0
-      ) {
-        throw new EnvironmentStop("The apply of the fixtures of every state failed");
+      if (kubeconfigs.has("definitions")) {
+        const applying = Date.now();
+
+        if (
+          spawnSync("node", ["e2e/scripts/environment.mts", "fixtures-up", "all"], { cwd: ROOT, stdio: "inherit" })
+            .status !== 0
+        ) {
+          throw new EnvironmentStop("The apply of the fixtures of every state failed");
+        }
+        recordMeasure(
+          folder,
+          "definitions",
+          measureOf("the apply of the fixtures of every state", applying, Date.now()),
+        );
       }
       for (const cluster of args.clusters) {
         const kubeconfig = kubeconfigs.get(cluster);
@@ -613,7 +653,13 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
     } finally {
       // The profile, with its copies of the kubeconfigs, is removed in a `finally` of its own, whatever the end does.
       try {
-        if (started !== undefined) environment.push(...(await endFreelens(started)));
+        if (started !== undefined) {
+          const ending = Date.now();
+
+          environment.push(...(await endFreelens(started)));
+          if (first !== undefined)
+            recordMeasure(folder, first, measureOf("the end of the application", ending, Date.now()));
+        }
       } finally {
         if (profile !== undefined) rmSync(profile, { recursive: true, force: true });
         for (const signal of INTERRUPTS) process.off(signal, interrupted);
