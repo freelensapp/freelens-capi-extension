@@ -96,11 +96,11 @@ async function frameShows(frame: Frame): Promise<boolean> {
   }
 }
 
-// One read of a frame that shows: the scroller of the page reset to its top and read back, unless the case scrolled
-// the view itself (`keep`); the tooltips open; and what still moves, the charts whose canvas changes between two reads
-// a moment apart and the animations of a finite length that run. A frame that went away while it was read holds
-// nothing of the screenshot.
-async function readFrame(frame: Frame, keep: boolean): Promise<FrameRead> {
+// One read of a frame that shows: the scrollers of the page reset to their top and read back, but those that hold the
+// element that `keep` selects, which the case scrolled into view itself; the tooltips open; and what still moves, the
+// charts whose canvas changes between two reads a moment apart and the animations of a finite length that run. A frame
+// that went away while it was read holds nothing of the screenshot.
+async function readFrame(frame: Frame, keep: string | undefined): Promise<FrameRead> {
   return frame
     .evaluate(
       async ({ pages, tooltips, keep }) => {
@@ -110,7 +110,12 @@ async function readFrame(frame: Frame, keep: boolean): Promise<FrameRead> {
           for (let at: Element | null = page; at !== null; at = at.parentElement) scrollers.add(at);
         }
         if (document.scrollingElement !== null) scrollers.add(document.scrollingElement);
-        if (!keep) for (const scroller of scrollers) if (scroller.scrollTop > 0) scroller.scrollTop = 0;
+
+        // The scrollers that hold the element that the case scrolled into view keep their scroll, and they alone.
+        const kept = keep === null ? [] : [...document.querySelectorAll(keep)];
+        const holds = (scroller: Element) => kept.some((element) => scroller.contains(element));
+
+        for (const scroller of scrollers) if (!holds(scroller) && scroller.scrollTop > 0) scroller.scrollTop = 0;
         await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
         const shown = (element: Element) => {
@@ -167,7 +172,7 @@ async function readFrame(frame: Frame, keep: boolean): Promise<FrameRead> {
         return {
           moving,
           scrolled: [...scrollers]
-            .filter((scroller) => !keep && scroller.scrollTop > 0)
+            .filter((scroller) => !holds(scroller) && scroller.scrollTop > 0)
             .map(
               (scroller) =>
                 `${scroller.getAttribute("data-testid") ?? scroller.tagName.toLowerCase()} scrolled by ${Math.round(scroller.scrollTop)} px`,
@@ -177,7 +182,7 @@ async function readFrame(frame: Frame, keep: boolean): Promise<FrameRead> {
             .map((tooltip) => (tooltip.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 60)),
         };
       },
-      { pages: PAGES, tooltips: TOOLTIPS, keep },
+      { pages: PAGES, tooltips: TOOLTIPS, keep: keep ?? null },
     )
     .catch(() => NOTHING);
 }
@@ -185,7 +190,7 @@ async function readFrame(frame: Frame, keep: boolean): Promise<FrameRead> {
 // What a frame still has to settle, read within the bound of one read of its own: nothing for a frame whose element
 // does not show, which is not read; and, for a frame that shows and does not answer within the bound, that it did not
 // answer, a problem of the screenshot said with the frame.
-async function frameProblems(frame: Frame, keep: boolean): Promise<string[]> {
+async function frameProblems(frame: Frame, keep: string | undefined): Promise<string[]> {
   let timer: NodeJS.Timeout | undefined;
   const found = await Promise.race([
     frameShows(frame).then((shows) => (shows ? readFrame(frame, keep) : NOTHING)),
@@ -204,18 +209,16 @@ async function frameProblems(frame: Frame, keep: boolean): Promise<string[]> {
 
 // What a screenshot of a whole view fixes first (SPEC-0007, P12): the pointer away from the rows, and so no tooltip open,
 // which it waits for; the scroller of the page at its top in every frame that shows, the page of the extension and each
-// of its ancestors that scrolls, reset as P12 resets the lists and read back, unless the case scrolled the view itself
-// to what it photographs (`keepScroll`), whose scroll the screenshot keeps; and the animations of the page ended, read
+// of its ancestors that scrolls, reset as P12 resets the lists and read back, but those that hold the element that the
+// case scrolled into view itself to photograph it (`keepScroll`, its selector), whose scroll the screenshot keeps, and
+// they alone; and the animations of the page ended, read
 // back as the scroll is: no chart whose canvas still changes, such as a ring of the overview that the host draws in its
 // opening animation, and no animation or transition of a finite length that runs. The frames are read side by side,
 // each within a bound of its own, and a frame whose element does not show is not read. It gives what still does not
 // hold after three seconds, a frame that shows and did not answer included, which the walk takes as a failure of its
 // environment, as it takes a screenshot of the large size that is not of that size (F3), and a session as a failure of
 // its case.
-export async function settle(
-  window: Page,
-  { keepScroll = false }: { readonly keepScroll?: boolean } = {},
-): Promise<string[]> {
+export async function settle(window: Page, { keepScroll }: { readonly keepScroll?: string } = {}): Promise<string[]> {
   const deadline = Date.now() + 3000;
   let problems: string[] = [];
 

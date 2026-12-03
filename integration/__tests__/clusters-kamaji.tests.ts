@@ -204,15 +204,15 @@ describe.skipIf(definitions === undefined)("the Clusters with the Kamaji extensi
   }
 
   // Takes a screenshot of the root window into the folder of the screenshots, when there is one.
-  async function shot(name: string, { scrolled = false }: { readonly scrolled?: boolean } = {}) {
+  async function shot(name: string, { scrolledTo }: { readonly scrolledTo?: string } = {}) {
     if (screenshots === undefined) return;
 
     const file = path.join(screenshots, `kamaji-${name}.png`);
 
     mkdirSync(screenshots, { recursive: true });
-    // No tooltip open, and the page at its top as the walk photographs, unless the case scrolled the view itself to what
-    // it photographs, whose scroll the screenshot keeps (SPEC-0007, P12).
-    expect(await settle(opened().session.window, { keepScroll: scrolled }), `kamaji-${name}.png`).toEqual([]);
+    // No tooltip open, and the page at its top as the walk photographs, but the scrollers that hold the element that the
+    // case scrolled into view itself to photograph it, whose scroll the screenshot keeps (SPEC-0007, P12).
+    expect(await settle(opened().session.window, { keepScroll: scrolledTo }), `kamaji-${name}.png`).toEqual([]);
     // In CSS pixels, as the walk of the pass takes its own, and whole or not at all (SPEC-0007, P12).
     await writeScreenshot(opened().session.window, file);
     console.log(`screenshot ${file}`);
@@ -444,7 +444,7 @@ describe.skipIf(definitions === undefined)("the Clusters with the Kamaji extensi
         );
       }
       // The details scrolled to the row Tenant, which the screenshot keeps.
-      await shot("tenant-link", { scrolled: true });
+      await shot("tenant-link", { scrolledTo: '[data-testid="capi-details-tenant"]' });
 
       // A click opens the details of the host for the TenantControlPlane over those of the extension, whose parameter
       // the address keeps.

@@ -468,15 +468,15 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
 
   // Takes a screenshot of the root window into the folder of the screenshots, when there is one, through the helper
   // that the walk of the pass before a milestone review and the session of the tree share (SPEC-0007, P8).
-  async function shot(name: string, { scrolled = false }: { readonly scrolled?: boolean } = {}) {
+  async function shot(name: string, { scrolledTo }: { readonly scrolledTo?: string } = {}) {
     if (screenshotsFolder() === undefined) return;
     makeScreenshotsFolder();
     // "Cluster API" expanded, as the walks expand it, so that the screenshot shows the entry of the page that is open:
     // the storage of the sidebar is one for each cluster, and the cluster of the identity has its own (SPEC-0007, P12).
     await expandRootEntry(opened().frame);
-    // No tooltip open, and the page at its top as the walk photographs, unless the case scrolled the view itself to what
-    // it photographs, whose scroll the screenshot keeps (SPEC-0007, P12).
-    expect(await settleForShot(opened().session.window, { keepScroll: scrolled }), `restricted-${name}.png`).toEqual(
+    // No tooltip open, and the page at its top as the walk photographs, but the scrollers that hold the element that the
+    // case scrolled into view itself to photograph it, whose scroll the screenshot keeps (SPEC-0007, P12).
+    expect(await settleForShot(opened().session.window, { keepScroll: scrolledTo }), `restricted-${name}.png`).toEqual(
       [],
     );
     await shoot(opened().session.window, `restricted-${name}.png`);
@@ -1713,7 +1713,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await overview.getByTestId("capi-overview-panels").waitFor(viewTimeout);
         expect(await overview.locator('[data-testid^="capi-notice-"]').count()).toBe(0);
         await overview.getByTestId("capi-overview-providers").scrollIntoViewIfNeeded();
-        await shot("overview-providers-refused", { scrolled: true });
+        await shot("overview-providers-refused", { scrolledTo: '[data-testid="capi-overview-providers"]' });
         await leaveTree();
         expect(await session.errors()).toEqual([]);
       } finally {
