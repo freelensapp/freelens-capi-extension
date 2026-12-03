@@ -142,6 +142,19 @@ export interface Kept {
 // and which the screenshots of those details keep in view (P12).
 export const SELECTED_NODE = '[data-testid="capi-tree"] [role="row"][aria-selected="true"]';
 
+// The screenshots of the entries that show one view by design, by their files, whose pictures are the same, and which
+// the report does not fail on that (P12, P14): the entries of the sidebar of the demo and the page that each opens, the
+// page of the Clusters in `default` as the root entry and its child open it, and the overview as its child opens it.
+export const ONE_VIEW_BY_DESIGN: readonly (readonly string[])[] = [
+  ["sidebar-demo.png", "sidebar-demo-clusters.png", "clusters-demo.png"],
+  ["sidebar-demo-overview.png", "overview-demo.png"],
+];
+
+// Whether two files of the screenshots of a theme are of entries that show one view by design (P12, P14).
+export function oneViewByDesign(file: string, other: string): boolean {
+  return ONE_VIEW_BY_DESIGN.some((files) => files.includes(file) && files.includes(other));
+}
+
 // The empty state that the list of the overview draws where a search leaves no row, below the fold of its page, which
 // the screenshot of that state keeps in view (P12).
 export const OVERVIEW_EMPTY_STATE = '[data-testid="capi-overview-page"] .NoItems';

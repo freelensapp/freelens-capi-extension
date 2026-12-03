@@ -19,8 +19,10 @@ import {
   NOT_OPENED,
   nodeKindOf,
   nodePartsOf,
+  ONE_VIEW_BY_DESIGN,
   OVERVIEW_COLUMN_IDS,
   OVERVIEW_EMPTY_STATE,
+  oneViewByDesign,
   PENDING_UNTIL,
   PENDING_VIEWS,
   proofProblems,
@@ -192,6 +194,14 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
     expect(shotName(entry, { part: "expanded", widths: [1024] }, 1024)).toBe(
       `${entry.place}-${entry.state}-expanded-1024.png`,
     );
+  });
+
+  it("names the entries that show one view by design by files of the catalog: the entries of the sidebar of the demo and the page that each opens, and no two files of different views (P12, P14)", () => {
+    expect(ONE_VIEW_BY_DESIGN.flat().filter((file) => !shotNames().includes(file))).toEqual([]);
+    expect(oneViewByDesign("sidebar-demo.png", "clusters-demo.png")).toBe(true);
+    expect(oneViewByDesign("sidebar-demo-overview.png", "overview-demo.png")).toBe(true);
+    expect(oneViewByDesign("overview-no-match.png", "overview-every-state.png")).toBe(false);
+    expect(oneViewByDesign("sidebar-demo.png", "overview-demo.png")).toBe(false);
   });
 
   it("takes every screenshot that the session of the tree takes today, under its name of the catalog (P7, P12)", () => {

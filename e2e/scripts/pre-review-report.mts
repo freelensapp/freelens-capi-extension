@@ -10,7 +10,7 @@
 // it in by hand. One function cleans every line that is written, the report, the records and the lines of the reporter,
 // of the paths of the machine (P13). A module with no effect: the command reads the files and writes what it gives.
 
-import { CATALOG, entryName, NOT_OPENED, RULES, shotName } from "./pre-review-catalog.mts";
+import { CATALOG, entryName, NOT_OPENED, oneViewByDesign, RULES, shotName } from "./pre-review-catalog.mts";
 import { exitOf, sessionsOf } from "./pre-review-command.mts";
 import { outcomeOfErrors } from "./pre-review-reporter.mts";
 
@@ -955,6 +955,32 @@ export function buildAndApplication(facts: Pick<RunFacts, "built" | "attached" |
   };
 }
 
+// The row of "Checks" that reads the screenshots of the folders of the themes for the same picture (P12, P14): a file of
+// a theme whose bytes are those of a file before it fails it, unless the catalog says that the entries of the two show
+// one view by design; with no screenshot of the folders read, it has no row.
+export const SAME_PICTURE_SENTENCE =
+  "Screenshots: every file of a theme is a picture of its own, but those of the entries that show one view by design";
+
+export function samePictureRows(screenshots: readonly Screenshot[] | undefined): Row[] {
+  if (screenshots === undefined || screenshots.length === 0) return [];
+
+  const lines = screenshots.flatMap((shot, index) => {
+    const same =
+      shot.digest === undefined
+        ? undefined
+        : screenshots
+            .slice(0, index)
+            .find(
+              (other) =>
+                other.theme === shot.theme && other.digest === shot.digest && !oneViewByDesign(shot.file, other.file),
+            );
+
+    return same === undefined ? [] : [`${shot.theme}: ${shot.file} is the same picture as ${same.file}`];
+  });
+
+  return [{ sentence: SAME_PICTURE_SENTENCE, outcome: lines.length === 0 ? "passed" : "FAILED", lines }];
+}
+
 // The report (P14): its head, its verdict in the first lines, the rows of the checks and of the sessions, "Not opened",
 // the screenshots, "For human judgment", "Measured", and the decisions under the delegation; and the exit of the run
 // (P16).
@@ -1013,7 +1039,7 @@ export function writeReport(
     ...(facts.environment ?? []),
     ...walkScreenshots(facts.screenshots ?? [], walks).flatMap(screenshotProblems),
   ];
-  const all = [...rows, ...sessions.rows, ...unstarted];
+  const all = [...rows, ...samePictureRows(facts.screenshots), ...sessions.rows, ...unstarted];
   // A run that a signal interrupted is incomplete whatever it ran (P2, P16).
   const narrowed = [
     ...facts.narrowed,
