@@ -31,6 +31,7 @@ import {
   profileTakenProblems,
   realFolderOf,
   realPathOf,
+  reportRunOf,
   runFolderOf,
   sessionEnvironment,
   sessionsOf,
@@ -153,22 +154,78 @@ describe("the arguments of the command (P2)", () => {
       form: "report",
       folders: ["/a", "/b"],
       output: "/c",
+      themes: FULL_THEMES,
+      clusters: ["definitions", "demo"],
+      walkOnly: false,
     });
-    expect(parseArguments(["report", "/a"])).toEqual({ form: "report", folders: ["/a"], output: undefined });
+    expect(parseArguments(["report", "/a"])).toMatchObject({ form: "report", folders: ["/a"], output: undefined });
   });
 
-  it("refuse in the third form the arguments of the walks, which it would ignore", () => {
+  it("refuse in the third form the arguments of how a walk runs, which it would ignore", () => {
     for (const argument of [
-      ["--theme", "freelens:dark"],
-      ["--cluster", "demo"],
       ["--sizes", "base"],
       ["--freelens", "/f"],
       ["--attach", "http://127.0.0.1:9223"],
       ["--profile", "/p"],
-      ["--walk-only"],
     ]) {
       expect(() => parseArguments(["report", "/a", ...argument]), argument[0]).toThrow(ArgumentRefusal);
     }
+    expect(() => parseArguments(["report", "/a", "--theme", "freelens"])).toThrow(ArgumentRefusal);
+    expect(() => parseArguments(["report", "/a", "--cluster", "kind"])).toThrow(ArgumentRefusal);
+  });
+
+  it("give the third form the walks that a run asked, the full pass with none, and those that the inputs of a dispatch narrowed, by request (P4, P16)", () => {
+    const full = parseArguments(["report", "/a"]);
+
+    expect(full.form === "report" && reportRunOf(full)).toEqual({
+      asked: [
+        "freelens-dark definitions",
+        "freelens-dark demo",
+        "freelens-light definitions",
+        "freelens-light demo",
+        "high-contrast-dark definitions",
+        "high-contrast-dark demo",
+        "high-contrast-light definitions",
+        "high-contrast-light demo",
+      ],
+      narrowed: [],
+      byRequest: false,
+    });
+
+    const asked = parseArguments([
+      "report",
+      "/a",
+      "/b",
+      "--output",
+      "/c",
+      "--theme",
+      "high-contrast:light",
+      "--theme",
+      "freelens:light",
+      "--cluster",
+      "demo",
+      "--walk-only",
+    ]);
+
+    expect(asked).toMatchObject({
+      form: "report",
+      themes: [
+        { name: "high-contrast", variant: "light" },
+        { name: "freelens", variant: "light" },
+      ],
+      clusters: ["demo"],
+      walkOnly: true,
+    });
+    expect(asked.form === "report" && reportRunOf(asked)).toEqual({
+      asked: ["high-contrast-light demo", "freelens-light demo"],
+      narrowed: [
+        "the theme freelens-dark was not asked",
+        "the theme high-contrast-dark was not asked",
+        "the cluster definitions was not asked",
+        "--walk-only left out the sessions of the views",
+      ],
+      byRequest: true,
+    });
   });
 
   it("give each walk its sizes from --sizes, else all in the first theme of the first form and 1280 alone after it and in the second form", () => {

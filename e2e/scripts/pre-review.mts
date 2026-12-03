@@ -35,7 +35,6 @@ import {
   ArgumentRefusal,
   descendantsOf,
   endedBeforeProblems,
-  FULL_THEMES,
   INTERRUPTS,
   interruptOf,
   kindClusterOf,
@@ -56,6 +55,7 @@ import {
   profileTakenProblems,
   realFolderOf,
   realPathOf,
+  reportRunOf,
   runFolderOf,
   sessionEnvironment,
   sessionsClosing,
@@ -309,11 +309,11 @@ function walksOf(folders: readonly string[], walkOnly: boolean): { walks: Walk[]
           records,
           sessions: sessions.filter((line): line is SessionLine => !("type" in line)),
           sessionsEnd: sessions.find((line): line is SessionsEnd => "type" in line && line.type === "end"),
-          // The sessions that the command ran beside the walk, from the closing line of their file, which a run with
-          // `--walk-only` closes with none; else those of the order of P2.
-          expectedSessions:
-            sessions.find((line): line is SessionsEnd => "type" in line && line.type === "end")?.sessions ??
-            sessionsOf(cluster, walkOnly).slice(1),
+          // The sessions of P8 that the order of P2 gives the walk in the run that the report judges, none with
+          // `--walk-only` (P14): in the third form those of the walks that the run asked, whatever the closing line of
+          // their file says the command ran, so that a walk whose sessions were left out of a run that asked them has
+          // no line of them, a failure of the environment.
+          expectedSessions: sessionsOf(cluster, walkOnly).slice(1),
           // The time at which the walk started, from the line of its run, which a walk cut before its closing line has.
           started: run?.started ?? records.find((record) => record.type === "end")?.started ?? "",
         };
@@ -829,6 +829,7 @@ function report(
   run: {
     asked: readonly string[];
     narrowed: readonly string[];
+    byRequest?: boolean;
     walkOnly: boolean;
     output: string;
     environment: readonly string[];
@@ -865,6 +866,7 @@ function report(
     sizes: Object.fromEntries(walks.map((each) => [`${each.theme} ${each.cluster}`, "as recorded"])),
     asked: run.asked,
     narrowed: run.narrowed,
+    ...(run.byRequest === true ? { byRequest: true } : {}),
   };
   const written = writeReport(facts, walks, specsOf(), MACHINE);
 
@@ -872,6 +874,8 @@ function report(
 
   const file = join(run.output, "report.md");
 
+  // The folder of `--output` of the third form may be new, as it is in the last job of the workflow of the pass (P4).
+  mkdirSync(run.output, { recursive: true });
   writeFileSync(file, written.text);
   console.log(`The report: ${file}`);
   console.log(written.text.split("\n").slice(0, 4).join("\n"));
@@ -895,12 +899,11 @@ async function main(argv: readonly string[]): Promise<number> {
   );
 
   if (refused.length > 0) throw new ArgumentRefusal(refused.join("; "));
+  // The walks that the run asked, those of the full pass unless `--theme`, `--cluster` and `--walk-only` name them, as
+  // the last job of the workflow of the pass gives them from the inputs of a dispatch (P4, P16).
   return report(args.folders, {
-    asked: FULL_THEMES.flatMap((theme) =>
-      (["definitions", "demo"] as const).map((cluster) => `${themeFolder(theme)} ${cluster}`),
-    ),
-    narrowed: [],
-    walkOnly: false,
+    ...reportRunOf(args),
+    walkOnly: args.walkOnly,
     output: resolve(args.output ?? args.folders[0]),
     environment: [],
   });

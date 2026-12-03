@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CATALOG } from "../e2e/scripts/pre-review-catalog.mts";
-import { sessionsClosing, sessionsOf } from "../e2e/scripts/pre-review-command.mts";
+import { parseArguments, reportRunOf, sessionsClosing, sessionsOf } from "../e2e/scripts/pre-review-command.mts";
 import {
   checkRows,
   cleanLine,
@@ -12,6 +12,7 @@ import {
   decisionsOf,
   delegationSection,
   factsOfRuns,
+  RULE_SENTENCES,
   sessionEndProblems,
   sessionRows,
   writeReport,
@@ -445,6 +446,97 @@ describe("the facts that the walks recorded of their runs (P13, P14)", () => {
     expect(factsOfRuns([run, { ...run, commit: "fedcba9" }], head).problems).toEqual([
       `The folders hold walks of the commit fedcba9, not of ${head}, the commit of the checkout`,
     ]);
+  });
+});
+
+describe("the third form, given the walks that a run asked (P4, P16)", () => {
+  // The page of the Clusters on the cluster of the definitions, and the sidebar, which the walk opens on the demo
+  // cluster alone, so that a run that leaves out the demo cluster holds rows that no walk that it asked opens.
+  const SIDEBAR = CATALOG.find((entry) => entry.place === "sidebar") as Entry;
+  const BOTH: readonly Entry[] = [
+    { ...ENTRY, state: "every-state", rules: ["empty-cells"] },
+    { ...SIDEBAR, rules: [] },
+  ];
+  const whole = (theme: string) =>
+    walk(theme, [
+      ...["errors", "requests", "parts", "theme", "writes", "empty-cells"].map((rule) => check("every-state", rule)),
+      end,
+    ]);
+  const dispatched = (args: readonly string[]) => {
+    const parsed = parseArguments(["report", "/a", ...args]);
+
+    if (parsed.form !== "report") throw new Error("not the third form");
+    return reportRunOf(parsed);
+  };
+  const report = (walks: readonly Walk[], facts: Partial<RunFacts>) =>
+    writeReport({ ...FACTS, ...facts }, walks, [], PATHS, BOTH);
+
+  it("give a walk that the inputs asked and that no folder holds 2", () => {
+    const run = dispatched(["--theme", "freelens:dark", "--theme", "freelens:light", "--cluster", "definitions"]);
+    const written = report([whole("freelens-dark")], run);
+
+    expect(written.exit).toBe(2);
+    expect(written.text.split("\n")[2]).toMatch(
+      /^\*\*The environment failed: freelens-light definitions: no folder holds the walk/,
+    );
+  });
+
+  it("say Incomplete by request when the inputs left out every row that was not run, and Incomplete with one more not run for another reason", () => {
+    const run = dispatched(["--theme", "freelens:dark", "--cluster", "definitions", "--walk-only"]);
+    const byRequest = report([whole("freelens-dark")], run);
+    const rows = checkRows([whole("freelens-dark")], run.asked, BOTH);
+
+    expect(rows.filter((row) => row.unasked === true).map((row) => [row.sentence, ...row.lines])).toEqual(
+      ["errors", "requests", "parts", "theme", "writes"].map((rule) => [
+        `The entry of the sidebar: ${RULE_SENTENCES[rule]}`,
+        "no walk that the run asked holds its entries",
+      ]),
+    );
+    expect(rows.filter((row) => row.unasked !== true).every((row) => row.outcome === "passed")).toBe(true);
+    expect(byRequest.exit).toBe(3);
+    expect(byRequest.text.split("\n")[2]).toBe(
+      "**Incomplete by request: the theme freelens-light was not asked; the theme high-contrast-dark was not asked; the theme high-contrast-light was not asked; the cluster demo was not asked; --walk-only left out the sessions of the views**",
+    );
+
+    const window = report(
+      [
+        walk("freelens-dark", [
+          ...["errors", "requests", "parts", "theme", "writes"].map((rule) => check("every-state", rule)),
+          {
+            type: "not-run",
+            entry: "clusters every-state",
+            place: "clusters",
+            rule: "empty-cells",
+            reason: "the fixtures are past their window",
+          },
+          end,
+        ]),
+      ],
+      run,
+    );
+
+    expect(window.exit).toBe(3);
+    expect(window.text.split("\n")[2]).toMatch(/^\*\*Incomplete: 1 rows were not run; the theme freelens-light/);
+  });
+
+  it("judge one walk on its theme and its cluster alone, so that it ends with 0 when it is whole and with 3 and Incomplete with --walk-only", () => {
+    const one = { asked: ["freelens-dark definitions"], narrowed: [] };
+    const sidebar = checkRows([whole("freelens-dark")], one.asked, BOTH).filter((row) =>
+      row.sentence.startsWith("The entry of the sidebar: "),
+    );
+
+    expect(sidebar).toHaveLength(5);
+    expect(sidebar.every((row) => row.outcome === "not run" && row.unasked === true)).toBe(true);
+    expect(report([whole("freelens-dark")], one).exit).toBe(0);
+    expect(report([whole("freelens-dark")], one).text.split("\n")[2]).toBe("**Every automated check passed**");
+
+    const walkOnly = report([whole("freelens-dark")], {
+      ...one,
+      narrowed: ["--walk-only left out the sessions of the views"],
+    });
+
+    expect(walkOnly.exit).toBe(3);
+    expect(walkOnly.text.split("\n")[2]).toBe("**Incomplete: --walk-only left out the sessions of the views**");
   });
 });
 

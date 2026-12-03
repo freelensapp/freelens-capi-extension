@@ -60,7 +60,17 @@ export type Arguments =
       readonly walkOnly: boolean;
       readonly sizes?: Sizes;
     }
-  | { readonly form: "report"; readonly folders: readonly string[]; readonly output?: string };
+  | {
+      readonly form: "report";
+      readonly folders: readonly string[];
+      readonly output?: string;
+      // The walks that the run asked, which the report judges its folders against (P4, P16): the themes and the clusters
+      // of `--theme` and `--cluster`, those of the full pass when none is given, and whether `--walk-only` left out the
+      // sessions of P8.
+      readonly themes: readonly Theme[];
+      readonly clusters: readonly WalkCluster[];
+      readonly walkOnly: boolean;
+    };
 
 // An argument that the command refuses, with exit 2 before anything runs.
 export class ArgumentRefusal extends Error {
@@ -144,17 +154,17 @@ export function parseArguments(argv: readonly string[]): Arguments {
   const sizes = one("--sizes");
 
   if (form === "report") {
-    // The arguments of the walks, which the report would ignore, until it takes the walks that a run asked (P2).
-    for (const name of ["--theme", "--cluster", "--sizes", "--freelens", "--attach", "--profile"]) {
+    // The arguments of how a walk runs, which the report would ignore; the walks that the run asked it takes, with
+    // `--theme`, `--cluster` and `--walk-only` (P4, P16).
+    for (const name of ["--sizes", "--freelens", "--attach", "--profile"]) {
       if (values[name] !== undefined)
         throw new ArgumentRefusal(`${name} belongs to the forms that walk, not to the report`);
     }
-    if (walkOnly) throw new ArgumentRefusal("--walk-only belongs to the forms that walk, not to the report");
     if (folders.length === 0) throw new ArgumentRefusal("The report takes the folders of the walks");
     if (folders.length > 1 && one("--output") === undefined) {
       throw new ArgumentRefusal("The report of more than one folder takes --output");
     }
-    return { form, folders, output: one("--output") };
+    return { form, folders, output: one("--output"), ...askedOf(values, walkOnly) };
   }
   if (form === "walk") {
     const attach = one("--attach");
@@ -185,15 +195,26 @@ export function parseArguments(argv: readonly string[]): Arguments {
   }
   return {
     form,
+    ...askedOf(values, walkOnly),
+    freelens: one("--freelens"),
+    output: one("--output"),
+    sizes: sizes === undefined ? undefined : sizesOf(sizes),
+  };
+}
+
+// The walks that `--theme`, `--cluster` and `--walk-only` ask, in the first form and in the third alike: the themes in
+// their order, those of the full pass when none is given, and the clusters in the order of the full pass (P2, P4).
+function askedOf(
+  values: Readonly<Record<string, readonly string[]>>,
+  walkOnly: boolean,
+): { readonly themes: Theme[]; readonly clusters: WalkCluster[]; readonly walkOnly: boolean } {
+  return {
     themes: themesOf((values["--theme"] ?? []).map(parseTheme)),
     clusters:
       values["--cluster"] === undefined
         ? [...FULL_CLUSTERS]
         : FULL_CLUSTERS.filter((cluster) => (values["--cluster"] ?? []).map(clusterOf).includes(cluster)),
-    freelens: one("--freelens"),
-    output: one("--output"),
     walkOnly,
-    sizes: sizes === undefined ? undefined : sizesOf(sizes),
   };
 }
 
@@ -597,9 +618,14 @@ export function exitOf(outcomes: Outcomes): { readonly exit: Exit; readonly verd
   return { exit, verdicts: (holding.length === 0 ? [0 as const] : holding).map((each) => VERDICTS[each]) };
 }
 
-// Whether the arguments of a first form ask for less than the full pass, which then ends with 3 at best (P16): a theme
-// of the four missing, a cluster missing, `--walk-only`, or `--sizes base`, which no walk then takes the other sizes in.
-export function narrowedBy(args: Extract<Arguments, { form: "pass" }>): string[] {
+// Whether the arguments of a first or a third form ask for less than the full pass, which then ends with 3 at best
+// (P16): a theme of the four missing, a cluster missing, `--walk-only`, or `--sizes base` of a first form, which no walk
+// then takes the other sizes in.
+export function narrowedBy(
+  args: Pick<Extract<Arguments, { form: "pass" | "report" }>, "themes" | "clusters" | "walkOnly"> & {
+    readonly sizes?: Sizes;
+  },
+): string[] {
   const reasons: string[] = [];
 
   for (const theme of FULL_THEMES) {
@@ -613,4 +639,21 @@ export function narrowedBy(args: Extract<Arguments, { form: "pass" }>): string[]
   if (args.walkOnly) reasons.push("--walk-only left out the sessions of the views");
   if (args.sizes === "base") reasons.push("--sizes base: no walk took the small and the large sizes");
   return reasons;
+}
+
+// What the third form judges its folders against (P4, P16): the walks that the run asked, `<theme> <cluster>`, and why
+// it asked less than the full pass. Those are the inputs of a dispatch, or the arguments of a person who names the walks
+// of a run, so a run that its arguments narrowed and that nothing else left incomplete is incomplete by request.
+export function reportRunOf(args: Extract<Arguments, { form: "report" }>): {
+  readonly asked: readonly string[];
+  readonly narrowed: readonly string[];
+  readonly byRequest: boolean;
+} {
+  const narrowed = narrowedBy(args);
+
+  return {
+    asked: args.themes.flatMap((theme) => args.clusters.map((cluster) => `${themeFolder(theme)} ${cluster}`)),
+    narrowed,
+    byRequest: narrowed.length > 0,
+  };
 }

@@ -255,6 +255,9 @@ export interface Row {
   readonly sentence: string;
   readonly outcome: "passed" | "FAILED" | "not run";
   readonly lines: readonly string[];
+  // A row `not run` because no walk that the run asked holds an entry of it: its place and its rule are of a cluster that
+  // the run did not ask, which the narrowing of the run says (P16).
+  readonly unasked?: boolean;
 }
 
 // The rows of "Checks" from the catalog, filled by the records (P14): for each place and each check of P9 or rule of P10
@@ -343,7 +346,14 @@ export function checkRows(
 
       if (failed.length > 0) {
         rows.push({ sentence, outcome: "FAILED", lines: [...failed, ...notRun.map((line) => `not run: ${line}`)] });
-      } else if (notRun.length > 0 || held === 0) {
+      } else if (notRun.length === 0 && held === 0) {
+        rows.push({
+          sentence,
+          outcome: "not run",
+          lines: ["no walk that the run asked holds its entries"],
+          unasked: true,
+        });
+      } else if (notRun.length > 0) {
         rows.push({
           sentence,
           outcome: "not run",
@@ -563,18 +573,22 @@ export function writeReport(
   const all = [...rows, ...sessions.rows];
   const failed = all.filter((row) => row.outcome === "FAILED");
   // The rows that were not run, counted as rows; a run that asked less than the full pass is incomplete by its
-  // narrowing, which the verdict says apart (P16).
-  const notRun = all.filter((row) => row.outcome === "not run").length;
+  // narrowing, which the verdict says apart (P16). A row that no walk asked holds an entry of is that narrowing, and is
+  // not counted again: so one walk, judged on its theme and its cluster alone, ends with 0 when it is whole (P16).
+  const notRun = all.filter((row) => row.outcome === "not run" && row.unasked !== true).length;
   const { exit, verdicts } = exitOf({
     failed: failed.length,
     environment: environment.length,
     notRun: notRun + facts.narrowed.length,
   });
+  // Incomplete by request when the inputs of the run left out every row that was not run, and nothing else: a row not
+  // run for another reason, a window passed or a walk cut, keeps it Incomplete (P4, P16).
+  const byRequest = facts.byRequest === true && environment.length === 0 && failed.length === 0 && notRun === 0;
   const first = verdicts.map((verdict) => {
     if (verdict === "FAILED") return `FAILED: ${failed.length} checks failed`;
     if (verdict === "The environment failed") return `The environment failed: ${environment.join("; ")}`;
     if (verdict === "Incomplete") {
-      return `${facts.byRequest && environment.length === 0 && failed.length === 0 ? "Incomplete by request" : "Incomplete"}: ${[
+      return `${byRequest ? "Incomplete by request" : "Incomplete"}: ${[
         ...(notRun > 0 ? [`${notRun} rows were not run`] : []),
         ...facts.narrowed,
       ].join("; ")}`;

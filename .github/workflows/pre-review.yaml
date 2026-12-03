@@ -1,0 +1,1104 @@
+name: Pre-review pass
+
+# The pass before a milestone review in full (SPEC-0007, P4): a walk for each theme and each cluster, eight in the full
+# pass, in seven jobs. Those of the cluster of the definitions run on ubuntu-24.04-arm, as the integration tests, and
+# those of the demo cluster on ubuntu-24.04, as the job of the real project of the test environment, each with the steps
+# of its workflow up to the start of Freelens dev. The two walks of freelens on the cluster of the definitions are one
+# job of the first form of the command, which starts Freelens dev in each theme with a profile of its own, checks the
+# profile that it took, ends it and removes the profile, a start after an end among them; every other walk is a job of
+# the second form, against Freelens dev that the job started with the theme of the walk in its profile. Every job uploads
+# the folder of its walks whatever they did, and the last job writes the report from those folders with the third form,
+# given the walks that the run asked, and keeps the report and the screenshots as an artifact for 30 days (P13). It runs
+# when it is dispatched, with the themes, the clusters and whether to leave out the sessions of the views beside the
+# walks, the full pass by default, and on a pull request that changes it or the command; never on a push, a tag or a
+# schedule. It writes to the cluster of the definitions alone, through the scripts, and to the demo cluster nothing
+# ("Safety"); the private state of the scripts, a profile and a main log never leave the runner.
+
+on:
+  pull_request:
+    branches:
+      - "**"
+    paths:
+      - .github/workflows/pre-review.yaml
+      - e2e/scripts/pre-review.mts
+      - e2e/scripts/pre-review-command.mts
+      - e2e/scripts/pre-review-report.mts
+      - e2e/scripts/pre-review-reporter.mts
+  workflow_dispatch:
+    inputs:
+      themes:
+        description: The themes to walk, each <name>:<variant>, separated by spaces
+        type: string
+        default: freelens:dark freelens:light high-contrast:dark high-contrast:light
+      clusters:
+        description: The clusters to walk, definitions and demo, separated by spaces
+        type: string
+        default: definitions demo
+      walk_only:
+        description: Leave out the sessions of the views that the full pass runs beside the walks
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the run that still runs for it; a dispatched run has a group of its own, and none
+# is cancelled.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('pre-review-pr-{0}', github.event.pull_request.number) || format('pre-review-run-{0}', github.run_id) }}
+  cancel-in-progress: true
+
+env:
+  # The release of Freelens of the pass, the one of the matrix of the integration tests, by its tag (P17).
+  freelens_version: v2.1.0
+
+jobs:
+  walks:
+    name: the walks that the run asks
+
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    outputs:
+      first: ${{ steps.walks.outputs.first }}
+      definitions: ${{ steps.walks.outputs.definitions }}
+      demo: ${{ steps.walks.outputs.demo }}
+      walk_only: ${{ steps.walks.outputs.walk_only }}
+      asked: ${{ steps.walks.outputs.asked }}
+
+    steps:
+      # The inputs of a dispatch, or the full pass on a pull request, which has none (P4). The themes in the order of the
+      # command, each name in the order in which it was first given, its dark variant before its light one (P2): the
+      # walks of freelens on the cluster of the definitions go to the job of the first form, every other to a job of a
+      # walk. The first walk that the run asks of each cluster takes the small and the large sizes, and every other the
+      # size of 1280 alone (P4, P12): the job of the first form takes them by its default in its first theme, and gets
+      # `--sizes base` when another theme comes first. `asked` is what the third form is given, so that it tells a walk
+      # that no folder holds, and a run incomplete by request (P16).
+      - name: Read the walks that the run asks
+        id: walks
+        run: |
+          read -r -a themes <<< "${THEMES:-freelens:dark freelens:light high-contrast:dark high-contrast:light}"
+          read -r -a clusters <<< "${CLUSTERS:-definitions demo}"
+          if [ "${#themes[@]}" -eq 0 ] || [ "${#clusters[@]}" -eq 0 ]; then
+            echo "::error::A run walks at least one theme and one cluster"
+            exit 1
+          fi
+          for theme in "${themes[@]}"; do
+            if ! printf '%s\n' "${theme}" | grep -Eqx '[a-z0-9]([a-z0-9-]*[a-z0-9])?:(dark|light)'; then
+              echo "::error::A theme is <name>:<variant>, its name in lower case letters, digits and hyphens and its variant dark or light, not ${theme}"
+              exit 1
+            fi
+          done
+          definitions_asked=false
+          demo_asked=false
+          for cluster in "${clusters[@]}"; do
+            case "${cluster}" in
+              definitions) definitions_asked=true ;;
+              demo) demo_asked=true ;;
+              *)
+                echo "::error::A cluster is definitions or demo, not ${cluster}"
+                exit 1
+                ;;
+            esac
+          done
+          names=()
+          for theme in "${themes[@]}"; do
+            known=false
+            for name in "${names[@]}"; do
+              if [ "${name}" = "${theme%%:*}" ]; then known=true; fi
+            done
+            if [ "${known}" = false ]; then names+=("${theme%%:*}"); fi
+          done
+          ordered=()
+          for name in "${names[@]}"; do
+            for variant in dark light; do
+              for theme in "${themes[@]}"; do
+                if [ "${theme}" = "${name}:${variant}" ]; then
+                  ordered+=("${theme}")
+                  break
+                fi
+              done
+            done
+          done
+          walk() {
+            printf '{"theme":"%s","folder":"%s","sizes":"%s"}' "$1" "${1/:/-}" "$2"
+          }
+          first=""
+          definitions=""
+          demo=""
+          if [ "${definitions_asked}" = true ]; then
+            for theme in "${ordered[@]}"; do
+              if [ "${theme%%:*}" = freelens ]; then
+                first="${first} --theme ${theme}"
+              elif [ "${theme}" = "${ordered[0]}" ]; then
+                definitions="${definitions}${definitions:+,}$(walk "${theme}" all)"
+              else
+                definitions="${definitions}${definitions:+,}$(walk "${theme}" base)"
+              fi
+            done
+            if [ -n "${first}" ] && [ "${ordered[0]%%:*}" != freelens ]; then first="${first} --sizes base"; fi
+          fi
+          if [ "${demo_asked}" = true ]; then
+            for theme in "${ordered[@]}"; do
+              if [ "${theme}" = "${ordered[0]}" ]; then
+                demo="${demo}${demo:+,}$(walk "${theme}" all)"
+              else
+                demo="${demo}${demo:+,}$(walk "${theme}" base)"
+              fi
+            done
+          fi
+          walk_only=""
+          if [ "${WALK_ONLY}" = true ]; then walk_only=--walk-only; fi
+          asked=""
+          for theme in "${ordered[@]}"; do asked="${asked} --theme ${theme}"; done
+          if [ "${definitions_asked}" = true ]; then asked="${asked} --cluster definitions"; fi
+          if [ "${demo_asked}" = true ]; then asked="${asked} --cluster demo"; fi
+          if [ -n "${walk_only}" ]; then asked="${asked} ${walk_only}"; fi
+          {
+            echo "first=${first# }"
+            echo "definitions=[${definitions}]"
+            echo "demo=[${demo}]"
+            echo "walk_only=${walk_only}"
+            echo "asked=${asked# }"
+          } | tee -a "${GITHUB_OUTPUT}"
+        env:
+          THEMES: ${{ inputs.themes }}
+          CLUSTERS: ${{ inputs.clusters }}
+          WALK_ONLY: ${{ inputs.walk_only }}
+
+  first-form:
+    name: pre-review walks of freelens on the cluster of the definitions, by the first form
+
+    needs: walks
+    if: needs.walks.outputs.first != ''
+
+    # The steps of integration-tests.yaml up to the start of Freelens dev, which the command makes itself, in each theme,
+    # with `TURBO_LOG_ORDER=stream`, from the checkout of Freelens in freelens/, its default: the profile of each theme,
+    # its start, the check of the profile that it took, its end, the removal of the profile and a start after an end are
+    # tried by CI on every run (P4). The command builds the extension, applies the fixtures of every state once Freelens
+    # dev answers in each theme, and writes the report of its walks, narrowed to one cluster, in its folder. The limits
+    # are the ceilings of P2, two themes of a start of 15 minutes and sessions of 25, until the runs give their own (F7).
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 150
+
+    env:
+      DO_NOT_TRACK: "1"
+      TURBOREPO_CACHE: ${{ github.workspace }}/freelens/.turbo
+
+    steps:
+      - name: Checkout plugin
+        uses: actions/checkout@v7
+
+      # yq comes from mise so that its version has a single source (mise.toml) and the download is verified against
+      # mise.lock, as in integration-tests.yaml.
+      - name: Set up mise
+        uses: jdx/mise-action@v5
+        with:
+          version: 2026.12.2 # datasource=github-releases depName=jdx/mise
+          install_args: yq
+
+      - name: Setup node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Setup pnpm
+        run: corepack enable
+
+      - name: Get pnpm cache directory
+        run: echo "pnpm_cache_dir=$(pnpm store path)" >> "${GITHUB_ENV}"
+
+      # The caches that the integration tests and the test environment save, restored alone: the jobs of the pass run
+      # side by side, and save none.
+      - name: Use pnpm cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.pnpm_cache_dir }}
+          key: node-freelens-${{ env.freelens_version }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            node-freelens-${{ env.freelens_version }}-
+
+      - name: Install pnpm dependencies for extension
+        id: install-pnpm-extension
+        run: timeout 300 pnpm install --color=always --prefer-offline --frozen-lockfile
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        continue-on-error: true
+
+      - name: Install pnpm dependencies for extension (retry)
+        if: steps.install-pnpm-extension.outcome == 'failure'
+        run: timeout 300 pnpm install --color=always --prefer-offline --frozen-lockfile
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+
+      - name: Set the state folder of the scripts
+        run: echo "XDG_STATE_HOME=${RUNNER_TEMP}/test-environment" >> "${GITHUB_ENV}"
+
+      # kind is pinned once, in the env of the integration workflow, where the scripts read it too.
+      - name: Get the version of kind
+        id: kind
+        run: |
+          version=$(sed -n 's/^  kind_version: *\([0-9.]*\).*/\1/p' .github/workflows/integration-tests.yaml)
+          if ! printf '%s\n' "${version}" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+'; then
+            echo "::error::integration-tests.yaml has no kind_version in its env that this step can read"
+            exit 1
+          fi
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+
+      - name: Install kind
+        uses: helm/kind-action@v1
+        with:
+          version: v${{ steps.kind.outputs.version }}
+          install_only: true
+
+      - name: Create the cluster of the definitions
+        run: pnpm e2e:cluster:up:definitions
+
+      - name: Use APT cache
+        uses: actions/cache/restore@v6
+        with:
+          path: .apt
+          key: ubuntu-24.04-arm-apt-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ubuntu-24.04-arm-apt-
+
+      # The walks attach to Electron's own Chromium over CDP, so Playwright's browsers are never downloaded.
+      # `install-deps` still apt-installs the shared libraries that Chromium (and thus Electron) needs to launch under
+      # xvfb, as in integration-tests.yaml.
+      - name: Install Playwright's OS dependencies
+        run: |
+          set -eo pipefail
+          mkdir -p .apt/cache/archives/partial .apt/state/lists/partial
+          sudo tee /etc/apt/apt.conf.d/00freelens-cache >/dev/null <<EOF
+          Dir::Cache::archives "$PWD/.apt/cache/archives";
+          Dir::State::lists "$PWD/.apt/state/lists";
+          EOF
+          pnpm exec playwright install-deps chromium
+          sudo chown -R "$(id -u):$(id -g)" .apt
+
+      - name: Checkout app
+        uses: actions/checkout@v7
+        with:
+          repository: freelensapp/freelens
+          ref: ${{ env.freelens_version }}
+          path: freelens
+
+      - name: Setup node for app
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: freelens/.nvmrc
+          package-manager-cache: false
+
+      # pnpm-lock.yaml holds several YAML documents, so evaluate them all and take the one that has the importer, as in
+      # integration-tests.yaml.
+      - name: Get Electron version
+        run: |
+          electron_version=$(yq ea -r '[.importers.freelens.devDependencies.electron.version | select(. != null)] | .[0] // error("electron not found in pnpm-lock.yaml") | split("(") | .[0]' freelens/pnpm-lock.yaml)
+          echo "electron_version=${electron_version}" >> "${GITHUB_ENV}"
+
+      - name: Restore Electron cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/electron
+          key: ubuntu-24.04-arm-electron-${{ env.electron_version }}
+          restore-keys: |
+            ubuntu-24.04-arm-electron-
+
+      - name: Use Turborepo cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.TURBOREPO_CACHE }}
+          key: ubuntu-24.04-arm-turborepo-${{ hashFiles('freelens/package.json', 'freelens/freelens/package.json', 'freelens/packages/**/package.json', 'freelens/pnpm-lock.yaml', 'freelens/turbo.json', 'freelens/tsconfig*.json', 'freelens/packages/infrastructure/typescript/config/*.json') }}
+          restore-keys: |
+            ubuntu-24.04-arm-turborepo-
+
+      - name: Restore bundled binaries cache
+        uses: actions/cache/restore@v6
+        with:
+          path: freelens/freelens/binaries
+          key: ubuntu-24.04-arm-binaries-${{ hashFiles('freelens/freelens/binaries.lock.json') }}
+          restore-keys: |
+            ubuntu-24.04-arm-binaries-
+
+      - name: Install pnpm dependencies for app
+        id: install-pnpm-app
+        working-directory: freelens
+        run: timeout 300 pnpm install --color=always --prefer-offline --frozen-lockfile
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        continue-on-error: true
+
+      - name: Install pnpm dependencies for app (retry)
+        if: steps.install-pnpm-app.outcome == 'failure'
+        working-directory: freelens
+        run: timeout 300 pnpm install --color=always --prefer-offline --frozen-lockfile
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+
+      - name: Install Electron binary
+        working-directory: freelens/freelens
+        run: pnpm exec install-electron
+
+      # kubectl and freelens-k8s-proxy, which the app needs to connect to a cluster. `pnpm dev` does not download them.
+      - name: Build extra resources
+        id: build-resources
+        working-directory: freelens
+        run: pnpm --color=always build:resources
+        continue-on-error: true
+
+      - name: Build extra resources (retry)
+        id: build-resources-2
+        if: steps.build-resources.outcome == 'failure'
+        working-directory: freelens
+        run: pnpm --color=always build:resources
+        continue-on-error: true
+
+      - name: Build extra resources (retry 2)
+        if: steps.build-resources-2.outcome == 'failure'
+        working-directory: freelens
+        run: pnpm --color=always build:resources
+
+      # Electron's sandbox helper needs to be setuid root, as the step that starts Freelens dev in integration-tests.yaml
+      # makes it; the command never runs sudo (P2).
+      - name: Make the sandbox helper of Electron setuid root
+        working-directory: freelens
+        run: |
+          chrome_sandbox="$(dirname "$(cd freelens && node -p 'require("electron")')")/chrome-sandbox"
+          sudo chown root:root "$chrome_sandbox"
+          sudo chmod 4755 "$chrome_sandbox"
+
+      - name: Setup node for plugin
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # A job of a walk is red on 1 and on 2 and green on 0 and on 3: whether the run is whole is judged once, by the last
+      # job (P16). The first form, given one cluster, ends with 3 at best.
+      - name: Run the walks by the first form
+        timeout-minutes: 110
+        run: |
+          read -r -a first <<< "${FIRST}"
+          status=0
+          pnpm pre-review "${first[@]}" --cluster definitions ${WALK_ONLY:+"${WALK_ONLY}"} --output "${RUNNER_TEMP}/pre-review" || status=$?
+          echo "The first form ended with ${status}"
+          if [ "${status}" -eq 3 ]; then exit 0; fi
+          exit "${status}"
+        env:
+          FIRST: ${{ needs.walks.outputs.first }}
+          WALK_ONLY: ${{ needs.walks.outputs.walk_only }}
+
+      # The folder of the walks, whatever they did: the records are appended as they are made (P13, P16).
+      - name: Upload the folder of the walks
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pre-review-walk-freelens-definitions
+          path: ${{ runner.temp }}/pre-review/
+          retention-days: 30
+
+  walk-definitions:
+    name: "pre-review walk ${{ matrix.walk.folder }} on the cluster of the definitions"
+
+    needs: walks
+    if: needs.walks.outputs.definitions != '[]'
+
+    strategy:
+      fail-fast: false
+      matrix:
+        walk: ${{ fromJSON(needs.walks.outputs.definitions) }}
+
+    # The steps of integration-tests.yaml up to the start of Freelens dev, with the theme of the walk and both of its
+    # preferences in the profile (F2), and the fixtures applied once it answers (P6). The limits are the ceilings of P2,
+    # sessions of 25 minutes, until the runs give their own (F7).
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 100
+
+    env:
+      DO_NOT_TRACK: "1"
+      TURBOREPO_CACHE: ${{ github.workspace }}/freelens/.turbo
+
+    steps:
+      - name: Checkout plugin
+        uses: actions/checkout@v7
+
+      - name: Set up mise
+        uses: jdx/mise-action@v5
+        with:
+          version: 2026.12.2 # datasource=github-releases depName=jdx/mise
+          install_args: yq
+
+      - name: Setup node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Setup pnpm
+        run: corepack enable
+
+      - name: Get pnpm cache directory
+        run: echo "pnpm_cache_dir=$(pnpm store path)" >> "${GITHUB_ENV}"
+
+      - name: Use pnpm cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.pnpm_cache_dir }}
+          key: node-freelens-${{ env.freelens_version }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            node-freelens-${{ env.freelens_version }}-
+
+      - name: Install pnpm dependencies for extension
+        id: install-pnpm-extension
+        run: timeout 300 pnpm install --color=always --prefer-offline --frozen-lockfile
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        continue-on-error: true
+
+      - name: Install pnpm dependencies for extension (retry)
+        if: steps.install-pnpm-extension.outcome == 'failure'
+        run: timeout 300 pnpm install --color=always --prefer-offline --frozen-lockfile
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+
+      - name: Set the state folder of the scripts
+        run: echo "XDG_STATE_HOME=${RUNNER_TEMP}/test-environment" >> "${GITHUB_ENV}"
+
+      - name: Get the version of kind
+        id: kind
+        run: |
+          version=$(sed -n 's/^  kind_version: *\([0-9.]*\).*/\1/p' .github/workflows/integration-tests.yaml)
+          if ! printf '%s\n' "${version}" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+'; then
+            echo "::error::integration-tests.yaml has no kind_version in its env that this step can read"
+            exit 1
+          fi
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+
+      - name: Install kind
+        uses: helm/kind-action@v1
+        with:
+          version: v${{ steps.kind.outputs.version }}
+          install_only: true
+
+      - name: Create the cluster of the definitions
+        run: pnpm e2e:cluster:up:definitions
+
+      # The walk installs this checkout in place, so Freelens loads the extension from dist/; the second form does not
+      # build, and says that it found dist/ built (P2, P14).
+      - name: Build plugin
+        id: build-plugin
+        run: pnpm build
+        continue-on-error: true
+
+      - name: Build plugin (retry)
+        id: build-plugin-2
+        if: steps.build-plugin.outcome == 'failure'
+        run: pnpm build
+        continue-on-error: true
+
+      - name: Build plugin (retry 2)
+        if: steps.build-plugin-2.outcome == 'failure'
+        run: pnpm build
+
+      - name: Use APT cache
+        uses: actions/cache/restore@v6
+        with:
+          path: .apt
+          key: ubuntu-24.04-arm-apt-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ubuntu-24.04-arm-apt-
+
+      - name: Install Playwright's OS dependencies
+        run: |
+          set -eo pipefail
+          mkdir -p .apt/cache/archives/partial .apt/state/lists/partial
+          sudo tee /etc/apt/apt.conf.d/00freelens-cache >/dev/null <<EOF
+          Dir::Cache::archives "$PWD/.apt/cache/archives";
+          Dir::State::lists "$PWD/.apt/state/lists";
+          EOF
+          pnpm exec playwright install-deps chromium
+          sudo chown -R "$(id -u):$(id -g)" .apt
+
+      - name: Checkout app
+        uses: actions/checkout@v7
+        with:
+          repository: freelensapp/freelens
+          ref: ${{ env.freelens_version }}
+          path: freelens
+
+      - name: Setup node for app
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: freelens/.nvmrc
+          package-manager-cache: false
+
+      - name: Get Electron version
+        run: |
+          electron_version=$(yq ea -r '[.importers.freelens.devDependencies.electron.version | select(. != null)] | .[0] // error("electron not found in pnpm-lock.yaml") | split("(") | .[0]' freelens/pnpm-lock.yaml)
+          echo "electron_version=${electron_version}" >> "${GITHUB_ENV}"
+
+      - name: Restore Electron cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/electron
+          key: ubuntu-24.04-arm-electron-${{ env.electron_version }}
+          restore-keys: |
+            ubuntu-24.04-arm-electron-
+
+      - name: Use Turborepo cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.TURBOREPO_CACHE }}
+          key: ubuntu-24.04-arm-turborepo-${{ hashFiles('freelens/package.json', 'freelens/freelens/package.json', 'freelens/packages/**/package.json', 'freelens/pnpm-lock.yaml', 'freelens/turbo.json', 'freelens/tsconfig*.json', 'freelens/packages/infrastructure/typescript/config/*.json') }}
+          restore-keys: |
+            ubuntu-24.04-arm-turborepo-
+
+      - name: Restore bundled binaries cache
+        uses: actions/cache/restore@v6
+        with:
+          path: freelens/freelens/binaries
+          key: ubuntu-24.04-arm-binaries-${{ hashFiles('freelens/freelens/binaries.lock.json') }}
+          restore-keys: |
+            ubuntu-24.04-arm-binaries-
+
+      - name: Install pnpm dependencies for app
+        id: install-pnpm-app
+        working-directory: freelens
+        run: timeout 300 pnpm install --color=always --prefer-offline --frozen-lockfile
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        continue-on-error: true
+
+      - name: Install pnpm dependencies for app (retry)
+        if: steps.install-pnpm-app.outcome == 'failure'
+        working-directory: freelens
+        run: timeout 300 pnpm install --color=always --prefer-offline --frozen-lockfile
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+
+      - name: Install Electron binary
+        working-directory: freelens/freelens
+        run: pnpm exec install-electron
+
+      - name: Build extra resources
+        id: build-resources
+        working-directory: freelens
+        run: pnpm --color=always build:resources
+        continue-on-error: true
+
+      - name: Build extra resources (retry)
+        id: build-resources-2
+        if: steps.build-resources.outcome == 'failure'
+        working-directory: freelens
+        run: pnpm --color=always build:resources
+        continue-on-error: true
+
+      - name: Build extra resources (retry 2)
+        if: steps.build-resources-2.outcome == 'failure'
+        working-directory: freelens
+        run: pnpm --color=always build:resources
+
+      # The profile of the walk, as the first form makes one (P2): a copy of the kubeconfig of the scripts, which holds
+      # the cluster of the definitions alone, and the folder of the restricted session, empty and readable by the runner
+      # user alone, where that session writes the kubeconfig of its second identity and deletes it at its end; and the
+      # theme of the walk with both of its preferences, so that no walk relies on what `system` resolves to (F2).
+      - name: Seed the Freelens dev profile
+        run: |
+          kubeconfig="${RUNNER_TEMP}/freelens-capi-definitions.kubeconfig"
+          restricted="${RUNNER_TEMP}/freelens-capi-restricted"
+          cp "${XDG_STATE_HOME}/freelens-capi-extension/freelens-capi-definitions/kubeconfig" "$kubeconfig"
+          mkdir -m 700 "$restricted"
+          mkdir -p "${FREELENS_INTEGRATION_TESTING_DIR}/FreelensDev"
+          KUBECONFIG_FILE="$kubeconfig" RESTRICTED_FOLDER="$restricted" THEME_NAME="${WALK_THEME%%:*}" THEME_VARIANT="${WALK_THEME##*:}" \
+            yq -n -o json '.preferences.syncKubeconfigEntries = [{"filePath": strenv(KUBECONFIG_FILE)}, {"filePath": strenv(RESTRICTED_FOLDER)}] | .preferences.theme = strenv(THEME_NAME) | .preferences.themeVariant = strenv(THEME_VARIANT)' \
+            > "${FREELENS_INTEGRATION_TESTING_DIR}/FreelensDev/lens-user-store.json"
+          cat "${FREELENS_INTEGRATION_TESTING_DIR}/FreelensDev/lens-user-store.json"
+        env:
+          FREELENS_INTEGRATION_TESTING_DIR: /tmp/freelens-integration-testing
+          WALK_THEME: ${{ matrix.walk.theme }}
+
+      # Freelens dev, as a developer runs it, with its CDP endpoint on port 9223, its output the main log that the walk
+      # reads. Electron's sandbox helper needs to be setuid root.
+      - name: Start Freelens dev
+        working-directory: freelens
+        run: |
+          chrome_sandbox="$(dirname "$(cd freelens && node -p 'require("electron")')")/chrome-sandbox"
+          sudo chown root:root "$chrome_sandbox"
+          sudo chmod 4755 "$chrome_sandbox"
+          nohup xvfb-run -a pnpm dev > "$FREELENS_MAIN_LOG" 2>&1 &
+          started=$SECONDS
+          if ! timeout 900 bash -c 'until curl -sf http://127.0.0.1:9223/json/version; do sleep 1; done'; then
+            cat "$FREELENS_MAIN_LOG"
+            exit 1
+          fi
+          printf '\nFreelens dev answered on its endpoint %s s after its start\n' "$((SECONDS - started))"
+        env:
+          # In GitHub Actions turbo groups the output of a task and prints it when the task ends, which a persistent `dev`
+          # task never does.
+          TURBO_LOG_ORDER: stream
+          FREELENS_INTEGRATION_TESTING_DIR: /tmp/freelens-integration-testing
+          FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
+
+      - name: Setup node for plugin
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # The times of the fixtures move to the moment of the apply, and the walk opens their states within their window,
+      # so they are applied last, once Freelens dev answers (P6).
+      - name: Apply the fixtures of every state
+        run: pnpm e2e:fixtures:up all
+
+      # The second form of the command against the application that this job started, with the profile that it gave it
+      # (P2). A job of a walk is red on 1 and on 2 and green on 0 and on 3 (P16).
+      - name: Run the walk
+        timeout-minutes: 30
+        run: |
+          status=0
+          pnpm pre-review walk --attach http://127.0.0.1:9223 --profile /tmp/freelens-integration-testing \
+            --theme "${WALK_THEME}" --cluster definitions --sizes "${WALK_SIZES}" --freelens freelens \
+            --output "${RUNNER_TEMP}/pre-review" ${WALK_ONLY:+"${WALK_ONLY}"} || status=$?
+          echo "The walk ended with ${status}"
+          if [ "${status}" -eq 3 ]; then exit 0; fi
+          exit "${status}"
+        env:
+          FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
+          TEST_RESTRICTED_KUBECONFIG_FOLDER: ${{ runner.temp }}/freelens-capi-restricted
+          WALK_THEME: ${{ matrix.walk.theme }}
+          WALK_SIZES: ${{ matrix.walk.sizes }}
+          WALK_ONLY: ${{ needs.walks.outputs.walk_only }}
+
+      - name: Show Freelens dev output
+        if: always()
+        run: cat "${{ runner.temp }}/freelens-dev.log" || true
+
+      - name: Upload the folder of the walk
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pre-review-walk-${{ matrix.walk.folder }}-definitions
+          path: ${{ runner.temp }}/pre-review/
+          retention-days: 30
+
+  walk-demo:
+    name: "pre-review walk ${{ matrix.walk.folder }} on the demo cluster"
+
+    needs: walks
+    if: needs.walks.outputs.demo != '[]'
+
+    strategy:
+      fail-fast: false
+      matrix:
+        walk: ${{ fromJSON(needs.walks.outputs.demo) }}
+
+    # The steps of the job of the real project of test-environment.yaml up to the start of Freelens dev, but the two
+    # that write to the cluster of the real project, "Bring the real project up again" and "Run the tests of the real
+    # tier": the pass never writes to the demo cluster ("Safety"). The limits are the ceilings of P2, sessions of 40
+    # minutes, until the runs give their own (F7).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    env:
+      DO_NOT_TRACK: "1"
+      TURBOREPO_CACHE: ${{ github.workspace }}/freelens/.turbo
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up mise
+        uses: jdx/mise-action@v5
+        with:
+          version: 2026.12.2 # datasource=github-releases depName=jdx/mise
+          install_args: yq
+
+      - name: Setup node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Setup pnpm
+        run: corepack enable
+
+      - name: Get pnpm cache directory
+        shell: bash
+        run: echo "pnpm_cache_dir=$(pnpm store path)" >> "${GITHUB_ENV}"
+
+      - name: Use pnpm cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.pnpm_cache_dir }}
+          key: ubuntu-24.04-node-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ubuntu-24.04-node-
+
+      - name: Install pnpm dependencies
+        id: install-pnpm
+        run: timeout 300 pnpm install --color=always --prefer-offline --frozen-lockfile
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        continue-on-error: true
+
+      - name: Install pnpm dependencies (retry)
+        if: steps.install-pnpm.outcome == 'failure'
+        run: timeout 300 pnpm install --color=always --prefer-offline --frozen-lockfile
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+
+      - name: Set the state folder of the scripts
+        run: echo "XDG_STATE_HOME=${RUNNER_TEMP}/test-environment" >> "${GITHUB_ENV}"
+
+      - name: Get the version of kind
+        id: kind
+        run: |
+          version=$(sed -n 's/^  kind_version: *\([0-9.]*\).*/\1/p' .github/workflows/integration-tests.yaml)
+          if ! printf '%s\n' "${version}" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+'; then
+            echo "::error::integration-tests.yaml has no kind_version in its env that this step can read"
+            exit 1
+          fi
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+
+      - name: Install kind
+        uses: helm/kind-action@v1
+        with:
+          version: v${{ steps.kind.outputs.version }}
+          install_only: true
+
+      # The demo cluster of `pnpm demo:up`, the real project: it waits until the first workload cluster reports
+      # Available True, and fails otherwise.
+      - name: Bring the real project up
+        run: pnpm e2e:cluster:up
+
+      - name: Check that the first workload cluster reports Available True
+        run: |
+          available=$(kubectl get clusters.v1beta2.cluster.x-k8s.io freelens-capi-md --namespace default \
+            --output 'jsonpath={.status.conditions[?(@.type=="Available")].status}')
+          echo "freelens-capi-md reports Available ${available:-nothing}"
+          test "${available}" = True
+        env:
+          KUBECONFIG: ${{ runner.temp }}/test-environment/freelens-capi-extension/freelens-capi-management/kubeconfig
+
+      - name: Build plugin
+        id: build-plugin
+        run: pnpm build
+        continue-on-error: true
+
+      - name: Build plugin (retry)
+        id: build-plugin-2
+        if: steps.build-plugin.outcome == 'failure'
+        run: pnpm build
+        continue-on-error: true
+
+      - name: Build plugin (retry 2)
+        if: steps.build-plugin-2.outcome == 'failure'
+        run: pnpm build
+
+      - name: Use APT cache
+        uses: actions/cache/restore@v6
+        with:
+          path: .apt
+          key: ubuntu-24.04-apt-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ubuntu-24.04-apt-
+
+      - name: Install Playwright's OS dependencies
+        run: |
+          set -eo pipefail
+          mkdir -p .apt/cache/archives/partial .apt/state/lists/partial
+          sudo tee /etc/apt/apt.conf.d/00freelens-cache >/dev/null <<EOF
+          Dir::Cache::archives "$PWD/.apt/cache/archives";
+          Dir::State::lists "$PWD/.apt/state/lists";
+          EOF
+          pnpm exec playwright install-deps chromium
+          sudo chown -R "$(id -u):$(id -g)" .apt
+
+      - name: Checkout app
+        uses: actions/checkout@v7
+        with:
+          repository: freelensapp/freelens
+          ref: ${{ env.freelens_version }}
+          path: freelens
+
+      - name: Setup node for app
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: freelens/.nvmrc
+          package-manager-cache: false
+
+      - name: Get Electron version
+        run: |
+          electron_version=$(yq ea -r '[.importers.freelens.devDependencies.electron.version | select(. != null)] | .[0] // error("electron not found in pnpm-lock.yaml") | split("(") | .[0]' freelens/pnpm-lock.yaml)
+          echo "electron_version=${electron_version}" >> "${GITHUB_ENV}"
+
+      - name: Restore Electron cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/electron
+          key: ubuntu-24.04-electron-${{ env.electron_version }}
+          restore-keys: |
+            ubuntu-24.04-electron-
+
+      - name: Use Turborepo cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.TURBOREPO_CACHE }}
+          key: ubuntu-24.04-turborepo-${{ hashFiles('freelens/package.json', 'freelens/freelens/package.json', 'freelens/packages/**/package.json', 'freelens/pnpm-lock.yaml', 'freelens/turbo.json', 'freelens/tsconfig*.json', 'freelens/packages/infrastructure/typescript/config/*.json') }}
+          restore-keys: |
+            ubuntu-24.04-turborepo-
+
+      - name: Restore bundled binaries cache
+        uses: actions/cache/restore@v6
+        with:
+          path: freelens/freelens/binaries
+          key: ubuntu-24.04-binaries-${{ hashFiles('freelens/freelens/binaries.lock.json') }}
+          restore-keys: |
+            ubuntu-24.04-binaries-
+
+      - name: Install pnpm dependencies for app
+        id: install-pnpm-app
+        working-directory: freelens
+        run: timeout 300 pnpm install --color=always --prefer-offline --frozen-lockfile
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        continue-on-error: true
+
+      - name: Install pnpm dependencies for app (retry)
+        if: steps.install-pnpm-app.outcome == 'failure'
+        working-directory: freelens
+        run: timeout 300 pnpm install --color=always --prefer-offline --frozen-lockfile
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+
+      - name: Install Electron binary
+        working-directory: freelens/freelens
+        run: pnpm exec install-electron
+
+      - name: Build extra resources
+        id: build-resources
+        working-directory: freelens
+        run: pnpm --color=always build:resources
+        continue-on-error: true
+
+      - name: Build extra resources (retry)
+        id: build-resources-2
+        if: steps.build-resources.outcome == 'failure'
+        working-directory: freelens
+        run: pnpm --color=always build:resources
+        continue-on-error: true
+
+      - name: Build extra resources (retry 2)
+        if: steps.build-resources-2.outcome == 'failure'
+        working-directory: freelens
+        run: pnpm --color=always build:resources
+
+      # The profile of the walk, as the first form makes one (P2): a copy of the kubeconfig of the scripts, which holds
+      # the cluster of the real project alone, and the theme of the walk with both of its preferences (F2).
+      - name: Seed the Freelens dev profile
+        run: |
+          kubeconfig="${RUNNER_TEMP}/freelens-capi-management.kubeconfig"
+          cp "${XDG_STATE_HOME}/freelens-capi-extension/freelens-capi-management/kubeconfig" "$kubeconfig"
+          mkdir -p "${FREELENS_INTEGRATION_TESTING_DIR}/FreelensDev"
+          KUBECONFIG_FILE="$kubeconfig" THEME_NAME="${WALK_THEME%%:*}" THEME_VARIANT="${WALK_THEME##*:}" \
+            yq -n -o json '.preferences.syncKubeconfigEntries = [{"filePath": strenv(KUBECONFIG_FILE)}] | .preferences.theme = strenv(THEME_NAME) | .preferences.themeVariant = strenv(THEME_VARIANT)' \
+            > "${FREELENS_INTEGRATION_TESTING_DIR}/FreelensDev/lens-user-store.json"
+          cat "${FREELENS_INTEGRATION_TESTING_DIR}/FreelensDev/lens-user-store.json"
+        env:
+          FREELENS_INTEGRATION_TESTING_DIR: /tmp/freelens-integration-testing
+          WALK_THEME: ${{ matrix.walk.theme }}
+
+      - name: Start Freelens dev
+        working-directory: freelens
+        run: |
+          chrome_sandbox="$(dirname "$(cd freelens && node -p 'require("electron")')")/chrome-sandbox"
+          sudo chown root:root "$chrome_sandbox"
+          sudo chmod 4755 "$chrome_sandbox"
+          nohup xvfb-run -a pnpm dev > "$FREELENS_MAIN_LOG" 2>&1 &
+          started=$SECONDS
+          if ! timeout 900 bash -c 'until curl -sf http://127.0.0.1:9223/json/version; do sleep 1; done'; then
+            cat "$FREELENS_MAIN_LOG"
+            exit 1
+          fi
+          printf '\nFreelens dev answered on its endpoint %s s after its start\n' "$((SECONDS - started))"
+        env:
+          TURBO_LOG_ORDER: stream
+          FREELENS_INTEGRATION_TESTING_DIR: /tmp/freelens-integration-testing
+          FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
+
+      - name: Setup node for plugin
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # The second form of the command against the application that this job started (P2); on the demo cluster nothing
+      # is applied (P6). A job of a walk is red on 1 and on 2 and green on 0 and on 3 (P16).
+      - name: Run the walk
+        timeout-minutes: 45
+        run: |
+          status=0
+          pnpm pre-review walk --attach http://127.0.0.1:9223 --profile /tmp/freelens-integration-testing \
+            --theme "${WALK_THEME}" --cluster demo --sizes "${WALK_SIZES}" --freelens freelens \
+            --output "${RUNNER_TEMP}/pre-review" ${WALK_ONLY:+"${WALK_ONLY}"} || status=$?
+          echo "The walk ended with ${status}"
+          if [ "${status}" -eq 3 ]; then exit 0; fi
+          exit "${status}"
+        env:
+          FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
+          WALK_THEME: ${{ matrix.walk.theme }}
+          WALK_SIZES: ${{ matrix.walk.sizes }}
+          WALK_ONLY: ${{ needs.walks.outputs.walk_only }}
+
+      - name: Show Freelens dev output
+        if: always()
+        run: cat "${{ runner.temp }}/freelens-dev.log" || true
+
+      - name: Upload the folder of the walk
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pre-review-walk-${{ matrix.walk.folder }}-demo
+          path: ${{ runner.temp }}/pre-review/
+          retention-days: 30
+
+  report:
+    name: pre-review report
+
+    # Whatever the walks did (P4): a walk that was asked and that no folder holds is a walk that the environment failed.
+    needs:
+      - walks
+      - first-form
+      - walk-definitions
+      - walk-demo
+    if: always()
+
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Setup pnpm
+        run: corepack enable
+
+      - name: Get pnpm cache directory
+        run: echo "pnpm_cache_dir=$(pnpm store path)" >> "${GITHUB_ENV}"
+
+      - name: Use pnpm cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.pnpm_cache_dir }}
+          key: ubuntu-24.04-node-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ubuntu-24.04-node-
+
+      - name: Install pnpm dependencies
+        id: install-pnpm
+        run: timeout 300 pnpm install --color=always --prefer-offline --frozen-lockfile
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        continue-on-error: true
+
+      - name: Install pnpm dependencies (retry)
+        if: steps.install-pnpm.outcome == 'failure'
+        run: timeout 300 pnpm install --color=always --prefer-offline --frozen-lockfile
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+
+      # Each folder in a folder of its own, by the name of its artifact: a folder of a walk holds the line of its run at
+      # its top, which two folders would otherwise share.
+      - name: Download the folders of the walks
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          pattern: pre-review-walk-*
+          path: ${{ runner.temp }}/walks
+
+      # The third form, given the walks that the run asked (P4, P16), writes the report of the folders as one run; a run
+      # whose walks left no folder gets one too, with every walk that it asked held by no folder.
+      - name: Write the report
+        id: report
+        run: |
+          mkdir -p "${RUNNER_TEMP}/walks"
+          folders=()
+          for folder in "${RUNNER_TEMP}"/walks/*/; do
+            if [ -d "${folder}" ]; then folders+=("${folder}"); fi
+          done
+          if [ "${#folders[@]}" -eq 0 ]; then
+            mkdir -p "${RUNNER_TEMP}/walks/none"
+            folders=("${RUNNER_TEMP}/walks/none")
+          fi
+          read -r -a asked <<< "${ASKED}"
+          status=0
+          if [ "${WALKS}" != success ]; then
+            echo "::error::The walks that the run asks could not be read: ${WALKS}"
+            status=2
+          else
+            pnpm pre-review report "${folders[@]}" "${asked[@]}" --output "${RUNNER_TEMP}/pre-review" || status=$?
+          fi
+          echo "The report ended with ${status}"
+          echo "status=${status}" >> "${GITHUB_OUTPUT}"
+        env:
+          ASKED: ${{ needs.walks.outputs.asked }}
+          WALKS: ${{ needs.walks.result }}
+
+      # The first lines of the report and the failed checks, so that a reader needs no download to know the outcome
+      # (P13).
+      - name: Write the summary of the run
+        if: always()
+        run: |
+          report="${RUNNER_TEMP}/pre-review/report.md"
+          if [ ! -f "${report}" ]; then
+            echo "No report was written: the log of the step that writes it says why." >> "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+          failed=$(awk '/^- .*: FAILED:/ { failed = 1; print; next } failed && /^  - / { print; next } { failed = 0 }' "${report}")
+          {
+            sed '/^## Checks$/,$d' "${report}"
+            echo "## Failed checks"
+            echo
+            echo "${failed:-None.}"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Gather the screenshots with the report
+        if: always()
+        run: |
+          mkdir -p "${RUNNER_TEMP}/pre-review"
+          for folder in "${RUNNER_TEMP}"/walks/*/; do
+            if [ -d "${folder}" ]; then
+              (cd "${folder}" && find . -name '*.png' -exec cp --parents {} "${RUNNER_TEMP}/pre-review/" \;)
+            fi
+          done
+
+      # The report and every screenshot, one artifact kept 30 days, as the maintainer decided on 2026-12-01; a review
+      # that falls after them dispatches the pass again (P13).
+      - name: Upload the report and the screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pre-review-${{ github.sha }}
+          path: ${{ runner.temp }}/pre-review/
+          retention-days: 30
+
+      # Red on 1 and on 2; on 3 red too, unless every row that was not run was left out by the inputs of the dispatch,
+      # which the first lines of the report say, "Incomplete by request" (P16).
+      - name: Judge the run
+        if: always()
+        run: |
+          status="${STATUS:-2}"
+          if [ "${status}" -eq 3 ] && sed -n 3p "${RUNNER_TEMP}/pre-review/report.md" | grep -q '^\*\*Incomplete by request'; then
+            echo "Incomplete by request: the inputs of the dispatch left out every row that was not run"
+            exit 0
+          fi
+          exit "${status}"
+        env:
+          STATUS: ${{ steps.report.outputs.status }}

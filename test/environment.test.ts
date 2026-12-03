@@ -7,6 +7,7 @@
 // SPEC-0028: the cluster of the captures, its pins and its providers, the commands, the nine states, the cleaning and
 // the README of their sets, the definitions of Kamaji on the first tier and the workflow of the captures.
 
+import { spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -5462,5 +5463,513 @@ describe("the names of the errors of the environment of the scripts", () => {
     expect(completed("kind get", { status: 0, signal: null, stdout: "kind", stderr: "", error: undefined }, true)).toBe(
       "kind",
     );
+  });
+});
+
+// The workflow of the pass before a milestone review in full (SPEC-0007, P4, P13, P16), read as a file: what starts it,
+// its permissions, the release of Freelens and the version of kind that it takes from the integration workflow, the
+// walks that its first job reads from the inputs of a dispatch, run as the shell of a runner runs that step, the jobs
+// that walk them and the steps that they leave out, what each job uploads and for how long, and the last job.
+const PRE_REVIEW_WORKFLOW = ".github/workflows/pre-review.yaml";
+// What starts it on a pull request: the workflow and the command, its entry, what it decides, its report and its
+// reporter (P1, P4).
+const PRE_REVIEW_PATHS = [
+  ".github/workflows/pre-review.yaml",
+  "e2e/scripts/pre-review.mts",
+  "e2e/scripts/pre-review-command.mts",
+  "e2e/scripts/pre-review-report.mts",
+  "e2e/scripts/pre-review-reporter.mts",
+];
+const FULL_PASS_THEMES = "freelens:dark freelens:light high-contrast:dark high-contrast:light";
+
+// The items of a sequence under a key, `- item` on lines of their own, unquoted.
+function sequenceOf(key: WorkflowKey | undefined): string[] {
+  return (key?.block ?? []).filter(meaningful).map((line) =>
+    line
+      .trim()
+      .replace(/^- /, "")
+      .replace(/^(["'])(.*)\1$/, "$2"),
+  );
+}
+
+// The script of a `run: |` block, its lines dedented as the runner writes them to the file of the step.
+function scriptOf(step: Map<string, WorkflowKey> | undefined): string {
+  const run = step?.get("run");
+
+  if (run === undefined) return "";
+  if (!/^[|>][-+]?$/.test(run.value)) return run.value;
+
+  const indent = Math.min(...run.block.filter(meaningful).map(indentOf));
+
+  return run.block.map((line) => line.slice(indent)).join("\n");
+}
+
+// The walks that the first job reads, its step run by bash as a runner runs it (`bash -e -o pipefail`), with the inputs
+// of a dispatch, or none, as on a pull request; its outputs as it writes them to GITHUB_OUTPUT.
+function preReviewWalks(
+  text: string,
+  inputs: { themes?: string; clusters?: string; walkOnly?: boolean } = {},
+): { status: number | null; outputs: Record<string, string>; stdout: string } {
+  const job = workflowKeys(text.split("\n").slice(text.split("\n").indexOf("jobs:") + 1)).get("walks");
+  const step = workflowSteps(job?.block ?? []).find((each) => each.get("id")?.value === "walks");
+  const folder = mkdtempSync(join(tmpdir(), "pre-review-walks-"));
+
+  try {
+    const script = join(folder, "step.sh");
+    const output = join(folder, "output");
+
+    writeFileSync(script, scriptOf(step));
+    writeFileSync(output, "");
+
+    const result = spawnSync("bash", ["-e", "-o", "pipefail", script], {
+      encoding: "utf8",
+      env: {
+        PATH: process.env.PATH,
+        GITHUB_OUTPUT: output,
+        THEMES: inputs.themes ?? "",
+        CLUSTERS: inputs.clusters ?? "",
+        WALK_ONLY: inputs.walkOnly === undefined ? "" : String(inputs.walkOnly),
+      },
+    });
+    const outputs = Object.fromEntries(
+      readFileSync(output, "utf8")
+        .split("\n")
+        .filter((line) => line.includes("="))
+        .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]),
+    );
+
+    return { status: result.status, outputs, stdout: `${result.stdout}${result.stderr}` };
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+// The walks of a run as the jobs take them: the first form, its themes, and each walk of a job of the second form with
+// its sizes; a walk in each of the seven jobs of the full pass, the two of freelens on the cluster of the definitions in
+// the one of the first form (P4).
+function walksOfRun(outputs: Record<string, string>): string[] {
+  const walks = (cluster: string) =>
+    (JSON.parse(outputs[cluster] ?? "[]") as { theme: string; folder: string; sizes: string }[]).map(
+      (walk) =>
+        `${cluster} ${walk.theme} ${walk.sizes}${walk.folder === walk.theme.replace(":", "-") ? "" : " folder?"}`,
+    );
+
+  return [...(outputs.first ? [`first form: ${outputs.first}`] : []), ...walks("definitions"), ...walks("demo")];
+}
+
+// The problems of the workflow of the pass, read as a file (SPEC-0007, "Tests", "Unit", `test/environment.test.ts`).
+function preReviewWorkflowProblems(text: string): string[] {
+  const lines = text.split("\n");
+  const top = workflowKeys(lines);
+  const problems: string[] = [];
+  const on = workflowKeys(top.get("on")?.block ?? []);
+
+  // When it runs: dispatched, and on a pull request of its own paths; never on a push, a tag or a schedule (P4).
+  for (const trigger of on.keys()) {
+    if (trigger !== "pull_request" && trigger !== "workflow_dispatch") problems.push(`it starts on ${trigger}`);
+  }
+  for (const trigger of ["pull_request", "workflow_dispatch"]) {
+    if (!on.has(trigger)) problems.push(`it does not start on ${trigger}`);
+  }
+
+  const pullRequest = workflowKeys(on.get("pull_request")?.block ?? []);
+  const paths = sequenceOf(pullRequest.get("paths"));
+
+  if (pullRequest.has("tags") || pullRequest.has("tags-ignore")) problems.push("its pull requests name tags");
+  if (paths.join(" ") !== PRE_REVIEW_PATHS.join(" ")) {
+    problems.push(`its pull requests are those that change ${paths.join(", ") || "anything"}`);
+  }
+
+  const inputs = workflowKeys(workflowKeys(on.get("workflow_dispatch")?.block ?? []).get("inputs")?.block ?? []);
+  const input = (name: string) => workflowKeys(inputs.get(name)?.block ?? []);
+
+  if (input("themes").get("default")?.value !== FULL_PASS_THEMES) {
+    problems.push(`a dispatch walks the themes ${input("themes").get("default")?.value ?? "none"} by default`);
+  }
+  if (input("clusters").get("default")?.value !== "definitions demo") {
+    problems.push(`a dispatch walks the clusters ${input("clusters").get("default")?.value ?? "none"} by default`);
+  }
+  if (input("walk_only").get("type")?.value !== "boolean" || input("walk_only").get("default")?.value !== "false") {
+    problems.push("a dispatch does not run the sessions of the views by default");
+  }
+
+  // The permissions of the integration workflow ("Safety").
+  const permissions = [
+    top.get("permissions")?.value.replace(/^permissions:$/, "") ?? "",
+    ...(top.get("permissions")?.block ?? []).filter(meaningful).map((line) => line.trim()),
+  ].filter(Boolean);
+
+  if (permissions.join(" ") !== "contents: read") problems.push(`its permissions are ${permissions.join(" ")}`);
+
+  // The release of Freelens of the matrix of the integration tests (P17).
+  const integration = readFileSync(join(root, ".github/workflows/integration-tests.yaml"), "utf8");
+  const release = /- freelens_version: (\S+)/.exec(integration)?.[1];
+  const freelens = workflowKeys(top.get("env")?.block ?? []).get("freelens_version")?.value;
+
+  if (freelens !== release) problems.push(`it walks Freelens ${freelens ?? "of no release"}, not ${release}`);
+
+  const jobsAt = lines.indexOf("jobs:");
+  const jobs = workflowKeys(jobsAt < 0 ? [] : lines.slice(jobsAt + 1));
+  const expected = ["walks", "first-form", "walk-definitions", "walk-demo", "report"];
+
+  if ([...jobs.keys()].join(" ") !== expected.join(" ")) problems.push(`its jobs are ${[...jobs.keys()].join(", ")}`);
+
+  const RUNNERS: Record<string, string> = {
+    "first-form": "ubuntu-24.04-arm",
+    "walk-definitions": "ubuntu-24.04-arm",
+    "walk-demo": "ubuntu-24.04",
+  };
+  const COMMANDS: Record<string, RegExp> = {
+    "first-form": /\npnpm pre-review "\$\{first\[@\]\}" --cluster definitions /,
+    "walk-definitions":
+      /\npnpm pre-review walk --attach http:\/\/127\.0\.0\.1:9223 --profile \/tmp\/freelens-integration-testing \\\n {2}--theme "\$\{WALK_THEME\}" --cluster definitions --sizes "\$\{WALK_SIZES\}" /,
+    "walk-demo":
+      /\npnpm pre-review walk --attach http:\/\/127\.0\.0\.1:9223 --profile \/tmp\/freelens-integration-testing \\\n {2}--theme "\$\{WALK_THEME\}" --cluster demo --sizes "\$\{WALK_SIZES\}" /,
+  };
+
+  for (const [name, job] of jobs) {
+    const keys = workflowKeys(job.block);
+    const steps = workflowSteps(job.block);
+    const uses = (step: Map<string, WorkflowKey>) => step.get("uses")?.value ?? "";
+    const runs = steps.map(scriptOf).join("\n");
+
+    for (const step of steps) {
+      // The caches of the integration tests and of the test environment, restored alone: the jobs run side by side.
+      if (/^actions\/cache(\/save)?@/i.test(uses(step)))
+        problems.push(`the job ${name} saves a cache with ${uses(step)}`);
+      // kind at the version that the integration workflow pins, read from it (TESTING.md, "Commands").
+      if (/^helm\/kind-action@/.test(uses(step))) {
+        const version = workflowKeys(step.get("with")?.block ?? []).get("version")?.value;
+        const read = steps.find((each) => each.get("id")?.value === "kind");
+
+        if (
+          version !== "v${{ steps.kind.outputs.version }}" ||
+          !scriptOf(read).includes(
+            "s/^  kind_version: *\\([0-9.]*\\).*/\\1/p' .github/workflows/integration-tests.yaml",
+          )
+        ) {
+          problems.push(`the job ${name} takes kind ${version} and not the version of the integration workflow`);
+        }
+      }
+    }
+    if (name in RUNNERS && keys.get("runs-on")?.value !== RUNNERS[name]) {
+      problems.push(`the job ${name} runs on ${keys.get("runs-on")?.value}`);
+    }
+    if (name in COMMANDS && !COMMANDS[name].test(`\n${runs}`)) problems.push(`the job ${name} does not run its walks`);
+    if (name === "walk-definitions" || name === "walk-demo") {
+      const matrix = workflowKeys(workflowKeys(keys.get("strategy")?.block ?? []).get("matrix")?.block ?? []);
+      const cluster = name.replace("walk-", "");
+
+      if (matrix.get("walk")?.value !== `\${{ fromJSON(needs.walks.outputs.${cluster}) }}`) {
+        problems.push(`the job ${name} does not walk the walks that the run asks of its cluster`);
+      }
+    }
+    // The model of the demo cluster less the two steps that write to the cluster of the real project ("Safety").
+    if (name === "walk-demo") {
+      for (const step of steps) {
+        const named = step.get("name")?.value ?? "";
+
+        if (named === "Bring the real project up again" || named === "Run the tests of the real tier") {
+          problems.push(`the job walk-demo writes to the demo cluster: ${named}`);
+        }
+      }
+      if ((runs.match(/pnpm e2e:cluster:up\n/g) ?? []).length !== 1 || runs.includes("pnpm test:real-project")) {
+        problems.push("the job walk-demo writes to the demo cluster");
+      }
+    }
+
+    const uploads = steps.filter((step) => /^actions\/upload-artifact@/i.test(uses(step)));
+
+    if (name === "walks") {
+      if (uploads.length > 0) problems.push("the job walks uploads an artifact");
+      continue;
+    }
+    // Every job uploads its folder whatever its walk did, the folders of the walks alone, and the last the report and
+    // the screenshots, kept 30 days, set on the upload (P13).
+    if (uploads.length !== 1) problems.push(`the job ${name} has ${uploads.length} steps that upload an artifact`);
+    for (const step of uploads) {
+      const upload = workflowKeys(step.get("with")?.block ?? []);
+      const path = upload.get("path");
+      const held = path?.value === "|" ? path.block.map((line) => line.trim()).filter(Boolean) : [path?.value ?? ""];
+
+      if (step.get("if")?.value !== "always()")
+        problems.push(`the job ${name} uploads its folder only if its steps passed`);
+      if (held.join(" ") !== "${{ runner.temp }}/pre-review/")
+        problems.push(`the job ${name} uploads ${held.join(" ")}`);
+      if (upload.get("retention-days")?.value !== "30") {
+        problems.push(
+          `the job ${name} keeps its artifact ${upload.get("retention-days")?.value ?? "the days of the repository"}`,
+        );
+      }
+      if (name === "report" && upload.get("name")?.value !== "pre-review-${{ github.sha }}") {
+        problems.push(`the report is the artifact ${upload.get("name")?.value}`);
+      }
+    }
+    // The last job, whatever the others did, given the walks that the run asked (P4, P16).
+    if (name === "report") {
+      const needs = sequenceOf(keys.get("needs"));
+
+      if (keys.get("if")?.value !== "always()") problems.push("the last job runs only if the walks passed");
+      if (needs.join(" ") !== "walks first-form walk-definitions walk-demo") {
+        problems.push(`the last job waits for ${needs.join(", ")}`);
+      }
+
+      const write = steps.find((step) => step.get("id")?.value === "report");
+      const env = workflowKeys(write?.get("env")?.block ?? []);
+
+      if (
+        !/\n {2}pnpm pre-review report "\$\{folders\[@\]\}" "\$\{asked\[@\]\}" --output /.test(
+          `\n${scriptOf(write)}`,
+        ) ||
+        env.get("ASKED")?.value !== "${{ needs.walks.outputs.asked }}"
+      ) {
+        problems.push("the last job does not give the third form the walks that the run asked");
+      }
+    }
+  }
+
+  // The walks of the full pass, as a pull request asks them: eight, in seven jobs, `--sizes all` for the first of each
+  // cluster alone, by the default of the first form on the cluster of the definitions (P4, P12).
+  const full = preReviewWalks(text);
+
+  if (full.status !== 0) problems.push(`the walks of a pull request are not read: ${full.stdout.trim()}`);
+  else if (
+    walksOfRun(full.outputs).join("; ") !==
+    [
+      "first form: --theme freelens:dark --theme freelens:light",
+      "definitions high-contrast:dark base",
+      "definitions high-contrast:light base",
+      "demo freelens:dark all",
+      "demo freelens:light base",
+      "demo high-contrast:dark base",
+      "demo high-contrast:light base",
+    ].join("; ")
+  ) {
+    problems.push(`a pull request walks ${walksOfRun(full.outputs).join("; ")}`);
+  } else if (
+    full.outputs.asked !==
+    "--theme freelens:dark --theme freelens:light --theme high-contrast:dark --theme high-contrast:light --cluster definitions --cluster demo"
+  ) {
+    problems.push(`a pull request asks the third form for ${full.outputs.asked}`);
+  }
+  return problems;
+}
+
+describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", () => {
+  const workflow = readFileSync(join(root, PRE_REVIEW_WORKFLOW), "utf8");
+
+  it("runs dispatched and on a pull request of its own paths, walks the full pass in seven jobs, the walks of freelens on the cluster of the definitions in the one of the first form, and keeps its report 30 days", () => {
+    expect(preReviewWorkflowProblems(workflow)).toEqual([]);
+  });
+
+  it("reads the walks that a dispatch asks: the sizes for the first of each cluster alone, the first form given --sizes base when another theme comes first, and --walk-only given to every walk and to the third form", () => {
+    const walks = (inputs: { themes?: string; clusters?: string; walkOnly?: boolean }) => {
+      const read = preReviewWalks(workflow, inputs);
+
+      return {
+        status: read.status,
+        walks: walksOfRun(read.outputs),
+        asked: read.outputs.asked,
+        only: read.outputs.walk_only,
+      };
+    };
+
+    expect(walks({ themes: "high-contrast:light freelens:light", clusters: "demo" })).toEqual({
+      status: 0,
+      walks: ["demo high-contrast:light all", "demo freelens:light base"],
+      asked: "--theme high-contrast:light --theme freelens:light --cluster demo",
+      only: "",
+    });
+    expect(walks({ themes: "high-contrast:dark freelens:dark freelens:dark", clusters: "definitions" })).toEqual({
+      status: 0,
+      walks: ["first form: --theme freelens:dark --sizes base", "definitions high-contrast:dark all"],
+      asked: "--theme high-contrast:dark --theme freelens:dark --cluster definitions",
+      only: "",
+    });
+    expect(walks({ themes: "freelens:light", clusters: "demo definitions", walkOnly: true })).toEqual({
+      status: 0,
+      walks: ["first form: --theme freelens:light", "demo freelens:light all"],
+      asked: "--theme freelens:light --cluster definitions --cluster demo --walk-only",
+      only: "--walk-only",
+    });
+    expect(walks({ themes: FULL_PASS_THEMES, clusters: "definitions demo", walkOnly: false }).walks).toHaveLength(7);
+  });
+
+  it.each([
+    ["a theme with no variant", { themes: "freelens" }, /A theme is <name>:<variant>/],
+    ["a theme whose name the host could not hold", { themes: "Freelens:dark" }, /A theme is <name>:<variant>/],
+    ["a cluster of no walk", { clusters: "definitions real" }, /A cluster is definitions or demo, not real/],
+    ["no theme", { themes: " " }, /at least one theme and one cluster/],
+  ])("refuses a dispatch with %s", (_case, inputs, error) => {
+    const read = preReviewWalks(workflow, inputs);
+
+    expect(read.status).not.toBe(0);
+    expect(read.stdout).toMatch(error);
+  });
+
+  it.each([
+    [
+      "a push",
+      (text: string) =>
+        text.replace("on:\n  pull_request:", "on:\n  push:\n    branches:\n      - main\n  pull_request:"),
+      /it starts on push/,
+    ],
+    [
+      "a schedule",
+      (text: string) =>
+        text.replace("  workflow_dispatch:\n", "  schedule:\n    - cron: 17 3 * * *\n  workflow_dispatch:\n"),
+      /it starts on schedule/,
+    ],
+    [
+      "no dispatch",
+      (text: string) => text.replace("  workflow_dispatch:\n    inputs:", "  workflow_call:\n    inputs:"),
+      /it starts on workflow_call; it does not start on workflow_dispatch/,
+    ],
+    [
+      "a pull request of any path",
+      (text: string) => text.replace("      - e2e/scripts/pre-review-reporter.mts\n", "      - e2e/**\n"),
+      /its pull requests are those that change .*e2e\/\*\*/,
+    ],
+    [
+      "a dispatch that walks less by default",
+      (text: string) => text.replace(`default: ${FULL_PASS_THEMES}`, "default: freelens:dark freelens:light"),
+      /a dispatch walks the themes freelens:dark freelens:light by default/,
+    ],
+    [
+      "a dispatch that leaves out the sessions by default",
+      (text: string) =>
+        text.replace("        type: boolean\n        default: false", "        type: boolean\n        default: true"),
+      /does not run the sessions of the views by default/,
+    ],
+    [
+      "a permission to write",
+      (text: string) => text.replace("permissions:\n  contents: read", "permissions:\n  contents: write"),
+      /its permissions are contents: write/,
+    ],
+    [
+      "another release of Freelens",
+      (text: string) => text.replace("freelens_version: v2.1.0", "freelens_version: v2.2.0"),
+      /it walks Freelens v2\.2\.0, not v2\.1\.0/,
+    ],
+    [
+      "a kind of its own",
+      (text: string) => text.replace("version: v${{ steps.kind.outputs.version }}", "version: v0.31.0"),
+      /the job first-form takes kind v0\.31\.0/,
+    ],
+    [
+      "a cache that it saves",
+      (text: string) =>
+        text.replace(
+          "      - name: Use pnpm cache\n        uses: actions/cache/restore@v6",
+          "      - name: Use pnpm cache\n        uses: actions/cache@v6",
+        ),
+      /the job first-form saves a cache with actions\/cache@v6/,
+    ],
+    [
+      "the walks of the cluster of the definitions on another runner",
+      (text: string) =>
+        text.replace(
+          "    runs-on: ubuntu-24.04-arm\n    timeout-minutes: 100",
+          "    runs-on: ubuntu-24.04\n    timeout-minutes: 100",
+        ),
+      /the job walk-definitions runs on ubuntu-24\.04$/,
+    ],
+    [
+      "a walk of the demo cluster on the cluster of the definitions",
+      (text: string) =>
+        text.replace('--theme "${WALK_THEME}" --cluster demo', '--theme "${WALK_THEME}" --cluster definitions'),
+      /the job walk-demo does not run its walks/,
+    ],
+    [
+      "the sizes of every walk",
+      (text: string) =>
+        text.replace('--cluster definitions --sizes "${WALK_SIZES}"', "--cluster definitions --sizes all"),
+      /the job walk-definitions does not run its walks/,
+    ],
+    [
+      "the walks of a cluster that the run does not ask",
+      (text: string) =>
+        text.replace(
+          "walk: ${{ fromJSON(needs.walks.outputs.demo) }}",
+          "walk: ${{ fromJSON(needs.walks.outputs.definitions) }}",
+        ),
+      /the job walk-demo does not walk the walks that the run asks of its cluster/,
+    ],
+    [
+      "a step that brings the real project up again",
+      (text: string) =>
+        text.replace(
+          "      - name: Build plugin\n        id: build-plugin\n        run: pnpm build\n        continue-on-error: true\n\n      - name: Build plugin (retry)\n        id: build-plugin-2\n        if: steps.build-plugin.outcome == 'failure'\n        run: pnpm build\n        continue-on-error: true\n\n      - name: Build plugin (retry 2)\n        if: steps.build-plugin-2.outcome == 'failure'\n        run: pnpm build\n\n      - name: Use APT cache\n        uses: actions/cache/restore@v6\n        with:\n          path: .apt\n          key: ubuntu-24.04-apt-",
+          "      - name: Bring the real project up again\n        run: pnpm e2e:cluster:up\n\n      - name: Build plugin\n        id: build-plugin\n        run: pnpm build\n        continue-on-error: true\n\n      - name: Build plugin (retry)\n        id: build-plugin-2\n        if: steps.build-plugin.outcome == 'failure'\n        run: pnpm build\n        continue-on-error: true\n\n      - name: Build plugin (retry 2)\n        if: steps.build-plugin-2.outcome == 'failure'\n        run: pnpm build\n\n      - name: Use APT cache\n        uses: actions/cache/restore@v6\n        with:\n          path: .apt\n          key: ubuntu-24.04-apt-",
+        ),
+      /the job walk-demo writes to the demo cluster: Bring the real project up again/,
+    ],
+    [
+      "a folder uploaded only when the walk passed",
+      (text: string) =>
+        text.replace(
+          "      - name: Upload the folder of the walk\n        if: always()\n        uses: actions/upload-artifact@v7\n        with:\n          name: pre-review-walk-${{ matrix.walk.folder }}-demo",
+          "      - name: Upload the folder of the walk\n        uses: actions/upload-artifact@v7\n        with:\n          name: pre-review-walk-${{ matrix.walk.folder }}-demo",
+        ),
+      /the job walk-demo uploads its folder only if its steps passed/,
+    ],
+    [
+      "the state folder of the scripts in an artifact",
+      (text: string) =>
+        text.replace(
+          "          name: pre-review-walk-freelens-definitions\n          path: ${{ runner.temp }}/pre-review/",
+          "          name: pre-review-walk-freelens-definitions\n          path: |\n            ${{ runner.temp }}/pre-review/\n            ${{ runner.temp }}/test-environment/",
+        ),
+      /the job first-form uploads \$\{\{ runner\.temp \}\}\/pre-review\/ \$\{\{ runner\.temp \}\}\/test-environment\//,
+    ],
+    [
+      "a report kept the days of the repository",
+      (text: string) =>
+        text.replace(
+          "          name: pre-review-${{ github.sha }}\n          path: ${{ runner.temp }}/pre-review/\n          retention-days: 30",
+          "          name: pre-review-${{ github.sha }}\n          path: ${{ runner.temp }}/pre-review/",
+        ),
+      /the job report keeps its artifact the days of the repository/,
+    ],
+    [
+      "a last job that runs only if the walks passed",
+      (text: string) => text.replace("      - walk-demo\n    if: always()", "      - walk-demo\n    if: success()"),
+      /the last job runs only if the walks passed/,
+    ],
+    [
+      "a third form that judges against the full pass",
+      (text: string) => text.replace(' "${folders[@]}" "${asked[@]}" --output', ' "${folders[@]}" --output'),
+      /the last job does not give the third form the walks that the run asked/,
+    ],
+    [
+      "the walks asked of another output",
+      (text: string) =>
+        text.replace("ASKED: ${{ needs.walks.outputs.asked }}", "ASKED: ${{ needs.walks.outputs.first }}"),
+      /the last job does not give the third form the walks that the run asked/,
+    ],
+    [
+      "the sizes in every walk of a cluster",
+      (text: string) => text.replace('elif [ "${theme}" = "${ordered[0]}" ]; then', "elif true; then"),
+      /a pull request walks .*definitions high-contrast:dark all; definitions high-contrast:light all/,
+    ],
+    [
+      "the walks of freelens in jobs of a walk",
+      (text: string) =>
+        text.replace(
+          'if [ "${theme%%:*}" = freelens ]; then\n                first=',
+          'if [ "${theme%%:*}" = none ]; then\n                first=',
+        ),
+      /a pull request walks definitions freelens:dark all; definitions freelens:light base/,
+    ],
+    [
+      "a third form asked for no cluster",
+      (text: string) => text.replace('then asked="${asked} --cluster demo"; fi', "then :; fi"),
+      /a pull request asks the third form for .* --cluster definitions$/,
+    ],
+  ])("is refused with %s", (_case, change, error) => {
+    const changed = change(workflow);
+
+    expect(changed).not.toBe(workflow);
+    expect(preReviewWorkflowProblems(changed).join("; ")).toMatch(error);
   });
 });
