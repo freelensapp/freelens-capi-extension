@@ -441,8 +441,10 @@ async function passWith(args: Extract<Arguments, { form: "pass" }>, interrupts: 
   const build = measureOf("the build of the extension, once for the run", building, Date.now());
 
   const environment: string[] = [];
-  // The walks of the theme that runs, each with a line of its run, which a signal closes as interrupted (P13).
+  // The walks of the theme that runs, each with a line of its run, which a signal closes as interrupted (P13), and every
+  // walk that the run started, so that a signal names those that it left before they started.
   let running: { folder: string; cluster: WalkCluster; started: string }[] = [];
+  const walksBegun = new Set<string>();
 
   for (const [index, theme] of args.themes.entries()) {
     if (interrupts.signal() !== undefined) break;
@@ -479,6 +481,7 @@ async function passWith(args: Extract<Arguments, { form: "pass" }>, interrupts: 
 
       appendFileSync(join(output, "run.jsonl"), `${cleanLine(JSON.stringify(line), MACHINE)}\n`);
       running.push({ folder, cluster, started: begun });
+      walksBegun.add(line.walk);
     }
 
     // From the profile on, whatever fails, the application that the start made is ended and the profile, with its
@@ -621,22 +624,32 @@ async function passWith(args: Extract<Arguments, { form: "pass" }>, interrupts: 
     }
   }
 
+  const asked = args.themes.flatMap((theme) =>
+    args.clusters
+      .filter((cluster) => up.get(cluster) === undefined)
+      .map((cluster) => `${themeFolder(theme)} ${cluster}`),
+  );
   // A run that a signal interrupted: the walks of the theme that ran close as interrupted, and the line of the run says
-  // the signal, so that the third form writes from the folder the report that the command writes (P13, P16).
+  // the signal and names the walks that it left before they started, so that the third form writes from the folder the
+  // report that the command writes (P13, P16).
   const signal = interrupts.signal();
 
-  if (signal !== undefined) recordInterruption(output, signal, running, MACHINE);
+  if (signal !== undefined) {
+    recordInterruption(
+      output,
+      signal,
+      running,
+      MACHINE,
+      asked.filter((name) => !walksBegun.has(name)),
+    );
+  }
 
   const notUp = [...up]
     .filter(([, why]) => why !== undefined)
     .map(([cluster, why]) => `the walks of ${cluster} were not run: ${why}`);
 
   return report([output], {
-    asked: args.themes.flatMap((theme) =>
-      args.clusters
-        .filter((cluster) => up.get(cluster) === undefined)
-        .map((cluster) => `${themeFolder(theme)} ${cluster}`),
-    ),
+    asked,
     narrowed: [...narrowedBy(args), ...notUp],
     notUp: Object.fromEntries([...up].flatMap(([cluster, why]) => (why === undefined ? [] : [[cluster, why]]))),
     // The sizes of each walk of the run, as it took them (P12).
@@ -801,6 +814,7 @@ async function walkWith(args: Extract<Arguments, { form: "walk" }>, interrupts: 
       ],
       walkOnly: args.walkOnly,
       ...(read.interrupted === undefined ? {} : { interrupted: read.interrupted }),
+      ...(Object.keys(read.left).length === 0 ? {} : { left: read.left }),
     },
     read.walks,
     [],

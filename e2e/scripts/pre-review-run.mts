@@ -277,21 +277,26 @@ export async function runSessions(run: SessionsRun, interrupts: Interrupts): Pro
   );
 }
 
-// The line of `run.jsonl` that says that a run was interrupted, and by which signal (P13, P16).
+// The line of `run.jsonl` that says that a run was interrupted, by which signal, and the walks that it asked and left
+// before they started, which no folder then holds (P13, P16).
 export interface RunInterrupted {
   readonly interrupted: string;
   readonly at: string;
+  readonly left?: readonly string[];
 }
 
 // What an interrupted run leaves in its folder, so that the report that the third form writes from it is the one that
 // the command wrote (P13, P16): each walk that it started and whose records have no closing line gets one that says
 // that the run was interrupted, by which signal, so that it reads as interrupted and not as cut; and the line of the run
-// says the signal, so that the walks that it did not start read as interrupted too.
+// says the signal and names the walks that the run asked and did not start, so that they read as interrupted too. The
+// signal belongs to those walks alone: a walk of another folder, or one of this folder that ended before it, keeps what
+// it recorded.
 export function recordInterruption(
   output: string,
   signal: NodeJS.Signals,
   started: readonly { readonly folder: string; readonly cluster: WalkCluster; readonly started: string }[],
   paths: MachinePaths,
+  left: readonly string[] = [],
 ): void {
   const at = new Date().toISOString();
 
@@ -308,25 +313,30 @@ export function recordInterruption(
   mkdirSync(output, { recursive: true });
   appendFileSync(
     join(output, "run.jsonl"),
-    `${JSON.stringify({ interrupted: signal, at } satisfies RunInterrupted)}\n`,
+    `${JSON.stringify({ interrupted: signal, at, ...(left.length === 0 ? {} : { left }) } satisfies RunInterrupted)}\n`,
   );
 }
 
 // The walks of the folders of a run, each a folder of a theme with the records of a cluster, what each recorded of its
-// run as it started, and the signal that interrupted the run, if one did (P13, P14). A walk with no line of its run
-// takes no commit, which the report refuses.
+// run as it started, the signal that interrupted the run, if one did, and the walks that it left before they started,
+// each with that signal, read from the folder of the run that it interrupted (P13, P14, P16). A walk with no line of its
+// run takes no commit, which the report refuses.
 export function walksOf(
   folders: readonly string[],
   walkOnly: boolean,
-): { walks: Walk[]; runs: WalkRun[]; interrupted?: string } {
+): { walks: Walk[]; runs: WalkRun[]; interrupted?: string; left: Record<string, string> } {
   const walks = new Map<string, { walk: Walk; run?: WalkRun }>();
   let interrupted: string | undefined;
+  const left: Record<string, string> = {};
 
   for (const folder of folders) {
     const lines = jsonLines<WalkRun | RunInterrupted>(join(folder, "run.jsonl"));
     const runs = lines.filter((line): line is WalkRun => "walk" in line);
 
-    interrupted ??= lines.find((line): line is RunInterrupted => "interrupted" in line)?.interrupted;
+    for (const line of lines.filter((each): each is RunInterrupted => "interrupted" in each)) {
+      interrupted ??= line.interrupted;
+      for (const name of line.left ?? []) left[name] ??= line.interrupted;
+    }
     for (const theme of readdirSync(folder, { withFileTypes: true }).filter((each) => each.isDirectory())) {
       for (const cluster of ["definitions", "demo"] as const) {
         const records = jsonLines<WalkRecord>(join(folder, theme.name, `${cluster}.records.jsonl`));
@@ -361,6 +371,8 @@ export function walksOf(
     walks: [...walks.values()].map((each) => each.walk),
     runs: [...walks.values()].flatMap((each) => (each.run === undefined ? [] : [each.run])),
     ...(interrupted === undefined ? {} : { interrupted }),
+    // A walk that a folder holds was started, whatever another folder says of it.
+    left: Object.fromEntries(Object.entries(left).filter(([name]) => !walks.has(name))),
   };
 }
 
@@ -417,7 +429,7 @@ export function reportOfRun(
   run: ReportRun,
   checkout: ReportCheckout,
 ): { readonly text: string; readonly exit: Exit; readonly refused?: string } {
-  const { walks, runs, interrupted } = walksOf(folders, run.walkOnly);
+  const { walks, runs, interrupted, left } = walksOf(folders, run.walkOnly);
   const recorded = factsOfRuns(runs, checkout.commit);
   const noRun = walks.filter((walk) => !runs.some((each) => each.walk === `${walk.theme} ${walk.cluster}`));
 
@@ -451,6 +463,7 @@ export function reportOfRun(
     ...(run.byRequest === true ? { byRequest: true } : {}),
     walkOnly: run.walkOnly,
     ...(interrupted === undefined ? {} : { interrupted }),
+    ...(Object.keys(left).length === 0 ? {} : { left }),
     screenshots: screenshotsOf(folders),
   };
 

@@ -404,3 +404,201 @@ describe("the list Measured of the report of a run (SPEC-0007, P11, P14; F9, F10
     }
   });
 });
+
+// The folders of the walks of two jobs, or of two themes of one job, as the third form reads them: the line of the run of
+// each walk, its records and its file of the sessions, and the line of a run that a signal interrupted.
+function folderOf(
+  walks: readonly {
+    readonly theme: string;
+    readonly records: readonly object[];
+    readonly sessions?: readonly object[];
+    readonly started: string;
+  }[],
+  interrupted?: object,
+): string {
+  const output = mkdtempSync(join(tmpdir(), "freelens-capi-pre-review-signal-"));
+
+  for (const walk of walks) {
+    mkdirSync(join(output, walk.theme));
+    appendFileSync(
+      join(output, "run.jsonl"),
+      `${JSON.stringify({ walk: `${walk.theme} definitions`, commit: "abc", clean: true, built: "built", started: walk.started })}\n`,
+    );
+    writeFileSync(
+      join(output, walk.theme, "definitions.records.jsonl"),
+      walk.records.map((record) => `${JSON.stringify(record)}\n`).join(""),
+    );
+    if (walk.sessions !== undefined) {
+      writeFileSync(
+        join(output, walk.theme, "definitions.sessions.jsonl"),
+        walk.sessions.map((line) => `${JSON.stringify(line)}\n`).join(""),
+      );
+    }
+  }
+  if (interrupted !== undefined) appendFileSync(join(output, "run.jsonl"), `${JSON.stringify(interrupted)}\n`);
+  return output;
+}
+
+function askedOf(asked: readonly string[]) {
+  return {
+    asked,
+    narrowed: [],
+    sizes: Object.fromEntries(asked.map((name) => [name, "base" as const])),
+    walkOnly: false,
+    environment: [],
+  };
+}
+
+const WALK = "integration/__tests__/pre-review.tests.ts";
+const RESTRICTED = "integration/__tests__/clusters-restricted.tests.ts";
+const KAMAJI = "integration/__tests__/clusters-kamaji.tests.ts";
+
+describe("the signal of one folder of a run (SPEC-0007, P16)", () => {
+  it("leaves a walk cut by the limit of its step, its file of the sessions with no closing line, and a walk that no folder holds a failure of the environment beside an interrupted folder", () => {
+    // A walk that the limit of its step cut in one job: records with no closing line, a file of the sessions with none.
+    const cut = folderOf([
+      {
+        theme: "freelens-dark",
+        records: [{ type: "measured", text: "the place sidebar took 1 s" }],
+        sessions: [],
+        started: "2026-12-03T15:00:00.000Z",
+      },
+    ]);
+    // Another job, whose walk a signal interrupted.
+    const interrupted = folderOf(
+      [
+        {
+          theme: "freelens-light",
+          records: [
+            {
+              type: "end",
+              how: "interrupted",
+              signal: "SIGTERM",
+              started: "2026-12-03T15:00:01.000Z",
+              ended: "2026-12-03T15:05:00.000Z",
+            },
+          ],
+          started: "2026-12-03T15:00:01.000Z",
+        },
+      ],
+      { interrupted: "SIGTERM", at: "2026-12-03T15:05:00.000Z" },
+    );
+    const both = ["freelens-dark definitions", "freelens-light definitions"];
+
+    try {
+      const alone = reportOfRun([cut], askedOf(["freelens-dark definitions"]), checkoutOf());
+      const beside = reportOfRun([cut, interrupted], askedOf(both), checkoutOf());
+      const missing = reportOfRun([interrupted], askedOf(both), checkoutOf());
+
+      expect(alone.exit).toBe(2);
+      expect(beside.exit).toBe(2);
+      for (const reason of [
+        "freelens-dark definitions: the walk was cut, its records have no closing line",
+        "freelens-dark definitions: the file of the sessions has no closing line",
+      ]) {
+        expect(alone.text.split("\n")[2]).toContain(reason);
+        expect(beside.text.split("\n")[2]).toContain(reason);
+      }
+      expect(beside.text).not.toMatch(/freelens-dark, [^\n]*the run was interrupted/);
+      expect(beside.text).toContain(
+        "freelens-dark, clusters every-state: the walk was cut: its records have no closing line",
+      );
+      expect(beside.text).toContain("freelens-light, clusters every-state: the run was interrupted by SIGTERM");
+      expect(missing.exit).toBe(2);
+      expect(missing.text.split("\n")[2]).toContain("freelens-dark definitions: no folder holds the walk");
+      expect(missing.text).not.toMatch(/freelens-dark, [^\n]*the run was interrupted/);
+    } finally {
+      rmSync(cut, { recursive: true, force: true });
+      rmSync(interrupted, { recursive: true, force: true });
+    }
+  });
+
+  it("leaves a session that failed before the signal with no line a failure of the environment, in the folder of the run that the signal interrupted", () => {
+    const output = folderOf(
+      [
+        {
+          theme: "freelens-dark",
+          records: [
+            { type: "end", how: "ended", started: "2026-12-03T15:00:00.000Z", ended: "2026-12-03T15:20:00.000Z" },
+          ],
+          sessions: [
+            { file: KAMAJI, name: "a case", state: "passed", errors: [], outcome: "passed" },
+            {
+              type: "end",
+              sessions: [RESTRICTED, KAMAJI],
+              ended: [
+                { file: WALK, status: 0, signal: null, limit: false },
+                { file: RESTRICTED, status: 1, signal: null, limit: false },
+                { file: KAMAJI, status: 0, signal: null, limit: false },
+              ],
+            },
+          ],
+          started: "2026-12-03T15:00:00.000Z",
+        },
+        {
+          theme: "freelens-light",
+          records: [
+            {
+              type: "end",
+              how: "interrupted",
+              signal: "SIGINT",
+              started: "2026-12-03T15:30:00.000Z",
+              ended: "2026-12-03T15:31:00.000Z",
+            },
+          ],
+          started: "2026-12-03T15:30:00.000Z",
+        },
+      ],
+      { interrupted: "SIGINT", at: "2026-12-03T15:31:00.000Z" },
+    );
+
+    try {
+      const written = reportOfRun(
+        [output],
+        askedOf(["freelens-dark definitions", "freelens-light definitions"]),
+        checkoutOf(),
+      );
+
+      expect(written.exit).toBe(2);
+      expect(written.text.split("\n")[2]).toContain(`freelens-dark definitions: ${RESTRICTED} left no line`);
+      expect(written.text).not.toContain(`freelens-dark, ${RESTRICTED}: the file: not run`);
+      // The rows that the signal left not run say it: those of the walk that it interrupted.
+      expect(written.text).toContain(
+        `freelens-light, ${RESTRICTED}: the file: not run: the run was interrupted by SIGINT`,
+      );
+      expect(written.text).toContain("freelens-light, clusters every-state: the run was interrupted by SIGINT");
+    } finally {
+      rmSync(output, { recursive: true, force: true });
+    }
+  });
+
+  it("gives the walks that the signal left before they started the signal of their run, from the line that names them", () => {
+    const output = folderOf(
+      [
+        {
+          theme: "freelens-dark",
+          records: [
+            { type: "end", how: "ended", started: "2026-12-03T15:00:00.000Z", ended: "2026-12-03T15:20:00.000Z" },
+          ],
+          sessions: [{ type: "end", sessions: [RESTRICTED, KAMAJI], ended: [] }],
+          started: "2026-12-03T15:00:00.000Z",
+        },
+      ],
+      { interrupted: "SIGHUP", at: "2026-12-03T15:21:00.000Z", left: ["freelens-light definitions"] },
+    );
+
+    try {
+      const written = reportOfRun(
+        [output],
+        askedOf(["freelens-dark definitions", "freelens-light definitions"]),
+        checkoutOf(),
+      );
+
+      expect(written.text).toContain("freelens-light, clusters every-state: the run was interrupted by SIGHUP");
+      expect(written.text).toContain(`freelens-light, ${KAMAJI}: the file: not run: the run was interrupted by SIGHUP`);
+      expect(written.text).not.toContain("freelens-light definitions: no folder holds the walk");
+    } finally {
+      rmSync(output, { recursive: true, force: true });
+    }
+  });
+});

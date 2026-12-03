@@ -180,8 +180,11 @@ export interface RunFacts {
   readonly byRequest?: boolean;
   // Whether the run left out the sessions of the views, which gives the sessions of a walk that no folder holds.
   readonly walkOnly?: boolean;
-  // The signal that interrupted the run, read from its folder (P2, P16).
+  // The signal that interrupted the run, read from its folder (P2, P16), which makes the run incomplete; it is the reason
+  // of the rows of the walks that it interrupted alone, read from their closing lines, and of those that it left before
+  // they started, read from the line of its run that names them.
   readonly interrupted?: string;
+  readonly left?: Readonly<Record<string, string>>;
   // Every screenshot of the folder of each theme, those of the sessions of P8 included, each with its size read from
   // its file, which "Screenshots" lists (P12, P14); without them, the screenshots that the walks recorded.
   readonly screenshots?: readonly Screenshot[];
@@ -322,20 +325,26 @@ export function shotsMissing(entry: Entry, walk: Walk | undefined, sizes: Sizes 
     .filter((file) => !held.has(file));
 }
 
-// Why a walk holds no record of an entry (P16): no folder holds it, it was cut, its environment failed, or it recorded
-// none; in a run that a signal interrupted, a walk that no folder holds, that has no closing line or whose closing line
-// says so reads as interrupted by that signal (P13).
-function whyNotRun(walk: Walk | undefined, interrupted: string | undefined): string {
+// The signal that interrupted a walk, from its closing line, which the command writes for each walk that the signal cut
+// or kept from running (P13, P16).
+export function interruptedBy(walk: Walk): string | undefined {
+  const end = walk.records.find((record) => record.type === "end");
+
+  return end?.type === "end" && end.how === "interrupted" ? (end.signal ?? "a signal") : undefined;
+}
+
+// Why a walk holds no record of an entry (P16): no folder holds it, it was cut, its environment failed, a signal
+// interrupted it, or it recorded none. The signal is the reason of a walk whose closing line says it, and of a walk that
+// no folder holds and that the line of the run that the signal interrupted names (`left`), never of another (P13).
+function whyNotRun(walk: Walk | undefined, left: string | undefined): string {
   const end = walk?.records.find((record) => record.type === "end");
-  const signal = end?.type === "end" && end.how === "interrupted" ? (end.signal ?? interrupted) : interrupted;
 
   if (end?.type === "end" && end.how === "environment") {
     return `the environment failed: ${end.failure ?? "no reason recorded"}`;
   }
-  if (signal !== undefined && (end === undefined || (end.type === "end" && end.how === "interrupted"))) {
-    return `the run was interrupted by ${signal}`;
-  }
-  if (walk === undefined) return "no folder holds the walk";
+  if (walk !== undefined && interruptedBy(walk) !== undefined)
+    return `the run was interrupted by ${interruptedBy(walk)}`;
+  if (walk === undefined) return left === undefined ? "no folder holds the walk" : `the run was interrupted by ${left}`;
   return end === undefined ? "the walk was cut: its records have no closing line" : "the walk recorded no check of it";
 }
 
@@ -349,7 +358,7 @@ export function checkRows(
   catalog: readonly Entry[] = CATALOG,
   sizes: Readonly<Record<string, Sizes>> = {},
   notUp: Readonly<Record<string, string>> = {},
-  interrupted?: string,
+  left: Readonly<Record<string, string>> = {},
 ): Row[] {
   const places = [...new Set(catalog.map((entry) => entry.place))];
   const names = new Set(catalog.map(entryName));
@@ -378,7 +387,7 @@ export function checkRows(
         if (ofCluster.length === 0) continue;
 
         const walk = walks.find((each) => each.theme === theme && each.cluster === cluster);
-        const why = whyNotRun(walk, interrupted);
+        const why = whyNotRun(walk, left[name]);
 
         for (const entry of ofCluster) {
           // The records of this entry alone, by the name that the walk gives it, which tells apart two entries of one
@@ -466,16 +475,18 @@ export function checkRows(
 }
 
 // The rows of the sessions of P8 (P14): one for each case, from the lines of the reporter; a skipped case is `not run`;
-// a session with no line of its own, or a file of the sessions with no closing line, is a failure of the environment,
-// but in a run that a signal interrupted, where a session that the signal cut or left out is a row `not run` of its
-// file, with the signal (P16).
-export function sessionRows(walks: readonly Walk[], interrupted?: string): { rows: Row[]; environment: string[] } {
+// a session with no line of its own, or a file of the sessions with no closing line, is a failure of the environment.
+// A session that the signal of the run cut or left out, which the closing line of the file says, is a row `not run` of
+// its file, with the signal, and so is each session of a walk that the signal interrupted before its file of the
+// sessions was closed (P16); a session that ended before the signal keeps what it gave.
+export function sessionRows(walks: readonly Walk[]): { rows: Row[]; environment: string[] } {
   const rows: Row[] = [];
   const environment: string[] = [];
 
   for (const walk of walks) {
     const ran = walk.sessionsEnd?.sessions ?? [];
     const ends = walk.sessionsEnd?.ended ?? [];
+    const interrupted = interruptedBy(walk);
 
     // The end of the walk's own Vitest, the one invocation that is not a session that it ran beside the walk, judged as
     // every session's against the records of the walk, `--walk-only` too: a walk that fails after its closing line is
@@ -496,9 +507,8 @@ export function sessionRows(walks: readonly Walk[], interrupted?: string): { row
     }
     for (const session of walk.expectedSessions) {
       const lines = walk.sessions.filter((line) => line.file === session);
-      const signal =
-        ends.find((each) => each.file === session && each.interrupted !== undefined)?.interrupted ??
-        (lines.length === 0 ? interrupted : undefined);
+      const end = ends.find((each) => each.file === session);
+      const signal = end?.interrupted ?? (end === undefined && lines.length === 0 ? interrupted : undefined);
 
       if (signal !== undefined) {
         rows.push({
@@ -836,35 +846,35 @@ export function writeReport(
   }
 
   const { interrupted } = facts;
-  const rows = checkRows(walks, facts.asked, catalog, facts.sizesAsked, facts.notUp, interrupted);
-  const sessions = sessionRows(walks, interrupted);
+  const left = facts.left ?? {};
+  const rows = checkRows(walks, facts.asked, catalog, facts.sizesAsked, facts.notUp, left);
+  const sessions = sessionRows(walks);
   const absent = facts.asked.filter((name) => !walks.some((walk) => `${walk.theme} ${walk.cluster}` === name));
-  // The sessions of the walks that the run asked and did not start, once a signal interrupted it: not run, with the
-  // signal, as those of a walk that it cut (P16).
-  const unstarted: Row[] =
-    interrupted === undefined
-      ? []
-      : absent.flatMap((name) => {
-          const [theme, cluster] = name.split(" ");
+  // The sessions of the walks that the run asked and that a signal left before they started: not run, with the signal,
+  // as those of a walk that it cut (P16). A walk that no folder holds and that no signal left is a failure of the
+  // environment, beside an interrupted folder too.
+  const unstarted: Row[] = absent.flatMap((name) => {
+    const [theme, cluster] = name.split(" ");
+    const signal = left[name];
 
-          return sessionsOf(cluster as WalkCluster, facts.walkOnly === true)
-            .slice(1)
-            .map((session) => ({
-              sentence: `${theme}, ${session}: the file`,
-              outcome: "not run" as const,
-              lines: [`the run was interrupted by ${interrupted}`],
-            }));
-        });
+    return signal === undefined
+      ? []
+      : sessionsOf(cluster as WalkCluster, facts.walkOnly === true)
+          .slice(1)
+          .map((session) => ({
+            sentence: `${theme}, ${session}: the file`,
+            outcome: "not run" as const,
+            lines: [`the run was interrupted by ${signal}`],
+          }));
+  });
   const environment = [
-    ...(interrupted === undefined ? absent.map((name) => `${name}: no folder holds the walk`) : []),
+    ...absent.filter((name) => left[name] === undefined).map((name) => `${name}: no folder holds the walk`),
     ...walks.flatMap((walk) => {
       const end = walk.records.find((record) => record.type === "end");
 
-      if (end === undefined) {
-        return interrupted === undefined
-          ? [`${walk.theme} ${walk.cluster}: the walk was cut, its records have no closing line`]
-          : [];
-      }
+      // A walk with no closing line was cut: the command closes each walk that a signal interrupted (P13).
+      if (end === undefined)
+        return [`${walk.theme} ${walk.cluster}: the walk was cut, its records have no closing line`];
       return end.how === "environment"
         ? [`${walk.theme} ${walk.cluster}: ${end.failure ?? "the environment failed"}`]
         : [];
