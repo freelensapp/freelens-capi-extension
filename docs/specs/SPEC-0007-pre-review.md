@@ -4275,7 +4275,10 @@ should, none is written down as seen failing:
   "The walk ends with 2", its records closed by a failure of the environment, `the theme of the walk: the root frame:
   expected 'freelens' to be 'no-such-theme' ...`, with no entry opened and no screenshot; and the last job with 2, the
   first line of its report "The environment failed: no-such-theme-dark definitions: the theme of the walk: ...". With
-  the checker alone the walk ends with 0 or 3, and both jobs are red.
+  the checker alone the walk ends with 0 or 3, and both jobs are red. Its checker takes the words of that fallback,
+  `expected 'freelens' to be 'no-such-theme'`, in the closing line of the walk and in the first line of the report, and
+  no other failure of the case of the theme: a theme that could not be read, or a page that closed, leaves both jobs
+  red.
 - **An application started on another profile**: a build of the command whose start of Freelens dev gives it
   `<profile>-other`, a folder under the temporary directory that Freelens takes, in place of the profile that the
   command made, with the walks of the run `freelens:dark` on the cluster of the definitions alone, so that the job of
