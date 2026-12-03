@@ -3110,9 +3110,13 @@ No question is open.
   (SPEC-0007, P8). Nothing else of the session changes.
 - Amended by SPEC-0007, in the fix rounds of its second pull request, as its
   "Changes to the approved specs" says of the helpers of the sessions: where
-  the application has no window or no API, the catalog does not list the
-  cluster or its frame does not start, the frame shows no entry of the
-  sidebar, the extension is not installed and enabled, or the profile holds
-  the Kamaji extension, the helpers raise an `EnvironmentFailure`, which
-  extends `Error`, with the same message and the error that it wraps as its
-  cause. The sessions of this spec change nothing else.
+  the application has no window or no API or does not answer on its endpoint,
+  the catalog does not list the cluster or its frame does not start, the frame
+  shows no entry of the sidebar or has no API of the host or no store of
+  namespaces, the extension, or the pinned package of the Kamaji extension, is
+  not installed and enabled or cannot be downloaded, or the profile holds the
+  Kamaji extension, the helpers raise an `EnvironmentFailure`, which extends
+  `Error`, with the same message and the error that it wraps as its cause; the
+  restricted session ends so where the catalog does not list its identity. A
+  checkout that the host marks Incompatible fails the check, saying so. The
+  sessions of this spec change nothing else.

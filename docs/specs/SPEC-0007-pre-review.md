@@ -2794,14 +2794,20 @@ is in this list.
   nothing of it changes, and `pnpm pre-review` joins its commands in
   TESTING.md.
 - **SPEC-0004 and SPEC-0005: the helpers of the sessions.** Where the
-  application has no window or no API, the catalog does not list the cluster
-  or its frame does not start (`openKindCluster`), the frame shows no entry of
-  the sidebar (`navigateCluster`), the extension is not installed and enabled
-  (`installExtension`), or the profile holds the Kamaji extension, the helpers
-  raise an `EnvironmentFailure`, which extends `Error`, with the same message
-  and the error that it wraps as its cause (P16). A session that catches an
-  `Error` gets what it got. In the second pull request and its fix rounds; the
-  notes of both specs say so.
+  application has no window or no API or does not answer on its endpoint
+  (`connectApp`), the catalog does not list the cluster or its frame does not
+  start (`openKindCluster`, and the open of the restricted identity), the frame
+  shows no entry of the sidebar (`navigateCluster`), or has no API of the host
+  or no store of namespaces (`selectNamespaces`), the extension is not
+  installed and enabled (`installExtension`, `installExtensionFile`), the
+  pinned package of the Kamaji extension cannot be downloaded, or the profile
+  holds the Kamaji extension, the helpers raise an `EnvironmentFailure`, which
+  extends `Error`, with the same message and the error that it wraps as its
+  cause (P16). A checkout that the host marks Incompatible is no such failure:
+  its own `engines.freelens` is what the host refuses, so `installExtension`
+  fails the check saying so. A session that catches an `Error` gets what it
+  got. In the second pull request and its fix rounds; the notes of both specs
+  say so.
 - **SPEC-0002: `TargetRefusal` and `CommandFailure`.** The class of the
   scripts (e2e/scripts/commands.mts:319) sets its `name` to the name of the
   class, so that the reporter of the pass classes it by that name (P16;
@@ -3349,7 +3355,9 @@ spec is silent:
   `integration/__tests__/extension-helpers.ts` with its `name`. The helpers
   throw it for a cluster that the catalog does not
   list or whose frame does not start (`openKindCluster`), and for the entry of
-  the sidebar that a frame does not show before a page of the extension opens;
+  the sidebar that a frame does not show before a page of the extension opens,
+  and, through `environmentStep`, for the other steps that the environment gives
+  a session (the fifth round below);
   the walk throws it for a theme that is not the one of the walk, and records a
   failure of the environment for a screenshot of the large size that is not
   1920 by 1080, for a width or a storage that the resize did not give back, and
@@ -3552,7 +3560,8 @@ page of the overview and its entry of the sidebar their entries (the third round
 below). The fourth round made the patch of
 `NO_FOCUS_BACK`, gave `EnvironmentFailure` to the extension that is not
 installed and enabled, and read the measures of the walk of the demo and of
-the start in the runs of the branch at `7410103`. The sessions of this pull
+the start in the runs of the branch at `7410103`; the fifth round, below,
+answers the narrow review of the third and fourth rounds. The sessions of this pull
 request ran first in the CI of its branch at `72c2725`, before the fix round
 below: the walk on the cluster of the definitions failed on the row
 Activities of the details of the node of an IPAddress, a defect of the view
@@ -3859,6 +3868,75 @@ a commit of its own on the same branch:
   command writes them: the first full run in CI, with the third pull request,
   or a pass on a workstation.
 
+The fifth round, on the narrow review of the third and fourth rounds, at
+`8464d36` with `de0765a` read, decided while doing it, each a commit of its own
+on the same branch. The review found nothing that blocks. Its first finding, the
+case of `PARTS_TOGETHER` on the demo that had no cell of two marks to plant on
+when it reached it, is answered by the wait that `de0765a` gave the case, which
+only a run on the demo cluster judges, so nothing changes here for it:
+
+- The steps that the environment gives a session end as an
+  `EnvironmentFailure` through one helper, `environmentStep`, which raises the
+  error of the step with its message and the error as its cause and keeps one
+  that already is such. `installExtension`, `openKindCluster` and the wait of
+  the root page for the API of the host use it, and so now do the install of a
+  package from a file, `installExtensionFile`, which the session of the two
+  extensions runs for the Kamaji extension, and the download of its pinned
+  package in that session, whose failed download after three attempts, or
+  digest that is not the pin, ended the session as a failed check. A case of
+  the unit tests of the reporter drives the install from a file on a window
+  whose status never reads Enabled; another the helper, on a download that
+  fails, a step that succeeds and an error that already is one; and a case
+  reads the session of the two extensions in its text, which no unit case
+  starts.
+- The session of the restricted identity runs the wait for the catalog to list
+  the identity and the open of its cluster in one step of the environment, the
+  two cases that `openKindCluster` wraps for the kind cluster; a case reads the
+  session in its text.
+- `connectApp` raises the failure of the environment for an application that
+  does not answer on its endpoint, with the message of the connection; the
+  endpoint is an argument, whose default is the one of the run, so that a case
+  connects to a port that nothing listens on. `selectNamespaces` has the frame
+  say whether it has the API of the host and the store of namespaces, as the
+  helper that navigates the root frame does, and raises the failure in the
+  process of the session, where its class is defined; a case on a window made
+  for it, with no API, with no `Renderer` and with no store, and one where the
+  store is there.
+- A checkout that the host marks Incompatible stays a failed check: its own
+  `engines.freelens` is what the host refuses, a defect of the extension under
+  review and not of the environment. The install waits for the status of the
+  row to read Enabled or Incompatible, and on the second fails at once, not when
+  the time for Enabled is out, saying Incompatible, that the host refuses
+  `engines.freelens` of the checkout, and the text of the row; a status that
+  never reads either stays a failure of the environment. A case on a window
+  whose status reads Incompatible. The two walks close their records as a
+  failure of the environment for any error of their start, as the first round
+  decided, so a walk whose checkout the host refuses says so there, with the
+  words of the row now in its line, and is an incomplete run either way.
+- The keyboard path checks that the focus is inside the details after it
+  focuses their first control, on the page of the Clusters and on the details of
+  a node, since `focus()` on a control that takes none, a disabled button or a
+  link with no `href`, does nothing and leaves the focus on the name, which is
+  the blind spot that the first control closed, and details that draw no control
+  made it wait for the 30 seconds of Playwright and throw an error of the
+  entry. It waits for a control, focuses it and reads the active element with
+  waits of its own, five seconds each, and names a problem for details that hold
+  no control and for a focus that is not inside them, beside what the path
+  judges after Escape. Cases on the function that judges, on the function that
+  enters the details, with details made for it, and on the walk, read in its
+  text.
+- The reason of the pending entry of the sidebar of the overview names the join
+  with the sessions of the overview, #50, which the walk on the demo cluster
+  waits for, and not the second pull request, which this branch is and which
+  lands without that entry; a case reads the reason.
+- The comment of the part of the demo of the session of the plants, TESTING.md
+  and this spec say what the plants on the demo cluster prove: the checks on the
+  pages of the demo with the setup of the walk of the demo, which their cases
+  repeat (the recorder of the responses, the start of the window of each read,
+  the errors before it and the width of the viewport), and not the wiring of the
+  walk itself, which no case runs, so that a drift between that setup and the
+  walk would not show in them.
+
 What only CI shows of the fix round: every change to the walks, the sessions
 and the command, whose unit cases try their functions with no effect alone;
 the cause of the two kinds that the first run did not find stays a reading of
@@ -3876,7 +3954,15 @@ checkout is not installed and enabled, which no run has met; the keyboard
 path with the focus moved into the details, in the next run of the test
 environment, and `NO_FOCUS_BACK` failing it, from the throwaway branch; the
 seconds of the start, in the next run of the test environment; and the
-measures of the command, in its first run.
+measures of the command, in its first run. What only a run shows of the fifth:
+a session of the command that ends as a failure of the environment for the
+package of the Kamaji extension that does not download or install, for the
+restricted identity that the catalog does not list, for no application on the
+endpoint and for a frame with no API, which no run has met; a checkout that the
+real host marks Incompatible, whose row reads as the helper expects; and the
+keyboard path of the demo with the focus read inside the details, on the first
+control of the details of a Cluster and of a node, which the run that passed
+before this round did not read.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).
