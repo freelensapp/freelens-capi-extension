@@ -4878,7 +4878,7 @@ CI of 43e3283 (46980356331) and the run of its screenshots and planted write
   table.
 - **"Clusters (23)" in the run of the screenshots, not step 8.** Step 8
   passed in every job of 46980386321, in the CI of 43e3283 and in a run of
-  the session before this round. "Clusters (23)" was step 2 of the job of the
+  the session on 43e3283 before CI. "Clusters (23)" was step 2 of the job of the
   theme high-contrast light, whose step 1 had failed on the race above before
   it added the namespace of `without-topology`, a Cluster that needs no look:
   the filter held 23 Clusters for every later step, step 2 counting 23, step
@@ -4919,3 +4919,13 @@ CI of 43e3283 (46980356331) and the run of its screenshots and planted write
   in the four other jobs on the page across at 1024 px, as above. The job of
   the planted write failed its check of the plant because step 2 failed beside
   step 10, which failed as planted, on the PATCH of the Cluster of `healthy`.
+
+What the third fix round leaves. What only CI shows: the race of step 1 on a
+runner, which no run of the session before CI met, before the change of the
+counts or after it; the walk at the end of the whole step of the tests, and
+case 12 of the restricted session with its reads ending in either order; the
+screenshots of the check of the themes. The table of "Why" that scrolls 5 px
+inside itself at 1280 px, as above, a defect of the view left to the main
+session. The session of the planted runs of the walk needs no clear of the
+search: it loads the frame again after each plant, which empties what the host
+keeps of the searches of the frame.
