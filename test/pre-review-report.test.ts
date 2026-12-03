@@ -13,13 +13,14 @@ import {
   delegationSection,
   factsOfRuns,
   RULE_SENTENCES,
+  SAME_PICTURE_SENTENCE,
   sessionEndProblems,
   sessionRows,
   writeReport,
 } from "../e2e/scripts/pre-review-report.mts";
 
 import type { Entry } from "../e2e/scripts/pre-review-catalog.mts";
-import type { RunFacts, Walk, WalkRecord } from "../e2e/scripts/pre-review-report.mts";
+import type { RunFacts, Screenshot, Walk, WalkRecord } from "../e2e/scripts/pre-review-report.mts";
 
 const PATHS = { checkout: "/work/capi", home: "/home/someone", temporary: "/tmp" };
 
@@ -536,6 +537,37 @@ describe("the third form, given the walks that a run asked (P4, P16)", () => {
 
     expect(walkOnly.exit).toBe(3);
     expect(walkOnly.text.split("\n")[2]).toBe("**Incomplete: --walk-only left out the sessions of the views**");
+  });
+
+  // The screenshots of a theme as the third form reads them from its folders, each with the digest of its bytes.
+  const shot = (file: string, digest: string): Screenshot => ({
+    theme: "freelens-dark",
+    file,
+    size: { width: 1280, height: 900 },
+    digest,
+  });
+
+  it("read a file that the third form reads twice, its folder given twice, as no same picture of itself (R74, 5)", () => {
+    const one = { asked: ["freelens-dark definitions"], narrowed: [] };
+    const files = [shot("overview-every-state.png", "a"), shot("overview-no-match.png", "b")];
+    const twice = report([whole("freelens-dark")], { ...one, screenshots: [...files, ...files] });
+
+    expect(twice.text).not.toContain("is the same picture as");
+    expect(twice.exit).toBe(0);
+  });
+
+  it("end with 1 on the row of the same picture alone, every other check held (R74, 5)", () => {
+    const one = { asked: ["freelens-dark definitions"], narrowed: [] };
+    const same = report([whole("freelens-dark")], {
+      ...one,
+      screenshots: [shot("overview-every-state.png", "a"), shot("overview-no-match.png", "a")],
+    });
+
+    expect(same.text).toContain(
+      `- ${SAME_PICTURE_SENTENCE}: FAILED: freelens-dark: overview-no-match.png is the same picture as overview-every-state.png`,
+    );
+    expect(same.text.split("\n")[2]).toContain("1 checks failed");
+    expect(same.exit).toBe(1);
   });
 });
 

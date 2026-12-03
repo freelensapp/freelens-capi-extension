@@ -956,8 +956,9 @@ export function buildAndApplication(facts: Pick<RunFacts, "built" | "attached" |
 }
 
 // The row of "Checks" that reads the screenshots of the folders of the themes for the same picture (P12, P14): a file of
-// a theme whose bytes are those of a file before it fails it, unless the catalog says that the entries of the two show
-// one view by design; with no screenshot of the folders read, it has no row.
+// a theme whose bytes are those of another file before it fails it, unless the catalog says that the entries of the two
+// show one view by design; a file read twice, its folder given twice, is no same picture of itself; with no screenshot
+// of the folders read, it has no row.
 export const SAME_PICTURE_SENTENCE =
   "Screenshots: every file of a theme is a picture of its own, but those of the entries that show one view by design";
 
@@ -972,7 +973,10 @@ export function samePictureRows(screenshots: readonly Screenshot[] | undefined):
             .slice(0, index)
             .find(
               (other) =>
-                other.theme === shot.theme && other.digest === shot.digest && !oneViewByDesign(shot.file, other.file),
+                other.theme === shot.theme &&
+                other.file !== shot.file &&
+                other.digest === shot.digest &&
+                !oneViewByDesign(shot.file, other.file),
             );
 
     return same === undefined ? [] : [`${shot.theme}: ${shot.file} is the same picture as ${same.file}`];
