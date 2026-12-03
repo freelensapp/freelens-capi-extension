@@ -260,6 +260,9 @@ export interface WalkRun {
   readonly freelens?: RunFacts["freelens"];
   readonly attached?: string;
   readonly started: string;
+  // The index of the folder that holds the walk, which the third form adds as it reads the folders: each job of the
+  // workflow of the pass leaves a folder of its own, so that the head tells the applications of the jobs apart (P14).
+  readonly folder?: number;
 }
 
 // The facts of the head of a report from what its walks recorded (P14), and the refusal of walks of a commit that is
@@ -903,7 +906,19 @@ export function buildAndApplication(facts: Pick<RunFacts, "built" | "attached" |
 } {
   const builtText = "built by the command from that commit";
   const foundText = "found built, and not checked";
-  const attachedText = (endpoint: string) => `attached at ${endpoint}, an application that the command did not start`;
+  // The application of one walk, or of the walks that attached at one endpoint: one in the job of each walk when the
+  // folders tell their jobs apart, and none counted when they do not, never one because their endpoints read alike, as
+  // every job of the second form attaches at the same address on its own runner.
+  const attachedText = (endpoint: string, walks: readonly WalkRun[] = [], named = false) => {
+    const names = named ? listed(walks.map((run) => run.walk)) : "its walks";
+
+    if (walks.length <= 1) {
+      return `attached at ${endpoint}, an application that the command did not start${named ? ` for ${names}` : ""}`;
+    }
+    return new Set(walks.map((run) => run.folder)).size === walks.length
+      ? `attached at ${endpoint} in the job of each of ${names}, an application that the command did not start in each`
+      : `attached at ${endpoint} by each of ${names}, to an application that the command did not start`;
+  };
   const runs = facts.walkRuns ?? [];
 
   if (runs.length === 0) {
@@ -916,17 +931,17 @@ export function buildAndApplication(facts: Pick<RunFacts, "built" | "attached" |
   const built = runs.filter((run) => run.built === "built").map((run) => run.walk);
   const found = runs.filter((run) => run.built !== "built").map((run) => run.walk);
   const started = runs.filter((run) => run.attached === undefined).map((run) => run.walk);
-  const attached = new Map<string, string[]>();
+  const attached = new Map<string, WalkRun[]>();
 
   for (const run of runs) {
-    if (run.attached !== undefined) attached.set(run.attached, [...(attached.get(run.attached) ?? []), run.walk]);
+    if (run.attached !== undefined) attached.set(run.attached, [...(attached.get(run.attached) ?? []), run]);
   }
 
   // By walk only when the walks of the run differ.
   const whole = started.length === 0 ? attached.size === 1 : attached.size === 0;
   const application = [
     ...(started.length === 0 ? [] : [`started by the command${whole ? "" : ` for ${listed(started)}`}`]),
-    ...[...attached].map(([endpoint, names]) => `${attachedText(endpoint)}${whole ? "" : ` for ${listed(names)}`}`),
+    ...[...attached].map(([endpoint, walks]) => attachedText(endpoint, walks, !whole)),
   ];
 
   return {

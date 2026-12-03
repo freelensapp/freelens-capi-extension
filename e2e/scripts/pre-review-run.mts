@@ -368,7 +368,7 @@ export function walksOf(
   const left: Record<string, string> = {};
   const environment: string[] = [];
 
-  for (const folder of folders) {
+  for (const [index, folder] of folders.entries()) {
     const lines = jsonLines<WalkRun | RunInterrupted | RunEnvironment>(join(folder, "run.jsonl"));
     const runs = lines.filter((line): line is WalkRun => "walk" in line);
 
@@ -385,8 +385,9 @@ export function walksOf(
         if (records.length === 0) continue;
 
         const key = `${theme.name} ${cluster}`;
-        // The last line of the walk, that of its last start in the folder.
-        const run = runs.filter((each) => each.walk === key).at(-1);
+        // The last line of the walk, that of its last start in the folder, with the index of the folder (P14).
+        const last = runs.filter((each) => each.walk === key).at(-1);
+        const run = last === undefined ? undefined : { ...last, folder: index };
         const walk: Walk = {
           theme: theme.name,
           cluster,

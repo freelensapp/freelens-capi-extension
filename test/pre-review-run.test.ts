@@ -437,6 +437,9 @@ describe("the same picture in the screenshots of a run (SPEC-0007, P12, P14)", (
     try {
       // Two entries that open the same view, photographed alike.
       writeFileSync(join(output, "freelens-dark", "sidebar-every-state.png"), pngOf(1280, 900));
+      // The same bytes in another theme, a picture of that theme, which names no file of the first.
+      mkdirSync(join(output, "freelens-light"));
+      writeFileSync(join(output, "freelens-light", "clusters-every-state.png"), pngOf(1280, 900));
 
       const shots = sectionOf(reportOfRun([output], runOf(), checkoutOf()).text, "Screenshots");
 
@@ -444,6 +447,7 @@ describe("the same picture in the screenshots of a run (SPEC-0007, P12, P14)", (
         "- freelens-dark/sidebar-every-state.png: 1280 by 900, the same picture as clusters-every-state.png",
       );
       expect(shots).toContain("- freelens-dark/clusters-every-state.png: 1280 by 900");
+      expect(shots).toContain("- freelens-light/clusters-every-state.png: 1280 by 900");
       expect(shots.filter((line) => line.includes("the same picture"))).toEqual([
         "- freelens-dark/kamaji-tenant-link.png: 1280 by 900, the same picture as clusters-every-state.png",
         "- freelens-dark/restricted-clusters-partial.png: 1280 by 900, the same picture as clusters-every-state.png",
@@ -781,6 +785,49 @@ describe("the signal of one folder of a run (SPEC-0007, P16)", () => {
     }
   });
 
+  it("leaves a session that the file of the sessions closed as ended, with no line of its own, a failure of the environment in a walk that the signal interrupted afterwards", () => {
+    const output = folderOf(
+      [
+        {
+          theme: "freelens-light",
+          records: [
+            {
+              type: "end",
+              how: "interrupted",
+              signal: "SIGINT",
+              started: "2026-12-03T15:30:00.000Z",
+              ended: "2026-12-03T15:50:00.000Z",
+            },
+          ],
+          sessions: [
+            { file: KAMAJI, name: "a case", state: "passed", errors: [], outcome: "passed" },
+            {
+              type: "end",
+              sessions: [RESTRICTED, KAMAJI],
+              ended: [
+                { file: WALK, status: 0, signal: null, limit: false },
+                { file: RESTRICTED, status: 1, signal: null, limit: false },
+                { file: KAMAJI, status: 0, signal: null, limit: false },
+              ],
+            },
+          ],
+          started: "2026-12-03T15:30:00.000Z",
+        },
+      ],
+      { interrupted: "SIGINT", at: "2026-12-03T15:50:00.000Z" },
+    );
+
+    try {
+      const written = reportOfRun([output], askedOf(["freelens-light definitions"]), checkoutOf());
+
+      expect(written.exit).toBe(2);
+      expect(written.text.split("\n")[2]).toContain(`freelens-light definitions: ${RESTRICTED} left no line`);
+      expect(written.text).not.toContain(`freelens-light, ${RESTRICTED}: the file: not run`);
+    } finally {
+      rmSync(output, { recursive: true, force: true });
+    }
+  });
+
   it("gives the walks that the signal left before they started the signal of their run, from the line that names them", () => {
     const output = folderOf(
       [
@@ -953,6 +1000,62 @@ describe("the head of the report of a run of both forms (SPEC-0007, P14)", () =>
       );
     } finally {
       rmSync(output, { recursive: true, force: true });
+    }
+  });
+
+  it("counts the applications that the walks attached to by job, or by walk when the folders do not tell the jobs apart, never as one because their endpoints read alike", () => {
+    const dark = runFolder({ width: 1280, height: 900 });
+    const folders = ["high-contrast-dark", "high-contrast-light"].map((theme) =>
+      folderOf([{ theme, records: [], started: "2026-12-03T15:18:09.000Z" }]),
+    );
+    const together = folderOf(
+      ["high-contrast-dark", "high-contrast-light"].map((theme) => ({
+        theme,
+        records: [],
+        started: "2026-12-03T15:18:09.000Z",
+      })),
+    );
+    const asked = ["freelens-dark definitions", "high-contrast-dark definitions", "high-contrast-light definitions"];
+
+    try {
+      // Walks of the second form, each with the line of its run and a closing record, attached at one address.
+      for (const folder of [...folders, together]) {
+        writeFileSync(
+          join(folder, "run.jsonl"),
+          ["high-contrast-dark", "high-contrast-light"]
+            .filter((theme) => existsSync(join(folder, theme)))
+            .map(
+              (theme) =>
+                `${JSON.stringify({ walk: `${theme} definitions`, commit: "abc", clean: true, built: "found", attached: "http://127.0.0.1:9223", started: "2026-12-03T15:18:09.000Z" })}\n`,
+            )
+            .join(""),
+        );
+        for (const theme of ["high-contrast-dark", "high-contrast-light"].filter((each) =>
+          existsSync(join(folder, each)),
+        )) {
+          writeFileSync(
+            join(folder, theme, "definitions.records.jsonl"),
+            `${JSON.stringify({ type: "end", how: "ended", started: "2026-12-03T15:18:09.000Z", ended: "2026-12-03T15:21:20.000Z" })}\n`,
+          );
+        }
+      }
+
+      const freelensOf = (of: readonly string[]) =>
+        reportOfRun(of, { ...runOf(), asked }, checkoutOf())
+          .text.split("\n")
+          .find((line) => line.startsWith("- Freelens: "));
+
+      expect(freelensOf([dark, ...folders])).toMatch(
+        /; Freelens dev, started by the command for freelens-dark definitions, and attached at http:\/\/127\.0\.0\.1:9223 in the job of each of high-contrast-dark definitions and high-contrast-light definitions, an application that the command did not start in each$/,
+      );
+      expect(freelensOf([dark, together])).toMatch(
+        /; Freelens dev, started by the command for freelens-dark definitions, and attached at http:\/\/127\.0\.0\.1:9223 by each of high-contrast-dark definitions and high-contrast-light definitions, to an application that the command did not start$/,
+      );
+      expect(freelensOf(folders)).toMatch(
+        /; Freelens dev, attached at http:\/\/127\.0\.0\.1:9223 in the job of each of its walks, an application that the command did not start in each$/,
+      );
+    } finally {
+      for (const folder of [dark, ...folders, together]) rmSync(folder, { recursive: true, force: true });
     }
   });
 
