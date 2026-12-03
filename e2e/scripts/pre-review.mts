@@ -704,6 +704,7 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
         .map((cluster) => `${themeFolder(theme)} ${cluster}`),
     ),
     narrowed: [...narrowedBy(args), ...notUp],
+    notUp: Object.fromEntries([...up].flatMap(([cluster, why]) => (why === undefined ? [] : [[cluster, why]]))),
     // The sizes of each walk of the run, as it took them (P12).
     sizes: Object.fromEntries(
       args.themes.flatMap((theme, index) =>
@@ -839,6 +840,7 @@ function report(
     asked: readonly string[];
     narrowed: readonly string[];
     byRequest?: boolean;
+    notUp?: Readonly<Record<string, string>>;
     sizes: Readonly<Record<string, Sizes>>;
     walkOnly: boolean;
     output: string;
@@ -877,6 +879,7 @@ function report(
       walks.map((each) => [`${each.theme} ${each.cluster}`, run.sizes[`${each.theme} ${each.cluster}`] ?? "not asked"]),
     ),
     sizesAsked: run.sizes,
+    ...(run.notUp === undefined ? {} : { notUp: run.notUp }),
     asked: run.asked,
     narrowed: run.narrowed,
     ...(run.byRequest === true ? { byRequest: true } : {}),

@@ -634,6 +634,31 @@ describe("the sizes that a run asked of each walk (P4, P12, P16)", () => {
   });
 });
 
+describe("the rows of a cluster that a first form asked and could not bring up (P16)", () => {
+  it("say why its walks were not run, and not that the run did not ask them", () => {
+    const SIDEBAR = CATALOG.find((entry) => entry.place === "sidebar") as Entry;
+    const both: readonly Entry[] = [
+      { ...ENTRY, state: "every-state", rules: ["empty-cells"] },
+      { ...SIDEBAR, rules: [] },
+    ];
+    const definitions = walk("freelens-dark", [
+      ...["errors", "requests", "parts", "theme", "writes", "empty-cells"].map((rule) => check("every-state", rule)),
+      end,
+    ]);
+    const why = "the cluster freelens-capi-management does not answer";
+    const sidebar = (notUp?: Record<string, string>) =>
+      checkRows([definitions], ["freelens-dark definitions"], both, {}, notUp).filter((row) =>
+        row.sentence.startsWith("The entry of the sidebar"),
+      );
+
+    expect(sidebar({ demo: why }).map((row) => [row.outcome, row.lines])).toEqual(
+      sidebar().map((row) => [row.outcome, [`the walks of demo were not run: ${why}`]]),
+    );
+    expect(sidebar().every((row) => row.lines.join() === "no walk that the run asked holds its entries")).toBe(true);
+    expect(sidebar().length).toBeGreaterThan(0);
+  });
+});
+
 describe("the report (P14, P16)", () => {
   it("write the head from the facts of a run, with a tree that was not clean, a walk that attached, dist/ found built and a commit that is not that of v2.1.0", () => {
     const { text } = writeReport(

@@ -164,6 +164,8 @@ export interface RunFacts {
   // The sizes that the run asked of each walk, `<theme> <cluster>`: `all`, the small and the large size beside 1280, or
   // `base`, 1280 alone (P4, P12). A walk named here holds its checks only with its screenshots at those sizes.
   readonly sizesAsked?: Readonly<Record<string, Sizes>>;
+  // The clusters that a first form asked and could not bring up, each with why, whose walks it then did not ask (P16).
+  readonly notUp?: Readonly<Record<string, string>>;
   // The walks that the run asked, `<theme> <cluster>`, and the reasons for which it asked less than the full pass.
   readonly asked: readonly string[];
   readonly narrowed: readonly string[];
@@ -286,6 +288,7 @@ export function checkRows(
   asked: readonly string[],
   catalog: readonly Entry[] = CATALOG,
   sizes: Readonly<Record<string, Sizes>> = {},
+  notUp: Readonly<Record<string, string>> = {},
 ): Row[] {
   const places = [...new Set(catalog.map((entry) => entry.place))];
   const names = new Set(catalog.map(entryName));
@@ -374,10 +377,18 @@ export function checkRows(
       if (failed.length > 0) {
         rows.push({ sentence, outcome: "FAILED", lines: [...failed, ...notRun.map((line) => `not run: ${line}`)] });
       } else if (notRun.length === 0 && held === 0) {
+        // A cluster that the run asked and could not bring up says why, and not that the run did not ask it.
+        const down = [...new Set(entries.map((entry) => entry.cluster))].filter(
+          (cluster) => notUp[cluster] !== undefined,
+        );
+
         rows.push({
           sentence,
           outcome: "not run",
-          lines: ["no walk that the run asked holds its entries"],
+          lines:
+            down.length > 0
+              ? down.map((cluster) => `the walks of ${cluster} were not run: ${notUp[cluster]}`)
+              : ["no walk that the run asked holds its entries"],
           unasked: true,
         });
       } else if (notRun.length > 0) {
@@ -579,7 +590,7 @@ export function writeReport(
     };
   }
 
-  const rows = checkRows(walks, facts.asked, catalog, facts.sizesAsked);
+  const rows = checkRows(walks, facts.asked, catalog, facts.sizesAsked, facts.notUp);
   const sessions = sessionRows(walks);
   const environment = [
     ...facts.asked
