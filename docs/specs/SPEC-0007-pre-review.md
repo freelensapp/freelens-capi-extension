@@ -4515,13 +4515,16 @@ fixing it:
 
 - The frames before a screenshot. `settle` reads the frames of the window side by side, each read within a bound of a
   second of its own, which does not grow with the deadline of three seconds, so that a frame that does not answer never
-  takes the time of the others. A frame whose element does not show, read from its parent frame (`frameElement`, then
-  `isVisible`), such as the frame of another cluster that the window keeps hidden, is not read; a frame that shows and
-  does not answer within its bound is a problem of the screenshot, said with its address,
-  `the frame https://... did not answer within 1000 ms`, which the walk takes as a failure of its environment and a
-  session as a failure of its case once the three seconds have passed. Cases on a fake window hold both orders of the frames that the review tried: the first read of
-  a chart that draws is read again, and a frame of the cluster that answers late and says that a chart still draws is
-  refused. The sentence of the round above, "each read of a frame by `settle` is bounded by its deadline, a frame that
+  takes the time of the others. A frame whose element does not show, read from its parent frame, is not read: an element
+  with no box in the window, with `visibility: hidden`, or with an opacity of 0, its own or that of an ancestor, as
+  Freelens 2.1.0 keeps the frame of every cluster but the one that it shows (the class `hidden` of the frames of its
+  clusters, an opacity of 0 with the frame left in place), which the visibility of Playwright counts as shown; a frame
+  that shows and does not answer within its bound is a problem of the screenshot, said with its address, `the frame
+  https://... did not answer within 1000 ms`, which the walk takes as a failure of its environment and a session as a
+  failure of its case once the three seconds have passed. Cases on a fake window hold both orders of the frames that the
+  review tried: the first read of a chart that draws is read again, and a frame of the cluster that answers late and
+  says that a chart still draws is refused, and a case on a document of jsdom holds the frame with an opacity of 0
+  unread. The sentence of the round above, "each read of a frame by `settle` is bounded by its deadline, a frame that
   does not answer holding nothing of the screenshot", no longer holds.
 - The states of the fixtures of the walks of the second form. Each walk records, before its places, the states whose
   namespaces it found holding objects of the fixtures (`found`), in either form. The head names, for every walk of the
