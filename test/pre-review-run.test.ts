@@ -11,37 +11,52 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { parseArguments, reportRunOf } from "../e2e/scripts/pre-review-command.mts";
 import { reportOfRun, runChild } from "../e2e/scripts/pre-review-run.mts";
 import { SET_STATES } from "../e2e/scripts/sets.mts";
 
+import type { Arguments } from "../e2e/scripts/pre-review-command.mts";
 import type { Interrupts } from "../e2e/scripts/pre-review-run.mts";
 
 const MODULE = join(import.meta.dirname, "..", "e2e", "scripts", "pre-review-run.mts");
+const COMMAND_MODULE = join(import.meta.dirname, "..", "e2e", "scripts", "pre-review-command.mts");
 
 // A process that stands for an invocation of Vitest: it starts a grandchild that never ends, says its own id and that of
-// the grandchild, ends half a second after a TERM, so that a second signal comes while the command waits for it, and
-// ends by itself after 20 seconds, far beyond the few seconds in which the handler must act.
+// the grandchild, and on a TERM says that the end of the command has begun, then waits until the case lets it end, so
+// that the second signal of the case comes while the command waits for it, whatever the time that a runner takes; it
+// ends by itself after 8 seconds, within the grace of the command, and after 20 seconds with no TERM.
 const VITEST = [
   'const { spawn } = require("node:child_process");',
-  'const { appendFileSync } = require("node:fs");',
+  'const { appendFileSync, existsSync } = require("node:fs");',
   'const grandchild = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });',
   "appendFileSync(process.env.FAKE_MARKER, JSON.stringify({ file: process.argv[1], pid: process.pid, grandchild: grandchild.pid }) + '\\n');",
-  'process.on("SIGTERM", () => setTimeout(() => process.exit(143), 500));',
+  'process.on("SIGTERM", () => {',
+  "  appendFileSync(process.env.FAKE_TERMED, JSON.stringify({ pid: process.pid }) + '\\n');",
+  "  setInterval(() => { if (existsSync(process.env.FAKE_RELEASE)) process.exit(143); }, 50);",
+  "  setTimeout(() => process.exit(143), 8000);",
+  "});",
   "setTimeout(() => process.exit(0), 20000);",
 ].join("\n");
 
 // The command, reduced to what it does around the sessions of one walk: the line of the run, the handlers of the
-// signals, the sessions of the cluster of the definitions, the closing lines of an interrupted run, and the report of the
-// folder with the exit of the run.
+// signals, the sessions of the cluster of the definitions, what the end of the application could not do when the case
+// gives it, written to the folder, the closing lines of an interrupted run, and the report of the folder with the exit of
+// the run, which the first form gives from its arguments, `--theme freelens:dark --cluster definitions`.
 const COMMAND = `
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const run = await import(process.env.RUN_MODULE);
+const command = await import(process.env.COMMAND_MODULE);
 const output = process.env.RUN_OUTPUT;
 const folder = join(output, "freelens-dark");
 const paths = { checkout: "/no-checkout", home: "/no-home", temporary: "/no-temporary" };
 const started = new Date().toISOString();
+const passRun = command.passRunOf(
+  command.parseArguments(["--theme", "freelens:dark", "--cluster", "definitions"]),
+  new Map([["definitions", undefined]]),
+  output,
+);
 
 mkdirSync(folder, { recursive: true });
 appendFileSync(join(output, "run.jsonl"), JSON.stringify({ walk: "freelens-dark definitions", commit: "abc", clean: true, built: "built", started }) + "\\n");
@@ -61,17 +76,34 @@ await run.runSessions(
   },
   interrupts,
 );
+if (process.env.FAKE_END_PROBLEM) run.recordEnvironment(output, [process.env.FAKE_END_PROBLEM], paths);
 
 const signal = interrupts.signal();
 
-if (signal !== undefined) run.recordInterruption(output, signal, [{ folder, cluster: "definitions", started }], paths);
+if (signal !== undefined) {
+  run.recordInterruption(output, signal, [{ folder, cluster: "definitions", started }], paths, passRun.asked.filter((name) => name !== "freelens-dark definitions"));
+}
 
-const written = run.reportOfRun([output], ${JSON.stringify(runOf())}, ${JSON.stringify(checkoutOf())});
+const written = run.reportOfRun([output], passRun, ${JSON.stringify(checkoutOf())});
 
 writeFileSync(join(output, "report.md"), written.text);
 interrupts.dispose();
 process.exitCode = written.exit;
 `;
+
+// The third form on the folder of the run, given its own arguments, the walks that the run asked.
+function thirdForm(output: string) {
+  return reportOfRun(
+    [output],
+    reportRunOf(
+      parseArguments(["report", output, "--theme", "freelens:dark", "--cluster", "definitions"]) as Extract<
+        Arguments,
+        { form: "report" }
+      >,
+    ),
+    checkoutOf(),
+  );
+}
 
 function runOf() {
   return {
@@ -124,87 +156,155 @@ function startedOf(marker: string): Started[] {
     : [];
 }
 
+function termedOf(file: string): number {
+  return existsSync(file)
+    ? readFileSync(file, "utf8")
+        .split("\n")
+        .filter((line) => line.trim() !== "").length
+    : 0;
+}
+
+// Runs the reduced command, sends it a signal while the first session runs and a second one once the end has begun, and
+// gives what it said, its exit, its report and the processes that it started.
+async function interruptedRun(
+  signal: NodeJS.Signals,
+  endProblem?: string,
+): Promise<{
+  said: string;
+  exit: number | null | undefined;
+  output: string;
+  marker: string;
+  folder: string;
+  sent: number;
+  ended: number;
+}> {
+  const folder = mkdtempSync(join(tmpdir(), "freelens-capi-pre-review-run-"));
+  const output = join(folder, "run");
+  const marker = join(folder, "started.jsonl");
+  const termed = join(folder, "termed.jsonl");
+  const release = join(folder, "release");
+  const command = spawn(process.execPath, ["--input-type=module", "-e", COMMAND], {
+    env: {
+      ...process.env,
+      RUN_MODULE: MODULE,
+      COMMAND_MODULE,
+      RUN_OUTPUT: output,
+      FAKE_MARKER: marker,
+      FAKE_TERMED: termed,
+      FAKE_RELEASE: release,
+      FAKE_VITEST: VITEST,
+      ...(endProblem === undefined ? {} : { FAKE_END_PROBLEM: endProblem }),
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let said = "";
+  let exit: number | null | undefined;
+
+  command.stdout.on("data", (chunk: Buffer) => {
+    said += chunk.toString();
+  });
+  command.stderr.on("data", (chunk: Buffer) => {
+    said += chunk.toString();
+  });
+  command.once("exit", (code) => {
+    exit = code;
+  });
+  try {
+    expect(await until(() => startedOf(marker).length === 1, 20000), said).toBe(true);
+
+    const sent = Date.now();
+
+    command.kill(signal);
+    expect(await until(() => said.includes(`interrupted by ${signal}`), 3000), said).toBe(true);
+    // The mark that the end has begun: the invocation that runs was sent TERM, and waits for the case to let it end.
+    expect(await until(() => termedOf(termed) === 1, 3000), said).toBe(true);
+    // A second signal while the command waits for the end of the invocation that it ended.
+    command.kill(signal);
+    expect(await until(() => said.includes("does not cut that end"), 3000), said).toBe(true);
+    writeFileSync(release, "");
+    expect(await until(() => exit !== undefined, 5000), said).toBe(true);
+    return { said, exit, output, marker, folder, sent, ended: Date.now() };
+  } catch (error) {
+    if (exit === undefined) command.kill("SIGKILL");
+    killStarted(marker);
+    rmSync(folder, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+function killStarted(marker: string): void {
+  for (const each of startedOf(marker)) {
+    for (const pid of [each.pid, each.grandchild]) {
+      try {
+        process.kill(pid, "SIGKILL");
+      } catch {
+        // Gone.
+      }
+    }
+  }
+}
+
 describe("the command on a signal (SPEC-0007, P2, P16)", () => {
   it.each(["SIGINT", "SIGTERM", "SIGHUP"] as const)(
-    "ends on %s the invocation of Vitest that runs, with its group, within a few seconds, starts no next session, and writes the report, Incomplete, with 3",
+    "ends on %s the invocation of Vitest that runs, with its group, within a few seconds, starts no next session, and writes the report, Incomplete, with 3, which the third form given its own arguments writes the same",
     async (signal) => {
-      const folder = mkdtempSync(join(tmpdir(), "freelens-capi-pre-review-run-"));
-      const output = join(folder, "run");
-      const marker = join(folder, "started.jsonl");
-      const command = spawn(process.execPath, ["--input-type=module", "-e", COMMAND], {
-        env: {
-          ...process.env,
-          RUN_MODULE: MODULE,
-          RUN_OUTPUT: output,
-          FAKE_MARKER: marker,
-          FAKE_VITEST: VITEST,
-        },
-        stdio: ["ignore", "pipe", "pipe"],
-      });
-      let said = "";
-      let exit: number | null | undefined;
+      const run = await interruptedRun(signal);
 
-      command.stdout.on("data", (chunk: Buffer) => {
-        said += chunk.toString();
-      });
-      command.stderr.on("data", (chunk: Buffer) => {
-        said += chunk.toString();
-      });
-      command.once("exit", (code) => {
-        exit = code;
-      });
       try {
-        expect(await until(() => startedOf(marker).length === 1, 20000), said).toBe(true);
+        expect(run.ended - run.sent).toBeLessThan(10000);
+        expect(run.said).toContain("does not cut that end");
 
-        const sent = Date.now();
-
-        command.kill(signal);
-        expect(await until(() => said.includes(`interrupted by ${signal}`), 3000), said).toBe(true);
-        // A second signal while the command waits for the end of the invocation that it ended.
-        command.kill(signal);
-        expect(await until(() => exit !== undefined, 5000), said).toBe(true);
-        expect(Date.now() - sent).toBeLessThan(5000);
-        expect(said).toContain("does not cut that end");
-
-        const started = startedOf(marker);
+        const started = startedOf(run.marker);
 
         expect(started.map((each) => each.file)).toEqual(["integration/__tests__/pre-review.tests.ts"]);
         expect(await until(() => started.every((each) => !alive(each.pid) && !alive(each.grandchild)), 2000)).toBe(
           true,
         );
-        expect(exit).toBe(3);
+        expect(run.exit).toBe(3);
 
-        const report = readFileSync(join(output, "report.md"), "utf8");
+        const report = readFileSync(join(run.output, "report.md"), "utf8");
 
         expect(report.split("\n").slice(0, 3)).toEqual([
           "# Pre-review report",
           "",
           expect.stringMatching(
-            new RegExp(`^\\*\\*Incomplete: \\d+ rows were not run; the run was interrupted by ${signal}\\*\\*$`),
+            new RegExp(`^\\*\\*Incomplete: \\d+ rows were not run; .*the run was interrupted by ${signal}\\*\\*$`),
           ),
         ]);
         expect(report).toContain(
           `- freelens-dark, integration/__tests__/clusters-restricted.tests.ts: the file: not run: the run was interrupted by ${signal}`,
         );
         expect(report).not.toContain("The environment failed");
-        // The third form reads the interruption from the folder, and writes the same report.
-        expect(reportOfRun([output], runOf(), checkoutOf()).text).toBe(report);
+        // The third form reads the interruption from the folder, given its own arguments, and writes the same report.
+        expect(thirdForm(run.output).text).toBe(report);
       } finally {
-        if (exit === undefined) command.kill("SIGKILL");
-        for (const each of startedOf(marker)) {
-          for (const pid of [each.pid, each.grandchild]) {
-            try {
-              process.kill(pid, "SIGKILL");
-            } catch {
-              // Gone.
-            }
-          }
-        }
-        rmSync(folder, { recursive: true, force: true });
+        killStarted(run.marker);
+        rmSync(run.folder, { recursive: true, force: true });
       }
     },
     40000,
   );
+
+  it("writes to the folder what the end could not do on a signal, so that the third form gives the exit of the command", async () => {
+    const problem = "The end of the application left 1 process: 4242 node";
+    const run = await interruptedRun("SIGTERM", problem);
+
+    try {
+      expect(run.exit).toBe(2);
+
+      const report = readFileSync(join(run.output, "report.md"), "utf8");
+
+      expect(report.split("\n")[2]).toBe(`**The environment failed: ${problem}**`);
+
+      const again = thirdForm(run.output);
+
+      expect(again.exit).toBe(2);
+      expect(again.text).toBe(report);
+    } finally {
+      killStarted(run.marker);
+      rmSync(run.folder, { recursive: true, force: true });
+    }
+  }, 40000);
 });
 
 // The first bytes of a PNG of a size: its signature and the chunk IHDR, which is what the report reads of a file.

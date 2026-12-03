@@ -685,6 +685,47 @@ export function reportRunOf(args: Extract<Arguments, { form: "report" }>): {
   };
 }
 
+// What the first form gives the report of its run (P14, P16): the walks that it asked, those of each theme on each
+// cluster that came up, the reasons for which it asked less than the full pass, the clusters that it could not bring up
+// with why, the sizes of each walk as it took them, the first theme with the small and the large size, and whether it
+// left out the sessions of the views; what failed in its environment it writes to its folder, which the third form
+// reads too. A function of its own, so that a case runs the command as the first form gives its run.
+export function passRunOf(
+  args: Extract<Arguments, { form: "pass" }>,
+  up: ReadonlyMap<WalkCluster, string | undefined>,
+  output: string,
+): {
+  readonly asked: readonly string[];
+  readonly narrowed: readonly string[];
+  readonly notUp: Readonly<Record<string, string>>;
+  readonly sizes: Readonly<Record<string, Sizes>>;
+  readonly walkOnly: boolean;
+  readonly output: string;
+  readonly environment: readonly string[];
+} {
+  const notUp = [...up].flatMap(([cluster, why]) => (why === undefined ? [] : [[cluster, why] as const]));
+
+  return {
+    asked: args.themes.flatMap((theme) =>
+      args.clusters
+        .filter((cluster) => up.get(cluster) === undefined)
+        .map((cluster) => `${themeFolder(theme)} ${cluster}`),
+    ),
+    narrowed: [...narrowedBy(args), ...notUp.map(([cluster, why]) => `the walks of ${cluster} were not run: ${why}`)],
+    notUp: Object.fromEntries(notUp),
+    sizes: Object.fromEntries(
+      args.themes.flatMap((theme, index) =>
+        args.clusters.map(
+          (cluster) => [`${themeFolder(theme)} ${cluster}`, walkSizes("pass", args.sizes, index)] as const,
+        ),
+      ),
+    ),
+    walkOnly: args.walkOnly,
+    output,
+    environment: [],
+  };
+}
+
 // The file of the report in the folder of the run, made first, since the folder of `--output` of the third form may be
 // new, as it is in the last job of the workflow of the pass (P4); with the operations given, so that a case gives its
 // own.

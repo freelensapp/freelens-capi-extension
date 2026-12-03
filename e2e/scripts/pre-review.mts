@@ -45,12 +45,12 @@ import {
   MILESTONE,
   mainLogProblems,
   measureOf,
-  narrowedBy,
   newOutputProblems,
   newXvfbFolder,
   outputProblems,
   PASS_ENDPOINT,
   parseArguments,
+  passRunOf,
   plantedVariables,
   profileOf,
   profileProblems,
@@ -74,6 +74,7 @@ import {
   APPLICATION_END,
   interruptsOf,
   jsonLines,
+  recordEnvironment,
   recordInterruption,
   recordMeasure,
   reportOfRun,
@@ -444,7 +445,6 @@ async function passWith(args: Extract<Arguments, { form: "pass" }>, interrupts: 
 
   const build = measureOf("the build of the extension, once for the run", building, Date.now());
 
-  const environment: string[] = [];
   // The walks of the theme that runs, each with a line of its run, which a signal closes as interrupted (P13), and every
   // walk that the run started, so that a signal names those that it left before they started.
   let running: { folder: string; cluster: WalkCluster; started: string }[] = [];
@@ -599,7 +599,8 @@ async function passWith(args: Extract<Arguments, { form: "pass" }>, interrupts: 
         if (started !== undefined) {
           const ending = Date.now();
 
-          environment.push(...(await endFreelens(started)));
+          // What the end could not do, written to the folder, which the third form reads too (P16).
+          recordEnvironment(output, await endFreelens(started), MACHINE);
           if (first !== undefined)
             recordMeasure(folder, first, measureOf("the end of the application", ending, Date.now()), MACHINE);
         }
@@ -630,16 +631,12 @@ async function passWith(args: Extract<Arguments, { form: "pass" }>, interrupts: 
         closed++;
       }
       // Said once: by the closing lines of the walks, or here when no walk got one.
-      if (closed === 0) environment.push(`${themeFolder(theme)}: ${failure}`);
+      if (closed === 0) recordEnvironment(output, [`${themeFolder(theme)}: ${failure}`], MACHINE);
       break;
     }
   }
 
-  const asked = args.themes.flatMap((theme) =>
-    args.clusters
-      .filter((cluster) => up.get(cluster) === undefined)
-      .map((cluster) => `${themeFolder(theme)} ${cluster}`),
-  );
+  const run = passRunOf(args, up, output);
   // A run that a signal interrupted: the walks of the theme that ran close as interrupted, and the line of the run says
   // the signal and names the walks that it left before they started, so that the third form writes from the folder the
   // report that the command writes (P13, P16).
@@ -651,30 +648,10 @@ async function passWith(args: Extract<Arguments, { form: "pass" }>, interrupts: 
       signal,
       running,
       MACHINE,
-      asked.filter((name) => !walksBegun.has(name)),
+      run.asked.filter((name) => !walksBegun.has(name)),
     );
   }
-
-  const notUp = [...up]
-    .filter(([, why]) => why !== undefined)
-    .map(([cluster, why]) => `the walks of ${cluster} were not run: ${why}`);
-
-  return report([output], {
-    asked,
-    narrowed: [...narrowedBy(args), ...notUp],
-    notUp: Object.fromEntries([...up].flatMap(([cluster, why]) => (why === undefined ? [] : [[cluster, why]]))),
-    // The sizes of each walk of the run, as it took them (P12).
-    sizes: Object.fromEntries(
-      args.themes.flatMap((theme, index) =>
-        args.clusters.map(
-          (cluster) => [`${themeFolder(theme)} ${cluster}`, walkSizes("pass", args.sizes, index)] as const,
-        ),
-      ),
-    ),
-    walkOnly: args.walkOnly,
-    output,
-    environment,
-  });
+  return report([output], run);
 }
 
 // One walk of a theme and a cluster against the application of its form, the one that the first form started or the

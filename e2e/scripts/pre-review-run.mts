@@ -336,6 +336,24 @@ export function recordInterruption(
   );
 }
 
+// The line of `run.jsonl` that says what failed in the environment of a run outside a walk, such as a process that the
+// end of the application left, which the command writes to its folder as it finds it, so that the third form reads it
+// and gives the exit that the command gave, a signal or not (P2, P16).
+export interface RunEnvironment {
+  readonly environment: string;
+}
+
+export function recordEnvironment(output: string, problems: readonly string[], paths: MachinePaths): void {
+  if (problems.length === 0) return;
+  mkdirSync(output, { recursive: true });
+  appendFileSync(
+    join(output, "run.jsonl"),
+    problems
+      .map((problem) => `${cleanLine(JSON.stringify({ environment: problem } satisfies RunEnvironment), paths)}\n`)
+      .join(""),
+  );
+}
+
 // The walks of the folders of a run, each a folder of a theme with the records of a cluster, what each recorded of its
 // run as it started, the signal that interrupted the run, if one did, and the walks that it left before they started,
 // each with that signal, read from the folder of the run that it interrupted (P13, P14, P16). A walk with no line of its
@@ -343,14 +361,17 @@ export function recordInterruption(
 export function walksOf(
   folders: readonly string[],
   walkOnly: boolean,
-): { walks: Walk[]; runs: WalkRun[]; interrupted?: string; left: Record<string, string> } {
+): { walks: Walk[]; runs: WalkRun[]; interrupted?: string; left: Record<string, string>; environment: string[] } {
   const walks = new Map<string, { walk: Walk; run?: WalkRun }>();
   let interrupted: string | undefined;
   const left: Record<string, string> = {};
+  const environment: string[] = [];
 
   for (const folder of folders) {
-    const lines = jsonLines<WalkRun | RunInterrupted>(join(folder, "run.jsonl"));
+    const lines = jsonLines<WalkRun | RunInterrupted | RunEnvironment>(join(folder, "run.jsonl"));
     const runs = lines.filter((line): line is WalkRun => "walk" in line);
+
+    environment.push(...lines.flatMap((line) => ("environment" in line ? [line.environment] : [])));
 
     for (const line of lines.filter((each): each is RunInterrupted => "interrupted" in each)) {
       interrupted ??= line.interrupted;
@@ -392,6 +413,7 @@ export function walksOf(
     ...(interrupted === undefined ? {} : { interrupted }),
     // A walk that a folder holds was started, whatever another folder says of it.
     left: Object.fromEntries(Object.entries(left).filter(([name]) => !walks.has(name))),
+    environment,
   };
 }
 
@@ -449,7 +471,7 @@ export function reportOfRun(
   run: ReportRun,
   checkout: ReportCheckout,
 ): { readonly text: string; readonly exit: Exit; readonly refused?: string } {
-  const { walks, runs, interrupted, left } = walksOf(folders, run.walkOnly);
+  const { walks, runs, interrupted, left, environment } = walksOf(folders, run.walkOnly);
   const recorded = factsOfRuns(runs, checkout.commit);
   const noRun = walks.filter((walk) => !runs.some((each) => each.walk === `${walk.theme} ${walk.cluster}`));
 
@@ -469,7 +491,8 @@ export function reportOfRun(
     freelens: recorded.freelens,
     ...(recorded.attached === undefined ? {} : { attached: recorded.attached }),
     ...(checkout.clusterApi === undefined ? {} : { clusterApi: checkout.clusterApi }),
-    environment: run.environment,
+    // What failed outside a walk: what the run wrote to its folders, and what the caller adds.
+    environment: [...environment, ...run.environment],
     themes: [...new Set(walks.map((each) => each.theme))],
     sizes: Object.fromEntries(
       walks.map((each) => [`${each.theme} ${each.cluster}`, run.sizes[`${each.theme} ${each.cluster}`] ?? "not asked"]),
