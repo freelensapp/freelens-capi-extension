@@ -3614,7 +3614,7 @@ among them, beside the three planted builds of the first pull request; the
 measures of the command, which only a run of the command gives (F7); and its
 join with `main` after the fourth pull request of SPEC-0006, which gives the
 page of the overview and its entry of the sidebar their entries (the third round
-below). The fourth round made the patch of
+below), which the sixth round made. The fourth round made the patch of
 `NO_FOCUS_BACK`, gave `EnvironmentFailure` to the extension that is not
 installed and enabled, and read the measures of the walk of the demo and of
 the start in the runs of the branch at `7410103`; the fifth round, below,
@@ -3994,6 +3994,72 @@ only a run on the demo cluster judges, so nothing changes here for it:
   walk itself, which no case runs, so that a drift between that setup and the
   walk would not show in them.
 
+The sixth round, the second join of this branch with `main`, at `1efaf22`, once
+the fourth pull request of SPEC-0006 (#50), the sessions of the overview, had
+landed there at `f4104c3`, decided while doing it, the join one commit and the
+entries of the overview one of their own:
+
+- `main` is taken in by a merge, with both sides of each conflict kept: the
+  three entries of the overview on the cluster of the definitions, in a place of
+  its own, `overview`, with what the walk reads of it, and the clear of the
+  search of an entry as it leaves (`leaveEntry`), which the walk on the cluster
+  of the definitions runs after each entry; the sessions of the real tier, of
+  the paths of the test environment and of the configuration of Vitest, the
+  overview of the real project beside the walk of the demo; the rule of the
+  empty cells, which this branch records by its rule and `main` runs on the
+  window of the tree alone; the row of SPEC-0006 of the roadmap from `main` and
+  that of SPEC-0007 from this branch, "In PR, the second of three". A file that
+  one side alone changed is that side's, but three of this branch that the join
+  asks to change.
+- What the join asks beside the conflicts: the report gives the place of the
+  overview a title, "The overview", which a record of a place needs; TESTING.md
+  counts five sessions of the real tier, and the walk of the demo leaves its
+  600 seconds to four other sessions (below); and step 4 of the walk of the
+  overview in TRY-IT.md, the cluster with no Cluster API, which `main` added, is
+  marked as opening nothing of the walk, since the session of the overview opens
+  that cluster and the walk does not (P17, "A cluster").
+- In the restricted session `main` empties the accessible namespaces of the
+  cluster of the identity between the wait for the catalog to list it and its
+  open, which the fifth round made one step of the environment: the emptying
+  runs inside that step, in the order of `main` and with its message, so that a
+  setting that a run that was killed left in the profile is a failure of the
+  environment too, and the case that reads the session in its text reads it
+  there. Case 14, which `main` added, waits for the catalog to list the second
+  file of the identity and opens a cluster of the identity twice: each runs in
+  a step of the environment, as in the hook, and the case fails on an open of a
+  cluster of the identity outside one.
+- The clear of the search is a problem of the place, as `main` wrote it, with
+  no record of its own: under the command, a search that the walk did not clear
+  is read through the status of the invocation of Vitest of the walk, which no
+  record counts.
+- The page of the overview and its entry of the sidebar have their entries on
+  the demo cluster, so that no view is pending, as the list that ends with the
+  session of the walk of the demo asks (P5, P17); the case of the pending views
+  asserts that the list is empty, and the case of the reason that named #50 went
+  with the entry. The page is opened in the namespace of the demo at its address
+  with no `show`, its list on the Clusters that need a look, as step 1 of the
+  walk of the overview in TRY-IT.md opens it, with the parts, the rules, the
+  screenshots and the questions of the overview of every state on the cluster of
+  the definitions, the question of the overview one constant for both; it is a
+  place of its own between the panels and the trees, as TRY-IT.md walks them.
+  Its entry of the sidebar opens the overview, so that the sidebar marks its
+  entry, after the entry of the Clusters, which expands the root entry, so that
+  its step clicks no link of the root entry, which would open the page of the
+  Clusters. The keyboard path does not run on the overview, whose controls P11
+  does not name: the session of the overview presses its doors by the keyboard
+  and reads where the focus goes (SPEC-0006, P14).
+- The steps of the walk of the overview in TRY-IT.md that were marked as
+  opening nothing of the walk, a view still pending in the catalog, are marked
+  by their entries: step 1 by the sidebar and the overview of the demo, step 2
+  by the overview of the demo, and step 3 by the overview of every state.
+- The walk on the demo cluster has seven places and 40 entries: the places
+  still share 720 seconds by `limitOf`, the details of the nodes 247 of them,
+  where they took 138.4 at `7410103`, the trees 105, where they took 18.3, and
+  the overview 67. The 600 seconds that the walk leaves in the step of the
+  sessions of the real tier go to four other sessions since the join, the
+  overview of the real project among them: the four took 86 seconds together
+  in the run of the test environment on `main` at `f4104c3`, 47125186232.
+
 What only CI shows of the fix round: every change to the walks, the sessions
 and the command, whose unit cases try their functions with no effect alone;
 the cause of the two kinds that the first run did not find stays a reading of
@@ -4019,7 +4085,13 @@ endpoint and for a frame with no API, which no run has met; a checkout that the
 real host marks Incompatible, whose row reads as the helper expects; and the
 keyboard path of the demo with the focus read inside the details, on the first
 control of the details of a Cluster and of a node, which the run that passed
-before this round did not read.
+before this round did not read. What only a run shows of the sixth: the walk on
+the cluster of the definitions with the entries of the overview and the clear
+of the search beside the records of this branch; the entries of the overview on
+the demo cluster, their parts, their rules and their screenshots, the entry of
+the sidebar with the overview open, and the length of the place of the
+overview; and the restricted session with the emptying in the step of its hook
+and the steps of case 14.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).
