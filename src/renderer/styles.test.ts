@@ -69,6 +69,19 @@ function columnsOf(text: string): Map<string, { grow: number; shrink: number; ba
   return columns;
 }
 
+// A length in em as pixels, at 14 px to the em, as the session of the overview measured the columns in Freelens 2.1.0.
+function pixelsOf(length: string | undefined): number {
+  const match = /^([\d.]+)em$/.exec(length?.trim() ?? "");
+
+  if (match === null) throw new Error(`Not a length in em: ${length}`);
+  return Number(match[1]) * 14;
+}
+
+// What a column takes at its smallest: its room when it never shrinks, its minimum width when it does.
+function smallestOf(column: { shrink: number; basis: string; minWidth?: string }): number {
+  return column.shrink === 0 ? Math.max(pixelsOf(column.basis), pixelsOf(column.minWidth)) : pixelsOf(column.minWidth);
+}
+
 describe("the stylesheets of the view", () => {
   const files = stylesheets(RENDERER);
 
@@ -412,16 +425,7 @@ describe("the columns of the list of the overview (SPEC-0006, P6)", () => {
   // in the rest, or the head of the list reaches past the page, which scrolls across (P6; kit, Interaction and
   // performance; step 2 of the session).
   it("fit at their smallest in the width that the page gives the list in a window 1024 px wide, so that the page does not scroll across (P6; kit, Interaction and performance)", () => {
-    const em = 14;
-    const px = (length: string | undefined) => {
-      const match = /^([\d.]+)em$/.exec(length?.trim() ?? "");
-
-      if (match === null) throw new Error(`Not a length in em: ${length}`);
-      return Number(match[1]) * em;
-    };
-    const smallest = [...columns.values()].map((column) =>
-      column.shrink === 0 ? Math.max(px(column.basis), px(column.minWidth)) : px(column.minWidth),
-    );
+    const smallest = [...columns.values()].map(smallestOf);
 
     expect(smallest.reduce((sum, width) => sum + width, 0) + 8 + 55).toBeLessThanOrEqual(673);
   });
