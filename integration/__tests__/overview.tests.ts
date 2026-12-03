@@ -71,6 +71,7 @@ import { statesOf } from "../../e2e/scripts/sets.mts";
 import {
   appReady,
   catalogLists,
+  clusterFrameHost,
   connectApp,
   disconnectCluster,
   disconnectKindCluster,
@@ -1840,10 +1841,16 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         return;
       }
 
-      const bare = await openCluster(session, BARE_CLUSTER);
-      const host = new URL(bare.url()).host;
+      // The requests of the frame count from the moment that the step opens the cluster, by the host that the id of the
+      // cluster in the catalog gives its frame, read before it opens. As it starts, the frame lists the definitions with
+      // the other reads of the host, and neither page of the extension sends a request of its own there, since both
+      // read the store of definitions of the host: a frame that starts fast has sent every request by the time its
+      // sidebar shows, and a record that began then held none in some runs.
+      const host = await clusterFrameHost(session, BARE_CLUSTER);
       const opening = Date.now();
+      const bare = await openCluster(session, BARE_CLUSTER);
 
+      expect(new URL(bare.url()).host).toBe(host);
       await openExtensionPage(bare, "overview");
 
       const state = bare.getByTestId("capi-overview-not-installed");
@@ -1872,10 +1879,17 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       await openExtensionPage(bare, "clusters");
       await bare.getByTestId("capi-clusters-not-installed").waitFor(viewTimeout);
 
-      // No request of the frame to a group of Cluster API or of the operator, and none for Deployments with the
-      // selector of the label of a provider, since the read of the providers does not start there (P3).
+      // The frame was recorded: its reads of the definitions, the list from which both pages say that Cluster API is
+      // not installed, and its watch. No request of the frame to a group of Cluster API or of the operator, and none
+      // for Deployments with the selector of the label of a provider, since the read of the providers does not start
+      // there (P3).
       const sent = (recorder?.requests() ?? []).filter(
         (request) => request.at >= opening && URL.canParse(request.url) && new URL(request.url).host === host,
+      );
+      const ofDefinitions = sent.filter(
+        (request) =>
+          request.method === "GET" &&
+          new URL(request.url).pathname === "/api-kube/apis/apiextensions.k8s.io/v1/customresourcedefinitions",
       );
       const ofCapi = sent.filter((request) => /\/api-kube\/apis\/[^/]*cluster\.x-k8s\.io\//.test(request.url));
       const ofProviders = sent.filter(
@@ -1884,7 +1898,7 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
           decodeURIComponent(new URL(request.url).search).includes("cluster.x-k8s.io/provider"),
       );
 
-      expect(sent.length).toBeGreaterThan(0);
+      expect(ofDefinitions.length).toBeGreaterThan(0);
       expect(ofCapi.map((request) => `${request.method} ${request.url}`)).toEqual([]);
       expect(ofProviders.map((request) => `${request.method} ${request.url}`)).toEqual([]);
       await disconnectCluster(session, BARE_CLUSTER);
