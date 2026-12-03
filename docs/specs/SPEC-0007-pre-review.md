@@ -3484,6 +3484,25 @@ The walk on the demo cluster, decided while implementing it:
   on the page as it is: `NO_OUTLINE` sets `outline: none` with `important` on
   the button of each name, and `NO_ENTER` a listener in the capture of the
   keydown of each name that stops Enter.
+- The plants that write to no cluster run on the demo cluster too, on one entry
+  each, as "Seen failing" says: `BORDER`, `EMPTY_CELL`, `RAW_DIGITS`,
+  `TWO_LINES`, `PARTS_TOGETHER`, `NO_TOOLTIP`, `OVERFLOW`, `PAGE_ERROR` and
+  `FAILED_REQUEST` on the page of the Clusters in `default`, and `EMPTY_ROW`,
+  `NESTED_LINK` and `OVERLAP` on the details of `freelens-capi-md`, each a case
+  of a part of the session of the plants that a run on the demo cluster runs.
+  Until that part was added, a run on the demo cluster ran the plants of the
+  keyboard path alone, and every other case skipped. Four plants have no case on
+  the demo cluster, which departs from that sentence: `NO_RESET`, whose check,
+  the resize, runs under the command on the cluster of the definitions alone
+  (above); `NO_EMPTY_STATE`, since no entry of the demo has the rule of the
+  empty state; `LOW_CONTRAST`, which needs the profile in `high-contrast` and a
+  mark of Unknown beside a mark of a mixed tone, and TRY-IT.md lists no mark of
+  Unknown among those of the demo; and the parts half of `MISSING_PART`, which
+  shares its variable with the keyboard half, so that a run on the demo cluster
+  holds one case of the plant. What only a run on the demo cluster shows: that a
+  row of its page of the Clusters draws a cell of two marks, for
+  `PARTS_TOGETHER`, and that the details of `freelens-capi-md` hold a link in
+  the row of the infrastructure, for `NESTED_LINK`.
 - TRY-IT.md gains the checkout of Freelens of the pass and its sandbox helper in
   part 1, how to change the theme in part 3, part 5, the pass before a review,
   the folders of the pass left in place in part 6, and in part 4 the activities
@@ -3504,8 +3523,10 @@ The walk on the demo cluster, decided while implementing it:
   that the keyboard half of `MISSING_PART`, which removes the row Tree from the
   details of `freelens-capi-md` on the demo cluster, fails it with "Tab does not
   reach the button". A run with `TEST_KIND_CLUSTER_NAME` naming the demo cluster
-  runs the part of the plants of the keyboard path alone, the other part
-  skipping, and a run on the cluster of the definitions the other alone.
+  runs the two parts of the session of the plants that are written for it, the
+  plants of the keyboard path and the plants that write to no cluster, and none
+  of the cases of the cluster of the definitions, which a run on that cluster
+  runs alone.
 - The marks of TRY-IT.md name an entry by its place and its state; a step that
   opens nothing of the walk says why: `clusterctl`, the commands of the cluster
   of the definitions, and the Kamaji extension, which the session of the two
@@ -3514,12 +3535,13 @@ The walk on the demo cluster, decided while implementing it:
 
 What the second pull request still leaves, in its own branch, before it is
 reviewed, once the fourth round below is in: its planted runs seen failing in
-CI from a throwaway branch, the plants of the keyboard path and the planted
-build `NO_FOCUS_BACK` among them, beside the three planted builds of the first
-pull request; the measures of the command, which only a run of the command
-gives (F7); and its join with `main` after the fourth pull request of
-SPEC-0006, which gives the page of the overview and its entry of the sidebar
-their entries (the third round below). The fourth round made the patch of
+CI from a throwaway branch, the plants of the keyboard path, the plants that
+write to no cluster on the demo cluster and the planted build `NO_FOCUS_BACK`
+among them, beside the three planted builds of the first pull request; the
+measures of the command, which only a run of the command gives (F7); and its
+join with `main` after the fourth pull request of SPEC-0006, which gives the
+page of the overview and its entry of the sidebar their entries (the third round
+below). The fourth round made the patch of
 `NO_FOCUS_BACK`, gave `EnvironmentFailure` to the extension that is not
 installed and enabled, and read the measures of the walk of the demo and of
 the start in the runs of the branch at `7410103`. The sessions of this pull

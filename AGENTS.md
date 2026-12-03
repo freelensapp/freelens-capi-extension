@@ -1605,7 +1605,9 @@ logged by either process:
   of the views, on the element that the reader of the check reads, and expects
   the check to fail with its words; `WRITE` and `WRITE_CORE` label the Cluster
   and the Namespace of `healthy` through the API of the host, and its end
-  removes the labels through the scripts.
+  removes the labels through the scripts. A run with `TEST_KIND_CLUSTER_NAME`
+  naming the demo cluster holds none of these cases: it runs the two parts of
+  the demo that the bullet of `pre-review-real.tests.ts` below names.
 
 The sessions of the real tier, `clusters-real.tests.ts`,
 `clusters-sveltos.tests.ts`, `cluster-tree-real.tests.ts` and
@@ -1673,8 +1675,15 @@ kubeconfig of the scripts for that cluster alone:
   under the command it also photographs and records as the walk on the cluster
   of the definitions does. It writes nothing. The
   plants of its keyboard path, `NO_OUTLINE`, `NO_ENTER` and the keyboard half of
-  `MISSING_PART`, are a part of `pre-review-plants.tests.ts` that a run on the
-  demo cluster runs alone.
+  `MISSING_PART`, and the plants that write to no cluster, on one entry of the
+  demo each, are the two parts of `pre-review-plants.tests.ts` that a run on the
+  demo cluster runs, with none of its other cases. Four plants have no case on
+  the demo: `NO_RESET`, whose check, the resize, runs under the command on the
+  cluster of the definitions alone; `NO_EMPTY_STATE`, since no entry of the demo
+  has the rule of the empty state; `LOW_CONTRAST`, which needs the profile in
+  `high-contrast` and a mark of Unknown that TRY-IT.md does not list among those
+  of the demo; and the parts half of `MISSING_PART`, whose variable runs its
+  keyboard half there.
 
 The tests are deterministic, so nothing retries them: the config sets no
 `retry`, and the workflow runs the step once, under `timeout 1500`, and the job

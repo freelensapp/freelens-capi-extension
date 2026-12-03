@@ -694,10 +694,24 @@ the folder of its theme.
   it, on the demo cluster for `NO_FOCUS_BACK` (SPEC-0007, "Notes and
   deviations"). `NO_RESET` skips the resets of the check of the resize,
   which runs under the command alone, expects a failure of the environment, and
-  gives every column back itself; the plants of the keyboard path, `NO_OUTLINE`,
-  `NO_ENTER` and the keyboard half of `MISSING_PART`, run on the demo cluster,
-  where the keyboard path runs, with `TEST_KIND_CLUSTER_NAME` naming it, and the
-  other plants then skip.
+  gives every column back itself. On the demo cluster, which
+  `TEST_KIND_CLUSTER_NAME` names, a run holds two parts of their own, and none
+  of the cases above: the plants of the keyboard path, `NO_OUTLINE`, `NO_ENTER`
+  and the keyboard half of `MISSING_PART`, which run on the demo cluster alone,
+  where the keyboard path runs; and the plants that write to no cluster, on one
+  entry of the demo each, since the walk of the demo has its own wiring of the
+  readers, of the recorder and of the keyboard path: `BORDER`, `EMPTY_CELL`,
+  `RAW_DIGITS`, `TWO_LINES`, `PARTS_TOGETHER`, `NO_TOOLTIP`, `OVERFLOW`,
+  `PAGE_ERROR` and `FAILED_REQUEST` on the page of the Clusters in `default`,
+  and `EMPTY_ROW`, `NESTED_LINK` and `OVERLAP` on the details of
+  `freelens-capi-md`. Four have no case on the demo cluster: `NO_RESET`, whose
+  check, the resize, runs under the command on the cluster of the definitions
+  alone; `NO_EMPTY_STATE`, since no entry of the demo has the rule of the empty
+  state; `LOW_CONTRAST`, which needs the profile in `high-contrast` and a mark
+  of Unknown beside a mark of a mixed tone, and TRY-IT.md lists no mark of
+  Unknown among those of the demo; and the parts half of `MISSING_PART`, whose
+  variable runs the keyboard half there, which removes the row Tree as well, so
+  that a run holds one case of the plant.
 - **Only reads.** `test/pre-review-read-only.test.ts` reads the modules of the
   walk, by the paths of P1, and fails on a call of kubectl with a verb other
   than `get` or with a verb that the call does not write, on kubectl run
