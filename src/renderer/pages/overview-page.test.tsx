@@ -13,6 +13,7 @@ import {
   definition,
   FakeStore,
   hostObject,
+  INVENTORY_API,
   serve,
   TREE_APIS,
 } from "../../../test/host-stores";
@@ -1103,6 +1104,62 @@ describe("the reads of the page (P3, P20)", () => {
     expect(screen.getByTestId("capi-overview-providers-none").textContent).toBe(
       "Whether this cluster holds a provider is not known: the Deployments of the providers and CoreProviders could not be read. Nothing that was read names a provider.",
     );
+  });
+});
+
+// The refusals of the read of the providers for an identity that may read none of its sources, the Provider objects of
+// clusterctl among them: refused over the whole cluster, and again in the namespace of the filter (SPEC-0006, P3, P15).
+describe("the refusals of the read of the providers, whatever the order in which its reads end (P15)", () => {
+  const DEPLOYMENTS = "/apis/apps/v1/deployments";
+  // The words of the notices of the part in their order: the inventory first, then the sources of the read.
+  const WORDS = [
+    "The Provider objects of clusterctl could not be read.",
+    "The Deployments of the providers could not be read.",
+  ];
+
+  function refuse(path: string, resource: string) {
+    const error = new Error(`Failed to load ${path}`, {
+      cause: { kind: "Status", code: 403, message: `${resource} is forbidden: cannot list resource` },
+    });
+
+    host.cluster.set(path, {
+      items: [],
+      failures: ["", "freelens-capi-healthy"].map((namespace) => ({ namespace, error })),
+    });
+  }
+
+  function notices(): string[] {
+    return screen
+      .queryAllByTestId("capi-overview-providers-notice")
+      .map((notice) => `${(notice.textContent ?? "").split(".")[0]}.`);
+  }
+
+  it.each([
+    ["the Provider objects of clusterctl", INVENTORY_API.apiBase],
+    ["the Deployments", DEPLOYMENTS],
+  ])("say both refusals, in their order, when %s end last, and neither before", async (_last, path) => {
+    host.registerApi(INVENTORY_API, new FakeStore(INVENTORY_API));
+    refuse(INVENTORY_API.apiBase, "providers.clusterctl.cluster.x-k8s.io");
+    refuse(DEPLOYMENTS, "deployments.apps");
+
+    const release = host.deferLoadsOf(path);
+
+    await opened(["healthy"]);
+    await runSlices();
+
+    // One read ended, the other waits: the part says neither, the spinner in its place.
+    expect(notices()).toEqual([]);
+    expect(screen.getByTestId("capi-overview-providers-spinner")).toBeDefined();
+
+    release();
+    await act(async () => {
+      for (let turn = 0; turn < 10; turn++) await Promise.resolve();
+    });
+    await runSlices();
+
+    expect(notices().filter((words) => WORDS.includes(words))).toEqual(WORDS);
+    expect(notices().slice(0, 2)).toEqual(WORDS);
+    expect(screen.queryByTestId("capi-overview-providers-spinner")).toBeNull();
   });
 });
 

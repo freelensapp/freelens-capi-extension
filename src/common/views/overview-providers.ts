@@ -27,7 +27,7 @@
 import { CONTRACT_LABELS } from "../parsers/contract-label";
 import { statusOf } from "../status/index";
 import { countOf, fieldsOf, labelOf, listOf, nameOf, namespaceOf, textOf } from "./objects";
-import { heldMessage, oneMessage, PROVIDER_LABEL, resourcesOf } from "./providers";
+import { heldMessage, oneMessage, PROVIDER_LABEL, providersReadEnded, resourcesOf } from "./providers";
 import { TIME } from "./read-state";
 
 import type { ContractVersion } from "../parsers/contract-label";
@@ -803,6 +803,14 @@ export interface ProvidersNotice {
 
 function wholeClusterPermission(source: ProviderSource): string {
   return `list and watch on ${source.resource} of ${source.group} over the whole cluster, with list on namespaces`;
+}
+
+// Whether every read that the part of the providers of the overview says has ended its first read: every source of the
+// read and the inventory, while the overview holds it. Until then the part shows the spinner in the place of its
+// notices and of its rows, so that its words are the same whatever the order in which the reads end, each refusal in
+// the order of `providersNotices` (P15). The other views wait for the sources alone (`providersReadEnded`).
+export function providersPartEnded(providers: ProvidersObjects): boolean {
+  return providersReadEnded(providers) && providers.inventory?.state !== "pending";
 }
 
 export function providersNotices(providers: ProvidersObjects): ProvidersNotice[] {

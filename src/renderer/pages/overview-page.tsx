@@ -58,6 +58,7 @@ import {
   providerRows,
   providersNoneWords,
   providersNotices,
+  providersPartEnded,
   typeWords,
   versionWords,
 } from "../../common/views/overview-providers";
@@ -73,7 +74,7 @@ import { ClusterDetailsDrawer } from "../details/cluster-details-drawer";
 import { publishPageSource } from "../reads/cluster-source";
 import { storeKey, storesKey } from "../reads/page-reads";
 import { clustersKind, pageKinds, storeOfModel } from "../reads/page-stores";
-import { holdProvidersRead, providersFirstReadEnded, providersObjects } from "../reads/providers-read";
+import { holdProvidersRead, providersObjects } from "../reads/providers-read";
 import {
   ActivityView,
   availability,
@@ -1065,7 +1066,8 @@ function Words({ text, tooltip }: { text: string; tooltip: string | readonly str
 }
 
 // The providers (P10): a row for each provider, the count of its Clusters a door; the notices of the read over the
-// table (P15).
+// table (P15), each once every read that the part says has ended, in their order, so that the part says the same
+// words whatever the order in which the reads end.
 function ProvidersView({
   rows,
   notices,
@@ -1083,9 +1085,7 @@ function ProvidersView({
   return (
     <section className={styles.part} data-testid="capi-overview-providers" aria-label="Providers">
       <h6 className={styles.partTitle}>{`Providers (${rows.length})`}</h6>
-      {notices.map((notice) => (
-        <ProvidersNoticeView key={notice.id} notice={notice} />
-      ))}
+      {ended ? notices.map((notice) => <ProvidersNoticeView key={notice.id} notice={notice} />) : null}
       {!ended ? (
         <Spinner data-testid="capi-overview-providers-spinner" />
       ) : rows.length === 0 ? (
@@ -1472,9 +1472,9 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
       <Part extension={extension} resetKey={resetKey}>
         <ProvidersView
           rows={providers}
-          notices={providersNotices(providersObjects())}
+          notices={providersNotices(held)}
           none={providersNoneWords(definitions, held)}
-          ended={providersFirstReadEnded() || index.controllers.state !== "pending"}
+          ended={providersPartEnded(held)}
           show={show}
         />
       </Part>
