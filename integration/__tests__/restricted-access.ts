@@ -139,6 +139,17 @@ export const START_PAGE_RULES = [
 // and its infrastructure cluster; and those that the tree of the Cluster of `healthy` reads beside them, of its
 // infrastructure machines and of their templates (SPEC-0005, P6).
 export const CONTROL_PLANE_DEFINITION = "kubeadmcontrolplanes.controlplane.cluster.x-k8s.io";
+export const KAMAJI_CONTROL_PLANE_DEFINITION = "kamajicontrolplanes.controlplane.cluster.x-k8s.io";
+export const INFRASTRUCTURE_DEFINITION = "devclusters.infrastructure.cluster.x-k8s.io";
+export const MACHINE_DEFINITION = "devmachines.infrastructure.cluster.x-k8s.io";
+export const MACHINE_TEMPLATE_DEFINITION = "devmachinetemplates.infrastructure.cluster.x-k8s.io";
+export const NAMED_DEFINITIONS = [
+  CONTROL_PLANE_DEFINITION,
+  KAMAJI_CONTROL_PLANE_DEFINITION,
+  INFRASTRUCTURE_DEFINITION,
+  MACHINE_DEFINITION,
+  MACHINE_TEMPLATE_DEFINITION,
+] as const;
 
 // The screenshots of the session whose state the page tells away from its top, by their names, and the element that
 // tells it, which the session scrolls into view before the screenshot and keeps there, read back in the window by
@@ -151,17 +162,6 @@ export const SHOTS_KEPT_IN_VIEW: Readonly<Record<string, string>> = {
   "overview-definitions-refused": '[data-testid="capi-overview-providers"]',
   "overview-providers-refused": '[data-testid="capi-overview-providers"]',
 };
-export const KAMAJI_CONTROL_PLANE_DEFINITION = "kamajicontrolplanes.controlplane.cluster.x-k8s.io";
-export const INFRASTRUCTURE_DEFINITION = "devclusters.infrastructure.cluster.x-k8s.io";
-export const MACHINE_DEFINITION = "devmachines.infrastructure.cluster.x-k8s.io";
-export const MACHINE_TEMPLATE_DEFINITION = "devmachinetemplates.infrastructure.cluster.x-k8s.io";
-export const NAMED_DEFINITIONS = [
-  CONTROL_PLANE_DEFINITION,
-  KAMAJI_CONTROL_PLANE_DEFINITION,
-  INFRASTRUCTURE_DEFINITION,
-  MACHINE_DEFINITION,
-  MACHINE_TEMPLATE_DEFINITION,
-] as const;
 
 // What the page of the Clusters reads, that of SPEC-0004 alone: its kinds, the infrastructure cluster and the
 // KamajiControlPlane of the fixtures, and the definitions of the control planes and of the infrastructure cluster by
