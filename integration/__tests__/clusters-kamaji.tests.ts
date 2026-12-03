@@ -60,6 +60,7 @@ import {
   appReady,
   connectApp,
   disconnectKindCluster,
+  environmentStep,
   extensionEnabled,
   extensionName,
   extensionPageAddress,
@@ -326,7 +327,9 @@ describe.skipIf(definitions === undefined)("the Clusters with the Kamaji extensi
   }
 
   beforeAll(async () => {
-    const extension = await cluster.kamajiExtension();
+    // A package that cannot be downloaded or does not match its pin is a failure of the environment, not of a check
+    // (SPEC-0007, P16).
+    const extension = await environmentStep(() => cluster.kamajiExtension());
 
     // The package, as checked against its pin, with the `.sha256` that the host checks it against, in the format of
     // `sha256sum`.

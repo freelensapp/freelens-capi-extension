@@ -19,8 +19,10 @@ import PreReviewReporter, {
 } from "../e2e/scripts/pre-review-reporter.mts";
 import {
   EnvironmentFailure,
+  environmentStep,
   expectNoKamajiExtension,
   installExtension,
+  installExtensionFile,
 } from "../integration/__tests__/extension-helpers";
 
 import type { TestCase, TestModule } from "vitest/node";
@@ -279,5 +281,56 @@ describe("the failures of the environment that the helpers of the sessions raise
     expect(error).toBeInstanceOf(EnvironmentFailure);
     expect((error as Error).message).toBe("The page has no Renderer API");
     expect(caseLine(FILE, "a case", "failed", [{ name: (error as Error).name }]).outcome).toBe("environment");
+  });
+
+  it("raise an EnvironmentFailure where the package installed from a file does not end installed and enabled, with the message and the error of the step that failed, as for the checkout", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    const error: unknown = await installExtensionFile(
+      { window: windowOf(HOST_API) } as AppSession,
+      "/tmp/freelens-capi-kamaji/kamaji-extension-0.1.0.tgz",
+      "kamaji-extension",
+    ).then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    );
+
+    expect(error).toBeInstanceOf(EnvironmentFailure);
+    expect((error as Error).cause).toBeInstanceOf(errors.TimeoutError);
+    expect((error as Error).message).toBe(((error as Error).cause as Error).message);
+    expect(caseLine(FILE, "a case", "failed", [{ name: (error as Error).name }]).outcome).toBe("environment");
+  });
+
+  it("raise the error of a step that the environment gives as an EnvironmentFailure with its message and the error as its cause, such as a package that cannot be downloaded, and keep the value of a step that succeeds and an error that already is one", async () => {
+    const download = new Error("Downloading the Kamaji extension 0.1.0 failed: fetch failed");
+    const error: unknown = await environmentStep(async () => Promise.reject(download)).then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    );
+
+    expect(error).toBeInstanceOf(EnvironmentFailure);
+    expect((error as Error).message).toBe(download.message);
+    expect((error as Error).cause).toBe(download);
+    expect(caseLine(FILE, "a case", "failed", [{ name: (error as Error).name }]).outcome).toBe("environment");
+
+    const text: unknown = await environmentStep(async () => Promise.reject("refused")).then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    );
+
+    expect(text).toBeInstanceOf(EnvironmentFailure);
+    expect((text as Error).message).toBe("refused");
+
+    const already = new EnvironmentFailure("No Freelens window");
+
+    await expect(environmentStep(async () => Promise.reject(already))).rejects.toBe(already);
+    await expect(environmentStep(async () => 42)).resolves.toBe(42);
+  });
+
+  it("fetch the package of the Kamaji extension in the session of the two extensions through a step of the environment, read as text: the session drives Freelens, which no unit case starts", () => {
+    const session = readFileSync("integration/__tests__/clusters-kamaji.tests.ts", "utf8");
+
+    expect(session).toContain("await environmentStep(() => cluster.kamajiExtension());");
+    expect(session).not.toMatch(/await cluster\.kamajiExtension\(\)/);
   });
 });

@@ -122,6 +122,20 @@ export class EnvironmentFailure extends Error {
   }
 }
 
+/**
+ * Runs a step that the environment gives a session, such as the application that it connects to, the package that it
+ * installs or the cluster that it opens, and raises an error of the step as a failure of the environment (SPEC-0007,
+ * P16), with the message that it had and the error as its cause. An error that already is one is kept as it is.
+ */
+export async function environmentStep<T>(step: () => Promise<T>): Promise<T> {
+  try {
+    return await step();
+  } catch (error) {
+    if (error instanceof EnvironmentFailure) throw error;
+    throw new EnvironmentFailure(error instanceof Error ? error.message : String(error), { cause: error });
+  }
+}
+
 export interface AppSession {
   browser: Browser;
   /** The root frame's page, where the catalog, the extensions and the preferences render. */
@@ -594,11 +608,9 @@ async function rootPage(browser: Browser): Promise<Page> {
     if (page) {
       // A window whose API does not come is an application with no API, a failure of the environment (SPEC-0007, P16),
       // with the message that the wait had.
-      await page
-        .waitForFunction(() => globalThis.FreelensExtensionApi?.Renderer !== undefined, null, viewTimeout)
-        .catch((error: unknown) => {
-          throw new EnvironmentFailure(error instanceof Error ? error.message : String(error), { cause: error });
-        });
+      await environmentStep(() =>
+        page.waitForFunction(() => globalThis.FreelensExtensionApi?.Renderer !== undefined, null, viewTimeout),
+      );
 
       return page;
     }
@@ -676,11 +688,9 @@ async function uninstallExtension(window: Page, row: Locator, name = extensionNa
  * uninstalled first (`installCheckout`).
  */
 export async function installExtension(session: AppSession, options: { reinstall?: boolean } = {}) {
-  return installCheckout(session, options).catch((error: unknown) => {
-    // The extension that is not installed and enabled, whatever kept it, such as a status that never reads Enabled, is a
-    // failure of the environment (SPEC-0007, P16), with the message that it had.
-    throw new EnvironmentFailure(error instanceof Error ? error.message : String(error), { cause: error });
-  });
+  // The extension that is not installed and enabled, whatever kept it, such as a status that never reads Enabled, is a
+  // failure of the environment (SPEC-0007, P16), with the message that it had.
+  return environmentStep(() => installCheckout(session, options));
 }
 
 async function installCheckout({ window }: AppSession, { reinstall = false }: { reinstall?: boolean }) {
@@ -744,9 +754,15 @@ async function extensionRow(window: Page, name: string): Promise<Locator> {
  * installs a release tarball, and waits until it is enabled: the host checks
  * the tarball against the `.sha256` beside it and enables a build that it
  * verified (freelens:packages/core/src/renderer/components/extensions/attempt-install/install-from-file.injectable.tsx).
- * Any installation of that extension is uninstalled first.
+ * Any installation of that extension is uninstalled first (`installFile`).
  */
-export async function installExtensionFile({ window }: AppSession, file: string, name: string) {
+export async function installExtensionFile(session: AppSession, file: string, name: string) {
+  // The package that does not end installed and enabled, a pinned one that is not the code under review, is a failure of
+  // the environment (SPEC-0007, P16), with the message that it had, as for this checkout.
+  return environmentStep(() => installFile(session, file, name));
+}
+
+async function installFile({ window }: AppSession, file: string, name: string) {
   const row = await extensionRow(window, name);
 
   if (await row.count()) {
@@ -889,11 +905,9 @@ export function recordWatchFailures(window: Page, group: string): { failures(): 
  * `kind-<name>` (see `openCluster`).
  */
 export async function openKindCluster(session: AppSession): Promise<Frame> {
-  return openCluster(session, `kind-${kindClusterName}`).catch((error: unknown) => {
-    // The catalog that does not list the cluster, or its frame that does not start, is a failure of the environment
-    // (SPEC-0007, P16), with the message that it had.
-    throw new EnvironmentFailure(error instanceof Error ? error.message : String(error), { cause: error });
-  });
+  // The catalog that does not list the cluster, or its frame that does not start, is a failure of the environment
+  // (SPEC-0007, P16), with the message that it had.
+  return environmentStep(() => openCluster(session, `kind-${kindClusterName}`));
 }
 
 /**
