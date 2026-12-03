@@ -11,7 +11,9 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { reportOfRun } from "../e2e/scripts/pre-review-run.mts";
+import { reportOfRun, runChild } from "../e2e/scripts/pre-review-run.mts";
+
+import type { Interrupts } from "../e2e/scripts/pre-review-run.mts";
 
 const MODULE = join(import.meta.dirname, "..", "e2e", "scripts", "pre-review-run.mts");
 
@@ -622,4 +624,67 @@ describe("the signal of one folder of a run (SPEC-0007, P16)", () => {
       rmSync(output, { recursive: true, force: true });
     }
   });
+});
+
+// A leader that ignores TERM, as a process whose handler of TERM does not end, which says once that its handler is on.
+const DEAF = [
+  'const { appendFileSync } = require("node:fs");',
+  'process.on("SIGTERM", () => {});',
+  "appendFileSync(process.env.FAKE_MARKER, JSON.stringify({ pid: process.pid }) + '\\n');",
+  "setInterval(() => {}, 1000);",
+].join("\n");
+
+describe("the end of a child of the command (SPEC-0007, P2)", () => {
+  it("sends KILL to the whole group of a child whose leader ignores TERM once the grace has passed, and waits a bounded time for it", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "freelens-capi-pre-review-child-"));
+    const marker = join(folder, "started.jsonl");
+    let signal: NodeJS.Signals | undefined;
+    const groups = new Set<number>();
+    const interrupts: Interrupts = {
+      signal: () => signal,
+      hold: (group) => {
+        groups.add(group);
+        return () => groups.delete(group);
+      },
+      dispose: () => undefined,
+    };
+
+    try {
+      const running = runChild(
+        process.execPath,
+        ["-e", DEAF],
+        { cwd: folder, env: { ...process.env, FAKE_MARKER: marker } as Record<string, string> },
+        interrupts,
+        500,
+        1000,
+      );
+
+      expect(await until(() => existsSync(marker), 10000)).toBe(true);
+
+      const sent = Date.now();
+
+      // What the handler of the signals does: the first signal kept, TERM to every group that the command holds.
+      signal = "SIGTERM";
+      for (const group of groups) process.kill(-group, "SIGTERM");
+
+      const end = await Promise.race([
+        running,
+        new Promise<"not ended">((done) => setTimeout(() => done("not ended"), 4000)),
+      ]);
+
+      expect(end).not.toBe("not ended");
+      expect(Date.now() - sent).toBeLessThan(4000);
+      expect(end === "not ended" ? undefined : end.signal).toBe("SIGKILL");
+      expect(startedOf(marker).every((each) => !alive(each.pid))).toBe(true);
+    } finally {
+      for (const each of startedOf(marker)) {
+        try {
+          process.kill(each.pid, "SIGKILL");
+        } catch {
+          // Gone.
+        }
+      }
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }, 20000);
 });

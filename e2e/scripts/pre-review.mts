@@ -69,6 +69,7 @@ import {
 } from "./pre-review-command.mts";
 import { cleanLine, writeReport } from "./pre-review-report.mts";
 import {
+  APPLICATION_END,
   interruptsOf,
   jsonLines,
   recordInterruption,
@@ -303,9 +304,9 @@ async function waitForStart(started: Started, mainLog: string, interrupts: Inter
   if (problems.length > 0) throw new EnvironmentStop(problems.join("; "));
 }
 
-// Ends Freelens dev (P2; F6): `TERM` to its process group, then a wait, within a minute, until no process of its session
-// is left, read with `pgrep -s` on Linux, and on macOS until none of the descendants recorded before the end; then the
-// endpoint must not answer. The folder of `xvfb-run` that its start made is removed by name. What is left is a failure
+// Ends Freelens dev (P2; F6): `TERM` to its process group, then a wait, within a minute (`APPLICATION_END`), until no
+// process of its session is left, read with `pgrep -s` on Linux, and on macOS until none of the descendants recorded
+// before the end; then the endpoint must not answer. The folder of `xvfb-run` that its start made is removed by name. What is left is a failure
 // of the environment, which it names.
 async function endFreelens(started: Started): Promise<string[]> {
   const { pid } = started;
@@ -362,7 +363,7 @@ async function endFreelens(started: Started): Promise<string[]> {
     }
   }
 
-  const deadline = Date.now() + 60 * 1000;
+  const deadline = Date.now() + APPLICATION_END;
 
   while (leftNow().length > 0 && Date.now() < deadline) await pause(1000);
 

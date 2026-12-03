@@ -40,9 +40,14 @@ import type {
 } from "./pre-review-report.mts";
 import type { SessionLine } from "./pre-review-reporter.mts";
 
-// How long the processes of a child that a signal or a limit ended have to end, after TERM to their group, before the
-// group is sent KILL.
+// The end of a child that a signal or its limit ends (P2): TERM to its process group, then, once this grace has passed,
+// KILL to the whole group, whether its leader has ended or not, and a wait of at most `AFTER_KILL` until no process of
+// the group is left. So the end of a child takes 15 seconds at most from its TERM, and the whole end of a run on a
+// signal a minute and a half at most: the child that runs, then the application within `APPLICATION_END` and the two
+// seconds of the check of its endpoint, then the report (SPEC-0007, P2; TRY-IT.md).
 export const GRACE = 10 * 1000;
+export const AFTER_KILL = 5 * 1000;
+export const APPLICATION_END = 60 * 1000;
 
 // The signals of a run (P2, P16). The first that comes is kept, and every process group that the command holds then is
 // sent TERM; the command starts nothing after it, ends the application as its end does, and writes the report. A second
@@ -125,14 +130,16 @@ export interface ChildEnd {
 
 // Runs a child of the command in a process group of its own, its output on that of the command and no input, and awaits
 // its end without blocking the event loop (P2). A signal of the run, or its limit when one is given, ends its group:
-// TERM, then KILL once the grace has passed, and the command waits until no process of the group is left. A child is
-// not started once the run was interrupted.
+// TERM, then KILL to the whole group once the grace has passed since the TERM, whether its leader has ended or not, and
+// the command waits a bounded time until no process of the group is left. A child is not started once the run was
+// interrupted.
 export async function runChild(
   command: string,
   args: readonly string[],
   options: { readonly cwd: string; readonly env?: Record<string, string>; readonly limit?: number },
   interrupts: Interrupts,
   grace = GRACE,
+  afterKill = AFTER_KILL,
 ): Promise<ChildEnd> {
   if (interrupts.signal() !== undefined) return { status: null, signal: null, limit: false };
 
@@ -142,9 +149,13 @@ export async function runChild(
     detached: true,
     stdio: ["ignore", "inherit", "inherit"],
   });
+  let end: ChildEnd | undefined;
   const ended = new Promise<ChildEnd>((done) => {
     child.once("error", (error) => done({ status: null, signal: null, limit: false, error: error.message }));
     child.once("exit", (status, signal) => done({ status, signal, limit: false }));
+  }).then((value) => {
+    end = value;
+    return value;
   });
   const group = child.pid;
 
@@ -164,16 +175,25 @@ export async function runChild(
   if (interrupts.signal() !== undefined) signalGroup(group, "SIGTERM");
 
   try {
-    const end = await ended;
+    // The end of the leader, or the TERM of a signal or of the limit, whose grace counts from the moment that it is
+    // seen, whether the leader ends or not.
+    let termed: number | undefined;
 
-    if (limited || interrupts.signal() !== undefined) {
-      const deadline = Date.now() + grace;
-
-      while (groupAlive(group) && Date.now() < deadline) await pause(200);
-      if (groupAlive(group)) signalGroup(group, "SIGKILL");
-      while (groupAlive(group) && Date.now() < deadline + grace) await pause(200);
+    for (;;) {
+      if (termed === undefined && (limited || interrupts.signal() !== undefined)) termed = Date.now();
+      if (termed === undefined && end !== undefined) break;
+      if (termed !== undefined && ((end !== undefined && !groupAlive(group)) || Date.now() >= termed + grace)) break;
+      await Promise.race([ended, pause(200)]);
     }
-    return { ...end, limit: limited };
+    if (termed !== undefined) {
+      const bound = Date.now() + afterKill;
+
+      if (groupAlive(group)) signalGroup(group, "SIGKILL");
+      while ((end === undefined || groupAlive(group)) && Date.now() < bound) await Promise.race([ended, pause(100)]);
+    }
+    return end === undefined
+      ? { status: null, signal: null, limit: limited, error: "the process did not end after KILL" }
+      : { ...end, limit: limited };
   } finally {
     if (timer !== undefined) clearTimeout(timer);
     release();
