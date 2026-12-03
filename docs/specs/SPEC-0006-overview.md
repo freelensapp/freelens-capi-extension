@@ -3036,7 +3036,7 @@ gains those grants, and its unit test checks them (Unit):
   followed and whose mark leaves with no new mount (P15, P20).
 - Case 14, new, a read that did not cover the whole cluster. The identity of
   the session may list the namespaces
-  (`integration/__tests__/restricted-access.ts:236-237`), so the host reads
+  (`integration/__tests__/restricted-access.ts:299-306`), so the host reads
   over the whole cluster in every case above. This case takes that grant
   away and names the namespace of `healthy` in the context of its kubeconfig,
   with the read of the providers granted in that namespace alone: the frame
@@ -4488,3 +4488,504 @@ overview, the cluster of P18, the large management cluster of P17, cases 10 and
 11 and the steps of cases 1 and 2 on the overview, case 14 with its part on the
 overview, the session of the real tier, the workflows (P17 to P19), and the
 check of the themes with its screenshots.
+
+The fourth pull request, the sessions of the overview in Freelens and the
+workflows that they need. It brings what point 4 of the plan lists, as far as
+"What the fourth pull request leaves" says below. Decided while implementing,
+and not by the maintainer, each for the review of the milestone:
+
+- **What the sessions expect of several states at once.** The session of the
+  overview selects the namespaces of every state, so it adds up the
+  expectations of each state of `overview-expectations.ts`: the groups of a
+  panel by their words, with their stale objects, in the order of P4, which the
+  module writes by hand with the token of each group (`GROUP_ORDER`), a unit
+  case holding it equal to the groups of the code; the groups of "Why" of the
+  same kind, group and rest, their objects and their Clusters added, compared
+  as a set, the order of "Why" being that of its unit cases; and the cell Where
+  of a Cluster from the groups of its state, `whereOfReasons`, which moved from
+  the unit case of the cells to the module, so that the unit case and the
+  session read one function (`test/overview-expectations.test.ts`).
+- **The choice of the filter in step 1.** The session starts with the
+  namespaces of every state but `without-topology` selected, whose Cluster needs
+  no look, and adds it in step 1, so that the step reads in the requests of the
+  frame the list of the Clusters of the namespace that the choice adds (H19);
+  the observer of the DOM records, from the click on the entry, the rows drawn
+  and whether the counts of the filter show the spinner, and the step fails on
+  a row drawn while they do.
+- **The colors of step 2.** The value of a token is the color that the browser
+  computes for an element given the variable of the token, which the step
+  compares with the color computed for the mark of each badge of the legend, and
+  for each part of the bar of a card; `transparent` for the group with no
+  health. Charts are picked again at the end of the cards, also when a check
+  failed, and the mark that the session leaves in the frame shows that the
+  choice loaded no frame (H18).
+- **The facts that no probe reached, 1 and 2, as the steps record them.** Step
+  3 measures the column of the list, gives it a height 99 px lower, as the page
+  could, reads whether the list of the host follows it, and gives the height
+  back; step 5 reads where the header of the list stands as a door has moved the
+  focus, and where it stands once `scrollIntoView` brings it into view, and
+  gives the page its scroll back. Both log what they find, and assert only the
+  rules that hold without the facts: twenty rows at least drawn in the height
+  of the list, which scrolls itself, the page scrolling as a whole, and the
+  focus on the button of the filter, in view.
+- **One line, and sorted.** Every cell of the rows drawn is one line, read from
+  the boxes of the lines of each text, as the session of the tree reads its
+  own; the rows sorted by Condition read the word of the health of each row, in
+  the order Unhealthy, Degraded, Unknown, Healthy, then no health (SPEC-0004,
+  P11).
+- **The addresses of the states that are not the happy one.** Step 4 opens an
+  address whose `show` names no list, whose title says so over the Clusters that
+  need a look, and an address whose `details` names no Cluster, the two states
+  of "Manual verification" that the screenshots take.
+- **What is changing, in step 6.** The rows drawn, eight at first, each of a
+  Cluster and an activity that the expectations at the capture name, the
+  Paused ones last; their whole order is that of the unit cases of P9. The
+  details of the first row open at 480 px of the frame, Escape closes them with
+  the focus back on its name, and the part of the column Through, where a row
+  has one, opens the tree with the details of its node.
+- **The status of step 8.** The condition `Ready` `False` of a worker of
+  `healthy`, with its transition at the time of the write, brings one group to
+  "Why", `Machine | Unhealthy | Ready False NotReady | 1 | 1`, the Machines of
+  the group Unhealthy one more and their total the same.
+- **The cluster with no Cluster API.** The scripts give a kind cluster the kinds
+  of its fixtures, none for this one; `takeDown` deletes the other clusters of
+  the scripts after the cluster of the definitions, each only when the state
+  folder records it, which a unit case of `down` holds; `up-bare` asks Docker
+  what the cluster of the definitions asks. Step 11 opens it in the catalog as
+  `kind-freelens-capi-bare`, and skips with a warning outside CI where the
+  profile does not list it; it reads the requests of the frame of that cluster
+  by the host of its frame.
+- **The large management cluster.** Each Cluster holds 18 objects, as P17 counts
+  them, so the templates that a topology cloned for a Cluster are left out with
+  the infrastructure machines and the bootstrap configs, and so are the
+  ClusterResourceSet and its binding, which P17 does not list; the ClusterClass
+  and its templates are the objects of `healthy` whose names do not hold the
+  name of its Cluster: 3,607 objects. Step 2, which measures, runs before step
+  1, so that it measures the first navigation to the overview of the session;
+  the slices of the evaluation are read as the long tasks of the frame, since
+  the page gives no time of its own for them.
+- **The limits.** The step of the large management cluster has `timeout 2100`,
+  about three times the apply, the deletion and the session that the times of
+  SPEC-0005, P22 give for 3,607 objects, 3.5, 5 and 3 minutes, until a run on a
+  runner measures them, and it runs after the step of the tests also when that
+  step failed, unless the run was cancelled; the job has 100 minutes. The step
+  of the tests keeps 25 minutes, the window of the marks of the fixtures, and
+  the job of the real project keeps `timeout 2400` for its sessions; the
+  sessions of this pull request measure their own times in their first runs.
+- **The restricted session.** A grant of the read of the providers over the
+  whole cluster may leave kinds out by their plural (`but`), which case 10
+  takes for the inventory; an access may grant no list of the namespaces
+  (`namespaces: false`), which case 14 takes, and every access asks the cluster
+  that permission too, before the identity reads again. Cases 1 and 2 expect
+  the refusals of their kinds on the overview as on the page of the Clusters;
+  case 10 runs in a frame loaded again, before case 3; case 11 runs in the frame
+  of case 3, after case 9, with the list of the definitions refused on any page;
+  case 14 runs last, on a cluster of its own, the list of the namespaces
+  refused on any page, and what the start page of the host reads granted in
+  the namespace of `healthy` too (`startPage` of the access), since a frame
+  that knows that namespace alone shows its start page there (the fix round,
+  below). Cases 10 and 11 end, as case 13 does, with the
+  read refused again in a frame loaded again, so that the notice of a read made
+  once over the whole cluster and not followed does not reach the next case.
+- **The session of the real tier.** The scripts give the session of the real
+  project `upgradePlan`, the pinned `clusterctl upgrade plan` with their
+  configuration, read from its standard output alone; the rows of its tables
+  are read from the first four columns of the lines after a header, the next
+  version, which may hold spaces, left out (`upgradePlanRows`, with its unit
+  case). The kinds and the contracts of each row are compared with the
+  definitions that the scripts list with its label, the contracts as the
+  labels `cluster.x-k8s.io/v1beta2` and `cluster.x-k8s.io/v1beta1` of any of
+  them declare; the time of Available, which the date component of the host
+  writes as an instant of ISO 8601 with its offset, is parsed and compared with
+  the `lastTransitionTime` of the condition `Available` of a Deployment of the
+  provider, as the scripts read it. The Machines of a group are compared for the
+  group Healthy, the rows whose cell STATUS is `True`, and for the total.
+
+- **The window of the session of the overview, and its order.** The session
+  fails at its start when the fixtures were applied more than 10 minutes before
+  it, and the configuration of the integration tier runs it first, by a
+  sequencer that puts it before the order that Vitest gives the others (below).
+
+What the spec gets wrong or leaves unsaid, and the rule taken:
+
+- "In Freelens" gives the session of the overview the window of 25 minutes of
+  the sessions of the Clusters and of the tree, in which their marks hold. The
+  overview counts what needs a look, which changes sooner: the deletions of
+  `deleting` and `kamaji-deleting` pass their 15 minutes about 14 minutes and
+  47 seconds after the apply, held to the creation of their objects (SPEC-0003,
+  P34), and their Clusters then need a look, in the numbers, in "Why" and in the
+  list, where the expectations, those of the capture, have none. So the session
+  starts within 10 minutes of the apply, its steps 2 to 5 ending within about
+  four minutes of its start, and runs first, which the order of Vitest, by the
+  size of the files, would not do: it would start after the restricted session,
+  the session of the tree and the session of the Clusters.
+
+- Step 11 asks the overview to say that no definition carries the label of a
+  provider (P15); the page of the third pull request drew the part of the
+  providers with no row and the title "Providers (0)", and no sentence of its
+  own. The fix round changes the page (below).
+- P17 counts 18 objects for each Cluster and lists their kinds, and says nothing
+  of the templates that the topology of `healthy` cloned for its Cluster, of
+  the ClusterResourceSet and of its binding; they are left out, as above.
+- P17 and the facts that no probe reached, 3, ask the pull request to set the
+  limits of the times of the large management cluster from what it measures;
+  no session of it ran before CI, so the steps record the times and assert the
+  time of a view alone, and the limits follow the first run.
+- Step 3 asks that the list draw twenty rows in a height of its own; the list
+  of the host draws ten rows beyond those in view once it is ready, so that the
+  24 Clusters of the fixtures are all drawn, and the step asserts twenty rows at
+  least, a list that scrolls itself and a page that scrolls as a whole.
+- Case 11 assumes that the overview reaches its list in a frame whose host
+  could not list the definitions; whether the host registers the API of the
+  Clusters there, so that the page is not in a state before the list, is what
+  the first run of the case shows.
+
+What the fourth pull request leaves. What the runs in CI find, which this pull
+request cannot record before them: the two facts that the steps 3 and 5 record
+(the facts that no probe reached, 1 and 2), the time of the removal of the large
+management cluster in one run of kubectl (3), both parts of case 14 (4), the
+times of the cluster with no Cluster API and of the sessions, and the
+screenshots of the check of the themes, taken on a branch made for it. The
+planted run of step 10, `TEST_PLANT_WRITE`, which no workflow sets: the main
+session makes it from a throwaway branch after the fix round. The defect of the
+view that the first run in CI found in "What is changing" (below), left to the
+main session. No session of this pull request ran before CI.
+
+The fix round of the fourth pull request, decided while fixing, after the two
+reviews of the pull request and its first run in CI (46957780232):
+
+- **`main` taken in** by a merge, with the walk of the pass before a milestone
+  review (SPEC-0007), both sides of each conflict kept.
+- **The first run in CI.** The session of the overview found the list of the
+  host by the class of the page, which the list layout of the host gives the
+  element of its layout, its table and its virtual list alike: three elements,
+  so steps 2, 3 and 9 failed at once. It finds the element of the layout alone,
+  `.ItemListLayout.KubeObjectListLayout`. Step 8 read the counts of the
+  Machines before the first pass of their evaluation had drawn the legend, 0 in
+  place of 11: it reads them from the expectations, once the panel shows them.
+  Cases 1 and 2 of the restricted session waited for the title "read in part"
+  of a panel, where the page draws "Not counted": the host loads every selected
+  namespace again at each change of the filter (host,
+  `renderer/kube-watch-api/kube-watch-api.ts:181-194`;
+  `common/k8s-api/kube-object.store.ts:286-288`), and the page holds a kind back
+  in every namespace of a load that failed in one of them, as the panels of the
+  third pull request record above, so the cases check "Not counted" with the
+  message of the refusal and the permission, never a zero, where the spec says
+  "read in part"; the unit case of a later load that adds a refused namespace
+  keeps "read in part" (`overview-page.test.tsx`). The refusals of those two
+  cases, which ended with the overview open, then failed every later case;
+  case 11 stopped leaving out the refused list of the definitions of the frame
+  loaded again before it arrived (review B, 4), which failed cases 12, 13 and
+  15: the case waits for that refusal first, as case 3 does. Case 14 waited in
+  vain for the frame of the cluster opened again (review B, 1, below). The
+  large management cluster applied its 3,607 objects in 50.2 s and its steps
+  took 19 s; its end did not remove them: a run of kubectl for each of the
+  3,200 objects that hold a finalizer took more than 13 minutes, and a check of
+  the target that timed out stopped it, the namespace left. The scripts remove
+  the finalizers of a namespace in one run of kubectl, which patches every
+  object of the list that it reads (`removeNamespaceObjects`), at most 15
+  minutes, and the hooks of the session have 25 minutes, the limits of the
+  removal and of the deletion of the namespace with a minute more for each of
+  the rest, until a run measures the removal; the step keeps `timeout 2100`.
+- **A defect of the view, left to the main session.** Step 6 could not click
+  the name of the first Cluster of "What is changing": it was not visible. The
+  cell Cluster of that part holds the name, a button with `overflow: hidden`,
+  and the namespace beside it, a text that does not wrap; the cell of the host
+  is a flexible box (host, `renderer/components/table/table-cell.scss:11-18`),
+  where the button can shrink to nothing and the text cannot, so in a cell
+  narrower than the namespace the name takes no width. Fixed by the main session
+  in this pull request, as decided while fixing: in that cell the name keeps its
+  width, cut with an ellipsis at the width of the cell, and the namespace after
+  it gives way, cut with an ellipsis in turn (`.cluster .nameButton` and
+  `.namespaceText` of `overview-page.module.scss`), with a case of
+  `src/renderer/styles.test.ts`, seen failing with the name allowed to shrink.
+  Only the step in CI shows the name pressed.
+- **Case 14 (review B, 1 and 2).** The first file could not serve: the host
+  copies the namespace of the context into the proxy kubeconfig of a cluster
+  once, at its first connect, and reuses that file while the cluster stays in
+  the catalog (host, `main/kubeconfig-manager/kubeconfig-manager.ts:86-91,
+  158-197`; `main/cluster/cluster-connection.injectable.ts:396-409, 648-673`),
+  and the session connects the cluster of the identity in its hook with no
+  namespace. The first part writes a second kubeconfig file in the folder that
+  the profile syncs, with a context of its own that names the namespace of
+  `healthy` from its first write (`namespacedContext` of the identity), a
+  cluster of its own in the catalog, opens it, registers for its frame the
+  leave-outs of the refused read of the providers and of the list of the
+  namespaces, selects the namespace of `healthy`, and at its end disconnects
+  that cluster and removes the file, also when a check failed. The second part
+  is driven: the settings of the cluster of the first file in the root window,
+  section Namespace, Accessible Namespaces, the namespace of `healthy` added
+  and the cluster opened, the same words checked; the list is emptied at its
+  end, also when a check failed, since it is written to the profile.
+- **The real tier (review B, 3).** Step 4 checks the tree of
+  `freelens-capi-md` too, every node expanded: no node carries the mark, each
+  stale node read in the tooltip of its cell Condition.
+- **The session of the overview (review A).** Step 3 clears the search after
+  its loop over the Clusters and waits for the whole list before the cells, the
+  parts and the order. Step 4 compares the count of every button with the
+  expectations: the healths from the groups of the panel of the Clusters, a
+  stale Healthy among the Healthy and a Cluster with no health under no button,
+  the stale ones, and those that are changing from the rows of "What is
+  changing". Step 5 compares the rows of the door of the Machines with the
+  Clusters whose groups of "Why" in the expectations hold Machines, and those
+  of the first group of "Why" with the Clusters of the states that hold its
+  kind, group and rest; by the keyboard it goes on from the doors of the
+  panels through every part in the order of P14 to the list of the host, and
+  records the order; the namespace filter of the header, a select of the host,
+  is not entered. Step 7 waits for the choice of the namespace of `healthy`,
+  the button Every Cluster counting its Cluster alone, and checks the kinds
+  and the contracts of each provider from its definitions, read with three
+  labels each and not with their schemas, and the tooltips of the N/A of
+  Version and Namespace.
+- **The part of the providers with no row (review A, 4).** The page says, in
+  the place of the table of the part, "No provider was found: no definition
+  carries the label cluster.x-k8s.io/provider, and no Provider of clusterctl,
+  provider of the Cluster API Operator or Deployment with that label was read."
+  (P15; kit, `docs/design.md`, "States that are not the happy one", Empty): the
+  sources of its rows, none of which names a provider. A unit case of the page
+  holds it, step 11 checks it, and DESIGN.md records it, a change of the view
+  of the third pull request.
+- **The catalog of the walk (SPEC-0007, P17).** The page of the overview has
+  three entries on the cluster of the definitions, recorded in SPEC-0007.
+- **The minors of the reviews.** The real tier reads each side of step 1 again
+  until they agree, five minutes at most, and step 3 checks that
+  `freelens-capi-mp` is listed as Degraded; step 2 still compares the total of
+  the Machines and the group Healthy alone, since the groups of P4, Degraded and
+  in progress among them, are not the statuses of the column STATUS of
+  `clusterctl describe cluster`, and step 1 the number of the Clusters that each
+  provider serves, the two of the project, by its cell. Case 10 checks the
+  reason of the N/A of the version and of the namespace of the inventory; its
+  kinds and contracts stay checked as counted and not N/A, case 11 the part of
+  the providers alone, and case 14 the word Not known, which the unit cases of
+  the part of the providers hold with their reasons. The screenshots of the
+  restricted session beyond "Manual verification", `overview-not-counted` (case
+  2), `overview-inventory-refused` (case 10), `overview-definitions-refused`
+  (case 11) and `overview-one-namespace` (case 14), are kept, the states of the
+  overview that the check of the themes would otherwise not see. Step 2 of the
+  large management cluster measures the page of the Clusters first and the
+  overview second, on the stores that the page of the Clusters loaded, which the
+  overview reads warm; the log says it. The undo of the large set is registered
+  before its apply, and step 3 records the versions of its write and of its
+  undo. The unit cases hold the references inside the spec and the status of the
+  copies, the order of the counts of the cell Where, and the lines that
+  `clusterctl` v1.14.4 prints, a row colored by a terminal and a line of fewer
+  than four cells.
+
+The second fix round of the fourth pull request, decided while fixing, after a
+narrow review of what the pull request writes:
+
+- **Case 14, its first part.** The frame of the cluster of the second file
+  lists the namespaces as it mounts, a new cluster having no accessible
+  namespaces (host, `renderer/frames/cluster-frame/cluster-frame.tsx:34`;
+  `renderer/components/namespaces/store.ts:106-113`), which the identity may
+  not do, and that refusal could arrive before the leave-outs for the frame
+  were registered. The case works out the host of the frame before it opens
+  it, the id of the cluster in the catalog, found by its name as
+  `openCluster` finds it, under the host of the root frame (`clusterFrameHost`
+  of `extension-helpers.ts`), registers its leave-outs first, the list of the
+  namespaces among them, and checks the host of the frame once it has opened.
+  The list of the namespaces from the frame of the first cluster is left out
+  from the grant that refuses it until that cluster is disconnected.
+- **The part of the providers with no row.** "No provider was found" was said
+  whatever was read: with the definitions not listed, which leaves the rows no
+  definition, and every source refused, the part said that no definition
+  carries the label, which is not known (P15, "A refusal is never an empty
+  part"). The sentence that nothing was found stands only where the
+  definitions were read and every read of a source ended without a refusal;
+  otherwise the part says "Whether this cluster holds a provider is not known:",
+  what could not be read (the definitions that could not be listed, the
+  sources held back, the sources read in some namespaces alone after a refusal
+  over the whole cluster), and "Nothing that was read names a provider."
+  (`providersNoneWords` of `overview-providers.ts`). In the states before the
+  list, where the read of the providers does not start, the sentence names the
+  definitions alone, which step 11 checks. Unit cases of the page hold the
+  three, each seen failing on the page as it was.
+- **Step 3 and the tooltip of the cell Where (CI of 77cdd2a).** The page
+  writes each line as P6 asks, the object, the whole words of its group of P4
+  and what its health rests on, joined by commas, and the words of a group can
+  hold a comma ("Unhealthy, in progress"); the reader of the step cut the group
+  at its first comma. It reads the group as one of the words of the groups of
+  the expectations, the longest first.
+- **Left from the CI of 77cdd2a and the run of the overview session alone
+  (46972900460, 46975821674), each with what the next run logs.** Step 2: at
+  1024 px the page scrolls across while no part scrolls inside; the sum of the
+  smallest widths of the columns of the list, 48em with the padding of the
+  cells of the host, is the likely cause, not measured: the step logs the
+  outermost elements past the edge of the page, with their widths. Step 8: the
+  panel of the Machines counted the Machine written Unhealthy, and the list
+  never drew the Cluster of `healthy`: the step logs the rows that it read and
+  the counts of the buttons of the filter, which tell a filter that does not
+  count the Cluster from a list that does not draw it. The walk on the
+  overview waited in vain for the parts of its first entry, whose test ids the
+  page draws in the state of its list: the walk names the parts that it did
+  not find. Step 1 of the run of the session alone saw rows of the list drawn
+  while the counts of the filter still waited (P12; H8), where the CI at the
+  same head did not, a race left to the main session: once the first pass has
+  ended, the list shows the Clusters that the value keeps and leaves out one
+  whose result waits for an input (`filteredClusters`), while a count of the
+  filter waits as long as one Cluster waits (`countOf`), so rows and the
+  spinner of the counts stand together whenever a Cluster still waits after
+  the first pass; whether P12 asks the list to wait for every count, as the
+  step checks, or allows that, as the page does, is not decided here.
+- **The accessible namespaces of the cluster of the identity.** The profile
+  keeps them, under an id that the next run gets again, so a run killed in the
+  second part of case 14 could leave the namespace of `healthy` there, and the
+  host would read that namespace alone in every case of a later run. The
+  restricted session empties them in its settings before it opens the cluster,
+  and fails there, saying why, when it cannot; it empties them again at its
+  end; and it finds the settings by the cluster of that name whose kubeconfig
+  is the file of the identity, never by the name alone.
+- **The limit of the removal of the finalizers.** A unit case of the scripts
+  holds the limit of the one run of kubectl that patches them, 15 minutes,
+  which no case held before: its fake kubectl records the limit of each run.
+
+The third fix round of the fourth pull request, decided while fixing, after the
+CI of 43e3283 (46980356331) and the run of its screenshots and planted write
+(46980386321):
+
+- **The counts of the filter and the list end their wait together (P7, P12).**
+  Decided under the delegation for M1, as a defect of the view against P12:
+  the list waited for the end of the first pass and then left out a Cluster
+  whose result waited for an input, while a count waited as long as one
+  Cluster waited, so rows stood beside the spinner of a count, the race that
+  step 1 met in the run of the screenshots. Every count that rests on a result
+  of the model now waits for the same event, the end of the first pass, and
+  then counts the rows that the list shows for its value, a Cluster that waits
+  for an input left out of both until it comes, so that a count opens the list
+  that it counts; `all` and `provider:` rest on no result and are numbers at
+  once, as before. P7 said that a count shows the spinner while one of the
+  Clusters that it counts waits; that holds now until the first pass alone.
+  Unit cases of the filter and of the page, each seen failing on the code
+  before (`countOf` of `overview-filter.ts`); step 1 keeps its check. Step 4,
+  which read the counts once as the spinner left them, as the final ones,
+  reads them now until they are those that the expectations give, since a
+  count is a number from the end of the first pass, a Cluster that still
+  waits for an input left out of it as of the list.
+- **Step 2, the page across in a window 1024 px wide.** Measured on the page
+  with every state: the page gives the list 673 px there, and the head of the
+  host, which no element clips, needed 735 px, its 8 px before the first cell,
+  its cell of the menu, 55 px, and the columns at their smallest, 672 px, the
+  minimums of the page of the Clusters; so the page scrolled 48 px across. The
+  buttons of the column Through that the step logged reach past the page but
+  are clipped by their cells, and draw no width. The columns of state keep
+  their room, and those of the domain shrink further: the name to 5em, the
+  namespace to 4em, Where to 5.5em and the age to 3.5em, 658 px in all with
+  the head of the host. A unit case of the stylesheet adds them up against the
+  673 px, seen failing with the minimums before (735 px). Also measured: at
+  1280 px the table of "Why", beside "What is changing", had 429 px and its
+  columns 434 at their smallest, so it scrolled 5 px inside itself, which
+  step 2 does not read, since it reads the part and not its table. It fits
+  now, in every window, decided under the delegation for M1: the grid of the
+  parts gives a part 440 px at the least, and the part takes 1em of padding on
+  each side of its table, 14 px each, so the narrowest table has 412 px; the
+  kind and what the group rests on, which no other table draws, shrink to 5em
+  each, so that its columns need 406 px at their smallest, and Health keeps
+  its room, 10em; a unit case of the stylesheet adds the five minimums up
+  against the 412 px, which it reads from the stylesheet, seen failing with
+  the minimums before (434 px) and with the kind alone lowered (420 px).
+- **"Clusters (23)" in the run of the screenshots, not step 8.** Step 8
+  passed in every job of 46980386321, in the CI of 43e3283 and in a run of
+  the session on 43e3283 before CI. "Clusters (23)" was step 2 of the job of the
+  theme high-contrast light, whose step 1 had failed on the race above before
+  it added the namespace of `without-topology`, a Cluster that needs no look:
+  the filter held 23 Clusters for every later step, step 2 counting 23, step
+  4 "Every Cluster" 23 and "Healthy" 7, and step 5 missing that Cluster among
+  the rows of a door. Neither step 8 nor the view: step 1, whose failed check
+  skipped the choice of the filter that the next steps count. Step 1 now
+  checks the race once it has made that choice, and makes it at its end when
+  an earlier check failed, so that no failure of step 1 changes what the next
+  steps read. The failure of step 8 at 77cdd2a, the list without the Cluster of
+  `healthy`, has not come back since; the step logs its rows and the counts of
+  the filter when it fails.
+- **The walk on the overview (SPEC-0007, P17).** The entry `every-state` did
+  not open because the host gave the list of the overview back the search of
+  the entry of the page of the Clusters that matches nothing, which it keeps
+  for the frame by the namespaces of the filter and the placeholder of the
+  input, and the list opened filtered to no row; and its part for the list,
+  the name of a row, is drawn by every row. The walk and the part were wrong,
+  not the view: SPEC-0007 records both changes.
+- **The words of the part of the providers, whatever the order in which its
+  reads end (P15).** Decided under the delegation for M1, after the first
+  attempt of a run of `main` (47094463976), where case 12 of the restricted
+  session read the refusal of the Deployments before the read of the
+  `Provider` objects of `clusterctl` had ended, and so not its refusal; the
+  second attempt read both. The part drew the notice of each read as it ended,
+  and the spinner in the place of its rows until the sources alone had ended,
+  since the views that wait for `controllers` never wait for the inventory
+  (P20). It now waits for the sources and for the inventory, while the
+  overview holds it, before it says anything (`providersPartEnded` of
+  `overview-providers.ts`), the spinner in the place of its notices and of its
+  rows, and then says every refusal in the order of `providersNotices`, the
+  inventory first and the sources after it. Two unit cases of the page end
+  the two reads in both orders, each seen failing on the code of `main`; the
+  other views still wait for the sources alone.
+- **The other failures of the run of the screenshots (46980386321).** Steps
+  4 and 5 of the job of high-contrast light follow from its step 1, as above:
+  "Every Cluster" 23 and "Healthy" 7 in step 4, and the Cluster of
+  `without-topology` missing from the rows of a door in step 5. Step 2 failed
+  in the four other jobs on the page across at 1024 px, as above. The job of
+  the planted write failed its check of the plant because step 2 failed beside
+  step 10, which failed as planted, on the PATCH of the Cluster of `healthy`.
+
+What the third fix round leaves. What only CI shows: the race of step 1 on a
+runner, which no run of the session before CI met, before the change of the
+counts or after it; the walk at the end of the whole step of the tests, and
+case 12 of the restricted session with its reads ending in either order; the
+screenshots of the check of the themes. What only a run in Freelens shows: the
+table of "Why", which no step reads and which fits by the sum of its minimums
+alone, as above. The session of the planted runs of the walk needs no
+clear of the search: it loads the frame again after each plant, which empties
+what the host keeps of the searches of the frame.
+
+The fourth fix round of the fourth pull request, decided while fixing, after the
+run of the screenshots and the planted write of a3a8111 (47110335454), whose
+step 11 failed in two jobs of five, "expected 0 to be greater than 0":
+
+- **Step 11 counted the requests of the frame from too late a moment.** Before
+  it checks that the frame of the cluster with no Cluster API asked nothing of
+  Cluster API, of the operator or of the Deployments of the providers, the step
+  wants to have recorded that frame, and it wanted one request of the frame at
+  least from the moment at which the sidebar of the frame showed. Neither page
+  of the extension sends a request there: both say that Cluster API is not
+  installed from the store of definitions of the host and from the APIs that it
+  registers. The requests of the frame are the reads that the host makes as the
+  frame starts, the discovery, the namespaces, the nodes, the Pods and the
+  events of `default`, its metrics, and the list of the definitions with its
+  watch, and in the runs on the worker the last of them came between 110 ms
+  before that moment and 102 ms after it. Four runs printed them, the session
+  and three runs of step 11 alone: the list of the definitions came 3, 85 and
+  199 ms before the moment and 25 ms after it; three runs counted 3, 12 and 3
+  requests, those of two of them from 1 to 4 ms after the moment, and the
+  fourth none, every request of the frame before the moment, which is the
+  failure of CI. In each run the requests of the frame carried the host of its
+  address, so the host had not loaded the frame again, and the recorder held
+  them, the list of the definitions among them: the moment was wrong, not the
+  host or the recorder. In CI the two jobs that failed were those in which the
+  overview said soonest that Cluster API is not installed, 150 and 56 ms from
+  its opening to the next line of their logs, against 360 to 500 ms in the
+  three that passed, which fits a frame that had listed the definitions before
+  the moment. The step now counts from the moment at which it opens the
+  cluster, by the host that the id of the cluster in the catalog gives the
+  frame, read before the frame opens and checked against it once it has
+  opened, and it wants there the reads of the definitions, the list from which
+  both pages say that Cluster API is not installed and its watch, in the place
+  of any request. No unit case holds it: the defect was the moment at which the
+  step read its clock against the start of the frame, which the order of the
+  calls of the step and the speed of the frame decide, and a function that took
+  the requests and the moment would be given the moment. The step passed in 17
+  runs in a row on the worker, in three fresh profiles, the whole session in
+  each, the last with the planted write, beside step 10, which failed as
+  planted, and step 11 alone 14 times; the nine that printed the requests
+  counted both reads of the definitions, the list and its watch, and in two of
+  them a count from the moment at which the sidebar showed would have held no
+  request and one. With the recorder stopped just before the step opens the
+  cluster, as a recorder that does not see the frame, the step failed on that
+  check.
+- **The table of "Why" taken in.** The three commits of its fix, made on a
+  branch of their own from a3a8111, are taken in as they were, and their cases
+  of the stylesheet pass here; the point on step 2 of the third round, above,
+  records the change.
+
+What the fourth fix round leaves. What only CI shows: step 11 on the runners of
+the five jobs of the run of the screenshots, and the screenshots of the check
+of the themes with the table of "Why" as it is now.

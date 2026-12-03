@@ -198,6 +198,18 @@ each part shows is in [DESIGN.md](DESIGN.md).
    every health in the numbers, the reasons of the states in "Why", their
    activities in "What is changing", and the providers that the definitions
    name, their controllers Not known, since no controller runs there.
+4. **Where Cluster API is not installed.** A kind cluster with no definition of
+   Cluster API, which the scripts make and `pnpm e2e:cluster:down` deletes:
+
+   ```sh
+   pnpm e2e:cluster:up:bare
+   ```
+
+   Add its kubeconfig,
+   `~/.local/state/freelens-capi-extension/freelens-capi-bare/kubeconfig`, in
+   Kubeconfig Syncs, and open `kind-freelens-capi-bare`: the overview says that
+   Cluster API is not installed, that `clusterctl init` or the Cluster API
+   Operator installs it, and that the cluster serves no kind of the operator.
 
 ## Walk through the tree of a Cluster
 

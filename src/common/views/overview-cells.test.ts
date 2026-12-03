@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { statesOf } from "../../../e2e/scripts/sets.mts";
-import { EXPECTED_LOOKS, EXPECTED_REASONS } from "../../../integration/__tests__/overview-expectations";
+import {
+  EXPECTED_LOOKS,
+  EXPECTED_REASONS,
+  whereLinesOfReasons,
+  whereOfReasons,
+} from "../../../integration/__tests__/overview-expectations";
 import { CAPTURE, STATES } from "../../../test/fixture-sets";
 import { hostObject } from "../../../test/host-stores";
 import { objectsOfStates, RESOLVED, sourceOf } from "../../../test/view-sources";
@@ -438,51 +443,8 @@ describe("the cells of state of the list (P6)", () => {
   });
 });
 
-// The words of the cell Where that the groups of "Why" of a state give its one Cluster, from the expectations, which
-// are written by hand (`EXPECTED_REASONS`): each object of a group is in the cell, by its kind, in the order of P6,
-// counted under the first word of its group, in the order of the counts of the tree; the Cluster itself is in no cell.
-// The stale ones, which the groups of "Why" do not count, are left out of both sides.
-const WHERE_ORDER: readonly [string, readonly string[], boolean][] = [
-  ["Control plane", ["KubeadmControlPlane", "KamajiControlPlane"], true],
-  ["MachineDeployments", ["MachineDeployment"], false],
-  ["MachinePools", ["MachinePool"], false],
-  ["MachineSets", ["MachineSet"], false],
-  ["Machines", ["Machine"], false],
-  ["MachineHealthChecks", ["MachineHealthCheck"], false],
-  ["Infrastructure cluster", ["DevCluster"], true],
-  ["ClusterClass", ["ClusterClass"], true],
-];
-const COUNTS = ["Unhealthy", "Degraded", "Unknown", "not read", "not found", "Healthy", "with no health"];
-
-function countWordOfGroup(group: string): string {
-  const first = group.split(",")[0];
-
-  return ["With no health", "Not read", "Not found"].includes(first) ? first.toLowerCase() : first;
-}
-
-function whereOfReasons(rows: readonly string[]): string {
-  const parsed = rows.map((row) => {
-    const [kind, group, , objects] = row.split(" | ");
-
-    return { kind, word: countWordOfGroup(group), objects: Number(objects) };
-  });
-  const parts = WHERE_ORDER.flatMap(([words, kinds, single]) => {
-    const counts = new Map<string, number>();
-
-    for (const row of parsed.filter((each) => kinds.includes(each.kind))) {
-      counts.set(row.word, (counts.get(row.word) ?? 0) + row.objects);
-    }
-    if (counts.size === 0) return [];
-    return [
-      `${words}: ${COUNTS.filter((word) => counts.has(word))
-        .map((word) => (single ? word : `${counts.get(word)} ${word}`))
-        .join(", ")}`,
-    ];
-  });
-
-  return parts.length === 0 ? "None" : parts.join("; ");
-}
-
+// The words of the cell Where that the groups of "Why" of a state give its one Cluster come from the expectations, which
+// are written by hand (`whereOfReasons` of `overview-expectations.ts`, which the session of the overview reads too).
 describe("the cell Where of the Cluster of every state, from the expectations (P6)", () => {
   const objects = objectsOfStates(STATES);
   const index = indexContext(sourceOf(objects).objects());
@@ -526,13 +488,8 @@ describe("the cell Where of the Cluster of every state, from the expectations (P
         said.set(key, (said.get(key) ?? 0) + 1);
       }
 
-      const expected = rows
-        .map((row) => row.split(" | "))
-        .filter(([kind]) => kind !== "Cluster")
-        .map(([kind, group, restsOn, objects]) => [`${kind} | ${group} | ${restsOn}`, Number(objects)] as const);
-
       expect(cell.more, state).toBe(0);
-      expect(Object.fromEntries(said), state).toEqual(Object.fromEntries(expected));
+      expect(Object.fromEntries(said), state).toEqual(whereLinesOfReasons(rows));
     },
   );
 });

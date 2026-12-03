@@ -34,6 +34,8 @@
 //
 // The end of the session, also when a step failed, deletes the namespace of the Deployments and checks that it is gone.
 
+import { mkdirSync } from "node:fs";
+import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { applyObjects, openDefinitions, removeObjects } from "../../e2e/scripts/commands.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
@@ -92,6 +94,9 @@ const NO_STATUS = noStatusState.namespace;
 const HEALTHY_CLUSTER = HEALTHY;
 const ROOT = `cluster.x-k8s.io/Cluster/${HEALTHY_CLUSTER}`;
 
+// The folder of the screenshots of the check of the themes, when the run takes them (SPEC-0006, "Manual verification").
+const screenshots = process.env.TEST_SCREENSHOTS_DIR || undefined;
+
 // The cause of the mark, as every view words it (SPEC-0006, P20).
 const CAUSE = "Controller not available, cluster-api: MinimumReplicasUnavailable";
 const NO_REPLICA = "Controller not available, cluster-api: no replica runs";
@@ -143,6 +148,18 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
   function opened(): { session: AppSession; frame: Frame } {
     if (!session || !frame) throw new Error("The cluster is not open");
     return { session, frame };
+  }
+
+  // Takes a screenshot of the root window into the folder of the screenshots, when there is one: the mark Controller
+  // not available in the list, in the details and in the tree (SPEC-0006, "Manual verification").
+  async function shot(name: string) {
+    if (screenshots === undefined) return;
+
+    const file = path.join(screenshots, `controllers-${name}.png`);
+
+    mkdirSync(screenshots, { recursive: true });
+    await opened().session.window.screenshot({ path: file });
+    console.log(`screenshot ${file}`);
   }
 
   function deploymentsJson(): string {
@@ -412,6 +429,7 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
       );
 
       expect(staleCauseOf(rootLines), rootLines.join("\n")).toEqual(cause);
+      await shot("tree");
 
       // The node of a Machine, with the same words, provider and time.
       const machine = rows.find((row) => row.id.startsWith("cluster.x-k8s.io/Machine/"));
@@ -455,6 +473,7 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
       );
 
       expect(staleCauseOf(overviewLines), overviewLines.join("\n")).toEqual(cause);
+      await shot("list");
       await overviewRow.getByTestId("capi-overview-name").locator("button").click();
 
       const overviewDetails = frame.getByTestId("capi-cluster-details");
@@ -465,6 +484,7 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
       const overviewText = (await overviewCause.textContent()) ?? "";
 
       expect(detailsSay(overviewText, cause), `the details over the overview say: ${overviewText}`).toBe(true);
+      await shot("details");
       await overviewDetails.getByTestId("capi-cluster-details-close").click();
       await overviewDetails.waitFor({ state: "detached", ...viewTimeout });
       await navigateCluster(frame, TREE_PAGE);

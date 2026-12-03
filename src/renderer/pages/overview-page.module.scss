@@ -98,7 +98,16 @@
     text-overflow: ellipsis;
   }
 
-  .kind,
+  // The table of "Why" fits in the narrowest part that the grid of the parts gives it, in any window: 440 px less the
+  // 1em of padding of the part on each side, 412 px (it had 429 px in a window 1280 px wide, in Freelens 2.1.0, where
+  // its columns needed 434 px at their smallest). The column of state, Health, keeps its room, 10em, and the kind and
+  // what the group rests on, which no other table draws, shrink to 5em each, so that its columns need 406 px at their
+  // smallest and the table does not scroll inside itself (P8, P9).
+  .kind {
+    flex: 2 1 8em;
+    min-width: 5em;
+  }
+
   .provider,
   .cluster {
     flex: 2 1 8em;
@@ -112,7 +121,13 @@
     min-width: 10em;
   }
 
-  .restsOn,
+  // What the group rests on, the second column of "Why" that shrinks to 5em: the column Through of "What is changing"
+  // keeps its 6em.
+  .restsOn {
+    flex: 3 1 10em;
+    min-width: 5em;
+  }
+
   .through {
     flex: 3 1 10em;
     min-width: 6em;
@@ -133,8 +148,18 @@
   }
 }
 
+// The name and the namespace of a Cluster in a cell of "What is changing", both children of the cell of the host, a
+// flex box: the name keeps its width, cut with an ellipsis at the width of the cell, and the namespace after it gives
+// way, cut in turn, since a name squeezed to no width can be neither read nor pressed (P9).
+.cluster .nameButton {
+  flex-shrink: 0;
+}
+
 .namespaceText {
+  min-width: 0;
   margin-left: 0.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 // The notices of the part of the providers, over its table (P15).
@@ -184,6 +209,11 @@
   min-height: 0;
 }
 
+// The columns of the list fit, at their smallest, in the width that the page gives the list in a window 1024 px wide,
+// 673 px in Freelens 2.1.0, of which the head of the host takes 8 px before its first cell and its cell of the menu
+// 55 px: the columns of state keep their room, 24.5em, and those of the domain shrink to minimums that leave the rest,
+// so that the page does not scroll across (P6; kit, `docs/design.md`, "Interaction and performance"), where the
+// minimums of the page of the Clusters needed 735 px.
 .layout {
   flex: 1 1 auto;
   min-height: 0;
@@ -194,18 +224,18 @@
 
     &.name {
       flex: 3 0.5 12em;
-      min-width: 6em;
+      min-width: 5em;
     }
 
     &.namespace {
       flex: 2 2 9em;
-      min-width: 5em;
+      min-width: 4em;
     }
 
     // The objects that need a look, kind by kind: cut with an ellipsis, its tooltip carrying them.
     &.where {
       flex: 4 2 14em;
-      min-width: 8em;
+      min-width: 5.5em;
     }
 
     &.activity {
@@ -225,7 +255,7 @@
 
     &.age {
       flex: 0.5 1 4.5em;
-      min-width: 4.5em;
+      min-width: 3.5em;
     }
   }
 }

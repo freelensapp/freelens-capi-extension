@@ -576,3 +576,148 @@ export const EXPECTED_LOOKS: Readonly<Record<string, readonly string[]>> = {
   upgrading: ["freelens-capi-upgrading/freelens-capi-upgrading"],
   "without-topology": [],
 };
+
+// What the session of the overview expects with the namespaces of several states selected at once (SPEC-0006, "In
+// Freelens"), from the expectations of each state above, which it adds up: no function of the overview computes them.
+
+// The groups of P4 in their order, each with the variable of the token of its mark, as P4 writes them; the order of the
+// groups of a panel, and of the legend of its ring.
+export const GROUP_ORDER: readonly (readonly [words: string, token: string])[] = [
+  ["Healthy", "colorOk"],
+  ["Healthy, stale", "colorVague"],
+  ["With no health", "transparent"],
+  ["Not found", "colorVague"],
+  ["Not read", "colorVague"],
+  ["Unknown", "colorVague"],
+  ["Degraded, in progress", "colorInfo"],
+  ["Unhealthy, in progress", "colorInfo"],
+  ["Degraded", "colorWarning"],
+  ["With no health, past its threshold", "colorWarning"],
+  ["Degraded, past its threshold", "colorWarning"],
+  ["Unhealthy, past its threshold", "colorWarning"],
+  ["Unhealthy", "colorError"],
+];
+
+// A group of a panel, its words, how many of its objects are stale, and its count.
+export interface PanelGroup {
+  readonly words: string;
+  readonly stale: number;
+  readonly count: number;
+}
+
+// A group of a panel as the expectations write it, `<words>[ (<n> stale)] <count>`.
+export function parsedGroup(written: string): PanelGroup {
+  const match = /^(.+?)(?: \((\d+) stale\))? (\d+)$/.exec(written);
+
+  if (match === null) throw new Error(`Not a group of a panel: ${written}`);
+  return { words: match[1], stale: Number(match[2] ?? 0), count: Number(match[3]) };
+}
+
+// The label of a group in a panel, its words followed by its stale objects, as the panel gives it.
+export function groupLabel(group: PanelGroup): string {
+  return group.stale === 0 ? group.words : `${group.words} (${group.stale} stale)`;
+}
+
+// The groups of the panel of a kind over several states, in the order of P4: the counts and the stale objects of the
+// groups of the same words added up.
+export function summedPanel(kind: string, states: readonly string[]): PanelGroup[] {
+  const sums = new Map<string, { stale: number; count: number }>();
+
+  for (const state of states) {
+    const panels = EXPECTED_PANELS[state];
+
+    if (panels === undefined) throw new Error(`No panels expected for ${state}`);
+    for (const group of (panels[kind] ?? []).map(parsedGroup)) {
+      const sum = sums.get(group.words) ?? { stale: 0, count: 0 };
+
+      sums.set(group.words, { stale: sum.stale + group.stale, count: sum.count + group.count });
+    }
+  }
+
+  const unknown = [...sums.keys()].filter((words) => !GROUP_ORDER.some(([each]) => each === words));
+
+  if (unknown.length > 0) throw new Error(`Groups of no place in P4: ${unknown.join(", ")}`);
+  return GROUP_ORDER.flatMap(([words]) => {
+    const sum = sums.get(words);
+
+    return sum === undefined ? [] : [{ words, ...sum }];
+  });
+}
+
+// The groups of "Why" over several states, each `<kind> | <group> | <rests on> | <objects> | <Clusters>`, those of the
+// same kind, group and rest added up, sorted: the session compares them as a set, the order being the unit cases'.
+export function mergedReasons(states: readonly string[]): string[] {
+  const sums = new Map<string, { objects: number; clusters: number }>();
+
+  for (const state of states) {
+    const rows = EXPECTED_REASONS[state];
+
+    if (rows === undefined) throw new Error(`No groups of Why expected for ${state}`);
+    for (const row of rows) {
+      const [kind, group, restsOn, objects, clusters] = row.split(" | ");
+      const key = `${kind} | ${group} | ${restsOn}`;
+      const sum = sums.get(key) ?? { objects: 0, clusters: 0 };
+
+      sums.set(key, { objects: sum.objects + Number(objects), clusters: sum.clusters + Number(clusters) });
+    }
+  }
+  return [...sums]
+    .map(([key, sum]) => `${key} | ${sum.objects} | ${sum.clusters}`)
+    .sort((one, other) => one.localeCompare(other));
+}
+
+// The words of the cell Where that the groups of "Why" of a state give its one Cluster: each object of a group is in
+// the cell, by its kind, in the order of P6, counted under the first word of its group, in the order of the counts of
+// the tree; the Cluster itself is in no cell. The stale ones, which the groups of "Why" do not count, are left out: the
+// caller compares the cell without them.
+const WHERE_ORDER: readonly [string, readonly string[], boolean][] = [
+  ["Control plane", ["KubeadmControlPlane", "KamajiControlPlane"], true],
+  ["MachineDeployments", ["MachineDeployment"], false],
+  ["MachinePools", ["MachinePool"], false],
+  ["MachineSets", ["MachineSet"], false],
+  ["Machines", ["Machine"], false],
+  ["MachineHealthChecks", ["MachineHealthCheck"], false],
+  ["Infrastructure cluster", ["DevCluster"], true],
+  ["ClusterClass", ["ClusterClass"], true],
+];
+const WHERE_COUNTS = ["Unhealthy", "Degraded", "Unknown", "not read", "not found", "Healthy", "with no health"];
+
+function countWordOfGroup(group: string): string {
+  const first = group.split(",")[0];
+
+  return ["With no health", "Not read", "Not found"].includes(first) ? first.toLowerCase() : first;
+}
+
+export function whereOfReasons(rows: readonly string[]): string {
+  const parsed = rows.map((row) => {
+    const [kind, group, , objects] = row.split(" | ");
+
+    return { kind, word: countWordOfGroup(group), objects: Number(objects) };
+  });
+  const parts = WHERE_ORDER.flatMap(([words, kinds, single]) => {
+    const counts = new Map<string, number>();
+
+    for (const row of parsed.filter((each) => kinds.includes(each.kind))) {
+      counts.set(row.word, (counts.get(row.word) ?? 0) + row.objects);
+    }
+    if (counts.size === 0) return [];
+    return [
+      `${words}: ${WHERE_COUNTS.filter((word) => counts.has(word))
+        .map((word) => (single ? word : `${counts.get(word)} ${word}`))
+        .join(", ")}`,
+    ];
+  });
+
+  return parts.length === 0 ? "None" : parts.join("; ");
+}
+
+// The lines of the tooltip of the cell Where that the groups of "Why" of a state give its one Cluster, each
+// `<kind> | <group> | <rests on>` with how many objects say it, the Cluster itself in no line.
+export function whereLinesOfReasons(rows: readonly string[]): Record<string, number> {
+  return Object.fromEntries(
+    rows
+      .map((row) => row.split(" | "))
+      .filter(([kind]) => kind !== "Cluster")
+      .map(([kind, group, restsOn, objects]) => [`${kind} | ${group} | ${restsOn}`, Number(objects)] as const),
+  );
+}

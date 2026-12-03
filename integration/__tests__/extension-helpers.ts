@@ -592,7 +592,7 @@ async function rootPage(browser: Browser): Promise<Page> {
  * extension API: the application menu, which the packaged-app tests click,
  * belongs to the main process, which CDP does not reach.
  */
-async function navigate(window: Page, url: string) {
+export async function navigate(window: Page, url: string) {
   console.log(`navigate to ${url}`);
   await window.evaluate((url) => {
     const renderer = globalThis.FreelensExtensionApi.Renderer;
@@ -896,6 +896,29 @@ export async function openCluster(session: AppSession, name: string): Promise<Fr
   });
 
   return frame;
+}
+
+/**
+ * The host of the frame of a cluster of the catalog, before it opens: the id
+ * of its entity, found by its name as `openCluster` finds it, under the host
+ * of the root frame, as the host gives the address of the frame of a cluster.
+ * A session registers by it the refusals that it expects from that frame as
+ * it mounts, and checks it against the frame once it has opened.
+ */
+export async function clusterFrameHost({ window }: AppSession, name: string): Promise<string> {
+  const id = await window.evaluate(
+    (name) =>
+      globalThis.FreelensExtensionApi.Renderer?.Catalog.catalogEntities
+        .getItemsForApiKind("entity.k8slens.dev/v1alpha1", "KubernetesCluster")
+        .find((entity) => entity.getName() === name)
+        ?.getId(),
+    name,
+  );
+
+  if (id === undefined) {
+    throw new Error(`The catalog does not list ${name}`);
+  }
+  return `${id}.${new URL(window.url()).host}`;
 }
 
 const pause = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));

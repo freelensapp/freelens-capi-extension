@@ -13,7 +13,9 @@ import {
   EVERY_STATE_PLACES,
   entryName,
   everyStateProblems,
+  NO_MATCH_WORDS,
   NOT_OPENED,
+  OVERVIEW_COLUMN_IDS,
   PENDING_UNTIL,
   PENDING_VIEWS,
   proofProblems,
@@ -81,6 +83,43 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
   it("holds the entries of M1 on the cluster of the definitions alone, in this first part, none of them a view that is pending", () => {
     expect(new Set(CATALOG.map((entry) => entry.cluster))).toEqual(new Set(["definitions"]));
     expect(CATALOG.filter((entry) => viewName(entry.view) in PENDING_VIEWS)).toEqual([]);
+  });
+
+  it("gives the page of the overview its entries, which the sessions of the overview add: every state, read by the rules that its list and its parts draw, the search of its list that matches nothing, and a namespace with no Cluster (SPEC-0006, SPEC-0007, P17)", () => {
+    const overview = CATALOG.filter((entry) => viewName(entry.view) === "clusterPages overview");
+
+    expect(overview.map(entryName)).toEqual(["overview every-state", "overview no-match", "overview empty"]);
+    expect(overview.every((entry) => entry.place === "overview" && entry.cluster === "definitions")).toBe(true);
+    expect(overview.map((entry) => entry.way)).toEqual([
+      { page: "overview", show: "all" },
+      { page: "overview", show: "all" },
+      { page: "overview", show: "all" },
+    ]);
+    expect(overview.map((entry) => entry.namespaces)).toEqual(["every-state", "every-state", "with-no-cluster"]);
+    expect(overview[0]?.parts).toEqual([
+      { testId: "capi-overview-panels" },
+      { testId: "capi-overview-why" },
+      { testId: "capi-overview-changes" },
+      { testId: "capi-overview-providers" },
+      { columns: ["Name", "Namespace", "Where", "Activity", "Condition", "Status", "Age"] },
+    ]);
+    // Each part is found once (P9): no part is an element that every row of the list draws.
+    expect(overview.flatMap((entry) => entry.parts)).not.toContainEqual({ testId: "capi-overview-name" });
+    expect([...(overview[0]?.rules ?? [])].sort()).toEqual(
+      ["nested-links", "empty-cells", "one-line", "tooltips", "overlap", "raw-digits", "colors", "contrast"].sort(),
+    );
+    expect(overview[1]?.steps).toEqual([{ search: NO_MATCH_WORDS }]);
+    expect(overview[1]?.rules).toEqual(["nested-links", "overlap", "empty-state"]);
+    expect(shotNames()).toEqual(
+      expect.arrayContaining([
+        "overview-every-state.png",
+        "overview-every-state-1024.png",
+        "overview-every-state-1920.png",
+        "overview-no-match.png",
+        "overview-empty.png",
+      ]),
+    );
+    expect(OVERVIEW_COLUMN_IDS).toEqual(["name", "namespace", "where", "activity", "condition", "status", "age"]);
   });
 
   it("names every screenshot with lower case letters, digits and hyphens, uniquely, the same at each call (P12)", () => {
@@ -205,6 +244,10 @@ function rulesOf(entry: Entry): string[] {
   }
   if (entry.place === "cluster-tree" && ofState)
     add("empty-cells", "one-line", "tooltips", "raw-digits", "colors", "contrast");
+  // The overview of every state, whose list and parts draw cells and marks (SPEC-0006; P17).
+  if (entry.place === "overview" && entry.state === "every-state") {
+    add("empty-cells", "one-line", "tooltips", "raw-digits", "colors", "contrast");
+  }
   if ((entry.place === "cluster-details" || entry.place === "host-details") && ofState) {
     add("empty-rows", "raw-digits", "colors", "contrast");
   }
