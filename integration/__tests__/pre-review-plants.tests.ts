@@ -869,6 +869,39 @@ const DEMO_PLANTS: readonly Plant[] = PLANTS.filter((plant) => DEMO_PLANT_NAMES.
   entry: plant.entry.place === "clusters" ? demoEntryOf("clusters", "demo") : demoEntryOf(plant.entry.place, "demo-md"),
 }));
 
+// What a case waits for before it checks the page and plants, when the demo draws it late, bounded: past its bound the
+// case fails, saying that it waited and for what. The demo draws the second mark of the activities of
+// `freelens-capi-mp`, Remediating Blocked, from about four minutes after the project is up (TRY-IT.md, part 1), and the
+// session reaches the plant of its first case about a minute and a quarter after the project is up when the caches of
+// the job are warm (1.3 minutes in the first run of the plants on the demo), so `PARTS_TOGETHER`, which needs a cell of
+// two marks, has about two and a half minutes to wait for one. Its bound is five minutes: about twice that wait, ending
+// a run six and a half minutes after the project is up, a mark more than half as late again as TRY-IT.md says. A longer
+// bound would only put off the failure of a demo that never draws the mark, and the job holds an hour.
+const DEMO_WAITS: Readonly<Record<string, { readonly what: string; readonly minutes: number }>> = {
+  PARTS_TOGETHER: {
+    what: "a row of the page of the Clusters to draw a cell with two marks, which freelens-capi-mp draws once its activities include Remediating Blocked, from about four minutes after the demo is up (TRY-IT.md, part 1)",
+    minutes: 5,
+  },
+};
+
+// Whether a row of the list of the page of the Clusters draws a cell with two marks, read in the frame, which changes
+// nothing: the cells and the marks that the plant `PARTS_TOGETHER` of `plantOnRows` takes its second mark from.
+function cellOfTwoMarksDrawn(): boolean {
+  const cells = '[data-testid="capi-cluster-activities"], [data-testid="capi-cluster-condition"]';
+  const marks =
+    '[data-testid="capi-cluster-activity"], [data-testid="capi-cluster-health"], [data-testid="capi-cluster-stale"]';
+  const drawn = (element: Element) => {
+    const box = element.getBoundingClientRect();
+
+    return box.width > 0 && box.height > 0;
+  };
+  const rows = [...(document.querySelector('[data-testid="capi-clusters-page"]')?.querySelectorAll(".TableRow") ?? [])];
+
+  return rows.some((row) =>
+    [...row.querySelectorAll(cells)].some((cell) => [...cell.querySelectorAll(marks)].filter(drawn).length >= 2),
+  );
+}
+
 const demoPlanted = onDemo && !keyboardPlanted && DEMO_PLANTS.some((plant) => process.env[`TEST_PLANT_${plant.name}`]);
 const demoPlantsProject = demoPlanted && (await appReady({ cluster: false })) ? await openDemo() : undefined;
 
@@ -936,6 +969,16 @@ describe.skipIf(demoPlantsProject === undefined)(
             const opened = Date.now();
             const errorsAtOpen = (await walk.session.errors()).length;
             const root = await openEntry(walk, plant.entry);
+            const wait = DEMO_WAITS[plant.name];
+
+            // What the demo draws late is waited for before the check on the page as it is, so that the check runs on
+            // the page with the cell that the plant changes.
+            if (wait !== undefined) {
+              const waiting = Date.now();
+
+              await until(wait.what, () => walk.frame.evaluate(cellOfTwoMarksDrawn), wait.minutes * 60 * 1000);
+              console.log(`${plant.name}: waited ${Math.round((Date.now() - waiting) / 1000)} s for ${wait.what}`);
+            }
             // First the page as it is: the check of the plant holds there, so that the plant alone makes it fail.
             const without = await check(root, opened, errorsAtOpen);
 
@@ -962,7 +1005,8 @@ describe.skipIf(demoPlantsProject === undefined)(
             await reloadClusterFrame(walk.session, walk.frame).catch(() => undefined);
           }
         },
-        300 * 1000,
+        // The time of a case, and the wait of the plant that has one.
+        300 * 1000 + (DEMO_WAITS[plant.name]?.minutes ?? 0) * 60 * 1000,
       );
     }
   },

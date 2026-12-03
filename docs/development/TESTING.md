@@ -711,7 +711,10 @@ the folder of its theme.
   of Unknown beside a mark of a mixed tone, and TRY-IT.md lists no mark of
   Unknown among those of the demo; and the parts half of `MISSING_PART`, whose
   variable runs the keyboard half there, which removes the row Tree as well, so
-  that a run holds one case of the plant.
+  that a run holds one case of the plant. The case of `PARTS_TOGETHER` waits,
+  five minutes at most, for a row of the page to draw a cell of two marks, which
+  the demo draws about four minutes after it is up (TRY-IT.md, part 1), and
+  fails saying that it waited and for what.
 - **Only reads.** `test/pre-review-read-only.test.ts` reads the modules of the
   walk, by the paths of P1, and fails on a call of kubectl with a verb other
   than `get` or with a verb that the call does not write, on kubectl run

@@ -3499,10 +3499,18 @@ The walk on the demo cluster, decided while implementing it:
   mark of Unknown beside a mark of a mixed tone, and TRY-IT.md lists no mark of
   Unknown among those of the demo; and the parts half of `MISSING_PART`, which
   shares its variable with the keyboard half, so that a run on the demo cluster
-  holds one case of the plant. What only a run on the demo cluster shows: that a
-  row of its page of the Clusters draws a cell of two marks, for
-  `PARTS_TOGETHER`, and that the details of `freelens-capi-md` hold a link in
-  the row of the infrastructure, for `NESTED_LINK`.
+  holds one case of the plant. The case of `PARTS_TOGETHER` needs a cell of two
+  marks, which the demo draws late: the second mark of the activities of
+  `freelens-capi-mp`, Remediating Blocked, shows from about four minutes after
+  the demo is up (TRY-IT.md, part 1), and the first run of the case, from the
+  throwaway branch, reached its plant 1.3 minutes after the demo was up and
+  found none. The case waits for the cell, five minutes at most, before it
+  checks the page and plants, and past the bound fails saying that it waited
+  and for what: the bound is about twice the 2.7 minutes that the first run
+  still had to wait, and ends a run 6.3 minutes after the demo is up. What only
+  a run on the demo cluster shows: that the cell comes within the bound, and
+  that the details of `freelens-capi-md` hold a link in the row of the
+  infrastructure, for `NESTED_LINK`.
 - TRY-IT.md gains the checkout of Freelens of the pass and its sandbox helper in
   part 1, how to change the theme in part 3, part 5, the pass before a review,
   the folders of the pass left in place in part 6, and in part 4 the activities
