@@ -17,6 +17,7 @@ import {
   MARKLESS_KINDS,
   NO_MATCH_WORDS,
   NOT_OPENED,
+  nodeByName,
   nodeKindOf,
   nodePartsOf,
   ONE_VIEW_BY_DESIGN,
@@ -634,6 +635,45 @@ describe("the entries of the sidebar of the demo (P7)", () => {
         entryName(entry),
       ).toBe(child(entry));
     }
+  });
+});
+
+describe("the node of a kind that the details of an entry of the demo open (P12)", () => {
+  it("is the node of the kind whose name is the shortest, the object of the control plane, whatever the random suffixes put first in the order of the tree, which is that of the names", () => {
+    // Two demo clusters, two runs: the check of the workers first in the order of the tree in one, last in the other.
+    const runs = [
+      ["freelens-capi-md-md-0-w87sb", "freelens-capi-md-zt7tc"],
+      ["freelens-capi-md-bn7tc", "freelens-capi-md-md-0-x2k4p"],
+    ].map((names) => names.map((name) => `cluster.x-k8s.io/MachineHealthCheck/${name}`));
+
+    expect(runs.map((ids) => nodeByName(ids, "MachineHealthCheck"))).toEqual([
+      "cluster.x-k8s.io/MachineHealthCheck/freelens-capi-md-zt7tc",
+      "cluster.x-k8s.io/MachineHealthCheck/freelens-capi-md-bn7tc",
+    ]);
+    expect(nodeByName(runs[0] ?? [], "Machine")).toBeUndefined();
+  });
+
+  it("is, in the tree of the fixtures captured from the template of freelens-capi-md, the object of the control plane of each kind that the control plane and the workers both have", () => {
+    const ids = objectNodesOf("healthy").map((node) => node.id);
+
+    expect(
+      ["Machine", "MachineHealthCheck", "KubeadmConfig", "DevMachine"].map((kind) =>
+        nodeByName(ids, kind)?.split("/").at(-1),
+      ),
+    ).toEqual([
+      "freelens-capi-healthy-d2lgq-zqlcx",
+      "freelens-capi-healthy-d2lgq",
+      "freelens-capi-healthy-d2lgq-zqlcx",
+      "freelens-capi-healthy-d2lgq-zqlcx",
+    ]);
+  });
+
+  it("is asked of every entry of the details of a node of the demo, and of none on the cluster of the definitions, whose fixtures keep their names", () => {
+    const steps = CATALOG.filter((entry) => entry.place === "node-details").flatMap((entry) =>
+      entry.steps.flatMap((step) => ("nodeOf" in step ? [`${entry.cluster} ${step.byName === true}`] : [])),
+    );
+
+    expect([...new Set(steps)].sort()).toEqual(["definitions false", "demo true"]);
   });
 });
 

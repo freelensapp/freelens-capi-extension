@@ -186,8 +186,11 @@ export type Step =
   | { readonly searchMatching: string }
   // The refresh of the tree, which reads it again (P7).
   | { readonly refresh: true }
-  // The details of the first node of a kind, in the order of the tree, or of the first node that is not found (P12).
-  | { readonly nodeOf: string }
+  // The details of the first node of a kind, in the order of the tree, or of the first node that is not found (P12); on
+  // the demo cluster, `byName`, the node of the kind whose name is the shortest, then the first of those by their names
+  // (`nodeByName`), since the order of the tree among the objects of one kind is that of their names, which hold a
+  // random suffix of their own in each demo cluster.
+  | { readonly nodeOf: string; readonly byName?: true }
   | { readonly nodeNotFound: true }
   // The parent of an entry of the sidebar expanded, which the host draws closed in a new profile and which alone draws
   // its children (freelens:packages/core/src/renderer/components/layout/sidebar-item.tsx:36-66).
@@ -385,6 +388,27 @@ function hostDetails(state: string): Entry {
 // object of another namespace, such as the ClusterClass that a Cluster names there (SPEC-0005, P6).
 export function nodeKindOf(id: string): string {
   return id.split("/")[1] ?? "";
+}
+
+// The name of a node of the tree by its id, its last part.
+export function nodeNameOf(id: string): string {
+  return id.split("/").at(-1) ?? "";
+}
+
+// The node of a kind that the details of an entry of the demo open, of the ids of the nodes of the tree (P12): of the
+// nodes of that kind, the one whose name is the shortest, then the first of those in the order of their names. The
+// topology of Cluster API names an object of the control plane after its Cluster, `<cluster>-<random>`, and one of the
+// workers after the topology name of its MachineDeployment or MachinePool, `<cluster>-<topology>-<random>`, so that the
+// node is the same object of the same role in every demo cluster, two runs and two themes: the check of the control
+// plane among the MachineHealthChecks, never the one that the random suffixes put first in the tree.
+export function nodeByName(ids: readonly string[], kind: string): string | undefined {
+  return ids
+    .filter((id) => nodeKindOf(id) === kind)
+    .sort(
+      (one, other) =>
+        nodeNameOf(one).length - nodeNameOf(other).length ||
+        (nodeNameOf(one) < nodeNameOf(other) ? -1 : nodeNameOf(one) > nodeNameOf(other) ? 1 : 0),
+    )[0];
 }
 
 // The parts of the details of a node of the tree, by its kind (P9): the node of the Cluster opens the view of a Cluster
@@ -938,7 +962,7 @@ export const DEMO_ENTRIES: readonly Entry[] = [
         state,
         way: { page: "cluster-tree", cluster: address },
         namespaces: "of-state",
-        steps: [{ nodeOf: kind }],
+        steps: [{ nodeOf: kind, byName: true }],
         parts: nodePartsOf(kind),
         rules: [
           "references",

@@ -21,6 +21,7 @@ import {
   CLUSTERS_COLUMN_IDS,
   DEMO_NAMESPACE,
   entryName,
+  nodeByName,
   nodeKindOf,
   OVERVIEW_COLUMN_IDS,
   shotName,
@@ -850,8 +851,21 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
 
           const rows = await allRows(tree);
 
+          // On the demo cluster the node of the kind by its name, the same object in every run (`nodeByName`).
+          const named =
+            "nodeOf" in step && step.byName === true
+              ? nodeByName(
+                  rows.map((each) => each.id),
+                  step.nodeOf,
+                )
+              : undefined;
+
           row = rows.find((each) =>
-            "nodeOf" in step ? nodeKindOf(each.id) === step.nodeOf : each.activityWords === "Not found",
+            named !== undefined
+              ? each.id === named
+              : "nodeOf" in step
+                ? nodeKindOf(each.id) === step.nodeOf
+                : each.activityWords === "Not found",
           );
           seen = `the last look read ${rows.length} rows, of the kinds ${[...new Set(rows.map((each) => nodeKindOf(each.id)))].filter((kind) => kind !== "").join(", ") || "none"}, the last ${rows.at(-1)?.id ?? "none"}`;
         } catch (error) {
