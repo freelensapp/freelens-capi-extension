@@ -908,6 +908,54 @@ describe("the head of the report of a run of both forms (SPEC-0007, P14)", () =>
     }
   });
 
+  it("names the states of the fixtures of every walk of the definitions: those that the command applied, and those that a walk of the second form found on the cluster", () => {
+    const output = runFolder({ width: 1280, height: 900 });
+    const names = SET_STATES.map((state) => state.name);
+
+    try {
+      // The walk of the first form records the states that it found as well, after those that the command applied.
+      appendFileSync(
+        join(output, "freelens-dark", "definitions.records.jsonl"),
+        `${JSON.stringify({ type: "found", states: names })}\n`,
+      );
+      // Two walks of the second form, whose fixtures a step of their job applied: every state, and one state.
+      for (const [theme, states] of [
+        ["high-contrast-dark", names],
+        ["high-contrast-light", ["healthy"]],
+      ] as const) {
+        mkdirSync(join(output, theme));
+        appendFileSync(
+          join(output, "run.jsonl"),
+          `${JSON.stringify({ walk: `${theme} definitions`, commit: "abc", clean: true, built: "found", attached: "http://127.0.0.1:9223", started: "2026-12-03T15:18:09.000Z" })}\n`,
+        );
+        writeFileSync(
+          join(output, theme, "definitions.records.jsonl"),
+          [
+            { type: "found", states },
+            { type: "end", how: "ended", started: "2026-12-03T15:18:09.000Z", ended: "2026-12-03T15:21:20.000Z" },
+          ]
+            .map((record) => `${JSON.stringify(record)}\n`)
+            .join(""),
+        );
+      }
+
+      const head = reportOfRun(
+        [output],
+        {
+          ...runOf(),
+          asked: ["freelens-dark definitions", "high-contrast-dark definitions", "high-contrast-light definitions"],
+        },
+        checkoutOf(),
+      ).text.split("\n");
+
+      expect(head.find((line) => line.startsWith("- Cluster: "))).toBe(
+        `- Cluster: the cluster of the definitions, with the fixtures of its ${names.length} states applied by the command before the walks of freelens-dark: ${names.slice(0, -1).join(", ")} and ${names.at(-1)}, and the same states, applied outside the command and found on the cluster by the walks of high-contrast-dark, and the fixtures of one state applied outside the command and found on the cluster by the walks of high-contrast-light: healthy`,
+      );
+    } finally {
+      rmSync(output, { recursive: true, force: true });
+    }
+  });
+
   it("says it once for the whole run when its walks agree", () => {
     const output = runFolder({ width: 1280, height: 900 });
 

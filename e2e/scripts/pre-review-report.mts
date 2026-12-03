@@ -68,6 +68,10 @@ export type WalkRecord =
   // The states whose fixtures the command applied to the cluster of the definitions before the walk, which the first
   // form writes once the apply has ended with 0, and the second form never (P6, P14).
   | { readonly type: "applied"; readonly states: readonly string[] }
+  // The states whose namespaces the walk found holding objects of the fixtures on the cluster of the definitions, which
+  // it writes before its places in either form, so that the head names the states of a walk whose fixtures a step
+  // outside the command applied, as the workflow of the pass applies them for its jobs of the second form (P6, P14).
+  | { readonly type: "found"; readonly states: readonly string[] }
   | { readonly type: "shot"; readonly file: string; readonly width: number; readonly height: number }
   | {
       readonly type: "not-run";
@@ -823,8 +827,10 @@ export function sizesWalked(walk: Walk, asked: Readonly<Record<string, string>>)
 }
 
 // The clusters of the walks that the run asked, in a sentence (P14): the demo cluster with the release of Cluster API of
-// the pins and its providers, and the cluster of the definitions with the states whose fixtures the command applied
-// before its walks, read from their records, and "applied" only for the walks before which it applied them.
+// the pins and its providers, and the cluster of the definitions with the states of the fixtures of every walk, read from
+// their records: "applied" for the walks before which the command applied them, and, for the others, the states whose
+// namespaces the walk found on the cluster, applied outside the command, as the workflow of the pass applies them in a
+// step of each job of the second form.
 export function clusterLine(facts: Pick<RunFacts, "asked" | "clusterApi">, walks: readonly Walk[] = []): string {
   const clusters = new Set(facts.asked.map((name) => name.split(" ")[1]));
   const all = clusters.size === 0;
@@ -838,11 +844,42 @@ export function clusterLine(facts: Pick<RunFacts, "asked" | "clusterApi">, walks
   );
   const states = [...new Set([...applied.values()].flat())];
   const others = definitions.filter((walk) => !applied.has(walk.theme)).map((walk) => walk.theme);
-  const statesText = `the fixtures of ${states.length === 1 ? "one state" : `its ${states.length} states`} applied by the command before ${others.length === 0 ? "its walks" : `the walks of ${listed([...applied.keys()])}`}: ${listed(states)}`;
+  // The walks of the others by the states that they found, and those that recorded none.
+  const found = new Map<string, { readonly states: readonly string[]; readonly themes: string[] }>();
+  const unrecorded: string[] = [];
+
+  for (const theme of others) {
+    const record = definitions.find((walk) => walk.theme === theme)?.records.find((each) => each.type === "found");
+
+    if (record?.type !== "found") unrecorded.push(theme);
+    else {
+      const key = JSON.stringify(record.states);
+
+      found.set(key, { states: record.states, themes: [...(found.get(key)?.themes ?? []), theme] });
+    }
+  }
+
+  const statesWords = (list: readonly string[]) => (list.length === 1 ? "one state" : `its ${list.length} states`);
+  const whose = (themes: readonly string[]) =>
+    themes.length === definitions.length ? "its walks" : `the walks of ${listed(themes)}`;
+  const texts = [
+    ...(applied.size === 0
+      ? []
+      : [
+          `the fixtures of ${statesWords(states)} applied by the command before ${others.length === 0 ? "its walks" : `the walks of ${listed([...applied.keys()])}`}: ${listed(states)}`,
+        ]),
+    ...[...found.values()].map(({ states: list, themes }) =>
+      list.length === 0
+        ? `no fixture found on the cluster by ${whose(themes)}`
+        : applied.size > 0 && list.length === states.length && list.every((state) => states.includes(state))
+          ? `the same states, applied outside the command and found on the cluster by ${whose(themes)}`
+          : `the fixtures of ${statesWords(list)} applied outside the command and found on the cluster by ${whose(themes)}: ${listed(list)}`,
+    ),
+  ];
   const definitionsText =
-    applied.size === 0
+    texts.length === 0
       ? "the cluster of the definitions, with no fixture that the command applied"
-      : `the cluster of the definitions, with ${statesText}${others.length === 0 ? "" : `, and the walks of ${listed(others)} on fixtures that the command did not apply`}`;
+      : `the cluster of the definitions, with ${texts.join(", and ")}${unrecorded.length === 0 ? "" : `, and the walks of ${listed(unrecorded)} on fixtures that the command did not apply`}`;
   const parts = [
     ...(all || clusters.has("demo")
       ? [

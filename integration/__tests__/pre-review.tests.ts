@@ -192,6 +192,13 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
     );
   }
 
+  // The states of the fixtures whose namespace holds one of their objects, from the versions read before the walk.
+  function statesFound(versions: ReadonlyMap<string, string>): string[] {
+    const namespaces = new Set([...versions.keys()].map((key) => key.split("/")[1]));
+
+    return states.filter((state) => namespaces.has(state.namespace)).map((state) => state.name);
+  }
+
   // The minutes since the Clusters of the fixtures were created, which their apply moved to its moment (R9).
   function minutesSinceApply(): number {
     const created = Date.parse(
@@ -235,6 +242,9 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
   beforeAll(async () => {
     try {
       before = versionsOfFixtures();
+      // The states whose namespaces hold objects of the fixtures, which the head of the report names for a walk of either
+      // form, also when a step outside the command applied them (P14).
+      writeRecord({ type: "found", states: statesFound(before) });
       withNoCluster = namespaceWithNoCluster();
       session = await connectApp();
       await session.window.setViewportSize(VIEWPORT);
