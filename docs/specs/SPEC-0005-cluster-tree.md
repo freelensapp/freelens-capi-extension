@@ -4037,10 +4037,11 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
     of Restricted and of Partial on the tree through the shared helper,
     `theme-shots.ts`, under the same names, beside the two of the page of the
     Clusters that SPEC-0004, P23 gains (SPEC-0007, P8).
-- Amended by SPEC-0007, in the fix round of its second pull request: the
+- Amended by SPEC-0007, in the fix rounds of its second pull request: the
   helpers that the sessions of the tree share raise an `EnvironmentFailure`,
   which extends `Error`, with the same message and the error that it wraps as
   its cause, where the application has no window or no API, the frame of the
-  cluster does not start, the frame shows no entry of the sidebar, or the
-  profile holds the Kamaji extension (SPEC-0007, "Changes to the approved
-  specs"). The sessions of this spec change nothing else.
+  cluster does not start, the frame shows no entry of the sidebar, the
+  extension is not installed and enabled, or the profile holds the Kamaji
+  extension (SPEC-0007, "Changes to the approved specs"). The sessions of this
+  spec change nothing else.

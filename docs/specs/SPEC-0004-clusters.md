@@ -3108,11 +3108,11 @@ No question is open.
   and it takes its four through the helper that the walk of the pass and the
   session of the tree share, `integration/__tests__/theme-shots.ts`
   (SPEC-0007, P8). Nothing else of the session changes.
-- Amended by SPEC-0007, in the fix round of its second pull request, as its
+- Amended by SPEC-0007, in the fix rounds of its second pull request, as its
   "Changes to the approved specs" says of the helpers of the sessions: where
   the application has no window or no API, the catalog does not list the
   cluster or its frame does not start, the frame shows no entry of the
-  sidebar, or the profile holds the Kamaji extension, the helpers raise an
-  `EnvironmentFailure`, which extends `Error`, with the same message and the
-  error that it wraps as its cause. The sessions of this spec change nothing
-  else.
+  sidebar, the extension is not installed and enabled, or the profile holds
+  the Kamaji extension, the helpers raise an `EnvironmentFailure`, which
+  extends `Error`, with the same message and the error that it wraps as its
+  cause. The sessions of this spec change nothing else.

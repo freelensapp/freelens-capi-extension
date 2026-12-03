@@ -2796,11 +2796,12 @@ is in this list.
 - **SPEC-0004 and SPEC-0005: the helpers of the sessions.** Where the
   application has no window or no API, the catalog does not list the cluster
   or its frame does not start (`openKindCluster`), the frame shows no entry of
-  the sidebar (`navigateCluster`), or the profile holds the Kamaji extension,
-  the helpers raise an `EnvironmentFailure`, which extends `Error`, with the
-  same message and the error that it wraps as its cause (P16). A session that
-  catches an `Error` gets what it got. In the second pull request and its fix
-  round; the notes of both specs say so.
+  the sidebar (`navigateCluster`), the extension is not installed and enabled
+  (`installExtension`), or the profile holds the Kamaji extension, the helpers
+  raise an `EnvironmentFailure`, which extends `Error`, with the same message
+  and the error that it wraps as its cause (P16). A session that catches an
+  `Error` gets what it got. In the second pull request and its fix rounds; the
+  notes of both specs say so.
 - **SPEC-0002: `TargetRefusal` and `CommandFailure`.** The class of the
   scripts (e2e/scripts/commands.mts:319) sets its `name` to the name of the
   class, so that the reporter of the pass classes it by that name (P16;
@@ -3512,22 +3513,25 @@ The walk on the demo cluster, decided while implementing it:
   document as it is.
 
 What the second pull request still leaves, in its own branch, before it is
-reviewed: the planted build `NO_FOCUS_BACK`, a patch of the details that give no
-focus back on Escape, for the throwaway branch that sees the plants fail, as
-`COLOR`, `DEAD_LINK` and `MISSING_ROW` are; `EnvironmentFailure` where the
-extension is not installed and enabled, which still throws a plain `Error`
-(the fix round below gives it to an application with no window or no API);
-and the measures of the walk of the demo, of the start and of the command
-(F7). The sessions of this pull
-request ran once, in the CI of its branch at `72c2725`, before the fix round
+reviewed, once the fourth round below is in: its planted runs seen failing in
+CI from a throwaway branch, the plants of the keyboard path and the planted
+build `NO_FOCUS_BACK` among them, beside the three planted builds of the first
+pull request; the measures of the command, which only a run of the command
+gives (F7); and its join with `main` after the fourth pull request of
+SPEC-0006, which gives the page of the overview and its entry of the sidebar
+their entries (the third round below). The fourth round made the patch of
+`NO_FOCUS_BACK`, gave `EnvironmentFailure` to the extension that is not
+installed and enabled, and read the measures of the walk of the demo and of
+the start in the runs of the branch at `7410103`. The sessions of this pull
+request ran first in the CI of its branch at `72c2725`, before the fix round
 below: the walk on the cluster of the definitions failed on the row
 Activities of the details of the node of an IPAddress, a defect of the view
 that `main` fixed before the join; the walk on the demo cluster failed on the
 sidebar, on the details of the node of each Cluster, on two kinds of
 `freelens-capi-md`, on the links of DevCluster and DevMachine, and on the same
 row Activities of templates and bindings; the other sessions of the real tier
-passed. The planted runs, the plants of the keyboard path among them, are
-seen failing in CI from a throwaway branch. The third pull request keeps its
+passed. At `7410103`, after the third round, the runs of the integration tests
+and of the test environment passed whole. The third pull request keeps its
 row: the workflow of the pass, with the argument of the third form for the
 walks that a run asked, the first full run in CI, and the three planted runs
 of the command that need the application.
@@ -3749,6 +3753,82 @@ doing it, the join one commit and each fix one of its own:
   reads it in the walk, as the case of the sidebar does, since no unit case
   starts Freelens.
 
+The fourth round, on what the second pull request still left before its
+review, at `7410103` and with no join with `main`, decided while doing it, each
+a commit of its own on the same branch:
+
+- Where the extension is not installed and enabled, whatever kept it, such as
+  a status of its row that never reads Enabled, `installExtension` raises an
+  `EnvironmentFailure`, with the message of the step that failed and its error
+  as the cause, as `openKindCluster` does for a cluster. A walk closed its
+  records as a failure of the environment already, whatever its `beforeAll`
+  threw; a session of P8 failed in its `beforeAll` on the `TimeoutError` of
+  Playwright, which the reporter classes as a failed check. A case of the unit
+  tests of the reporter drives the helper on a window made for it, whose
+  status never reads Enabled, and classes what it throws.
+- The `EnvironmentFailure` that the first round gave an application with no
+  API never reached the session: the helper that navigates the root frame
+  threw it in the function that runs in the page, where no class of the
+  helpers is defined, so the page threw a `ReferenceError`, which Playwright
+  gives the session as a plain `Error`. The page now says whether it has the
+  API, and the helper raises the failure in the process of the session, which
+  a case of the same unit tests shows on a window whose page runs the function
+  from its text, as Playwright runs it. The wait of the root page for the API,
+  which a window with none ends on its timeout, raises one too, with the
+  message of the wait; no unit case reaches it, since it starts from a
+  connection to the application.
+- `NO_FOCUS_BACK` is a patch of
+  `src/renderer/details/cluster-details-drawer.tsx`, whose details give no
+  focus back as they close, as SPEC-0028 planted its build, kept with the three
+  planted builds of the first pull request for the throwaway branch, with one
+  line of context: with three, its blank lines of context lose their space as
+  the three are kept, and `git apply` refused it. It applies to `7410103` and
+  builds, and on it the six cases of the unit tests of the page that give the
+  focus back fail.
+- With it, the keyboard path of the walk held: the details take no focus as they
+  open, so after Enter on the name and Escape the name still had the focus
+  whether or not the details gave it back, as a probe of the unit tests of the
+  page with the same keys showed on the patch. The keyboard path now presses
+  Escape from the first control of the details, as it does on the details of a
+  node, which the same probe with that step fails on the patch and holds on the
+  branch; a unit case reads the step in the walk, as the cases of the sidebar
+  and of the page of the tree read theirs. On the build of the patch the walk on
+  the demo cluster must fail on the keyboard path of `clusters demo` alone, the
+  focus on nothing after Escape and not on the name of the first row.
+- The measures of F7 that the runs of the branch at `7410103` gave, with no
+  command, so with no screenshot and no resize, at 1280 by 900. In the job of
+  the real project of the test environment, on `ubuntu-24.04`, the walk on the
+  demo cluster took about 211 seconds, from the start of the Vitest that ran it
+  first to the first line of the session after it, of which its start, the
+  application connected, the checkout installed and the cluster opened, about
+  12; its places 0.9, 1.5, 12.8, 9.5, 18.3 and 138.4 seconds, 181.4 of the 715
+  that they share, the details of the nodes 138.4 of their 296; the case of
+  every node, 36 nodes, 15.0; and the step of the sessions of the real tier 276
+  of its 2400 seconds. In the job of the integration tests, on
+  `ubuntu-24.04-arm`, the walk on the cluster of the definitions took 20.3,
+  61.4, 19.8, 87.4 and 17.5 seconds by place, 206.4 of the 778 that they share,
+  the place of the tree 87.4 where the first run measured 20.9, now that each of
+  its entries opens the page anew (the third round); the step of the tests 931
+  of its 1500 seconds, where the first run measured 774; and the apply of the
+  fixtures 69. The step that starts Freelens dev, with the caches of the
+  workflows, saw the endpoint answer in about 10 seconds in the test
+  environment, polled every five, and in about 5 in the integration tests,
+  against the 15 minutes of P2. The ceilings of P2 stay until a run of the
+  command gives its own measures.
+- The step of the test environment that starts Freelens dev prints how long
+  its endpoint took to answer, polled every second: "Freelens dev answered on
+  its endpoint <seconds> s after its start".
+- The command records what each part of a run took, in seconds to a tenth, as
+  a measure of the walk of its theme and its cluster, which the report writes
+  under "Measured": "the build of the extension, once for the run", "the start
+  of Freelens dev, from its spawn to its endpoint", "the apply of the fixtures
+  of every state", the file of the walk and of each session with "its
+  invocation of Vitest", and "the end of the application", those of a theme in
+  the records of its first walk. A measure that cannot be written is said and
+  lost: it is no check. A unit case tries the measure, and only a run of the
+  command writes them: the first full run in CI, with the third pull request,
+  or a pass on a workstation.
+
 What only CI shows of the fix round: every change to the walks, the sessions
 and the command, whose unit cases try their functions with no effect alone;
 the cause of the two kinds that the first run did not find stays a reading of
@@ -3760,7 +3840,13 @@ find. What only a run shows of the third: the ClusterResourceSet and the
 ClusterClass found by the step on a tree mounted anew for each entry, the
 refresh of the tree as it opens, the row Activities N/A in the details of the
 templates, the binding and the IPAddress, and the length of the places now
-that each entry of the tree reads its Cluster again.
+that each entry of the tree reads its Cluster again, which the fourth round
+read. What only a run shows of the fourth: a session of the command whose
+checkout is not installed and enabled, which no run has met; the keyboard
+path with the focus moved into the details, in the next run of the test
+environment, and `NO_FOCUS_BACK` failing it, from the throwaway branch; the
+seconds of the start, in the next run of the test environment; and the
+measures of the command, in its first run.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

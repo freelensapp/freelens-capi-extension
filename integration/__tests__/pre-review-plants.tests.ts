@@ -11,12 +11,13 @@
 // fail. A plant changes the page itself, an element removed, emptied, moved or replaced by a copy of itself, or a style
 // set on the element, and that element is the one that the reader of its check reads, found by the test ids that the
 // sessions of the views use, never by the words that the reader looks for; a plant on the rows of a list follows its
-// row. The planted builds `COLOR`, `DEAD_LINK` and `MISSING_ROW` are no case of this session: each is a patch of the
-// views, kept on the throwaway branch that sees the plants fail, and the walk itself, `pre-review.tests.ts`, fails on
-// the build made from it (SPEC-0007, "Notes and deviations"). `NO_RESET` skips the resets of the check of the resize,
-// which runs under the command alone, and gives every column back itself once the check has failed. The plants of the
-// keyboard path, `NO_OUTLINE` and `NO_ENTER`, run on the demo cluster, where the keyboard path runs, in a part of their
-// own, with `TEST_KIND_CLUSTER_NAME` naming it (P11; F10).
+// row. The planted builds `COLOR`, `DEAD_LINK`, `MISSING_ROW` and `NO_FOCUS_BACK` are no case of this session: each is
+// a patch of the views, kept on the throwaway branch that sees the plants fail, and the walk itself,
+// `pre-review.tests.ts`, or `pre-review-real.tests.ts` for `NO_FOCUS_BACK`, fails on the build made from it (SPEC-0007,
+// "Notes and deviations"). `NO_RESET` skips the resets of the check of the resize, which runs under the command alone,
+// and gives every column back itself once the check has failed. The plants of the keyboard path, `NO_OUTLINE` and
+// `NO_ENTER`, run on the demo cluster, where the keyboard path runs, in a part of their own, with
+// `TEST_KIND_CLUSTER_NAME` naming it (P11; F10).
 //
 // This session is no module of the walk and no session that the command of the pass runs (P1): in a normal run every
 // case is skipped. The two writes, `WRITE` and `WRITE_CORE`, label an object of the fixtures through the API of the

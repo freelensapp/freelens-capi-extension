@@ -688,10 +688,11 @@ the folder of its theme.
   planted again each time the list draws it anew. The two writes label an object
   of `healthy` through the API of the host in the frame, and the end of the
   session removes the label through the scripts. The command never runs this
-  session (P1). The planted builds `COLOR`, `DEAD_LINK` and `MISSING_ROW` are no
-  case of it: each is a patch of the views on a branch made to see the plants
-  fail, and the walk itself fails on the build made from it (SPEC-0007, "Notes
-  and deviations"). `NO_RESET` skips the resets of the check of the resize,
+  session (P1). The planted builds `COLOR`, `DEAD_LINK`, `MISSING_ROW` and
+  `NO_FOCUS_BACK` are no case of it: each is a patch of the views on a branch
+  made to see the plants fail, and the walk itself fails on the build made from
+  it, on the demo cluster for `NO_FOCUS_BACK` (SPEC-0007, "Notes and
+  deviations"). `NO_RESET` skips the resets of the check of the resize,
   which runs under the command alone, expects a failure of the environment, and
   gives every column back itself; the plants of the keyboard path, `NO_OUTLINE`,
   `NO_ENTER` and the keyboard half of `MISSING_PART`, run on the demo cluster,
