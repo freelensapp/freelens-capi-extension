@@ -462,6 +462,25 @@ describe("the page of the tree that an entry opens (P5)", () => {
   });
 });
 
+describe("the keyboard path on the page of the Clusters (P11)", () => {
+  // The function of the walk that runs it, read as text: it drives Freelens, which no unit case starts.
+  const walk = readFileSync(join(repository, "integration/__tests__/pre-review-walk.ts"), "utf8");
+  const keyboard = walk.slice(
+    walk.indexOf("export async function checkKeyboard("),
+    walk.indexOf("\n}\n", walk.indexOf("export async function checkKeyboard(")),
+  );
+  const clusters = keyboard.slice(
+    keyboard.indexOf('if (entry.place === "clusters"'),
+    keyboard.indexOf('} else if (entry.place === "node-details")'),
+  );
+
+  it("moves the focus from the name into the details before Escape, since details that give no focus back would pass with the focus still on the name (NO_FOCUS_BACK)", () => {
+    expect(clusters).toMatch(
+      /await keyboard\.press\("Enter"\);[\s\S]*await details\.locator\("button, a"\)\.first\(\)\.focus\(\);\s*await keyboard\.press\("Escape"\);/,
+    );
+  });
+});
+
 describe("the entries of the sidebar of the demo (P7)", () => {
   it("expand the parent of an entry of the sidebar that has one, which the host draws closed in a new profile, before its parts are read", () => {
     const sidebar = CATALOG.filter((entry) => entry.place === "sidebar");

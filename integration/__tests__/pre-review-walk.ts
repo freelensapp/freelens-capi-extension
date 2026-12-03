@@ -1412,9 +1412,10 @@ const TAB_BOUND = 300;
 // The keyboard path of an entry (P11), on the demo cluster: Tab, pressed from the start of the body of the frame until
 // the focus leaves the frame, each stop read where its view draws its focus, then every control of the extension of
 // the place judged by `keyboardProblems`, the controls of the host measured; and, on the page of the Clusters, Enter
-// on the name of the first row and Escape, and on the details of a node, Escape, with the focus back where it should
-// be (`focusBackProblems`). The start of the body is a focusable element made for it, focused and removed, so that the
-// next Tab goes to the first control of the frame, as a reader of a token makes and removes its element (F5).
+// on the name of the first row and Escape from the first control of the details, and on the details of a node, Escape
+// from their first control, with the focus back where it should be (`focusBackProblems`). The start of the body is a
+// focusable element made for it, focused and removed, so that the next Tab goes to the first control of the frame, as
+// a reader of a token makes and removes its element (F5).
 export async function checkKeyboard(
   target: WalkTarget,
   entry: Entry,
@@ -1567,6 +1568,10 @@ export async function checkKeyboard(
       .then(() => true)
       .catch(() => false);
 
+    // The focus goes into the details before Escape, to their first control, as on the details of a node: the details
+    // take no focus as they open, so that with it still on the name, details that give no focus back would pass
+    // ("Seen failing", `NO_FOCUS_BACK`).
+    if (opened) await details.locator("button, a").first().focus();
     await keyboard.press("Escape");
 
     const closed = await until("Escape to close the details", async () => (await details.count()) === 0, 15 * 1000)
