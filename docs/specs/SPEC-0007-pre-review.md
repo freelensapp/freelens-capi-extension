@@ -4242,6 +4242,14 @@ each where the spec is silent:
 - "Incomplete by request" is said only when every row that was not run was left out by the inputs, nothing failed and
   the environment did not fail: one row more not run for another reason, a window passed or an entry not opened,
   keeps "Incomplete", and the last job red (P16). The writer said it whenever the run was narrowed by request before.
+- The third form judges the sizes (P4, P12, P16): it takes the sizes of each walk that the run asked as the workflow
+  asks them, the first theme of the run on each cluster `all` and every other `base`, and an entry of a walk that does
+  not hold its screenshots at those sizes is `not run` there, with the files that it lacks, its checks counted in no
+  row that holds; so a full pass with no screenshot at 1024 or at 1920 ends with 3, and never with "Every automated
+  check passed". The first form gives the report the sizes that each of its themes took, and the second form those of
+  its walk, which the line "Sizes walked" of the head says. This predated the branch, since the report of the second
+  pull request took the sizes as recorded and judged none of them; found in the review of this pull request, it is
+  fixed here.
 - `.gitignore` leaves out `/.apt/`, where the workflows cache the archives of apt in the checkout: the command reads
   an untracked folder as a change that is in no commit, and the head of every report of CI would have said so.
 

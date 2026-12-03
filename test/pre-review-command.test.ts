@@ -190,6 +190,16 @@ describe("the arguments of the command (P2)", () => {
       ],
       narrowed: [],
       byRequest: false,
+      sizes: {
+        "freelens-dark definitions": "all",
+        "freelens-dark demo": "all",
+        "freelens-light definitions": "base",
+        "freelens-light demo": "base",
+        "high-contrast-dark definitions": "base",
+        "high-contrast-dark demo": "base",
+        "high-contrast-light definitions": "base",
+        "high-contrast-light demo": "base",
+      },
     });
 
     const asked = parseArguments([
@@ -225,6 +235,7 @@ describe("the arguments of the command (P2)", () => {
         "--walk-only left out the sessions of the views",
       ],
       byRequest: true,
+      sizes: { "high-contrast-light demo": "all", "freelens-light demo": "base" },
     });
   });
 

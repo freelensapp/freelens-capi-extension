@@ -10,12 +10,12 @@
 // it in by hand. One function cleans every line that is written, the report, the records and the lines of the reporter,
 // of the paths of the machine (P13). A module with no effect: the command reads the files and writes what it gives.
 
-import { CATALOG, entryName, NOT_OPENED, RULES } from "./pre-review-catalog.mts";
+import { CATALOG, entryName, NOT_OPENED, RULES, shotName } from "./pre-review-catalog.mts";
 import { exitOf } from "./pre-review-command.mts";
 import { outcomeOfErrors } from "./pre-review-reporter.mts";
 
 import type { Entry, Place, WalkCluster } from "./pre-review-catalog.mts";
-import type { Exit } from "./pre-review-command.mts";
+import type { Exit, Sizes } from "./pre-review-command.mts";
 import type { SessionLine } from "./pre-review-reporter.mts";
 
 // The five checks of P9, which hold on every entry, beside the rules of P10 and P11 that the catalog gives.
@@ -161,6 +161,9 @@ export interface RunFacts {
   readonly states: readonly string[];
   readonly themes: readonly string[];
   readonly sizes: Readonly<Record<string, string>>;
+  // The sizes that the run asked of each walk, `<theme> <cluster>`: `all`, the small and the large size beside 1280, or
+  // `base`, 1280 alone (P4, P12). A walk named here holds its checks only with its screenshots at those sizes.
+  readonly sizesAsked?: Readonly<Record<string, Sizes>>;
   // The walks that the run asked, `<theme> <cluster>`, and the reasons for which it asked less than the full pass.
   readonly asked: readonly string[];
   readonly narrowed: readonly string[];
@@ -260,13 +263,29 @@ export interface Row {
   readonly unasked?: boolean;
 }
 
+// The screenshots of an entry that a walk asked at its sizes does not hold: each of its shots at 1280, and at the small
+// and the large size when the run asked them of the walk (P12).
+export function shotsMissing(entry: Entry, walk: Walk | undefined, sizes: Sizes | undefined): string[] {
+  if (sizes === undefined) return [];
+
+  const held = new Set((walk?.records ?? []).flatMap((record) => (record.type === "shot" ? [record.file] : [])));
+
+  return entry.shots
+    .flatMap((shot) =>
+      shot.widths.filter((width) => width === 1280 || sizes === "all").map((width) => shotName(entry, shot, width)),
+    )
+    .filter((file) => !held.has(file));
+}
+
 // The rows of "Checks" from the catalog, filled by the records (P14): for each place and each check of P9 or rule of P10
 // and P11 that the catalog gives it, every walk asked of a cluster that has entries of that place with that rule; a walk
-// with no record of an entry is `not run` there, with its reason.
+// with no record of an entry is `not run` there, with its reason, and so is an entry of a walk that does not hold its
+// screenshots at the sizes that the run asked of that walk, whose checks then count for no row that holds (P12, P16).
 export function checkRows(
   walks: readonly Walk[],
   asked: readonly string[],
   catalog: readonly Entry[] = CATALOG,
+  sizes: Readonly<Record<string, Sizes>> = {},
 ): Row[] {
   const places = [...new Set(catalog.map((entry) => entry.place))];
   const names = new Set(catalog.map(entryName));
@@ -322,13 +341,21 @@ export function checkRows(
             notRun.push(`${theme}, ${name}: ${skipped?.type === "not-run" ? skipped.reason : why}`);
             continue;
           }
+
+          const missing = shotsMissing(entry, walk, sizes[`${theme} ${cluster}`]);
+
+          if (missing.length > 0) {
+            notRun.push(
+              `${theme}, ${name}: no screenshot ${missing.join(", ")}, at the sizes that the run asked of the walk`,
+            );
+          }
           for (const record of records) {
             if (record.type !== "check") continue;
             read += record.read;
             if (record.problems.length > 0) failed.push(...record.problems.map((problem) => `${theme}: ${problem}`));
-            else held++;
+            else if (missing.length === 0) held++;
           }
-          themes = new Set([...themes, theme]);
+          if (missing.length === 0) themes = new Set([...themes, theme]);
         }
         // The records of the walk that name no entry of the catalog, those of the case of every node of the trees of the
         // demo, each counted once under its place and its rule (P7).
@@ -552,7 +579,7 @@ export function writeReport(
     };
   }
 
-  const rows = checkRows(walks, facts.asked, catalog);
+  const rows = checkRows(walks, facts.asked, catalog, facts.sizesAsked);
   const sessions = sessionRows(walks);
   const environment = [
     ...facts.asked

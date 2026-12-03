@@ -73,7 +73,7 @@ import { stateFolder } from "./state.mts";
 import type { ChildProcess } from "node:child_process";
 
 import type { WalkCluster } from "./pre-review-catalog.mts";
-import type { Arguments, WalkPlace } from "./pre-review-command.mts";
+import type { Arguments, Sizes, WalkPlace } from "./pre-review-command.mts";
 import type { RunFacts, SessionEnd, SessionsEnd, SpecText, Walk, WalkRecord, WalkRun } from "./pre-review-report.mts";
 import type { SessionLine } from "./pre-review-reporter.mts";
 
@@ -704,6 +704,14 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
         .map((cluster) => `${themeFolder(theme)} ${cluster}`),
     ),
     narrowed: [...narrowedBy(args), ...notUp],
+    // The sizes of each walk of the run, as it took them (P12).
+    sizes: Object.fromEntries(
+      args.themes.flatMap((theme, index) =>
+        args.clusters.map(
+          (cluster) => [`${themeFolder(theme)} ${cluster}`, walkSizes("pass", args.sizes, index)] as const,
+        ),
+      ),
+    ),
     walkOnly: args.walkOnly,
     output,
     environment,
@@ -806,7 +814,8 @@ async function walk(args: Extract<Arguments, { form: "walk" }>): Promise<number>
       freelens: { version: "", commit: "", v210: false },
       states: [],
       themes: [themeFolder(args.theme)],
-      sizes: {},
+      sizes: { [`${themeFolder(args.theme)} ${args.cluster}`]: sizes },
+      sizesAsked: { [`${themeFolder(args.theme)} ${args.cluster}`]: sizes },
       asked: [`${themeFolder(args.theme)} ${args.cluster}`],
       narrowed: [
         ...(args.walkOnly ? ["--walk-only left out the sessions of the views"] : []),
@@ -830,6 +839,7 @@ function report(
     asked: readonly string[];
     narrowed: readonly string[];
     byRequest?: boolean;
+    sizes: Readonly<Record<string, Sizes>>;
     walkOnly: boolean;
     output: string;
     environment: readonly string[];
@@ -863,7 +873,10 @@ function report(
     states: ["every state of the fixtures"],
     environment: run.environment,
     themes: [...new Set(walks.map((each) => each.theme))],
-    sizes: Object.fromEntries(walks.map((each) => [`${each.theme} ${each.cluster}`, "as recorded"])),
+    sizes: Object.fromEntries(
+      walks.map((each) => [`${each.theme} ${each.cluster}`, run.sizes[`${each.theme} ${each.cluster}`] ?? "not asked"]),
+    ),
+    sizesAsked: run.sizes,
     asked: run.asked,
     narrowed: run.narrowed,
     ...(run.byRequest === true ? { byRequest: true } : {}),

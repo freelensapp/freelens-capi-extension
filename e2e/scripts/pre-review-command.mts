@@ -648,6 +648,7 @@ export function reportRunOf(args: Extract<Arguments, { form: "report" }>): {
   readonly asked: readonly string[];
   readonly narrowed: readonly string[];
   readonly byRequest: boolean;
+  readonly sizes: Readonly<Record<string, Sizes>>;
 } {
   const narrowed = narrowedBy(args);
 
@@ -655,5 +656,12 @@ export function reportRunOf(args: Extract<Arguments, { form: "report" }>): {
     asked: args.themes.flatMap((theme) => args.clusters.map((cluster) => `${themeFolder(theme)} ${cluster}`)),
     narrowed,
     byRequest: narrowed.length > 0,
+    // The sizes of each walk, as the workflow of the pass asks them: the first theme of the run on each cluster takes
+    // the small and the large size beside 1280, and every other theme 1280 alone (P4, P12).
+    sizes: Object.fromEntries(
+      args.themes.flatMap((theme, index) =>
+        args.clusters.map((cluster) => [`${themeFolder(theme)} ${cluster}`, index === 0 ? "all" : "base"] as const),
+      ),
+    ),
   };
 }

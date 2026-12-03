@@ -3,7 +3,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { CATALOG } from "../e2e/scripts/pre-review-catalog.mts";
+import { CATALOG, entryName, shotName } from "../e2e/scripts/pre-review-catalog.mts";
 import { parseArguments, reportRunOf, sessionsClosing, sessionsOf } from "../e2e/scripts/pre-review-command.mts";
 import {
   checkRows,
@@ -537,6 +537,100 @@ describe("the third form, given the walks that a run asked (P4, P16)", () => {
 
     expect(walkOnly.exit).toBe(3);
     expect(walkOnly.text.split("\n")[2]).toBe("**Incomplete: --walk-only left out the sessions of the views**");
+  });
+});
+
+describe("the sizes that a run asked of each walk (P4, P12, P16)", () => {
+  const SIDEBAR = CATALOG.find((entry) => entry.place === "sidebar") as Entry;
+  const BOTH: readonly Entry[] = [
+    { ...ENTRY, state: "every-state", rules: ["empty-cells"] },
+    { ...SIDEBAR, rules: [] },
+  ];
+  // A walk of the run whole, every check of its entry held, with the screenshots of its entry at the widths given.
+  const whole = (name: string, widths: readonly number[]): Walk => {
+    const [theme, cluster] = name.split(" ");
+    const entry = (cluster === "definitions" ? BOTH[0] : BOTH[1]) as Entry;
+
+    return walk(
+      theme,
+      [
+        ...["errors", "requests", "parts", "theme", "writes", ...entry.rules].map(
+          (rule): WalkRecord => ({
+            type: "check",
+            entry: entryName(entry),
+            place: entry.place,
+            rule,
+            read: 10,
+            problems: [],
+          }),
+        ),
+        ...entry.shots.flatMap((shot) =>
+          shot.widths
+            .filter((width) => widths.includes(width))
+            .map(
+              (width): WalkRecord => ({
+                type: "shot",
+                file: shotName(entry, shot, width),
+                width,
+                height: width === 1920 ? 1080 : 900,
+              }),
+            ),
+        ),
+        end,
+      ],
+      { cluster: cluster as Walk["cluster"] },
+    );
+  };
+
+  it("end a full pass whose walks hold no screenshot at 1024 or at 1920 with 3, the entries of the first walk of each cluster not run for them, and with 0 once that walk holds them", () => {
+    const parsed = parseArguments(["report", "/a", "/b", "--output", "/c"]);
+
+    if (parsed.form !== "report") throw new Error("not the third form");
+
+    const run = reportRunOf(parsed);
+    const facts: RunFacts = {
+      ...FACTS,
+      themes: [...new Set(run.asked.map((name) => name.split(" ")[0]))],
+      sizes: run.sizes,
+      sizesAsked: run.sizes,
+      asked: run.asked,
+      narrowed: run.narrowed,
+    };
+    const small = BOTH[0] as Entry;
+    const base = writeReport(
+      facts,
+      run.asked.map((name) => whole(name, [1280])),
+      [],
+      PATHS,
+      BOTH,
+    );
+    const sized = writeReport(
+      facts,
+      run.asked.map((name) => whole(name, run.sizes[name] === "all" ? [1280, 1024, 1920] : [1280])),
+      [],
+      PATHS,
+      BOTH,
+    );
+
+    expect(run.sizes).toEqual({
+      "freelens-dark definitions": "all",
+      "freelens-dark demo": "all",
+      "freelens-light definitions": "base",
+      "freelens-light demo": "base",
+      "high-contrast-dark definitions": "base",
+      "high-contrast-dark demo": "base",
+      "high-contrast-light definitions": "base",
+      "high-contrast-light demo": "base",
+    });
+    expect(base.exit).toBe(3);
+    expect(base.text.split("\n")[2]).toMatch(/^\*\*Incomplete: \d+ rows were not run\*\*$/);
+    expect(base.text).toContain(
+      `freelens-dark, ${entryName(small)}: no screenshot ${small.shots
+        .flatMap((shot) => shot.widths.filter((width) => width !== 1280).map((width) => shotName(small, shot, width)))
+        .join(", ")}, at the sizes that the run asked of the walk`,
+    );
+    expect(sized.exit).toBe(0);
+    expect(sized.text.split("\n")[2]).toBe("**Every automated check passed**");
   });
 });
 
