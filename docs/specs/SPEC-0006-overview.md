@@ -4876,21 +4876,6 @@ CI of 43e3283 (46980356331) and the run of its screenshots and planted write
   has 429 px and its columns 434 at their smallest, so it scrolls 5 px inside
   itself, which step 2 does not read, since it reads the part and not its
   table.
-- **The words of the part of the providers, whatever the order in which its
-  reads end (P15).** Decided under the delegation for M1, after the first
-  attempt of a run of `main` (47094463976), where case 12 of the restricted
-  session read the refusal of the Deployments before the read of the
-  `Provider` objects of `clusterctl` had ended, and so not its refusal; the
-  second attempt read both. The part drew the notice of each read as it ended,
-  and the spinner in the place of its rows until the sources alone had ended,
-  since the views that wait for `controllers` never wait for the inventory
-  (P20). It now waits for the sources and for the inventory, while the
-  overview holds it, before it says anything (`providersPartEnded` of
-  `overview-providers.ts`), the spinner in the place of its notices and of its
-  rows, and then says every refusal in the order of `providersNotices`, the
-  inventory first and the sources after it. Two unit cases of the page end
-  the two reads in both orders, each seen failing on the code of `main`; the
-  other views still wait for the sources alone.
 - **"Clusters (23)" in the run of the screenshots, not step 8.** Step 8
   passed in every job of 46980386321, in the CI of 43e3283 and in a run of
   the session before this round. "Clusters (23)" was step 2 of the job of the
@@ -4912,3 +4897,25 @@ CI of 43e3283 (46980356331) and the run of its screenshots and planted write
   input, and the list opened filtered to no row; and its part for the list,
   the name of a row, is drawn by every row. The walk and the part were wrong,
   not the view: SPEC-0007 records both changes.
+- **The words of the part of the providers, whatever the order in which its
+  reads end (P15).** Decided under the delegation for M1, after the first
+  attempt of a run of `main` (47094463976), where case 12 of the restricted
+  session read the refusal of the Deployments before the read of the
+  `Provider` objects of `clusterctl` had ended, and so not its refusal; the
+  second attempt read both. The part drew the notice of each read as it ended,
+  and the spinner in the place of its rows until the sources alone had ended,
+  since the views that wait for `controllers` never wait for the inventory
+  (P20). It now waits for the sources and for the inventory, while the
+  overview holds it, before it says anything (`providersPartEnded` of
+  `overview-providers.ts`), the spinner in the place of its notices and of its
+  rows, and then says every refusal in the order of `providersNotices`, the
+  inventory first and the sources after it. Two unit cases of the page end
+  the two reads in both orders, each seen failing on the code of `main`; the
+  other views still wait for the sources alone.
+- **The other failures of the run of the screenshots (46980386321).** Steps
+  4 and 5 of the job of high-contrast light follow from its step 1, as above:
+  "Every Cluster" 23 and "Healthy" 7 in step 4, and the Cluster of
+  `without-topology` missing from the rows of a door in step 5. Step 2 failed
+  in the four other jobs on the page across at 1024 px, as above. The job of
+  the planted write failed its check of the plant because step 2 failed beside
+  step 10, which failed as planted, on the PATCH of the Cluster of `healthy`.
