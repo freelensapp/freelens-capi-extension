@@ -4871,11 +4871,15 @@ CI of 43e3283 (46980356331) and the run of its screenshots and planted write
   their room, and those of the domain shrink further: the name to 5em, the
   namespace to 4em, Where to 5.5em and the age to 3.5em, 658 px in all with
   the head of the host. A unit case of the stylesheet adds them up against the
-  673 px, seen failing with the minimums before (735 px). Also measured, and
-  left as it is: at 1280 px the table of "Why", beside "What is changing",
-  has 429 px and its columns 434 at their smallest, so it scrolls 5 px inside
-  itself, which step 2 does not read, since it reads the part and not its
-  table.
+  673 px, seen failing with the minimums before (735 px). Also measured: at
+  1280 px the table of "Why", beside "What is changing", had 429 px and its
+  columns 434 at their smallest, so it scrolled 5 px inside itself, which
+  step 2 does not read, since it reads the part and not its table. It fits
+  now, decided under the delegation for M1: the kind, which no other table
+  draws, shrinks to 5em, so that its columns need 420 px at their smallest
+  and Health keeps its room, 10em; a unit case of the stylesheet adds the
+  five minimums up against the 429 px, seen failing with the minimums before
+  (434 px).
 - **"Clusters (23)" in the run of the screenshots, not step 8.** Step 8
   passed in every job of 46980386321, in the CI of 43e3283 and in a run of
   the session on 43e3283 before CI. "Clusters (23)" was step 2 of the job of the
@@ -4924,8 +4928,8 @@ What the third fix round leaves. What only CI shows: the race of step 1 on a
 runner, which no run of the session before CI met, before the change of the
 counts or after it; the walk at the end of the whole step of the tests, and
 case 12 of the restricted session with its reads ending in either order; the
-screenshots of the check of the themes. The table of "Why" that scrolls 5 px
-inside itself at 1280 px, as above, a defect of the view left to the main
-session. The session of the planted runs of the walk needs no clear of the
-search: it loads the frame again after each plant, which empties what the host
-keeps of the searches of the frame.
+screenshots of the check of the themes. What only a run in Freelens shows: the
+table of "Why" at 1280 px, which no step reads and which fits by the sum of its
+minimums alone, as above. The session of the planted runs of the walk needs no
+clear of the search: it loads the frame again after each plant, which empties
+what the host keeps of the searches of the frame.

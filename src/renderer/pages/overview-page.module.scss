@@ -98,7 +98,15 @@
     text-overflow: ellipsis;
   }
 
-  .kind,
+  // The table of "Why" has 429 px in a window 1280 px wide, beside "What is changing", in Freelens 2.1.0, where its
+  // columns needed 434 px at their smallest: the column of state, Health, keeps its room, 10em, and the kind, which no
+  // other table draws, shrinks to a minimum that leaves the rest, so that the table does not scroll inside itself
+  // (P8, P9).
+  .kind {
+    flex: 2 1 8em;
+    min-width: 5em;
+  }
+
   .provider,
   .cluster {
     flex: 2 1 8em;

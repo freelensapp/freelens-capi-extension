@@ -69,6 +69,40 @@ function columnsOf(text: string): Map<string, { grow: number; shrink: number; ba
   return columns;
 }
 
+// The body of the rule of a selector that starts a line, the rules nested in it included, up to its closing brace.
+function blockOf(text: string, selector: string): string {
+  const start = text.indexOf(`\n${selector} {`);
+
+  if (start === -1) return "";
+
+  const open = text.indexOf("{", start);
+  let depth = 0;
+
+  for (let index = open; index < text.length; index++) {
+    if (text[index] === "{") depth += 1;
+    if (text[index] === "}") depth -= 1;
+    if (depth === 0) return text.slice(open + 1, index);
+  }
+  return "";
+}
+
+// The flex of each column of the tables of the parts of the overview, from the rules of their classes nested in
+// `.table`: a class, or several in a list, with the flex and the minimum width that their cells take.
+function partColumnsOf(text: string): Map<string, { grow: number; shrink: number; basis: string; minWidth?: string }> {
+  const columns = new Map<string, { grow: number; shrink: number; basis: string; minWidth?: string }>();
+
+  for (const match of blockOf(text, ".table").matchAll(/((?:\.\w+\s*,\s*)*\.\w+)\s*\{([^{}]*)\}/g)) {
+    const flex = /flex:\s*([\d.]+)\s+([\d.]+)\s+([^;]+);/.exec(match[2]);
+    const minWidth = /min-width:\s*([^;]+);/.exec(match[2])?.[1];
+
+    if (!flex) continue;
+    for (const name of match[1].matchAll(/\.(\w+)/g)) {
+      columns.set(name[1], { grow: Number(flex[1]), shrink: Number(flex[2]), basis: flex[3].trim(), minWidth });
+    }
+  }
+  return columns;
+}
+
 // A length in em as pixels, at 14 px to the em, as the session of the overview measured the columns in Freelens 2.1.0.
 function pixelsOf(length: string | undefined): number {
   const match = /^([\d.]+)em$/.exec(length?.trim() ?? "");
@@ -428,5 +462,38 @@ describe("the columns of the list of the overview (SPEC-0006, P6)", () => {
     const smallest = [...columns.values()].map(smallestOf);
 
     expect(smallest.reduce((sum, width) => sum + width, 0) + 8 + 55).toBeLessThanOrEqual(673);
+  });
+});
+
+describe("the table of Why of the overview (SPEC-0006, P8, P9)", () => {
+  const overview = readFileSync(join(RENDERER, "pages", "overview-page.module.scss"), "utf8");
+  const page = readFileSync(join(RENDERER, "pages", "overview-page.tsx"), "utf8");
+  const columns = partColumnsOf(overview);
+  // The classes of the cells of its head, one for each column, in the order in which the page draws them.
+  const head = /tableId="capi-overview-why">\s*<TableHead>([\s\S]*?)<\/TableHead>/.exec(page)?.[1] ?? "";
+  const drawn = [...head.matchAll(/className=\{styles\.(\w+)\}/g)].map((match) => match[1]);
+
+  it("draws the columns that the case below adds up: the kind, the health, what it rests on, the objects and the Clusters", () => {
+    expect(drawn).toEqual(["kind", "health", "restsOn", "number", "number"]);
+  });
+
+  it("keeps the room of its column of state, Health, which never shrinks", () => {
+    expect(columns.get("health")?.shrink).toBe(0);
+    expect(columns.get("health")?.minWidth).toBeDefined();
+  });
+
+  // In a window 1280 px wide the part gives the table 429 px, beside "What is changing", and its columns at their
+  // smallest needed 434 px, as measured on the page in Freelens 2.1.0: the five minimums at 14 px to the em, 84, 140,
+  // 84, 63 and 63 px, which add up to the 434 px, so that the measure holds no padding or border beside them. The
+  // columns at their smallest fit in what the part gives, or the table scrolls inside itself (P8, P9).
+  it("holds its columns, at their smallest, in the width that its part gives it in a window 1280 px wide, so that it does not scroll inside itself (P8, P9)", () => {
+    const smallest = drawn.map((name) => {
+      const column = columns.get(name);
+
+      if (column === undefined) throw new Error(`No rule for the column ${name}`);
+      return smallestOf(column);
+    });
+
+    expect(smallest.reduce((sum, width) => sum + width, 0)).toBeLessThanOrEqual(429);
   });
 });
