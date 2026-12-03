@@ -4306,5 +4306,38 @@ should, none is written down as seen failing:
   with 0 there, which the second form can give now that one walk is judged on its theme and its cluster alone (above),
   and so does the checker alone, whose jobs are then red.
 
+The round of the review of the third pull request, each decision taken while fixing it:
+
+- The cases of the workflow check the safety of every job and every step, not of the top alone: no job that grants
+  itself a write, no expression of an input, of the event or of a secret inside the script of a step, where the runner
+  writes it into the shell as text, and no line of a job that reads a secret.
+- The cases try the wiring of the jobs. The steps of the walks run in a case on each status, with the env that the
+  workflow gives them, red on 1 and on 2 and green on 0 and on 3, with `--walk-only` on every walk when the run asks it
+  and on none when it does not; the step that reads the walks of a run takes its env from the workflow as written; the
+  folder that a walk writes is the one that its job uploads, the folder of the download the one that the last job
+  reads, and the report goes into the folder that the last job uploads; the result of the first job is the one that
+  the last job reads; the condition of each job of the walks is read against the outputs of runs that ask none of its
+  walks and of the full pass; and the group of a run is pinned, one for each pull request and one for each dispatched
+  run.
+- The third form judges the sizes, as the bullet above says.
+- What the entry of the command decided out of reach of a case, since the module runs on import, is in functions of
+  `e2e/scripts/pre-review-command.mts`, each with a case: the sessions that a walk is expected to have run
+  (`walkSessionsOf`), all that the third form gives the report (`reportRunOf`), and the folder of the report made
+  before its file (`writeReportFile`).
+- The workflow installs mise with no cache, as `claude.yaml` does, so that no job saves one; refuses an input on several
+  lines, which `read` would take as its first line alone; runs its last job unless the run was cancelled, which a new
+  push to its pull request replaces; uploads each artifact with `overwrite`, since a re-run of a job uploads the same
+  name again; and says in its header that the log of a job prints the main log of Freelens dev and the profile that it
+  seeds, as its models do, while no artifact holds them.
+- The rows of a cluster that a first form asked and could not bring up say why its walks were not run, and no longer
+  that no walk that the run asked holds their entries.
+- The checker of the planted run of a theme that the host does not have takes the words of the fallback alone (above);
+  that of an application started on another profile is red on records that hold a measure of the apply of the
+  fixtures, since the check of the profile comes before it (P2). The six patches were made again on the head of the
+  round, and tried as before.
+
+Each new or changed case was seen failing once against the code before it, in a copy of the worktree with the module
+cache of Vitest off, the broken line printed as it was mutated.
+
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

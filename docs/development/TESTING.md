@@ -981,9 +981,11 @@ Vitest in `e2e/scripts/pre-review-reporter.mts`, each with its unit test
   starting Freelens dev with the theme of its walk and both of its preferences
   in the profile. Eight walks in seven jobs on the full pass. The jobs restore
   the caches that the two other workflows save, under their keys, and save
-  none, since they run side by side. A job of a walk is red on 1 and on 2 and
-  green on 0 and on 3, and uploads the folder of its walks, whatever they did,
-  as an artifact of 30 days. The last job runs whatever the others did: it
+  none, since they run side by side, mise with no cache of its own. A job of a
+  walk is red on 1 and on 2 and green on 0 and on 3, and uploads the folder of
+  its walks, whatever they did, as an artifact of 30 days, again on a re-run of
+  the job. The last job runs whatever the others did, unless the run was
+  cancelled: it
   downloads the folders that exist, writes the report with the third form,
   given the walks that the run asked, puts its first lines and the failed checks
   in the summary of the run, uploads the report with every screenshot as the
