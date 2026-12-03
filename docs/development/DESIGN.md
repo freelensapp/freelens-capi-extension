@@ -856,7 +856,12 @@ the way from it to the objects behind it, as the overview does (SPEC-0006):
   alone; and only where the definitions were read and every source ended
   without a refusal: otherwise it says what could not be read, and that
   whether the cluster holds a provider is not known (SPEC-0006, P15, "Notes and
-  deviations", the fix rounds of the fourth pull request).
+  deviations", the fix rounds of the fourth pull request). The part says
+  nothing of its read, the spinner of the host in its place, until every read
+  that it says has ended, the `Provider` of `clusterctl` among them, which the
+  other views never wait for; then it says each refusal in one order, that of
+  the inventory first, so that its words never depend on the order in which
+  the reads end (the third fix round).
 - **The numbers.** One panel for each kind, its objects counted once, by the
   groups of "Words", as the user chose for the overviews of the host,
   `Common.App.Preferences.getOverviewStyle()` read in an observer: the
