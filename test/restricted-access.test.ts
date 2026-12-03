@@ -39,6 +39,7 @@ import {
   refusedDefinitions,
   refusedLists,
   refusedProviderReads,
+  SHOTS_KEPT_IN_VIEW,
   START_PAGE_RULES,
   TREE_KINDS,
   wrongAnswers,
@@ -119,6 +120,17 @@ function providerKindsOfTheFixtures(): string[] {
   }
   return [...kinds].sort();
 }
+
+describe("the screenshots of the restricted session that keep an element in view (SPEC-0007, P12)", () => {
+  it("scroll to the element that tells the state of their name below the fold: the notice of the Clusters refused over the whole cluster, and the part of the providers of the overview where cases 10, 11 and 12 say their refusals", () => {
+    expect(SHOTS_KEPT_IN_VIEW).toEqual({
+      "clusters-restricted": '[data-testid="capi-notice-list-restricted"]',
+      "overview-inventory-refused": '[data-testid="capi-overview-providers"]',
+      "overview-definitions-refused": '[data-testid="capi-overview-providers"]',
+      "overview-providers-refused": '[data-testid="capi-overview-providers"]',
+    });
+  });
+});
 
 describe("the identity of the restricted session (P23)", () => {
   it("is granted the kinds that the page reads, at the versions that it reads them, and the infrastructure cluster of the fixtures", () => {

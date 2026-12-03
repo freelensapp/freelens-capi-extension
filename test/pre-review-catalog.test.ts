@@ -20,6 +20,7 @@ import {
   nodeKindOf,
   nodePartsOf,
   OVERVIEW_COLUMN_IDS,
+  OVERVIEW_EMPTY_STATE,
   PENDING_UNTIL,
   PENDING_VIEWS,
   proofProblems,
@@ -395,6 +396,15 @@ describe("the details of the nodes that the walk opens (SPEC-0007, P7)", () => {
       'remediation [{"nodeOf":"Machine"}] machine',
       'kamaji-healthy [{"nodeOf":"KamajiControlPlane"}] kamajicontrolplane',
     ]);
+  });
+
+  it("keep in view, in the screenshot of the overview whose search matches nothing, the empty state of its list, below the fold of the page, which the walk scrolls to the middle of the window (P12)", () => {
+    expect(
+      CATALOG.filter((entry) => entry.place === "overview" && entry.state === "no-match").flatMap((entry) =>
+        entry.shots.map((shot) => shot.keep),
+      ),
+    ).toEqual([{ selector: OVERVIEW_EMPTY_STATE, by: "center" }]);
+    expect(OVERVIEW_EMPTY_STATE).toBe('[data-testid="capi-overview-page"] .NoItems');
   });
 
   it("keep, in each screenshot of the details of a node that the walk selects, the list of the tree at that node, which the page brings into view, and in no other screenshot of the tree (P12)", () => {

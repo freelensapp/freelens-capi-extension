@@ -142,6 +142,10 @@ export interface Kept {
 // and which the screenshots of those details keep in view (P12).
 export const SELECTED_NODE = '[data-testid="capi-tree"] [role="row"][aria-selected="true"]';
 
+// The empty state that the list of the overview draws where a search leaves no row, below the fold of its page, which
+// the screenshot of that state keeps in view (P12).
+export const OVERVIEW_EMPTY_STATE = '[data-testid="capi-overview-page"] .NoItems';
+
 // What an entry opens: the page of the Clusters, with the Cluster whose details are open; the page of the tree, with its
 // Cluster and the node whose details are open; the overview, with the value of its filter; or the list of the host for
 // the Clusters, with the details of the host of a Cluster, where the panel of the extension opens (P7). A parameter is
@@ -621,7 +625,8 @@ export const OVERVIEW_ENTRIES: readonly Entry[] = [
     rules: ["nested-links", "overlap", "empty-state"],
     window: false,
     expects: [],
-    shots: [{ widths: BASE_WIDTH }],
+    // The empty state of the list, below the fold of the page, in the middle of the window.
+    shots: [{ widths: BASE_WIDTH, keep: { selector: OVERVIEW_EMPTY_STATE, by: "center" } }],
     judgment: [WORDS],
   },
   {

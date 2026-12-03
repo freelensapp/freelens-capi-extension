@@ -139,6 +139,18 @@ export const START_PAGE_RULES = [
 // and its infrastructure cluster; and those that the tree of the Cluster of `healthy` reads beside them, of its
 // infrastructure machines and of their templates (SPEC-0005, P6).
 export const CONTROL_PLANE_DEFINITION = "kubeadmcontrolplanes.controlplane.cluster.x-k8s.io";
+
+// The screenshots of the session whose state the page tells away from its top, by their names, and the element that
+// tells it, which the session scrolls into view before the screenshot and keeps there, read back in the window by
+// `settle` (SPEC-0007, P12): the notice that the case of the Clusters refused over the whole cluster waits for, under the
+// notices of the other kinds, and the part of the providers of the overview, where cases 10, 11 and 12 say their
+// refusals.
+export const SHOTS_KEPT_IN_VIEW: Readonly<Record<string, string>> = {
+  "clusters-restricted": '[data-testid="capi-notice-list-restricted"]',
+  "overview-inventory-refused": '[data-testid="capi-overview-providers"]',
+  "overview-definitions-refused": '[data-testid="capi-overview-providers"]',
+  "overview-providers-refused": '[data-testid="capi-overview-providers"]',
+};
 export const KAMAJI_CONTROL_PLANE_DEFINITION = "kamajicontrolplanes.controlplane.cluster.x-k8s.io";
 export const INFRASTRUCTURE_DEFINITION = "devclusters.infrastructure.cluster.x-k8s.io";
 export const MACHINE_DEFINITION = "devmachines.infrastructure.cluster.x-k8s.io";
