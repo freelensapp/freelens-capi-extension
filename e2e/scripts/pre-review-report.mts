@@ -65,6 +65,9 @@ export type WalkRecord =
       readonly problems: readonly string[];
     }
   | { readonly type: "measured"; readonly text: string }
+  // The states whose fixtures the command applied to the cluster of the definitions before the walk, which the first
+  // form writes once the apply has ended with 0, and the second form never (P6, P14).
+  | { readonly type: "applied"; readonly states: readonly string[] }
   | { readonly type: "shot"; readonly file: string; readonly width: number; readonly height: number }
   | {
       readonly type: "not-run";
@@ -165,7 +168,8 @@ export interface RunFacts {
     readonly v210: boolean;
   };
   readonly attached?: string;
-  readonly states: readonly string[];
+  // The release of Cluster API of the pins and its providers, which the demo cluster runs (P14).
+  readonly clusterApi?: { readonly version: string; readonly providers: readonly string[] };
   readonly themes: readonly string[];
   readonly sizes: Readonly<Record<string, string>>;
   // The sizes that the run asked of each walk, `<theme> <cluster>`: `all`, the small and the large size beside 1280, or
@@ -698,7 +702,7 @@ export function controlName(tag: string, text: string): string | undefined {
 export function measuredLines(walks: readonly Walk[]): string[] {
   const lowest = new Map<string, { ratio: number; text: string }>();
   const colors = new Map<string, string[]>();
-  const controls = new Map<string, { name: string | undefined; reached: boolean; focus: string }[]>();
+  const controls = new Map<string, { name: string | undefined; control: string; reached: boolean; focus: string }[]>();
   const others: string[] = [];
 
   for (const walk of walks) {
@@ -726,7 +730,12 @@ export function measuredLines(walks: readonly Walk[]): string[] {
 
         controls.set(key, [
           ...(controls.get(key) ?? []),
-          { name: controlName(tag, text), reached: reached === "Tab stops on it", focus: oneLine(focus) },
+          {
+            name: controlName(tag, text),
+            control: `${tag} ${oneLine(text)}`,
+            reached: reached === "Tab stops on it",
+            focus: oneLine(focus),
+          },
         ]);
       } else if (inherits !== null) {
         const key = `${walk.theme}\u0000${placeTitleOf(inherits[1])}`;
@@ -758,29 +767,27 @@ export function measuredLines(walks: readonly Walk[]): string[] {
         });
   const keyboardLines = [...controls].map(([key, found]) => {
     const [theme, place] = key.split("\u0000");
-    // Each control once, by its name, and the icons and the controls with no name counted, each group of the same stop
-    // and the same focus in the order in which the path met it.
-    const groups = new Map<string, { names: string[]; unnamed: number }>();
-    const seen = new Set<string>();
+    // Each control once in each group of the same stop and the same focus, by its name, so that a name that showed two
+    // focuses is in both groups, and the icons and the controls with no name counted once for each control, by what the
+    // walk recorded of it, however many entries of the place showed it; the groups in the order in which the path met
+    // them.
+    const groups = new Map<string, { names: string[]; unnamed: Set<string> }>();
 
     for (const control of found) {
       const group = `${control.reached ? "Tab stops on" : "Tab does not stop on"}\u0000${control.focus}`;
-      const held = groups.get(group) ?? { names: [], unnamed: 0 };
+      const held = groups.get(group) ?? { names: [], unnamed: new Set<string>() };
 
-      if (control.name === undefined) held.unnamed++;
-      else if (!seen.has(control.name)) {
-        seen.add(control.name);
-        held.names.push(control.name);
-      }
+      if (control.name === undefined) held.unnamed.add(control.control);
+      else if (!held.names.includes(control.name)) held.names.push(control.name);
       groups.set(group, held);
     }
 
     return `- ${theme}, ${place}: the controls of the host on the keyboard path, ${[...groups]
-      .filter(([, held]) => held.names.length > 0 || held.unnamed > 0)
+      .filter(([, held]) => held.names.length > 0 || held.unnamed.size > 0)
       .map(([group, held]) => {
         const [stop, focus] = group.split("\u0000");
 
-        return `${stop} ${listed([...held.names, ...(held.unnamed === 0 ? [] : [`${held.unnamed === 1 ? "one icon or control with no name" : `${held.unnamed} icons or controls with no name`}`])])}, its focus ${focus}`;
+        return `${stop} ${listed([...held.names, ...(held.unnamed.size === 0 ? [] : [`${held.unnamed.size === 1 ? "one icon or control with no name" : `${held.unnamed.size} icons or controls with no name`}`])])}, its focus ${focus}`;
       })
       .join("; ")}`;
   });
@@ -810,22 +817,36 @@ export function sizesWalked(walk: Walk, asked: Readonly<Record<string, string>>)
   return `${sizes.length === 0 ? "no screenshot" : listed(sizes)} (${sizesAsked === undefined || sizesAsked === "not asked" ? "no sizes asked" : `--sizes ${sizesAsked}`})`;
 }
 
-// The clusters of the walks that the run asked, the cluster of the definitions with the states whose fixtures were
-// applied to it, in a sentence (P14).
-export function clusterLine(facts: Pick<RunFacts, "asked" | "states">): string {
+// The clusters of the walks that the run asked, in a sentence (P14): the demo cluster with the release of Cluster API of
+// the pins and its providers, and the cluster of the definitions with the states whose fixtures the command applied
+// before its walks, read from their records, and "applied" only for the walks before which it applied them.
+export function clusterLine(facts: Pick<RunFacts, "asked" | "clusterApi">, walks: readonly Walk[] = []): string {
   const clusters = new Set(facts.asked.map((name) => name.split(" ")[1]));
   const all = clusters.size === 0;
+  const definitions = walks.filter((walk) => walk.cluster === "definitions");
+  const applied = new Map(
+    definitions.flatMap((walk) => {
+      const record = walk.records.find((each) => each.type === "applied");
+
+      return record?.type === "applied" ? [[walk.theme, record.states] as const] : [];
+    }),
+  );
+  const states = [...new Set([...applied.values()].flat())];
+  const others = definitions.filter((walk) => !applied.has(walk.theme)).map((walk) => walk.theme);
+  const statesText = `the fixtures of ${states.length === 1 ? "one state" : `its ${states.length} states`} applied by the command before ${others.length === 0 ? "its walks" : `the walks of ${listed([...applied.keys()])}`}: ${listed(states)}`;
+  const definitionsText =
+    applied.size === 0
+      ? "the cluster of the definitions, with no fixture that the command applied"
+      : `the cluster of the definitions, with ${statesText}${others.length === 0 ? "" : `, and the walks of ${listed(others)} on fixtures that the command did not apply`}`;
   const parts = [
     ...(all || clusters.has("demo")
-      ? ["the demo cluster of `pnpm demo:up`, with Cluster API at the release of the pins and its providers"]
-      : []),
-    ...(all || clusters.has("definitions")
       ? [
-          facts.states.length === 0
-            ? "the cluster of the definitions, with no state of the fixtures applied"
-            : `the cluster of the definitions, with the fixtures of ${facts.states.length === 1 ? "one state" : `its ${facts.states.length} states`} applied: ${listed(facts.states)}`,
+          facts.clusterApi === undefined
+            ? "the demo cluster of `pnpm demo:up`, with Cluster API at the release of the pins and its providers"
+            : `the demo cluster of \`pnpm demo:up\`, with Cluster API ${facts.clusterApi.version}, the release of the pins, and its providers ${listed(facts.clusterApi.providers)}`,
         ]
       : []),
+    ...(all || clusters.has("definitions") ? [definitionsText] : []),
   ];
 
   return parts.join("; and ");
@@ -953,7 +974,7 @@ export function writeReport(
     `- Date: ${starts[0] ?? "no walk started"} to ${ends.at(-1) ?? "no walk ended"} (UTC)`,
     `- Extension: ${facts.extension.version} at ${facts.extension.commit}${facts.extension.clean ? "" : ", with changes that are in no commit: what was tested is not what is in the commit"}; dist/ ${facts.built === "built" ? "built by the command from that commit" : "found built, and not checked"}`,
     `- Freelens: ${facts.freelens.version}, ${facts.freelens.tag ?? "no tag"} at ${facts.freelens.commit}, ${facts.freelens.v210 ? "the commit of the tag v2.1.0" : "not the commit of the tag v2.1.0"}; Freelens dev${facts.attached === undefined ? "" : `, attached at ${facts.attached}, an application that the command did not start`}`,
-    `- Cluster: ${clusterLine(facts)}`,
+    `- Cluster: ${clusterLine(facts, walks)}`,
     `- Themes walked: ${facts.themes.length}, ${facts.themes.join(", ")}`,
     `- Sizes walked: ${walks.map((walk) => `${walk.theme} ${walk.cluster} ${sizesWalked(walk, facts.sizes)}`).join("; ") || "no walk"}`,
     ...(facts.runAgain === undefined ? [] : facts.runAgain.map((again) => `- Run again: ${again}`)),

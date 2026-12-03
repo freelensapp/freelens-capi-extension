@@ -33,6 +33,8 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { openDefinitions, openRealProject } from "./commands.mts";
+import { PROVIDERS } from "./manifests.mts";
+import { readPins } from "./pins.mts";
 import {
   ArgumentRefusal,
   descendantsOf,
@@ -79,6 +81,7 @@ import {
   runSessions,
   walksOf,
 } from "./pre-review-run.mts";
+import { SET_STATES } from "./sets.mts";
 import { stateFolder } from "./state.mts";
 import type { ChildProcess } from "node:child_process";
 
@@ -558,6 +561,13 @@ async function passWith(args: Extract<Arguments, { form: "pass" }>, interrupts: 
           measureOf("the apply of the fixtures of every state", applying, Date.now()),
           MACHINE,
         );
+        // The states that the command applied before the walk, which the head of the report says (P14).
+        recordMeasure(
+          folder,
+          "definitions",
+          { type: "applied", states: SET_STATES.map((state) => state.name) },
+          MACHINE,
+        );
       }
       for (const cluster of args.clusters) {
         const kubeconfig = kubeconfigs.get(cluster);
@@ -804,7 +814,6 @@ async function walkWith(args: Extract<Arguments, { form: "walk" }>, interrupts: 
       extension: { version: "", commit, clean: true },
       built: "found",
       freelens: { version: "", commit: "", v210: false },
-      states: [],
       themes: [themeFolder(args.theme)],
       sizes: { [`${themeFolder(args.theme)} ${args.cluster}`]: sizes },
       sizesAsked: { [`${themeFolder(args.theme)} ${args.cluster}`]: sizes },
@@ -835,6 +844,11 @@ function report(folders: readonly string[], run: ReportRun & { readonly output: 
     milestone: MILESTONE,
     specs: specsOf(),
     paths: MACHINE,
+    // The release of Cluster API of the pins and its providers, which the demo cluster runs (P14).
+    clusterApi: {
+      version: readPins(ROOT).pins.clusterApi.version,
+      providers: PROVIDERS.map((provider) => provider.label),
+    },
   });
 
   if (written.refused !== undefined) throw new EnvironmentStop(written.refused);

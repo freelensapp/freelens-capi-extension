@@ -23,7 +23,6 @@ import {
   walkSessionsOf,
 } from "./pre-review-command.mts";
 import { cleanLine, factsOfRuns, writeReport } from "./pre-review-report.mts";
-import { SET_STATES } from "./sets.mts";
 
 import type { WalkCluster } from "./pre-review-catalog.mts";
 import type { Exit, Sizes } from "./pre-review-command.mts";
@@ -431,14 +430,15 @@ export interface ReportRun {
   readonly environment: readonly string[];
 }
 
-// The checkout that the report reads: its commit, the version of its package, the specs of its milestone, and the
-// paths of the machine that no line holds.
+// The checkout that the report reads: its commit, the version of its package, the specs of its milestone, the paths of
+// the machine that no line holds, and the release of Cluster API of its pins with its providers.
 export interface ReportCheckout {
   readonly commit: string;
   readonly version: string;
   readonly milestone: string;
   readonly specs: readonly SpecText[];
   readonly paths: MachinePaths;
+  readonly clusterApi?: RunFacts["clusterApi"];
 }
 
 // The report of the folders of a run and its exit (P14, P16), the same from the command and from the third form, since
@@ -468,9 +468,7 @@ export function reportOfRun(
     built: recorded.built,
     freelens: recorded.freelens,
     ...(recorded.attached === undefined ? {} : { attached: recorded.attached }),
-    // The command and the workflow of the pass apply the fixtures of every state to the cluster of the definitions
-    // (P2, P4, P6), those that the checkout holds.
-    states: SET_STATES.map((state) => state.name),
+    ...(checkout.clusterApi === undefined ? {} : { clusterApi: checkout.clusterApi }),
     environment: run.environment,
     themes: [...new Set(walks.map((each) => each.theme))],
     sizes: Object.fromEntries(

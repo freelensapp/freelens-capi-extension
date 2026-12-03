@@ -35,7 +35,6 @@ const FACTS: RunFacts = {
   extension: { version: "0.1.0", commit: "0123456789abcdef0123456789abcdef01234567", clean: true },
   built: "built",
   freelens: { version: "2.1.0", tag: "v2.1.0", commit: "c4700f9", v210: true },
-  states: ["healthy"],
   themes: ["freelens-dark", "freelens-light"],
   sizes: { "freelens-dark definitions": "all", "freelens-light definitions": "base" },
   asked: ["freelens-dark definitions", "freelens-light definitions"],

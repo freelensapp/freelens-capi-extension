@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { reportOfRun, runChild } from "../e2e/scripts/pre-review-run.mts";
+import { SET_STATES } from "../e2e/scripts/sets.mts";
 
 import type { Interrupts } from "../e2e/scripts/pre-review-run.mts";
 
@@ -235,6 +236,11 @@ function runFolder(sessionSize: { width: number; height: number }): string {
     join(output, "run.jsonl"),
     `${JSON.stringify({ walk: "freelens-dark definitions", commit: "abc", clean: true, built: "built", started: "2026-12-03T15:18:08.539Z" })}\n`,
   );
+  // The states whose fixtures the first form applied before the walk.
+  appendFileSync(
+    join(theme, "definitions.records.jsonl"),
+    `${JSON.stringify({ type: "applied", states: SET_STATES.map((state) => state.name) })}\n`,
+  );
   for (const [file, width, height] of walk) {
     writeFileSync(join(theme, file), pngOf(width, height));
     appendFileSync(
@@ -337,9 +343,44 @@ describe("the head of the report of a run (SPEC-0007, P14)", () => {
       const cluster = head.find((line) => line.startsWith("- Cluster: "));
 
       expect(cluster).toMatch(
-        /^- Cluster: the cluster of the definitions, with the fixtures of its \d+ states applied: provisioning, healthy, [a-z-, ]+ and kamaji-deleting$/,
+        /^- Cluster: the cluster of the definitions, with the fixtures of its \d+ states applied by the command before its walks: provisioning, healthy, [a-z-, ]+ and kamaji-deleting$/,
       );
       expect(cluster).not.toContain("every state of the fixtures");
+    } finally {
+      rmSync(output, { recursive: true, force: true });
+    }
+  });
+
+  it("says applied for the states of the fixtures only when the command applied them before the walk, and names the release of Cluster API of the pins and its providers", () => {
+    const output = runFolder({ width: 1280, height: 900 });
+    const records = join(output, "freelens-dark", "definitions.records.jsonl");
+
+    try {
+      // A run that a signal or a failure ended before the apply: no record of it.
+      writeFileSync(
+        records,
+        `${readFileSync(records, "utf8")
+          .split("\n")
+          .filter((line) => !line.includes('"applied"'))
+          .join("\n")}`,
+      );
+
+      const head = reportOfRun(
+        [output],
+        { ...runOf(), asked: ["freelens-dark definitions", "freelens-dark demo"] },
+        {
+          ...checkoutOf(),
+          clusterApi: {
+            version: "v1.14.4",
+            providers: ["cluster-api", "bootstrap-kubeadm", "control-plane-kubeadm", "infrastructure-docker"],
+          },
+        },
+      ).text.split("\n");
+      const cluster = head.find((line) => line.startsWith("- Cluster: "));
+
+      expect(cluster).toBe(
+        "- Cluster: the demo cluster of `pnpm demo:up`, with Cluster API v1.14.4, the release of the pins, and its providers cluster-api, bootstrap-kubeadm, control-plane-kubeadm and infrastructure-docker; and the cluster of the definitions, with no fixture that the command applied",
+      );
     } finally {
       rmSync(output, { recursive: true, force: true });
     }
@@ -363,6 +404,9 @@ const MEASURED = [
   "clusters every-state: the control of the host i link_off: Tab stops on it, its focus a shadow rgba(0, 0, 0, 0) 0px 0px 0px 0px",
   "clusters every-state: the control of the host i close: Tab stops on it, its focus a shadow rgba(0, 0, 0, 0) 0px 0px 0px 0px",
   "host-details healthy: the control of the host a default: Tab stops on it, its focus an outline 1px rgb(0, 167, 160)",
+  "clusters no-match: the control of the host i link_off: Tab stops on it, its focus a shadow rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+  "clusters no-match: the control of the host i close: Tab stops on it, its focus a shadow rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+  "clusters no-match: the control of the host div Favorites: Tab stops on it, its focus an outline 2px rgb(1, 2, 3)",
   "cluster-details healthy: the word of a mark inherits rgb(231, 231, 231)",
   "cluster-details provisioning: the word of a mark inherits rgb(231, 231, 231)",
   "the place clusters took 18 s",
@@ -425,7 +469,7 @@ describe("the list Measured of the report of a run (SPEC-0007, P11, P14; F9, F10
     }
   });
 
-  it("gives the controls of the host on the keyboard path in each place and each theme on one line, each once, by the name that a person reads, with no word of the font of the icons", () => {
+  it("gives the controls of the host on the keyboard path in each place and each theme on one line, each once, by the name that a person reads, with no word of the font of the icons, the controls with no name counted once for each control and each name with every focus that it showed", () => {
     const output = measuredFolder();
 
     try {
@@ -433,7 +477,7 @@ describe("the list Measured of the report of a run (SPEC-0007, P11, P14; F9, F10
       const measured = sectionOf(report, "Measured");
 
       expect(measured.filter((line) => line.includes("The page of the Clusters: the controls"))).toEqual([
-        "- freelens-dark, The page of the Clusters: the controls of the host on the keyboard path, Tab stops on Favorites, Access Control and Custom Resources, its focus nothing found; Tab stops on 2 icons or controls with no name, its focus a shadow rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+        "- freelens-dark, The page of the Clusters: the controls of the host on the keyboard path, Tab stops on Favorites, Access Control and Custom Resources, its focus nothing found; Tab stops on 2 icons or controls with no name, its focus a shadow rgba(0, 0, 0, 0) 0px 0px 0px 0px; Tab stops on Favorites, its focus an outline 2px rgb(1, 2, 3)",
       ]);
       expect(measured).toContain("- freelens-dark, definitions: the place clusters took 18 s");
       expect(report).not.toMatch(/link_off|\bclose\b/);
