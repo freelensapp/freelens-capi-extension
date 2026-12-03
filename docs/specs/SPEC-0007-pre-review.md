@@ -4543,18 +4543,32 @@ fixing it:
   of `settle` is now the selector of the element that a case scrolled into view itself, the part of the providers of
   the overview and the row Tenant of the details: the scrollers that hold that element keep their scroll, and they
   alone, every other scroller of every frame reset and read back, with cases on a document of jsdom.
+- The third run of the workflow of the pass in CI on the third pull request, 47178637283 at `ecfce92`, the code of the
+  round above, ended green on every job, "Every automated check passed": `settle` refused no screenshot, and
+  `overview-every-state.png` of `freelens-dark` shows the rings of the overview drawn whole, the page from its top and
+  "Cluster API" expanded; the head says by walk which walks built `dist/` and started their application and which found
+  it and attached to one; and "Screenshots" says six times that a file is the same picture as one before it. Its head
+  also says "attached at http://127.0.0.1:9223, an application that the command did not start" for the six walks of the
+  second form, and names no state for the two walks of the second form on the cluster of the definitions, beside the 24
+  states that the command applied before the walks of `freelens-dark` and `freelens-light`: the two findings of the
+  review that this round fixes above.
 - The limits of P2 and the new `settle`. The measures of the three runs from which the round above revised the limits
-  predate its `settle`. Read side by side, the frames add to a screenshot of a page that holds still one read of the
-  slowest frame that shows, about 0.2 seconds, the 150 ms between the two reads of the canvases and two frames of the
-  page; a screenshot whose page still moves waits the three seconds at most and one bound of a second more, about four
-  seconds. The catalog gives the walk on the demo 48 screenshots at most, 25 of them in its place of the details of the
-  nodes, and the walk on the definitions 126 at most, 79 of them in its trees. At 0.2 seconds each, the details of the
-  nodes of the demo take 208 seconds of their 322, still more than one and a half times, and the trees 117 of their
-  235; were every screenshot of the details of the nodes of the demo to wait its four seconds, that place would end
-  within 306 of its 322. Only the overview draws charts, five screenshots at most on the definitions and three on the
-  demo, which add 21 and 13 seconds at most to places measured at 20 and 23 seconds, with limits of 77 and 70. A frame
-  of another cluster, which cost a screenshot up to three seconds where a window holds one, is no longer read. The
-  limits stay as the round above set them, and a run in CI measures them again.
+  predate its `settle`, which reads the frames one after the other, each read with its 150 ms between the two reads of
+  the canvases; the third run took it, and measured the place of the details of the nodes of the demo at 148, 154, 156
+  and 209 seconds, the walk on the definitions at 253.5 to 286.1 and the walk on the demo at 231.4 to 334.3. The
+  `settle` of this round reads the frames side by side and leaves unread a frame that does not show, so that it adds
+  nothing to those measures: a screenshot of a page that holds still takes one read of the slowest frame that shows,
+  about 0.2 seconds, the 150 ms and two frames of the page, and a screenshot whose page still moves waits the three
+  seconds at most and one bound of a second more, about four seconds. The catalog gives the walk on the demo 48
+  screenshots at most, 25 of them in its place of the details of the nodes, and the walk on the definitions 126 at most,
+  79 of them in its trees. The details of the nodes of the demo keep 322 seconds for 209 at most, more than one and a
+  half times (313.5); were each of their 25 screenshots to wait its four seconds, the place would end within 307
+  seconds. The trees of the definitions, measured at 101 seconds before the `settle` of the round above, take 117 at 0.2
+  seconds a screenshot, of their 235. Only the overview draws charts, five screenshots at most on the definitions and
+  three on the demo, which add 21 and 13 seconds at most to places measured at 20 and 23 seconds, whose limits are 77
+  seconds and 70. A frame of another cluster, which cost a screenshot up to three seconds where a window holds one, is
+  no longer read. The limits stay as the round above set them, one and a half times the slowest of the four runs or
+  more, and a run in CI measures them again.
 
 Each new or changed case of this round was seen failing once against the code before it, or under a mutation printed
 in the log of the round, in a copy of the worktree with the module cache of Vitest off. What only a run shows of it:
