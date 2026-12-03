@@ -4857,3 +4857,18 @@ CI of 43e3283 (46980356331) and the run of its screenshots and planted write
   Clusters that it counts waits; that holds now until the first pass alone.
   Unit cases of the filter and of the page, each seen failing on the code
   before (`countOf` of `overview-filter.ts`); step 1 keeps its check.
+- **Step 2, the page across in a window 1024 px wide.** Measured on the page
+  with every state: the page gives the list 673 px there, and the head of the
+  host, which no element clips, needed 735 px, its 8 px before the first cell,
+  its cell of the menu, 55 px, and the columns at their smallest, 672 px, the
+  minimums of the page of the Clusters; so the page scrolled 48 px across. The
+  buttons of the column Through that the step logged reach past the page but
+  are clipped by their cells, and draw no width. The columns of state keep
+  their room, and those of the domain shrink further: the name to 5em, the
+  namespace to 4em, Where to 5.5em and the age to 3.5em, 658 px in all with
+  the head of the host. A unit case of the stylesheet adds them up against the
+  673 px, seen failing with the minimums before (735 px). Also measured, and
+  left as it is: at 1280 px the table of "Why", beside "What is changing",
+  has 429 px and its columns 434 at their smallest, so it scrolls 5 px inside
+  itself, which step 2 does not read, since it reads the part and not its
+  table.

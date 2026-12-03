@@ -405,4 +405,23 @@ describe("the columns of the list of the overview (SPEC-0006, P6)", () => {
       expect(columns.get("name")?.shrink, name).toBeLessThan(columns.get(name)?.shrink ?? 0);
     }
   });
+
+  // In a window 1024 px wide the page gives the list 673 px, of which the head of the host takes 8 px before its first
+  // cell and its cell of the menu 55 px, at 14 px to the em, as the session of the overview measured them in Freelens
+  // 2.1.0: the columns at their smallest, those of state at their room and those of the domain at their minimum, fit
+  // in the rest, or the head of the list reaches past the page, which scrolls across (P6, P16; step 2 of the session).
+  it("fit at their smallest in the width that the page gives the list in a window 1024 px wide, so that the page does not scroll across (P6, P16)", () => {
+    const em = 14;
+    const px = (length: string | undefined) => {
+      const match = /^([\d.]+)em$/.exec(length?.trim() ?? "");
+
+      if (match === null) throw new Error(`Not a length in em: ${length}`);
+      return Number(match[1]) * em;
+    };
+    const smallest = [...columns.values()].map((column) =>
+      column.shrink === 0 ? Math.max(px(column.basis), px(column.minWidth)) : px(column.minWidth),
+    );
+
+    expect(smallest.reduce((sum, width) => sum + width, 0) + 8 + 55).toBeLessThanOrEqual(673);
+  });
 });

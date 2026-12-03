@@ -194,6 +194,10 @@
   min-height: 0;
 }
 
+// The columns of the list fit, at their smallest, in the width that the page gives the list in a window 1024 px wide,
+// 673 px in Freelens 2.1.0, of which the head of the host takes 8 px before its first cell and its cell of the menu
+// 55 px: the columns of state keep their room, 24.5em, and those of the domain shrink to minimums that leave the rest,
+// so that the page does not scroll across (P6, P16), where the minimums of the page of the Clusters needed 735 px.
 .layout {
   flex: 1 1 auto;
   min-height: 0;
@@ -204,18 +208,18 @@
 
     &.name {
       flex: 3 0.5 12em;
-      min-width: 6em;
+      min-width: 5em;
     }
 
     &.namespace {
       flex: 2 2 9em;
-      min-width: 5em;
+      min-width: 4em;
     }
 
     // The objects that need a look, kind by kind: cut with an ellipsis, its tooltip carrying them.
     &.where {
       flex: 4 2 14em;
-      min-width: 8em;
+      min-width: 5.5em;
     }
 
     &.activity {
@@ -235,7 +239,7 @@
 
     &.age {
       flex: 0.5 1 4.5em;
-      min-width: 4.5em;
+      min-width: 3.5em;
     }
   }
 }
