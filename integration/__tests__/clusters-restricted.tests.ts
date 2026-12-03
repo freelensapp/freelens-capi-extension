@@ -73,6 +73,7 @@ import {
   catalogLists,
   connectApp,
   disconnectCluster,
+  environmentStep,
   expectNoKamajiExtension,
   extensionPageAddress,
   installExtension,
@@ -583,18 +584,23 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
 
     const app = session;
 
-    // `vi.waitFor`, as in `grant`: Vitest refuses `expect.poll` in a hook.
-    await vi.waitFor(
-      async () => {
-        if (!(await catalogLists(app, IDENTITY.context))) {
-          throw new Error(
-            `The catalog does not list ${IDENTITY.context}: add the folder ${folder} in Kubeconfig Syncs of the profile of Freelens dev`,
-          );
-        }
-      },
-      { timeout: 120 * 1000, interval: 1000 },
-    );
-    frame = await openCluster(session, IDENTITY.context);
+    // The catalog that does not list the identity, or its frame that does not start, is a failure of the environment
+    // (SPEC-0007, P16), with the message that it had, as for the kind cluster (`openKindCluster`).
+    frame = await environmentStep(async () => {
+      // `vi.waitFor`, as in `grant`: Vitest refuses `expect.poll` in a hook.
+      await vi.waitFor(
+        async () => {
+          if (!(await catalogLists(app, IDENTITY.context))) {
+            throw new Error(
+              `The catalog does not list ${IDENTITY.context}: add the folder ${folder} in Kubeconfig Syncs of the profile of Freelens dev`,
+            );
+          }
+        },
+        { timeout: 120 * 1000, interval: 1000 },
+      );
+
+      return openCluster(app, IDENTITY.context);
+    });
     frameHost = new URL(frame.url()).host;
     // The read of the providers, which every view makes, is refused over the whole cluster in every case, and in each
     // namespace of the filter that its second load reads where the access grants it nothing (SPEC-0006, P3, "With a

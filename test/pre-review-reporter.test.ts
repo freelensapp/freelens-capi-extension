@@ -333,4 +333,13 @@ describe("the failures of the environment that the helpers of the sessions raise
     expect(session).toContain("await environmentStep(() => cluster.kamajiExtension());");
     expect(session).not.toMatch(/await cluster\.kamajiExtension\(\)/);
   });
+
+  it("wait for the catalog to list the restricted identity and open its cluster in the session of the restricted identity through one step of the environment, read as text: the session drives Freelens, which no unit case starts", () => {
+    const session = readFileSync("integration/__tests__/clusters-restricted.tests.ts", "utf8");
+
+    expect(session).toMatch(
+      /frame = await environmentStep\(async \(\) => \{\s*(?:\/\/[^\n]*\s*)*await vi\.waitFor\([\s\S]*?catalogLists\(app, IDENTITY\.context\)[\s\S]*?\);\s*return openCluster\(app, IDENTITY\.context\);\s*\}\);/,
+    );
+    expect(session).not.toMatch(/frame = await openCluster\(/);
+  });
 });
