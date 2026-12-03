@@ -17,7 +17,11 @@ import PreReviewReporter, {
   runEndLines,
   SESSIONS_FILE_VARIABLE,
 } from "../e2e/scripts/pre-review-reporter.mts";
-import { EnvironmentFailure, installExtension } from "../integration/__tests__/extension-helpers";
+import {
+  EnvironmentFailure,
+  expectNoKamajiExtension,
+  installExtension,
+} from "../integration/__tests__/extension-helpers";
 
 import type { TestCase, TestModule } from "vitest/node";
 
@@ -261,6 +265,19 @@ describe("the failures of the environment that the helpers of the sessions raise
     expect((error as Error).name).toBe("EnvironmentFailure");
     expect((error as Error).cause).toBeInstanceOf(errors.TimeoutError);
     expect((error as Error).message).toBe(((error as Error).cause as Error).message);
+    expect(caseLine(FILE, "a case", "failed", [{ name: (error as Error).name }]).outcome).toBe("environment");
+  });
+
+  it("raise the EnvironmentFailure of a page with no API of the host in the process of the session, since the function that runs in the page knows no class of the helpers", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    const error: unknown = await expectNoKamajiExtension({ window: windowOf({}) } as AppSession).then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    );
+
+    expect(error).toBeInstanceOf(EnvironmentFailure);
+    expect((error as Error).message).toBe("The page has no Renderer API");
     expect(caseLine(FILE, "a case", "failed", [{ name: (error as Error).name }]).outcome).toBe("environment");
   });
 });

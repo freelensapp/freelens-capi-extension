@@ -592,7 +592,13 @@ async function rootPage(browser: Browser): Promise<Page> {
       .find((page) => URL.canParse(page.url()) && new URL(page.url()).hostname === "renderer.freelens.app");
 
     if (page) {
-      await page.waitForFunction(() => globalThis.FreelensExtensionApi?.Renderer !== undefined, null, viewTimeout);
+      // A window whose API does not come is an application with no API, a failure of the environment (SPEC-0007, P16),
+      // with the message that the wait had.
+      await page
+        .waitForFunction(() => globalThis.FreelensExtensionApi?.Renderer !== undefined, null, viewTimeout)
+        .catch((error: unknown) => {
+          throw new EnvironmentFailure(error instanceof Error ? error.message : String(error), { cause: error });
+        });
 
       return page;
     }
@@ -610,15 +616,18 @@ async function rootPage(browser: Browser): Promise<Page> {
  */
 async function navigate(window: Page, url: string) {
   console.log(`navigate to ${url}`);
-  await window.evaluate((url) => {
-    const renderer = globalThis.FreelensExtensionApi.Renderer;
 
-    if (!renderer) {
-      throw new EnvironmentFailure("The page has no Renderer API");
-    }
+  // The function runs in the page, from its text, where no class of this module is defined: it says whether the page
+  // has the API, and the failure of the environment is raised here (SPEC-0007, P16).
+  const navigated = await window.evaluate((url) => {
+    const renderer = globalThis.FreelensExtensionApi?.Renderer;
 
+    if (!renderer) return false;
     renderer.Navigation.navigate(url);
+    return true;
   }, url);
+
+  if (!navigated) throw new EnvironmentFailure("The page has no Renderer API");
 }
 
 /**
