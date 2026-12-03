@@ -45,6 +45,7 @@ import {
 import {
   checkEntry,
   checkResize,
+  expandRootEntry,
   followReferences,
   leaveEntry,
   openEntry,
@@ -243,6 +244,8 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
       // The walk installs no Kamaji extension: the row Tenant is the text of an extension not enabled (SPEC-0028, P17).
       await expectNoKamajiExtension(session);
       frame = await openKindCluster(session);
+      // The root entry of the sidebar expanded before the first screenshot, so that each shows its active child (P12).
+      await expandRootEntry(frame);
     } catch (error) {
       // What keeps the walk from starting is a failure of its environment, which its closing line says (P16).
       environmentFailure = `the start of the walk: ${error instanceof Error ? error.message : String(error)}`;

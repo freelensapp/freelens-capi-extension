@@ -129,7 +129,7 @@ import {
   refusedProviderReads,
   wrongAnswers,
 } from "./restricted-access";
-import { makeScreenshotsFolder, shoot } from "./theme-shots";
+import { makeScreenshotsFolder, screenshotsFolder, settle as settleForShot, shoot } from "./theme-shots";
 import { EXPECTED_TREES, outlineRows, RESTRICTED_TREES, TENANT_NOT_ENABLED } from "./tree-expectations";
 import { outlineOfRows, outlineTextOf } from "./tree-outline";
 import {
@@ -468,7 +468,10 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
   // Takes a screenshot of the root window into the folder of the screenshots, when there is one, through the helper
   // that the walk of the pass before a milestone review and the session of the tree share (SPEC-0007, P8).
   async function shot(name: string) {
+    if (screenshotsFolder() === undefined) return;
     makeScreenshotsFolder();
+    // No tooltip open and the page at its top, as the walk photographs (SPEC-0007, P12).
+    expect(await settleForShot(opened().session.window), `restricted-${name}.png`).toEqual([]);
     await shoot(opened().session.window, `restricted-${name}.png`);
   }
 

@@ -44,6 +44,81 @@ export async function shoot(window: Page, file: string): Promise<string | undefi
   return at;
 }
 
+// The pages of the extension, each of which scrolls its whole view, and whose ancestors that scroll are the page of the
+// host: the scroller of the page, which a screenshot shows from its top, as P12 has every list at its top.
+const PAGES = '[data-testid="capi-overview-page"], [data-testid="capi-clusters-page"], [data-testid="capi-tree-page"]';
+// A tooltip of the host, or of the extension through it, that shows.
+const TOOLTIPS = '[role="tooltip"], .Tooltip';
+
+// What a screenshot of a whole view fixes first (SPEC-0007, P12): the pointer away from the rows, and so no tooltip open,
+// which it waits for; and the scroller of the page at its top in every frame, the page of the extension and each of its
+// ancestors that scrolls, reset as P12 resets the lists and read back. It gives what still does not hold after three
+// seconds, which the walk takes as a failure of its environment, as it takes a screenshot of the large size that is not
+// of that size (F3), and a session as a failure of its case.
+export async function settle(window: Page): Promise<string[]> {
+  const deadline = Date.now() + 3000;
+  let problems: string[] = [];
+
+  await window.mouse.move(1, 1);
+  do {
+    problems = [];
+    for (const frame of window.frames()) {
+      const found = await frame
+        .evaluate(
+          async ({ pages, tooltips }) => {
+            const scrollers = new Set<Element>();
+
+            for (const page of document.querySelectorAll(pages)) {
+              for (let at: Element | null = page; at !== null; at = at.parentElement) scrollers.add(at);
+            }
+            if (document.scrollingElement !== null) scrollers.add(document.scrollingElement);
+            for (const scroller of scrollers) if (scroller.scrollTop > 0) scroller.scrollTop = 0;
+            await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+
+            const shown = (element: Element) => {
+              const box = element.getBoundingClientRect();
+              const style = getComputedStyle(element);
+
+              return (
+                box.width > 0 &&
+                box.height > 0 &&
+                box.right > 0 &&
+                box.bottom > 0 &&
+                box.left < innerWidth &&
+                box.top < innerHeight &&
+                style.display !== "none" &&
+                style.visibility !== "hidden" &&
+                Number(style.opacity) > 0
+              );
+            };
+
+            return {
+              scrolled: [...scrollers]
+                .filter((scroller) => scroller.scrollTop > 0)
+                .map(
+                  (scroller) =>
+                    `${scroller.getAttribute("data-testid") ?? scroller.tagName.toLowerCase()} scrolled by ${Math.round(scroller.scrollTop)} px`,
+                ),
+              open: [...document.querySelectorAll(tooltips)]
+                .filter(shown)
+                .map((tooltip) => (tooltip.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 60)),
+            };
+          },
+          { pages: PAGES, tooltips: TOOLTIPS },
+        )
+        // A frame that went away while it was read holds nothing of the screenshot.
+        .catch(() => ({ scrolled: [] as string[], open: [] as string[] }));
+
+      problems.push(
+        ...found.scrolled.map((scrolled) => `the page is not at its top: ${scrolled}`),
+        ...found.open.map((text) => `a tooltip is open: "${text}"`),
+      );
+    }
+    if (problems.length > 0) await new Promise((done) => setTimeout(done, 100));
+  } while (problems.length > 0 && Date.now() < deadline);
+  return problems;
+}
+
 // What a frame shows of the active theme: its name, its type, and whether the body carries the class of a light theme.
 export interface ShownTheme {
   readonly name: string | undefined;

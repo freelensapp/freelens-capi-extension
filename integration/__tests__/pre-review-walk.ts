@@ -67,7 +67,7 @@ import {
   selectNamespaces,
 } from "./extension-helpers";
 import { CLUSTER_SIDEBAR, entryBeforeOpening, ROOT_ENTRY } from "./extension-pages";
-import { shoot } from "./theme-shots";
+import { settle, shoot } from "./theme-shots";
 import { lineProblems, partsProblems } from "./tree-checks";
 import {
   allRows,
@@ -1732,6 +1732,21 @@ export async function checkKeyboard(
   return { problems, measured: keys.measured, read: controls.length };
 }
 
+// Expands the root entry of the sidebar, "Cluster API", at the start of a walk, before its first screenshot, so that
+// every screenshot shows the entry of the page that is open, which the host draws only while its parent is expanded,
+// and which a new profile does not keep, while its storage of the sidebar keeps it for the rest of the walk (P12): the
+// link of the root entry is clicked only while its first child is not drawn, and opens the page of the Clusters before
+// the first entry of the walk opens its own way.
+export async function expandRootEntry(frame: Frame): Promise<void> {
+  const root = entryBeforeOpening(extensionPageAddress("")) ?? "";
+  const sidebar = frame.getByTestId(CLUSTER_SIDEBAR);
+  const child = sidebar.getByTestId(`${root.slice(0, -ROOT_ENTRY.length)}overview`);
+
+  await sidebar.getByTestId(root).waitFor({ state: "visible", timeout: 60 * 1000 });
+  if ((await child.count()) === 0) await sidebar.getByTestId(`link-for-${root}`).click();
+  await child.waitFor({ state: "visible", timeout: 60 * 1000 });
+}
+
 // The records of a walk under the command (P13): the file that `TEST_PRE_REVIEW_RECORDS` names, in the folder of the
 // theme, with the variable the walk knows that it runs under the command, which photographs and makes the check of the
 // resize; none in the suite of a pull request.
@@ -1805,6 +1820,11 @@ export async function photograph(
       await slid(target.frame);
 
       const file = shotName(entry, shot, width);
+
+      // No tooltip open and the page at its top, each read back: what does not hold is a failure of the environment,
+      // as a screenshot of the large size that is not of that size (P12; F3).
+      environment.push(...(await settle(window)).map((problem) => `${entryName(entry)}: ${file}: ${problem}`));
+
       const at = await shoot(window, file);
 
       if (width !== 1280 && entry.rules.includes("overlap")) {
