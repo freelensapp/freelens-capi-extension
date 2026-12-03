@@ -3,21 +3,25 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// The planted runs of the walk of the pass before a milestone review on the cluster of the definitions (SPEC-0007,
-// "Seen failing"): each case, set by a variable `TEST_PLANT_<NAME>` that counts only when it holds a value, opens one
-// entry of the catalog and runs the readers and the functions of the checks on it twice, first on the page as it is,
-// where the words of the plant must not be found, then after it plants a defect in the page, where they must, so that
-// the plant alone fails its check; it undoes what it planted by loading the page again, also when the check did not
-// fail. A plant changes the page itself, an element removed, emptied, moved or replaced by a copy of itself, or a style
-// set on the element, and that element is the one that the reader of its check reads, found by the test ids that the
-// sessions of the views use, never by the words that the reader looks for; a plant on the rows of a list follows its
-// row. The planted builds `COLOR`, `DEAD_LINK`, `MISSING_ROW` and `NO_FOCUS_BACK` are no case of this session: each is
-// a patch of the views, kept on the throwaway branch that sees the plants fail, and the walk itself,
-// `pre-review.tests.ts`, or `pre-review-real.tests.ts` for `NO_FOCUS_BACK`, fails on the build made from it (SPEC-0007,
-// "Notes and deviations"). `NO_RESET` skips the resets of the check of the resize, which runs under the command alone,
-// and gives every column back itself once the check has failed. The plants of the keyboard path, `NO_OUTLINE` and
-// `NO_ENTER`, run on the demo cluster, where the keyboard path runs, in a part of their own, with
-// `TEST_KIND_CLUSTER_NAME` naming it (P11; F10).
+// The planted runs of the walk of the pass before a milestone review, on the cluster of the definitions and on the
+// demo cluster (SPEC-0007, "Seen failing"): each case, set by a variable `TEST_PLANT_<NAME>` that counts only when it
+// holds a value, opens one entry of the catalog and runs the readers and the functions of the checks on it twice, first
+// on the page as it is, where the words of the plant must not be found, then after it plants a defect in the page,
+// where they must, so that the plant alone fails its check; it undoes what it planted by loading the page again, also
+// when the check did not fail. A plant changes the page itself, an element removed, emptied, moved or replaced by a
+// copy of itself, or a style set on the element, and that element is the one that the reader of its check reads, found
+// by the test ids that the sessions of the views use, never by the words that the reader looks for; a plant on the rows
+// of a list follows its row. The planted builds `COLOR`, `DEAD_LINK`, `MISSING_ROW` and `NO_FOCUS_BACK` are no case of
+// this session: each is a patch of the views, kept on the throwaway branch that sees the plants fail, and the walk
+// itself, `pre-review.tests.ts`, or `pre-review-real.tests.ts` for `NO_FOCUS_BACK`, fails on the build made from it
+// (SPEC-0007, "Notes and deviations"). `NO_RESET` skips the resets of the check of the resize, which runs under the
+// command alone, and gives every column back itself once the check has failed.
+//
+// The cases above run on the cluster of the definitions. A run with `TEST_KIND_CLUSTER_NAME` naming the demo cluster
+// runs the two parts at the end of the file instead, each case on its variable: the plants of the keyboard path,
+// `NO_OUTLINE`, `NO_ENTER` and the keyboard half of `MISSING_PART`, which run on the demo cluster alone, where the
+// keyboard path runs (P11; F10), and the plants that write to no cluster, on one entry of the demo each, since the walk
+// of the demo has its own wiring of the readers, of the recorder and of the keyboard path.
 //
 // This session is no module of the walk and no session that the command of the pass runs (P1): in a normal run every
 // case is skipped. The two writes, `WRITE` and `WRITE_CORE`, label an object of the fixtures through the API of the
@@ -26,7 +30,7 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDefinitions, openRealProject } from "../../e2e/scripts/commands.mts";
-import { CATALOG } from "../../e2e/scripts/pre-review-catalog.mts";
+import { CATALOG, DEMO_NAMESPACE } from "../../e2e/scripts/pre-review-catalog.mts";
 import { storageFileOf, storageProblems, storedColumns } from "../../e2e/scripts/pre-review-checks.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
 import {
@@ -416,7 +420,8 @@ async function open(): Promise<DefinitionsSession | undefined> {
 const VARIABLES = [...PLANTS.map((plant) => plant.name), "NO_RESET", "WRITE", "WRITE_CORE"].map(
   (name) => `TEST_PLANT_${name}`,
 );
-// A run on the demo cluster, which `TEST_KIND_CLUSTER_NAME` names, runs the plants of the keyboard path alone, below.
+// A run on the demo cluster, which `TEST_KIND_CLUSTER_NAME` names, runs the two parts below, those of the keyboard path
+// and of the plants that write to no cluster, and none of the cases above.
 const onDemo = process.env.TEST_KIND_CLUSTER_NAME === "freelens-capi-management";
 const planted = !onDemo && VARIABLES.some((name) => process.env[name]);
 const definitions = planted && (await appReady({ cluster: true, namespace: healthy })) ? await open() : undefined;
@@ -747,7 +752,7 @@ async function openDemo() {
   } catch (error) {
     if (process.env.CI) throw error;
     console.warn(
-      `Skipping the plants of the keyboard path: the demo cluster cannot be reached through the scripts: ${error instanceof Error ? error.message : error}`,
+      `Skipping the plants of the demo cluster: it cannot be reached through the scripts: ${error instanceof Error ? error.message : error}`,
     );
     return undefined;
   }
@@ -815,6 +820,145 @@ describe.skipIf(demoProject === undefined)(
             console.log(`${plant.name}, after the plant: ${planted.problems.join("\n")}`);
             expect(planted.problems.some((problem) => plant.words.test(problem))).toBe(true);
           } finally {
+            await reloadClusterFrame(walk.session, walk.frame).catch(() => undefined);
+          }
+        },
+        300 * 1000,
+      );
+    }
+  },
+);
+
+// The plants that write to no cluster also run on the demo cluster, on one entry each, with `TEST_KIND_CLUSTER_NAME`
+// naming it, since the walk of the demo has its own wiring of the readers, of the recorder and of the keyboard path
+// (SPEC-0007, "Seen failing"). Each plant of the list below is the plant of the same name above, on the entry of the
+// demo that has the rule of its check: the page of the Clusters in `default` for the plants on its rows and on its
+// page, and the details of `freelens-capi-md` for the plants on its row Tree. Four have no case here, each for its own
+// reason. `NO_RESET`: the check of the resize runs under the command on the page of the Clusters of the cluster of the
+// definitions alone, and no entry of the demo has the rule of the resize. `NO_EMPTY_STATE`: no entry of the demo has
+// the rule of the empty state. `LOW_CONTRAST`: it needs the profile in `high-contrast` and a mark of Unknown beside a
+// mark of a mixed tone, and TRY-IT.md lists no mark of Unknown among those of the demo. The parts half of
+// `MISSING_PART`: its variable runs the keyboard half above on this cluster, which removes the row Tree as well, so
+// that a run holds one case of the plant. Every case runs the check on the page as it is first, where the words of the
+// plant must not be found, then plants, then runs it again, and undoes the plant by loading the frame again, as the
+// cases of the definitions do.
+const DEMO_PLANT_NAMES = [
+  "BORDER",
+  "EMPTY_CELL",
+  "RAW_DIGITS",
+  "TWO_LINES",
+  "PARTS_TOGETHER",
+  "NO_TOOLTIP",
+  "OVERFLOW",
+  "EMPTY_ROW",
+  "NESTED_LINK",
+  "OVERLAP",
+  "PAGE_ERROR",
+  "FAILED_REQUEST",
+];
+
+function demoEntryOf(place: string, state: string): Entry {
+  const found = CATALOG.find((entry) => entry.cluster === "demo" && entry.place === place && entry.state === state);
+
+  if (found === undefined) throw new Error(`No entry ${place} ${state} of the demo in the catalog`);
+  return found;
+}
+
+const DEMO_PLANTS: readonly Plant[] = PLANTS.filter((plant) => DEMO_PLANT_NAMES.includes(plant.name)).map((plant) => ({
+  ...plant,
+  entry: plant.entry.place === "clusters" ? demoEntryOf("clusters", "demo") : demoEntryOf(plant.entry.place, "demo-md"),
+}));
+
+const demoPlanted = onDemo && !keyboardPlanted && DEMO_PLANTS.some((plant) => process.env[`TEST_PLANT_${plant.name}`]);
+const demoPlantsProject = demoPlanted && (await appReady({ cluster: false })) ? await openDemo() : undefined;
+
+describe.skipIf(demoPlantsProject === undefined)(
+  "the plants of the walk of the pass on the demo cluster (SPEC-0007, Seen failing)",
+  () => {
+    let session: AppSession | undefined;
+    let frame: Frame | undefined;
+    let responses: ReturnType<typeof recordResponses> | undefined;
+    // The themes that the two frames show, read once the cluster is open, as the cases of the definitions read them.
+    let themes: string[] = [];
+
+    function target(): WalkTarget {
+      if (!session || !frame) throw new Error("The demo cluster is not open");
+      return { session, frame, everyState: [DEMO_NAMESPACE], withNoCluster: DEMO_NAMESPACE, theme: themes[0] ?? "" };
+    }
+
+    beforeAll(async () => {
+      session = await connectApp();
+      await session.window.setViewportSize(VIEWPORT);
+      responses = recordResponses(session.window);
+      await installExtension(session);
+      // The plants install no Kamaji extension, as the walk of the demo installs none (SPEC-0028, P17).
+      await expectNoKamajiExtension(session);
+      frame = await openKindCluster(session);
+      themes = (
+        await checkTheme([
+          ["the root frame", session.window],
+          ["the frame of the cluster", frame],
+        ])
+      ).map((theme) => theme.name ?? "");
+    }, 300 * 1000);
+
+    afterAll(async () => {
+      // A planted error is what a case expects, so the end logs the errors and does not fail on them.
+      const errors = await session?.stopCollecting().catch(() => [] as string[]);
+
+      console.log(`the errors of the plants: ${JSON.stringify(errors ?? [])}`);
+      responses?.stop();
+      if (session) {
+        await disconnectKindCluster(session).catch(() => undefined);
+        await session.close();
+      }
+      demoPlantsProject?.close();
+    }, 300 * 1000);
+
+    for (const plant of DEMO_PLANTS) {
+      it.runIf(process.env[`TEST_PLANT_${plant.name}`])(
+        `plants ${plant.name} on the ${plant.entry.place} of the demo, and its check fails`,
+        async () => {
+          const walk = target();
+          const check = async (root: Locator, since: number, errorsBefore: number) =>
+            (
+              await checkEntry(walk, plant.entry, root, {
+                since,
+                responses: (from) => responses?.responses(from) ?? [],
+                width: VIEWPORT.width,
+                errorsBefore,
+              })
+            ).problems;
+
+          try {
+            await walk.session.window.setViewportSize(VIEWPORT);
+
+            const opened = Date.now();
+            const errorsAtOpen = (await walk.session.errors()).length;
+            const root = await openEntry(walk, plant.entry);
+            // First the page as it is: the check of the plant holds there, so that the plant alone makes it fail.
+            const without = await check(root, opened, errorsAtOpen);
+
+            console.log(`${plant.name}, before the plant: ${without.join("\n")}`);
+            expect(
+              without.filter((problem) => plant.words.test(problem)),
+              `${plant.name}: the check fails on the page before the plant`,
+            ).toEqual([]);
+
+            const since = Date.now();
+            const errorsBefore = (await walk.session.errors()).length;
+
+            // The line broken on purpose, in words and as the code that broke it.
+            console.log(`planted ${plant.name}: ${await plant.plant(walk.frame)}`);
+
+            const problems = await check(root, since, errorsBefore);
+
+            console.log(`${plant.name}, after the plant: ${problems.join("\n")}`);
+            expect(problems.some((problem) => plant.words.test(problem))).toBe(true);
+          } finally {
+            // The undo, also when the check did not fail as it should: the size of the window, and the page loaded
+            // again, with the helper that the sessions load a frame with.
+            await walk.session.window.setViewportSize(VIEWPORT).catch(() => undefined);
             await reloadClusterFrame(walk.session, walk.frame).catch(() => undefined);
           }
         },
