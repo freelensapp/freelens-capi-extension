@@ -4176,5 +4176,37 @@ the sidebar with the overview open, and the length of the place of the
 overview; and the restricted session with the emptying in the step of its hook
 and the steps of case 14.
 
+The three planted runs of the command that need the application ("Seen failing"), made in the third pull request for
+a throwaway branch that is no part of it, one branch for each, since the third needs a run where every check holds.
+Each is a patch of that pull request, applied with `git apply`, that narrows the defaults of the step of the workflow
+that reads the walks of a run, which a run of a pull request takes, having no inputs, so that a draft pull request from
+the throwaway branch walks the one walk that the plant needs; once the workflow is on `main`, the first and the third
+are a dispatch of `main` with those inputs, with no patch, and the second a dispatch of its branch. Until each has run
+and failed where it should, none is written down as seen failing:
+
+- **A theme that the host does not have**: the walks of the run are `no-such-theme:dark` on the cluster of the
+  definitions alone, whose job seeds the profile with that theme and its variant; Freelens falls back to its default
+  theme, so the case of the theme finds `freelens` in both frames (R4). Its walk of the second form must end with 2,
+  "The walk ends with 2", its records closed by a failure of the environment, `the theme of the walk: the root frame:
+  expected 'freelens' to be 'no-such-theme' ...`, with no entry opened and no screenshot; and the last job with 2, the
+  first line of its report "The environment failed: no-such-theme-dark definitions: the theme of the walk: ...".
+- **An application started on another profile**: a build of the command whose start of Freelens dev gives it
+  `<profile>-other`, a folder under the temporary directory that Freelens takes, in place of the profile that the
+  command made, with the walks of the run `freelens:dark` on the cluster of the definitions alone, so that the job of
+  the first form runs one theme. The first form must stop at the check of the profile with 2, before it applies the
+  fixtures and before a session opens a cluster: the records of its walk hold the measures of the build, the start and
+  the end alone and the closing line "The application took the profile <temporary>/freelens-capi-pre-review-...-other/
+  FreelensDev, not the one of the pass, <temporary>/freelens-capi-pre-review-.../FreelensDev", which is the first line
+  of its report after "The environment failed: freelens-dark definitions:", and the last job ends with 2 with the same
+  line.
+- **`--walk-only` on a run where every check holds**: the walks of the run are `freelens:dark` on the demo cluster
+  alone, which takes every size, with `--walk-only` given to the walk and to the third form. Its walk must end with 3,
+  green, its file of the sessions closed with no session of the views; and the last job with 3, green, the first line
+  of its report "Incomplete by request: the theme freelens-light was not asked; the theme high-contrast-dark was not
+  asked; the theme high-contrast-light was not asked; the cluster definitions was not asked; --walk-only left out the
+  sessions of the views", with no row of a session. The run of the pull request itself, whose walk of `freelens` dark
+  on the demo cluster takes the same sizes with the sessions, is the run where every check holds: that walk must end
+  with 0 there, which the second form can give now that one walk is judged on its theme and its cluster alone (above).
+
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).
