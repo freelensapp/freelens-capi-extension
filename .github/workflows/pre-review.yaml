@@ -1015,7 +1015,8 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
 
       # Each folder in a folder of its own, by the name of its artifact: a folder of a walk holds the line of its run at
-      # its top, which two folders would otherwise share.
+      # its top, which two folders would otherwise share. download-artifact extracts a pattern that matches one artifact
+      # alone into the path itself, so that the path is then the one folder of the run.
       - name: Download the folders of the walks
         uses: actions/download-artifact@v8
         continue-on-error: true
@@ -1024,19 +1025,16 @@ jobs:
           path: ${{ runner.temp }}/walks
 
       # The third form, given the walks that the run asked (P4, P16), writes the report of the folders as one run; a run
-      # whose walks left no folder gets one too, with every walk that it asked held by no folder.
+      # whose walks left no folder gets one too, from an empty folder, with every walk that it asked held by no folder.
       - name: Write the report
         id: report
         run: |
           mkdir -p "${RUNNER_TEMP}/walks"
           folders=()
-          for folder in "${RUNNER_TEMP}"/walks/*/; do
+          for folder in "${RUNNER_TEMP}"/walks/pre-review-walk-*/; do
             if [ -d "${folder}" ]; then folders+=("${folder}"); fi
           done
-          if [ "${#folders[@]}" -eq 0 ]; then
-            mkdir -p "${RUNNER_TEMP}/walks/none"
-            folders=("${RUNNER_TEMP}/walks/none")
-          fi
+          if [ "${#folders[@]}" -eq 0 ]; then folders=("${RUNNER_TEMP}/walks"); fi
           read -r -a asked <<< "${ASKED}"
           status=0
           if [ "${WALKS}" != success ]; then
@@ -1069,14 +1067,16 @@ jobs:
             echo "${failed:-None.}"
           } >> "${GITHUB_STEP_SUMMARY}"
 
+      # Every screenshot of the folders of the walks into the folder of its theme beside the report, whichever way the
+      # folders were extracted: the folder that holds a screenshot is always that of its theme (P12).
       - name: Gather the screenshots with the report
         if: always()
         run: |
-          mkdir -p "${RUNNER_TEMP}/pre-review"
-          for folder in "${RUNNER_TEMP}"/walks/*/; do
-            if [ -d "${folder}" ]; then
-              (cd "${folder}" && find . -name '*.png' -exec cp --parents {} "${RUNNER_TEMP}/pre-review/" \;)
-            fi
+          mkdir -p "${RUNNER_TEMP}/pre-review" "${RUNNER_TEMP}/walks"
+          find "${RUNNER_TEMP}/walks" -name '*.png' -type f | while read -r shot; do
+            theme="$(basename "$(dirname "${shot}")")"
+            mkdir -p "${RUNNER_TEMP}/pre-review/${theme}"
+            cp "${shot}" "${RUNNER_TEMP}/pre-review/${theme}/"
           done
 
       # The report and every screenshot, one artifact kept 30 days, as the maintainer decided on 2026-12-01; a review

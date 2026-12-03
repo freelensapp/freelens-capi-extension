@@ -5544,6 +5544,64 @@ function preReviewWalks(
   }
 }
 
+// A step of a job of the workflow of the pass run by bash in a folder made for it, which stands for RUNNER_TEMP, with a
+// `pnpm` that records its arguments and ends with the status given, and the files given, made there first.
+function preReviewStep(
+  text: string,
+  job: string,
+  step: string,
+  env: Record<string, string>,
+  files: readonly string[] = [],
+  pnpmStatus = 3,
+): { status: number | null; pnpm: string; outputs: string; files: string[]; stdout: string } {
+  const lines = text.split("\n");
+  const steps = workflowSteps(workflowKeys(lines.slice(lines.indexOf("jobs:") + 1)).get(job)?.block ?? []);
+  const folder = mkdtempSync(join(tmpdir(), "pre-review-step-"));
+
+  try {
+    mkdirSync(join(folder, "bin"));
+    writeFileSync(
+      join(folder, "bin", "pnpm"),
+      `#!/bin/sh\necho "pnpm $*" >> "$RUNNER_TEMP/pnpm"\nexit ${pnpmStatus}\n`,
+      {
+        mode: 0o755,
+      },
+    );
+    writeFileSync(join(folder, "step.sh"), scriptOf(steps.find((each) => each.get("name")?.value === step)));
+    for (const file of files) {
+      mkdirSync(join(folder, file, ".."), { recursive: true });
+      writeFileSync(join(folder, file), file.endsWith(".md") ? (env.REPORT ?? "") : "{}\n");
+    }
+
+    const result = spawnSync("bash", ["-e", "-o", "pipefail", join(folder, "step.sh")], {
+      encoding: "utf8",
+      env: {
+        PATH: `${join(folder, "bin")}:${process.env.PATH}`,
+        RUNNER_TEMP: folder,
+        GITHUB_OUTPUT: join(folder, "output"),
+        ...env,
+      },
+    });
+    const read = (name: string) => (existsSync(join(folder, name)) ? readFileSync(join(folder, name), "utf8") : "");
+    const listed = (at: string): string[] =>
+      existsSync(at)
+        ? readdirSync(at, { withFileTypes: true }).flatMap((each) =>
+            each.isDirectory() ? listed(join(at, each.name)) : [join(at, each.name).slice(folder.length + 1)],
+          )
+        : [];
+
+    return {
+      status: result.status,
+      pnpm: read("pnpm").replaceAll(folder, "<temp>").trim(),
+      outputs: read("output").trim(),
+      files: listed(join(folder, "pre-review")).sort(),
+      stdout: `${result.stdout}${result.stderr}`,
+    };
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
 // The walks of a run as the jobs take them: the first form, its themes, and each walk of a job of the second form with
 // its sizes; a walk in each of the seven jobs of the full pass, the two of freelens on the cluster of the definitions in
 // the one of the first form (P4).
@@ -5793,6 +5851,61 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
       only: "--walk-only",
     });
     expect(walks({ themes: FULL_PASS_THEMES, clusters: "definitions demo", walkOnly: false }).walks).toHaveLength(7);
+  });
+
+  it("gives the third form the folders of the walks as the download leaves them, one artifact in the path itself and several each in a folder of its own, and gathers every screenshot in the folder of its theme", () => {
+    const asked = { ASKED: "--theme freelens:dark --cluster demo --walk-only", WALKS: "success" };
+    const several = [
+      "walks/pre-review-walk-freelens-definitions/run.jsonl",
+      "walks/pre-review-walk-freelens-definitions/freelens-dark/clusters-every-state.png",
+      "walks/pre-review-walk-high-contrast-dark-demo/run.jsonl",
+      "walks/pre-review-walk-high-contrast-dark-demo/high-contrast-dark/clusters-demo-md.png",
+    ];
+
+    expect(preReviewStep(workflow, "report", "Write the report", asked, several)).toMatchObject({
+      status: 0,
+      pnpm: "pnpm pre-review report <temp>/walks/pre-review-walk-freelens-definitions/ <temp>/walks/pre-review-walk-high-contrast-dark-demo/ --theme freelens:dark --cluster demo --walk-only --output <temp>/pre-review",
+      outputs: "status=3",
+    });
+    expect(
+      preReviewStep(workflow, "report", "Write the report", asked, ["walks/run.jsonl", "walks/freelens-dark/a.png"])
+        .pnpm,
+    ).toBe(
+      "pnpm pre-review report <temp>/walks --theme freelens:dark --cluster demo --walk-only --output <temp>/pre-review",
+    );
+    expect(preReviewStep(workflow, "report", "Write the report", asked).pnpm).toBe(
+      "pnpm pre-review report <temp>/walks --theme freelens:dark --cluster demo --walk-only --output <temp>/pre-review",
+    );
+    expect(preReviewStep(workflow, "report", "Write the report", { ...asked, WALKS: "failure" })).toMatchObject({
+      pnpm: "",
+      outputs: "status=2",
+    });
+    expect(preReviewStep(workflow, "report", "Gather the screenshots with the report", {}, several).files).toEqual([
+      "pre-review/freelens-dark/clusters-every-state.png",
+      "pre-review/high-contrast-dark/clusters-demo-md.png",
+    ]);
+    expect(
+      preReviewStep(workflow, "report", "Gather the screenshots with the report", {}, ["walks/freelens-dark/a.png"])
+        .files,
+    ).toEqual(["pre-review/freelens-dark/a.png"]);
+  });
+
+  it("judges the run red on 1 and on 2, and on 3 unless the first verdict of the report is Incomplete by request (P16)", () => {
+    const judged = (status: string, verdict: string) =>
+      preReviewStep(
+        workflow,
+        "report",
+        "Judge the run",
+        { STATUS: status, REPORT: `# Pre-review report\n\n**${verdict}**\n` },
+        ["pre-review/report.md"],
+      ).status;
+
+    expect(judged("0", "Every automated check passed")).toBe(0);
+    expect(judged("1", "FAILED: 1 checks failed")).toBe(1);
+    expect(judged("2", "The environment failed: freelens-dark demo: no folder holds the walk")).toBe(2);
+    expect(judged("3", "Incomplete by request: the cluster definitions was not asked")).toBe(0);
+    expect(judged("3", "Incomplete: 1 rows were not run; the cluster definitions was not asked")).toBe(3);
+    expect(judged("", "Every automated check passed")).toBe(2);
   });
 
   it.each([

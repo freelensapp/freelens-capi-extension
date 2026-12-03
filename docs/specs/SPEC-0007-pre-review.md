@@ -4217,11 +4217,12 @@ each where the spec is silent:
   revised from the durations of the first runs (F7).
 - The folder of every job is uploaded whatever its walk did, as `pre-review-walk-<theme>-<cluster>`, and
   `pre-review-walk-freelens-definitions` for the job of the first form, kept 30 days as the report, whose rows its
-  records back. The last job downloads each into a folder of its own, since each holds the line of its runs at its top;
-  writes the report from an empty folder when no walk left one, so that every walk asked is said to be held by no
-  folder; says that the walks of the run could not be read, with 2 and no report, when the first job failed; puts in
+  records back. The last job downloads each into a folder of its own, since each holds the line of its runs at its top,
+  and takes the folder of the download as the one folder of the run when its pattern matched one artifact alone, which
+  `actions/download-artifact` extracts there; writes the report from that folder, empty, when no walk left one, so that
+  every walk asked is said to be held by no folder; says that the walks of the run could not be read, with 2 and no report, when the first job failed; puts in
   the summary of the run the report up to its checks and every failed row with its lines; gathers every screenshot
-  into the folder of the report, in the folders of their themes; and is green on 3 only when the third line of the
+  into the folder of the report, each in the folder of its theme, which is the folder that holds it in either layout; and is green on 3 only when the third line of the
   report, the first verdict, starts with "Incomplete by request".
 - A new push to a pull request cancels the run that still runs for it; a dispatched run has a group of its own.
 - The third form takes `--theme`, `--cluster` and `--walk-only` as the walks that the run asked, read as the first form
