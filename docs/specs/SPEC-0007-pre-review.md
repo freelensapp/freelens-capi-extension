@@ -49,7 +49,7 @@ from them.
 As in the earlier specs, a path with the prefix `freelens:` is in Freelens at
 `v2.1.0`, and `kit` is the Freelens extension kit at `v0.1.7`, the version that
 this repository followed when this spec read it (AGENTS.md:119-120), though
-AGENTS.md follows `v0.1.8` since. A path with no prefix is a file of this
+AGENTS.md follows `v0.1.9` since. A path with no prefix is a file of this
 repository, with the lines that it has on `main` at `ab0a489`, but for one file:
 the session of the two extensions of SPEC-0028, P18,
 `integration/__tests__/clusters-kamaji.tests.ts`, which came to `main` after
