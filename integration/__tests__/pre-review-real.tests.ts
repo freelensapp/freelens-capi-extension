@@ -203,7 +203,15 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
     }
 
     const found = await health().catch(() => "");
-    const text = ((await row.textContent().catch(() => "")) ?? "").replace(/\s+/g, " ").trim();
+    // The texts of the cells of the row apart and whole, as a person reads them (P14).
+    const text = await row
+      .evaluate((element) =>
+        [...element.children]
+          .map((cell) => ((cell as HTMLElement).innerText ?? cell.textContent ?? "").replace(/\s+/g, " ").trim())
+          .filter((each) => each !== "")
+          .join(" | "),
+      )
+      .catch(() => "");
     const line = `${address}: health ${found || "not read"}${found === SETTLED[state] ? "" : `, not ${SETTLED[state]} after ${SETTLE_MILLISECONDS / 60000} minutes`}; its row: ${text}`;
 
     console.log(`measured: ${line}`);

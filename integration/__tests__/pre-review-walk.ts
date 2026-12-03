@@ -549,7 +549,11 @@ export async function readMarks(root: Locator): Promise<ReadMark[]> {
           : (row.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ??
             (row.id ||
               (row.querySelector(":scope > .name")?.textContent ?? "").trim() ||
-              (row.textContent ?? "").trim().slice(0, 60)));
+              // The texts of its cells apart and whole, as a person reads them (P14).
+              [...row.children]
+                .map((cell) => ((cell as HTMLElement).innerText ?? cell.textContent ?? "").replace(/\s+/g, " ").trim())
+                .filter((text) => text !== "")
+                .join(" | ")));
       // Its place among the marks of its row, or among those of the subtree outside every row.
       const place = (
         row === null
@@ -1533,7 +1537,7 @@ export async function checkKeyboard(
       const label = (each: Element) => {
         const given = each.getAttribute("data-capi-cluster") ?? each.getAttribute("aria-label");
 
-        if (given !== null && given.trim() !== "") return given.trim().slice(0, 60);
+        if (given !== null && given.trim() !== "") return given.trim();
 
         const icons = [...each.querySelectorAll("i, .Icon, .material, [data-icon-name]")]
           .map((icon) => ((icon as HTMLElement).innerText ?? "").trim())
@@ -1544,8 +1548,9 @@ export async function checkKeyboard(
           .filter((line) => line !== "" && !icons.includes(line));
         const text = each.matches("i, .Icon") ? "" : words.join(" ").replace(/\s+/g, " ").trim();
 
+        // Whole, as a person reads it (P14).
         return (
-          text.slice(0, 60) ||
+          text ||
           each.getAttribute("title") ||
           (each.matches("input, textarea") ? each.getAttribute("placeholder") : null) ||
           (each.matches("i, .Icon") ? "an icon" : each.getAttribute("data-testid") || each.tagName.toLowerCase())

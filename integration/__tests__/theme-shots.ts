@@ -64,9 +64,11 @@ const PAGES = '[data-testid="capi-overview-page"], [data-testid="capi-clusters-p
 const TOOLTIPS = '[role="tooltip"], .Tooltip';
 
 // What a screenshot of a whole view fixes first (SPEC-0007, P12): the pointer away from the rows, and so no tooltip open,
-// which it waits for; and the scroller of the page at its top in every frame, the page of the extension and each of its
+// which it waits for; the scroller of the page at its top in every frame, the page of the extension and each of its
 // ancestors that scrolls, reset as P12 resets the lists and read back, unless the case scrolled the view itself to what
-// it photographs (`keepScroll`), whose scroll the screenshot keeps. It gives what still does not hold after three
+// it photographs (`keepScroll`), whose scroll the screenshot keeps; and the animations of the page ended, read back as
+// the scroll is: no chart whose canvas still changes, such as a ring of the overview that the host draws in its opening
+// animation, and no animation or transition of a finite length that runs. It gives what still does not hold after three
 // seconds, which the walk takes as a failure of its environment, as it takes a screenshot of the large size that is not
 // of that size (F3), and a session as a failure of its case.
 export async function settle(
@@ -84,7 +86,7 @@ export async function settle(
       // such as the frame of another cluster that the window keeps hidden, may never run `requestAnimationFrame`, and
       // holds nothing of the screenshot, as a frame that went away while it was read.
       const left = Math.max(500, deadline - Date.now());
-      const nothing = { scrolled: [] as string[], open: [] as string[] };
+      const nothing = { scrolled: [] as string[], open: [] as string[], moving: [] as string[] };
       let timer: NodeJS.Timeout | undefined;
       const read = frame
         .evaluate(
@@ -115,7 +117,42 @@ export async function settle(
               );
             };
 
+            // A chart of the host draws on a canvas, which no animation of the page tells: two reads of each canvas that
+            // shows, a moment apart, differ while it draws.
+            const canvases = [...document.querySelectorAll("canvas")].filter(shown);
+            const pixels = (canvas: HTMLCanvasElement) => {
+              try {
+                return canvas.toDataURL();
+              } catch {
+                return "";
+              }
+            };
+            const before = canvases.map(pixels);
+
+            await new Promise<void>((resolve) => setTimeout(resolve, 150));
+
+            const moving = [
+              ...canvases
+                .filter((canvas, index) => pixels(canvas) !== before[index])
+                .map(
+                  (canvas) =>
+                    `a chart is still drawing: ${canvas.closest("[data-testid]")?.getAttribute("data-testid") ?? "a canvas"}`,
+                ),
+              ...document
+                .getAnimations()
+                .filter(
+                  (animation) =>
+                    animation.playState === "running" &&
+                    Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)),
+                )
+                .map(
+                  (animation) =>
+                    `an animation runs: ${(animation as CSSAnimation).animationName ?? (animation as CSSTransition).transitionProperty ?? "an animation of the page"}`,
+                ),
+            ];
+
             return {
+              moving,
               scrolled: [...scrollers]
                 .filter((scroller) => !keep && scroller.scrollTop > 0)
                 .map(
@@ -144,6 +181,7 @@ export async function settle(
       problems.push(
         ...found.scrolled.map((scrolled) => `the page is not at its top: ${scrolled}`),
         ...found.open.map((text) => `a tooltip is open: "${text}"`),
+        ...found.moving,
       );
     }
     if (problems.length > 0) await new Promise((done) => setTimeout(done, 100));
