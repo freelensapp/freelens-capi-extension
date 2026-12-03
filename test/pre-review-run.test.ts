@@ -848,3 +848,52 @@ describe("the end of a child of the command (SPEC-0007, P2)", () => {
     }
   }, 20000);
 });
+
+describe("the head of the report of a run of both forms (SPEC-0007, P14)", () => {
+  it("says which walks built dist/ and started their application, and which found it and attached to one, by walk when they differ", () => {
+    const output = runFolder({ width: 1280, height: 900 });
+
+    try {
+      // A walk of the second form beside the walk of the first, as the workflow of the pass runs them.
+      mkdirSync(join(output, "high-contrast-dark"));
+      appendFileSync(
+        join(output, "run.jsonl"),
+        `${JSON.stringify({ walk: "high-contrast-dark definitions", commit: "abc", clean: true, built: "found", attached: "http://127.0.0.1:9223", started: "2026-12-03T15:18:09.000Z" })}\n`,
+      );
+      writeFileSync(
+        join(output, "high-contrast-dark", "definitions.records.jsonl"),
+        `${JSON.stringify({ type: "end", how: "ended", started: "2026-12-03T15:18:09.000Z", ended: "2026-12-03T15:21:20.000Z" })}\n`,
+      );
+
+      const head = reportOfRun(
+        [output],
+        { ...runOf(), asked: ["freelens-dark definitions", "high-contrast-dark definitions"] },
+        checkoutOf(),
+      ).text.split("\n");
+
+      expect(head.find((line) => line.startsWith("- Extension: "))).toBe(
+        "- Extension: 0.0.0 at abc; dist/ built by the command from that commit for freelens-dark definitions, and found built, and not checked for high-contrast-dark definitions",
+      );
+      expect(head.find((line) => line.startsWith("- Freelens: "))).toMatch(
+        /; Freelens dev, started by the command for freelens-dark definitions, and attached at http:\/\/127\.0\.0\.1:9223, an application that the command did not start for high-contrast-dark definitions$/,
+      );
+    } finally {
+      rmSync(output, { recursive: true, force: true });
+    }
+  });
+
+  it("says it once for the whole run when its walks agree", () => {
+    const output = runFolder({ width: 1280, height: 900 });
+
+    try {
+      const head = reportOfRun([output], runOf(), checkoutOf()).text.split("\n");
+
+      expect(head.find((line) => line.startsWith("- Extension: "))).toBe(
+        "- Extension: 0.0.0 at abc; dist/ built by the command from that commit",
+      );
+      expect(head.find((line) => line.startsWith("- Freelens: "))).toMatch(/; Freelens dev, started by the command$/);
+    } finally {
+      rmSync(output, { recursive: true, force: true });
+    }
+  });
+});

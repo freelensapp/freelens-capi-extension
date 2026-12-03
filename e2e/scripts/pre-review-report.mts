@@ -168,6 +168,9 @@ export interface RunFacts {
     readonly v210: boolean;
   };
   readonly attached?: string;
+  // What each walk recorded of its run, which the head reads when the walks of a run differ: those of the first form
+  // build `dist/` and start their application, those of the second find `dist/` and attach to one (P2, P14).
+  readonly walkRuns?: readonly WalkRun[];
   // The release of Cluster API of the pins and its providers, which the demo cluster runs (P14).
   readonly clusterApi?: { readonly version: string; readonly providers: readonly string[] };
   readonly themes: readonly string[];
@@ -852,6 +855,52 @@ export function clusterLine(facts: Pick<RunFacts, "asked" | "clusterApi">, walks
   return parts.join("; and ");
 }
 
+// What the head says of `dist/` and of the application of a run (P14): for the whole run when its walks agree, and by
+// walk when they differ, as in the workflow of the pass, whose job of the first form builds `dist/` and starts its
+// application while the jobs of the second form find `dist/` built and attach to the one that their job started.
+export function buildAndApplication(facts: Pick<RunFacts, "built" | "attached" | "walkRuns">): {
+  readonly built: string;
+  readonly application: string;
+} {
+  const builtText = "built by the command from that commit";
+  const foundText = "found built, and not checked";
+  const attachedText = (endpoint: string) => `attached at ${endpoint}, an application that the command did not start`;
+  const runs = facts.walkRuns ?? [];
+
+  if (runs.length === 0) {
+    return {
+      built: facts.built === "built" ? builtText : foundText,
+      application: facts.attached === undefined ? "" : `, ${attachedText(facts.attached)}`,
+    };
+  }
+
+  const built = runs.filter((run) => run.built === "built").map((run) => run.walk);
+  const found = runs.filter((run) => run.built !== "built").map((run) => run.walk);
+  const started = runs.filter((run) => run.attached === undefined).map((run) => run.walk);
+  const attached = new Map<string, string[]>();
+
+  for (const run of runs) {
+    if (run.attached !== undefined) attached.set(run.attached, [...(attached.get(run.attached) ?? []), run.walk]);
+  }
+
+  // By walk only when the walks of the run differ.
+  const whole = started.length === 0 ? attached.size === 1 : attached.size === 0;
+  const application = [
+    ...(started.length === 0 ? [] : [`started by the command${whole ? "" : ` for ${listed(started)}`}`]),
+    ...[...attached].map(([endpoint, names]) => `${attachedText(endpoint)}${whole ? "" : ` for ${listed(names)}`}`),
+  ];
+
+  return {
+    built:
+      found.length === 0
+        ? builtText
+        : built.length === 0
+          ? foundText
+          : `${builtText} for ${listed(built)}, and ${foundText} for ${listed(found)}`,
+    application: `, ${application.join(", and ")}`,
+  };
+}
+
 // The report (P14): its head, its verdict in the first lines, the rows of the checks and of the sessions, "Not opened",
 // the screenshots, "For human judgment", "Measured", and the decisions under the delegation; and the exit of the run
 // (P16).
@@ -962,6 +1011,7 @@ export function writeReport(
 
     return texts.map((text) => `- ${PLACE_TITLES[place]}: ${text}`);
   });
+  const head = buildAndApplication(facts);
   const starts = walks.map((walk) => walk.started).sort();
   const ends = walks
     .flatMap((walk) => walk.records.flatMap((record) => (record.type === "end" ? [record.ended] : [])))
@@ -972,8 +1022,8 @@ export function writeReport(
     ...first.map((line) => `**${line}**`),
     "",
     `- Date: ${starts[0] ?? "no walk started"} to ${ends.at(-1) ?? "no walk ended"} (UTC)`,
-    `- Extension: ${facts.extension.version} at ${facts.extension.commit}${facts.extension.clean ? "" : ", with changes that are in no commit: what was tested is not what is in the commit"}; dist/ ${facts.built === "built" ? "built by the command from that commit" : "found built, and not checked"}`,
-    `- Freelens: ${facts.freelens.version}, ${facts.freelens.tag ?? "no tag"} at ${facts.freelens.commit}, ${facts.freelens.v210 ? "the commit of the tag v2.1.0" : "not the commit of the tag v2.1.0"}; Freelens dev${facts.attached === undefined ? "" : `, attached at ${facts.attached}, an application that the command did not start`}`,
+    `- Extension: ${facts.extension.version} at ${facts.extension.commit}${facts.extension.clean ? "" : ", with changes that are in no commit: what was tested is not what is in the commit"}; dist/ ${head.built}`,
+    `- Freelens: ${facts.freelens.version}, ${facts.freelens.tag ?? "no tag"} at ${facts.freelens.commit}, ${facts.freelens.v210 ? "the commit of the tag v2.1.0" : "not the commit of the tag v2.1.0"}; Freelens dev${head.application}`,
     `- Cluster: ${clusterLine(facts, walks)}`,
     `- Themes walked: ${facts.themes.length}, ${facts.themes.join(", ")}`,
     `- Sizes walked: ${walks.map((walk) => `${walk.theme} ${walk.cluster} ${sizesWalked(walk, facts.sizes)}`).join("; ") || "no walk"}`,

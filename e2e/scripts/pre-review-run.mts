@@ -490,6 +490,8 @@ export function reportOfRun(
     built: recorded.built,
     freelens: recorded.freelens,
     ...(recorded.attached === undefined ? {} : { attached: recorded.attached }),
+    // What each walk recorded of its run, which the head says by walk when they differ (P14).
+    walkRuns: runs,
     ...(checkout.clusterApi === undefined ? {} : { clusterApi: checkout.clusterApi }),
     // What failed outside a walk: what the run wrote to its folders, and what the caller adds.
     environment: [...environment, ...run.environment],
