@@ -40,7 +40,7 @@ import {
   openKindCluster,
   recordRequests,
 } from "./extension-helpers";
-import { checkEntry, followReferences, openEntry, recordResponses } from "./pre-review-walk";
+import { checkEntry, followReferences, leaveEntry, openEntry, recordResponses } from "./pre-review-walk";
 import { requestLines } from "./request-checks";
 import { checkTheme } from "./theme-shots";
 import { writesOfAnyGroup } from "./tree-checks";
@@ -311,6 +311,14 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
             } catch (error) {
               problems.push(
                 `${where}: the entry did not open: ${error instanceof Error ? error.message : String(error)}`,
+              );
+            }
+            // An entry that searches clears its search, which the host would give back to the next list.
+            try {
+              await leaveEntry(target(), entry);
+            } catch (error) {
+              problems.push(
+                `${where}: its search was not cleared: ${error instanceof Error ? error.message : String(error)}`,
               );
             }
           }

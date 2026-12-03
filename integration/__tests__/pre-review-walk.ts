@@ -762,14 +762,6 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
     await navigateCluster(frame, treeAddressOf(entry.way.cluster, entry.way.details));
   }
 
-  // The search of the list of the host is a parameter of the address, which the host carries to the next page of the
-  // frame: the words of the entry of the page of the Clusters that matches nothing stayed in the list of the overview,
-  // which opened filtered, "Filtered: 0 / 24", and drew no row. An entry of a list with no search of its own opens with
-  // the search empty.
-  if ((entry.place === "clusters" || entry.place === "overview") && !entry.steps.some((step) => "search" in step)) {
-    await clearSearch(frame, rootOf(frame, entry));
-  }
-
   for (const step of entry.steps) {
     if ("expandAll" in step) await expandAll(treeOf(frame));
     else if ("search" in step) {
@@ -832,18 +824,25 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
   return root;
 }
 
-// Empties the search of the list of the host on the page of an entry, when the address holds one, and waits for the
-// address to drop it, after which the list filters with no words.
-async function clearSearch(frame: Frame, root: Locator): Promise<void> {
+// Leaves an entry. The host keeps the words of the search of a list for the frame, by the namespaces of the filter and
+// the placeholder of the input, and gives them back to the next list that mounts with the same ones, in its input and in
+// the address (freelens:packages/core/src/renderer/components/input/search-input-url.tsx:95-110;
+// persistent-search-store.injectable.ts:12-38): the words of the entry of the page of the Clusters that matches nothing
+// came back in the list of the overview, which opened filtered to no row. An entry that searches clears its search as
+// it leaves, with Escape in the input, which the host clears at once, in the address and in what it keeps
+// (search-input.tsx:64-80).
+export async function leaveEntry(target: WalkTarget, entry: Entry): Promise<void> {
+  if (!entry.steps.some((step) => "search" in step)) return;
+
+  const { frame } = target;
+  const input = rootOf(frame, entry).locator('input[placeholder^="Search"]').first();
   const searched = () => frame.evaluate(() => new URLSearchParams(window.location.search).get("search") ?? "");
 
-  if ((await searched()) === "") return;
-
-  const input = root.locator('input[placeholder^="Search"]').first();
-
-  await input.waitFor({ state: "attached", timeout: 60 * 1000 });
-  await input.fill("");
-  await until("the search of the list to be empty", async () => (await searched()) === "");
+  await input.press("Escape");
+  await until(
+    "the search of the list to be empty",
+    async () => (await input.inputValue()) === "" && (await searched()) === "",
+  );
 }
 
 // Waits until the frame holds no drawer, before the address that opens the details of an entry, once the address before
