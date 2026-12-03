@@ -3313,6 +3313,25 @@ readers, under the delegation for M1:
   ids the page draws in the state of its list, so the two other entries did
   not open. The wait names the parts that it did not find, so that the next run
   tells which; the parts of the entries stay as they are until it does.
+- Decided in its third fix round, after the next run in CI named the part,
+  `capi-overview-name`, and the whole walk run again before CI showed why: the
+  frame was at `overview?show=all&search=pre-review-no-match`, the list
+  "Filtered: 0 / 24". The search of a list of the host is a parameter of the
+  address that the host carries to the next page of the frame, and the words
+  of the entry `no-match` of the page of the Clusters stayed there, so the
+  list of the overview drew no row; the place of the overview alone, run
+  before CI, opened it. The reader was wrong, not the view: an entry of the
+  page of the Clusters or of the overview with no search of its own now opens
+  with the search of the list empty, which the walk clears in the address
+  through the input of the list. The same run of the place alone found the
+  part wrong too: every row draws the name, so the part was found 24 times and
+  not once (P9). The list of the overview is found, as the list of the page of
+  the Clusters is, by the titles of its columns (`OVERVIEW_COLUMNS`), which the
+  walk reads from the head of the list of the host where the page holds one,
+  apart from the tables of its parts, and from every head of the page else, as
+  for the tree. The unit case of the entries holds the part, seen failing on
+  the part before; the reader and the wait have no unit case, and the walk
+  shows them.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on

@@ -4901,3 +4901,9 @@ CI of 43e3283 (46980356331) and the run of its screenshots and planted write
   steps read. The failure of step 8 at 77cdd2a, the list without the Cluster of
   `healthy`, has not come back since; the step logs its rows and the counts of
   the filter when it fails.
+- **The walk on the overview (SPEC-0007, P17).** The entry `every-state` did
+  not open because the search of the entry of the page of the Clusters that
+  matches nothing stayed in the address, which the host carries from page to
+  page, and the list of the overview opened filtered to no row; and its part
+  for the list, the name of a row, is drawn by every row. The reader of the
+  walk and the part were wrong, not the view: SPEC-0007 records both changes.

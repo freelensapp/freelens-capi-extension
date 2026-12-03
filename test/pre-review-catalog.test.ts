@@ -101,8 +101,10 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
       { testId: "capi-overview-why" },
       { testId: "capi-overview-changes" },
       { testId: "capi-overview-providers" },
-      { testId: "capi-overview-name" },
+      { columns: ["Name", "Namespace", "Where", "Activity", "Condition", "Status", "Age"] },
     ]);
+    // Each part is found once (P9): no part is an element that every row of the list draws.
+    expect(overview.flatMap((entry) => entry.parts)).not.toContainEqual({ testId: "capi-overview-name" });
     expect([...(overview[0]?.rules ?? [])].sort()).toEqual(
       ["nested-links", "empty-cells", "one-line", "tooltips", "overlap", "raw-digits", "colors", "contrast"].sort(),
     );

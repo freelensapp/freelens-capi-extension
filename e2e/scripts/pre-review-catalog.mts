@@ -226,6 +226,10 @@ export const TREE_COLUMNS = ["Name", "Replicas", "Version", "Activity", "Conditi
 // (SPEC-0006, P6).
 export const OVERVIEW_COLUMN_IDS = ["name", "namespace", "where", "activity", "condition", "status", "age"] as const;
 
+// The titles of the columns of the list of the overview, as the walk reads them from the head of that list alone, apart
+// from the tables of its parts (SPEC-0006, P6).
+export const OVERVIEW_COLUMNS = ["Name", "Namespace", "Where", "Activity", "Condition", "Status", "Age"] as const;
+
 // The registrations of M1 (R7), as the entries name them.
 const CLUSTERS_PAGE: ViewRef = { field: "clusterPages", id: "clusters" };
 const TREE_PAGE: ViewRef = { field: "clusterPages", id: "cluster-tree" };
@@ -539,8 +543,9 @@ export const DEFINITIONS_ENTRIES: readonly Entry[] = [
 
 // The entries of the overview of SPEC-0006 on the cluster of the definitions, which the pull request of its sessions
 // adds (P17): the page with every Cluster of every state in its list, read by the rules of P10 that it draws something
-// for, its parts by the test ids that its sessions read; the search of its list that matches nothing; and the page on
-// a namespace that holds no Cluster, its state Empty (SPEC-0006, P15).
+// for, its parts by the test ids that its sessions read and its list by the titles of its columns, each found once; the
+// search of its list that matches nothing; and the page on a namespace that holds no Cluster, its state Empty
+// (SPEC-0006, P15).
 export const OVERVIEW_ENTRIES: readonly Entry[] = [
   {
     view: OVERVIEW_PAGE,
@@ -555,7 +560,7 @@ export const OVERVIEW_ENTRIES: readonly Entry[] = [
       { testId: "capi-overview-why" },
       { testId: "capi-overview-changes" },
       { testId: "capi-overview-providers" },
-      { testId: "capi-overview-name" },
+      { columns: OVERVIEW_COLUMNS },
     ],
     rules: ["nested-links", "empty-cells", "one-line", "tooltips", "overlap", "raw-digits", "colors", "contrast"],
     window: true,

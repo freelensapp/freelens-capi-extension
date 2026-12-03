@@ -762,6 +762,14 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
     await navigateCluster(frame, treeAddressOf(entry.way.cluster, entry.way.details));
   }
 
+  // The search of the list of the host is a parameter of the address, which the host carries to the next page of the
+  // frame: the words of the entry of the page of the Clusters that matches nothing stayed in the list of the overview,
+  // which opened filtered, "Filtered: 0 / 24", and drew no row. An entry of a list with no search of its own opens with
+  // the search empty.
+  if ((entry.place === "clusters" || entry.place === "overview") && !entry.steps.some((step) => "search" in step)) {
+    await clearSearch(frame, rootOf(frame, entry));
+  }
+
   for (const step of entry.steps) {
     if ("expandAll" in step) await expandAll(treeOf(frame));
     else if ("search" in step) {
@@ -824,6 +832,20 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
   return root;
 }
 
+// Empties the search of the list of the host on the page of an entry, when the address holds one, and waits for the
+// address to drop it, after which the list filters with no words.
+async function clearSearch(frame: Frame, root: Locator): Promise<void> {
+  const searched = () => frame.evaluate(() => new URLSearchParams(window.location.search).get("search") ?? "");
+
+  if ((await searched()) === "") return;
+
+  const input = root.locator('input[placeholder^="Search"]').first();
+
+  await input.waitFor({ state: "attached", timeout: 60 * 1000 });
+  await input.fill("");
+  await until("the search of the list to be empty", async () => (await searched()) === "");
+}
+
 // Waits until the frame holds no drawer, before the address that opens the details of an entry, once the address before
 // it has closed those that were open. The host keeps no closed drawer: `Animate` sets the class `leave` on a drawer
 // that closes, and renders nothing at the end of its slide, 100 ms (freelens:animate.tsx:70-89;
@@ -858,13 +880,15 @@ function escaped(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-// How many times each part of an entry is there, or the titles of the columns of its list (P9).
+// How many times each part of an entry is there, or the titles of the columns of its list (P9): of the list of the host
+// where the page holds one, as the overview does beside the tables of its parts, else of every head of the page.
 export async function readParts(root: Locator, parts: readonly Part[]): Promise<FoundPart[]> {
   const found: FoundPart[] = [];
 
   for (const part of parts) {
     if ("columns" in part) {
-      const titles = await root.locator(".TableHead .TableCell").evaluateAll((heads) =>
+      const list = (await root.locator(".ItemListLayout").count()) > 0 ? ".ItemListLayout " : "";
+      const titles = await root.locator(`${list}.TableHead .TableCell`).evaluateAll((heads) =>
         heads
           .map((head) => {
             const copy = head.cloneNode(true) as Element;
