@@ -12,7 +12,8 @@ name: Pre-review pass
 # when it is dispatched, with the themes, the clusters and whether to leave out the sessions of the views beside the
 # walks, the full pass by default, and on a pull request that changes it or the command; never on a push, a tag or a
 # schedule. It writes to the cluster of the definitions alone, through the scripts, and to the demo cluster nothing
-# ("Safety"); the private state of the scripts, a profile and a main log never leave the runner.
+# ("Safety"). No artifact holds the private state of the scripts, a profile or a main log; the log of a job prints the
+# main log of Freelens dev and the profile that it seeds, with its paths, as the workflows of its models do.
 
 on:
   pull_request:
@@ -83,6 +84,11 @@ jobs:
           read -r -a clusters <<< "${CLUSTERS:-definitions demo}"
           if [ "${#themes[@]}" -eq 0 ] || [ "${#clusters[@]}" -eq 0 ]; then
             echo "::error::A run walks at least one theme and one cluster"
+            exit 1
+          fi
+          # `read` takes the first line alone, so an input of the API or of `gh workflow run` on several lines is refused.
+          if [[ "${THEMES}${CLUSTERS}" == *$'\n'* ]]; then
+            echo "::error::The themes and the clusters of a run are each on one line"
             exit 1
           fi
           for theme in "${themes[@]}"; do
@@ -192,12 +198,14 @@ jobs:
         uses: actions/checkout@v7
 
       # yq comes from mise so that its version has a single source (mise.toml) and the download is verified against
-      # mise.lock, as in integration-tests.yaml.
+      # mise.lock, as in integration-tests.yaml. No cache, as in claude.yaml: installing takes seconds, a cache lookup
+      # can hang, and the jobs of the pass save no cache.
       - name: Set up mise
         uses: jdx/mise-action@v5
         with:
           version: 2026.12.2 # datasource=github-releases depName=jdx/mise
           install_args: yq
+          cache: false
 
       - name: Setup node
         uses: actions/setup-node@v7
@@ -399,6 +407,8 @@ jobs:
           name: pre-review-walk-freelens-definitions
           path: ${{ runner.temp }}/pre-review/
           retention-days: 30
+          # A re-run of a job uploads the same name again.
+          overwrite: true
 
   walk-definitions:
     name: "pre-review walk ${{ matrix.walk.folder }} on the cluster of the definitions"
@@ -430,6 +440,7 @@ jobs:
         with:
           version: 2026.12.2 # datasource=github-releases depName=jdx/mise
           install_args: yq
+          cache: false
 
       - name: Setup node
         uses: actions/setup-node@v7
@@ -683,6 +694,8 @@ jobs:
           name: pre-review-walk-${{ matrix.walk.folder }}-definitions
           path: ${{ runner.temp }}/pre-review/
           retention-days: 30
+          # A re-run of a job uploads the same name again.
+          overwrite: true
 
   walk-demo:
     name: "pre-review walk ${{ matrix.walk.folder }} on the demo cluster"
@@ -715,6 +728,7 @@ jobs:
         with:
           version: 2026.12.2 # datasource=github-releases depName=jdx/mise
           install_args: yq
+          cache: false
 
       - name: Setup node
         uses: actions/setup-node@v7
@@ -964,17 +978,20 @@ jobs:
           name: pre-review-walk-${{ matrix.walk.folder }}-demo
           path: ${{ runner.temp }}/pre-review/
           retention-days: 30
+          # A re-run of a job uploads the same name again.
+          overwrite: true
 
   report:
     name: pre-review report
 
     # Whatever the walks did (P4): a walk that was asked and that no folder holds is a walk that the environment failed.
+    # Not in a cancelled run, which a new push to its pull request replaces.
     needs:
       - walks
       - first-form
       - walk-definitions
       - walk-demo
-    if: always()
+    if: ${{ !cancelled() }}
 
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -1093,6 +1110,8 @@ jobs:
           name: pre-review-${{ github.sha }}
           path: ${{ runner.temp }}/pre-review/
           retention-days: 30
+          # A re-run of a job uploads the same name again.
+          overwrite: true
 
       # Red on 1 and on 2; on 3 red too, unless every row that was not run was left out by the inputs of the dispatch,
       # which the first lines of the report say, "Incomplete by request" (P16).

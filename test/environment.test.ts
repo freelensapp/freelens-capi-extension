@@ -5749,9 +5749,16 @@ function preReviewWorkflowProblems(text: string): string[] {
     }
 
     for (const step of steps) {
-      // The caches of the integration tests and of the test environment, restored alone: the jobs run side by side.
+      // The caches of the integration tests and of the test environment, restored alone: the jobs run side by side; and
+      // mise with no cache of its own, as in claude.yaml.
       if (/^actions\/cache(\/save)?@/i.test(uses(step)))
         problems.push(`the job ${name} saves a cache with ${uses(step)}`);
+      if (
+        /^jdx\/mise-action@/.test(uses(step)) &&
+        workflowKeys(step.get("with")?.block ?? []).get("cache")?.value !== "false"
+      ) {
+        problems.push(`the job ${name} restores and saves the cache of mise`);
+      }
       // kind at the version that the integration workflow pins, read from it (TESTING.md, "Commands").
       if (/^helm\/kind-action@/.test(uses(step))) {
         const version = workflowKeys(step.get("with")?.block ?? []).get("version")?.value;
@@ -5809,6 +5816,7 @@ function preReviewWorkflowProblems(text: string): string[] {
 
       if (step.get("if")?.value !== "always()")
         problems.push(`the job ${name} uploads its folder only if its steps passed`);
+      if (upload.get("overwrite")?.value !== "true") problems.push(`the job ${name} uploads its artifact once a run`);
       if (held.join(" ") !== "${{ runner.temp }}/pre-review/")
         problems.push(`the job ${name} uploads ${held.join(" ")}`);
       if (upload.get("retention-days")?.value !== "30") {
@@ -5824,7 +5832,9 @@ function preReviewWorkflowProblems(text: string): string[] {
     if (name === "report") {
       const needs = sequenceOf(keys.get("needs"));
 
-      if (keys.get("if")?.value !== "always()") problems.push("the last job runs only if the walks passed");
+      if (keys.get("if")?.value === "always()") problems.push("the last job runs in a cancelled run");
+      else if (keys.get("if")?.value !== "${{ !cancelled() }}")
+        problems.push("the last job runs only if the walks passed");
       if (needs.join(" ") !== "walks first-form walk-definitions walk-demo") {
         problems.push(`the last job waits for ${needs.join(", ")}`);
       }
@@ -6065,6 +6075,8 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
     ["a theme whose name the host could not hold", { themes: "Freelens:dark" }, /A theme is <name>:<variant>/],
     ["a cluster of no walk", { clusters: "definitions real" }, /A cluster is definitions or demo, not real/],
     ["no theme", { themes: " " }, /at least one theme and one cluster/],
+    ["a theme on a second line", { themes: "freelens:dark\nhigh-contrast:light" }, /each on one line/],
+    ["a cluster on a second line", { clusters: "definitions\ndemo" }, /each on one line/],
   ])("refuses a dispatch with %s", (_case, inputs, error) => {
     const read = preReviewWalks(workflow, inputs);
 
@@ -6251,8 +6263,30 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
     ],
     [
       "a last job that runs only if the walks passed",
-      (text: string) => text.replace("      - walk-demo\n    if: always()", "      - walk-demo\n    if: success()"),
+      (text: string) =>
+        text.replace("      - walk-demo\n    if: ${{ !cancelled() }}", "      - walk-demo\n    if: success()"),
       /the last job runs only if the walks passed/,
+    ],
+    [
+      "a last job that runs in a cancelled run",
+      (text: string) =>
+        text.replace("      - walk-demo\n    if: ${{ !cancelled() }}", "      - walk-demo\n    if: always()"),
+      /the last job runs in a cancelled run/,
+    ],
+    [
+      "the cache of mise",
+      (text: string) =>
+        text.replace("          install_args: yq\n          cache: false\n", "          install_args: yq\n"),
+      /the job first-form restores and saves the cache of mise/,
+    ],
+    [
+      "an artifact that a re-run uploads again",
+      (text: string) =>
+        text.replace(
+          "          name: pre-review-walk-${{ matrix.walk.folder }}-demo\n          path: ${{ runner.temp }}/pre-review/\n          retention-days: 30\n          # A re-run of a job uploads the same name again.\n          overwrite: true\n",
+          "          name: pre-review-walk-${{ matrix.walk.folder }}-demo\n          path: ${{ runner.temp }}/pre-review/\n          retention-days: 30\n",
+        ),
+      /the job walk-demo uploads its artifact once a run/,
     ],
     [
       "a third form that judges against the full pass",
