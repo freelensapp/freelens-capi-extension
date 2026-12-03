@@ -3,10 +3,11 @@
 // child processes that stand for Vitest, each with a grandchild of its own, and sent SIGINT, SIGTERM or SIGHUP while the
 // first session runs. The handler acts within a few seconds, ends the invocation that runs with its group, starts no next
 // session, and the run writes its report from its folder, Incomplete, with the exit 3; the report that the folder gives
-// again, as the third form reads it, is the same. A second signal while the end runs is said, and does not cut it.
+// again, as the third form reads it, is the same. A second signal while the end runs is said, and does not cut it. And
+// the report of a folder laid out as that of a run, read by the function that the command and the third form share.
 
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -201,4 +202,100 @@ describe("the command on a signal (SPEC-0007, P2, P16)", () => {
     },
     40000,
   );
+});
+
+// The first bytes of a PNG of a size: its signature and the chunk IHDR, which is what the report reads of a file.
+function pngOf(width: number, height: number): Buffer {
+  const bytes = Buffer.alloc(33);
+
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(bytes, 0);
+  bytes.writeUInt32BE(13, 8);
+  bytes.write("IHDR", 12, "ascii");
+  bytes.writeUInt32BE(width, 16);
+  bytes.writeUInt32BE(height, 20);
+  return bytes;
+}
+
+// A folder laid out as that of the first full pass: the line of the run, and in the folder of the theme the screenshots
+// of the walk, which it records with their sizes, those of the restricted session and of the session of the two
+// extensions, which no record names, the records of the walk with their closing line, and the file of the sessions.
+function runFolder(sessionSize: { width: number; height: number }): string {
+  const output = mkdtempSync(join(tmpdir(), "freelens-capi-pre-review-shots-"));
+  const theme = join(output, "freelens-dark");
+  const walk: readonly (readonly [string, number, number])[] = [
+    ["clusters-every-state.png", 1280, 900],
+    ["clusters-every-state-1024.png", 1024, 900],
+    ["clusters-every-state-1920.png", 1920, 1080],
+  ];
+
+  mkdirSync(theme);
+  appendFileSync(
+    join(output, "run.jsonl"),
+    `${JSON.stringify({ walk: "freelens-dark definitions", commit: "abc", clean: true, built: "built", started: "2026-12-03T15:18:08.539Z" })}\n`,
+  );
+  for (const [file, width, height] of walk) {
+    writeFileSync(join(theme, file), pngOf(width, height));
+    appendFileSync(
+      join(theme, "definitions.records.jsonl"),
+      `${JSON.stringify({ type: "shot", file, width, height })}\n`,
+    );
+  }
+  appendFileSync(
+    join(theme, "definitions.records.jsonl"),
+    `${JSON.stringify({ type: "end", how: "ended", started: "2026-12-03T15:18:08.539Z", ended: "2026-12-03T15:21:20.000Z" })}\n`,
+  );
+  writeFileSync(join(theme, "restricted-clusters-partial.png"), pngOf(sessionSize.width, sessionSize.height));
+  writeFileSync(join(theme, "kamaji-tenant-link.png"), pngOf(1280, 900));
+  writeFileSync(
+    join(theme, "definitions.sessions.jsonl"),
+    `${JSON.stringify({ type: "end", sessions: [], ended: [] })}\n`,
+  );
+  return output;
+}
+
+function sectionOf(report: string, title: string): string[] {
+  const lines = report.split("\n");
+  const start = lines.indexOf(`## ${title}`);
+  const end = lines.findIndex((line, index) => index > start && line.startsWith("## "));
+
+  return lines.slice(start + 1, end).filter((line) => line.trim() !== "");
+}
+
+describe("the screenshots of a run in its report (SPEC-0007, P12, P14)", () => {
+  it("lists every file of the folder of each theme, those of the sessions included, each with its size read from the file", () => {
+    const output = runFolder({ width: 1280, height: 900 });
+
+    try {
+      const report = reportOfRun([output], runOf(), checkoutOf()).text;
+
+      expect(sectionOf(report, "Screenshots")).toEqual([
+        "- freelens-dark/clusters-every-state-1024.png: 1024 by 900",
+        "- freelens-dark/clusters-every-state-1920.png: 1920 by 1080",
+        "- freelens-dark/clusters-every-state.png: 1280 by 900",
+        "- freelens-dark/kamaji-tenant-link.png: 1280 by 900",
+        "- freelens-dark/restricted-clusters-partial.png: 1280 by 900",
+      ]);
+      expect(report).not.toContain("that its name gives");
+    } finally {
+      rmSync(output, { recursive: true, force: true });
+    }
+  });
+
+  it("fails the environment on a screenshot of a session in the pixels of a screen with a scale of 2, as on one of the walk", () => {
+    const output = runFolder({ width: 2560, height: 1800 });
+
+    try {
+      const written = reportOfRun([output], runOf(), checkoutOf());
+
+      expect(written.exit).toBe(2);
+      expect(written.text.split("\n")[2]).toContain(
+        "freelens-dark/restricted-clusters-partial.png is 2560 by 1800, not the 1280 by 900 that its name gives",
+      );
+      expect(sectionOf(written.text, "Screenshots")).toContain(
+        "- freelens-dark/restricted-clusters-partial.png: 2560 by 1800",
+      );
+    } finally {
+      rmSync(output, { recursive: true, force: true });
+    }
+  });
 });

@@ -1781,7 +1781,7 @@ export async function photograph(
       await slid(target.frame);
 
       const file = shotName(entry, shot, width);
-      const at = await shoot(window, file, { css: true });
+      const at = await shoot(window, file);
 
       if (width !== 1280 && entry.rules.includes("overlap")) {
         const found = overflowProblems(

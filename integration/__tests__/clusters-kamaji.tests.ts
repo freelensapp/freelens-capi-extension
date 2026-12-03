@@ -209,7 +209,9 @@ describe.skipIf(definitions === undefined)("the Clusters with the Kamaji extensi
     const file = path.join(screenshots, `kamaji-${name}.png`);
 
     mkdirSync(screenshots, { recursive: true });
-    await opened().session.window.screenshot({ path: file });
+    // In CSS pixels, as the walk of the pass takes its own, so that the file is 1280 by 900 on a screen of any density
+    // (SPEC-0007, P12).
+    await opened().session.window.screenshot({ path: file, scale: "css" });
     console.log(`screenshot ${file}`);
   }
 

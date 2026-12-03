@@ -13,6 +13,7 @@
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pngSize } from "./pre-review-checks.mts";
 import {
   ArgumentRefusal,
   INTERRUPTS,
@@ -28,6 +29,7 @@ import type { Exit, Sizes } from "./pre-review-command.mts";
 import type {
   MachinePaths,
   RunFacts,
+  Screenshot,
   SessionEnd,
   SessionsEnd,
   SpecText,
@@ -361,6 +363,28 @@ export function walksOf(
   };
 }
 
+// Every screenshot of the folders of a run: each PNG file of the folder of each theme, those of the sessions of P8
+// included, in the order of the themes and of the names, each with its size read from the first bytes of its file (P12,
+// P14).
+export function screenshotsOf(folders: readonly string[]): Screenshot[] {
+  return folders.flatMap((folder) =>
+    readdirSync(folder, { withFileTypes: true })
+      .filter((each) => each.isDirectory())
+      .map((each) => each.name)
+      .sort()
+      .flatMap((theme) =>
+        readdirSync(join(folder, theme))
+          .filter((file) => file.endsWith(".png"))
+          .sort()
+          .map((file): Screenshot => {
+            const size = pngSize(readFileSync(join(folder, theme, file)).subarray(0, 24));
+
+            return size === undefined ? { theme, file } : { theme, file, size };
+          }),
+      ),
+  );
+}
+
 // What a report judges its folders against: the walks that the run asked, why it asked less than the full pass,
 // whether by request, the clusters that it could not bring up, the sizes of each walk, whether it left out the sessions
 // of the views, and what failed in its environment outside a walk (P14, P16).
@@ -424,6 +448,7 @@ export function reportOfRun(
     ...(run.byRequest === true ? { byRequest: true } : {}),
     walkOnly: run.walkOnly,
     ...(interrupted === undefined ? {} : { interrupted }),
+    screenshots: screenshotsOf(folders),
   };
 
   return writeReport(facts, walks, checkout.specs, checkout.paths);

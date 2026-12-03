@@ -182,10 +182,42 @@ export interface RunFacts {
   readonly walkOnly?: boolean;
   // The signal that interrupted the run, read from its folder (P2, P16).
   readonly interrupted?: string;
+  // Every screenshot of the folder of each theme, those of the sessions of P8 included, each with its size read from
+  // its file, which "Screenshots" lists (P12, P14); without them, the screenshots that the walks recorded.
+  readonly screenshots?: readonly Screenshot[];
   // The walks that were run again, with the times of both.
   readonly runAgain?: readonly string[];
   // What failed in the environment outside a walk, such as a process that the end of the application left (P2).
   readonly environment?: readonly string[];
+}
+
+// A screenshot of the folder of a theme, with its size read from its file, none when the file is no PNG (P12, P14).
+export interface Screenshot {
+  readonly theme: string;
+  readonly file: string;
+  readonly size?: { readonly width: number; readonly height: number };
+}
+
+// The size that the name of a screenshot gives (P12): 1024 by 900 for a name that ends with `-1024`, 1920 by 1080 for
+// one that ends with `-1920`, and 1280 by 900 for every other, those of the sessions of P8 included, which the window has
+// when they take them.
+export function sizeOfName(file: string): { readonly width: number; readonly height: number } {
+  if (file.endsWith("-1024.png")) return { width: 1024, height: 900 };
+  if (file.endsWith("-1920.png")) return { width: 1920, height: 1080 };
+  return { width: 1280, height: 900 };
+}
+
+// A screenshot whose size, read back from its file, is not the one that its name gives, of the walk or of a session, is
+// a failure of the environment, exit 2, as P12 and F3 have it for the large size: the window was not the size asked,
+// or the screenshot was taken in the pixels of the device on a screen with a scale.
+export function screenshotProblems(shot: Screenshot): string[] {
+  const named = sizeOfName(shot.file);
+
+  return shot.size?.width === named.width && shot.size.height === named.height
+    ? []
+    : [
+        `${shot.theme}/${shot.file} is ${shot.size === undefined ? "no PNG" : `${shot.size.width} by ${shot.size.height}`}, not the ${named.width} by ${named.height} that its name gives`,
+      ];
 }
 
 // What a walk records of its run in `run.jsonl` of its folder, as it starts (P13, P14): its theme and its cluster, the
@@ -659,6 +691,7 @@ export function writeReport(
     }),
     ...sessions.environment,
     ...(facts.environment ?? []),
+    ...(facts.screenshots ?? []).flatMap(screenshotProblems),
   ];
   const all = [...rows, ...sessions.rows, ...unstarted];
   // A run that a signal interrupted is incomplete whatever it ran (P2, P16).
@@ -695,11 +728,17 @@ export function writeReport(
     }
     return verdict;
   });
-  const shots = walks.flatMap((walk) =>
-    walk.records.flatMap((record) =>
-      record.type === "shot" ? [`- ${walk.theme}/${record.file}: ${record.width} by ${record.height}`] : [],
-    ),
-  );
+  const shots =
+    facts.screenshots === undefined
+      ? walks.flatMap((walk) =>
+          walk.records.flatMap((record) =>
+            record.type === "shot" ? [`- ${walk.theme}/${record.file}: ${record.width} by ${record.height}`] : [],
+          ),
+        )
+      : facts.screenshots.map(
+          (shot) =>
+            `- ${shot.theme}/${shot.file}: ${shot.size === undefined ? "no PNG" : `${shot.size.width} by ${shot.size.height}`}`,
+        );
   const measured = walks.flatMap((walk) =>
     walk.records.flatMap((record) =>
       record.type === "measured" ? [`- ${walk.theme}, ${walk.cluster}: ${record.text}`] : [],
