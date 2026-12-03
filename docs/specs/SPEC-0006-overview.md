@@ -4838,3 +4838,22 @@ narrow review of what the pull request writes:
 - **The limit of the removal of the finalizers.** A unit case of the scripts
   holds the limit of the one run of kubectl that patches them, 15 minutes,
   which no case held before: its fake kubectl records the limit of each run.
+
+The third fix round of the fourth pull request, decided while fixing, after the
+CI of 43e3283 (46980356331) and the run of its screenshots and planted write
+(46980386321):
+
+- **The counts of the filter and the list end their wait together (P7, P12).**
+  Decided under the delegation for M1, as a defect of the view against P12:
+  the list waited for the end of the first pass and then left out a Cluster
+  whose result waited for an input, while a count waited as long as one
+  Cluster waited, so rows stood beside the spinner of a count, the race that
+  step 1 met in the run of the screenshots. Every count that rests on a result
+  of the model now waits for the same event, the end of the first pass, and
+  then counts the rows that the list shows for its value, a Cluster that waits
+  for an input left out of both until it comes, so that a count opens the list
+  that it counts; `all` and `provider:` rest on no result and are numbers at
+  once, as before. P7 said that a count shows the spinner while one of the
+  Clusters that it counts waits; that holds now until the first pass alone.
+  Unit cases of the filter and of the page, each seen failing on the code
+  before (`countOf` of `overview-filter.ts`); step 1 keeps its check.

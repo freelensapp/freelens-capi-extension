@@ -351,7 +351,7 @@ class OverviewModel extends ListModel {
         picture,
         show: value,
         filtered: filteredClusters(show, picture.filter, picture.firstPassEnded),
-        buttons: filterButtons(show, picture.filter, picture.reasons),
+        buttons: filterButtons(show, picture.filter, picture.firstPassEnded, picture.reasons),
       };
     }
     return this.#filter;

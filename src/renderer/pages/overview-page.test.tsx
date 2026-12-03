@@ -509,6 +509,54 @@ describe("the list (P6, P7, P12)", () => {
     expect((props.searchFilters[1](rolling) as string[]).join(" ")).toContain(whereText);
   });
 
+  it("draws no row while a count of the filter waits: the counts end their wait with the list, at the end of the first pass, and then count the rows that the list shows, a Cluster that waits for an input left out of both (P7, P12)", async () => {
+    const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS]);
+    const first = ["freelens-capi-rolling-out"];
+    const both = ["freelens-capi-rolling-out", "freelens-capi-healthy"];
+    const drawn = () => ({
+      rows: screen.queryAllByTestId("host-row").length,
+      spinners: screen.queryAllByTestId("capi-overview-filter-spinner").length,
+    });
+    const counts = () =>
+      Object.fromEntries(
+        screen.getAllByTestId("capi-overview-filter").map((button) => {
+          const [, words, count] = /^(.*?) ?(\d*)$/.exec(button.textContent ?? "") ?? [];
+
+          return [words, count];
+        }),
+      );
+
+    hold(stores, ["healthy", "rolling-out"]);
+    select(first);
+    render(pageOf());
+    await loadEvery(first);
+    await loadEvery(first);
+
+    // Before the first pass: no row, and the spinner in the place of every count that rests on a result.
+    expect(drawn().rows).toBe(0);
+    expect(drawn().spinners).toBe(7);
+    expect(counts()["Every Cluster"]).toBe("1");
+
+    await runSlices();
+    expect(drawn()).toEqual({ rows: 1, spinners: 0 });
+
+    // The filter adds the namespace of healthy, where the frame has read the Clusters and not yet the other kinds: its
+    // Cluster waits for its inputs, and the list and the counts leave it out alike, with no spinner beside the row of
+    // rolling-out; Every Cluster, which rests on no result, counts it.
+    act(() => select(both));
+    await loadEvery(both, ["Cluster"]);
+    await runSlices();
+    expect(drawn()).toEqual({ rows: 1, spinners: 0 });
+    expect(counts()).toMatchObject({ "Need a look": "1", Healthy: "0", "Every Cluster": "2" });
+
+    // Its kinds read, the next pass takes it, in the counts and in the list alike.
+    await loadEvery(both);
+    await loadEvery(both);
+    await runSlices();
+    expect(drawn()).toEqual({ rows: 1, spinners: 0 });
+    expect(counts()).toMatchObject({ "Need a look": "1", Healthy: "1", "Every Cluster": "2" });
+  });
+
   it("keeps, with show empty, the Clusters that need a look, and gives each its cell Where", async () => {
     await opened(["healthy", "rolling-out"]);
     await runSlices();

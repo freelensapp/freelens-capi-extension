@@ -900,8 +900,11 @@ the way from it to the objects behind it, as the overview does (SPEC-0006):
   health, since it matches a word inside another, so the filter lives in the
   overview until the lists filter by state (SPEC-0006, P7). Until the first
   pass of the evaluation of the Machines has ended, the list shows the spinner
-  of the host and no row, since its first filter reads their results; then it
-  applies its filter (SPEC-0006, P5, P12).
+  of the host and no row, since its first filter reads their results, and so
+  does every count that rests on a result of the model; then the list applies
+  its filter and each count is the number of the rows that the list shows for
+  its value, a Cluster that waits for an input left out of both, so that no row
+  stands beside the spinner of a count (SPEC-0006, P5, P7, P12).
 - **The tables of the parts.** The `Table` of the host with no virtual rows,
   eight rows at first, then a button that shows every row in its place, the page
   growing, since no part scrolls inside; a click on a row does what its door
