@@ -72,6 +72,7 @@ import {
   detailsOf,
   expandAll,
   listOf,
+  navigateTreeAnew,
   rendered,
   TREE_PAGE,
   tooltipLines,
@@ -743,8 +744,8 @@ function treeAddressOf(cluster: string | undefined, details: string | undefined)
   return treeAddress(namespace, name, details);
 }
 
-// Opens an entry (P5): the namespaces of the filter, the address of its page with its parameters, and the steps after
-// it; and gives the subtree that its readers read.
+// Opens an entry (P5): the namespaces of the filter, the address of its page with its parameters, the page of the tree
+// on a new mount, and the steps after it; and gives the subtree that its readers read.
 export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locator> {
   const { frame } = target;
 
@@ -768,7 +769,10 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
       );
     }
   } else {
-    await navigateCluster(frame, treeAddressOf(entry.way.cluster, entry.way.details));
+    // The tree as it opens: a page of the tree that an entry before left mounted on the same Cluster keeps the words of
+    // its search, which hide every node that they do not match, as the search of `freelens-capi-md` hid its
+    // ClusterResourceSet from the entries after it (SPEC-0005, P15).
+    await navigateTreeAnew(frame, treeAddressOf(entry.way.cluster, entry.way.details));
   }
 
   for (const step of entry.steps) {
@@ -809,8 +813,8 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
 
       // The tree draws the node of an object once it has read its kind, and it reads the kinds that other Clusters
       // share, the ClusterClass and the ClusterResourceSets, apart from the objects of the Cluster: the step looks
-      // again, every node expanded, until a node of its kind is drawn, within the time of a view. Read once, right after
-      // the page opened, it found none of those two on the demo, whose case of every node found both later.
+      // again, every node expanded, until a node of its kind is drawn, within the time of a view. What hid those two
+      // from it on the demo was the search of the entry before, on a page that stayed mounted (`navigateTreeAnew`).
       // What the last look saw, for the failure: `until` takes a throw of its check for a no and reads its deadline
       // only between two looks, so that one expansion that waits in vain would otherwise hide its own error.
       let seen = "no look ended";

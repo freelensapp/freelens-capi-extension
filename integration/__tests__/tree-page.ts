@@ -82,6 +82,16 @@ export interface OpenOptions {
   readonly before?: () => Promise<void>;
 }
 
+// Opens an address of the page of the tree on a new mount of the page, through the page with no Cluster, which unmounts
+// the tree that the frame shows. A mounted page keeps its state through a navigation to another address of the same
+// Cluster, which keeps the key of its tree: the words of its search, what it expanded, and the nodes that an address
+// revealed while the search held words (SPEC-0005, P2, P15; `TreeView` of `cluster-tree-page.tsx`).
+export async function navigateTreeAnew(frame: Frame, address: string): Promise<void> {
+  await navigateCluster(frame, TREE_PAGE);
+  await frame.getByTestId("capi-tree-no-cluster").waitFor({ timeout: viewTimeout });
+  await navigateCluster(frame, address);
+}
+
 // Opens the page of the tree of a Cluster at its address, as a navigation of the frame does, after the page with no
 // Cluster, so that the page mounts again with no state of a mount before it, and waits until the tree draws a row with
 // its marks: the root, or the rows around the node of an address.

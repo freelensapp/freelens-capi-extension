@@ -434,6 +434,34 @@ describe("the subtree that the readers of a place read (P10)", () => {
   });
 });
 
+describe("the page of the tree that an entry opens (P5)", () => {
+  // The function of the walk that opens an entry, and the one of the sessions of the tree that it opens the page with,
+  // read as text: they drive Freelens, which no unit case starts.
+  const bodyOf = (file: string, head: string) => {
+    const text = readFileSync(join(repository, file), "utf8");
+
+    return text.slice(text.indexOf(head), text.indexOf("\n}\n", text.indexOf(head)));
+  };
+  const openEntry = bodyOf("integration/__tests__/pre-review-walk.ts", "export async function openEntry(");
+  const anew = bodyOf("integration/__tests__/tree-page.ts", "export async function navigateTreeAnew(");
+
+  it("is a new mount of the page, through the page with no Cluster, so that the search of an entry before it on the same Cluster hides none of its nodes", () => {
+    // The entries of the tree of `freelens-capi-md` that come after its search: its refresh, and the details of its
+    // nodes, the ClusterResourceSet among them, which the search hid when the page stayed mounted.
+    const search = CATALOG.findIndex((entry) => entry.steps.some((step) => "searchMatching" in step));
+    const after = CATALOG.slice(search + 1).filter(
+      (entry) => entry.state === "demo-md" && "page" in entry.way && entry.way.page === "cluster-tree",
+    );
+
+    expect(after.map(entryName)).toContain("node-details demo-md clusterresourceset");
+    expect(openEntry).toContain("await navigateTreeAnew(frame, treeAddressOf(entry.way.cluster, entry.way.details));");
+    expect(openEntry).not.toMatch(/navigateCluster\(frame, treeAddressOf\(entry\.way\.cluster/);
+    expect(anew).toMatch(
+      /await navigateCluster\(frame, TREE_PAGE\);\s*await frame\.getByTestId\("capi-tree-no-cluster"\)\.waitFor\([^)]*\);\s*await navigateCluster\(frame, address\);/,
+    );
+  });
+});
+
 describe("the entries of the sidebar of the demo (P7)", () => {
   it("expand the parent of an entry of the sidebar that has one, which the host draws closed in a new profile, before its parts are read", () => {
     const sidebar = CATALOG.filter((entry) => entry.place === "sidebar");
