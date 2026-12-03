@@ -78,7 +78,7 @@ import {
   uninstallExtensionNamed,
 } from "./extension-helpers";
 import { KAMAJI_GROUP, kamajiRequests, requestLines, requestsBetween, secretRequests } from "./request-checks";
-import { settle } from "./theme-shots";
+import { settle, writeScreenshot } from "./theme-shots";
 import { writesOfTheFrame } from "./tree-checks";
 import { TENANT_NOT_ENABLED, TREE_CLUSTERS } from "./tree-expectations";
 import { outlineTextOf } from "./tree-outline";
@@ -213,9 +213,8 @@ describe.skipIf(definitions === undefined)("the Clusters with the Kamaji extensi
     // No tooltip open, and the page at its top as the walk photographs, unless the case scrolled the view itself to what
     // it photographs, whose scroll the screenshot keeps (SPEC-0007, P12).
     expect(await settle(opened().session.window, { keepScroll: scrolled }), `kamaji-${name}.png`).toEqual([]);
-    // In CSS pixels, as the walk of the pass takes its own, so that the file is 1280 by 900 on a screen of any density
-    // (SPEC-0007, P12).
-    await opened().session.window.screenshot({ path: file, scale: "css" });
+    // In CSS pixels, as the walk of the pass takes its own, and whole or not at all (SPEC-0007, P12).
+    await writeScreenshot(opened().session.window, file);
     console.log(`screenshot ${file}`);
   }
 

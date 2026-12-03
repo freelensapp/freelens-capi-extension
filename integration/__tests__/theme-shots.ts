@@ -9,7 +9,7 @@
 // say to the session; a screenshot is taken only when `TEST_SCREENSHOTS_DIR` names a folder. Its name does not match
 // `*.tests.ts`, so Vitest does not collect it as a session.
 
-import { mkdirSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { expect } from "vitest";
 
@@ -27,6 +27,22 @@ export function makeScreenshotsFolder(): void {
   if (folder !== undefined) mkdirSync(folder, { recursive: true });
 }
 
+// Takes a screenshot of the root window into a file, whole or not at all: written to a temporary file beside it, whose
+// name ends with no `.png`, and renamed over it, so that a signal that ends the session while it writes leaves no half
+// of a PNG among the screenshots that the report reads (P12, P14). In CSS pixels, so that a file is the size of the
+// window on a screen of any density, 1920 by 1080 at the large size, and the report reads from each the size that its
+// name gives (SPEC-0007, P12, P14).
+export async function writeScreenshot(window: Page, at: string): Promise<void> {
+  const partial = `${at}.partial`;
+
+  try {
+    writeFileSync(partial, await window.screenshot({ scale: "css" }));
+    renameSync(partial, at);
+  } finally {
+    rmSync(partial, { force: true });
+  }
+}
+
 // Takes a screenshot of the root window, the sidebar and the frame of the cluster, what a person sees, into a file of
 // the folder of the screenshots, when there is one, and says where; and returns its path, or nothing with no folder.
 export async function shoot(window: Page, file: string): Promise<string | undefined> {
@@ -36,10 +52,7 @@ export async function shoot(window: Page, file: string): Promise<string | undefi
 
   const at = path.join(folder, file);
 
-  // The walk of the pass and the sessions take their screenshots in CSS pixels, so that a file is the size of the window
-  // on a screen of any density, 1920 by 1080 at the large size, and the report reads from each the size that its name
-  // gives (SPEC-0007, P12, P14).
-  await window.screenshot({ path: at, scale: "css" });
+  await writeScreenshot(window, at);
   console.log(`screenshot ${at}`);
   return at;
 }
@@ -67,7 +80,13 @@ export async function settle(
   do {
     problems = [];
     for (const frame of window.frames()) {
-      const found = await frame
+      // Each read of a frame waits until the deadline at most, half a second at least: a frame that does not render,
+      // such as the frame of another cluster that the window keeps hidden, may never run `requestAnimationFrame`, and
+      // holds nothing of the screenshot, as a frame that went away while it was read.
+      const left = Math.max(500, deadline - Date.now());
+      const nothing = { scrolled: [] as string[], open: [] as string[] };
+      let timer: NodeJS.Timeout | undefined;
+      const read = frame
         .evaluate(
           async ({ pages, tooltips, keep }) => {
             const scrollers = new Set<Element>();
@@ -111,7 +130,16 @@ export async function settle(
           { pages: PAGES, tooltips: TOOLTIPS, keep: keepScroll },
         )
         // A frame that went away while it was read holds nothing of the screenshot.
-        .catch(() => ({ scrolled: [] as string[], open: [] as string[] }));
+        .catch(() => nothing);
+      const found = await Promise.race([
+        read,
+        new Promise<typeof nothing>((done) => {
+          timer = setTimeout(() => {
+            console.log(`settle: the frame ${frame.url()} did not answer within ${left} ms`);
+            done(nothing);
+          }, left);
+        }),
+      ]).finally(() => clearTimeout(timer));
 
       problems.push(
         ...found.scrolled.map((scrolled) => `the page is not at its top: ${scrolled}`),
