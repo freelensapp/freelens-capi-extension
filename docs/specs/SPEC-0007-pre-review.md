@@ -3704,6 +3704,51 @@ commit of its own on the same branch:
   lines of the runs of its walks, so that nothing leaves it behind, empty or
   not.
 
+The third fix round, on what the third run of the sessions in CI left, at
+`5eb62d7`, with the first join of this branch with `main`, decided while
+doing it, the join one commit and each fix one of its own:
+
+- Decided while taking `main` in, which had brought the page of the overview
+  and its entry of the sidebar with the third pull request of SPEC-0006 before
+  this one: both stay listed as pending, the page until the sessions of the
+  overview, the fourth pull request of SPEC-0006, give it its entries, and its
+  entry of the sidebar until the walk of the demo, joined with that pull
+  request, opens it (P17); that join empties the list. The case that the list
+  ends with the session of the walk of the demo names those two as the only
+  views pending while the file of that session is there, and the case of a
+  pending view that has an entry keeps them pending. The three steps of the
+  walk of the overview in TRY-IT.md are marked as opening nothing of the walk,
+  a view still pending in the catalog, until entries of the overview mark them.
+- The third run read ten rows of the details with no value, all the row
+  Activities of a kind with no status: on the demo, the two DevMachineTemplates
+  and the KubeadmConfigTemplate of `freelens-capi-md`, its
+  ClusterResourceSetBinding and the DevMachineTemplate of `freelens-capi-mp`,
+  in the case of every node, and the first node of each of those kinds in its
+  own entry too; on the cluster of the definitions, the IPAddress of
+  `no-status`. The join gives each N/A with why (SPEC-0005, "Notes and
+  deviations").
+- The cause of the ClusterResourceSet of `freelens-capi-md` that the step that
+  opens the first node of a kind did not find, in the first three runs, and of
+  its ClusterClass in the first, is read in their logs: the page of the tree
+  keeps the words of its search, what it expanded and the nodes that an
+  address revealed during a search while it stays mounted, and a navigation to
+  another address of the same Cluster keeps it mounted (SPEC-0005, P15). The
+  entry of the search of `freelens-capi-md` left its words for every entry
+  after it on that Cluster. Its refresh read the rows of the search, 175 cells
+  in each run as the search, where the tree with every node expanded had 196,
+  seven columns of 25 rows against 28; and the step read the tree that the
+  search filtered, where `quick-start` and `cni-kindnet` match nothing: 26 rows
+  in the third run, the ClusterClass among them once an address had named it
+  during the search, which reveals a node, never the ClusterResourceSet. The
+  case of every node found both on a tree mounted anew after the entries of
+  `freelens-capi-mp`. The step that read the rows once, which the first round
+  took for the cause, was not it. Each entry of the page of the tree now opens
+  it on a new mount, through the page with no Cluster, as the sessions of the
+  tree open theirs (`navigateTreeAnew` of `tree-page.ts`, which no session of
+  SPEC-0005 calls), so that its refresh reads the tree as it opens; a unit case
+  reads it in the walk, as the case of the sidebar does, since no unit case
+  starts Freelens.
+
 What only CI shows of the fix round: every change to the walks, the sessions
 and the command, whose unit cases try their functions with no effect alone;
 the cause of the two kinds that the first run did not find stays a reading of
@@ -3711,7 +3756,11 @@ its log until the next run finds them. What only a run shows of the second
 round: the walks' own end judged in a real pass, the expansion of the parent
 in the sidebar of the host, the interrupts and the end of the application on
 a workstation, and the cause of the ClusterResourceSet that the step did not
-find.
+find. What only a run shows of the third: the ClusterResourceSet and the
+ClusterClass found by the step on a tree mounted anew for each entry, the
+refresh of the tree as it opens, the row Activities N/A in the details of the
+templates, the binding and the IPAddress, and the length of the places now
+that each entry of the tree reads its Cluster again.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).
