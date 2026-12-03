@@ -322,3 +322,85 @@ describe("the head of the report of a run (SPEC-0007, P14)", () => {
     }
   });
 });
+
+// The measures of a walk as the first full pass recorded them, beside its closing line: the lowest contrast of each entry,
+// the controls of the host on the keyboard path with the text of the DOM, and the color that the word of a mark
+// inherits, which a walk records from this round.
+const MEASURED = [
+  "clusters every-state: the lowest contrast of a mark of a mixed tone, 3.31 to 1, Healthy of freelens-capi-healthy/freelens-capi-healthy",
+  "clusters every-state: the lowest contrast of a mark of the tone of Unknown, of the theme, 3.70 to 1, Unknown of freelens-capi-kamaji-healthy/freelens-capi-kamaji-healthy",
+  "cluster-details provisioning: the lowest contrast of a mark of a mixed tone, 3.41 to 1, Unhealthy of MachineDeploymentfreelens-capi-provisioning-md-0-5cs96Unheal",
+  "cluster-details provisioning: the lowest contrast of a mark of the tone of Unknown, of the theme, 4.43 to 1, older generation of RemoteConnectionProbe",
+  "overview every-state: the lowest contrast of a mark of a mixed tone, 3.15 to 1, Degraded, past its threshold of KamajiControlPlane",
+  "clusters every-state: the control of the host div star\nFavorites\nkeyboard_arrow_down: Tab stops on it, its focus nothing found",
+  "clusters every-state: the control of the host a star\nFavorites\nkeyboard_arrow_down: Tab stops on it, its focus nothing found",
+  "clusters every-state: the control of the host div security\nAccess Control\nkeyboard_arrow_d: Tab stops on it, its focus nothing found",
+  "clusters every-state: the control of the host a extension\nCustom Resources\nkeyboard_arro: Tab stops on it, its focus nothing found",
+  "clusters every-state: the control of the host i link_off: Tab stops on it, its focus a shadow rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+  "clusters every-state: the control of the host i close: Tab stops on it, its focus a shadow rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+  "cluster-details healthy: the word of a mark inherits rgb(231, 231, 231)",
+  "cluster-details provisioning: the word of a mark inherits rgb(231, 231, 231)",
+  "the place clusters took 18 s",
+];
+
+function measuredFolder(): string {
+  const output = runFolder({ width: 1280, height: 900 });
+  const records = join(output, "freelens-dark", "definitions.records.jsonl");
+  const lines = readFileSync(records, "utf8").trimEnd().split("\n");
+
+  // The measures before the closing line, as a walk appends them.
+  writeFileSync(
+    records,
+    `${[...lines.slice(0, -1), ...MEASURED.map((text) => JSON.stringify({ type: "measured", text })), lines.at(-1)].join("\n")}\n`,
+  );
+  return output;
+}
+
+describe("the list Measured of the report of a run (SPEC-0007, P11, P14; F9, F10)", () => {
+  it("gives for each theme the lowest ratio of a mark of a mixed tone with its mark and its entry, and that of the tone of Unknown apart, one line each", () => {
+    const output = measuredFolder();
+
+    try {
+      const measured = sectionOf(reportOfRun([output], runOf(), checkoutOf()).text, "Measured");
+
+      expect(measured.filter((line) => line.includes("the lowest contrast"))).toEqual([
+        "- freelens-dark: the lowest contrast of a mark of a mixed tone, 3.15 to 1, Degraded, past its threshold of KamajiControlPlane, in overview every-state (The overview)",
+        "- freelens-dark: the lowest contrast of a mark of the tone of Unknown, of the theme, 3.70 to 1, Unknown of freelens-capi-kamaji-healthy/freelens-capi-kamaji-healthy, in clusters every-state (The page of the Clusters)",
+      ]);
+    } finally {
+      rmSync(output, { recursive: true, force: true });
+    }
+  });
+
+  it("gives the color that the word of a mark inherits in each place and each theme, once", () => {
+    const output = measuredFolder();
+
+    try {
+      const measured = sectionOf(reportOfRun([output], runOf(), checkoutOf()).text, "Measured");
+
+      expect(measured.filter((line) => line.includes("inherits"))).toEqual([
+        "- freelens-dark, The details of a Cluster: the word of a mark inherits rgb(231, 231, 231)",
+      ]);
+    } finally {
+      rmSync(output, { recursive: true, force: true });
+    }
+  });
+
+  it("gives the controls of the host on the keyboard path in each place and each theme on one line, each once, by the name that a person reads, with no word of the font of the icons", () => {
+    const output = measuredFolder();
+
+    try {
+      const report = reportOfRun([output], runOf(), checkoutOf()).text;
+      const measured = sectionOf(report, "Measured");
+
+      expect(measured.filter((line) => line.includes("keyboard path"))).toEqual([
+        "- freelens-dark, The page of the Clusters: the controls of the host on the keyboard path, Tab stops on Favorites, Access Control and Custom Resources, its focus nothing found; Tab stops on 2 icons or controls with no name, its focus a shadow rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+      ]);
+      expect(measured).toContain("- freelens-dark, definitions: the place clusters took 18 s");
+      expect(report).not.toMatch(/keyboard_arro|link_off|\bstar\b/);
+      expect(measured.every((line) => line.startsWith("- "))).toBe(true);
+    } finally {
+      rmSync(output, { recursive: true, force: true });
+    }
+  });
+});

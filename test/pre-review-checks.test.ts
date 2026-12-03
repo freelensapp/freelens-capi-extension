@@ -17,6 +17,7 @@ import {
   emptyStateProblems,
   failedRequestProblems,
   focusBackProblems,
+  inheritedColors,
   isRawWord,
   judgedCells,
   keyboardProblems,
@@ -575,6 +576,20 @@ describe("the colors, in the forms of F5 (P10)", () => {
   it("hold on a mark that takes the token of its tone and the color of what holds it", () => {
     expect(colorProblems(WHERE, [mark])).toEqual([]);
     expect(colorProblems(WHERE, [{ ...mark, unknown: true, background: "rgb(76, 175, 80)" }])).toEqual([]);
+  });
+
+  it("measure the color that the word of the marks of an entry inherits, each color once (P14; F9)", () => {
+    expect(
+      inheritedColors(WHERE, [
+        mark,
+        { ...mark, word: "Idle" },
+        { ...mark, color: "rgb(85, 85, 85)", holder: "rgb(85, 85, 85)" },
+      ]),
+    ).toEqual([
+      `${WHERE}: the word of a mark inherits rgb(142, 146, 151)`,
+      `${WHERE}: the word of a mark inherits rgb(85, 85, 85)`,
+    ]);
+    expect(inheritedColors(WHERE, [])).toEqual([]);
   });
 
   it("fail on a border, a background and a word of another color", () => {

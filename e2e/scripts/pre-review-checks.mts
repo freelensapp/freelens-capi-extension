@@ -605,6 +605,12 @@ export interface MarkColors {
   readonly holder: string;
 }
 
+// The color that the word of the marks of an entry inherits, each color once, which the report writes for each place and
+// each theme under "Measured" (P14; F9).
+export function inheritedColors(where: string, marks: readonly MarkColors[]): string[] {
+  return [...new Set(marks.map((mark) => mark.color))].map((color) => `${where}: the word of a mark inherits ${color}`);
+}
+
 // Each mark whose border is not the token of its tone, whose background is not that token at 20 percent, or the token
 // itself for the tone of Unknown, or whose word is not in the color of what holds it (P10; H9; F5, F9).
 export function colorProblems(where: string, marks: readonly MarkColors[]): string[] {

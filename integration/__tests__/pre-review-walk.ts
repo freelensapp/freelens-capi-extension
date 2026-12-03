@@ -35,6 +35,7 @@ import {
   emptyStateProblems,
   failedRequestProblems,
   focusBackProblems,
+  inheritedColors,
   judgedCells,
   keyboardProblems,
   largeSizeProblems,
@@ -1240,6 +1241,12 @@ export async function checkEntry(
           found.map((mark) => mark.colors),
         ),
       );
+      measured.push(
+        ...inheritedColors(
+          where,
+          found.map((mark) => mark.colors),
+        ),
+      );
     }
     if (has("contrast")) {
       const contrast = contrastProblems(
@@ -1519,14 +1526,31 @@ export async function checkKeyboard(
 
       if (!document.hasFocus() || active === null || active === document.body) return undefined;
 
-      // Its name as the tree of accessibility gives it: its label, else its text as the page renders it, which leaves
-      // out the rules of the `<style>` of an inline icon that its whole text holds.
-      const label = (each: Element) =>
-        (each.getAttribute("data-capi-cluster") ??
-          each.getAttribute("aria-label") ??
-          ((each as HTMLElement).innerText ?? each.textContent ?? "").trim().slice(0, 40)) ||
-        each.getAttribute("data-testid") ||
-        each.tagName.toLowerCase();
+      // Its name as a person reads it, as the tree of accessibility gives it: its label, else its text as the page
+      // renders it, with no word of the font of the icons of the host, a ligature such as `keyboard_arrow_down`, and no
+      // line break, which leaves out the rules of the `<style>` of an inline icon that its whole text holds; an element
+      // with neither, an icon alone, is named by its title, else as an icon (P14; F10).
+      const label = (each: Element) => {
+        const given = each.getAttribute("data-capi-cluster") ?? each.getAttribute("aria-label");
+
+        if (given !== null && given.trim() !== "") return given.trim().slice(0, 60);
+
+        const icons = [...each.querySelectorAll("i, .Icon, .material, [data-icon-name]")]
+          .map((icon) => ((icon as HTMLElement).innerText ?? "").trim())
+          .filter((text) => text !== "");
+        const words = ((each as HTMLElement).innerText ?? each.textContent ?? "")
+          .split(/\n+/)
+          .map((line) => line.trim())
+          .filter((line) => line !== "" && !icons.includes(line));
+        const text = each.matches("i, .Icon") ? "" : words.join(" ").replace(/\s+/g, " ").trim();
+
+        return (
+          text.slice(0, 60) ||
+          each.getAttribute("title") ||
+          (each.matches("input, textarea") ? each.getAttribute("placeholder") : null) ||
+          (each.matches("i, .Icon") ? "an icon" : each.getAttribute("data-testid") || each.tagName.toLowerCase())
+        );
+      };
       const ofExtension = element.contains(active) && active.matches(selector);
 
       if (ofExtension) {

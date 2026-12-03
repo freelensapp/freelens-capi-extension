@@ -635,6 +635,143 @@ export function delegationSection(specs: readonly SpecText[], commit: string, mi
   return lines;
 }
 
+// A line of contrast of an entry, of a control of the host on the keyboard path, and of the color that the word of a
+// mark inherits, as the walks record them (P11; F9, F10).
+const CONTRAST_LINE =
+  /^(.+?): the lowest contrast of a mark (of a mixed tone|of the tone of Unknown, of the theme), (\d+(?:\.\d+)?) to 1, ([\s\S]+)$/;
+const KEYBOARD_LINE =
+  /^(.+?): the control of the host (\S+) ([\s\S]*?): (Tab stops on it|Tab does not stop on it), its focus ([\s\S]*)$/;
+const INHERITS_LINE = /^(.+?): the word of a mark inherits ([\s\S]+)$/;
+// A word of the font of the icons of the host, a ligature such as `keyboard_arrow_down` or the start of one that a walk
+// cut, which a person does not read (F10).
+const ICON_WORD = /^[a-z]+(?:_[a-z]*)*$/;
+
+// The place of an entry, from its name, which starts with it (`entryName`).
+function placeTitleOf(entry: string): string {
+  const place = entry.split(" ")[0] as Place;
+
+  return PLACE_TITLES[place] ?? place;
+}
+
+// A text on one line.
+function oneLine(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+// The name of a control of the host as a person reads it, from what a walk recorded of it, its tag and its text: no word
+// of the font of the icons, no line break; none for an icon alone, or for an element with no other word (P14; F10).
+export function controlName(tag: string, text: string): string | undefined {
+  if (tag === "i" || text === "an icon") return undefined;
+
+  const name = oneLine(
+    text
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line !== "" && !ICON_WORD.test(line))
+      .join(" "),
+  );
+
+  return name === "" ? undefined : name;
+}
+
+// The list "Measured" (P14, P11): for each theme, the lowest ratio of a mark of a mixed tone with its mark and its entry,
+// and apart from it that of the tone of Unknown, one line each; the color that the word of a mark inherits in each place
+// and each theme (F9); the controls of the host on the keyboard path in each place and each theme, each control once,
+// under the name that a person reads, on one line (F10); and every other measure of a walk as it recorded it, on one
+// line.
+export function measuredLines(walks: readonly Walk[]): string[] {
+  const lowest = new Map<string, { ratio: number; text: string }>();
+  const colors = new Map<string, string[]>();
+  const controls = new Map<string, { name: string | undefined; reached: boolean; focus: string }[]>();
+  const others: string[] = [];
+
+  for (const walk of walks) {
+    for (const record of walk.records) {
+      if (record.type !== "measured") continue;
+
+      const contrast = CONTRAST_LINE.exec(record.text);
+      const keyboard = KEYBOARD_LINE.exec(record.text);
+      const inherits = INHERITS_LINE.exec(record.text);
+
+      if (contrast !== null) {
+        const [, entry, kind, ratio, mark] = contrast;
+        const key = `${walk.theme}\u0000${kind}`;
+        const before = lowest.get(key);
+
+        if (before === undefined || Number(ratio) < before.ratio) {
+          lowest.set(key, {
+            ratio: Number(ratio),
+            text: `- ${walk.theme}: the lowest contrast of a mark ${kind}, ${ratio} to 1, ${oneLine(mark)}, in ${entry} (${placeTitleOf(entry)})`,
+          });
+        }
+      } else if (keyboard !== null) {
+        const [, entry, tag, text, reached, focus] = keyboard;
+        const key = `${walk.theme}\u0000${placeTitleOf(entry)}`;
+
+        controls.set(key, [
+          ...(controls.get(key) ?? []),
+          { name: controlName(tag, text), reached: reached === "Tab stops on it", focus: oneLine(focus) },
+        ]);
+      } else if (inherits !== null) {
+        const key = `${walk.theme}\u0000${placeTitleOf(inherits[1])}`;
+
+        colors.set(key, [...new Set([...(colors.get(key) ?? []), oneLine(inherits[2])])]);
+      } else others.push(`- ${walk.theme}, ${walk.cluster}: ${oneLine(record.text)}`);
+    }
+  }
+
+  const themes = [...new Set(walks.map((walk) => walk.theme))];
+  const contrastLines = themes.flatMap((theme) =>
+    ["of a mixed tone", "of the tone of Unknown, of the theme"].flatMap((kind) => {
+      const found = lowest.get(`${theme}\u0000${kind}`);
+
+      return found === undefined ? [] : [found.text];
+    }),
+  );
+  const colorLines =
+    colors.size === 0
+      ? walks.some((walk) =>
+          walk.records.some((record) => record.type === "measured" && CONTRAST_LINE.test(record.text)),
+        )
+        ? ["- The color that the word of a mark inherits: no walk of the run recorded it"]
+        : []
+      : [...colors].map(([key, found]) => {
+          const [theme, place] = key.split("\u0000");
+
+          return `- ${theme}, ${place}: the word of a mark inherits ${listed(found)}`;
+        });
+  const keyboardLines = [...controls].map(([key, found]) => {
+    const [theme, place] = key.split("\u0000");
+    // Each control once, by its name, and the icons and the controls with no name counted, each group of the same stop
+    // and the same focus in the order in which the path met it.
+    const groups = new Map<string, { names: string[]; unnamed: number }>();
+    const seen = new Set<string>();
+
+    for (const control of found) {
+      const group = `${control.reached ? "Tab stops on" : "Tab does not stop on"}\u0000${control.focus}`;
+      const held = groups.get(group) ?? { names: [], unnamed: 0 };
+
+      if (control.name === undefined) held.unnamed++;
+      else if (!seen.has(control.name)) {
+        seen.add(control.name);
+        held.names.push(control.name);
+      }
+      groups.set(group, held);
+    }
+
+    return `- ${theme}, ${place}: the controls of the host on the keyboard path, ${[...groups]
+      .filter(([, held]) => held.names.length > 0 || held.unnamed > 0)
+      .map(([group, held]) => {
+        const [stop, focus] = group.split("\u0000");
+
+        return `${stop} ${listed([...held.names, ...(held.unnamed === 0 ? [] : [`${held.unnamed === 1 ? "one icon or control with no name" : `${held.unnamed} icons or controls with no name`}`])])}, its focus ${focus}`;
+      })
+      .join("; ")}`;
+  });
+
+  return [...contrastLines, ...colorLines, ...keyboardLines, ...others];
+}
+
 // The words of a list: "a", "a and b", "a, b and c".
 function listed(items: readonly string[]): string {
   return items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
@@ -782,11 +919,7 @@ export function writeReport(
           (shot) =>
             `- ${shot.theme}/${shot.file}: ${shot.size === undefined ? "no PNG" : `${shot.size.width} by ${shot.size.height}`}`,
         );
-  const measured = walks.flatMap((walk) =>
-    walk.records.flatMap((record) =>
-      record.type === "measured" ? [`- ${walk.theme}, ${walk.cluster}: ${record.text}`] : [],
-    ),
-  );
+  const measured = measuredLines(walks);
   const judgment = [...new Set(catalog.map((entry) => entry.place))].flatMap((place) => {
     const texts = [...new Set(catalog.filter((entry) => entry.place === place).flatMap((entry) => entry.judgment))];
 
