@@ -474,10 +474,20 @@ describe("the keyboard path on the page of the Clusters (P11)", () => {
     keyboard.indexOf('} else if (entry.place === "node-details")'),
   );
 
-  it("moves the focus from the name into the details before Escape, since details that give no focus back would pass with the focus still on the name (NO_FOCUS_BACK)", () => {
+  it("moves the focus from the name into the details before Escape, and judges that it got there, since details that give no focus back would pass with the focus still on the name (NO_FOCUS_BACK)", () => {
     expect(clusters).toMatch(
-      /await keyboard\.press\("Enter"\);[\s\S]*await details\.locator\("button, a"\)\.first\(\)\.focus\(\);\s*await keyboard\.press\("Escape"\);/,
+      /await keyboard\.press\("Enter"\);[\s\S]*const entered = opened \? await enterDetails\(details\) : undefined;\s*await keyboard\.press\("Escape"\);[\s\S]*focusBackProblems\(where, \{[^}]*entered,/,
     );
+    expect(clusters).not.toMatch(/\.first\(\)\s*\.focus\(\)/);
+  });
+
+  it("does the same on the details of a node, from their first control, with a wait of its own and not the default of Playwright", () => {
+    const node = keyboard.slice(keyboard.indexOf('} else if (entry.place === "node-details")'));
+
+    expect(node).toMatch(
+      /const entered = await enterDetails\(details\);\s*await keyboard\.press\("Escape"\);[\s\S]*focusBackProblems\(where, \{[^}]*entered,/,
+    );
+    expect(node).not.toMatch(/\.first\(\)\s*\.focus\(\)/);
   });
 });
 

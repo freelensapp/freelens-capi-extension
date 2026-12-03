@@ -813,11 +813,13 @@ export function keyboardProblems(
 }
 
 // What the keyboard path read of a control that opens details: whether Enter opened them, where the path presses it,
-// whether Escape closed them, and the element that held the focus then, with the one that should hold it, each as the
-// reader names it (P11).
+// how many controls the details held and whether the focus was inside them once their first control took it, whether
+// Escape closed them, and the element that held the focus then, with the one that should hold it, each as the reader
+// names it (P11).
 export interface FocusBack {
   readonly control: string;
   readonly opened?: boolean;
+  readonly entered?: { readonly controls: number; readonly inside: boolean };
   readonly closed: boolean;
   readonly focused: string;
   readonly expected: string;
@@ -825,11 +827,23 @@ export interface FocusBack {
 
 // Enter on the name of a row opens its details, and Escape closes them with the focus back on the name that opened
 // them (SPEC-0004, P15); in the tree, Escape closes the details of a node with the focus back on the element of the tree
-// (SPEC-0005, P17, P18). A path that did not open the details judges nothing after it.
+// (SPEC-0005, P17, P18). A path that did not open the details judges nothing after it. Escape is pressed from inside
+// the details: details that hold no control, or whose first control takes no focus, leave the focus where it was, and
+// a focus that is still on the name passes for one that came back to it (`NO_FOCUS_BACK`), so that the path names it.
 export function focusBackProblems(where: string, path: FocusBack): string[] {
   if (path.opened === false) return [`${where}: Enter on ${path.control} does not open its details`];
-  if (!path.closed) return [`${where}: Escape does not close the details opened from ${path.control}`];
+
+  const inside =
+    path.entered === undefined || (path.entered.controls > 0 && path.entered.inside)
+      ? []
+      : [
+          path.entered.controls === 0
+            ? `${where}: the details hold no control to take the focus, so that Escape is not pressed from inside them`
+            : `${where}: the focus is not inside the details after their first control took it, so that Escape is not pressed from inside them`,
+        ];
+
+  if (!path.closed) return [...inside, `${where}: Escape does not close the details opened from ${path.control}`];
   return path.focused === path.expected
-    ? []
-    : [`${where}: after Escape the focus is on ${path.focused || "nothing"}, not on ${path.expected}`];
+    ? inside
+    : [...inside, `${where}: after Escape the focus is on ${path.focused || "nothing"}, not on ${path.expected}`];
 }

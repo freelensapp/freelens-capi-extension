@@ -45,7 +45,10 @@ import {
   underOf,
   widthProblems,
 } from "../e2e/scripts/pre-review-checks.mts";
+import { enterDetails } from "../integration/__tests__/pre-review-walk";
 import { writesOfAnyGroup, writesOfTheFrame } from "../integration/__tests__/tree-checks";
+
+import type { Locator } from "playwright";
 
 import type { FocusControl, MarkColors, MarkContrast, Opened } from "../e2e/scripts/pre-review-checks.mts";
 
@@ -733,6 +736,81 @@ describe("the keyboard (P11)", () => {
         expected: "the tree",
       }),
     ).toEqual([`${WHERE}: after Escape the focus is on the body, not on the tree`]);
+  });
+});
+
+describe("the focus into the details before Escape (P11)", () => {
+  const name = "the name freelens-capi-md";
+
+  it("name details that hold no control, and a first control that takes no focus, since Escape pressed with the focus still on the name passes for a focus that came back to it (NO_FOCUS_BACK)", () => {
+    const back = { control: name, opened: true, closed: true, focused: name, expected: name };
+
+    expect(focusBackProblems(WHERE, { ...back, entered: { controls: 2, inside: true } })).toEqual([]);
+    expect(focusBackProblems(WHERE, { ...back, entered: { controls: 0, inside: false } })).toEqual([
+      `${WHERE}: the details hold no control to take the focus, so that Escape is not pressed from inside them`,
+    ]);
+    expect(focusBackProblems(WHERE, { ...back, entered: { controls: 2, inside: false } })).toEqual([
+      `${WHERE}: the focus is not inside the details after their first control took it, so that Escape is not pressed from inside them`,
+    ]);
+    // With the others that the path judges, and where Escape closed nothing.
+    expect(focusBackProblems(WHERE, { ...back, entered: { controls: 2, inside: false }, closed: false })).toHaveLength(
+      2,
+    );
+    expect(focusBackProblems(WHERE, { ...back, entered: { controls: 2, inside: false }, focused: "the body" })).toEqual(
+      [
+        `${WHERE}: the focus is not inside the details after their first control took it, so that Escape is not pressed from inside them`,
+        `${WHERE}: after Escape the focus is on the body, not on ${name}`,
+      ],
+    );
+    // Details that did not open judge nothing of their focus.
+    expect(
+      focusBackProblems(WHERE, {
+        ...back,
+        opened: false,
+        closed: false,
+        entered: { controls: 0, inside: false },
+      }),
+    ).toEqual([`${WHERE}: Enter on ${name} does not open its details`]);
+  });
+
+  // Details as the page gives them to the path: `held` controls, the first of which takes the focus or does not.
+  function detailsOf(held: number, takesFocus: boolean) {
+    const calls: { call: string; options: unknown }[] = [];
+    let focused = false;
+    const details = {
+      locator: () => ({
+        count: async () => held,
+        first: () => ({
+          focus: async (options?: unknown) => {
+            calls.push({ call: "focus", options });
+            focused = takesFocus;
+          },
+        }),
+      }),
+      evaluate: async (_read: unknown, _arg: unknown, options?: unknown) => {
+        calls.push({ call: "evaluate", options });
+
+        return focused;
+      },
+    } as unknown as Locator;
+
+    return { details, calls };
+  }
+
+  it("read how many controls the details hold and whether the focus is inside them once the first took it, with waits of its own that are short, and focus nothing in details that hold none", async () => {
+    const taking = detailsOf(2, true);
+
+    expect(await enterDetails(taking.details, 50)).toEqual({ controls: 2, inside: true });
+    expect(taking.calls).toEqual([
+      { call: "focus", options: { timeout: 50 } },
+      { call: "evaluate", options: { timeout: 50 } },
+    ]);
+    expect(await enterDetails(detailsOf(2, false).details, 50)).toEqual({ controls: 2, inside: false });
+
+    const none = detailsOf(0, false);
+
+    expect(await enterDetails(none.details, 50)).toEqual({ controls: 0, inside: false });
+    expect(none.calls).toEqual([]);
   });
 });
 

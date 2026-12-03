@@ -1409,6 +1409,31 @@ interface TabStop {
 // The bound of the Tab stops of a frame: the page of the Clusters has 37 (F10).
 const TAB_BOUND = 300;
 
+// The focus into details that are open, before Escape (P11): their first control takes it, and the path reads, in the
+// frame, how many controls the details hold and whether the focus is inside them then, since `focus()` on a control that
+// takes none, a disabled button or a link with no `href`, does nothing and leaves the focus on the name, and the details
+// that draw no control would make it wait for the 30 s of Playwright. The waits are its own and short, `wait`
+// milliseconds each.
+export async function enterDetails(details: Locator, wait = 5 * 1000): Promise<{ controls: number; inside: boolean }> {
+  const controls = details.locator("button, a");
+
+  await until("the details to hold a control", async () => (await controls.count()) > 0, wait).catch(() => undefined);
+
+  const held = await controls.count().catch(() => 0);
+
+  if (held === 0) return { controls: 0, inside: false };
+  await controls
+    .first()
+    .focus({ timeout: wait })
+    .catch(() => undefined);
+
+  const inside = await details
+    .evaluate((element) => element.contains(document.activeElement), undefined, { timeout: wait })
+    .catch(() => false);
+
+  return { controls: held, inside };
+}
+
 // The keyboard path of an entry (P11), on the demo cluster: Tab, pressed from the start of the body of the frame until
 // the focus leaves the frame, each stop read where its view draws its focus, then every control of the extension of
 // the place judged by `keyboardProblems`, the controls of the host measured; and, on the page of the Clusters, Enter
@@ -1570,8 +1595,9 @@ export async function checkKeyboard(
 
     // The focus goes into the details before Escape, to their first control, as on the details of a node: the details
     // take no focus as they open, so that with it still on the name, details that give no focus back would pass
-    // ("Seen failing", `NO_FOCUS_BACK`).
-    if (opened) await details.locator("button, a").first().focus();
+    // ("Seen failing", `NO_FOCUS_BACK`); where it does not get there, the path says so (`enterDetails`).
+    const entered = opened ? await enterDetails(details) : undefined;
+
     await keyboard.press("Escape");
 
     const closed = await until("Escape to close the details", async () => (await details.count()) === 0, 15 * 1000)
@@ -1582,6 +1608,7 @@ export async function checkKeyboard(
       ...focusBackProblems(where, {
         control: controls[0].name,
         opened,
+        entered,
         closed,
         focused: (await stopOf())?.name ?? "",
         expected: controls[0].name,
@@ -1589,8 +1616,8 @@ export async function checkKeyboard(
     );
   } else if (entry.place === "node-details") {
     const details = detailsOf(frame);
+    const entered = await enterDetails(details);
 
-    await details.locator("button, a").first().focus();
     await keyboard.press("Escape");
 
     const closed = await until(
@@ -1607,7 +1634,13 @@ export async function checkKeyboard(
     );
 
     problems.push(
-      ...focusBackProblems(where, { control: "the details of the node", closed, focused, expected: "the tree" }),
+      ...focusBackProblems(where, {
+        control: "the details of the node",
+        entered,
+        closed,
+        focused,
+        expected: "the tree",
+      }),
     );
   }
   return { problems, measured: keys.measured, read: controls.length };
