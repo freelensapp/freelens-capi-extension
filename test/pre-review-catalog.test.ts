@@ -365,9 +365,12 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
     ).toEqual(["The view clusterPageMenus gone is listed as pending and is not registered"]);
   });
 
-  it("list no view as pending once the entries of the demo open them, before the session of the walk of the demo", () => {
-    expect(Object.keys(PENDING_VIEWS)).toEqual([]);
-    expect(PENDING_UNTIL).toBe("integration/__tests__/pre-review-real.tests.ts");
+  it("list as pending, with the session of the walk of the demo there, the two views of the overview alone, until the join with the sessions of the overview", () => {
+    expect(Object.keys(PENDING_VIEWS)).toEqual([
+      "clusterPages overview",
+      "clusterPageMenus overview under cluster-api",
+    ]);
+    expect(readOf(PENDING_UNTIL)).toBeDefined();
   });
 });
 

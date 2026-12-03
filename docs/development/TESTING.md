@@ -778,13 +778,18 @@ Vitest in `e2e/scripts/pre-review-reporter.mts`, each with its unit test
   namespace of its own, `freelens-capi-controllers`, three Deployments that
   pull no image, one of `cluster-api` whose Pod no node takes, one of
   `bootstrap-kubeadm` scaled to none and one with no label of a provider,
-  checks the status that the cluster wrote on each, then the mark Controller not
-  available on the page of the Clusters, its details, the panel in the details
-  of the host and the tree, with the same words, provider and time in each, the
-  tree opening with every stale node shown, one list and one watch of the
-  Deployments, each with the selector of the label of a provider, the mark that
-  follows a scale and a deletion in the row, the details and the node with no
-  list of the Deployments meanwhile, and that every request of the frame to the
+  checks the status that the cluster wrote on each, then the part of the
+  providers of the overview, Not available with the reason that the cluster
+  wrote or that no replica runs, each row naming its Deployment, the mark
+  Controller not available on the overview, the page of the Clusters, their
+  details, the panel in the details of the host and the tree, with the same
+  words, provider and time in each, the tree opening with every stale node
+  shown, one list and one watch of the Deployments from the overview on, each
+  with the selector of the label of a provider, the Deployment with no label in
+  no row of the part of the providers until the session gives it the label of a
+  provider, which brings a row that leaves with the label, the mark and the row
+  of the provider that follow a scale and a deletion with no list of the
+  Deployments meanwhile, and that every request of the frame to the
   groups that the views read is a GET and every request for Deployments carries
   the selector, beside its own writes, which it records and prints, and deletes
   the namespace at its end, also when a step failed (SPEC-0006, P21; "The
@@ -1229,7 +1234,8 @@ it, and it follows these rules:
   that the Clusters name, and those of the infrastructure machines and of their
   templates that the tree of `healthy` reads. The kinds of the read of the
   providers, the Deployments and the seven kinds of the Cluster API Operator,
-  which every view reads over the whole cluster (SPEC-0006, P3, P20), are no
+  which every view reads over the whole cluster, and the `Provider` objects of
+  `clusterctl`, which the overview adds to it (SPEC-0006, P3, P20), are no
   kinds of the page: a step grants them apart, over the whole cluster or in
   some namespaces, and by default nowhere but the Deployments of `default`,
   which the start page reads, so that the read is refused over the whole
@@ -1244,12 +1250,14 @@ it, and it follows these rules:
   tree what each view says of it: the line of the refusal with the message that
   the cluster wrote and the permission, the mark with the time of a read that is
   not followed, and the mark of the read of the namespaces of the filter, with
-  the line of what it covered. A step that refuses a kind
-  in a namespace that the frame read before loads the frame again, which then
-  keeps no version from which a watch of that namespace would start, so that
-  the only reads refused are the lists and the gets that its cases expect,
-  which the session checks arrived, and never a watch (SPEC-0004, "Notes and
-  deviations").
+  the line of what it covered; cases 12 and 13 check the part of the providers
+  of the overview too, with the refusal of each read and Not known, and with the
+  read made once and not followed and the notice over its parts. A step that
+  refuses a kind in a namespace that the frame read before loads the frame
+  again, which then keeps no version from which a watch of that namespace would
+  start, so that the only reads refused are the lists and the gets that its
+  cases expect, which the session checks arrived, and never a watch (SPEC-0004,
+  "Notes and deviations").
 - **A token that stays on the machine.** The token comes from a TokenRequest
   and lasts an hour. It goes from kubectl into a kubeconfig file alone,
   `freelens-capi-restricted.kubeconfig`, readable by its user alone, with the

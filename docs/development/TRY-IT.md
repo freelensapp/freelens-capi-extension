@@ -185,6 +185,45 @@ and writes nothing; what each part shows is in
    namespaces of the states in the filter. Their times move to the moment of
    the apply, so the marks of the states in flight hold for a while after it.
 
+## Walk through the overview
+
+The overview of a management cluster
+([SPEC-0006](../specs/SPEC-0006-overview.md)) reads and writes nothing; what
+each part shows is in [DESIGN.md](DESIGN.md).
+
+<!-- pre-review: none, the overview, a view still pending in the catalog -->
+1. **The page.** In the sidebar of the cluster, "Cluster API", then "Management
+   Cluster", the first of its two entries. Select `default` in the namespace
+   filter of its header. Look at:
+   - the numbers of the Clusters, of their control planes, MachineDeployments,
+     MachinePools and Machines, and of their ClusterClasses, by health, as
+     rings, or as cards once "Cards" is chosen in Preferences,
+     Personalization, Overview style;
+   - "Why", the objects of `freelens-capi-mp` that need a look, grouped by what
+     their health rests on;
+   - "What is changing", each activity in flight with its start and its
+     threshold, or that nothing is changing when none is;
+   - "Providers": `cluster-api`, `bootstrap-kubeadm`, `control-plane-kubeadm`
+     and `infrastructure-docker`, each at the version that `clusterctl init`
+     installed, with its kinds and their contracts, its controller Available,
+     and the Clusters that it serves, whatever namespaces the filter selects;
+   - the list, with `freelens-capi-mp` among the Clusters that need a look, and
+     where, kind by kind.
+<!-- pre-review: none, the overview, a view still pending in the catalog -->
+2. **The doors.** A card, or the title of a ring, shows in the list the
+   Clusters that hold an object of its kind that needs a look, and moves the
+   focus to the button of the filter that it pressed; the count of the Clusters
+   of a row of "Why" or of a provider shows those of its group or of its
+   provider; Back gives the list of before. A click on a row of the list, or on
+   a name, opens the details of the Cluster over the page, and Escape closes
+   them.
+<!-- pre-review: none, the overview, a view still pending in the catalog -->
+3. **Every state.** On the cluster of the definitions, as in step 5 of the walk
+   of the Clusters, with the namespaces of the states selected: the groups of
+   every health in the numbers, the reasons of the states in "Why", their
+   activities in "What is changing", and the providers that the definitions
+   name, their controllers Not known, since no controller runs there.
+
 ## Walk through the tree of a Cluster
 
 The tree of a Cluster ([SPEC-0005](../specs/SPEC-0005-cluster-tree.md)) reads

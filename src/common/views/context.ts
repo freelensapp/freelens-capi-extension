@@ -42,7 +42,7 @@ import { conditionsOf, statusOf } from "../status/index";
 import { countOf, fieldsOf, labelOf, listOf, nameOf, namespaceOf, ownersOf, textOf, versionOf } from "./objects";
 import { PROVIDER_LABEL, providersReadEnded, providersVersion } from "./providers";
 import { namespaceRead, readOnceAt } from "./read-state";
-import { classReferenceOf, contractReferenceOf } from "./references";
+import { classReferenceOf, contractReferenceOf, targetReadOf } from "./references";
 
 import type {
   ClusterClassObject,
@@ -67,7 +67,7 @@ import type {
 } from "../status/index";
 import type { ProvidersObjects } from "./providers";
 import type { NamespaceRead, ReadsState } from "./read-state";
-import type { ResolvedReference } from "./references";
+import type { ResolvedReference, UnreadReason } from "./references";
 import type { TenantObjects } from "./tenant";
 
 // The label that names the Cluster of an object (SPEC-0001, A13).
@@ -1036,13 +1036,18 @@ function infrastructureOf(builder: ContextBuilder, base: StatusContext): Part | 
   });
 }
 
+// With `owned` false, the Machines and the MachineSets that the Cluster owns are not evaluated, and are given as
+// pending: the overview reads every Machine and MachineSet by its label, in slices (SPEC-0006, P12). A caller that has
+// the context of the Cluster passes it, so that it is computed once.
 export function clusterPartsOf(
   index: ContextIndex,
   cluster: ClusterObject,
   now: number,
   memo: StatusMemo,
+  options: { readonly owned?: boolean; readonly clusterContext?: ClusterContext } = {},
 ): ClusterParts {
-  const clusterContext = clusterContextOf(index, cluster, now, memo);
+  const clusterContext = options.clusterContext ?? clusterContextOf(index, cluster, now, memo);
+  const owned = options.owned !== false;
   const { context, parts } = clusterContext;
   const builder = new ContextBuilder(index, cluster, now, memo);
   const base: StatusContext = {
@@ -1064,11 +1069,191 @@ export function clusterPartsOf(
   return {
     row: rowOf(cluster, clusterContext, memo, index.controllers),
     controlPlane: single(parts.controlPlane),
-    controlPlaneMachines: named ? undefined : each(clusterMachinesOf(builder, base, "control-plane")),
+    controlPlaneMachines: named
+      ? undefined
+      : owned
+        ? each(clusterMachinesOf(builder, base, "control-plane"))
+        : "pending",
     machineDeployments: each(parts.machineDeployments),
     machinePools: each(parts.machinePools),
-    machineSets: each(ownedSetsOf(builder, base)),
-    workerMachines: each(clusterMachinesOf(builder, base, "workers")),
+    machineSets: owned ? each(ownedSetsOf(builder, base)) : "pending",
+    workerMachines: owned ? each(clusterMachinesOf(builder, base, "workers")) : "pending",
     infrastructure: single(infrastructureOf(builder, base)),
   };
+}
+
+// Why the object that a reference of a Cluster names is not given, in the closed set of SPEC-0004, P18: its definition
+// refused or failed, or naming no version that the extension knows, its kind not served, or not at that version, its
+// kind not read in the namespace, or no such object there, which was read.
+export interface Unread {
+  readonly unread: UnreadReason;
+}
+
+// The object that a reference of a Cluster names: the object, its input still loading, a class in a namespace that the
+// view does not read, or why it is not given; never held back or given without its object, which `Unread` says.
+export type Referenced = Part | "pending" | "not-read" | Unread;
+
+// Every object of a Cluster that the overview reads, each with what the model computes for it, or how it is not
+// given (SPEC-0006, P4 to P6): its control plane, its MachineDeployments, its MachinePools, its MachineSets and its
+// Machines, every one labelled with its name, those of its control plane and of its MachinePools among them, its
+// MachineHealthChecks, those of its namespace that name it in `spec.clusterName`, each with the Machines that its
+// targets name, its infrastructure cluster and its ClusterClass. Each takes the context that the details and the tree
+// give it, under the same key, so that one object evaluated with one context has one result. An object that a
+// reference names and that the view cannot read, or does not find, says why (SPEC-0004, P18).
+export interface ClusterObjects {
+  readonly row: ClusterRow;
+  readonly controlPlane: Referenced | undefined;
+  readonly machineDeployments: readonly Part[] | InputState;
+  readonly machinePools: readonly Part[] | InputState;
+  readonly machineSets: readonly Part[] | InputState;
+  readonly machines: readonly Part[] | InputState;
+  readonly healthChecks: readonly Part[] | InputState;
+  readonly infrastructure: Referenced | undefined;
+  // Its class, by the class reference of its topology; undefined with none.
+  readonly clusterClass: Referenced | undefined;
+}
+
+// The object of a reference of a Cluster, its control plane or its infrastructure cluster, or why it is not given.
+function referencedPart(
+  index: ContextIndex,
+  cluster: ClusterObject,
+  field: "controlPlaneRef" | "infrastructureRef",
+  kinds: ReadonlyMap<string, ProviderKindObjects> | undefined,
+  found: Part | InputState | undefined,
+): Referenced | undefined {
+  if (found === undefined || typeof found !== "string" || found === "pending") return found;
+
+  const reference = contractReferenceOf(fieldsOf(cluster.spec)?.[field]);
+
+  // A reference that names no kind of a group gives nothing, as a Cluster that names none.
+  if (reference === undefined) return undefined;
+
+  const objects = kinds?.get(`${reference.apiGroup}/${reference.kind}`);
+  const namespace = namespaceOf(cluster) ?? "";
+  const kindRead =
+    objects?.key === undefined ? "not-served" : namespaceRead(index.objects.reads, objects.key, namespace);
+  // With no object found, the target is still being read or not given, with why.
+  const read = targetReadOf(objects?.resolution, kindRead, [], false);
+
+  return read.state === "unread" ? { unread: read.reason } : "pending";
+}
+
+// With `machines` false, its Machines, its MachineSets and its MachineHealthChecks are not evaluated, and are given as
+// pending: the overview evaluates them in slices, and the rest of the Cluster at once (SPEC-0006, P12).
+export function clusterObjectsOf(
+  index: ContextIndex,
+  cluster: ClusterObject,
+  now: number,
+  memo: StatusMemo,
+  options: { readonly machines?: boolean } = {},
+): ClusterObjects {
+  // The context of the Cluster, computed once; the overview reads no part that the Cluster owns, its Machines and
+  // MachineSets being read by their label below, in the slices alone.
+  const clusterContext = clusterContextOf(index, cluster, now, memo);
+  const parts = clusterPartsOf(index, cluster, now, memo, { owned: false, clusterContext });
+  const builder = new ContextBuilder(index, cluster, now, memo);
+  const { namespace } = builder;
+  const name = nameOf(cluster) ?? "";
+  const { context } = clusterContext;
+  const base: StatusContext = {
+    now,
+    ...(context.healthChecks === undefined ? {} : { healthChecks: context.healthChecks }),
+    ...(context.controllers === undefined ? {} : { controllers: context.controllers }),
+  };
+  const references = {
+    row: parts.row,
+    controlPlane: referencedPart(index, cluster, "controlPlaneRef", index.objects.controlPlanes, parts.controlPlane),
+    machineDeployments: parts.machineDeployments,
+    machinePools: parts.machinePools,
+    infrastructure: referencedPart(
+      index,
+      cluster,
+      "infrastructureRef",
+      index.objects.infrastructures,
+      parts.infrastructure,
+    ),
+    clusterClass: classPartOf(index, cluster, builder, base),
+  };
+
+  if (options.machines === false) {
+    return { ...references, machineSets: "pending", machines: "pending", healthChecks: "pending" };
+  }
+
+  const { reads } = index.objects;
+  const machinesState = inputStateOf(reads, index.objects.machines.key, namespace);
+  const labelled = index.machinesByCluster.get(scoped(namespace, name)) ?? [];
+  const machines: readonly Part[] | InputState =
+    machinesState === "not-served"
+      ? []
+      : machinesState !== "given"
+        ? machinesState
+        : labelled.map((machine) => builder.part(machine, { ...base, cluster }));
+  const setsState = inputStateOf(reads, index.objects.machineSets.key, namespace);
+  const machineSets: readonly Part[] | InputState =
+    setsState === "not-served"
+      ? []
+      : setsState !== "given"
+        ? setsState
+        : (index.machineSetsByCluster.get(scoped(namespace, name)) ?? []).map((set) => {
+            const owned = builder.machinesOf(set, "cluster.x-k8s.io");
+
+            return builder.part(set, builder.partContext(owned, base), owned);
+          });
+  const checksState = inputStateOf(reads, index.objects.healthChecks.key, namespace);
+  // The Machines of the Cluster by their name, from which a MachineHealthCheck takes those that its targets name, in
+  // the order of its targets, as the tree gives them, so that one object evaluated with one context has one key.
+  const byName = new Map(labelled.map((machine) => [nameOf(machine) ?? "", machine]));
+  const healthChecks: readonly Part[] | InputState =
+    checksState === "not-served"
+      ? []
+      : checksState !== "given"
+        ? checksState
+        : (index.checksByNamespace.get(namespace) ?? [])
+            .filter((check) => textOf(fieldsOf(check.spec)?.clusterName) === name)
+            .map((check) => {
+              const targets = new Set(
+                listOf(fieldsOf(check.status)?.targets).filter((target) => typeof target === "string"),
+              );
+              const named: readonly MachineObject[] | InputState =
+                machinesState === "not-served"
+                  ? []
+                  : machinesState !== "given"
+                    ? machinesState
+                    : [...targets].flatMap((target) => {
+                        const machine = byName.get(target);
+
+                        return machine === undefined ? [] : [machine];
+                      });
+
+              return builder.part(check, builder.partContext(named, base), named);
+            });
+
+  return { ...references, machineSets, machines, healthChecks };
+}
+
+// The ClusterClass that the class reference of a Cluster names, or why it is not given: its kind not served, its
+// namespace not read, its kind held back there, or no such class there, which was read (SPEC-0004, P18).
+function classPartOf(
+  index: ContextIndex,
+  cluster: ClusterObject,
+  builder: ContextBuilder,
+  base: StatusContext,
+): Referenced | undefined {
+  const reference = classReferenceOf(cluster);
+
+  if (reference === undefined) return undefined;
+
+  const { key } = index.objects.clusterClasses;
+
+  if (key === undefined) return { unread: "not-served" };
+
+  const read = namespaceRead(index.objects.reads, key, reference.namespace ?? "").state;
+
+  if (read === "outside") return "not-read";
+  if (read === "held") return { unread: "kind-not-read" };
+  if (read !== "read") return "pending";
+
+  const found = index.classes.get(scoped(reference.namespace, reference.name));
+
+  return found === undefined ? { unread: "not-found" } : builder.part(found, base);
 }

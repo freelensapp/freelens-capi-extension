@@ -15,17 +15,7 @@
     // the Vitest alias for @freelensapp/extensions, which knip does not follow
     "test/freelens-extensions.ts",
     // compiled by `type:check:environments` only, with no importer
-    "environment-tests/*.ts",
-    // the pure functions of the overview (SPEC-0006, P2 to P5, P7 to P10,
-    // P12), which its page imports once it comes, in the third of its four
-    // pull requests; until then only their tests reach them. The page removes
-    // these entries.
-    "src/common/views/overview-address.ts!",
-    "src/common/views/overview-changes.ts!",
-    "src/common/views/overview-counts.ts!",
-    "src/common/views/overview-filter.ts!",
-    "src/common/views/overview-providers.ts!",
-    "src/common/views/overview-reasons.ts!"
+    "environment-tests/*.ts"
   ],
   "project": [
     "*.{js,mjs,ts}",

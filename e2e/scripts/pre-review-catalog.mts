@@ -12,7 +12,8 @@
 //
 // It holds the entries of M1 on the cluster of the definitions and on the demo cluster, the sidebar among the latter,
 // which the walk opens there alone (P7). A view that no entry opens yet is listed as pending, with the pull request
-// that brings it (`PENDING_VIEWS`).
+// that brings it (`PENDING_VIEWS`): the page of the overview of SPEC-0006, which came to `main` before this part, and
+// its entry of the sidebar, until the pull request of the sessions of the overview brings their entries (P17).
 //
 // A module with no effect: the sessions of the walk import it, as do its unit tests and the command of the pass.
 
@@ -798,14 +799,21 @@ export const CATALOG: readonly Entry[] = [...DEFINITIONS_ENTRIES, ...DEMO_ENTRIE
 // `every-state`, the details of a Cluster and the tree (P5, P7).
 export const EVERY_STATE_PLACES: readonly Place[] = ["clusters", "cluster-details", "cluster-tree"];
 
-// The registrations that no entry opens yet, each with the pull request that brings its entries: the entries of the
-// sidebar, which the walk opens on the demo cluster alone (P7), come with the walk of the demo. The cases of the
-// registrations accept them with no entry, and fail on one of them that has an entry, or that is not registered; and
-// the list ends with the session of the walk of the demo, `PENDING_UNTIL`, whose file fails a unit case while a view is
-// pending.
+// The registrations that no entry opens yet, each with the pull request that brings its entries: the page of the
+// overview with the pull request of its sessions, the fourth of SPEC-0006 (P17), and its entry of the sidebar, which the
+// walk opens on the demo cluster alone (P7), with the walk of the demo once it has joined that pull request. The cases
+// of the registrations accept them with no entry, and fail on one of them that has an entry, or that is not registered;
+// and the list ends with the session of the walk of the demo, `PENDING_UNTIL`, whose file is there: a unit case names
+// the two views of the overview as the only ones pending, so that the join with the sessions of the overview has to
+// leave nothing pending.
 export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
 
-export const PENDING_VIEWS: Readonly<Record<string, string>> = {};
+export const PENDING_VIEWS: Readonly<Record<string, string>> = {
+  [viewName({ field: "clusterPages", id: "overview" })]:
+    "The fourth pull request of SPEC-0006, the sessions of the overview, which add its entries (SPEC-0007, P17)",
+  [viewName({ field: "clusterPageMenus", id: "overview", parentId: "cluster-api" })]:
+    "The second pull request of SPEC-0007, the walk on the demo cluster",
+};
 
 // The proof of a state that no walk opens: a test file and a case that it holds, by the words of its title, or a
 // session that an approved spec gives and that is not in the repository yet (P7).

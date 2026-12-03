@@ -6,42 +6,50 @@
 // The session of the controllers (SPEC-0006, P21), on the cluster of the definitions with the fixtures of every state,
 // the namespaces of `healthy` and of `no-status` selected. It makes through the scripts, in a namespace of its own, the
 // three Deployments of `controllers-deployments.ts`, reads back the status that the cluster wrote on each, and fails
-// there when it is not the one that SPEC-0006, H20 found; then it checks the views that exist, the page of the
-// Clusters, its details, the panel in the details of the host and the tree of a Cluster with the details of a node:
+// there when it is not the one that SPEC-0006, H20 found; then it checks every view, the overview, the page of the
+// Clusters, their details, the panel in the details of the host and the tree of a Cluster with the details of a node:
 //
+// 1. the overview: in its part of the providers, the row `cluster-api` Not available, with the time of the transition
+//    and the reason that the cluster wrote, and the row `bootstrap-kubeadm` Not available, with no time and the reason
+//    that no replica runs, each with a tooltip that names its Deployment and its namespace; the other rows Not known,
+//    with why;
 // 2. one mark on every view: the Cluster of healthy stale for Controller not available, `cluster-api` and the reason
-//    that the cluster wrote, in its row, in its details over the page, in the panel in the details of the host, in its
-//    node in the tree, in the details of that node and on the node of a Machine, the same words, provider and time in
-//    all of them, which the step compares; and a KubeadmConfig of a Machine, an object of `bootstrap-kubeadm`, with the
-//    reason that no replica runs;
-// 3. one read, by the selector: from the page of the Clusters through its details to the tree, one list and one watch of
-//    the Deployments, each with the selector of the label of a provider, so that the Deployment with no label of a
-//    provider never reaches the frame, which no view of this pull request could show, since none names a Deployment
-//    and one with no label gives no controller; and the tree open with the nodes of the objects that the marks make
-//    stale expanded;
+//    that the cluster wrote, in its row of the page of the Clusters and of the list of the overview, in its details over
+//    each page, in the panel in the details of the host, in its node in the tree, in the details of that node and on the
+//    node of a Machine, the same words, provider and time in all of them, which the step compares; and a KubeadmConfig
+//    of a Machine, an object of `bootstrap-kubeadm`, with the reason that no replica runs;
+// 3. one read, by the selector: from the overview through the page of the Clusters and its details to the tree, one
+//    list and one watch of the Deployments, each with the selector of the label of a provider, so that the Deployment
+//    with no label of a provider never reaches the frame: it is in no row of the part of the providers; given the label
+//    of a provider through the scripts, it brings a row of that provider there, and taken away, the label takes the row
+//    with it; and the tree open with the nodes of the objects that the marks make stale expanded;
 // 4. live: the Deployment of `cluster-api` scaled to none keeps the mark, its reason now that no replica runs, in the
-//    row, the details and the node, and, deleted, takes it away from them, with no reload: no list of the Deployments
-//    after the first mark of the step;
-// 5. the check of "Safety": every request of the frame to the groups that the views read is a GET, a list or a watch,
-//    and every request for Deployments carries the selector; the host itself posts its reviews of access. The session
-//    records its own writes, made through the scripts and never from the frame, each with its time, and prints them.
+//    row, the details and the node, and the row `cluster-api` of the part of the providers Not available with that
+//    reason; deleted, it takes the mark away from them, and the row says Not known, with no reload: no list of the
+//    Deployments after the first mark of the step;
+// 5. the check of "Safety": every request of the frame to the groups that the views read, those of the overview among
+//    them, is a GET, a list or a watch, and every request for Deployments carries the selector; the host itself posts
+//    its reviews of access. The session records its own writes, made through the scripts and never from the frame, each
+//    with its time, and prints them.
 //
-// The checks of the overview come with the pull request that brings it (SPEC-0006, "Notes and deviations"). The end of
-// the session, also when a step failed, deletes the namespace of the Deployments and checks that it is gone.
+// The end of the session, also when a step failed, deletes the namespace of the Deployments and checks that it is gone.
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { applyObjects, openDefinitions, removeObjects } from "../../e2e/scripts/commands.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
 import {
+  BOOTSTRAP_DEPLOYMENT,
   CONTROLLERS_NAMESPACE,
   CORE_DEPLOYMENT,
   controllerDeployments,
   deploymentRequests,
   detailsSay,
   hiddenStaleProblems,
+  PROVIDER_LABEL,
   scaledDownProblems,
   staleCauseOf,
   statusProblems,
+  UNLABELLED_DEPLOYMENT,
 } from "./controllers-deployments";
 import {
   appReady,
@@ -89,6 +97,19 @@ const CAUSE = "Controller not available, cluster-api: MinimumReplicasUnavailable
 const NO_REPLICA = "Controller not available, cluster-api: no replica runs";
 const BOOTSTRAP = "Controller not available, bootstrap-kubeadm: no replica runs";
 
+// The providers of the cluster of the definitions, as their definitions name them, the rows of the part of the
+// providers of the overview (SPEC-0006, P10; "In Freelens", step 7).
+const PROVIDERS = [
+  "cluster-api",
+  "bootstrap-kubeadm",
+  "control-plane-kamaji",
+  "control-plane-kubeadm",
+  "infrastructure-docker",
+];
+// The label of a provider that no object of the cluster names, which the session gives the Deployment with no label,
+// and then takes away (SPEC-0006, P21, step 3).
+const PROBE_PROVIDER = "addon-freelens-capi-probe";
+
 async function open(): Promise<DefinitionsSession | undefined> {
   try {
     return await openDefinitions();
@@ -135,6 +156,47 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
 
     await page.locator(".TableHead").waitFor(viewTimeout);
     return page;
+  }
+
+  // The overview, with its part of the providers drawn (SPEC-0006, P1, P10).
+  async function openOverview(): Promise<Locator> {
+    await openExtensionPage(opened().frame, "overview");
+
+    const overview = opened().frame.getByTestId("capi-overview-page");
+
+    await overview.getByTestId("capi-overview-providers").locator(".TableHead").waitFor(viewTimeout);
+    return overview;
+  }
+
+  // The row of a provider in the part of the providers, by the cell of its label.
+  function providerRow(overview: Locator, label: string): Locator {
+    return overview
+      .getByTestId("capi-overview-provider")
+      .filter({ has: opened().frame.getByTestId("capi-overview-provider-label").getByText(label, { exact: true }) });
+  }
+
+  // The word of the column Controller of a provider, and the lines of its tooltip.
+  async function controllerOf(overview: Locator, label: string): Promise<{ word: string; lines: string[] }> {
+    const cell = providerRow(overview, label).getByTestId("capi-overview-controller");
+
+    await cell.waitFor(viewTimeout);
+    return {
+      word: (await cell.getAttribute("data-word")) ?? "",
+      lines: await tooltipLines(opened().frame, opened().session.window, cell),
+    };
+  }
+
+  // The labels of the rows of the part of the providers.
+  async function providerLabels(overview: Locator): Promise<string[]> {
+    return overview.getByTestId("capi-overview-provider-label").allTextContents();
+  }
+
+  // The row of healthy in the list of the overview, which lists it among the Clusters that need a look while its mark
+  // stands (SPEC-0006, P5).
+  function overviewRowOfHealthy(overview: Locator): Locator {
+    return overview
+      .locator(".TableRow")
+      .filter({ has: opened().frame.getByTestId("capi-overview-name").getByText(HEALTHY_CLUSTER, { exact: true }) });
   }
 
   function rowOfHealthy(page: Locator): Locator {
@@ -252,7 +314,47 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
   }, stepTimeout);
 
   it(
-    "step 2: marks the Cluster of healthy for its controller not available, with the same words on every view that exists",
+    "step 1: says in the part of the providers of the overview that the controllers of cluster-api and of bootstrap-kubeadm are not available, each with its Deployment, and why the others are not known",
+    async () => {
+      const overview = await openOverview();
+
+      await expect.poll(() => providerLabels(overview), viewTimeout).toEqual(PROVIDERS);
+
+      // The Deployment whose Pod no node takes: the time of the transition and the reason that the cluster wrote.
+      await expect
+        .poll(async () => (await controllerOf(overview, "cluster-api")).word, viewTimeout)
+        .toBe("Not available");
+
+      const core = await controllerOf(overview, "cluster-api");
+
+      expect(core.lines[0], core.lines.join("\n")).toMatch(/^Not available, since .+: MinimumReplicasUnavailable$/);
+      expect(core.lines.join("\n")).toContain(
+        `Deployment ${CONTROLLERS_NAMESPACE}/${CORE_DEPLOYMENT}: Available False, 0 available replicas`,
+      );
+
+      // The Deployment scaled to none: no time, and the reason that no replica runs.
+      const bootstrap = await controllerOf(overview, "bootstrap-kubeadm");
+
+      expect(bootstrap.word).toBe("Not available");
+      expect(bootstrap.lines[0], bootstrap.lines.join("\n")).toBe("Not available: no replica runs");
+      expect(bootstrap.lines.join("\n")).toContain(
+        `Deployment ${CONTROLLERS_NAMESPACE}/${BOOTSTRAP_DEPLOYMENT}: Available True, 0 available replicas, no replica runs`,
+      );
+
+      // The others: Not known, always with why (P10).
+      for (const label of PROVIDERS.filter((each) => each !== "cluster-api" && each !== "bootstrap-kubeadm")) {
+        const other = await controllerOf(overview, label);
+
+        expect(other.word, label).toBe("Not known");
+        expect(other.lines[0], label).toMatch(/^Not known: \S/);
+      }
+      expect(await opened().session.errors()).toEqual([]);
+    },
+    stepTimeout,
+  );
+
+  it(
+    "step 2: marks the Cluster of healthy for its controller not available, with the same words on every view",
     async () => {
       const { frame } = opened();
       const page = await openPage();
@@ -339,6 +441,32 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
       const nodeText = (await nodeCause.textContent()) ?? "";
 
       expect(detailsSay(nodeText, cause), `the details of the node of the Cluster say: ${nodeText}`).toBe(true);
+
+      // The row of the list of the overview, among the Clusters that need a look, and the details over the overview.
+      const overview = await openOverview();
+      const overviewRow = overviewRowOfHealthy(overview);
+
+      await overviewRow.getByTestId("capi-cluster-condition").waitFor(viewTimeout);
+
+      const overviewLines = await tooltipLines(
+        frame,
+        opened().session.window,
+        overviewRow.getByTestId("capi-cluster-condition"),
+      );
+
+      expect(staleCauseOf(overviewLines), overviewLines.join("\n")).toEqual(cause);
+      await overviewRow.getByTestId("capi-overview-name").locator("button").click();
+
+      const overviewDetails = frame.getByTestId("capi-cluster-details");
+      const overviewCause = overviewDetails.getByTestId("capi-details-stale").first();
+
+      await overviewCause.waitFor(viewTimeout);
+
+      const overviewText = (await overviewCause.textContent()) ?? "";
+
+      expect(detailsSay(overviewText, cause), `the details over the overview say: ${overviewText}`).toBe(true);
+      await overviewDetails.getByTestId("capi-cluster-details-close").click();
+      await overviewDetails.waitFor({ state: "detached", ...viewTimeout });
       await navigateCluster(frame, TREE_PAGE);
       expect(await opened().session.errors()).toEqual([]);
     },
@@ -346,7 +474,7 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
   );
 
   it(
-    "step 3: reads the Deployments once, by the selector, from the page through its details to the tree, and the Deployment with no label reaches no view",
+    "step 3: reads the Deployments once, by the selector, from the overview through the page and its details to the tree, and the Deployment with no label reaches no view but with the label of a provider",
     async () => {
       const { frame } = opened();
 
@@ -355,6 +483,12 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
       await frame.getByTestId("capi-tree-no-cluster").waitFor(viewTimeout);
 
       const start = Date.now();
+      // The overview first, which takes the read with the inventory, then the page of the Clusters, which takes it in
+      // the run in which the overview lets it go (SPEC-0006, P20, H17).
+      const overview = await openOverview();
+
+      await expect.poll(() => providerLabels(overview), viewTimeout).toEqual(PROVIDERS);
+
       const page = await openPage();
 
       // The details over the page, by a click on the name of healthy, and from their row Tree the tree of the Cluster:
@@ -422,6 +556,43 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
       expect(requests.lists, said).toHaveLength(1);
       expect(requests.watches, said).toHaveLength(1);
       expect(requests.withoutSelector, said).toEqual([]);
+
+      // The Deployment with no label of a provider is in no row of the part of the providers, which names the
+      // Deployments, 12 s after the session made it at least; given the label of a provider that nothing else names,
+      // through the scripts, it brings a row of that provider within a few seconds, and the label taken away takes the
+      // row with it (H15).
+      const again = await openOverview();
+
+      await expect.poll(() => providerLabels(again), viewTimeout).toEqual(PROVIDERS);
+      // A row names its Deployments in the tooltip of its cell Controller alone, which the host draws only while it is
+      // shown: each is read as that of the probe row is below, and none names the Deployment.
+      for (const label of PROVIDERS) {
+        expect((await controllerOf(again, label)).lines.join("\n"), label).not.toContain(UNLABELLED_DEPLOYMENT);
+      }
+      cluster.kubectl([
+        "label",
+        "deployments.apps",
+        UNLABELLED_DEPLOYMENT,
+        "--namespace",
+        CONTROLLERS_NAMESPACE,
+        `${PROVIDER_LABEL}=${PROBE_PROVIDER}`,
+      ]);
+      wrote(`labelled ${UNLABELLED_DEPLOYMENT} with ${PROVIDER_LABEL}=${PROBE_PROVIDER}`);
+      await expect.poll(() => providerLabels(again), viewTimeout).toContain(PROBE_PROVIDER);
+
+      const probe = await controllerOf(again, PROBE_PROVIDER);
+
+      expect(probe.lines.join("\n")).toContain(`Deployment ${CONTROLLERS_NAMESPACE}/${UNLABELLED_DEPLOYMENT}:`);
+      cluster.kubectl([
+        "label",
+        "deployments.apps",
+        UNLABELLED_DEPLOYMENT,
+        "--namespace",
+        CONTROLLERS_NAMESPACE,
+        `${PROVIDER_LABEL}-`,
+      ]);
+      wrote(`took ${PROVIDER_LABEL} away from ${UNLABELLED_DEPLOYMENT}`);
+      await expect.poll(() => providerLabels(again), viewTimeout).toEqual(PROVIDERS);
       await navigateCluster(frame, TREE_PAGE);
       expect(await opened().session.errors()).toEqual([]);
     },
@@ -468,6 +639,14 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
       await details.waitFor({ state: "detached", ...viewTimeout });
       await expect.poll(() => conditionOfHealthy(page), viewTimeout).toContain(`Stale: ${NO_REPLICA}`);
 
+      // And in the row cluster-api of the part of the providers of the overview, Not available with that reason.
+      const overview = await openOverview();
+
+      await expect
+        .poll(async () => (await controllerOf(overview, "cluster-api")).lines[0], viewTimeout)
+        .toBe("Not available: no replica runs");
+      await openPage();
+
       // And on the node of the Cluster, in the tree reached from the row Tree of the details, which takes the read in
       // the run in which the page lets it go (H17), with the details of the node open over the tree.
       await rowOfHealthy(page).getByTestId("capi-cluster-name").locator("button").click();
@@ -499,6 +678,14 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
         )
         .toEqual({ node: 0, details: 0, health: true });
 
+      // The row cluster-api of the part of the providers: Not known, with why, now that no Deployment carries its label.
+      const overviewAfter = await openOverview();
+
+      await expect
+        .poll(async () => (await controllerOf(overviewAfter, "cluster-api")).word, viewTimeout)
+        .toBe("Not known");
+      expect((await controllerOf(overviewAfter, "cluster-api")).lines[0]).toMatch(/^Not known: \S/);
+
       const again = await openPage();
 
       await expect.poll(() => staleOfHealthy(again), viewTimeout).toBe(false);
@@ -519,8 +706,8 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
     // The writes of the session, through the scripts, which the requests of the frame below never include.
     console.log(`The writes of the session, through the scripts:\n${writes.join("\n")}`);
 
-    // The groups of Cluster API and of its providers, of the definitions, and `apps` of the Deployments (SPEC-0006,
-    // "Safety").
+    // The groups of Cluster API and of its providers, `clusterctl.cluster.x-k8s.io` of the inventory that the overview
+    // reads among them, of the definitions, and `apps` of the Deployments (SPEC-0006, "Safety").
     const groups = /\/api-kube\/apis\/(?:[^/]*cluster\.x-k8s\.io|apiextensions\.k8s\.io|apps)\//;
     const requests = (recorder?.requests() ?? []).filter((request) => request.at >= from && groups.test(request.url));
 

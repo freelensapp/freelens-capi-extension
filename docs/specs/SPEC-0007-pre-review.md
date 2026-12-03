@@ -47,16 +47,17 @@ from them.
 | This repository                      | `main` at `ab0a489`       | The test environment, the sessions in Freelens, the workflows and the documents that the pass reuses                                                                                                                                  |
 
 As in the earlier specs, a path with the prefix `freelens:` is in Freelens at
-`v2.1.0`, and `kit` is the Freelens extension kit at `v0.1.7`, the version
-that this repository follows (AGENTS.md:119-120). A path with no prefix is a
-file of this repository, with the lines that it has on `main` at `ab0a489`,
-but for one file: the session of the two extensions of SPEC-0028, P18,
+`v2.1.0`, and `kit` is the Freelens extension kit at `v0.1.7`, the version that
+this repository followed when this spec read it (AGENTS.md:119-120), though
+AGENTS.md follows `v0.1.8` since. A path with no prefix is a file of this
+repository, with the lines that it has on `main` at `ab0a489`, but for one file:
+the session of the two extensions of SPEC-0028, P18,
 `integration/__tests__/clusters-kamaji.tests.ts`, which came to `main` after
-`ab0a489`, with the third pull request of SPEC-0028, is read at `97458e4`.
-A path with the prefix `vitest:` is in the package of Vitest 5.1.1 that the
-lockfile of this repository installs (package.json:103;
-pnpm-lock.yaml:1771), under `node_modules/vitest/`. This spec cites no path
-of Cluster API. A section of a spec or of a document is cited by its title.
+`ab0a489`, with the third pull request of SPEC-0028, is read at `97458e4`. A
+path with the prefix `vitest:` is in the package of Vitest 5.1.1 that the
+lockfile of this repository installs (package.json:103; pnpm-lock.yaml:1771),
+under `node_modules/vitest/`. This spec cites no path of Cluster API. A section
+of a spec or of a document is cited by its title.
 
 What the kit asks, in its words, and where:
 
@@ -3266,6 +3267,28 @@ readers, under the delegation for M1:
   details that the window does not show. The waits read the page, so they
   have no unit case ("Seen failing"): only the walk in CI shows the drawers
   leave and the details open, since no machine at hand runs Freelens.
+- Decided while taking `main` in, once the third pull request of SPEC-0006 had
+  brought the page of the overview and its entry of the sidebar there before
+  this one: P17 has a view add its entries in the pull request of its sessions,
+  and of that pull request and the one of the walk, the one that lands second.
+  The sessions of the overview come with the fourth pull request of SPEC-0006,
+  which lands after this one, so its page is listed as pending with that pull
+  request, and its entry of the sidebar, which the walk opens on the demo
+  cluster alone (P7), with the walk of the demo, as the other entries of the
+  sidebar. Since the session of the walk of the demo fails a unit case while a
+  view is pending, of the walk of the demo and the sessions of the overview, the
+  pull request that lands second leaves nothing pending. The case of the
+  registrations that names the pending views lists the four, and the case of a
+  page more names a page that is not registered.
+- Decided while fixing the first run of `main` after this pull request came
+  there, which failed on `clusters every-state: nested-links: nothing read`,
+  where the run of the pull request had read 24 controls: a list draws its rows,
+  and the controls of its rows, a frame or more after the parts that the walk
+  waits for, and the reader of nested links read once, first among the readers
+  of an entry. It now reads again until it finds a control, within 10 seconds,
+  since an entry gets that rule only when its view draws an `a` or a `button`;
+  an entry that draws none by then still reads nothing. The wait reads the page,
+  so it has no unit case: only the walk in CI shows it.
 
 What the spec got wrong or left unsaid, beside the decisions above: R16 has
 `writesOfTheFrame` keep `cluster.x-k8s.io` and `apiextensions.k8s.io`; on
