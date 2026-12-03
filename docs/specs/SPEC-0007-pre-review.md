@@ -4510,5 +4510,55 @@ whole, and no screenshot refused by an animation of the host that never settles;
 screenshots of the restricted session; the texts of "Measured" as a run records them now; the head of a run of the
 workflow, by walk; the limits on a runner of CI; and the six planted runs, until each has run and failed where it should.
 
+The round of the third pull request that fixes what the review of the round above found, each decision taken while
+fixing it:
+
+- The frames before a screenshot. `settle` reads the frames of the window side by side, each read within a bound of a
+  second of its own, which does not grow with the deadline of three seconds, so that a frame that does not answer never
+  takes the time of the others. A frame whose element does not show, read from its parent frame (`frameElement`, then
+  `isVisible`), such as the frame of another cluster that the window keeps hidden, is not read; a frame that shows and
+  does not answer within its bound is a problem of the screenshot, said with its address,
+  `the frame https://... did not answer within 1000 ms`, which the walk takes as a failure of its environment and a
+  session as a failure of its case once the three seconds have passed. Cases on a fake window hold both orders of the frames that the review tried: the first read of
+  a chart that draws is read again, and a frame of the cluster that answers late and says that a chart still draws is
+  refused. The sentence of the round above, "each read of a frame by `settle` is bounded by its deadline, a frame that
+  does not answer holding nothing of the screenshot", no longer holds.
+- The states of the fixtures of the walks of the second form. Each walk records, before its places, the states whose
+  namespaces it found holding objects of the fixtures (`found`), in either form. The head names, for every walk of the
+  cluster of the definitions, the states that the command applied before it, and, for the others, the states that the
+  walk found, applied outside the command, as the workflow of the pass applies them in a step of each job of the second
+  form: "the same states" when they are those that the command applied before another walk, else each by its name. A
+  case holds a run of both forms, a walk of the first form and two of the second, one of which found one state alone;
+  it fails under the mutation of the review that takes every walk of the definitions for one before which the command
+  applied the fixtures.
+- The minors of the review. "The same picture as" names a file of the same theme alone, with a case of two themes that
+  hold the same bytes. A session that the file of the sessions closed as ended, with no line of its own, in a walk that
+  a signal interrupted afterwards, stays a failure of the environment and not a row of the signal, with a case. The head
+  counts the applications that the walks attached to by the job of each walk, from the folder that holds it, since each
+  job of the workflow leaves a folder of its own, "in the job of each of" its walks, or by walk when several walks of
+  one folder attached to one endpoint, "by each of" them, never as one because their endpoints read alike. `keepScroll`
+  of `settle` is now the selector of the element that a case scrolled into view itself, the part of the providers of
+  the overview and the row Tenant of the details: the scrollers that hold that element keep their scroll, and they
+  alone, every other scroller of every frame reset and read back, with cases on a document of jsdom.
+- The limits of P2 and the new `settle`. The measures of the three runs from which the round above revised the limits
+  predate its `settle`. Read side by side, the frames add to a screenshot of a page that holds still one read of the
+  slowest frame that shows, about 0.2 seconds, the 150 ms between the two reads of the canvases and two frames of the
+  page; a screenshot whose page still moves waits the three seconds at most and one bound of a second more, about four
+  seconds. The catalog gives the walk on the demo 48 screenshots at most, 25 of them in its place of the details of the
+  nodes, and the walk on the definitions 126 at most, 79 of them in its trees. At 0.2 seconds each, the details of the
+  nodes of the demo take 208 seconds of their 322, still more than one and a half times, and the trees 117 of their
+  235; were every screenshot of the details of the nodes of the demo to wait its four seconds, that place would end
+  within 306 of its 322. Only the overview draws charts, five screenshots at most on the definitions and three on the
+  demo, which add 21 and 13 seconds at most to places measured at 20 and 23 seconds, with limits of 77 and 70. A frame
+  of another cluster, which cost a screenshot up to three seconds where a window holds one, is no longer read. The
+  limits stay as the round above set them, and a run in CI measures them again.
+
+Each new or changed case of this round was seen failing once against the code before it, or under a mutation printed
+in the log of the round, in a copy of the worktree with the module cache of Vitest off. What only a run shows of it:
+whether the frame of another cluster that the window keeps hidden reads as not shown from its element, and whether a
+frame that shows answers within a second on a runner of CI; the states that each walk of the second form found, in the
+head of a run of the workflow, and the applications of its jobs; the scroll kept in the two screenshots that a session
+scrolls, every other scroller at its top; and the limits of P2 with the new `settle` on a runner of CI.
+
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

@@ -855,7 +855,13 @@ each with its unit test (SPEC-0007, P2, P13, P14, P16).
   and, when it is the same picture as a file before it, which; a screenshot of
   a walk whose size is not the one that its name gives is a failure of the
   environment (P12), and those of the sessions, which take the window as it is,
-  are none. The second form judges its one
+  are none. Its head names, for each walk of the cluster of the definitions,
+  the states of the fixtures that it ran on: those that the command applied
+  before it, and those whose namespaces it found on the cluster, which a step of
+  each job of the second form applies; and it counts the applications that the
+  walks attached to by the job of each walk, from the folder of the job, or by
+  walk when one folder holds several walks that attached to one endpoint. The
+  second form judges its one
   walk on its theme and its cluster alone, so it ends with 0 when that walk is
   whole and every check held.
 - **The folder of a run** is outside the repository: by default a new folder,
