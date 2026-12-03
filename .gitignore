@@ -24,6 +24,10 @@
 /coverage/
 /node_modules/
 
+# The archives of apt that the workflows cache in the checkout, which the command of the pass would otherwise read as a
+# change that is in no commit of the checkout that it walks.
+/.apt/
+
 # Scratch space of the CI agent, which checks out Freelens at tmp/freelens.
 /tmp/
 

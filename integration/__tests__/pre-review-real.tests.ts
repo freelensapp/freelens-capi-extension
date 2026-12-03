@@ -52,6 +52,7 @@ import {
 import {
   checkEntry,
   checkKeyboard,
+  expandRootEntry,
   followReferences,
   openEntry,
   photograph,
@@ -76,17 +77,18 @@ import type { WalkTarget } from "./pre-review-walk";
 const VIEWPORT = { width: 1280, height: 900 };
 
 // The limits of the walk fit in the step of the job of the real project, which gives the sessions of the real tier
-// 2400 seconds together (F7): its start 300, the health of both Clusters 2 times 240, its places 720 and the case of
-// every node 300, 1800 seconds at most, which leaves 600 to the four other sessions of the real tier: the three before
-// the overview of the real project took about two minutes in the first run of this walk in CI, and the four took 86
+// 2400 seconds together (F7): its start 300, the health of both Clusters 2 times 240, its places 840 and the case of
+// every node 300, 1920 seconds at most, which leaves 480 to the four other sessions of the real tier, which took 86
 // seconds in the run of `main` at `f4104c3`.
 // The health that the walk waits for, for each Cluster of the demo (P6; F12), and how long.
 const SETTLED: Readonly<Record<string, string>> = { "demo-md": "Healthy", "demo-mp": "Degraded" };
 const SETTLE_MILLISECONDS = 4 * 60 * 1000;
 
 // The seconds that the places of the walk share, each a minute and a share of the rest by its number of entries; a
-// place opens no entry once it is 30 seconds from its limit.
-const PLACES_SECONDS = 12 * 60;
+// place opens no entry once it is 30 seconds from its limit. 14 minutes, so that the place of the details of the nodes,
+// 25 of the 40 entries, has 322 seconds, one and a half times the 203 that it took at most in the runs of the pass (F7);
+// every other place has 70 seconds at least, for 23 at most.
+const PLACES_SECONDS = 14 * 60;
 const LAST_ENTRY_SECONDS = 30;
 // The seconds of the case of every node of both trees, with a deadline of its own as a place has.
 const EVERY_NODE_SECONDS = 5 * 60;
@@ -201,7 +203,15 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
     }
 
     const found = await health().catch(() => "");
-    const text = ((await row.textContent().catch(() => "")) ?? "").replace(/\s+/g, " ").trim();
+    // The texts of the cells of the row apart and whole, as a person reads them (P14).
+    const text = await row
+      .evaluate((element) =>
+        [...element.children]
+          .map((cell) => ((cell as HTMLElement).innerText ?? cell.textContent ?? "").replace(/\s+/g, " ").trim())
+          .filter((each) => each !== "")
+          .join(" | "),
+      )
+      .catch(() => "");
     const line = `${address}: health ${found || "not read"}${found === SETTLED[state] ? "" : `, not ${SETTLED[state]} after ${SETTLE_MILLISECONDS / 60000} minutes`}; its row: ${text}`;
 
     console.log(`measured: ${line}`);
@@ -218,6 +228,8 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
       // The walk installs no Kamaji extension, as on the cluster of the definitions.
       await expectNoKamajiExtension(session);
       frame = await openKindCluster(session);
+      // The root entry of the sidebar expanded before the first screenshot, so that each shows its active child (P12).
+      await expandRootEntry(frame);
     } catch (error) {
       // What keeps the walk from starting is a failure of its environment, which its closing line says (P16).
       environmentFailure = `the start of the walk: ${error instanceof Error ? error.message : String(error)}`;

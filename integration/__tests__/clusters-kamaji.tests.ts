@@ -78,6 +78,7 @@ import {
   uninstallExtensionNamed,
 } from "./extension-helpers";
 import { KAMAJI_GROUP, kamajiRequests, requestLines, requestsBetween, secretRequests } from "./request-checks";
+import { settle, writeScreenshot } from "./theme-shots";
 import { writesOfTheFrame } from "./tree-checks";
 import { TENANT_NOT_ENABLED, TREE_CLUSTERS } from "./tree-expectations";
 import { outlineTextOf } from "./tree-outline";
@@ -203,13 +204,17 @@ describe.skipIf(definitions === undefined)("the Clusters with the Kamaji extensi
   }
 
   // Takes a screenshot of the root window into the folder of the screenshots, when there is one.
-  async function shot(name: string) {
+  async function shot(name: string, { scrolledTo }: { readonly scrolledTo?: string } = {}) {
     if (screenshots === undefined) return;
 
     const file = path.join(screenshots, `kamaji-${name}.png`);
 
     mkdirSync(screenshots, { recursive: true });
-    await opened().session.window.screenshot({ path: file });
+    // No tooltip open, and the page at its top as the walk photographs, but the scrollers that hold the element that the
+    // case scrolled into view itself to photograph it, whose scroll the screenshot keeps (SPEC-0007, P12).
+    expect(await settle(opened().session.window, { keepScroll: scrolledTo }), `kamaji-${name}.png`).toEqual([]);
+    // In CSS pixels, as the walk of the pass takes its own, and whole or not at all (SPEC-0007, P12).
+    await writeScreenshot(opened().session.window, file);
     console.log(`screenshot ${file}`);
   }
 
@@ -438,7 +443,8 @@ describe.skipIf(definitions === undefined)("the Clusters with the Kamaji extensi
           () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
         );
       }
-      await shot("tenant-link");
+      // The details scrolled to the row Tenant, which the screenshot keeps.
+      await shot("tenant-link", { scrolledTo: '[data-testid="capi-details-tenant"]' });
 
       // A click opens the details of the host for the TenantControlPlane over those of the extension, whose parameter
       // the address keeps.

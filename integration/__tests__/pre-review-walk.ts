@@ -35,6 +35,7 @@ import {
   emptyStateProblems,
   failedRequestProblems,
   focusBackProblems,
+  inheritedColors,
   judgedCells,
   keyboardProblems,
   largeSizeProblems,
@@ -66,7 +67,7 @@ import {
   selectNamespaces,
 } from "./extension-helpers";
 import { CLUSTER_SIDEBAR, entryBeforeOpening, ROOT_ENTRY } from "./extension-pages";
-import { shoot } from "./theme-shots";
+import { settle, shoot } from "./theme-shots";
 import { lineProblems, partsProblems } from "./tree-checks";
 import {
   allRows,
@@ -548,7 +549,11 @@ export async function readMarks(root: Locator): Promise<ReadMark[]> {
           : (row.querySelector("[data-capi-cluster]")?.getAttribute("data-capi-cluster") ??
             (row.id ||
               (row.querySelector(":scope > .name")?.textContent ?? "").trim() ||
-              (row.textContent ?? "").trim().slice(0, 60)));
+              // The texts of its cells apart and whole, as a person reads them (P14).
+              [...row.children]
+                .map((cell) => ((cell as HTMLElement).innerText ?? cell.textContent ?? "").replace(/\s+/g, " ").trim())
+                .filter((text) => text !== "")
+                .join(" | ")));
       // Its place among the marks of its row, or among those of the subtree outside every row.
       const place = (
         row === null
@@ -1240,6 +1245,12 @@ export async function checkEntry(
           found.map((mark) => mark.colors),
         ),
       );
+      measured.push(
+        ...inheritedColors(
+          where,
+          found.map((mark) => mark.colors),
+        ),
+      );
     }
     if (has("contrast")) {
       const contrast = contrastProblems(
@@ -1519,14 +1530,32 @@ export async function checkKeyboard(
 
       if (!document.hasFocus() || active === null || active === document.body) return undefined;
 
-      // Its name as the tree of accessibility gives it: its label, else its text as the page renders it, which leaves
-      // out the rules of the `<style>` of an inline icon that its whole text holds.
-      const label = (each: Element) =>
-        (each.getAttribute("data-capi-cluster") ??
-          each.getAttribute("aria-label") ??
-          ((each as HTMLElement).innerText ?? each.textContent ?? "").trim().slice(0, 40)) ||
-        each.getAttribute("data-testid") ||
-        each.tagName.toLowerCase();
+      // Its name as a person reads it, as the tree of accessibility gives it: its label, else its text as the page
+      // renders it, with no word of the font of the icons of the host, a ligature such as `keyboard_arrow_down`, and no
+      // line break, which leaves out the rules of the `<style>` of an inline icon that its whole text holds; an element
+      // with neither, an icon alone, is named by its title, else as an icon (P14; F10).
+      const label = (each: Element) => {
+        const given = each.getAttribute("data-capi-cluster") ?? each.getAttribute("aria-label");
+
+        if (given !== null && given.trim() !== "") return given.trim();
+
+        const icons = [...each.querySelectorAll("i, .Icon, .material, [data-icon-name]")]
+          .map((icon) => ((icon as HTMLElement).innerText ?? "").trim())
+          .filter((text) => text !== "");
+        const words = ((each as HTMLElement).innerText ?? each.textContent ?? "")
+          .split(/\n+/)
+          .map((line) => line.trim())
+          .filter((line) => line !== "" && !icons.includes(line));
+        const text = each.matches("i, .Icon") ? "" : words.join(" ").replace(/\s+/g, " ").trim();
+
+        // Whole, as a person reads it (P14).
+        return (
+          text ||
+          each.getAttribute("title") ||
+          (each.matches("input, textarea") ? each.getAttribute("placeholder") : null) ||
+          (each.matches("i, .Icon") ? "an icon" : each.getAttribute("data-testid") || each.tagName.toLowerCase())
+        );
+      };
       const ofExtension = element.contains(active) && active.matches(selector);
 
       if (ofExtension) {
@@ -1708,6 +1737,23 @@ export async function checkKeyboard(
   return { problems, measured: keys.measured, read: controls.length };
 }
 
+// Expands the root entry of the sidebar, "Cluster API", at the start of a walk, before its first screenshot, so that
+// every screenshot shows the entry of the page that is open, which the host draws only while its parent is expanded,
+// and which a new profile does not keep, while its storage of the sidebar, one for each cluster, keeps it for the rest
+// of the walk (P12): the link of the root entry is clicked only while its first child is not drawn, and a click on an
+// entry with children toggles it and opens no page, since the host prevents the navigation of its link
+// (`sidebar-item.tsx` of Freelens 2.1.0, `onClick`). The restricted session expands it the same way in the frame of the
+// cluster of its identity, whose storage is its own.
+export async function expandRootEntry(frame: Frame): Promise<void> {
+  const root = entryBeforeOpening(extensionPageAddress("")) ?? "";
+  const sidebar = frame.getByTestId(CLUSTER_SIDEBAR);
+  const child = sidebar.getByTestId(`${root.slice(0, -ROOT_ENTRY.length)}overview`);
+
+  await sidebar.getByTestId(root).waitFor({ state: "visible", timeout: 60 * 1000 });
+  if ((await child.count()) === 0) await sidebar.getByTestId(`link-for-${root}`).click();
+  await child.waitFor({ state: "visible", timeout: 60 * 1000 });
+}
+
 // The records of a walk under the command (P13): the file that `TEST_PRE_REVIEW_RECORDS` names, in the folder of the
 // theme, with the variable the walk knows that it runs under the command, which photographs and makes the check of the
 // resize; none in the suite of a pull request.
@@ -1781,7 +1827,12 @@ export async function photograph(
       await slid(target.frame);
 
       const file = shotName(entry, shot, width);
-      const at = await shoot(window, file, { css: true });
+
+      // No tooltip open and the page at its top, each read back: what does not hold is a failure of the environment,
+      // as a screenshot of the large size that is not of that size (P12; F3).
+      environment.push(...(await settle(window)).map((problem) => `${entryName(entry)}: ${file}: ${problem}`));
+
+      const at = await shoot(window, file);
 
       if (width !== 1280 && entry.rules.includes("overlap")) {
         const found = overflowProblems(

@@ -66,7 +66,10 @@ variable of a plant is set ("The walk of the pass before a milestone review").
 What the walk decides is tested with no app: its catalog by
 `test/pre-review-catalog.test.ts`, its checks by
 `test/pre-review-checks.test.ts`, that its modules send no write by
-`test/pre-review-read-only.test.ts`, and the tie of its catalog to the
+`test/pre-review-read-only.test.ts`, what `settle` makes of the frames and of
+the scroll of a window before a screenshot by `test/pre-review-settle.test.ts`,
+on a fake window, and by `test/pre-review-settle-scroll.test.ts`, on a
+document of jsdom, and the tie of its catalog to the
 registrations of the extension by `src/renderer/index.test.tsx` (SPEC-0007,
 "Tests", "Unit"). `pnpm test:real-project` runs the
 tests of the real tier, and `pnpm test:integration:real-project` the sessions
@@ -795,11 +798,13 @@ the folder of its theme.
 
 ### The command of the pass
 
-`pnpm pre-review` runs `e2e/scripts/pre-review.mts`, the one module of the pass
-that acts; what it decides is in `e2e/scripts/pre-review-command.mts`, the
-report in `e2e/scripts/pre-review-report.mts`, and the reporter that it gives
-Vitest in `e2e/scripts/pre-review-reporter.mts`, each with its unit test
-(SPEC-0007, P2, P13, P14, P16).
+`pnpm pre-review` runs `e2e/scripts/pre-review.mts`, its entry; what it decides
+is in `e2e/scripts/pre-review-command.mts`, the report in
+`e2e/scripts/pre-review-report.mts`, the reporter that it gives Vitest in
+`e2e/scripts/pre-review-reporter.mts`, and what it runs that a case can call,
+the signals, its children each in a process group of its own, the sessions of a
+walk and the report of the folders of a run, in `e2e/scripts/pre-review-run.mts`,
+each with its unit test (SPEC-0007, P2, P13, P14, P16).
 
 - **The first form**, `pnpm pre-review`, is the pass on a workstation: it
   checks what it needs, builds the extension, and for each theme, a dark
@@ -816,12 +821,52 @@ Vitest in `e2e/scripts/pre-review-reporter.mts`, each with its unit test
   application by its process group and removes the profile. It writes the
   report, prints its path and its first lines, and exits with 0, 1, 2 or 3
   (P16). `--theme <name>:<variant>`, `--cluster <cluster>`, `--walk-only` and
-  `--sizes base` narrow it, and it then ends with 3 at best.
+  `--sizes base` narrow it, and it then ends with 3 at best. The full pass took
+  58 minutes on a workstation with 16 CPUs. It awaits each child, an invocation
+  of Vitest, the build or the apply of the fixtures, in a process group of its
+  own, so that SIGINT, SIGTERM and SIGHUP are handled as they come, whatever it
+  runs: the group of the child that runs is ended, no session, walk or theme
+  starts after it, the application is ended as its end does, and the report is
+  written from what ran, Incomplete, each row that was not run saying that the
+  run was interrupted by that signal, with 3, or 1 or 2 when a failed check or a
+  failed environment came before. The group of the child that runs gets TERM,
+  and KILL, the whole group, ten seconds after it, whether its leader has ended
+  or not; the command then waits five seconds at most for it, so that the whole
+  end, that child, the application within a minute and the report, takes a
+  minute and a half at most. The signal is left in the folder, for the walks
+  that it interrupted and those that it left before they started alone, with
+  what the end of the application could not do, so that the third form, given
+  the same `--theme`, `--cluster` and `--walk-only`, writes the same report; a
+  walk of another folder cut by the limit of its step, or a session that failed
+  before the signal, stays a failure of the environment. A second signal while
+  that end runs is said and does not cut it. With `pnpm` in front of the
+  command, Ctrl-C ends `pnpm` at once and the prompt comes back, while the
+  command ends a moment later, about a second in the tries, and exits with 3.
 - **The second form**, `pnpm pre-review walk`, is one walk against an
   application that whoever started it names with `--attach` and `--profile`,
   for the workflow of the pass; it writes records and no report.
 - **The third form**, `pnpm pre-review report <folder>...`, writes one report
-  from the folders of several walks.
+  from the folders of several walks, judged against the walks that the run
+  asked: those of the full pass, or those that `--theme`, `--cluster` and
+  `--walk-only` name, as the last job of the workflow of the pass gives them
+  from the inputs of a dispatch. A walk asked that no folder holds is a failure
+  of the environment, unless the line of a run that a signal interrupted names
+  it among the walks that the signal left before they started, and a run that
+  its arguments narrowed, with nothing else left out, is "Incomplete by
+  request" (P4, P16). Its "Screenshots" lists every file of the folder of each
+  theme, those of the sessions included, each with its size read from the file
+  and, when it is the same picture as a file before it, which; a screenshot of
+  a walk whose size is not the one that its name gives is a failure of the
+  environment (P12), and those of the sessions, which take the window as it is,
+  are none. Its head names, for each walk of the cluster of the definitions,
+  the states of the fixtures that it ran on: those that the command applied
+  before it, and those whose namespaces it found on the cluster, which a step of
+  each job of the second form applies; and it counts the applications that the
+  walks attached to by the job of each walk, from the folder of the job, or by
+  walk when one folder holds several walks that attached to one endpoint. The
+  second form judges its one
+  walk on its theme and its cluster alone, so it ends with 0 when that walk is
+  whole and every check held.
 - **The folder of a run** is outside the repository: by default a new folder,
   named by its time in UTC and its commit, in
   `freelens-capi-extension-pre-review` beside the state folder of the scripts,
@@ -952,6 +997,45 @@ Vitest in `e2e/scripts/pre-review-reporter.mts`, each with its unit test
   panel open, and the key is a column that the list repeats, as the host makes
   its columns from the definition; any other repeated key counts (`AGENTS.md`).
   The session of the template installs the extension, as before.
+- `pre-review.yaml`, when it is dispatched, and on a pull request that changes
+  it or the command of the pass, `e2e/scripts/pre-review.mts` and its modules of
+  the command, of the report, of the reporter and of what it runs; never on a
+  push, a tag or a schedule (SPEC-0007, P4). A dispatch names the themes, the
+  clusters and whether to leave out the sessions of the views beside the walks,
+  the full pass by default, which a pull request walks. Its first job reads them, refuses a
+  theme that is not `<name>:<variant>` and a cluster that is not `definitions`
+  or `demo`, and orders the themes as the command does; the first walk that the
+  run asks of each cluster takes the small and the large sizes, every other the
+  size of 1280 alone. The walks of `freelens` on the cluster of the definitions
+  are one job of the first form, on `ubuntu-24.04-arm`, with the steps of
+  `integration-tests.yaml` up to the start of Freelens dev, which the command
+  makes in each theme with a profile of its own, checks, ends and removes, a
+  start after an end among them; every other walk is a job of the second form,
+  on the cluster of the definitions on `ubuntu-24.04-arm`, with the steps of
+  `integration-tests.yaml`, the fixtures applied once Freelens dev answers, and
+  on the demo cluster on `ubuntu-24.04`, with the steps of the job of the real
+  project of `test-environment.yaml` but the two that write to its cluster,
+  "Bring the real project up again" and "Run the tests of the real tier", each
+  starting Freelens dev with the theme of its walk and both of its preferences
+  in the profile. Eight walks in seven jobs on the full pass. The jobs restore
+  the caches that the two other workflows save, under their keys, and save
+  none, since they run side by side, mise with no cache of its own. A job of a
+  walk is red on 1 and on 2 and green on 0 and on 3, and uploads the folder of
+  its walks, whatever they did, as an artifact of 30 days, again on a re-run of
+  the job. The last job runs whatever the others did, unless the run was
+  cancelled: it
+  downloads the folders that exist, writes the report with the third form,
+  given the walks that the run asked, puts its first lines and the failed checks
+  in the summary of the run, uploads the report with every screenshot as the
+  artifact `pre-review-<commit>`, kept 30 days, and is red on 1 and on 2, and on
+  3 unless the report says "Incomplete by request". The limits are those of
+  SPEC-0007, P2, revised from the durations of three runs, each at least one
+  and a half times the slowest (F7): a step of a walk has 30 minutes on the
+  cluster of the definitions and 45 on the demo cluster, above the 25 and the
+  40 minutes of the sessions of its walk, and the step of the first form 110,
+  above the 107 that the limits of its two themes add up to, so that the command
+  reaches its own limit first and closes its records. A new push to a pull
+  request cancels the run that still runs for it.
 - `test-environment.yaml`, when the scripts, the pins, the fixtures, the
   toolchain, the main process and the shared modules, `src/main/` and
   `src/common/`, which the tests and the sessions of the real tier load, the
@@ -1014,7 +1098,11 @@ No workflow uploads the state folder of the scripts, a kubeconfig or a Secret,
 and none uploads any other file of a cluster but the workflow of the captures of
 Kamaji, whose artifact holds the folders of the Kamaji sets alone, files of a
 cluster cleaned as every capture cleans them, which go into the repository
-anyway (SPEC-0028, P7).
+anyway (SPEC-0028, P7), and the workflow of the pass, whose artifacts hold the
+folders of its walks alone and the report with the screenshots: the records and
+the lines of the reporter, cleaned of the paths of the machine, and screenshots
+of the views on the clusters that the scripts made, with synthetic data alone,
+never the profile, its main log or the state folder (SPEC-0007, P13, "Safety").
 
 ## The pins
 
@@ -1144,6 +1232,20 @@ is left out of the chart that helm installs.
 
 The scripts follow the rules of the kit for development and tests, and those
 of SPEC-0002:
+
+- **What a run that was cut leaves on a cluster.** A restricted session that a
+  signal cut, whose own end then does not run, leaves its identity on the
+  cluster of the definitions, as a run on a workstation found: the namespace
+  and the ServiceAccount `freelens-capi-restricted`, and five ClusterRoles and
+  two ClusterRoleBindings named after it, such as
+  `freelens-capi-restricted-definitions`. They stay until
+  `pnpm e2e:cluster:down` or the next start of that session, which removes
+  them first, the roles and the bindings by the label of the identity and the
+  namespace with the ServiceAccount, with its kubeconfig files, before it makes
+  them again (`removeLeftovers` of
+  `integration/__tests__/clusters-restricted.tests.ts`). Under the command of
+  the pass the file with the token of the identity is in the profile, which
+  the end of the theme removes; the token lasts an hour.
 
 - **A private state folder.** `$XDG_STATE_HOME/freelens-capi-extension`, or
   `~/.local/state/freelens-capi-extension`, readable by the user alone, refused

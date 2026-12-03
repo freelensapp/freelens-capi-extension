@@ -45,6 +45,7 @@ import {
 import {
   checkEntry,
   checkResize,
+  expandRootEntry,
   followReferences,
   leaveEntry,
   openEntry,
@@ -191,6 +192,13 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
     );
   }
 
+  // The states of the fixtures whose namespace holds one of their objects, from the versions read before the walk.
+  function statesFound(versions: ReadonlyMap<string, string>): string[] {
+    const namespaces = new Set([...versions.keys()].map((key) => key.split("/")[1]));
+
+    return states.filter((state) => namespaces.has(state.namespace)).map((state) => state.name);
+  }
+
   // The minutes since the Clusters of the fixtures were created, which their apply moved to its moment (R9).
   function minutesSinceApply(): number {
     const created = Date.parse(
@@ -234,6 +242,9 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
   beforeAll(async () => {
     try {
       before = versionsOfFixtures();
+      // The states whose namespaces hold objects of the fixtures, which the head of the report names for a walk of either
+      // form, also when a step outside the command applied them (P14).
+      writeRecord({ type: "found", states: statesFound(before) });
       withNoCluster = namespaceWithNoCluster();
       session = await connectApp();
       await session.window.setViewportSize(VIEWPORT);
@@ -243,6 +254,8 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
       // The walk installs no Kamaji extension: the row Tenant is the text of an extension not enabled (SPEC-0028, P17).
       await expectNoKamajiExtension(session);
       frame = await openKindCluster(session);
+      // The root entry of the sidebar expanded before the first screenshot, so that each shows its active child (P12).
+      await expandRootEntry(frame);
     } catch (error) {
       // What keeps the walk from starting is a failure of its environment, which its closing line says (P16).
       environmentFailure = `the start of the walk: ${error instanceof Error ? error.message : String(error)}`;

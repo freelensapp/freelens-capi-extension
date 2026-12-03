@@ -12,11 +12,12 @@
 // runs, and the one module of the command that acts.
 
 import { realpathSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import type { ChildProcess } from "node:child_process";
 
 import type { WalkCluster } from "./pre-review-catalog.mts";
 import type { SessionEnd, SessionsEnd, WalkRecord } from "./pre-review-report.mts";
+import type { SessionLine } from "./pre-review-reporter.mts";
 
 // A theme of the host by its `metadata.name`, and its variant (P3; H3).
 export interface Theme {
@@ -60,7 +61,17 @@ export type Arguments =
       readonly walkOnly: boolean;
       readonly sizes?: Sizes;
     }
-  | { readonly form: "report"; readonly folders: readonly string[]; readonly output?: string };
+  | {
+      readonly form: "report";
+      readonly folders: readonly string[];
+      readonly output?: string;
+      // The walks that the run asked, which the report judges its folders against (P4, P16): the themes and the clusters
+      // of `--theme` and `--cluster`, those of the full pass when none is given, and whether `--walk-only` left out the
+      // sessions of P8.
+      readonly themes: readonly Theme[];
+      readonly clusters: readonly WalkCluster[];
+      readonly walkOnly: boolean;
+    };
 
 // An argument that the command refuses, with exit 2 before anything runs.
 export class ArgumentRefusal extends Error {
@@ -144,17 +155,17 @@ export function parseArguments(argv: readonly string[]): Arguments {
   const sizes = one("--sizes");
 
   if (form === "report") {
-    // The arguments of the walks, which the report would ignore, until it takes the walks that a run asked (P2).
-    for (const name of ["--theme", "--cluster", "--sizes", "--freelens", "--attach", "--profile"]) {
+    // The arguments of how a walk runs, which the report would ignore; the walks that the run asked it takes, with
+    // `--theme`, `--cluster` and `--walk-only` (P4, P16).
+    for (const name of ["--sizes", "--freelens", "--attach", "--profile"]) {
       if (values[name] !== undefined)
         throw new ArgumentRefusal(`${name} belongs to the forms that walk, not to the report`);
     }
-    if (walkOnly) throw new ArgumentRefusal("--walk-only belongs to the forms that walk, not to the report");
     if (folders.length === 0) throw new ArgumentRefusal("The report takes the folders of the walks");
     if (folders.length > 1 && one("--output") === undefined) {
       throw new ArgumentRefusal("The report of more than one folder takes --output");
     }
-    return { form, folders, output: one("--output") };
+    return { form, folders, output: one("--output"), ...askedOf(values, walkOnly) };
   }
   if (form === "walk") {
     const attach = one("--attach");
@@ -185,15 +196,26 @@ export function parseArguments(argv: readonly string[]): Arguments {
   }
   return {
     form,
+    ...askedOf(values, walkOnly),
+    freelens: one("--freelens"),
+    output: one("--output"),
+    sizes: sizes === undefined ? undefined : sizesOf(sizes),
+  };
+}
+
+// The walks that `--theme`, `--cluster` and `--walk-only` ask, in the first form and in the third alike: the themes in
+// their order, those of the full pass when none is given, and the clusters in the order of the full pass (P2, P4).
+function askedOf(
+  values: Readonly<Record<string, readonly string[]>>,
+  walkOnly: boolean,
+): { readonly themes: Theme[]; readonly clusters: WalkCluster[]; readonly walkOnly: boolean } {
+  return {
     themes: themesOf((values["--theme"] ?? []).map(parseTheme)),
     clusters:
       values["--cluster"] === undefined
         ? [...FULL_CLUSTERS]
         : FULL_CLUSTERS.filter((cluster) => (values["--cluster"] ?? []).map(clusterOf).includes(cluster)),
-    freelens: one("--freelens"),
-    output: one("--output"),
     walkOnly,
-    sizes: sizes === undefined ? undefined : sizesOf(sizes),
   };
 }
 
@@ -291,6 +313,22 @@ export function sessionsOf(cluster: WalkCluster, walkOnly: boolean): string[] {
 // The closing line of the file of the sessions of a walk (P13, P16): the sessions that the command ran beside the walk,
 // and how every invocation of Vitest ended, the walk's own first, which the report judges against the records of the
 // walk; never the sessions alone, so that a walk whose own Vitest failed after its closing line is judged too.
+// The lines of the sessions of a walk, read from its file, and the sessions of P8 that the order of P2 gives the walk in
+// the run that the report judges, none with `--walk-only` (P14): in the third form those of the walks that the run
+// asked, whatever the closing line of their file says the command ran, so that a walk whose sessions were left out of a
+// run that asked them has no line of them, a failure of the environment.
+export function walkSessionsOf(
+  cluster: WalkCluster,
+  walkOnly: boolean,
+  lines: readonly (SessionLine | SessionsEnd)[],
+): { sessions: SessionLine[]; sessionsEnd: SessionsEnd | undefined; expectedSessions: string[] } {
+  return {
+    sessions: lines.filter((line): line is SessionLine => !("type" in line)),
+    sessionsEnd: lines.find((line): line is SessionsEnd => "type" in line && line.type === "end"),
+    expectedSessions: sessionsOf(cluster, walkOnly).slice(1),
+  };
+}
+
 export function sessionsClosing(sessions: readonly string[], ended: readonly SessionEnd[]): SessionsEnd {
   return { type: "end", sessions: sessions.slice(1), ended: [...ended] };
 }
@@ -521,16 +559,10 @@ export function leftProblems(left: readonly number[]): string[] {
 }
 
 // The signals that end a run from its terminal or its workstation, Ctrl-C, a TERM and a closed terminal, which the
-// command handles while it holds an application that it started: that application runs in a session of its own, which
-// they do not reach, and Node would exit on them before the end of the theme (P2).
+// command handles as they arrive for its whole run, whatever it runs: the application that it started runs in a session
+// of its own, which they do not reach, each invocation of Vitest in a group of its own, and Node would exit on them
+// before the end of the theme (P2; `interruptsOf` of `pre-review-run.mts`).
 export const INTERRUPTS: readonly NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
-
-// What the command does on one of those signals while it holds an application that it started (P2, P16): TERM to the
-// group of the start while its leader is alive, never after, when its id could name a group that the command did not
-// start; the profile removed; and the exit of a run that did not end, that of Incomplete.
-export function interruptOf(alive: boolean, pid: number): { readonly group: number | undefined; readonly exit: Exit } {
-  return { group: signalsGroup(alive, pid) ? -pid : undefined, exit: 3 };
-}
 
 // The error of a spawn that failed, such as that of a command that the workstation does not have (`xvfb-run` on a Linux
 // without it), which the child emits once, after the spawn returned: listened for from the spawn on, so that the wait
@@ -597,9 +629,14 @@ export function exitOf(outcomes: Outcomes): { readonly exit: Exit; readonly verd
   return { exit, verdicts: (holding.length === 0 ? [0 as const] : holding).map((each) => VERDICTS[each]) };
 }
 
-// Whether the arguments of a first form ask for less than the full pass, which then ends with 3 at best (P16): a theme
-// of the four missing, a cluster missing, `--walk-only`, or `--sizes base`, which no walk then takes the other sizes in.
-export function narrowedBy(args: Extract<Arguments, { form: "pass" }>): string[] {
+// Whether the arguments of a first or a third form ask for less than the full pass, which then ends with 3 at best
+// (P16): a theme of the four missing, a cluster missing, `--walk-only`, or `--sizes base` of a first form, which no walk
+// then takes the other sizes in.
+export function narrowedBy(
+  args: Pick<Extract<Arguments, { form: "pass" | "report" }>, "themes" | "clusters" | "walkOnly"> & {
+    readonly sizes?: Sizes;
+  },
+): string[] {
   const reasons: string[] = [];
 
   for (const theme of FULL_THEMES) {
@@ -613,4 +650,93 @@ export function narrowedBy(args: Extract<Arguments, { form: "pass" }>): string[]
   if (args.walkOnly) reasons.push("--walk-only left out the sessions of the views");
   if (args.sizes === "base") reasons.push("--sizes base: no walk took the small and the large sizes");
   return reasons;
+}
+
+// What the third form judges its folders against (P4, P16): the walks that the run asked, `<theme> <cluster>`, and why
+// it asked less than the full pass. Those are the inputs of a dispatch, or the arguments of a person who names the walks
+// of a run, so a run that its arguments narrowed and that nothing else left incomplete is incomplete by request.
+export function reportRunOf(args: Extract<Arguments, { form: "report" }>): {
+  readonly asked: readonly string[];
+  readonly narrowed: readonly string[];
+  readonly byRequest: boolean;
+  readonly sizes: Readonly<Record<string, Sizes>>;
+  readonly walkOnly: boolean;
+  readonly output: string;
+  readonly environment: readonly string[];
+} {
+  const narrowed = narrowedBy(args);
+
+  return {
+    asked: args.themes.flatMap((theme) => args.clusters.map((cluster) => `${themeFolder(theme)} ${cluster}`)),
+    narrowed,
+    byRequest: narrowed.length > 0,
+    // The sizes of each walk, as the workflow of the pass asks them: the first theme of the run on each cluster takes
+    // the small and the large size beside 1280, and every other theme 1280 alone (P4, P12).
+    sizes: Object.fromEntries(
+      args.themes.flatMap((theme, index) =>
+        args.clusters.map((cluster) => [`${themeFolder(theme)} ${cluster}`, index === 0 ? "all" : "base"] as const),
+      ),
+    ),
+    // Whether the run left out the sessions of the views, which the sessions that each walk is expected to have run
+    // follow, the folder of the report, `--output` or the first folder, and no failure of the environment of its own.
+    walkOnly: args.walkOnly,
+    output: resolve(args.output ?? args.folders[0]),
+    environment: [],
+  };
+}
+
+// What the first form gives the report of its run (P14, P16): the walks that it asked, those of each theme on each
+// cluster that came up, the reasons for which it asked less than the full pass, the clusters that it could not bring up
+// with why, the sizes of each walk as it took them, the first theme with the small and the large size, and whether it
+// left out the sessions of the views; what failed in its environment it writes to its folder, which the third form
+// reads too. A function of its own, so that a case runs the command as the first form gives its run.
+export function passRunOf(
+  args: Extract<Arguments, { form: "pass" }>,
+  up: ReadonlyMap<WalkCluster, string | undefined>,
+  output: string,
+): {
+  readonly asked: readonly string[];
+  readonly narrowed: readonly string[];
+  readonly notUp: Readonly<Record<string, string>>;
+  readonly sizes: Readonly<Record<string, Sizes>>;
+  readonly walkOnly: boolean;
+  readonly output: string;
+  readonly environment: readonly string[];
+} {
+  const notUp = [...up].flatMap(([cluster, why]) => (why === undefined ? [] : [[cluster, why] as const]));
+
+  return {
+    asked: args.themes.flatMap((theme) =>
+      args.clusters
+        .filter((cluster) => up.get(cluster) === undefined)
+        .map((cluster) => `${themeFolder(theme)} ${cluster}`),
+    ),
+    narrowed: [...narrowedBy(args), ...notUp.map(([cluster, why]) => `the walks of ${cluster} were not run: ${why}`)],
+    notUp: Object.fromEntries(notUp),
+    sizes: Object.fromEntries(
+      args.themes.flatMap((theme, index) =>
+        args.clusters.map(
+          (cluster) => [`${themeFolder(theme)} ${cluster}`, walkSizes("pass", args.sizes, index)] as const,
+        ),
+      ),
+    ),
+    walkOnly: args.walkOnly,
+    output,
+    environment: [],
+  };
+}
+
+// The file of the report in the folder of the run, made first, since the folder of `--output` of the third form may be
+// new, as it is in the last job of the workflow of the pass (P4); with the operations given, so that a case gives its
+// own.
+export function writeReportFile(
+  output: string,
+  text: string,
+  fs: { readonly mkdir: (path: string) => void; readonly write: (path: string, text: string) => void },
+): string {
+  const file = join(output, "report.md");
+
+  fs.mkdir(output);
+  fs.write(file, text);
+  return file;
 }

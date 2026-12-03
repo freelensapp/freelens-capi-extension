@@ -158,7 +158,8 @@ describe.skipIf(definitions === undefined)("the controllers of the providers on 
     const file = path.join(screenshots, `controllers-${name}.png`);
 
     mkdirSync(screenshots, { recursive: true });
-    await opened().session.window.screenshot({ path: file });
+    // In CSS pixels, as the walk of the pass takes its own (SPEC-0007, P12).
+    await opened().session.window.screenshot({ path: file, scale: "css" });
     console.log(`screenshot ${file}`);
   }
 

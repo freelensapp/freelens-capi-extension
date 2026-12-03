@@ -1,6 +1,6 @@
 # SPEC-0007: The pass before a milestone review
 
-- **Status:** Approved
+- **Status:** Implemented
 - **Milestone:** `M1` (see [ROADMAP.md](../development/ROADMAP.md))
 - **Reviewed project:** Cluster API `v1.14.4`, commit
   `4356c154f4a76b8939748ef7ebc2d0793ffe47e8`
@@ -501,6 +501,33 @@ part, the rest in the second pull request; each has its fallback written now.
   taken from the workflows, are the rule, and a limit that is reached is a
   failure of the environment (P16). The pull requests measure the times and
   revise the limits, as the workflows revise theirs (TESTING.md:631-638).
+  Measured in three runs of the full pass: the first form on a workstation
+  with Linux and 16 CPUs at 55e2f0a, and the first two runs of the workflow
+  of the pass in CI on the third pull request. The slowest of each, in
+  seconds: a start of Freelens dev 10; the build under 1 on the workstation;
+  the apply of the fixtures of every state 206; on the cluster of the
+  definitions the invocation of the walk 256, the restricted session 397 and
+  the session of the two extensions 35; on the demo cluster the walk 324, and
+  the two sessions of the real tier beside it 17 and 29; the places of the
+  walk on the definitions, the Clusters 27, their details 60, the panel 20,
+  the trees 101, the details of the nodes 19 and the overview 20; on the
+  demo, the details of the nodes 203, and every other place 23 at most. Each
+  limit is now at least one and a half times the slowest: the places of the
+  walk on the demo share 14 minutes and no longer 12, so that its place of
+  the details of the nodes, 25 of its 40 entries, has 322 seconds where it
+  had 247; the build has 5 minutes and the apply of the fixtures 10, which
+  had none; a start keeps its 15 minutes, the sessions of a walk 25 minutes
+  on the definitions (688 seconds at most) and 40 on the demo (370 at most),
+  the places of the walk on the definitions their 13 minutes (the trees 235
+  seconds of them), and the end of the application its minute. The steps
+  that hold them keep their limits: in the workflow of the pass 30 minutes
+  for a walk on the definitions, 45 for one on the demo, and 110 for the two
+  themes of the first form, whose limits add up to 107 (the build, and two
+  starts, applies, sessions of a walk and ends); in the job of the real
+  project of `test-environment.yaml`, 2400 seconds, of which the walk on the
+  demo now takes 1920 at most, its start 300, the health 480, its places 840
+  and the case of every node 300, which leaves 480 to the four other
+  sessions of the real tier.
 - **F8. The drag, the reset and the storage. Holds, with a change.** On the page
   of the Clusters, a drag of the edge of a column through the protocol, with the
   mouse of Playwright, resized the list, and a double click on an edge gave that
@@ -4175,6 +4202,380 @@ the demo cluster, their parts, their rules and their screenshots, the entry of
 the sidebar with the overview open, and the length of the place of the
 overview; and the restricted session with the emptying in the step of its hook
 and the steps of case 14.
+
+The third pull request, the full pass in CI. It adds `.github/workflows/pre-review.yaml`, with its job of the first form
+and the 30 days of its artifact (P4, P13); the argument of the third form for the walks that a run asked; the cases of
+`test/environment.test.ts` for the workflow, each seen failing once against a broken rule, the broken line printed as it
+was mutated; and the three planted runs of the command that need the application, below. Decided while implementing,
+each where the spec is silent:
+
+- A first job of the workflow reads the walks that the run asks, the inputs of a dispatch or the full pass on a pull
+  request, which has none: the themes and the clusters as words separated by spaces, the full pass by default, and
+  `walk_only`, a boolean, false by default. It refuses a theme that is not `<name>:<variant>` with a name of lower case
+  letters, digits and hyphens, as a `metadata.name` of the host is, and a cluster that is not `definitions` or `demo`,
+  and orders the themes as the command does, each name in the order in which it was first given, its dark variant
+  before its light one (P2). The walks of `freelens` on the cluster of the definitions go to the job of the first
+  form, and every other to a job of the second form, one job for each cluster whose matrix that first job gives, so
+  that a dispatch can walk any theme by its name (P3) and the full pass is eight walks in seven jobs. A unit case runs
+  its step with bash, as a runner runs it, on the full pass and on dispatches made for it.
+- The first walk that the run asks of each cluster, in that order, takes `--sizes all`, and every other `--sizes base`
+  (P4, P12); the job of the first form takes the sizes by its default when `freelens` is the first name asked, and is
+  given `--sizes base` when another theme comes first, so that one walk alone of a cluster takes them.
+- A pull request starts the workflow when it changes the workflow or one of the four modules of the command, its
+  entry, what it decides, its report and its reporter (P1): the walk and its modules run as suites in the integration
+  tests and in the test environment, and the pass runs in full where the command changes.
+- The jobs of the walks take the steps of their models as they are, but that they restore the caches of the
+  integration tests and of the test environment under their keys and save none, since they run side by side, as the
+  job of the fixtures of the test environment restores its own; the jobs of the demo cluster also leave out the steps
+  of their model after its sessions, the workload clusters shown on a failure, the end of the test environment and its
+  check, which are the test environment's, and keep the output of Freelens dev in the log of the job. The job of the
+  first form makes the sandbox helper of Electron setuid root in a step of its own, and runs the command with the Node
+  of the extension, as its model runs its sessions; Freelens dev then runs on the same Node 24.22.3 that its own
+  `.nvmrc` names at `v2.1.0`. Each job of the second form seeds the profile as the first form makes one, the copy of
+  the kubeconfig of its cluster, on the cluster of the definitions with the folder of the restricted session, and the
+  theme of its walk with both of its preferences (F2); the cluster with no Cluster API is no cluster of the walk (P17),
+  and no profile of the pass syncs it.
+- The release of Freelens of the pass is a value of the workflow, `v2.1.0`, which a unit case ties to the release of
+  the matrix of the integration tests (P17).
+- A step of a walk turns the exit 3 of the command into a green step and prints how the command ended; the limits of a
+  step of a walk, 30 minutes on the cluster of the definitions, 45 on the demo cluster and 110 for the two themes of the
+  first form, stand above the ceilings of the sessions of P2, so that the command reaches its own limit first and closes
+  its records; the step of the workflow, which cuts a walk with no closing line, is the limit after it (P16). They are
+  revised from the durations of the first runs (F7).
+- The folder of every job is uploaded whatever its walk did, as `pre-review-walk-<theme>-<cluster>`, and
+  `pre-review-walk-freelens-definitions` for the job of the first form, kept 30 days as the report, whose rows its
+  records back. The last job downloads each into a folder of its own, since each holds the line of its runs at its top,
+  and takes the folder of the download as the one folder of the run when its pattern matched one artifact alone, which
+  `actions/download-artifact` extracts there; writes the report from that folder, empty, when no walk left one, so that
+  every walk asked is said to be held by no folder; says that the walks of the run could not be read, with 2 and no report, when the first job failed; puts in
+  the summary of the run the report up to its checks and every failed row with its lines; gathers every screenshot
+  into the folder of the report, each in the folder of its theme, which is the folder that holds it in either layout; and is green on 3 only when the third line of the
+  report, the first verdict, starts with "Incomplete by request".
+- A new push to a pull request cancels the run that still runs for it; a dispatched run has a group of its own.
+- The third form takes `--theme`, `--cluster` and `--walk-only` as the walks that the run asked, read as the first form
+  reads them, the full pass when none is given, and still refuses `--sizes`, `--freelens`, `--attach` and `--profile`,
+  which it would ignore (`reportRunOf` of `e2e/scripts/pre-review-command.mts`). A run that those arguments narrow is
+  narrowed by request: the inputs of a dispatch, or a person who names the walks of a run. It makes the folder of
+  `--output` when it is new.
+- The sessions that a walk is expected to have run beside it are those of the order of P2 for the `--walk-only` of the
+  run that the report judges, and no longer those that the closing line of their file names: so a walk run with
+  `--walk-only` in a run that asked the sessions has no line of them, a failure of the environment, and not a run
+  where every check passed. The first and the second form judge their own walks, for which the two are the same.
+- A row of "Checks" that no walk asked holds an entry of, a place or a rule of a cluster that the run did not ask, is
+  `not run` with "no walk that the run asked holds its entries", and is not counted again, since the narrowing of the
+  run counts it. So the second form judges one walk on its theme and its cluster alone, as the second table of P16
+  has it, and ends with 0 when that walk is whole: before, every walk ended with 3 at best, the rows of the sidebar,
+  of the empty state or of the resize, which one cluster alone holds, read as not run for the other.
+- "Incomplete by request" is said only when every row that was not run was left out by the inputs, nothing failed and
+  the environment did not fail: one row more not run for another reason, a window passed or an entry not opened,
+  keeps "Incomplete", and the last job red (P16). The writer said it whenever the run was narrowed by request before.
+- The third form judges the sizes (P4, P12, P16): it takes the sizes of each walk that the run asked as the workflow
+  asks them, the first theme of the run on each cluster `all` and every other `base`, and an entry of a walk that does
+  not hold its screenshots at those sizes is `not run` there, with the files that it lacks, its checks counted in no
+  row that holds; so a full pass with no screenshot at 1024 or at 1920 ends with 3, and never with "Every automated
+  check passed". The first form gives the report the sizes that each of its themes took, and the second form those of
+  its walk, which the line "Sizes walked" of the head says. This predated the branch, since the report of the second
+  pull request took the sizes as recorded and judged none of them; found in the review of this pull request, it is
+  fixed here.
+- `.gitignore` leaves out `/.apt/`, where the workflows cache the archives of apt in the checkout: the command reads
+  an untracked folder as a change that is in no commit, and the head of every report of CI would have said so.
+
+What only the first run in CI shows: the whole of the workflow, on the pull request that adds it, which its paths
+start; the first form in CI, two themes with a start after an end, the check of the profile that the application
+took, its end by the session of its process group and the folder of `xvfb-run` that it removes; the jobs of the second
+form against Freelens dev with the theme in its profile; the artifacts, their download each in a folder of its own,
+the report of the third form on them and the summary of the run; the 30 days on the artifacts; the durations, from
+which the limits of P2 and of the steps are revised (F7); and whether that report reads "Every automated check passed",
+which "The full pass" expects. The look at every screenshot of the first full pass, after the merge, at the closure, is
+recorded here ("Manual verification").
+
+The three planted runs of the command that need the application ("Seen failing"), made in the third pull request for
+a throwaway branch that is no part of it, one branch for each, since the third needs a run where every check holds.
+Each is two patches of that pull request, applied in order with `git apply`. The first is its checker: it narrows the
+defaults of the step of the workflow that reads the walks of a run, which a run of a pull request takes, having no
+inputs, so that a draft pull request from the throwaway branch walks the one walk that the plant needs, and it judges
+the jobs that the plant reaches green only when the command failed there as the plant must make it fail, and nowhere
+else, a planted job judged by its checker, a rule of the kit from `v0.1.9` (`docs/testing.md`, "Checks worth
+trusting"), which this repository follows; the run of the checker alone, with no plant, is where each job is seen red
+once. The second plants the defect. Decided while implementing:
+each checker was tried, run by bash as a runner runs it, on the result that its plant must give and on sixteen others
+made by hand, green on the first alone. Once the workflow is on `main`, the first and the third are also a dispatch of
+the throwaway branch with its checker alone and the inputs that the plant names. Until each has run and failed where it
+should, none is written down as seen failing:
+
+- **A theme that the host does not have**: the walks of the run are `no-such-theme:dark` on the cluster of the
+  definitions alone, `high-contrast:dark` with the checker alone, whose job seeds the profile with that theme and its
+  variant; Freelens falls back to its default
+  theme, so the case of the theme finds `freelens` in both frames (R4). Its walk of the second form must end with 2,
+  "The walk ends with 2", its records closed by a failure of the environment, `the theme of the walk: the root frame:
+  expected 'freelens' to be 'no-such-theme' ...`, with no entry opened and no screenshot; and the last job with 2, the
+  first line of its report "The environment failed: no-such-theme-dark definitions: the theme of the walk: ...". With
+  the checker alone the walk ends with 0 or 3, and both jobs are red. Its checker takes the words of that fallback,
+  `expected 'freelens' to be 'no-such-theme'`, in the closing line of the walk and in the first line of the report, and
+  no other failure of the case of the theme: a theme that could not be read, or a page that closed, leaves both jobs
+  red.
+- **An application started on another profile**: a build of the command whose start of Freelens dev gives it
+  `<profile>-other`, a folder under the temporary directory that Freelens takes, in place of the profile that the
+  command made, with the walks of the run `freelens:dark` on the cluster of the definitions alone, so that the job of
+  the first form runs one theme. The first form must stop at the check of the profile with 2, before it applies the
+  fixtures and before a session opens a cluster: the records of its walk hold the measures of the build, the start and
+  the end alone and the closing line "The application took the profile <temporary>/freelens-capi-pre-review-...-other/
+  FreelensDev, not the one of the pass, <temporary>/freelens-capi-pre-review-.../FreelensDev", which is the first line
+  of its report after "The environment failed: freelens-dark definitions:", and the last job ends with 2 with the same
+  line. With the checker alone the first form ends with 3, and both jobs are red.
+- **`--walk-only` on a run where every check holds**: the walks of the run are `freelens:dark` on the demo cluster
+  alone, which takes every size, with `--walk-only` given to the walk and to the third form. Its walk must end with 3,
+  green, its file of the sessions closed with no session of the views; and the last job with 3, green, the first line
+  of its report "Incomplete by request: the theme freelens-light was not asked; the theme high-contrast-dark was not
+  asked; the theme high-contrast-light was not asked; the cluster definitions was not asked; --walk-only left out the
+  sessions of the views", with no row of a session. The run of the pull request itself, whose walk of `freelens` dark
+  on the demo cluster takes the same sizes with the sessions, is the run where every check holds: that walk must end
+  with 0 there, which the second form can give now that one walk is judged on its theme and its cluster alone (above),
+  and so does the checker alone, whose jobs are then red.
+
+The round of the review of the third pull request, each decision taken while fixing it:
+
+- The cases of the workflow check the safety of every job and every step, not of the top alone: no job that grants
+  itself a write, no expression of an input, of the event or of a secret inside the script of a step, where the runner
+  writes it into the shell as text, and no line of a job that reads a secret.
+- The cases try the wiring of the jobs. The steps of the walks run in a case on each status, with the env that the
+  workflow gives them, red on 1 and on 2 and green on 0 and on 3, with `--walk-only` on every walk when the run asks it
+  and on none when it does not; the step that reads the walks of a run takes its env from the workflow as written; the
+  folder that a walk writes is the one that its job uploads, the folder of the download the one that the last job
+  reads, and the report goes into the folder that the last job uploads; the result of the first job is the one that
+  the last job reads; the condition of each job of the walks is read against the outputs of runs that ask none of its
+  walks and of the full pass; and the group of a run is pinned, one for each pull request and one for each dispatched
+  run.
+- The third form judges the sizes, as the bullet above says.
+- What the entry of the command decided out of reach of a case, since the module runs on import, is in functions of
+  `e2e/scripts/pre-review-command.mts`, each with a case: the sessions that a walk is expected to have run
+  (`walkSessionsOf`), all that the third form gives the report (`reportRunOf`), and the folder of the report made
+  before its file (`writeReportFile`).
+- The workflow installs mise with no cache, as `claude.yaml` does, so that no job saves one; refuses an input on several
+  lines, which `read` would take as its first line alone; runs its last job unless the run was cancelled, which a new
+  push to its pull request replaces; uploads each artifact with `overwrite`, since a re-run of a job uploads the same
+  name again; and says in its header that the log of a job prints the main log of Freelens dev and the profile that it
+  seeds, as its models do, while no artifact holds them.
+- The rows of a cluster that a first form asked and could not bring up say why its walks were not run, and no longer
+  that no walk that the run asked holds their entries.
+- The checker of the planted run of a theme that the host does not have takes the words of the fallback alone (above);
+  that of an application started on another profile is red on records that hold a measure of the apply of the
+  fixtures, since the check of the profile comes before it (P2). The six patches were made again on the head of the
+  round, and tried as before.
+
+Each new or changed case was seen failing once against the code before it, in a copy of the worktree with the module
+cache of Vitest off, the broken line printed as it was mutated.
+
+The round of the third pull request that fixes what the first full pass on a workstation showed, at 55e2f0a, as the
+paragraphs of the second pull request record it, each decision taken while fixing it:
+
+- The signals. The command handles SIGINT, SIGTERM and SIGHUP as they arrive, for its whole run and whatever it runs, in
+  the first form and in the second: it runs each invocation of Vitest, the build and the apply of the fixtures as a child
+  in a process group of its own, which it awaits without blocking its event loop, and no longer with `spawnSync`
+  (`runChild` of `e2e/scripts/pre-review-run.mts`). On a signal it sends TERM to the group of the child that runs, KILL
+  after ten seconds to what is left of it, and waits until no process of the group is left; it starts no other session,
+  walk or theme; it ends the application as its end does, the group of the start while its leader is alive, the profile,
+  and the folder of `xvfb-run` of the start by its name, which the end now also reads for a start that a signal or a
+  failure ended before its endpoint answered; and it writes the report from the records that the run has, and exits with
+  what P16 gives: 3, Incomplete, with "the run was interrupted by <signal>" among its reasons, or 1 or 2 when a failed
+  check or a failed environment was recorded before. Every row that was not run says that the run was interrupted by
+  that signal, each session that the signal cut or left out as a row of its file, and none of them is a failure of the
+  environment. The run leaves the signal in its folder, a closing line `how: "interrupted"` for each walk of the theme
+  that ran with no closing line of its own and a line of `run.jsonl`, so that a walk cut by the signal reads as
+  interrupted, not as cut (P13), and the third form writes from the folder the report that the command wrote. A second
+  signal while the end runs is said once and does not cut it: an end cut short would leave the application, the profile
+  with the copies of the kubeconfigs, and no report; KILL stops the command at once, and leaves them. What the command
+  runs that a case can call is in `e2e/scripts/pre-review-run.mts`, which the workflow of the pass now names among its
+  paths: `test/pre-review-run.test.ts` runs the function that runs the sessions on real child processes that stand for
+  Vitest, each with a grandchild, sends each signal while the first runs and a second one while the end runs, and holds
+  that the handler acts within five seconds, that no next session starts, that no process of a child is left, that the
+  exit is 3 and the first lines of the report say Incomplete with the signal, and that the report of the folder is the
+  same; seen failing with each invocation run by `spawnSync`. The sentence of the second round, "A signal that comes
+  while a session of Vitest runs is handled once that session returns", no longer holds: a signal is handled as it
+  comes.
+- "Screenshots" lists every PNG file of the folder of each theme, those of the sessions included, each with its size
+  read from its first bytes; a file whose size is not the one that its name gives, 1024 by 900 for `-1024`, 1920 by 1080
+  for `-1920` and 1280 by 900 for every other, is a failure of the environment, exit 2, as P12 and F3 have it for the
+  large size. The sessions take their screenshots in CSS pixels, as the walk does, so that a screen with a scale of 2
+  gives the sizes of P12: the restricted session and the session of the two extensions, which the command runs, and
+  those of the overview and of the controllers, which it does not.
+- The head says for each walk the sizes that it took, read from the screenshots that it recorded, beside the sizes that
+  the run asked of it; and the line of the cluster names, in a sentence, the states whose fixtures were applied to the
+  cluster of the definitions, those of the checkout, which the command and the workflow apply whole (P2, P4, P6), and
+  the demo cluster at the release of the pins, each cluster when the run asked a walk of it.
+- "Measured" gives, for each theme, the lowest ratio of a mark of a mixed tone with its mark and its entry, and the
+  lowest of the tone of Unknown apart, one line each; the color that the word of a mark inherits in each place and each
+  theme (F9), which the walk now records for each entry of the rule of the colors, and which a run before this round
+  does not hold, so that the report says that no walk recorded it; and, for each place and each theme, the controls of
+  the host on the keyboard path on one line, each once under the name that a person reads, grouped by where Tab stops
+  and how each shows its focus, the icons and the controls with no name counted. The report leaves out of a name the
+  words of the font of the icons and the line breaks, and the walk now names a control by its label, else by its text
+  without its icons, else by its title or its placeholder, else as an icon. Every other measure is written as the walk
+  recorded it, on one line.
+- The third form on a copy of the folder of the run, its commit set to the head of the checkout, which the report
+  requires: "Screenshots" holds 516 lines before the round and 572 after it, "Measured" 2471 and 304; the checks, "Not
+  opened", "For human judgment" and the decisions are the same, and every line of "Screenshots" before it is there, as
+  is every measure that is not a line of contrast or of the keyboard.
+- The screenshots that a person looks at. A screenshot of a whole view is taken once its page is at its top: the page
+  of the extension and each of its ancestors that scrolls are reset, as P12 resets the lists, and read back, with the
+  pointer away and no tooltip open (`settle` of `integration/__tests__/theme-shots.ts`); what still does not hold after
+  three seconds is a failure of the environment of the walk, as a screenshot of the large size that is not of its size,
+  and a failed case of the session that takes the screenshot. This extends P12, which fixes the lists at their top, to
+  the page. Every walk expands the root entry of the sidebar, "Cluster API", at its start, before its first screenshot,
+  so that each shows the entry of the page that is open, which the host draws only while the root entry is expanded and
+  which a new profile does not keep. The three rules need the application to be seen failing: three planted runs,
+  SCROLLED, TOOLTIP and NO_EXPAND, are prepared for throwaway branches as the three above, a checker and a plant each,
+  their checkers tried with bash on reports made by hand.
+
+Each new or changed case of this round was seen failing once against the code before it, in a copy of the worktree with
+the module cache of Vitest off, the broken line printed as it was mutated. What only a run shows of it: the signals on a
+workstation, Ctrl-C to the group of the process and TERM to the command, as the first run tried them, and SIGHUP, and a
+signal during the start and during the apply of the fixtures; the screenshots of the sessions in CSS pixels on a screen
+with a scale of 2; the page of the overview at its top in its screenshots, and no tooltip in those of the sessions, read
+back; the root entry of the sidebar expanded in every screenshot of the cluster of the definitions; the names of the
+controls of the host that the walk now gives, and the color that the word of a mark inherits; the length of the pass on
+a runner of CI, from which the limits of P2 are revised; and the three planted runs of this round, until each has run
+and failed where it should.
+
+The round of the third pull request that fixes what the review of the round above found, what the first two runs of the
+workflow of the pass in CI and a run on a workstation of the signals and of one theme showed, each decision taken while
+fixing it:
+
+- The signal of one folder. The signal of a run is the reason of the rows of the walks that it interrupted alone, read
+  from their closing lines, and of the walks that it left before they started, which the line of `run.jsonl` that says
+  the signal now names (`left`); the head still says that the run was interrupted. A walk with no closing line is cut,
+  a file of the sessions with no closing line, a session that failed before the signal and a walk that was asked and
+  that no folder holds are failures of the environment, exit 2 with their own reasons, beside an interrupted folder too,
+  so that the third form over the folders of several jobs concludes what each folder holds. The sentences of the round
+  above that give the signal to every walk with no closing line, and to every walk that no folder holds, no longer hold.
+- The screenshots of the sessions. Their size is read from the file and said in "Screenshots", and never fails the run:
+  a session sets no size and takes the window as it is, which Freelens 2.1.0 opens at 1440 by 900
+  (`create-application-window.injectable.ts`), and which `xvfb-run -a` gave 1280 by 900 in the runs on Linux. The check
+  of the size, exit 2, holds for the screenshots of the walks alone, those that a walk recorded, whose sizes the walk
+  sets and whose names give them (P12, F3). The sentence of the round above that fails a file of a session on its size
+  no longer holds.
+- The end of a child. TERM to its group, then KILL to the whole group once the grace of ten seconds has passed since the
+  TERM, whether its leader has ended or not, then a wait of five seconds at most for the group: the end of a child takes
+  15 seconds at most, and the whole end of a run on a signal, the child, the application within its minute and the two
+  seconds of the check of its endpoint, then the report, a minute and a half at most, the numbers of `GRACE`,
+  `AFTER_KILL` and `APPLICATION_END` of `e2e/scripts/pre-review-run.mts` and of TRY-IT.md. A case runs a leader that
+  ignores TERM. The sentence of the round above, "KILL after ten seconds to what is left of it, and waits until no
+  process of the group is left", no longer holds: the wait for the leader had no bound.
+- The scroll that a session makes on purpose, and P12 as the round above extended it to the page: a screenshot of a
+  view that a session scrolled itself to what it photographs keeps that scroll, `restricted-overview-providers-refused.png`,
+  the part of the providers of the overview, and `kamaji-tenant-link.png`, the row Tenant of the details; every other
+  screenshot of a whole view, of the walks and of the sessions, is taken from its top (`keepScroll` of `settle`).
+- The names of the controls. A word of the font of the icons of the host is told by the element that draws it, which
+  the walk leaves out of the text that it records, never by the shape of the word: the report names a control by the
+  text that the walk recorded, so that the link of the namespace in the details of the host keeps its name, `default`.
+- The minors of the review: the controls with no name are counted once for each control, and each name is listed with
+  every focus that it showed; each read of a frame by `settle` is bounded by its deadline, a frame that does not answer
+  holding nothing of the screenshot; the restricted session expands "Cluster API" in the frame of the cluster of its
+  identity before each screenshot, as the walks do, since the storage of the sidebar is one for each cluster; the
+  checker of the planted run TOOLTIP requires, in the log of the step, the refusal of a screenshot of the restricted
+  session by its plant; the head says "applied" for the states of the fixtures only before the walks for which the
+  command applied them, which the first form now records once the apply has ended with 0, and names the release of
+  Cluster API of the pins, v1.14.4, and its providers; the first form writes to its folder what failed in its
+  environment outside a walk, what the end of the application could not do among it, a signal or not, so that the third
+  form gives the exit of the command, and gives its run from `passRunOf`, which the case of the signals runs, with the
+  third form given its own arguments; that case sends its second signal on the mark that the end has begun, the TERM
+  that the invocation that runs received, which holds the end open until the case lets it end; the comment of
+  `expandRootEntry` says that a click on an entry with children toggles it and opens no page; and every screenshot is
+  written whole or not at all, to a temporary file renamed over it.
+- The head of a run of both forms. It says which walks built `dist/` and started their application, and which found
+  `dist/` built and attached to one, by walk when they differ, as in the workflow of the pass, and once when they agree.
+- The limits of P2, revised from the measures of three runs, each at least one and a half times the slowest (F7): the
+  places of the walk on the demo share 14 minutes, so that its place of the details of the nodes has 322 seconds for 203
+  at most, and the build and the apply of the fixtures have limits of their own, 5 and 10 minutes.
+- What the run on a workstation of the signals and of one theme showed. The rings of the overview were photographed in
+  their opening animation: `settle` now waits, within its bound, until no canvas of the page changes between two reads
+  and no animation of a finite length runs, read back as the scroll is. "Measured" glued the texts of the cells of a row
+  and cut them: the walks record the texts of the cells apart and whole, and the name of a control whole. Three
+  screenshots of the walk on the demo, `sidebar-demo.png`, `sidebar-demo-clusters.png` and `clusters-demo.png`, are the
+  same picture byte for byte, since the entries of the sidebar on the demo open the page of the Clusters in `default`,
+  as its own entry does: "Screenshots" says of a file of a theme that is the same picture as one before it which, from
+  the digest of its bytes. A restricted session cut by a signal leaves its identity on the cluster of the definitions,
+  its namespace, its ServiceAccount, five ClusterRoles and two ClusterRoleBindings, which the next start of that session
+  removes before it makes it again, as its code already did (TESTING.md, "Safety"). After a Ctrl-C with
+  `pnpm` in front, `pnpm` ends at once and the prompt comes back while the command ends about a second later with 3,
+  which TRY-IT.md and TESTING.md now say, with the third form giving the report of the command only with the same
+  `--theme`, `--cluster` and `--walk-only`.
+
+Each new or changed case of this round was seen failing once against the code before it, or under a mutation printed
+in the log of the round, in a copy of the worktree with the module cache of Vitest off. The planted runs SCROLLED and
+TOOLTIP were made again on the new `settle`, the six applying, the checker then the plant, on the last commit of the
+round. What only a run shows of it: a leader that ignores TERM under the real command; the size of the screenshots of
+the sessions on macOS; the scroll kept in the two screenshots that a session scrolls; the rings of the overview drawn
+whole, and no screenshot refused by an animation of the host that never settles; "Cluster API" expanded in the
+screenshots of the restricted session; the texts of "Measured" as a run records them now; the head of a run of the
+workflow, by walk; the limits on a runner of CI; and the six planted runs, until each has run and failed where it should.
+
+The round of the third pull request that fixes what the review of the round above found, each decision taken while
+fixing it:
+
+- The frames before a screenshot. `settle` reads the frames of the window side by side, each read within a bound of a
+  second of its own, which does not grow with the deadline of three seconds, so that a frame that does not answer never
+  takes the time of the others. A frame whose element does not show, read from its parent frame, is not read: an element
+  with no box in the window, with `visibility: hidden`, or with an opacity of 0, its own or that of an ancestor, as
+  Freelens 2.1.0 keeps the frame of every cluster but the one that it shows (the class `hidden` of the frames of its
+  clusters, an opacity of 0 with the frame left in place), which the visibility of Playwright counts as shown; a frame
+  that shows and does not answer within its bound is a problem of the screenshot, said with its address, `the frame
+  https://... did not answer within 1000 ms`, which the walk takes as a failure of its environment and a session as a
+  failure of its case once the three seconds have passed. Cases on a fake window hold both orders of the frames that the
+  review tried: the first read of a chart that draws is read again, and a frame of the cluster that answers late and
+  says that a chart still draws is refused, and a case on a document of jsdom holds the frame with an opacity of 0
+  unread. The sentence of the round above, "each read of a frame by `settle` is bounded by its deadline, a frame that
+  does not answer holding nothing of the screenshot", no longer holds.
+- The states of the fixtures of the walks of the second form. Each walk records, before its places, the states whose
+  namespaces it found holding objects of the fixtures (`found`), in either form. The head names, for every walk of the
+  cluster of the definitions, the states that the command applied before it, and, for the others, the states that the
+  walk found, applied outside the command, as the workflow of the pass applies them in a step of each job of the second
+  form: "the same states" when they are those that the command applied before another walk, else each by its name. A
+  case holds a run of both forms, a walk of the first form and two of the second, one of which found one state alone;
+  it fails under the mutation of the review that takes every walk of the definitions for one before which the command
+  applied the fixtures.
+- The minors of the review. "The same picture as" names a file of the same theme alone, with a case of two themes that
+  hold the same bytes. A session that the file of the sessions closed as ended, with no line of its own, in a walk that
+  a signal interrupted afterwards, stays a failure of the environment and not a row of the signal, with a case. The head
+  counts the applications that the walks attached to by the job of each walk, from the folder that holds it, since each
+  job of the workflow leaves a folder of its own, "in the job of each of" its walks, or by walk when several walks of
+  one folder attached to one endpoint, "by each of" them, never as one because their endpoints read alike. `keepScroll`
+  of `settle` is now the selector of the element that a case scrolled into view itself, the part of the providers of
+  the overview and the row Tenant of the details: the scrollers that hold that element keep their scroll, and they
+  alone, every other scroller of every frame reset and read back, with cases on a document of jsdom.
+- The third run of the workflow of the pass in CI on the third pull request, 47178637283 at `ecfce92`, the code of the
+  round above, ended green on every job, "Every automated check passed": `settle` refused no screenshot, and
+  `overview-every-state.png` of `freelens-dark` shows the rings of the overview drawn whole, the page from its top and
+  "Cluster API" expanded; the head says by walk which walks built `dist/` and started their application and which found
+  it and attached to one; and "Screenshots" says six times that a file is the same picture as one before it. Its head
+  also says "attached at http://127.0.0.1:9223, an application that the command did not start" for the six walks of the
+  second form, and names no state for the two walks of the second form on the cluster of the definitions, beside the 24
+  states that the command applied before the walks of `freelens-dark` and `freelens-light`: the two findings of the
+  review that this round fixes above.
+- The limits of P2 and the new `settle`. The measures of the three runs from which the round above revised the limits
+  predate its `settle`, which reads the frames one after the other, each read with its 150 ms between the two reads of
+  the canvases; the third run took it, and measured the place of the details of the nodes of the demo at 148, 154, 156
+  and 209 seconds, the walk on the definitions at 253.5 to 286.1 and the walk on the demo at 231.4 to 334.3. The
+  `settle` of this round reads the frames side by side and leaves unread a frame that does not show, so that it adds
+  nothing to those measures: a screenshot of a page that holds still takes one read of the slowest frame that shows,
+  about 0.2 seconds, the 150 ms and two frames of the page, and a screenshot whose page still moves waits the three
+  seconds at most and one bound of a second more, about four seconds. The catalog gives the walk on the demo 48
+  screenshots at most, 25 of them in its place of the details of the nodes, and the walk on the definitions 126 at most,
+  79 of them in its trees. The details of the nodes of the demo keep 322 seconds for 209 at most, more than one and a
+  half times (313.5); were each of their 25 screenshots to wait its four seconds, the place would end within 307
+  seconds. The trees of the definitions, measured at 101 seconds before the `settle` of the round above, take 117 at 0.2
+  seconds a screenshot, of their 235. Only the overview draws charts, five screenshots at most on the definitions and
+  three on the demo, which add 21 and 13 seconds at most to places measured at 20 and 23 seconds, whose limits are 77
+  seconds and 70. A frame of another cluster, which cost a screenshot up to three seconds where a window holds one, is
+  no longer read. The limits stay as the round above set them, one and a half times the slowest of the four runs or
+  more, and a run in CI measures them again.
+
+Each new or changed case of this round was seen failing once against the code before it, or under a mutation printed
+in the log of the round, in a copy of the worktree with the module cache of Vitest off. What only a run shows of it:
+whether the frame of another cluster that the window keeps hidden reads as not shown from its element, and whether a
+frame that shows answers within a second on a runner of CI; the states that each walk of the second form found, in the
+head of a run of the workflow, and the applications of its jobs; the scroll kept in the two screenshots that a session
+scrolls, every other scroller at its top; and the limits of P2 with the new `settle` on a runner of CI.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

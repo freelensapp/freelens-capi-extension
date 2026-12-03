@@ -13,7 +13,6 @@ import {
   exitOf,
   FULL_THEMES,
   INTERRUPTS,
-  interruptOf,
   leftProblems,
   listingOf,
   mainLogProblems,
@@ -31,16 +30,20 @@ import {
   profileTakenProblems,
   realFolderOf,
   realPathOf,
+  reportRunOf,
   runFolderOf,
   sessionEnvironment,
+  sessionsClosing,
   sessionsOf,
   signalsGroup,
   spawnErrorOf,
   startEnvironment,
   stillThere,
   themesOf,
+  walkSessionsOf,
   walkSettingOf,
   walkSizes,
+  writeReportFile,
 } from "../e2e/scripts/pre-review-command.mts";
 
 const SETTING = {
@@ -153,22 +156,128 @@ describe("the arguments of the command (P2)", () => {
       form: "report",
       folders: ["/a", "/b"],
       output: "/c",
+      themes: FULL_THEMES,
+      clusters: ["definitions", "demo"],
+      walkOnly: false,
     });
-    expect(parseArguments(["report", "/a"])).toEqual({ form: "report", folders: ["/a"], output: undefined });
+    expect(parseArguments(["report", "/a"])).toMatchObject({ form: "report", folders: ["/a"], output: undefined });
   });
 
-  it("refuse in the third form the arguments of the walks, which it would ignore", () => {
+  it("refuse in the third form the arguments of how a walk runs, which it would ignore", () => {
     for (const argument of [
-      ["--theme", "freelens:dark"],
-      ["--cluster", "demo"],
       ["--sizes", "base"],
       ["--freelens", "/f"],
       ["--attach", "http://127.0.0.1:9223"],
       ["--profile", "/p"],
-      ["--walk-only"],
     ]) {
       expect(() => parseArguments(["report", "/a", ...argument]), argument[0]).toThrow(ArgumentRefusal);
     }
+    expect(() => parseArguments(["report", "/a", "--theme", "freelens"])).toThrow(ArgumentRefusal);
+    expect(() => parseArguments(["report", "/a", "--cluster", "kind"])).toThrow(ArgumentRefusal);
+  });
+
+  it("give the third form the walks that a run asked, the full pass with none, and those that the inputs of a dispatch narrowed, by request (P4, P16)", () => {
+    const full = parseArguments(["report", "/a"]);
+
+    expect(full.form === "report" && reportRunOf(full)).toEqual({
+      asked: [
+        "freelens-dark definitions",
+        "freelens-dark demo",
+        "freelens-light definitions",
+        "freelens-light demo",
+        "high-contrast-dark definitions",
+        "high-contrast-dark demo",
+        "high-contrast-light definitions",
+        "high-contrast-light demo",
+      ],
+      narrowed: [],
+      byRequest: false,
+      walkOnly: false,
+      output: "/a",
+      environment: [],
+      sizes: {
+        "freelens-dark definitions": "all",
+        "freelens-dark demo": "all",
+        "freelens-light definitions": "base",
+        "freelens-light demo": "base",
+        "high-contrast-dark definitions": "base",
+        "high-contrast-dark demo": "base",
+        "high-contrast-light definitions": "base",
+        "high-contrast-light demo": "base",
+      },
+    });
+
+    const asked = parseArguments([
+      "report",
+      "/a",
+      "/b",
+      "--output",
+      "/c",
+      "--theme",
+      "high-contrast:light",
+      "--theme",
+      "freelens:light",
+      "--cluster",
+      "demo",
+      "--walk-only",
+    ]);
+
+    expect(asked).toMatchObject({
+      form: "report",
+      themes: [
+        { name: "high-contrast", variant: "light" },
+        { name: "freelens", variant: "light" },
+      ],
+      clusters: ["demo"],
+      walkOnly: true,
+    });
+    expect(asked.form === "report" && reportRunOf(asked)).toEqual({
+      asked: ["high-contrast-light demo", "freelens-light demo"],
+      narrowed: [
+        "the theme freelens-dark was not asked",
+        "the theme high-contrast-dark was not asked",
+        "the cluster definitions was not asked",
+        "--walk-only left out the sessions of the views",
+      ],
+      byRequest: true,
+      sizes: { "high-contrast-light demo": "all", "freelens-light demo": "base" },
+      walkOnly: true,
+      output: "/c",
+      environment: [],
+    });
+  });
+
+  it("expect of a walk the sessions that the order of P2 gives it for the --walk-only of the run that the report judges, whatever the closing line of its file names (P14)", () => {
+    const left = sessionsClosing([], []);
+
+    expect(sessionsOf("definitions", false).slice(1).length).toBeGreaterThan(0);
+    expect(walkSessionsOf("definitions", false, [left])).toEqual({
+      sessions: [],
+      sessionsEnd: left,
+      expectedSessions: sessionsOf("definitions", false).slice(1),
+    });
+    expect(walkSessionsOf("demo", false, [left]).expectedSessions).toEqual(sessionsOf("demo", false).slice(1));
+    expect(
+      walkSessionsOf("definitions", true, [sessionsClosing(sessionsOf("definitions", false), [])]).expectedSessions,
+    ).toEqual([]);
+  });
+
+  it("write the report into the folder of the run, made first, since the folder of --output may be new (P4)", () => {
+    const calls: string[][] = [];
+    const file = writeReportFile("/out/new", "# Pre-review report\n", {
+      mkdir: (path) => {
+        calls.push(["mkdir", path]);
+      },
+      write: (path, text) => {
+        calls.push(["write", path, text]);
+      },
+    });
+
+    expect(file).toBe("/out/new/report.md");
+    expect(calls).toEqual([
+      ["mkdir", "/out/new"],
+      ["write", "/out/new/report.md", "# Pre-review report\n"],
+    ]);
   });
 
   it("give each walk its sizes from --sizes, else all in the first theme of the first form and 1280 alone after it and in the second form", () => {
@@ -397,11 +506,8 @@ describe("the start and the end of the application (P2; F6)", () => {
     ]);
   });
 
-  it("end on Ctrl-C, a TERM or a closed terminal the group of the start while its leader is alive, never after, and the run as Incomplete", () => {
+  it("handle Ctrl-C, a TERM and a closed terminal, which pre-review-run.test.ts sends to a run", () => {
     expect(INTERRUPTS).toEqual(["SIGINT", "SIGTERM", "SIGHUP"]);
-    expect(interruptOf(true, 4242)).toEqual({ group: -4242, exit: 3 });
-    expect(interruptOf(false, 4242)).toEqual({ group: undefined, exit: 3 });
-    expect(interruptOf(true, 0)).toEqual({ group: undefined, exit: 3 });
   });
 
   it("name a listing of the processes that could not be read as a problem of the end, never a throw before its TERM", () => {

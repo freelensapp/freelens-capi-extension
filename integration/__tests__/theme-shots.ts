@@ -9,7 +9,7 @@
 // say to the session; a screenshot is taken only when `TEST_SCREENSHOTS_DIR` names a folder. Its name does not match
 // `*.tests.ts`, so Vitest does not collect it as a session.
 
-import { mkdirSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { expect } from "vitest";
 
@@ -27,24 +27,220 @@ export function makeScreenshotsFolder(): void {
   if (folder !== undefined) mkdirSync(folder, { recursive: true });
 }
 
+// Takes a screenshot of the root window into a file, whole or not at all: written to a temporary file beside it, whose
+// name ends with no `.png`, and renamed over it, so that a signal that ends the session while it writes leaves no half
+// of a PNG among the screenshots that the report reads (P12, P14). In CSS pixels, so that a file is the size of the
+// window on a screen of any density, 1920 by 1080 at the large size, and the report reads from each the size that its
+// name gives (SPEC-0007, P12, P14).
+export async function writeScreenshot(window: Page, at: string): Promise<void> {
+  const partial = `${at}.partial`;
+
+  try {
+    writeFileSync(partial, await window.screenshot({ scale: "css" }));
+    renameSync(partial, at);
+  } finally {
+    rmSync(partial, { force: true });
+  }
+}
+
 // Takes a screenshot of the root window, the sidebar and the frame of the cluster, what a person sees, into a file of
 // the folder of the screenshots, when there is one, and says where; and returns its path, or nothing with no folder.
-export async function shoot(
-  window: Page,
-  file: string,
-  { css = false }: { readonly css?: boolean } = {},
-): Promise<string | undefined> {
+export async function shoot(window: Page, file: string): Promise<string | undefined> {
   const folder = screenshotsFolder();
 
   if (folder === undefined) return undefined;
 
   const at = path.join(folder, file);
 
-  // The walk of the pass takes its screenshots in CSS pixels, so that a file of the large size is 1920 by 1080 on a
-  // screen of any density (SPEC-0007, P12); the sessions keep the pixels of the device.
-  await window.screenshot({ path: at, ...(css ? { scale: "css" as const } : {}) });
+  await writeScreenshot(window, at);
   console.log(`screenshot ${at}`);
   return at;
+}
+
+// The pages of the extension, each of which scrolls its whole view, and whose ancestors that scroll are the page of the
+// host: the scroller of the page, which a screenshot shows from its top, as P12 has every list at its top.
+const PAGES = '[data-testid="capi-overview-page"], [data-testid="capi-clusters-page"], [data-testid="capi-tree-page"]';
+// A tooltip of the host, or of the extension through it, that shows.
+const TOOLTIPS = '[role="tooltip"], .Tooltip';
+
+// The bound of one read of a frame (SPEC-0007, P12): a frame that shows answers within it, its read taking two frames of
+// the page and the 150 ms between the two reads of its canvases. It does not grow with the deadline of `settle`, so that
+// a frame that does not answer never takes the time of the others.
+const FRAME_READ_MS = 1000;
+
+// What one read of a frame finds: the scrollers not at their top, the tooltips open, and what still moves.
+interface FrameRead {
+  readonly scrolled: readonly string[];
+  readonly open: readonly string[];
+  readonly moving: readonly string[];
+}
+
+const NOTHING: FrameRead = { scrolled: [], open: [], moving: [] };
+
+// Whether the element of a frame shows, read from its parent frame: the root frame always shows, and the frame of a
+// cluster when its element has a box in the window, no `visibility: hidden`, and neither it nor an ancestor has an
+// opacity of 0. The window of Freelens keeps the frame of every other cluster in place with an opacity of 0, its class
+// `hidden`, which the visibility of Playwright counts as shown; such a frame holds nothing of the screenshot, and one
+// that does not render may never run `requestAnimationFrame`. A frame that went away does not show.
+async function frameShows(frame: Frame): Promise<boolean> {
+  if (frame.parentFrame() === null) return true;
+  try {
+    const element = await frame.frameElement();
+
+    try {
+      return await element.evaluate((node) => {
+        // The element of a frame, an iframe of its parent frame.
+        const iframe = node as Element;
+        const box = iframe.getBoundingClientRect();
+
+        if (box.width <= 0 || box.height <= 0 || box.right <= 0 || box.bottom <= 0) return false;
+        if (box.left >= innerWidth || box.top >= innerHeight) return false;
+        if (getComputedStyle(iframe).visibility === "hidden") return false;
+        for (let at: Element | null = iframe; at !== null; at = at.parentElement) {
+          if (Number.parseFloat(getComputedStyle(at).opacity) === 0) return false;
+        }
+        return true;
+      });
+    } finally {
+      await element.dispose();
+    }
+  } catch {
+    return false;
+  }
+}
+
+// One read of a frame that shows: the scrollers of the page reset to their top and read back, but those that hold the
+// element that `keep` selects, which the case scrolled into view itself; the tooltips open; and what still moves, the
+// charts whose canvas changes between two reads a moment apart and the animations of a finite length that run. A frame
+// that went away while it was read holds nothing of the screenshot.
+async function readFrame(frame: Frame, keep: string | undefined): Promise<FrameRead> {
+  return frame
+    .evaluate(
+      async ({ pages, tooltips, keep }) => {
+        const scrollers = new Set<Element>();
+
+        for (const page of document.querySelectorAll(pages)) {
+          for (let at: Element | null = page; at !== null; at = at.parentElement) scrollers.add(at);
+        }
+        if (document.scrollingElement !== null) scrollers.add(document.scrollingElement);
+
+        // The scrollers that hold the element that the case scrolled into view keep their scroll, and they alone.
+        const kept = keep === null ? [] : [...document.querySelectorAll(keep)];
+        const holds = (scroller: Element) => kept.some((element) => scroller.contains(element));
+
+        for (const scroller of scrollers) if (!holds(scroller) && scroller.scrollTop > 0) scroller.scrollTop = 0;
+        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+
+        const shown = (element: Element) => {
+          const box = element.getBoundingClientRect();
+          const style = getComputedStyle(element);
+
+          return (
+            box.width > 0 &&
+            box.height > 0 &&
+            box.right > 0 &&
+            box.bottom > 0 &&
+            box.left < innerWidth &&
+            box.top < innerHeight &&
+            style.display !== "none" &&
+            style.visibility !== "hidden" &&
+            Number(style.opacity) > 0
+          );
+        };
+
+        // A chart of the host draws on a canvas, which no animation of the page tells: two reads of each canvas that
+        // shows, a moment apart, differ while it draws.
+        const canvases = [...document.querySelectorAll("canvas")].filter(shown);
+        const pixels = (canvas: HTMLCanvasElement) => {
+          try {
+            return canvas.toDataURL();
+          } catch {
+            return "";
+          }
+        };
+        const before = canvases.map(pixels);
+
+        await new Promise<void>((resolve) => setTimeout(resolve, 150));
+
+        const moving = [
+          ...canvases
+            .filter((canvas, index) => pixels(canvas) !== before[index])
+            .map(
+              (canvas) =>
+                `a chart is still drawing: ${canvas.closest("[data-testid]")?.getAttribute("data-testid") ?? "a canvas"}`,
+            ),
+          ...document
+            .getAnimations()
+            .filter(
+              (animation) =>
+                animation.playState === "running" &&
+                Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)),
+            )
+            .map(
+              (animation) =>
+                `an animation runs: ${(animation as CSSAnimation).animationName ?? (animation as CSSTransition).transitionProperty ?? "an animation of the page"}`,
+            ),
+        ];
+
+        return {
+          moving,
+          scrolled: [...scrollers]
+            .filter((scroller) => !holds(scroller) && scroller.scrollTop > 0)
+            .map(
+              (scroller) =>
+                `${scroller.getAttribute("data-testid") ?? scroller.tagName.toLowerCase()} scrolled by ${Math.round(scroller.scrollTop)} px`,
+            ),
+          open: [...document.querySelectorAll(tooltips)]
+            .filter(shown)
+            .map((tooltip) => (tooltip.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 60)),
+        };
+      },
+      { pages: PAGES, tooltips: TOOLTIPS, keep: keep ?? null },
+    )
+    .catch(() => NOTHING);
+}
+
+// What a frame still has to settle, read within the bound of one read of its own: nothing for a frame whose element
+// does not show, which is not read; and, for a frame that shows and does not answer within the bound, that it did not
+// answer, a problem of the screenshot said with the frame.
+async function frameProblems(frame: Frame, keep: string | undefined): Promise<string[]> {
+  let timer: NodeJS.Timeout | undefined;
+  const found = await Promise.race([
+    frameShows(frame).then((shows) => (shows ? readFrame(frame, keep) : NOTHING)),
+    new Promise<undefined>((done) => {
+      timer = setTimeout(() => done(undefined), FRAME_READ_MS);
+    }),
+  ]).finally(() => clearTimeout(timer));
+
+  if (found === undefined) return [`the frame ${frame.url()} did not answer within ${FRAME_READ_MS} ms`];
+  return [
+    ...found.scrolled.map((scrolled) => `the page is not at its top: ${scrolled}`),
+    ...found.open.map((text) => `a tooltip is open: "${text}"`),
+    ...found.moving,
+  ];
+}
+
+// What a screenshot of a whole view fixes first (SPEC-0007, P12): the pointer away from the rows, and so no tooltip open,
+// which it waits for; the scroller of the page at its top in every frame that shows, the page of the extension and each
+// of its ancestors that scrolls, reset as P12 resets the lists and read back, but those that hold the element that the
+// case scrolled into view itself to photograph it (`keepScroll`, its selector), whose scroll the screenshot keeps, and
+// they alone; and the animations of the page ended, read
+// back as the scroll is: no chart whose canvas still changes, such as a ring of the overview that the host draws in its
+// opening animation, and no animation or transition of a finite length that runs. The frames are read side by side,
+// each within a bound of its own, and a frame whose element does not show is not read. It gives what still does not
+// hold after three seconds, a frame that shows and did not answer included, which the walk takes as a failure of its
+// environment, as it takes a screenshot of the large size that is not of that size (F3), and a session as a failure of
+// its case.
+export async function settle(window: Page, { keepScroll }: { readonly keepScroll?: string } = {}): Promise<string[]> {
+  const deadline = Date.now() + 3000;
+  let problems: string[] = [];
+
+  await window.mouse.move(1, 1);
+  do {
+    problems = (await Promise.all(window.frames().map((frame) => frameProblems(frame, keepScroll)))).flat();
+    if (problems.length > 0) await new Promise((done) => setTimeout(done, 100));
+  } while (problems.length > 0 && Date.now() < deadline);
+  return problems;
 }
 
 // What a frame shows of the active theme: its name, its type, and whether the body carries the class of a light theme.

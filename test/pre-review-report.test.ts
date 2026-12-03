@@ -3,8 +3,8 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { CATALOG } from "../e2e/scripts/pre-review-catalog.mts";
-import { sessionsClosing, sessionsOf } from "../e2e/scripts/pre-review-command.mts";
+import { CATALOG, entryName, shotName } from "../e2e/scripts/pre-review-catalog.mts";
+import { parseArguments, reportRunOf, sessionsClosing, sessionsOf } from "../e2e/scripts/pre-review-command.mts";
 import {
   checkRows,
   cleanLine,
@@ -12,6 +12,7 @@ import {
   decisionsOf,
   delegationSection,
   factsOfRuns,
+  RULE_SENTENCES,
   sessionEndProblems,
   sessionRows,
   writeReport,
@@ -34,7 +35,6 @@ const FACTS: RunFacts = {
   extension: { version: "0.1.0", commit: "0123456789abcdef0123456789abcdef01234567", clean: true },
   built: "built",
   freelens: { version: "2.1.0", tag: "v2.1.0", commit: "c4700f9", v210: true },
-  states: ["healthy"],
   themes: ["freelens-dark", "freelens-light"],
   sizes: { "freelens-dark definitions": "all", "freelens-light definitions": "base" },
   asked: ["freelens-dark definitions", "freelens-light definitions"],
@@ -445,6 +445,216 @@ describe("the facts that the walks recorded of their runs (P13, P14)", () => {
     expect(factsOfRuns([run, { ...run, commit: "fedcba9" }], head).problems).toEqual([
       `The folders hold walks of the commit fedcba9, not of ${head}, the commit of the checkout`,
     ]);
+  });
+});
+
+describe("the third form, given the walks that a run asked (P4, P16)", () => {
+  // The page of the Clusters on the cluster of the definitions, and the sidebar, which the walk opens on the demo
+  // cluster alone, so that a run that leaves out the demo cluster holds rows that no walk that it asked opens.
+  const SIDEBAR = CATALOG.find((entry) => entry.place === "sidebar") as Entry;
+  const BOTH: readonly Entry[] = [
+    { ...ENTRY, state: "every-state", rules: ["empty-cells"] },
+    { ...SIDEBAR, rules: [] },
+  ];
+  const whole = (theme: string) =>
+    walk(theme, [
+      ...["errors", "requests", "parts", "theme", "writes", "empty-cells"].map((rule) => check("every-state", rule)),
+      end,
+    ]);
+  const dispatched = (args: readonly string[]) => {
+    const parsed = parseArguments(["report", "/a", ...args]);
+
+    if (parsed.form !== "report") throw new Error("not the third form");
+    return reportRunOf(parsed);
+  };
+  const report = (walks: readonly Walk[], facts: Partial<RunFacts>) =>
+    writeReport({ ...FACTS, ...facts }, walks, [], PATHS, BOTH);
+
+  it("give a walk that the inputs asked and that no folder holds 2", () => {
+    const run = dispatched(["--theme", "freelens:dark", "--theme", "freelens:light", "--cluster", "definitions"]);
+    const written = report([whole("freelens-dark")], run);
+
+    expect(written.exit).toBe(2);
+    expect(written.text.split("\n")[2]).toMatch(
+      /^\*\*The environment failed: freelens-light definitions: no folder holds the walk/,
+    );
+  });
+
+  it("say Incomplete by request when the inputs left out every row that was not run, and Incomplete with one more not run for another reason", () => {
+    const run = dispatched(["--theme", "freelens:dark", "--cluster", "definitions", "--walk-only"]);
+    const byRequest = report([whole("freelens-dark")], run);
+    const rows = checkRows([whole("freelens-dark")], run.asked, BOTH);
+
+    expect(rows.filter((row) => row.unasked === true).map((row) => [row.sentence, ...row.lines])).toEqual(
+      ["errors", "requests", "parts", "theme", "writes"].map((rule) => [
+        `The entry of the sidebar: ${RULE_SENTENCES[rule]}`,
+        "no walk that the run asked holds its entries",
+      ]),
+    );
+    expect(rows.filter((row) => row.unasked !== true).every((row) => row.outcome === "passed")).toBe(true);
+    expect(byRequest.exit).toBe(3);
+    expect(byRequest.text.split("\n")[2]).toBe(
+      "**Incomplete by request: the theme freelens-light was not asked; the theme high-contrast-dark was not asked; the theme high-contrast-light was not asked; the cluster demo was not asked; --walk-only left out the sessions of the views**",
+    );
+
+    const window = report(
+      [
+        walk("freelens-dark", [
+          ...["errors", "requests", "parts", "theme", "writes"].map((rule) => check("every-state", rule)),
+          {
+            type: "not-run",
+            entry: "clusters every-state",
+            place: "clusters",
+            rule: "empty-cells",
+            reason: "the fixtures are past their window",
+          },
+          end,
+        ]),
+      ],
+      run,
+    );
+
+    expect(window.exit).toBe(3);
+    expect(window.text.split("\n")[2]).toMatch(/^\*\*Incomplete: 1 rows were not run; the theme freelens-light/);
+  });
+
+  it("judge one walk on its theme and its cluster alone, so that it ends with 0 when it is whole and with 3 and Incomplete with --walk-only", () => {
+    const one = { asked: ["freelens-dark definitions"], narrowed: [] };
+    const sidebar = checkRows([whole("freelens-dark")], one.asked, BOTH).filter((row) =>
+      row.sentence.startsWith("The entry of the sidebar: "),
+    );
+
+    expect(sidebar).toHaveLength(5);
+    expect(sidebar.every((row) => row.outcome === "not run" && row.unasked === true)).toBe(true);
+    expect(report([whole("freelens-dark")], one).exit).toBe(0);
+    expect(report([whole("freelens-dark")], one).text.split("\n")[2]).toBe("**Every automated check passed**");
+
+    const walkOnly = report([whole("freelens-dark")], {
+      ...one,
+      narrowed: ["--walk-only left out the sessions of the views"],
+    });
+
+    expect(walkOnly.exit).toBe(3);
+    expect(walkOnly.text.split("\n")[2]).toBe("**Incomplete: --walk-only left out the sessions of the views**");
+  });
+});
+
+describe("the sizes that a run asked of each walk (P4, P12, P16)", () => {
+  const SIDEBAR = CATALOG.find((entry) => entry.place === "sidebar") as Entry;
+  const BOTH: readonly Entry[] = [
+    { ...ENTRY, state: "every-state", rules: ["empty-cells"] },
+    { ...SIDEBAR, rules: [] },
+  ];
+  // A walk of the run whole, every check of its entry held, with the screenshots of its entry at the widths given.
+  const whole = (name: string, widths: readonly number[]): Walk => {
+    const [theme, cluster] = name.split(" ");
+    const entry = (cluster === "definitions" ? BOTH[0] : BOTH[1]) as Entry;
+
+    return walk(
+      theme,
+      [
+        ...["errors", "requests", "parts", "theme", "writes", ...entry.rules].map(
+          (rule): WalkRecord => ({
+            type: "check",
+            entry: entryName(entry),
+            place: entry.place,
+            rule,
+            read: 10,
+            problems: [],
+          }),
+        ),
+        ...entry.shots.flatMap((shot) =>
+          shot.widths
+            .filter((width) => widths.includes(width))
+            .map(
+              (width): WalkRecord => ({
+                type: "shot",
+                file: shotName(entry, shot, width),
+                width,
+                height: width === 1920 ? 1080 : 900,
+              }),
+            ),
+        ),
+        end,
+      ],
+      { cluster: cluster as Walk["cluster"] },
+    );
+  };
+
+  it("end a full pass whose walks hold no screenshot at 1024 or at 1920 with 3, the entries of the first walk of each cluster not run for them, and with 0 once that walk holds them", () => {
+    const parsed = parseArguments(["report", "/a", "/b", "--output", "/c"]);
+
+    if (parsed.form !== "report") throw new Error("not the third form");
+
+    const run = reportRunOf(parsed);
+    const facts: RunFacts = {
+      ...FACTS,
+      themes: [...new Set(run.asked.map((name) => name.split(" ")[0]))],
+      sizes: run.sizes,
+      sizesAsked: run.sizes,
+      asked: run.asked,
+      narrowed: run.narrowed,
+    };
+    const small = BOTH[0] as Entry;
+    const base = writeReport(
+      facts,
+      run.asked.map((name) => whole(name, [1280])),
+      [],
+      PATHS,
+      BOTH,
+    );
+    const sized = writeReport(
+      facts,
+      run.asked.map((name) => whole(name, run.sizes[name] === "all" ? [1280, 1024, 1920] : [1280])),
+      [],
+      PATHS,
+      BOTH,
+    );
+
+    expect(run.sizes).toEqual({
+      "freelens-dark definitions": "all",
+      "freelens-dark demo": "all",
+      "freelens-light definitions": "base",
+      "freelens-light demo": "base",
+      "high-contrast-dark definitions": "base",
+      "high-contrast-dark demo": "base",
+      "high-contrast-light definitions": "base",
+      "high-contrast-light demo": "base",
+    });
+    expect(base.exit).toBe(3);
+    expect(base.text.split("\n")[2]).toMatch(/^\*\*Incomplete: \d+ rows were not run\*\*$/);
+    expect(base.text).toContain(
+      `freelens-dark, ${entryName(small)}: no screenshot ${small.shots
+        .flatMap((shot) => shot.widths.filter((width) => width !== 1280).map((width) => shotName(small, shot, width)))
+        .join(", ")}, at the sizes that the run asked of the walk`,
+    );
+    expect(sized.exit).toBe(0);
+    expect(sized.text.split("\n")[2]).toBe("**Every automated check passed**");
+  });
+});
+
+describe("the rows of a cluster that a first form asked and could not bring up (P16)", () => {
+  it("say why its walks were not run, and not that the run did not ask them", () => {
+    const SIDEBAR = CATALOG.find((entry) => entry.place === "sidebar") as Entry;
+    const both: readonly Entry[] = [
+      { ...ENTRY, state: "every-state", rules: ["empty-cells"] },
+      { ...SIDEBAR, rules: [] },
+    ];
+    const definitions = walk("freelens-dark", [
+      ...["errors", "requests", "parts", "theme", "writes", "empty-cells"].map((rule) => check("every-state", rule)),
+      end,
+    ]);
+    const why = "the cluster freelens-capi-management does not answer";
+    const sidebar = (notUp?: Record<string, string>) =>
+      checkRows([definitions], ["freelens-dark definitions"], both, {}, notUp).filter((row) =>
+        row.sentence.startsWith("The entry of the sidebar"),
+      );
+
+    expect(sidebar({ demo: why }).map((row) => [row.outcome, row.lines])).toEqual(
+      sidebar().map((row) => [row.outcome, [`the walks of demo were not run: ${why}`]]),
+    );
+    expect(sidebar().every((row) => row.lines.join() === "no walk that the run asked holds its entries")).toBe(true);
+    expect(sidebar().length).toBeGreaterThan(0);
   });
 });
 

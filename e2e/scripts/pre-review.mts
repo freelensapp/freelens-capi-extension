@@ -7,8 +7,10 @@
 // a workstation, which owns the application and starts it once for each theme; one walk against an application that
 // whoever started it named, for the workflow of the pass; and the report of the folders of several walks. What it decides
 // is in `pre-review-command.mts`, the report in `pre-review-report.mts`, as functions with no effect, which their unit
-// cases try; this entry acts: it reads the checkouts, builds, starts and ends Freelens dev, runs the sessions one file in
-// each invocation of Vitest with the reporter of the pass, and writes the report. It writes to no cluster: the fixtures
+// cases try; what it runs that a case can call, the signals, its children each in a group of its own, the sessions of a
+// walk and the report of the folders of a run, in `pre-review-run.mts`; this entry acts: it reads the checkouts, builds,
+// starts and ends Freelens dev, runs the sessions one file in each invocation of Vitest with the reporter of the pass,
+// and writes the report. It writes to no cluster: the fixtures
 // are applied through the scripts, which check their target ("Safety").
 
 import { spawn, spawnSync } from "node:child_process";
@@ -31,35 +33,33 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { openDefinitions, openRealProject } from "./commands.mts";
+import { PROVIDERS } from "./manifests.mts";
+import { readPins } from "./pins.mts";
 import {
   ArgumentRefusal,
   descendantsOf,
   endedBeforeProblems,
-  FULL_THEMES,
-  INTERRUPTS,
-  interruptOf,
   kindClusterOf,
   leftProblems,
   listingOf,
   MILESTONE,
   mainLogProblems,
   measureOf,
-  narrowedBy,
   newOutputProblems,
   newXvfbFolder,
   outputProblems,
   PASS_ENDPOINT,
   parseArguments,
+  passRunOf,
   plantedVariables,
   profileOf,
   profileProblems,
   profileTakenProblems,
   realFolderOf,
   realPathOf,
+  reportRunOf,
   runFolderOf,
   sessionEnvironment,
-  sessionsClosing,
-  sessionsOf,
   signalsGroup,
   spawnErrorOf,
   startEnvironment,
@@ -67,15 +67,29 @@ import {
   themeFolder,
   walkSettingOf,
   walkSizes,
+  writeReportFile,
 } from "./pre-review-command.mts";
-import { cleanLine, factsOfRuns, writeReport } from "./pre-review-report.mts";
+import { cleanLine, writeReport } from "./pre-review-report.mts";
+import {
+  APPLICATION_END,
+  interruptsOf,
+  jsonLines,
+  recordEnvironment,
+  recordInterruption,
+  recordMeasure,
+  reportOfRun,
+  runChild,
+  runSessions,
+  walksOf,
+} from "./pre-review-run.mts";
+import { SET_STATES } from "./sets.mts";
 import { stateFolder } from "./state.mts";
 import type { ChildProcess } from "node:child_process";
 
 import type { WalkCluster } from "./pre-review-catalog.mts";
 import type { Arguments, WalkPlace } from "./pre-review-command.mts";
-import type { RunFacts, SessionEnd, SessionsEnd, SpecText, Walk, WalkRecord, WalkRun } from "./pre-review-report.mts";
-import type { SessionLine } from "./pre-review-reporter.mts";
+import type { RunFacts, SpecText, WalkRecord, WalkRun } from "./pre-review-report.mts";
+import type { Interrupts, ReportRun } from "./pre-review-run.mts";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
 // The reporter of the pass, by its absolute path, which Vitest loads as it is given (P16).
@@ -106,8 +120,16 @@ const MACHINE = {
     }),
   ),
 };
-// The ceilings of P2, taken from the workflows until the runs give their own (F7).
+// The limits of P2, revised from the measures of three runs, the first form on a workstation with Linux and 16 CPUs at
+// 55e2f0a and the first two runs of the workflow of the pass in CI (F7), each at least one and a half times the slowest
+// of them: a start of Freelens dev, 15 minutes for at most 10 seconds; the build, 5 minutes for under a second on the
+// workstation; the apply of the fixtures of every state, 10 minutes for 206 seconds at most; the sessions of a walk on
+// the cluster of the definitions, 25 minutes for 688 seconds at most (the walk 256, the restricted session 397, the
+// session of the two extensions 35), and on the demo cluster 40 minutes for 370 at most (the walk 324, the two sessions
+// of the real tier 17 and 29).
 const START_LIMIT = 15 * 60 * 1000;
+const BUILD_LIMIT = 5 * 60 * 1000;
+const APPLY_LIMIT = 10 * 60 * 1000;
 const SESSION_LIMITS: Readonly<Record<WalkCluster, number>> = { definitions: 25 * 60 * 1000, demo: 40 * 60 * 1000 };
 
 // A failure of the environment of the command: exit 2, with what failed (P16).
@@ -212,124 +234,6 @@ async function userDataOf(endpoint: string): Promise<string | undefined> {
   }
 }
 
-// The lines of a file of JSON lines, those that parse.
-function jsonLines<T>(file: string): T[] {
-  if (!existsSync(file)) return [];
-  return readFileSync(file, "utf8")
-    .split("\n")
-    .filter((line) => line.trim() !== "")
-    .flatMap((line) => {
-      try {
-        return [JSON.parse(line) as T];
-      } catch {
-        return [];
-      }
-    });
-}
-
-// Appends what a part of the run took to the records of a walk, which the report writes under "Measured" (F7). A measure
-// that cannot be written is said and lost: it is no check, and it ends nothing.
-function recordMeasure(folder: string, cluster: WalkCluster, measure: WalkRecord): void {
-  try {
-    mkdirSync(folder, { recursive: true });
-    appendFileSync(join(folder, `${cluster}.records.jsonl`), `${cleanLine(JSON.stringify(measure), MACHINE)}\n`);
-  } catch (error) {
-    console.error(`A measure was not written: ${error instanceof Error ? error.message : String(error)}`);
-  }
-}
-
-// Runs the sessions of a walk, one file in each invocation of Vitest, with the reporter of the pass, whose lines it
-// writes cleaned in the folder of the theme, and closes the file of the sessions with the sessions that it ran (P2,
-// P13, P16).
-function runSessions(cluster: WalkCluster, walkOnly: boolean, env: Record<string, string>, folder: string): void {
-  const config =
-    cluster === "definitions" ? "vitest.integration.config.ts" : "vitest.integration-real-project.config.ts";
-  const lines = env.TEST_PRE_REVIEW_SESSIONS;
-  const sessions = sessionsOf(cluster, walkOnly);
-  const deadline = Date.now() + SESSION_LIMITS[cluster];
-
-  // The file of the reporter starts empty for each walk, so that no line of another walk reaches its folder (P13).
-  writeFileSync(lines, "");
-
-  const ended: SessionEnd[] = [];
-
-  for (const file of sessions) {
-    const left = deadline - Date.now();
-
-    // A session that the limit of the walk leaves out is recorded as one that reached it (P2, P16).
-    if (left <= 0) {
-      ended.push({ file, status: null, signal: null, limit: true });
-      continue;
-    }
-
-    const from = Date.now();
-    const result = spawnSync(
-      "pnpm",
-      ["exec", "vitest", "run", "--config", config, file, `--reporter=${REPORTER}`, "--reporter=default"],
-      { cwd: ROOT, env, stdio: "inherit", timeout: left },
-    );
-
-    ended.push({
-      file,
-      status: result.status,
-      signal: result.signal,
-      limit: (result.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT",
-    });
-    recordMeasure(folder, cluster, measureOf(`${file}, its invocation of Vitest`, from, Date.now()));
-  }
-  for (const line of jsonLines<SessionLine>(lines).filter((each) => !sessions.slice(0, 1).includes(each.file))) {
-    appendFileSync(join(folder, `${cluster}.sessions.jsonl`), `${cleanLine(JSON.stringify(line), MACHINE)}\n`);
-  }
-
-  appendFileSync(join(folder, `${cluster}.sessions.jsonl`), `${JSON.stringify(sessionsClosing(sessions, ended))}\n`);
-}
-
-// The walks of the folders of a run, each a folder of a theme with the records of a cluster, and what each recorded of
-// its run as it started (P13, P14). A walk with no line of its run takes no commit, which the report refuses.
-function walksOf(folders: readonly string[], walkOnly: boolean): { walks: Walk[]; runs: WalkRun[] } {
-  const walks = new Map<string, { walk: Walk; run?: WalkRun }>();
-
-  for (const folder of folders) {
-    const runs = jsonLines<WalkRun>(join(folder, "run.jsonl"));
-
-    for (const theme of readdirSync(folder, { withFileTypes: true }).filter((each) => each.isDirectory())) {
-      for (const cluster of ["definitions", "demo"] as const) {
-        const records = jsonLines<WalkRecord>(join(folder, theme.name, `${cluster}.records.jsonl`));
-
-        if (records.length === 0) continue;
-
-        const key = `${theme.name} ${cluster}`;
-        // The last line of the walk, that of its last start in the folder.
-        const run = runs.filter((each) => each.walk === key).at(-1);
-        const sessions = jsonLines<SessionLine | SessionsEnd>(join(folder, theme.name, `${cluster}.sessions.jsonl`));
-        const walk: Walk = {
-          theme: theme.name,
-          cluster,
-          commit: run?.commit ?? "no commit recorded",
-          records,
-          sessions: sessions.filter((line): line is SessionLine => !("type" in line)),
-          sessionsEnd: sessions.find((line): line is SessionsEnd => "type" in line && line.type === "end"),
-          // The sessions that the command ran beside the walk, from the closing line of their file, which a run with
-          // `--walk-only` closes with none; else those of the order of P2.
-          expectedSessions:
-            sessions.find((line): line is SessionsEnd => "type" in line && line.type === "end")?.sessions ??
-            sessionsOf(cluster, walkOnly).slice(1),
-          // The time at which the walk started, from the line of its run, which a walk cut before its closing line has.
-          started: run?.started ?? records.find((record) => record.type === "end")?.started ?? "",
-        };
-        const before = walks.get(key);
-
-        // The walk that started later replaces the other whole (P16).
-        if (before === undefined || before.walk.started < walk.started) walks.set(key, { walk, run });
-      }
-    }
-  }
-  return {
-    walks: [...walks.values()].map((each) => each.walk),
-    runs: [...walks.values()].flatMap((each) => (each.run === undefined ? [] : [each.run])),
-  };
-}
-
 function specsOf(): SpecText[] {
   const folder = join(ROOT, "docs", "specs");
 
@@ -347,6 +251,8 @@ interface Started {
   readonly spawnError: () => string | undefined;
   readonly xvfbBefore: readonly string[];
   xvfbFolder?: string;
+  // Whether the folder of `xvfb-run` was read, by the wait for the start once its endpoint answered, or by the end.
+  xvfbRead?: boolean;
 }
 
 // Starts Freelens dev from its checkout with a profile, in a session and a process group of its own, on Linux under
@@ -370,12 +276,14 @@ function spawnFreelens(freelens: string, profile: string, mainLog: string): Star
 }
 
 // Waits for the endpoint of the application that a start made, within the limit of a start, and checks its main log
-// (P2; F6).
-async function waitForStart(started: Started, mainLog: string): Promise<void> {
+// (P2; F6); a signal ends the wait, and the caller the theme.
+async function waitForStart(started: Started, mainLog: string, interrupts: Interrupts): Promise<void> {
   const linux = platform() === "linux";
   const deadline = Date.now() + START_LIMIT;
 
   while (!(await answers(ENDPOINT))) {
+    if (interrupts.signal() !== undefined) return;
+
     const failed = started.spawnError();
 
     // A spawn that failed started nothing: a failure of the environment, which the `try` of the theme ends (P16).
@@ -387,7 +295,7 @@ async function waitForStart(started: Started, mainLog: string): Promise<void> {
           : "Freelens dev did not start",
       );
     }
-    await pause(5000);
+    for (let waited = 0; waited < 5000 && interrupts.signal() === undefined; waited += 250) await pause(250);
   }
 
   // The folder of `xvfb-run` that the start made, read once its endpoint answers, so that the end removes that folder
@@ -399,6 +307,7 @@ async function waitForStart(started: Started, mainLog: string): Promise<void> {
     );
 
     started.xvfbFolder = made.folder;
+    started.xvfbRead = true;
     if (made.note !== undefined) console.log(made.note);
   }
 
@@ -407,9 +316,9 @@ async function waitForStart(started: Started, mainLog: string): Promise<void> {
   if (problems.length > 0) throw new EnvironmentStop(problems.join("; "));
 }
 
-// Ends Freelens dev (P2; F6): `TERM` to its process group, then a wait, within a minute, until no process of its session
-// is left, read with `pgrep -s` on Linux, and on macOS until none of the descendants recorded before the end; then the
-// endpoint must not answer. The folder of `xvfb-run` that its start made is removed by name. What is left is a failure
+// Ends Freelens dev (P2; F6): `TERM` to its process group, then a wait, within a minute (`APPLICATION_END`), until no
+// process of its session is left, read with `pgrep -s` on Linux, and on macOS until none of the descendants recorded
+// before the end; then the endpoint must not answer. The folder of `xvfb-run` that its start made is removed by name. What is left is a failure
 // of the environment, which it names.
 async function endFreelens(started: Started): Promise<string[]> {
   const { pid } = started;
@@ -426,6 +335,19 @@ async function endFreelens(started: Started): Promise<string[]> {
   // What the end could not do, each said once: nothing before the TERM throws, so that the TERM is sent while the
   // process that the command started is alive and the profile is removed whatever fails (P2).
   const problems = new Set<string>();
+
+  // The folder of `xvfb-run` of a start that a signal or a failure ended before its endpoint answered, read now, so that
+  // the end removes it by its name as it removes that of any start: the one new since the start, or none (P2).
+  if (linux && started.xvfbRead !== true) {
+    const made = newXvfbFolder(
+      started.xvfbBefore,
+      readdirSync(tmpdir()).filter((name) => name.startsWith("xvfb-run.")),
+    );
+
+    started.xvfbFolder = made.folder;
+    started.xvfbRead = true;
+    if (made.note !== undefined) console.log(made.note);
+  }
   const read = (command: string, args: readonly string[]): string => {
     const listed = listingOf(command, spawnSync(command, args, { encoding: "utf8" }));
 
@@ -453,7 +375,7 @@ async function endFreelens(started: Started): Promise<string[]> {
     }
   }
 
-  const deadline = Date.now() + 60 * 1000;
+  const deadline = Date.now() + APPLICATION_END;
 
   while (leftNow().length > 0 && Date.now() < deadline) await pause(1000);
 
@@ -472,8 +394,23 @@ async function endFreelens(started: Started): Promise<string[]> {
   return [...problems];
 }
 
-// The first form: the pass on a workstation (P2).
+// The first form: the pass on a workstation (P2). The handlers of the signals hold for the whole run, whatever it runs.
 async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number> {
+  const interrupts = interruptsOf();
+
+  try {
+    return await passWith(args, interrupts);
+  } finally {
+    interrupts.dispose();
+  }
+}
+
+// A part of the first form that a signal ended: the run starts nothing after it (P2, P16).
+class Interruption extends Error {
+  name = "Interruption";
+}
+
+async function passWith(args: Extract<Arguments, { form: "pass" }>, interrupts: Interrupts): Promise<number> {
   const freelens = resolve(args.freelens ?? join(ROOT, "freelens"));
 
   if (!existsSync(join(freelens, "freelens", "package.json"))) {
@@ -509,16 +446,24 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
   mkdirSync(output, { recursive: true });
 
   const building = Date.now();
+  // The build, awaited as every child of the command is, so that a signal is handled as it comes (P2).
+  const built = await runChild("pnpm", ["build"], { cwd: ROOT, limit: BUILD_LIMIT }, interrupts);
 
-  if (spawnSync("pnpm", ["build"], { cwd: ROOT, stdio: "inherit" }).status !== 0) {
-    throw new EnvironmentStop("pnpm build failed");
+  if (interrupts.signal() === undefined && built.limit) {
+    throw new EnvironmentStop(`pnpm build reached its limit of ${BUILD_LIMIT / 60000} minutes`);
   }
+  if (interrupts.signal() === undefined && built.status !== 0) throw new EnvironmentStop("pnpm build failed");
 
   const build = measureOf("the build of the extension, once for the run", building, Date.now());
 
-  const environment: string[] = [];
+  // The walks of the theme that runs, each with a line of its run, which a signal closes as interrupted (P13), and every
+  // walk that the run started, so that a signal names those that it left before they started.
+  let running: { folder: string; cluster: WalkCluster; started: string }[] = [];
+  const walksBegun = new Set<string>();
 
   for (const [index, theme] of args.themes.entries()) {
+    if (interrupts.signal() !== undefined) break;
+
     const folder = join(output, themeFolder(theme));
     // The folder of the profile, made inside the `try` below, so that nothing leaves it behind, empty or not.
     let profile: string | undefined;
@@ -526,31 +471,18 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
     let started: Started | undefined;
     let failure: string | undefined;
     const begun = new Date().toISOString();
-    // While the command holds the application that it started: a signal ends its group while its leader is alive,
-    // removes the profile and ends the run as Incomplete, which the `finally` of the theme would not do (P2, P16).
-    const interrupted = (signal: NodeJS.Signals) => {
-      const held = started;
-      const { group, exit } = interruptOf(
-        held !== undefined && held.child.exitCode === null && held.child.signalCode === null,
-        held?.pid ?? 0,
-      );
-
-      if (group !== undefined) {
-        try {
-          process.kill(group, "SIGTERM");
-        } catch {
-          // The group is gone already.
-        }
-      }
-      if (profile !== undefined) rmSync(profile, { recursive: true, force: true });
-      console.error(`Error: the run was interrupted by ${signal}: the application was ended and its profile removed`);
-      process.exit(exit);
+    // A signal stops the theme after the part that it ended: the `finally` of the theme then ends the application as
+    // its end does and removes the profile (P2, P16).
+    const stopIfInterrupted = () => {
+      if (interrupts.signal() !== undefined)
+        throw new Interruption(`the run was interrupted by ${interrupts.signal()}`);
     };
 
     // The walk of the theme that the measures of the theme go to, the first that runs (F7).
     const first = args.clusters.find((each) => up.get(each) === undefined);
 
-    if (index === 0 && first !== undefined) recordMeasure(folder, first, build);
+    if (index === 0 && first !== undefined) recordMeasure(folder, first, build, MACHINE);
+    running = [];
     // Each walk of the theme records its run as the theme starts, so that one that the environment cuts has it too.
     for (const cluster of args.clusters.filter((each) => up.get(each) === undefined)) {
       const line: WalkRun = {
@@ -563,6 +495,8 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
       };
 
       appendFileSync(join(output, "run.jsonl"), `${cleanLine(JSON.stringify(line), MACHINE)}\n`);
+      running.push({ folder, cluster, started: begun });
+      walksBegun.add(line.walk);
     }
 
     // From the profile on, whatever fails, the application that the start made is ended and the profile, with its
@@ -599,70 +533,95 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
           `An application answers on ${ENDPOINT} before the start of the theme ${themeFolder(theme)}`,
         );
       }
+      stopIfInterrupted();
+
       const spawned = Date.now();
 
       started = spawnFreelens(freelens, profile, mainLog);
-      for (const signal of INTERRUPTS) process.on(signal, interrupted);
-      await waitForStart(started, mainLog);
+      await waitForStart(started, mainLog, interrupts);
+      stopIfInterrupted();
       if (first !== undefined) {
         recordMeasure(
           folder,
           first,
           measureOf("the start of Freelens dev, from its spawn to its endpoint", spawned, Date.now()),
+          MACHINE,
         );
       }
 
       const taken = profileTakenProblems(await userDataOf(ENDPOINT), profile);
 
       if (taken.length > 0) throw new EnvironmentStop(taken.join("; "));
+      stopIfInterrupted();
       // The fixtures of every state, through the scripts, which check their target, once the application answers
       // (P6); an apply that fails is a failure of the environment.
       if (kubeconfigs.has("definitions")) {
         const applying = Date.now();
+        const applied = await runChild(
+          "node",
+          ["e2e/scripts/environment.mts", "fixtures-up", "all"],
+          { cwd: ROOT, limit: APPLY_LIMIT },
+          interrupts,
+        );
 
-        if (
-          spawnSync("node", ["e2e/scripts/environment.mts", "fixtures-up", "all"], { cwd: ROOT, stdio: "inherit" })
-            .status !== 0
-        ) {
-          throw new EnvironmentStop("The apply of the fixtures of every state failed");
+        stopIfInterrupted();
+        if (applied.limit) {
+          throw new EnvironmentStop(
+            `The apply of the fixtures of every state reached its limit of ${APPLY_LIMIT / 60000} minutes`,
+          );
         }
+        if (applied.status !== 0) throw new EnvironmentStop("The apply of the fixtures of every state failed");
         recordMeasure(
           folder,
           "definitions",
           measureOf("the apply of the fixtures of every state", applying, Date.now()),
+          MACHINE,
+        );
+        // The states that the command applied before the walk, which the head of the report says (P14).
+        recordMeasure(
+          folder,
+          "definitions",
+          { type: "applied", states: SET_STATES.map((state) => state.name) },
+          MACHINE,
         );
       }
       for (const cluster of args.clusters) {
         const kubeconfig = kubeconfigs.get(cluster);
 
         if (kubeconfig === undefined) continue;
-        runWalk(args, {
-          theme,
-          cluster,
-          sizes: walkSizes("pass", args.sizes, index),
-          folder,
-          profile,
-          mainLog,
-          kubeconfig,
-          restricted,
-          sessions: join(profile, `${cluster}.sessions.jsonl`),
-        });
+        stopIfInterrupted();
+        await runWalk(
+          args,
+          {
+            theme,
+            cluster,
+            sizes: walkSizes("pass", args.sizes, index),
+            folder,
+            profile,
+            mainLog,
+            kubeconfig,
+            restricted,
+            sessions: join(profile, `${cluster}.sessions.jsonl`),
+          },
+          interrupts,
+        );
       }
     } catch (error) {
-      failure = error instanceof Error ? error.message : String(error);
+      // What a signal ended is no failure of the environment: the rows that it left are not run (P16).
+      if (interrupts.signal() === undefined) failure = error instanceof Error ? error.message : String(error);
     } finally {
       // The profile, with its copies of the kubeconfigs, is removed in a `finally` of its own, whatever the end does.
       try {
         if (started !== undefined) {
           const ending = Date.now();
 
-          environment.push(...(await endFreelens(started)));
+          // What the end could not do, written to the folder, which the third form reads too (P16).
+          recordEnvironment(output, await endFreelens(started), MACHINE);
           if (first !== undefined)
-            recordMeasure(folder, first, measureOf("the end of the application", ending, Date.now()));
+            recordMeasure(folder, first, measureOf("the end of the application", ending, Date.now()), MACHINE);
         }
       } finally {
         if (profile !== undefined) rmSync(profile, { recursive: true, force: true });
-        for (const signal of INTERRUPTS) process.off(signal, interrupted);
       }
     }
     // A failure of the environment in a theme ends the run, and the report is written: each walk of the theme that has
@@ -688,37 +647,71 @@ async function pass(args: Extract<Arguments, { form: "pass" }>): Promise<number>
         closed++;
       }
       // Said once: by the closing lines of the walks, or here when no walk got one.
-      if (closed === 0) environment.push(`${themeFolder(theme)}: ${failure}`);
+      if (closed === 0) recordEnvironment(output, [`${themeFolder(theme)}: ${failure}`], MACHINE);
       break;
     }
   }
 
-  const notUp = [...up]
-    .filter(([, why]) => why !== undefined)
-    .map(([cluster, why]) => `the walks of ${cluster} were not run: ${why}`);
+  const run = passRunOf(args, up, output);
+  // A run that a signal interrupted: the walks of the theme that ran close as interrupted, and the line of the run says
+  // the signal and names the walks that it left before they started, so that the third form writes from the folder the
+  // report that the command writes (P13, P16).
+  const signal = interrupts.signal();
 
-  return report([output], {
-    asked: args.themes.flatMap((theme) =>
-      args.clusters
-        .filter((cluster) => up.get(cluster) === undefined)
-        .map((cluster) => `${themeFolder(theme)} ${cluster}`),
-    ),
-    narrowed: [...narrowedBy(args), ...notUp],
-    walkOnly: args.walkOnly,
-    output,
-    environment,
-  });
+  if (signal !== undefined) {
+    recordInterruption(
+      output,
+      signal,
+      running,
+      MACHINE,
+      run.asked.filter((name) => !walksBegun.has(name)),
+    );
+  }
+  return report([output], run);
 }
 
 // One walk of a theme and a cluster against the application of its form, the one that the first form started or the
-// one that `--attach` names: the sessions of the cluster with their variables, the records of the walk appended in the
-// folder of the theme (P2, P13).
-function runWalk(args: Extract<Arguments, { form: "pass" | "walk" }>, place: WalkPlace): void {
-  runSessions(place.cluster, args.walkOnly, sessionEnvironment(process.env, walkSettingOf(args, place)), place.folder);
+// one that `--attach` names: the sessions of the cluster with their variables, each invocation of Vitest awaited, the
+// records of the walk appended in the folder of the theme (P2, P13).
+async function runWalk(
+  args: Extract<Arguments, { form: "pass" | "walk" }>,
+  place: WalkPlace,
+  interrupts: Interrupts,
+): Promise<void> {
+  const config =
+    place.cluster === "definitions" ? "vitest.integration.config.ts" : "vitest.integration-real-project.config.ts";
+
+  await runSessions(
+    {
+      cluster: place.cluster,
+      walkOnly: args.walkOnly,
+      env: sessionEnvironment(process.env, walkSettingOf(args, place)),
+      folder: place.folder,
+      cwd: ROOT,
+      invocation: (file) => [
+        "pnpm",
+        ["exec", "vitest", "run", "--config", config, file, `--reporter=${REPORTER}`, "--reporter=default"],
+      ],
+      limit: SESSION_LIMITS[place.cluster],
+      paths: MACHINE,
+    },
+    interrupts,
+  );
 }
 
-// The second form: one walk against an application that the command did not start (P2).
+// The second form: one walk against an application that the command did not start (P2), with the handlers of the
+// signals for its whole length, as the first form has them.
 async function walk(args: Extract<Arguments, { form: "walk" }>): Promise<number> {
+  const interrupts = interruptsOf();
+
+  try {
+    return await walkWith(args, interrupts);
+  } finally {
+    interrupts.dispose();
+  }
+}
+
+async function walkWith(args: Extract<Arguments, { form: "walk" }>, interrupts: Interrupts): Promise<number> {
   const mainLog = process.env.FREELENS_MAIN_LOG;
 
   if (mainLog === undefined || mainLog === "") {
@@ -780,40 +773,53 @@ async function walk(args: Extract<Arguments, { form: "walk" }>): Promise<number>
   const scratch = mkdtempSync(join(tmpdir(), "freelens-capi-pre-review-walk-"));
 
   try {
-    runWalk(args, {
-      theme: args.theme,
-      cluster: args.cluster,
-      sizes,
-      folder,
-      profile: args.profile,
-      mainLog,
-      kubeconfig: join(stateFolder(process.env, homedir()), kindClusterOf(args.cluster), "kubeconfig"),
-      restricted: process.env.TEST_RESTRICTED_KUBECONFIG_FOLDER,
-      sessions: join(scratch, `${args.cluster}.sessions.jsonl`),
-    });
+    await runWalk(
+      args,
+      {
+        theme: args.theme,
+        cluster: args.cluster,
+        sizes,
+        folder,
+        profile: args.profile,
+        mainLog,
+        kubeconfig: join(stateFolder(process.env, homedir()), kindClusterOf(args.cluster), "kubeconfig"),
+        restricted: process.env.TEST_RESTRICTED_KUBECONFIG_FOLDER,
+        sessions: join(scratch, `${args.cluster}.sessions.jsonl`),
+      },
+      interrupts,
+    );
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
 
+  const signal = interrupts.signal();
+
+  // A walk that a signal cut closes as interrupted, and its folder says the signal (P13, P16).
+  if (signal !== undefined) recordInterruption(output, signal, [{ folder, cluster: args.cluster, started }], MACHINE);
+
   // The exit of the walk, judged on its one theme and its one cluster, as the report would judge them, with no report
   // written (P16): `--walk-only` and the size of 1280 alone narrow it, so it ends with 3 at best then.
   const commit = git(["rev-parse", "HEAD"]);
+  const read = walksOf([output], args.walkOnly);
   const judged = writeReport(
     {
       milestone: MILESTONE,
       extension: { version: "", commit, clean: true },
       built: "found",
       freelens: { version: "", commit: "", v210: false },
-      states: [],
       themes: [themeFolder(args.theme)],
-      sizes: {},
+      sizes: { [`${themeFolder(args.theme)} ${args.cluster}`]: sizes },
+      sizesAsked: { [`${themeFolder(args.theme)} ${args.cluster}`]: sizes },
       asked: [`${themeFolder(args.theme)} ${args.cluster}`],
       narrowed: [
         ...(args.walkOnly ? ["--walk-only left out the sessions of the views"] : []),
         ...(sizes === "base" ? ["--sizes base: the walk took the size of 1280 alone"] : []),
       ],
+      walkOnly: args.walkOnly,
+      ...(read.interrupted === undefined ? {} : { interrupted: read.interrupted }),
+      ...(Object.keys(read.left).length === 0 ? {} : { left: read.left }),
     },
-    walksOf([output], args.walkOnly).walks,
+    read.walks,
     [],
     MACHINE,
   );
@@ -824,55 +830,26 @@ async function walk(args: Extract<Arguments, { form: "walk" }>): Promise<number>
 
 // Writes the report of the folders of a run, prints its path and its first lines, and gives the exit of the run (P14,
 // P16).
-function report(
-  folders: readonly string[],
-  run: {
-    asked: readonly string[];
-    narrowed: readonly string[];
-    walkOnly: boolean;
-    output: string;
-    environment: readonly string[];
-  },
-): number {
-  const commit = git(["rev-parse", "HEAD"]);
-  const { walks, runs } = walksOf(folders, run.walkOnly);
-  const recorded = factsOfRuns(runs, commit);
-  const noRun = walks.filter((walk) => !runs.some((each) => each.walk === `${walk.theme} ${walk.cluster}`));
-
-  // The report reads the specs and the catalog of the checkout: it takes walks of its commit alone (P13).
-  if (recorded.problems.length > 0 || noRun.length > 0) {
-    throw new ArgumentRefusal(
-      [
-        ...recorded.problems,
-        ...noRun.map((walk) => `The walk ${walk.theme} ${walk.cluster} recorded no line of its run, and so no commit`),
-      ].join("; "),
-    );
-  }
-
-  const facts: RunFacts = {
+function report(folders: readonly string[], run: ReportRun & { readonly output: string }): number {
+  const written = reportOfRun(folders, run, {
+    commit: git(["rev-parse", "HEAD"]),
+    version: (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version: string }).version,
     milestone: MILESTONE,
-    extension: {
-      version: (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version: string }).version,
-      commit,
-      clean: recorded.clean,
+    specs: specsOf(),
+    paths: MACHINE,
+    // The release of Cluster API of the pins and its providers, which the demo cluster runs (P14).
+    clusterApi: {
+      version: readPins(ROOT).pins.clusterApi.version,
+      providers: PROVIDERS.map((provider) => provider.label),
     },
-    built: recorded.built,
-    freelens: recorded.freelens,
-    ...(recorded.attached === undefined ? {} : { attached: recorded.attached }),
-    states: ["every state of the fixtures"],
-    environment: run.environment,
-    themes: [...new Set(walks.map((each) => each.theme))],
-    sizes: Object.fromEntries(walks.map((each) => [`${each.theme} ${each.cluster}`, "as recorded"])),
-    asked: run.asked,
-    narrowed: run.narrowed,
-  };
-  const written = writeReport(facts, walks, specsOf(), MACHINE);
+  });
 
   if (written.refused !== undefined) throw new EnvironmentStop(written.refused);
 
-  const file = join(run.output, "report.md");
-
-  writeFileSync(file, written.text);
+  const file = writeReportFile(run.output, written.text, {
+    mkdir: (path) => mkdirSync(path, { recursive: true }),
+    write: (path, text) => writeFileSync(path, text),
+  });
   console.log(`The report: ${file}`);
   console.log(written.text.split("\n").slice(0, 4).join("\n"));
   return written.exit;
@@ -895,15 +872,9 @@ async function main(argv: readonly string[]): Promise<number> {
   );
 
   if (refused.length > 0) throw new ArgumentRefusal(refused.join("; "));
-  return report(args.folders, {
-    asked: FULL_THEMES.flatMap((theme) =>
-      (["definitions", "demo"] as const).map((cluster) => `${themeFolder(theme)} ${cluster}`),
-    ),
-    narrowed: [],
-    walkOnly: false,
-    output: resolve(args.output ?? args.folders[0]),
-    environment: [],
-  });
+  // The walks that the run asked, those of the full pass unless `--theme`, `--cluster` and `--walk-only` name them, as
+  // the last job of the workflow of the pass gives them from the inputs of a dispatch (P4, P16).
+  return report(args.folders, reportRunOf(args));
 }
 
 try {

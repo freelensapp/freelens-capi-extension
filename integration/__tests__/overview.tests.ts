@@ -292,7 +292,8 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
 
     const file = path.join(folder, `overview-${name}.png`);
 
-    await opened().session.window.screenshot({ path: file });
+    // In CSS pixels, as the walk of the pass takes its own (SPEC-0007, P12).
+    await opened().session.window.screenshot({ path: file, scale: "css" });
     console.log(`screenshot ${file}`);
   }
 
