@@ -155,6 +155,10 @@ export function oneViewByDesign(file: string, other: string): boolean {
   return ONE_VIEW_BY_DESIGN.some((files) => files.includes(file) && files.includes(other));
 }
 
+// The list of the Clusters that need a look, below the fold of the overview, which a screenshot of its own keeps in view
+// from its head, on the cluster of the definitions and on the demo cluster (P12; SPEC-0006, P6).
+export const OVERVIEW_LIST = '[data-testid="capi-overview-page"] .ItemListLayout';
+
 // The empty state that the list of the overview draws where a search leaves no row, below the fold of its page, which
 // the screenshot of that state keeps in view (P12).
 export const OVERVIEW_EMPTY_STATE = '[data-testid="capi-overview-page"] .NoItems';
@@ -623,7 +627,11 @@ export const OVERVIEW_ENTRIES: readonly Entry[] = [
     rules: ["nested-links", "empty-cells", "one-line", "tooltips", "overlap", "raw-digits", "colors", "contrast"],
     window: true,
     expects: [],
-    shots: [{ widths: PAGE_WIDTHS }],
+    // The page from its top at every size, and its list, below the fold, from its head (P12).
+    shots: [
+      { widths: PAGE_WIDTHS },
+      { part: "list", widths: BASE_WIDTH, keep: { selector: OVERVIEW_LIST, by: "start" } },
+    ],
     judgment: [CUT_VALUES, WORDS, AT_A_GLANCE],
   },
   {
@@ -867,7 +875,10 @@ export const DEMO_ENTRIES: readonly Entry[] = [
       { columns: OVERVIEW_COLUMNS },
     ],
     rules: ["nested-links", "empty-cells", "one-line", "tooltips", "overlap", "raw-digits", "colors", "contrast"],
-    shots: [{ widths: PAGE_WIDTHS }],
+    shots: [
+      { widths: PAGE_WIDTHS },
+      { part: "list", widths: BASE_WIDTH, keep: { selector: OVERVIEW_LIST, by: "start" } },
+    ],
     judgment: [CUT_VALUES, WORDS, AT_A_GLANCE],
     walkthrough: "Walk through the overview 1",
   }),
@@ -1118,10 +1129,11 @@ export function everyStateProblems(
   });
 }
 
-// The name of an entry in the problems of its checks: its place, its state, and the part that its screenshots name, so
-// that the tree of a state as it opens and with every node expanded, or two nodes of one state, are told apart.
+// The name of an entry in the problems of its checks: its place, its state, and the part that its first screenshot
+// names, so that the tree of a state as it opens and with every node expanded, or two nodes of one state, are told
+// apart; a second screenshot of the entry, such as the list of the overview below the fold, leaves it as it is.
 export function entryName(entry: Entry): string {
-  const part = entry.shots.find((shot) => shot.part !== undefined)?.part;
+  const part = entry.shots[0]?.part;
 
   return part === undefined ? `${entry.place} ${entry.state}` : `${entry.place} ${entry.state} ${part}`;
 }

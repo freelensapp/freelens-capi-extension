@@ -22,6 +22,7 @@ import {
   ONE_VIEW_BY_DESIGN,
   OVERVIEW_COLUMN_IDS,
   OVERVIEW_EMPTY_STATE,
+  OVERVIEW_LIST,
   oneViewByDesign,
   PENDING_UNTIL,
   PENDING_VIEWS,
@@ -166,6 +167,7 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
       "overview-demo.png",
       "overview-demo-1024.png",
       "overview-demo-1920.png",
+      "overview-demo-list.png",
     ]);
     // The entry of the sidebar after that of the Clusters, which expands the root entry, and the page between the
     // panels and the trees, as TRY-IT.md walks them.
@@ -406,6 +408,23 @@ describe("the details of the nodes that the walk opens (SPEC-0007, P7)", () => {
       'remediation [{"nodeOf":"Machine"}] machine',
       'kamaji-healthy [{"nodeOf":"KamajiControlPlane"}] kamajicontrolplane',
     ]);
+  });
+
+  it("photograph the list of the Clusters that need a look, below the fold of the overview, from its head, kept in view, on the cluster of the definitions and on the demo cluster, the entry keeping its name (P12)", () => {
+    const lists = CATALOG.flatMap((entry) =>
+      entry.shots
+        .filter((shot) => shot.keep?.selector === OVERVIEW_LIST)
+        .map(
+          (shot) =>
+            `${entryName(entry)}: ${shotName(entry, shot, 1280)} ${JSON.stringify(shot.widths)} ${shot.keep?.by}`,
+        ),
+    );
+
+    expect(lists).toEqual([
+      "overview every-state: overview-every-state-list.png [1280] start",
+      "overview demo: overview-demo-list.png [1280] start",
+    ]);
+    expect(OVERVIEW_LIST).toBe('[data-testid="capi-overview-page"] .ItemListLayout');
   });
 
   it("keep in view, in the screenshot of the overview whose search matches nothing, the empty state of its list, below the fold of the page, which the walk scrolls to the middle of the window (P12)", () => {
