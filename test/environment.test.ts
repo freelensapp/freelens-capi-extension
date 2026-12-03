@@ -5690,6 +5690,30 @@ function preReviewWorkflowProblems(text: string): string[] {
     const steps = workflowSteps(job.block);
     const uses = (step: Map<string, WorkflowKey>) => step.get("uses")?.value ?? "";
     const runs = steps.map(scriptOf).join("\n");
+    const granted = keys.get("permissions");
+
+    // The safety of the top in every job and every step ("Safety"): no job that grants itself a write, no expression of
+    // an input, of the event or of a secret inside the script of a step, where the runner writes it into the shell as
+    // text, and no line of a job that reads a secret, in the env or the inputs of a step or in the env of the job.
+    if (granted !== undefined) {
+      const lines = [
+        granted.value.replace(/^permissions:$/, ""),
+        ...granted.block.filter(meaningful).map((line) => line.trim()),
+      ].filter(Boolean);
+
+      if (lines.some((line) => /write/.test(line)))
+        problems.push(`the job ${name} has the permissions ${lines.join(" ")}`);
+    }
+    for (const step of steps) {
+      const named = step.get("name")?.value ?? step.get("uses")?.value ?? "with no name";
+
+      for (const inlined of scriptOf(step).match(/\$\{\{[^}]*\b(inputs|github\.event|secrets)\b[^}]*\}\}/g) ?? []) {
+        problems.push(`the step ${named} of the job ${name} writes ${inlined} into its script`);
+      }
+    }
+    for (const line of job.block.filter((each) => meaningful(each) && /\bsecrets\b/.test(each))) {
+      problems.push(`the job ${name} reads a secret: ${line.trim()}`);
+    }
 
     for (const step of steps) {
       // The caches of the integration tests and of the test environment, restored alone: the jobs run side by side.
@@ -5958,6 +5982,42 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
       "a permission to write",
       (text: string) => text.replace("permissions:\n  contents: read", "permissions:\n  contents: write"),
       /its permissions are contents: write/,
+    ],
+    [
+      "a job that grants itself a write",
+      (text: string) =>
+        text.replace(
+          "  report:\n    name: pre-review report\n",
+          "  report:\n    name: pre-review report\n\n    permissions:\n      contents: write\n      actions: write\n",
+        ),
+      /the job report has the permissions contents: write actions: write/,
+    ],
+    [
+      "an input inlined in the script of a step",
+      (text: string) =>
+        text.replace(
+          '          report="${RUNNER_TEMP}/pre-review/report.md"\n          if [ ! -f "${report}" ]; then',
+          '          report="${RUNNER_TEMP}/pre-review/report.md"\n          echo "Asked: ${{ inputs.themes }}" >> "${GITHUB_STEP_SUMMARY}"\n          if [ ! -f "${report}" ]; then',
+        ),
+      /the step Write the summary of the run of the job report writes \$\{\{ inputs\.themes \}\} into its script/,
+    ],
+    [
+      "a field of the event inlined in the script of a step",
+      (text: string) =>
+        text.replace(
+          '          status="${STATUS:-2}"\n',
+          '          status="${STATUS:-2}"\n          echo "${{ github.event.pull_request.title }}"\n',
+        ),
+      /the step Judge the run of the job report writes \$\{\{ github\.event\.pull_request\.title \}\} into its script/,
+    ],
+    [
+      "a step that reads a secret",
+      (text: string) =>
+        text.replace(
+          "      - name: Apply the fixtures of every state\n        run: pnpm e2e:fixtures:up all\n",
+          "      - name: Apply the fixtures of every state\n        run: pnpm e2e:fixtures:up all\n        env:\n          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}\n",
+        ),
+      /the job walk-definitions reads a secret: NPM_TOKEN: \$\{\{ secrets\.NPM_TOKEN \}\}/,
     ],
     [
       "another release of Freelens",
