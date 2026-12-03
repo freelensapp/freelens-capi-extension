@@ -3508,12 +3508,12 @@ and the function of the report already takes them. P13 has the command write
 the records cleaned, while a walk cut by its step must leave them: the walk
 cleans them itself.
 
-The first full pass on a workstation was not run in this pull request: no
-machine at hand to the work ran Freelens. So the first form is recorded as not
-run, unverified and not passed;
-the job of the first form in the workflow of the third pull request runs it with
-two themes on every run, a start after an end among them, and is where it is
-first seen ("The full pass"). Of the four planted runs of the command, the first
+The first full pass on a workstation was not run while this pull request was
+implemented: no machine at hand to the work ran Freelens then. It ran after the
+sixth round, as the paragraph of that run says, below; the job of the first form
+in the workflow of the third pull request runs it with two themes on every run,
+a start after an end among them ("The full pass"). Of the four planted runs of
+the command, the first
 was seen failing on a machine with no application: with nothing answering on the
 endpoint of `--attach`, the second form exited with 2 and left records whose
 closing line says that the environment failed, from which the third form wrote a
@@ -4059,6 +4059,89 @@ entries of the overview one of their own:
   sessions of the real tier go to four other sessions since the join, the
   overview of the real project among them: the four took 86 seconds together
   in the run of the test environment on `main` at `f4104c3`, 47125186232.
+
+The first full pass on a workstation ran after the sixth round, at `55e2f0a`:
+the first form, `pnpm pre-review` with the four themes and both clusters, on a
+workstation with Linux and 16 CPUs, against Freelens dev at `v2.1.0`, both
+clusters brought up first by the scripts, with `pnpm demo:up` and
+`pnpm e2e:cluster:up:definitions`. It ended with 0 and "Every automated check
+passed": 209 rows, each `passed`, 89 of the places and 120 of the cases of the
+sessions, and 572 screenshots; every walk ended by itself, every invocation of
+Vitest with 0, and each file of the sessions with its closing line. The run took
+58 minutes, each theme 13 to 15, and a start followed an end three times. The
+measures of F7, alike in each theme within a few seconds:
+
+| Measure                                                   | Seconds    |
+| --------------------------------------------------------- | ---------- |
+| The build of the extension, once                          | 0.7        |
+| The start of Freelens dev, from the spawn to the endpoint | 5.0        |
+| The apply of the fixtures, in the first theme and after   | 50 and 189 |
+| The walk on the cluster of the definitions                | 187 to 193 |
+| The restricted session                                    | 244 to 248 |
+| The session of the two extensions                         | 25         |
+| The walk on the demo cluster                              | 222 to 224 |
+| The two other sessions on the demo cluster                | 9 and 18   |
+| The end of the application                                | 1.0        |
+
+From the second theme on, the apply first deletes the namespace of each state,
+which the theme before applied, and waits until it is gone. Every measure is
+under its limit of P2: the sessions of the cluster of the definitions took 464
+seconds of their 1500, those of the demo cluster 250 of their 2400, and the
+nearest to its limit is the place of the details of the nodes of the demo, 149
+to 151 seconds of its 247. The limits stay until the first run of the workflow
+gives the durations on a runner of CI, from which, with these, the third pull
+request revises them (F7).
+
+The run failed no row. It showed what no row judges, which the third pull
+request fixes:
+
+- The list "Screenshots" holds the files that the walks recorded, 516 of the
+  572: the 14 of the restricted session and of the session of the two
+  extensions in each theme are in the folder and not in the list, since `shoot`
+  of `theme-shots.ts` writes no record, and it takes them in the pixels of the
+  device, which on a screen with a scale of 2 are twice the CSS pixels that P12
+  gives (P12, P14).
+- The head says "as recorded" for the sizes of every walk, and the cluster of
+  the definitions "with the states every state of the fixtures", where P14 asks
+  for the sizes walked and the states that were applied.
+- The list "Measured" holds a line of contrast for each entry, 552 in all,
+  where P14 asks for the lowest ratio of each theme, with its mark and its
+  entry, and that of Unknown apart; no line of the color that the word of a
+  mark inherits (F9); and lines of the keyboard that carry the text of a
+  control as the DOM has it, with its line breaks and the names of the icons
+  of the font, and the controls of the host twice, as their element and as
+  their link.
+- The third form ends with 2 when the folder of `--output` does not exist;
+  with the folder made first, it wrote from the folder of the run a report the
+  same, byte for byte, as that of the first form.
+- A signal does not end the run as the second round says, "once that session
+  returns": the command runs the sessions with `spawnSync`, one after the
+  other, with no turn of the event loop between them, so the handler of the
+  signal runs only once the sessions of both clusters of the theme are over.
+  Tried on the cluster of the definitions alone: a TERM to the command waited
+  42 seconds for the end of the walk, then ended the application and the run
+  with 3; a Ctrl-C, a SIGINT to the group of the process, ended pnpm, the shell
+  and the walk, while the command, unseen, ran the next two sessions and ended
+  with 3 fifteen minutes later. Neither left a report, and both left the folder
+  of `xvfb-run` of their start, which the end of the application removes by its
+  name and the end on a signal does not.
+- In the 29 screenshots that were looked at, every part, mark and word drew,
+  but the overview is photographed scrolled down, its title out of view; a
+  tooltip of a cell stays open in a screenshot of the session of the two
+  extensions; and the entry "Cluster API" of the sidebar is collapsed in the
+  screenshots of the cluster of the definitions, so that none shows its active
+  child, and expanded in those of the demo.
+
+For the review of the milestone, beside "Measured": at 1024 pixels the page of
+the Clusters cuts every name and every namespace of the cluster of the
+definitions to the same stem, so that its 24 rows read alike, their values whole
+in their tooltips alone, and at 1280 the nine Clusters of Kamaji read alike; on
+the demo cluster it cuts the version and the class with two rows; and the title
+of the tree repeats the name where the namespace is the same. The lowest ratio
+of a mark of a mixed tone is 3.15 in `freelens` dark, at a KamajiControlPlane
+Degraded past its threshold, 4.98 in `freelens` light, and above 13 in
+`high-contrast`. Not tried in this run: macOS, a Linux with no setuid helper of
+the sandbox, a cluster that is not up, the second form, and the workflow.
 
 What only CI shows of the fix round: every change to the walks, the sessions
 and the command, whose unit cases try their functions with no effect alone;
