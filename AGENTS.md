@@ -1757,11 +1757,13 @@ kubeconfig of the scripts for that cluster alone:
   each Cluster of the demo in its row, `freelens-capi-md` Healthy and
   `freelens-capi-mp` Degraded, four minutes at most, and says what it found;
   opens every entry of the demo of the catalog, the sidebar, the page of the
-  Clusters in `default`, the details and the panel of both Clusters, their trees
-  as they open and with every node expanded, and the details of the first node
-  of each kind of each tree; runs on each the checks of the walk that the catalog
-  gives it, follows every reference of the details, and runs the keyboard path
-  on one entry of each place (`checkKeyboard`); and checks last that the frames
+  Clusters in `default`, the details and the panel of both Clusters, the
+  overview in `default`, the trees of both Clusters as they open and with every
+  node expanded, and the details of the first node of each kind of each tree;
+  runs on each the checks of the walk that the catalog gives it, follows every
+  reference of the details, and runs the keyboard path on one entry of each
+  place but the sidebar and the overview, where P11 names no control of the
+  extension (`checkKeyboard`); and checks last that the frames
   sent no request but a GET. In a case of its own, with a deadline of its own
   as a place has, it opens and checks the details of every node of both trees;
   under the command it also photographs and records as the walk on the cluster

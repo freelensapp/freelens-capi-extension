@@ -101,7 +101,9 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
   });
 
   it("gives the page of the overview its entries, which the sessions of the overview add: every state, read by the rules that its list and its parts draw, the search of its list that matches nothing, and a namespace with no Cluster (SPEC-0006, SPEC-0007, P17)", () => {
-    const overview = CATALOG.filter((entry) => viewName(entry.view) === "clusterPages overview");
+    const overview = CATALOG.filter(
+      (entry) => viewName(entry.view) === "clusterPages overview" && entry.cluster === "definitions",
+    );
 
     expect(overview.map(entryName)).toEqual(["overview every-state", "overview no-match", "overview empty"]);
     expect(overview.every((entry) => entry.place === "overview" && entry.cluster === "definitions")).toBe(true);
@@ -135,6 +137,38 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
       ]),
     );
     expect(OVERVIEW_COLUMN_IDS).toEqual(["name", "namespace", "where", "activity", "condition", "status", "age"]);
+  });
+
+  it("gives the overview its entries on the demo cluster, which the walk of the demo adds once joined with the sessions of the overview: the page in the namespace of the demo, its list on the Clusters that need a look, with the parts and the rules of every state, and its entry of the sidebar, its parent expanded, with the overview open (P7, P17)", () => {
+    const demo = CATALOG.filter(
+      (entry) =>
+        entry.cluster === "demo" &&
+        ["clusterPages overview", "clusterPageMenus overview under cluster-api"].includes(viewName(entry.view)),
+    );
+    const every = CATALOG.find((entry) => entryName(entry) === "overview every-state");
+
+    expect(demo.map(entryName)).toEqual(["sidebar demo overview", "overview demo"]);
+    expect(demo.map((entry) => entry.way)).toEqual([{ page: "overview" }, { page: "overview" }]);
+    expect(demo.map((entry) => entry.namespaces)).toEqual(["demo", "demo"]);
+    expect(demo[0]?.steps).toEqual([{ expandParent: true }]);
+    expect(demo[0]?.parts).toEqual([{ text: "Management Cluster" }]);
+    expect(demo[0]?.rules).toEqual([]);
+    expect(demo[1]?.steps).toEqual([]);
+    expect(demo[1]?.parts).toEqual(every?.parts);
+    expect(demo[1]?.rules).toEqual(every?.rules);
+    expect(demo[1]?.judgment).toEqual(every?.judgment);
+    expect(shotNames(demo)).toEqual([
+      "sidebar-demo-overview.png",
+      "overview-demo.png",
+      "overview-demo-1024.png",
+      "overview-demo-1920.png",
+    ]);
+    // The entry of the sidebar after that of the Clusters, which expands the root entry, and the page between the
+    // panels and the trees, as TRY-IT.md walks them.
+    const order = CATALOG.filter((entry) => entry.cluster === "demo").map(entryName);
+
+    expect(order.indexOf("sidebar demo overview")).toBe(order.indexOf("sidebar demo clusters") + 1);
+    expect(order.indexOf("overview demo")).toBe(order.indexOf("host-details demo-mp") + 1);
   });
 
   it("names every screenshot with lower case letters, digits and hyphens, uniquely, the same at each call (P12)", () => {
@@ -305,8 +339,8 @@ function rulesOf(entry: Entry): string[] {
   }
   if (entry.place === "cluster-tree" && ofState)
     add("empty-cells", "one-line", "tooltips", "raw-digits", "colors", "contrast");
-  // The overview of every state, whose list and parts draw cells and marks (SPEC-0006; P17).
-  if (entry.place === "overview" && entry.state === "every-state") {
+  // The overview of every state, and that of the demo, whose list and parts draw cells and marks (SPEC-0006; P17).
+  if (entry.place === "overview" && (entry.state === "every-state" || entry.state === "demo")) {
     add("empty-cells", "one-line", "tooltips", "raw-digits", "colors", "contrast");
   }
   if ((entry.place === "cluster-details" || entry.place === "host-details") && ofState) {
@@ -331,7 +365,8 @@ function rulesOf(entry: Entry): string[] {
     add("references");
   }
   if (entry.state === "empty" || entry.state === "no-match") add("empty-state");
-  // The keyboard path, on one entry of each place on the demo cluster, those of `freelens-capi-md` (P11).
+  // The keyboard path, on one entry of each place on the demo cluster, those of `freelens-capi-md`, but the sidebar and
+  // the overview, whose controls P11 does not name (P11).
   if (
     entry.cluster === "demo" &&
     (entry.place === "clusters" ||
@@ -408,16 +443,9 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
     ).toEqual(["The view clusterPageMenus gone is listed as pending and is not registered"]);
   });
 
-  it("list as pending, with the session of the walk of the demo there, the entry of the sidebar of the overview alone, whose page has the entries that the sessions of the overview added", () => {
-    expect(Object.keys(PENDING_VIEWS)).toEqual(["clusterPageMenus overview under cluster-api"]);
+  it("list no view as pending once the session of the walk of the demo is there, the page of the overview and its entry of the sidebar opened on the demo cluster", () => {
     expect(readOf(PENDING_UNTIL)).toBeDefined();
-  });
-
-  it("give for the entry of the sidebar of the overview the join with the sessions of the overview, #50, and not the pull request that this walk is", () => {
-    const reason = PENDING_VIEWS["clusterPageMenus overview under cluster-api"];
-
-    expect(reason).toMatch(/join .*#50/);
-    expect(reason).not.toContain("second pull request");
+    expect(Object.keys(PENDING_VIEWS)).toEqual([]);
   });
 });
 
@@ -543,7 +571,7 @@ describe("the entries of the sidebar of the demo (P7)", () => {
     const sidebar = CATALOG.filter((entry) => entry.place === "sidebar");
     const child = (entry: Entry) => entry.view.field === "clusterPageMenus" && entry.view.parentId !== undefined;
 
-    expect(sidebar.filter(child)).toHaveLength(1);
+    expect(sidebar.filter(child)).toHaveLength(2);
     for (const entry of sidebar) {
       expect(
         entry.steps.some((step) => "expandParent" in step),

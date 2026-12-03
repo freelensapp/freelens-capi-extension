@@ -191,7 +191,8 @@ The overview of a management cluster
 ([SPEC-0006](../specs/SPEC-0006-overview.md)) reads and writes nothing; what
 each part shows is in [DESIGN.md](DESIGN.md).
 
-<!-- pre-review: none, the overview, a view still pending in the catalog -->
+<!-- pre-review: sidebar demo -->
+<!-- pre-review: overview demo -->
 1. **The page.** In the sidebar of the cluster, "Cluster API", then "Management
    Cluster", the first of its two entries. Select `default` in the namespace
    filter of its header. Look at:
@@ -209,7 +210,7 @@ each part shows is in [DESIGN.md](DESIGN.md).
      and the Clusters that it serves, whatever namespaces the filter selects;
    - the list, with `freelens-capi-mp` among the Clusters that need a look, and
      where, kind by kind.
-<!-- pre-review: none, the overview, a view still pending in the catalog -->
+<!-- pre-review: overview demo -->
 2. **The doors.** A card, or the title of a ring, shows in the list the
    Clusters that hold an object of its kind that needs a look, and moves the
    focus to the button of the filter that it pressed; the count of the Clusters
@@ -217,7 +218,7 @@ each part shows is in [DESIGN.md](DESIGN.md).
    provider; Back gives the list of before. A click on a row of the list, or on
    a name, opens the details of the Cluster over the page, and Escape closes
    them.
-<!-- pre-review: none, the overview, a view still pending in the catalog -->
+<!-- pre-review: overview every-state -->
 3. **Every state.** On the cluster of the definitions, as in step 5 of the walk
    of the Clusters, with the namespaces of the states selected: the groups of
    every health in the numbers, the reasons of the states in "Why", their

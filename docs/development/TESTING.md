@@ -713,8 +713,9 @@ the folder of its theme.
   from the extension that they build and fail on a field that the catalog does
   not know, on a registration with no entry and on an entry with no
   registration: a pull request that registers a view adds its entries. The
-  entries of the sidebar, which the walk opens on the demo cluster alone, are
-  listed as pending until the second part brings them.
+  entries of the sidebar, which the walk opens on the demo cluster alone, and
+  those of the overview there came with the second part, which leaves no view
+  listed as pending.
 - **The checks**, `e2e/scripts/pre-review-checks.mts`, are functions with no
   effect that judge what a reader read (P9 to P11): failed requests, parts, a
   link in a link, empty cells and rows, raw runs of digits, a value cut with no

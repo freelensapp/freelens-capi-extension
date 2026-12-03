@@ -12,9 +12,9 @@
 //
 // It holds the entries of M1 on the cluster of the definitions and on the demo cluster, the sidebar among the latter,
 // which the walk opens there alone (P7). A view that no entry opens yet is listed as pending, with the pull request
-// that brings it (`PENDING_VIEWS`). The page of the overview of SPEC-0006 came to `main` before this part, and its
-// entries came with the pull request of its sessions, which landed after it (P17); its entry of the sidebar, which the
-// walk opens on the demo cluster alone, is pending until the walk of the demo, joined with that pull request, opens it.
+// that brings it (`PENDING_VIEWS`), and none is: the page of the overview of SPEC-0006 came to `main` before this part,
+// its entries on the cluster of the definitions with the pull request of its sessions, which landed after it, and its
+// entries on the demo cluster, the page and its entry of the sidebar, with the walk of the demo, joined with it (P17).
 //
 // A module with no effect: the sessions of the walk import it, as do its unit tests and the command of the pass.
 
@@ -276,6 +276,8 @@ const BASE_WIDTH: readonly ShotWidth[] = [1280];
 // The questions for human judgment that every entry with cells or values leaves (P10; P14).
 const CUT_VALUES = "Whether a value that is cut can still be understood, and whether its tooltip carries it whole";
 const WORDS = "Whether each word that fits is the right word";
+// The question of the overview (SPEC-0006, P4 to P9).
+const AT_A_GLANCE = "Whether the numbers, Why and What is changing say at a glance which Clusters need a look, and why";
 
 // The references are followed on the details of `healthy` and `deleting` alone (P10, "Which entries").
 function referencesOn(state: string): readonly Rule[] {
@@ -589,11 +591,7 @@ export const OVERVIEW_ENTRIES: readonly Entry[] = [
     window: true,
     expects: [],
     shots: [{ widths: PAGE_WIDTHS }],
-    judgment: [
-      CUT_VALUES,
-      WORDS,
-      "Whether the numbers, Why and What is changing say at a glance which Clusters need a look, and why",
-    ],
+    judgment: [CUT_VALUES, WORDS, AT_A_GLANCE],
   },
   {
     view: OVERVIEW_PAGE,
@@ -686,8 +684,10 @@ export const MARKLESS_KINDS: readonly string[] = [
 
 const SIDEBAR_ROOT: ViewRef = { field: "clusterPageMenus", id: "cluster-api" };
 const SIDEBAR_CHILD: ViewRef = { field: "clusterPageMenus", id: "clusters", parentId: "cluster-api" };
+const SIDEBAR_OVERVIEW: ViewRef = { field: "clusterPageMenus", id: "overview", parentId: "cluster-api" };
 
-// The keyboard path runs on one entry of each place on the demo cluster, that of `freelens-capi-md` (P11).
+// The keyboard path runs on one entry of each place on the demo cluster, that of `freelens-capi-md`, but the sidebar
+// and the overview, whose controls P11 does not name (P11).
 function keyboardOn(state: string): readonly Rule[] {
   return state === "demo-md" ? ["keyboard"] : [];
 }
@@ -700,8 +700,8 @@ function demo(entry: Omit<Entry, "cluster" | "window" | "expects">): Entry {
 }
 
 // The entries of M1 on the demo cluster (P7), in the order of the walk: the sidebar, the page of the Clusters in the
-// namespace of the demo, the details and the panel of each Cluster, the tree of each as it opens and with every node
-// expanded, and the details of the first node of each kind of each tree.
+// namespace of the demo, the details and the panel of each Cluster, the overview in that namespace, the tree of each
+// Cluster as it opens and with every node expanded, and the details of the first node of each kind of each tree.
 export const DEMO_ENTRIES: readonly Entry[] = [
   demo({
     view: SIDEBAR_ROOT,
@@ -731,6 +731,21 @@ export const DEMO_ENTRIES: readonly Entry[] = [
     shots: [{ part: "clusters", widths: BASE_WIDTH }],
     judgment: [],
     walkthrough: "Walk through the Clusters 1",
+  }),
+  demo({
+    view: SIDEBAR_OVERVIEW,
+    place: "sidebar",
+    state: "demo",
+    // The overview open, so that its entry is the one that the sidebar marks; the root entry is expanded by the entry
+    // before, so that the step clicks nothing, whose link would open the page of the Clusters.
+    way: { page: "overview" },
+    namespaces: "demo",
+    steps: [{ expandParent: true }],
+    parts: [{ text: "Management Cluster" }],
+    rules: [],
+    shots: [{ part: "overview", widths: BASE_WIDTH }],
+    judgment: [],
+    walkthrough: "Walk through the overview 1",
   }),
   demo({
     view: CLUSTERS_PAGE,
@@ -801,6 +816,27 @@ export const DEMO_ENTRIES: readonly Entry[] = [
       walkthrough: "Walk through the Clusters 3",
     }),
   ]),
+  // The overview in the namespace of the demo, its list on the Clusters that need a look, as TRY-IT.md opens it, with
+  // the parts and the rules of the overview of every state on the cluster of the definitions (SPEC-0006, P2, P7).
+  demo({
+    view: OVERVIEW_PAGE,
+    place: "overview",
+    state: "demo",
+    way: { page: "overview" },
+    namespaces: "demo",
+    steps: [],
+    parts: [
+      { testId: "capi-overview-panels" },
+      { testId: "capi-overview-why" },
+      { testId: "capi-overview-changes" },
+      { testId: "capi-overview-providers" },
+      { columns: OVERVIEW_COLUMNS },
+    ],
+    rules: ["nested-links", "empty-cells", "one-line", "tooltips", "overlap", "raw-digits", "colors", "contrast"],
+    shots: [{ widths: PAGE_WIDTHS }],
+    judgment: [CUT_VALUES, WORDS, AT_A_GLANCE],
+    walkthrough: "Walk through the overview 1",
+  }),
   ...Object.entries(DEMO_CLUSTERS).flatMap(([state, address]) =>
     [false, true].map((expanded) =>
       demo({
@@ -884,19 +920,14 @@ export const CATALOG: readonly Entry[] = [...DEFINITIONS_ENTRIES, ...OVERVIEW_EN
 // `every-state`, the details of a Cluster and the tree (P5, P7).
 export const EVERY_STATE_PLACES: readonly Place[] = ["clusters", "cluster-details", "cluster-tree"];
 
-// The registrations that no entry opens yet, each with the pull request that brings its entries: the entry of the
-// sidebar of the overview, which the walk opens on the demo cluster alone (P7), with the walk of the demo, joined with
-// the pull request of the sessions of the overview, the fourth of SPEC-0006, which added the entries of its page (P17).
-// The cases of the registrations accept them with no entry, and fail on one of them that has an entry, or that is not
-// registered; and the list ends with the session of the walk of the demo, `PENDING_UNTIL`, whose file is there: a unit
-// case names the entry of the sidebar of the overview as the only view pending, until the entries of the overview on
-// the demo cluster leave nothing pending.
+// The registrations that no entry opens yet, each with the pull request that brings its entries. The cases of the
+// registrations accept them with no entry, and fail on one of them that has an entry, or that is not registered; and
+// the list ends with the session of the walk of the demo, `PENDING_UNTIL`, whose file fails a unit case while a view is
+// pending. None is: the walk of the demo, joined with the sessions of the overview, opens the page of the overview and
+// its entry of the sidebar on the demo cluster (P7, P17).
 export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
 
-export const PENDING_VIEWS: Readonly<Record<string, string>> = {
-  [viewName({ field: "clusterPageMenus", id: "overview", parentId: "cluster-api" })]:
-    "The join of this walk with the fourth pull request of SPEC-0006 (#50), the sessions of the overview: the walk on the demo cluster opens the entry of the sidebar of the overview once they are joined (SPEC-0007, P7)",
-};
+export const PENDING_VIEWS: Readonly<Record<string, string>> = {};
 
 // The proof of a state that no walk opens: a test file and a case that it holds, by the words of its title, or a
 // session that an approved spec gives and that is not in the repository yet (P7).

@@ -15,9 +15,9 @@
 // 3. For each place of the catalog on this cluster, a case, which opens its entries in their order, waits for their
 //    parts, and makes the checks of P9 to P11 that apply to each, every reader counting what it read; follows every
 //    reference of the details of both Clusters, of their panels and of the nodes that it opens (P10); and runs the
-//    keyboard path on the entries that the catalog gives it, one of each place (P11). Under the command it also takes
-//    the screenshots of each entry and appends its records, as the walk on the cluster of the definitions does (P12,
-//    P13).
+//    keyboard path on the entries that the catalog gives it, one of each place but the sidebar and the overview, whose
+//    controls P11 does not name (P11). Under the command it also takes the screenshots of each entry and appends its
+//    records, as the walk on the cluster of the definitions does (P12, P13).
 // 4. Last, the check of "Safety": no request of the frames that is not a GET, to any group and on any path of the host
 //    of the frame, but `POST /api/metrics` (`writesOfAnyGroup`).
 //
