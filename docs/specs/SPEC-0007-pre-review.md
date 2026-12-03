@@ -4269,8 +4269,8 @@ defaults of the step of the workflow that reads the walks of a run, which a run 
 inputs, so that a draft pull request from the throwaway branch walks the one walk that the plant needs, and it judges
 the jobs that the plant reaches green only when the command failed there as the plant must make it fail, and nowhere
 else, a planted job judged by its checker, a rule of the kit from `v0.1.9` (`docs/testing.md`, "Checks worth
-trusting") that this repository, which follows `v0.1.8`, takes ahead; the run of the checker alone, with no plant, is
-where each job is seen red once. The second plants the defect. Decided while implementing:
+trusting"), which this repository follows; the run of the checker alone, with no plant, is where each job is seen red
+once. The second plants the defect. Decided while implementing:
 each checker was tried, run by bash as a runner runs it, on the result that its plant must give and on sixteen others
 made by hand, green on the first alone. Once the workflow is on `main`, the first and the third are also a dispatch of
 the throwaway branch with its checker alone and the inputs that the plant names. Until each has run and failed where it
