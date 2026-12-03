@@ -536,12 +536,14 @@ function collectErrors(window: Page) {
 }
 
 /**
- * Connects to Freelens dev and collects the errors either process logs until
+ * Connects to Freelens dev, on its endpoint unless another is given, and collects the errors either process logs until
  * the session stops collecting or is closed. Closing a browser connected over
- * CDP closes only the connection; the app keeps running.
+ * CDP closes only the connection; the app keeps running. An application that
+ * does not answer on the endpoint is a failure of the environment (SPEC-0007,
+ * P16), with the message that the connection had.
  */
-export async function connectApp(): Promise<AppSession> {
-  const browser = await chromium.connectOverCDP(cdpUrl);
+export async function connectApp(endpoint = cdpUrl): Promise<AppSession> {
+  const browser = await environmentStep(() => chromium.connectOverCDP(endpoint));
 
   try {
     const window = await rootPage(browser);
@@ -1337,22 +1339,32 @@ export async function openExtensionPage(frame: Frame, pageId: string, extension 
  */
 export async function selectNamespaces(frame: Frame, namespaces: readonly string[]) {
   console.log(`select the namespaces ${namespaces.length ? namespaces.join(", ") : "of the whole cluster"}`);
-  await frame.evaluate(
-    (names: string[]) => {
-      const store = globalThis.FreelensExtensionApi.Renderer?.K8sApi.namespaceStore;
 
-      if (!store) {
-        throw new Error("The frame has no store of namespaces");
-      }
+  // The function runs in the frame, from its text, where no class of this module is defined: it says what the frame
+  // lacks, and the failure of the environment, a frame with no API of the host or no store of namespaces, is raised
+  // here (SPEC-0007, P16), as `navigate` does.
+  const lacks = await frame.evaluate(
+    (names: string[]) => {
+      const renderer = globalThis.FreelensExtensionApi?.Renderer;
+
+      if (!renderer) return "The frame has no Renderer API";
+
+      const store = renderer.K8sApi?.namespaceStore;
+
+      if (!store) return "The frame has no store of namespaces";
 
       if (names.length) {
         store.selectNamespaces(names);
       } else {
         store.selectAll();
       }
+
+      return undefined;
     },
     [...namespaces],
   );
+
+  if (lacks !== undefined) throw new EnvironmentFailure(lacks);
 }
 
 /** A request that the renderer sent, by its method and its address, and when the session saw it go. */

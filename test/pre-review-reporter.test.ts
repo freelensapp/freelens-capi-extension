@@ -4,6 +4,7 @@
 // environment failed, which it classes by their names, on a window made for them.
 
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
@@ -18,13 +19,16 @@ import PreReviewReporter, {
   SESSIONS_FILE_VARIABLE,
 } from "../e2e/scripts/pre-review-reporter.mts";
 import {
+  connectApp,
   EnvironmentFailure,
   environmentStep,
   expectNoKamajiExtension,
   installExtension,
   installExtensionFile,
+  selectNamespaces,
 } from "../integration/__tests__/extension-helpers";
 
+import type { Frame } from "playwright";
 import type { TestCase, TestModule } from "vitest/node";
 
 import type { AppSession } from "../integration/__tests__/extension-helpers";
@@ -208,7 +212,7 @@ describe("the reporter of the pass (P16)", () => {
 // extension that it did not enable, so that the wait for it times out as a locator of Playwright does. Its `evaluate`
 // runs a function as Playwright runs one in the page, from its text, without the scope of the module that wrote it, on a
 // page whose API of the host is `api`.
-function windowOf(api: Record<string, unknown>): AppSession["window"] {
+function windowOf(api: Record<string, unknown> | undefined): AppSession["window"] {
   const locator = (chain: string): unknown =>
     new Proxy(
       {},
@@ -325,6 +329,57 @@ describe("the failures of the environment that the helpers of the sessions raise
 
     await expect(environmentStep(async () => Promise.reject(already))).rejects.toBe(already);
     await expect(environmentStep(async () => 42)).resolves.toBe(42);
+  });
+
+  it("raise an EnvironmentFailure where the application does not answer on its endpoint, with the message and the error of the connection, so that the sessions that run beside the walks end as a failure of the environment and not as a failed check", async () => {
+    // An endpoint that nothing listens on: the port of a server that was just closed.
+    const server = createServer();
+
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+
+    const { port } = server.address() as { port: number };
+
+    await new Promise((resolve) => server.close(resolve));
+
+    const error: unknown = await connectApp(`http://127.0.0.1:${port}`).then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    );
+
+    expect(error).toBeInstanceOf(EnvironmentFailure);
+    expect((error as Error).cause).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe(((error as Error).cause as Error).message);
+    expect(caseLine(FILE, "a case", "failed", [{ name: (error as Error).name }]).outcome).toBe("environment");
+  });
+
+  it("raise an EnvironmentFailure where the frame of a cluster has no API of the host or no store of namespaces, in the process of the session, and select the namespaces where it has", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    const selected: string[][] = [];
+    const store = { selectNamespaces: (names: string[]) => selected.push(names), selectAll: () => selected.push([]) };
+    const frameOf = (api: Record<string, unknown> | undefined) => windowOf(api) as unknown as Frame;
+    const failure = async (api: Record<string, unknown> | undefined): Promise<unknown> =>
+      selectNamespaces(frameOf(api), ["default"]).then(
+        () => undefined,
+        (thrown: unknown) => thrown,
+      );
+
+    for (const [api, message] of [
+      [undefined, "The frame has no Renderer API"],
+      [{}, "The frame has no Renderer API"],
+      [{ Renderer: {} }, "The frame has no store of namespaces"],
+      [{ Renderer: { K8sApi: {} } }, "The frame has no store of namespaces"],
+    ] as const) {
+      const error = await failure(api);
+
+      expect(error).toBeInstanceOf(EnvironmentFailure);
+      expect((error as Error).message).toBe(message);
+      expect(caseLine(FILE, "a case", "failed", [{ name: (error as Error).name }]).outcome).toBe("environment");
+    }
+
+    await selectNamespaces(frameOf({ Renderer: { K8sApi: { namespaceStore: store } } }), ["a", "b"]);
+    await selectNamespaces(frameOf({ Renderer: { K8sApi: { namespaceStore: store } } }), []);
+    expect(selected).toEqual([["a", "b"], []]);
   });
 
   it("fetch the package of the Kamaji extension in the session of the two extensions through a step of the environment, read as text: the session drives Freelens, which no unit case starts", () => {
