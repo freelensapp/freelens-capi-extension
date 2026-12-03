@@ -699,8 +699,9 @@ the folder of its theme.
   of the cases above: the plants of the keyboard path, `NO_OUTLINE`, `NO_ENTER`
   and the keyboard half of `MISSING_PART`, which run on the demo cluster alone,
   where the keyboard path runs; and the plants that write to no cluster, on one
-  entry of the demo each, since the walk of the demo has its own wiring of the
-  readers, of the recorder and of the keyboard path: `BORDER`, `EMPTY_CELL`,
+  entry of the demo each, which prove the checks on the pages of the demo, with
+  the setup of the walk of the demo that their cases repeat, and not the wiring
+  of the walk itself, which no case runs: `BORDER`, `EMPTY_CELL`,
   `RAW_DIGITS`, `TWO_LINES`, `PARTS_TOGETHER`, `NO_TOOLTIP`, `OVERFLOW`,
   `PAGE_ERROR` and `FAILED_REQUEST` on the page of the Clusters in `default`,
   and `EMPTY_ROW`, `NESTED_LINK` and `OVERLAP` on the details of

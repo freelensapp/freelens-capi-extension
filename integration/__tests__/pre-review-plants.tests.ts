@@ -20,8 +20,9 @@
 // The cases above run on the cluster of the definitions. A run with `TEST_KIND_CLUSTER_NAME` naming the demo cluster
 // runs the two parts at the end of the file instead, each case on its variable: the plants of the keyboard path,
 // `NO_OUTLINE`, `NO_ENTER` and the keyboard half of `MISSING_PART`, which run on the demo cluster alone, where the
-// keyboard path runs (P11; F10), and the plants that write to no cluster, on one entry of the demo each, since the walk
-// of the demo has its own wiring of the readers, of the recorder and of the keyboard path.
+// keyboard path runs (P11; F10), and the plants that write to no cluster, on one entry of the demo each, which prove the
+// checks on the pages of the demo, with the setup of the walk of the demo that their cases repeat, and not the wiring of
+// the walk itself.
 //
 // This session is no module of the walk and no session that the command of the pass runs (P1): in a normal run every
 // case is skipped. The two writes, `WRITE` and `WRITE_CORE`, label an object of the fixtures through the API of the
@@ -830,8 +831,10 @@ describe.skipIf(demoProject === undefined)(
 );
 
 // The plants that write to no cluster also run on the demo cluster, on one entry each, with `TEST_KIND_CLUSTER_NAME`
-// naming it, since the walk of the demo has its own wiring of the readers, of the recorder and of the keyboard path
-// (SPEC-0007, "Seen failing"). Each plant of the list below is the plant of the same name above, on the entry of the
+// naming it. They prove the checks on the pages of the demo, with the setup of the walk of the demo that their cases
+// repeat (the recorder of the responses, the start of the window of each read, the errors before it and the width of the
+// viewport), and not the wiring of the walk itself, which no case runs: a drift between that setup and the walk would
+// not show here (SPEC-0007, "Seen failing"). Each plant of the list below is the plant of the same name above, on the entry of the
 // demo that has the rule of its check: the page of the Clusters in `default` for the plants on its rows and on its
 // page, and the details of `freelens-capi-md` for the plants on its row Tree. Four have no case here, each for its own
 // reason. `NO_RESET`: the check of the resize runs under the command on the page of the Clusters of the cluster of the

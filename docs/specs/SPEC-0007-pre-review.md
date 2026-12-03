@@ -2646,12 +2646,12 @@ The plants, each a variable `TEST_PLANT_...` of that session:
 
 The two writes are planted on the cluster of the definitions alone. The
 plants that write to no cluster run on the demo cluster too, on one entry
-each, with `TEST_KIND_CLUSTER_NAME` naming it (R12), since the walk of the
-demo has its own wiring of the readers, of the recorder and of the keyboard
-path. The plants of the keyboard path, `NO_OUTLINE`, `NO_ENTER`,
-`NO_FOCUS_BACK` and the keyboard half of `MISSING_PART`, run on the demo
-cluster alone, where the keyboard path runs, so they are seen in the second
-pull request (F10).
+each, with `TEST_KIND_CLUSTER_NAME` naming it (R12): they prove the checks on
+the pages of the demo, with the setup of the walk of the demo that their cases
+repeat, and not the wiring of the walk itself, which no case runs. The plants
+of the keyboard path, `NO_OUTLINE`, `NO_ENTER`, `NO_FOCUS_BACK` and the
+keyboard half of `MISSING_PART`, run on the demo cluster alone, where the
+keyboard path runs, so they are seen in the second pull request (F10).
 
 They are run in the pull request that adds their check, on a machine at
 hand that runs the application, or in CI from a branch that is no part of
