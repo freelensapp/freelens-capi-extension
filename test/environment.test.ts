@@ -5471,14 +5471,15 @@ describe("the names of the errors of the environment of the scripts", () => {
 // walks that its first job reads from the inputs of a dispatch, run as the shell of a runner runs that step, the jobs
 // that walk them and the steps that they leave out, what each job uploads and for how long, and the last job.
 const PRE_REVIEW_WORKFLOW = ".github/workflows/pre-review.yaml";
-// What starts it on a pull request: the workflow and the command, its entry, what it decides, its report and its
-// reporter (P1, P4).
+// What starts it on a pull request: the workflow and the command, its entry, what it decides, its report, its reporter
+// and what it runs that a case can call (P1, P4).
 const PRE_REVIEW_PATHS = [
   ".github/workflows/pre-review.yaml",
   "e2e/scripts/pre-review.mts",
   "e2e/scripts/pre-review-command.mts",
   "e2e/scripts/pre-review-report.mts",
   "e2e/scripts/pre-review-reporter.mts",
+  "e2e/scripts/pre-review-run.mts",
 ];
 const FULL_PASS_THEMES = "freelens:dark freelens:light high-contrast:dark high-contrast:light";
 // The group of a run: one for each pull request, whose new push cancels the run that still runs for it, and one for each

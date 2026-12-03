@@ -25,6 +25,7 @@ on:
       - e2e/scripts/pre-review-command.mts
       - e2e/scripts/pre-review-report.mts
       - e2e/scripts/pre-review-reporter.mts
+      - e2e/scripts/pre-review-run.mts
   workflow_dispatch:
     inputs:
       themes:
