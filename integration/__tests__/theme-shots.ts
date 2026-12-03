@@ -52,10 +52,14 @@ const TOOLTIPS = '[role="tooltip"], .Tooltip';
 
 // What a screenshot of a whole view fixes first (SPEC-0007, P12): the pointer away from the rows, and so no tooltip open,
 // which it waits for; and the scroller of the page at its top in every frame, the page of the extension and each of its
-// ancestors that scrolls, reset as P12 resets the lists and read back. It gives what still does not hold after three
+// ancestors that scrolls, reset as P12 resets the lists and read back, unless the case scrolled the view itself to what
+// it photographs (`keepScroll`), whose scroll the screenshot keeps. It gives what still does not hold after three
 // seconds, which the walk takes as a failure of its environment, as it takes a screenshot of the large size that is not
 // of that size (F3), and a session as a failure of its case.
-export async function settle(window: Page): Promise<string[]> {
+export async function settle(
+  window: Page,
+  { keepScroll = false }: { readonly keepScroll?: boolean } = {},
+): Promise<string[]> {
   const deadline = Date.now() + 3000;
   let problems: string[] = [];
 
@@ -65,14 +69,14 @@ export async function settle(window: Page): Promise<string[]> {
     for (const frame of window.frames()) {
       const found = await frame
         .evaluate(
-          async ({ pages, tooltips }) => {
+          async ({ pages, tooltips, keep }) => {
             const scrollers = new Set<Element>();
 
             for (const page of document.querySelectorAll(pages)) {
               for (let at: Element | null = page; at !== null; at = at.parentElement) scrollers.add(at);
             }
             if (document.scrollingElement !== null) scrollers.add(document.scrollingElement);
-            for (const scroller of scrollers) if (scroller.scrollTop > 0) scroller.scrollTop = 0;
+            if (!keep) for (const scroller of scrollers) if (scroller.scrollTop > 0) scroller.scrollTop = 0;
             await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
             const shown = (element: Element) => {
@@ -94,7 +98,7 @@ export async function settle(window: Page): Promise<string[]> {
 
             return {
               scrolled: [...scrollers]
-                .filter((scroller) => scroller.scrollTop > 0)
+                .filter((scroller) => !keep && scroller.scrollTop > 0)
                 .map(
                   (scroller) =>
                     `${scroller.getAttribute("data-testid") ?? scroller.tagName.toLowerCase()} scrolled by ${Math.round(scroller.scrollTop)} px`,
@@ -104,7 +108,7 @@ export async function settle(window: Page): Promise<string[]> {
                 .map((tooltip) => (tooltip.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 60)),
             };
           },
-          { pages: PAGES, tooltips: TOOLTIPS },
+          { pages: PAGES, tooltips: TOOLTIPS, keep: keepScroll },
         )
         // A frame that went away while it was read holds nothing of the screenshot.
         .catch(() => ({ scrolled: [] as string[], open: [] as string[] }));
