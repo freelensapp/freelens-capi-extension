@@ -1,10 +1,13 @@
 // The reporter of the pass before a milestone review (SPEC-0007, "Tests", "Unit", `pre-review-reporter.test.ts`; P16;
 // F14), on cases made for it, shaped as Vitest gives them to a reporter: an error of a worker is a plain object, whose
-// `name` is "Error" for a class that sets none.
+// `name` is "Error" for a class that sets none; and the errors that the helpers of the sessions raise where the
+// environment failed, which it classes by their names, on a window made for them.
 
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { runInNewContext } from "node:vm";
+import { errors } from "playwright";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PreReviewReporter, {
   caseLine,
@@ -14,8 +17,11 @@ import PreReviewReporter, {
   runEndLines,
   SESSIONS_FILE_VARIABLE,
 } from "../e2e/scripts/pre-review-reporter.mts";
+import { EnvironmentFailure, installExtension } from "../integration/__tests__/extension-helpers";
 
 import type { TestCase, TestModule } from "vitest/node";
+
+import type { AppSession } from "../integration/__tests__/extension-helpers";
 
 const FILE = "integration/__tests__/clusters-real.tests.ts";
 
@@ -188,5 +194,73 @@ describe("the reporter of the pass (P16)", () => {
         result: () => ({ state: "passed", errors: undefined }),
       } as unknown as TestCase),
     ).not.toThrow();
+  });
+});
+
+// A window of Freelens dev as the helpers drive it, made of locators that act at once: its Extensions page lists no
+// extension, as in a fresh profile, and the status of the row of the checkout never reads Enabled, as the host shows an
+// extension that it did not enable, so that the wait for it times out as a locator of Playwright does. Its `evaluate`
+// runs a function as Playwright runs one in the page, from its text, without the scope of the module that wrote it, on a
+// page whose API of the host is `api`.
+function windowOf(api: Record<string, unknown>): AppSession["window"] {
+  const locator = (chain: string): unknown =>
+    new Proxy(
+      {},
+      {
+        get: (_, key) => {
+          const name = String(key);
+
+          // No promise, so that an action that is awaited gives the locator back.
+          if (name === "then") return undefined;
+          if (name === "count") return async () => 0;
+          if (name === "$$") return async () => [];
+          if (name === "waitFor") {
+            return async () => {
+              if (chain.includes('getByText("Enabled"')) {
+                throw new errors.TimeoutError(`locator.waitFor: Timeout 60000ms exceeded, waiting for ${chain}`);
+              }
+            };
+          }
+          if (name === "evaluate") {
+            return async (inPage: (arg: unknown) => unknown, arg: unknown) => {
+              try {
+                return runInNewContext(`(${inPage.toString()})(arg)`, { arg, FreelensExtensionApi: api });
+              } catch (error) {
+                throw new Error(`page.evaluate: ${String(error)}`);
+              }
+            };
+          }
+          return (...args: unknown[]) =>
+            locator(
+              `${chain}.${name}(${args.map((arg) => (typeof arg === "string" ? JSON.stringify(arg) : typeof arg)).join(", ")})`,
+            );
+        },
+      },
+    );
+
+  return locator("window") as AppSession["window"];
+}
+
+// The API of the host in a page of Freelens: a navigation that goes nowhere.
+const HOST_API = { Renderer: { Navigation: { navigate: () => undefined } } };
+
+describe("the failures of the environment that the helpers of the sessions raise (P16; F14)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("raise an EnvironmentFailure where the checkout does not end installed and enabled, with the message and the error of the step that failed, which the reporter classes as a failure of the environment", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    const error: unknown = await installExtension({ window: windowOf(HOST_API) } as AppSession).then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    );
+
+    expect(error).toBeInstanceOf(EnvironmentFailure);
+    expect((error as Error).name).toBe("EnvironmentFailure");
+    expect((error as Error).cause).toBeInstanceOf(errors.TimeoutError);
+    expect((error as Error).message).toBe(((error as Error).cause as Error).message);
+    expect(caseLine(FILE, "a case", "failed", [{ name: (error as Error).name }]).outcome).toBe("environment");
   });
 });

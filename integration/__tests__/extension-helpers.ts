@@ -664,9 +664,17 @@ async function uninstallExtension(window: Page, row: Locator, name = extensionNa
  * Installs this checkout in place from the Extensions page and waits until it
  * is enabled. An installation of the checkout that is already enabled is
  * kept, unless `reinstall` is set; any other installation of the extension is
- * uninstalled first.
+ * uninstalled first (`installCheckout`).
  */
-export async function installExtension({ window }: AppSession, { reinstall = false } = {}) {
+export async function installExtension(session: AppSession, options: { reinstall?: boolean } = {}) {
+  return installCheckout(session, options).catch((error: unknown) => {
+    // The extension that is not installed and enabled, whatever kept it, such as a status that never reads Enabled, is a
+    // failure of the environment (SPEC-0007, P16), with the message that it had.
+    throw new EnvironmentFailure(error instanceof Error ? error.message : String(error), { cause: error });
+  });
+}
+
+async function installCheckout({ window }: AppSession, { reinstall = false }: { reinstall?: boolean }) {
   await navigate(window, "/extensions");
 
   const table = window.getByTestId("extensions-table");
