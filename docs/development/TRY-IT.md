@@ -387,8 +387,13 @@ took 58 minutes. `--theme <name>:<variant>`, `--cluster demo` or
 says that the run is incomplete. Ctrl-C, a TERM or a closed terminal stops it
 as it comes: the session that runs is ended, then Freelens dev, and the report
 is written with what ran, "Incomplete", each check that did not run saying
-that the run was interrupted. That end takes a minute at most, and a second
-Ctrl-C does not cut it, since Freelens dev and its profile would be left.
+that the run was interrupted. That end takes a minute and a half at most: what
+runs has ten seconds to end before it is killed, and Freelens dev a minute;
+a second Ctrl-C does not cut it, since Freelens dev and its profile would be
+left. With `pnpm` in front of the command, Ctrl-C ends `pnpm` at once and the
+prompt comes back, while the command ends a moment later, about a second in
+the tries, prints the path of the report and its first lines, and exits with
+3.
 
 It prints the path of the report, `report.md`, in a folder of its own beside
 the private state of the scripts, with a folder of screenshots for each theme.

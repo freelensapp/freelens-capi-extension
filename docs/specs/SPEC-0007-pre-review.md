@@ -4437,5 +4437,77 @@ controls of the host that the walk now gives, and the color that the word of a m
 a runner of CI, from which the limits of P2 are revised; and the three planted runs of this round, until each has run
 and failed where it should.
 
+The round of the third pull request that fixes what the review of the round above found, what the first two runs of the
+workflow of the pass in CI and a run on a workstation of the signals and of one theme showed, each decision taken while
+fixing it:
+
+- The signal of one folder. The signal of a run is the reason of the rows of the walks that it interrupted alone, read
+  from their closing lines, and of the walks that it left before they started, which the line of `run.jsonl` that says
+  the signal now names (`left`); the head still says that the run was interrupted. A walk with no closing line is cut,
+  a file of the sessions with no closing line, a session that failed before the signal and a walk that was asked and
+  that no folder holds are failures of the environment, exit 2 with their own reasons, beside an interrupted folder too,
+  so that the third form over the folders of several jobs concludes what each folder holds. The sentences of the round
+  above that give the signal to every walk with no closing line, and to every walk that no folder holds, no longer hold.
+- The screenshots of the sessions. Their size is read from the file and said in "Screenshots", and never fails the run:
+  a session sets no size and takes the window as it is, which Freelens 2.1.0 opens at 1440 by 900
+  (`create-application-window.injectable.ts`), and which `xvfb-run -a` gave 1280 by 900 in the runs on Linux. The check
+  of the size, exit 2, holds for the screenshots of the walks alone, those that a walk recorded, whose sizes the walk
+  sets and whose names give them (P12, F3). The sentence of the round above that fails a file of a session on its size
+  no longer holds.
+- The end of a child. TERM to its group, then KILL to the whole group once the grace of ten seconds has passed since the
+  TERM, whether its leader has ended or not, then a wait of five seconds at most for the group: the end of a child takes
+  15 seconds at most, and the whole end of a run on a signal, the child, the application within its minute and the two
+  seconds of the check of its endpoint, then the report, a minute and a half at most, the numbers of `GRACE`,
+  `AFTER_KILL` and `APPLICATION_END` of `e2e/scripts/pre-review-run.mts` and of TRY-IT.md. A case runs a leader that
+  ignores TERM. The sentence of the round above, "KILL after ten seconds to what is left of it, and waits until no
+  process of the group is left", no longer holds: the wait for the leader had no bound.
+- The scroll that a session makes on purpose, and P12 as the round above extended it to the page: a screenshot of a
+  view that a session scrolled itself to what it photographs keeps that scroll, `restricted-overview-providers-refused.png`,
+  the part of the providers of the overview, and `kamaji-tenant-link.png`, the row Tenant of the details; every other
+  screenshot of a whole view, of the walks and of the sessions, is taken from its top (`keepScroll` of `settle`).
+- The names of the controls. A word of the font of the icons of the host is told by the element that draws it, which
+  the walk leaves out of the text that it records, never by the shape of the word: the report names a control by the
+  text that the walk recorded, so that the link of the namespace in the details of the host keeps its name, `default`.
+- The minors of the review: the controls with no name are counted once for each control, and each name is listed with
+  every focus that it showed; each read of a frame by `settle` is bounded by its deadline, a frame that does not answer
+  holding nothing of the screenshot; the restricted session expands "Cluster API" in the frame of the cluster of its
+  identity before each screenshot, as the walks do, since the storage of the sidebar is one for each cluster; the
+  checker of the planted run TOOLTIP requires, in the log of the step, the refusal of a screenshot of the restricted
+  session by its plant; the head says "applied" for the states of the fixtures only before the walks for which the
+  command applied them, which the first form now records once the apply has ended with 0, and names the release of
+  Cluster API of the pins, v1.14.4, and its providers; the first form writes to its folder what failed in its
+  environment outside a walk, what the end of the application could not do among it, a signal or not, so that the third
+  form gives the exit of the command, and gives its run from `passRunOf`, which the case of the signals runs, with the
+  third form given its own arguments; that case sends its second signal on the mark that the end has begun, the TERM
+  that the invocation that runs received, which holds the end open until the case lets it end; the comment of
+  `expandRootEntry` says that a click on an entry with children toggles it and opens no page; and every screenshot is
+  written whole or not at all, to a temporary file renamed over it.
+- The head of a run of both forms. It says which walks built `dist/` and started their application, and which found
+  `dist/` built and attached to one, by walk when they differ, as in the workflow of the pass, and once when they agree.
+- The limits of P2, revised from the measures of three runs, each at least one and a half times the slowest (F7): the
+  places of the walk on the demo share 14 minutes, so that its place of the details of the nodes has 322 seconds for 203
+  at most, and the build and the apply of the fixtures have limits of their own, 5 and 10 minutes.
+- What the run on a workstation of the signals and of one theme showed. The rings of the overview were photographed in
+  their opening animation: `settle` now waits, within its bound, until no canvas of the page changes between two reads
+  and no animation of a finite length runs, read back as the scroll is. "Measured" glued the texts of the cells of a row
+  and cut them: the walks record the texts of the cells apart and whole, and the name of a control whole. Three
+  screenshots of the walk on the demo, `sidebar-demo.png`, `sidebar-demo-clusters.png` and `clusters-demo.png`, are the
+  same picture byte for byte, since the entries of the sidebar on the demo open the page of the Clusters in `default`,
+  as its own entry does: "Screenshots" says of a file of a theme that is the same picture as one before it which, from
+  the digest of its bytes. A restricted session cut by a signal leaves its identity on the cluster of the definitions,
+  which the next start of that session removes before it makes it again (TESTING.md, "Safety"). After a Ctrl-C with
+  `pnpm` in front, `pnpm` ends at once and the prompt comes back while the command ends about a second later with 3,
+  which TRY-IT.md and TESTING.md now say, with the third form giving the report of the command only with the same
+  `--theme`, `--cluster` and `--walk-only`.
+
+Each new or changed case of this round was seen failing once against the code before it, or under a mutation printed
+in the log of the round, in a copy of the worktree with the module cache of Vitest off. The planted runs SCROLLED and
+TOOLTIP were made again on the new `settle`, the six applying, the checker then the plant, on the last commit of the
+round. What only a run shows of it: a leader that ignores TERM under the real command; the size of the screenshots of
+the sessions on macOS; the scroll kept in the two screenshots that a session scrolls; the rings of the overview drawn
+whole, and no screenshot refused by an animation of the host that never settles; "Cluster API" expanded in the
+screenshots of the restricted session; the texts of "Measured" as a run records them now; the head of a run of the
+workflow, by walk; the limits on a runner of CI; and the six planted runs, until each has run and failed where it should.
+
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

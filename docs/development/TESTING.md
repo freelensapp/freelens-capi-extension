@@ -826,9 +826,19 @@ each with its unit test (SPEC-0007, P2, P13, P14, P16).
   starts after it, the application is ended as its end does, and the report is
   written from what ran, Incomplete, each row that was not run saying that the
   run was interrupted by that signal, with 3, or 1 or 2 when a failed check or a
-  failed environment came before. The signal is left in the folder, so that the
-  third form writes the same report. A second signal while that end runs is
-  said and does not cut it.
+  failed environment came before. The group of the child that runs gets TERM,
+  and KILL, the whole group, ten seconds after it, whether its leader has ended
+  or not; the command then waits five seconds at most for it, so that the whole
+  end, that child, the application within a minute and the report, takes a
+  minute and a half at most. The signal is left in the folder, for the walks
+  that it interrupted and those that it left before they started alone, with
+  what the end of the application could not do, so that the third form, given
+  the same `--theme`, `--cluster` and `--walk-only`, writes the same report; a
+  walk of another folder cut by the limit of its step, or a session that failed
+  before the signal, stays a failure of the environment. A second signal while
+  that end runs is said and does not cut it. With `pnpm` in front of the
+  command, Ctrl-C ends `pnpm` at once and the prompt comes back, while the
+  command ends a moment later, about a second in the tries, and exits with 3.
 - **The second form**, `pnpm pre-review walk`, is one walk against an
   application that whoever started it names with `--attach` and `--profile`,
   for the workflow of the pass; it writes records and no report.
@@ -837,12 +847,15 @@ each with its unit test (SPEC-0007, P2, P13, P14, P16).
   asked: those of the full pass, or those that `--theme`, `--cluster` and
   `--walk-only` name, as the last job of the workflow of the pass gives them
   from the inputs of a dispatch. A walk asked that no folder holds is a failure
-  of the environment, but in a run that a signal interrupted, and a run that its
-  arguments narrowed, with nothing else left out, is "Incomplete by request"
-  (P4, P16). Its "Screenshots" lists every file of the folder of each theme,
-  those of the sessions included, each with its size read from the file, and a
-  file whose size is not the one that its name gives is a failure of the
-  environment (P12). The second form judges its one
+  of the environment, unless the line of a run that a signal interrupted names
+  it among the walks that the signal left before they started, and a run that
+  its arguments narrowed, with nothing else left out, is "Incomplete by
+  request" (P4, P16). Its "Screenshots" lists every file of the folder of each
+  theme, those of the sessions included, each with its size read from the file
+  and, when it is the same picture as a file before it, which; a screenshot of
+  a walk whose size is not the one that its name gives is a failure of the
+  environment (P12), and those of the sessions, which take the window as it is,
+  are none. The second form judges its one
   walk on its theme and its cluster alone, so it ends with 0 when that walk is
   whole and every check held.
 - **The folder of a run** is outside the repository: by default a new folder,
@@ -1210,6 +1223,17 @@ is left out of the chart that helm installs.
 
 The scripts follow the rules of the kit for development and tests, and those
 of SPEC-0002:
+
+- **What a run that was cut leaves on a cluster.** A restricted session that a
+  signal cut, in a run of the pass as in a session alone, leaves its identity
+  on the cluster of the definitions: its namespace with its ServiceAccount,
+  five ClusterRoles and two bindings, all named `freelens-capi-restricted`,
+  as a run on a workstation found. They stay until `pnpm e2e:cluster:down` or
+  the next start of that session, which removes them first, the roles and the
+  bindings by the label of the identity and the namespace with the
+  ServiceAccount, with its kubeconfig files, before it makes them again
+  (`removeLeftovers` of `integration/__tests__/clusters-restricted.tests.ts`).
+  The token of the identity lasts an hour.
 
 - **A private state folder.** `$XDG_STATE_HOME/freelens-capi-extension`, or
   `~/.local/state/freelens-capi-extension`, readable by the user alone, refused
