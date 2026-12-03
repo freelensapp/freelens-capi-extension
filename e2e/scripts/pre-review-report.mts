@@ -665,9 +665,6 @@ const CONTRAST_LINE =
 const KEYBOARD_LINE =
   /^(.+?): the control of the host (\S+) ([\s\S]*?): (Tab stops on it|Tab does not stop on it), its focus ([\s\S]*)$/;
 const INHERITS_LINE = /^(.+?): the word of a mark inherits ([\s\S]+)$/;
-// A word of the font of the icons of the host, a ligature such as `keyboard_arrow_down` or the start of one that a walk
-// cut, which a person does not read (F10).
-const ICON_WORD = /^[a-z]+(?:_[a-z]*)*$/;
 
 // The place of an entry, from its name, which starts with it (`entryName`).
 function placeTitleOf(entry: string): string {
@@ -681,18 +678,14 @@ function oneLine(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
-// The name of a control of the host as a person reads it, from what a walk recorded of it, its tag and its text: no word
-// of the font of the icons, no line break; none for an icon alone, or for an element with no other word (P14; F10).
+// The name of a control of the host as a person reads it, from what a walk recorded of it, its tag and its text, on one
+// line; none for an icon alone, which the walk records as an `i` or as "an icon" (P14; F10). A word of the font of the
+// icons of the host is told by the element that draws it, which the walk leaves out of the text that it records, never
+// by the shape of the word, so that a link named `default` keeps its name.
 export function controlName(tag: string, text: string): string | undefined {
   if (tag === "i" || text === "an icon") return undefined;
 
-  const name = oneLine(
-    text
-      .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line !== "" && !ICON_WORD.test(line))
-      .join(" "),
-  );
+  const name = oneLine(text);
 
   return name === "" ? undefined : name;
 }

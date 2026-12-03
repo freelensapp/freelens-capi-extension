@@ -347,20 +347,22 @@ describe("the head of the report of a run (SPEC-0007, P14)", () => {
 });
 
 // The measures of a walk as the first full pass recorded them, beside its closing line: the lowest contrast of each entry,
-// the controls of the host on the keyboard path with the text of the DOM, and the color that the word of a mark
-// inherits, which a walk records from this round.
+// the controls of the host on the keyboard path, and the color that the word of a mark inherits; the controls by the
+// name that the walk now gives them, its text with no word that an icon of the host draws, which it tells by the element,
+// and the link of the namespace in the details of the host, whose name is one word in lower case.
 const MEASURED = [
   "clusters every-state: the lowest contrast of a mark of a mixed tone, 3.31 to 1, Healthy of freelens-capi-healthy/freelens-capi-healthy",
   "clusters every-state: the lowest contrast of a mark of the tone of Unknown, of the theme, 3.70 to 1, Unknown of freelens-capi-kamaji-healthy/freelens-capi-kamaji-healthy",
   "cluster-details provisioning: the lowest contrast of a mark of a mixed tone, 3.41 to 1, Unhealthy of MachineDeploymentfreelens-capi-provisioning-md-0-5cs96Unheal",
   "cluster-details provisioning: the lowest contrast of a mark of the tone of Unknown, of the theme, 4.43 to 1, older generation of RemoteConnectionProbe",
   "overview every-state: the lowest contrast of a mark of a mixed tone, 3.15 to 1, Degraded, past its threshold of KamajiControlPlane",
-  "clusters every-state: the control of the host div star\nFavorites\nkeyboard_arrow_down: Tab stops on it, its focus nothing found",
-  "clusters every-state: the control of the host a star\nFavorites\nkeyboard_arrow_down: Tab stops on it, its focus nothing found",
-  "clusters every-state: the control of the host div security\nAccess Control\nkeyboard_arrow_d: Tab stops on it, its focus nothing found",
-  "clusters every-state: the control of the host a extension\nCustom Resources\nkeyboard_arro: Tab stops on it, its focus nothing found",
+  "clusters every-state: the control of the host div Favorites: Tab stops on it, its focus nothing found",
+  "clusters every-state: the control of the host a Favorites: Tab stops on it, its focus nothing found",
+  "clusters every-state: the control of the host div Access Control: Tab stops on it, its focus nothing found",
+  "clusters every-state: the control of the host a Custom Resources: Tab stops on it, its focus nothing found",
   "clusters every-state: the control of the host i link_off: Tab stops on it, its focus a shadow rgba(0, 0, 0, 0) 0px 0px 0px 0px",
   "clusters every-state: the control of the host i close: Tab stops on it, its focus a shadow rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+  "host-details healthy: the control of the host a default: Tab stops on it, its focus an outline 1px rgb(0, 167, 160)",
   "cluster-details healthy: the word of a mark inherits rgb(231, 231, 231)",
   "cluster-details provisioning: the word of a mark inherits rgb(231, 231, 231)",
   "the place clusters took 18 s",
@@ -409,6 +411,20 @@ describe("the list Measured of the report of a run (SPEC-0007, P11, P14; F9, F10
     }
   });
 
+  it("keeps the name of a control of the host whose text is one word in lower case, the link of the namespace in the details of the host", () => {
+    const output = measuredFolder();
+
+    try {
+      const measured = sectionOf(reportOfRun([output], runOf(), checkoutOf()).text, "Measured");
+
+      expect(measured.filter((line) => line.includes("The panel in the details of the host"))).toEqual([
+        "- freelens-dark, The panel in the details of the host: the controls of the host on the keyboard path, Tab stops on default, its focus an outline 1px rgb(0, 167, 160)",
+      ]);
+    } finally {
+      rmSync(output, { recursive: true, force: true });
+    }
+  });
+
   it("gives the controls of the host on the keyboard path in each place and each theme on one line, each once, by the name that a person reads, with no word of the font of the icons", () => {
     const output = measuredFolder();
 
@@ -416,11 +432,11 @@ describe("the list Measured of the report of a run (SPEC-0007, P11, P14; F9, F10
       const report = reportOfRun([output], runOf(), checkoutOf()).text;
       const measured = sectionOf(report, "Measured");
 
-      expect(measured.filter((line) => line.includes("keyboard path"))).toEqual([
+      expect(measured.filter((line) => line.includes("The page of the Clusters: the controls"))).toEqual([
         "- freelens-dark, The page of the Clusters: the controls of the host on the keyboard path, Tab stops on Favorites, Access Control and Custom Resources, its focus nothing found; Tab stops on 2 icons or controls with no name, its focus a shadow rgba(0, 0, 0, 0) 0px 0px 0px 0px",
       ]);
       expect(measured).toContain("- freelens-dark, definitions: the place clusters took 18 s");
-      expect(report).not.toMatch(/keyboard_arro|link_off|\bstar\b/);
+      expect(report).not.toMatch(/link_off|\bclose\b/);
       expect(measured.every((line) => line.startsWith("- "))).toBe(true);
     } finally {
       rmSync(output, { recursive: true, force: true });
