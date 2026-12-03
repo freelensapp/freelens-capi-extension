@@ -207,6 +207,8 @@ export interface Screenshot {
   readonly theme: string;
   readonly file: string;
   readonly size?: { readonly width: number; readonly height: number };
+  // The digest of its bytes, which tells the files of a theme that are the same picture (P14).
+  readonly digest?: string;
 }
 
 // The size that the name of a screenshot of a walk gives (P12): 1024 by 900 for a name that ends with `-1024`, 1920 by
@@ -1001,10 +1003,16 @@ export function writeReport(
             record.type === "shot" ? [`- ${walk.theme}/${record.file}: ${record.width} by ${record.height}`] : [],
           ),
         )
-      : facts.screenshots.map(
-          (shot) =>
-            `- ${shot.theme}/${shot.file}: ${shot.size === undefined ? "no PNG" : `${shot.size.width} by ${shot.size.height}`}`,
-        );
+      : facts.screenshots.map((shot, index, all) => {
+          // A file of a theme that is the same picture, byte for byte, as one before it says so, since a person who
+          // looks at both sees one view twice: entries that open the same view photograph it alike (P12, P14).
+          const same =
+            shot.digest === undefined
+              ? undefined
+              : all.slice(0, index).find((other) => other.theme === shot.theme && other.digest === shot.digest);
+
+          return `- ${shot.theme}/${shot.file}: ${shot.size === undefined ? "no PNG" : `${shot.size.width} by ${shot.size.height}`}${same === undefined ? "" : `, the same picture as ${same.file}`}`;
+        });
   const measured = measuredLines(walks);
   const judgment = [...new Set(catalog.map((entry) => entry.place))].flatMap((place) => {
     const texts = [...new Set(catalog.filter((entry) => entry.place === place).flatMap((entry) => entry.judgment))];

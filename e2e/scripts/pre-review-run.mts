@@ -11,6 +11,7 @@
 // of the run.
 
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pngSize } from "./pre-review-checks.mts";
@@ -418,8 +419,8 @@ export function walksOf(
 }
 
 // Every screenshot of the folders of a run: each PNG file of the folder of each theme, those of the sessions of P8
-// included, in the order of the themes and of the names, each with its size read from the first bytes of its file (P12,
-// P14).
+// included, in the order of the themes and of the names, each with its size read from the first bytes of its file and
+// the digest of its bytes, which tells the files that are the same picture (P12, P14).
 export function screenshotsOf(folders: readonly string[]): Screenshot[] {
   return folders.flatMap((folder) =>
     readdirSync(folder, { withFileTypes: true })
@@ -431,9 +432,11 @@ export function screenshotsOf(folders: readonly string[]): Screenshot[] {
           .filter((file) => file.endsWith(".png"))
           .sort()
           .map((file): Screenshot => {
-            const size = pngSize(readFileSync(join(folder, theme, file)).subarray(0, 24));
+            const bytes = readFileSync(join(folder, theme, file));
+            const size = pngSize(bytes.subarray(0, 24));
+            const digest = createHash("sha256").update(bytes).digest("hex");
 
-            return size === undefined ? { theme, file } : { theme, file, size };
+            return size === undefined ? { theme, file, digest } : { theme, file, size, digest };
           }),
       ),
   );

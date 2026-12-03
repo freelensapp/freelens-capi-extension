@@ -380,8 +380,9 @@ describe("the screenshots of a run in its report (SPEC-0007, P12, P14)", () => {
         "- freelens-dark/clusters-every-state-1024.png: 1024 by 900",
         "- freelens-dark/clusters-every-state-1920.png: 1920 by 1080",
         "- freelens-dark/clusters-every-state.png: 1280 by 900",
-        "- freelens-dark/kamaji-tenant-link.png: 1280 by 900",
-        "- freelens-dark/restricted-clusters-partial.png: 1280 by 900",
+        // The first bytes of a PNG of a size alone, the same for each file of that size.
+        "- freelens-dark/kamaji-tenant-link.png: 1280 by 900, the same picture as clusters-every-state.png",
+        "- freelens-dark/restricted-clusters-partial.png: 1280 by 900, the same picture as clusters-every-state.png",
       ]);
       expect(report).not.toContain("that its name gives");
     } finally {
@@ -423,6 +424,31 @@ describe("the screenshots of a run in its report (SPEC-0007, P12, P14)", () => {
       expect(sectionOf(written.text, "Screenshots")).toContain(
         "- freelens-dark/restricted-clusters-partial.png: 2560 by 1800",
       );
+    } finally {
+      rmSync(output, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("the same picture in the screenshots of a run (SPEC-0007, P12, P14)", () => {
+  it("says which files of a theme are the same picture, byte for byte, as one before them", () => {
+    const output = runFolder({ width: 1280, height: 900 });
+
+    try {
+      // Two entries that open the same view, photographed alike.
+      writeFileSync(join(output, "freelens-dark", "sidebar-every-state.png"), pngOf(1280, 900));
+
+      const shots = sectionOf(reportOfRun([output], runOf(), checkoutOf()).text, "Screenshots");
+
+      expect(shots).toContain(
+        "- freelens-dark/sidebar-every-state.png: 1280 by 900, the same picture as clusters-every-state.png",
+      );
+      expect(shots).toContain("- freelens-dark/clusters-every-state.png: 1280 by 900");
+      expect(shots.filter((line) => line.includes("the same picture"))).toEqual([
+        "- freelens-dark/kamaji-tenant-link.png: 1280 by 900, the same picture as clusters-every-state.png",
+        "- freelens-dark/restricted-clusters-partial.png: 1280 by 900, the same picture as clusters-every-state.png",
+        "- freelens-dark/sidebar-every-state.png: 1280 by 900, the same picture as clusters-every-state.png",
+      ]);
     } finally {
       rmSync(output, { recursive: true, force: true });
     }
