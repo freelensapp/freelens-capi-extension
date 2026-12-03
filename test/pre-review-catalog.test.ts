@@ -25,6 +25,7 @@ import {
   proofProblems,
   RULES,
   registrationProblems,
+  SELECTED_NODE,
   shotName,
   shotNames,
   statesOpenedBy,
@@ -394,6 +395,22 @@ describe("the details of the nodes that the walk opens (SPEC-0007, P7)", () => {
       'remediation [{"nodeOf":"Machine"}] machine',
       'kamaji-healthy [{"nodeOf":"KamajiControlPlane"}] kamajicontrolplane',
     ]);
+  });
+
+  it("keep, in each screenshot of the details of a node that the walk selects, the list of the tree at that node, which the page brings into view, and in no other screenshot of the tree (P12)", () => {
+    const selects = (entry: Entry) => entry.steps.some((step) => "nodeOf" in step || "nodeNotFound" in step);
+    const kept = (entry: Entry) =>
+      entry.shots.every((shot) => shot.keep?.selector === SELECTED_NODE && shot.keep.by === "page");
+
+    expect(CATALOG.filter((entry) => entry.place === "node-details" && selects(entry) && !kept(entry))).toEqual([]);
+    expect(
+      CATALOG.filter(
+        (entry) =>
+          (entry.place === "cluster-tree" || (entry.place === "node-details" && !selects(entry))) &&
+          entry.shots.some((shot) => shot.keep !== undefined),
+      ).map(entryName),
+    ).toEqual([]);
+    expect(CATALOG.filter((entry) => entry.place === "node-details" && selects(entry))).toHaveLength(31);
   });
 });
 

@@ -58,7 +58,8 @@ export async function shoot(window: Page, file: string): Promise<string | undefi
 }
 
 // The pages of the extension, each of which scrolls its whole view, and whose ancestors that scroll are the page of the
-// host: the scroller of the page, which a screenshot shows from its top, as P12 has every list at its top.
+// host: the scroller of the page, which a screenshot shows from its top, as P12 has every list at its top, with every
+// element inside the page that scrolls, the list of the tree and the lists of the host among them.
 const PAGES = '[data-testid="capi-overview-page"], [data-testid="capi-clusters-page"], [data-testid="capi-tree-page"]';
 // A tooltip of the host, or of the extension through it, that shows.
 const TOOLTIPS = '[role="tooltip"], .Tooltip';
@@ -68,14 +69,26 @@ const TOOLTIPS = '[role="tooltip"], .Tooltip';
 // a frame that does not answer never takes the time of the others.
 const FRAME_READ_MS = 1000;
 
-// What one read of a frame finds: the scrollers not at their top, the tooltips open, and what still moves.
+// What one read of a frame finds: the scrollers not at their top, the tooltips open, and what still moves; and the
+// elements that the screenshot keeps in view that the frame holds, and how many of them show in the window as the
+// screenshot wants them.
 interface FrameRead {
   readonly scrolled: readonly string[];
   readonly open: readonly string[];
   readonly moving: readonly string[];
+  readonly kept: number;
+  readonly keptShown: number;
 }
 
-const NOTHING: FrameRead = { scrolled: [], open: [], moving: [] };
+const NOTHING: FrameRead = { scrolled: [], open: [], moving: [], kept: 0, keptShown: 0 };
+
+// What the screenshot keeps in view (SPEC-0007, P12): the selector of the element that the case or the page brought into
+// the window, whose scrollers keep their scroll, and whether that element lies inside the window from its top to its
+// bottom, as the row of the selected node of the tree, or meets it, as a part that may be taller than the window.
+export interface KeptInView {
+  readonly keepScroll?: string;
+  readonly whole?: boolean;
+}
 
 // Whether the element of a frame shows, read from its parent frame: the root frame always shows, and the frame of a
 // cluster when its element has a box in the window, no `visibility: hidden`, and neither it nor an ancestor has an
@@ -109,18 +122,21 @@ async function frameShows(frame: Frame): Promise<boolean> {
   }
 }
 
-// One read of a frame that shows: the scrollers of the page reset to their top and read back, but those that hold the
-// element that `keep` selects, which the case scrolled into view itself; the tooltips open; and what still moves, the
-// charts whose canvas changes between two reads a moment apart and the animations of a finite length that run. A frame
+// One read of a frame that shows: the scrollers of the page reset to their top and read back, every element inside the
+// page that scrolls included, but those that hold the element that `keep` selects, which the case or the page brought
+// into view; the tooltips open; what still moves, the charts whose canvas changes between two reads a moment apart and
+// the animations of a finite length that run; and whether the element that `keep` selects shows in the window. A frame
 // that went away while it was read holds nothing of the screenshot.
-async function readFrame(frame: Frame, keep: string | undefined): Promise<FrameRead> {
+async function readFrame(frame: Frame, { keepScroll: keep, whole = false }: KeptInView): Promise<FrameRead> {
   return frame
     .evaluate(
-      async ({ pages, tooltips, keep }) => {
+      async ({ pages, tooltips, keep, whole }) => {
         const scrollers = new Set<Element>();
 
         for (const page of document.querySelectorAll(pages)) {
           for (let at: Element | null = page; at !== null; at = at.parentElement) scrollers.add(at);
+          // Every element inside the page that scrolls, as the page does: the list of the tree, the lists of the host.
+          for (const inside of page.querySelectorAll("*")) if (inside.scrollTop > 0) scrollers.add(inside);
         }
         if (document.scrollingElement !== null) scrollers.add(document.scrollingElement);
 
@@ -182,8 +198,44 @@ async function readFrame(frame: Frame, keep: string | undefined): Promise<FrameR
             ),
         ];
 
+        // The part of the window where an element can show: the window, cut by each ancestor that clips what it holds.
+        const visible = (element: Element) => {
+          const view = { top: 0, left: 0, bottom: innerHeight, right: innerWidth };
+
+          for (let at = element.parentElement; at !== null; at = at.parentElement) {
+            const style = getComputedStyle(at);
+
+            if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+
+            const box = at.getBoundingClientRect();
+
+            view.top = Math.max(view.top, box.top);
+            view.left = Math.max(view.left, box.left);
+            view.bottom = Math.min(view.bottom, box.bottom);
+            view.right = Math.min(view.right, box.right);
+          }
+          return view;
+        };
+        // The element that the screenshot keeps in view meets that part of the window, or, `whole`, lies inside it from
+        // its top to its bottom.
+        const inWindow = (element: Element) => {
+          const box = element.getBoundingClientRect();
+          const view = visible(element);
+          const meets =
+            box.width > 0 &&
+            box.height > 0 &&
+            box.top < view.bottom &&
+            box.bottom > view.top &&
+            box.left < view.right &&
+            box.right > view.left;
+
+          return whole ? meets && box.top >= view.top - 0.5 && box.bottom <= view.bottom + 0.5 : meets;
+        };
+
         return {
           moving,
+          kept: kept.length,
+          keptShown: kept.filter(inWindow).length,
           scrolled: [...scrollers]
             .filter((scroller) => !holds(scroller) && scroller.scrollTop > 0)
             .map(
@@ -195,15 +247,19 @@ async function readFrame(frame: Frame, keep: string | undefined): Promise<FrameR
             .map((tooltip) => (tooltip.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 60)),
         };
       },
-      { pages: PAGES, tooltips: TOOLTIPS, keep: keep ?? null },
+      { pages: PAGES, tooltips: TOOLTIPS, keep: keep ?? null, whole },
     )
     .catch(() => NOTHING);
 }
 
 // What a frame still has to settle, read within the bound of one read of its own: nothing for a frame whose element
 // does not show, which is not read; and, for a frame that shows and does not answer within the bound, that it did not
-// answer, a problem of the screenshot said with the frame.
-async function frameProblems(frame: Frame, keep: string | undefined): Promise<string[]> {
+// answer, a problem of the screenshot said with the frame. With it, how many elements that the screenshot keeps in view
+// the frame holds, and how many of them show in the window.
+async function frameProblems(
+  frame: Frame,
+  keep: KeptInView,
+): Promise<{ problems: string[]; kept: number; keptShown: number }> {
   let timer: NodeJS.Timeout | undefined;
   const found = await Promise.race([
     frameShows(frame).then((shows) => (shows ? readFrame(frame, keep) : NOTHING)),
@@ -212,32 +268,57 @@ async function frameProblems(frame: Frame, keep: string | undefined): Promise<st
     }),
   ]).finally(() => clearTimeout(timer));
 
-  if (found === undefined) return [`the frame ${frame.url()} did not answer within ${FRAME_READ_MS} ms`];
-  return [
-    ...found.scrolled.map((scrolled) => `the page is not at its top: ${scrolled}`),
-    ...found.open.map((text) => `a tooltip is open: "${text}"`),
-    ...found.moving,
-  ];
+  if (found === undefined) {
+    return { problems: [`the frame ${frame.url()} did not answer within ${FRAME_READ_MS} ms`], kept: 0, keptShown: 0 };
+  }
+  return {
+    problems: [
+      ...found.scrolled.map((scrolled) => `the page is not at its top: ${scrolled}`),
+      ...found.open.map((text) => `a tooltip is open: "${text}"`),
+      ...found.moving,
+    ],
+    kept: found.kept ?? 0,
+    keptShown: found.keptShown ?? 0,
+  };
+}
+
+// What the screenshot keeps in view, read back over every frame that shows (P12): the element is there, and shows in
+// the window as the screenshot wants it.
+function keptProblems(
+  { keepScroll, whole = false }: KeptInView,
+  reads: readonly { kept: number; keptShown: number }[],
+): string[] {
+  if (keepScroll === undefined) return [];
+  if (reads.every((read) => read.kept === 0)) {
+    return [`the element that the screenshot shows is not there: ${keepScroll}`];
+  }
+  if (reads.every((read) => read.keptShown === 0)) {
+    return [`the element that the screenshot shows is not ${whole ? "inside" : "in"} the window: ${keepScroll}`];
+  }
+  return [];
 }
 
 // What a screenshot of a whole view fixes first (SPEC-0007, P12): the pointer away from the rows, and so no tooltip open,
-// which it waits for; the scroller of the page at its top in every frame that shows, the page of the extension and each
-// of its ancestors that scrolls, reset as P12 resets the lists and read back, but those that hold the element that the
-// case scrolled into view itself to photograph it (`keepScroll`, its selector), whose scroll the screenshot keeps, and
-// they alone; and the animations of the page ended, read
+// which it waits for; the scroller of the page at its top in every frame that shows, the page of the extension, each of
+// its ancestors that scrolls and every element inside it that scrolls, reset as P12 resets the lists and read back, but
+// those that hold the element that the case scrolled into view itself to photograph it, or that the page brought into
+// view, as the page of the tree brings its selected node (`keepScroll`, its selector), whose scroll the screenshot keeps,
+// and they alone, that element read back in the window (`whole`: inside it from its top to its bottom); and the animations of the page ended, read
 // back as the scroll is: no chart whose canvas still changes, such as a ring of the overview that the host draws in its
 // opening animation, and no animation or transition of a finite length that runs. The frames are read side by side,
 // each within a bound of its own, and a frame whose element does not show is not read. It gives what still does not
 // hold after three seconds, a frame that shows and did not answer included, which the walk takes as a failure of its
 // environment, as it takes a screenshot of the large size that is not of that size (F3), and a session as a failure of
 // its case.
-export async function settle(window: Page, { keepScroll }: { readonly keepScroll?: string } = {}): Promise<string[]> {
+export async function settle(window: Page, keep: KeptInView = {}): Promise<string[]> {
   const deadline = Date.now() + 3000;
   let problems: string[] = [];
 
   await window.mouse.move(1, 1);
   do {
-    problems = (await Promise.all(window.frames().map((frame) => frameProblems(frame, keepScroll)))).flat();
+    const reads = await Promise.all(window.frames().map((frame) => frameProblems(frame, keep)));
+
+    problems = [...reads.flatMap((read) => read.problems), ...keptProblems(keep, reads)];
     if (problems.length > 0) await new Promise((done) => setTimeout(done, 100));
   } while (problems.length > 0 && Date.now() < deadline);
   return problems;

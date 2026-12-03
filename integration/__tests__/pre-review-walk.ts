@@ -1828,9 +1828,29 @@ export async function photograph(
 
       const file = shotName(entry, shot, width);
 
-      // No tooltip open and the page at its top, each read back: what does not hold is a failure of the environment,
-      // as a screenshot of the large size that is not of that size (P12; F3).
-      environment.push(...(await settle(window)).map((problem) => `${entryName(entry)}: ${file}: ${problem}`));
+      // The element that the screenshot shows away from the top of its page: the walk scrolls it into view, or the page
+      // brought it there, and its scrollers keep their scroll (P12).
+      if (shot.keep !== undefined && shot.keep.by !== "page") {
+        const block = shot.keep.by;
+
+        await target.frame
+          .locator(shot.keep.selector)
+          .first()
+          .evaluate((element, at) => element.scrollIntoView({ block: at }), block, { timeout: 15 * 1000 })
+          .catch(() => undefined);
+      }
+
+      // No tooltip open, the page and every list inside it at its top but the element kept in view, which shows in the
+      // window, each read back: what does not hold is a failure of the environment, as a screenshot of the large size
+      // that is not of that size (P12; F3).
+      environment.push(
+        ...(
+          await settle(
+            window,
+            shot.keep === undefined ? {} : { keepScroll: shot.keep.selector, whole: shot.keep.by === "page" },
+          )
+        ).map((problem) => `${entryName(entry)}: ${file}: ${problem}`),
+      );
 
       const at = await shoot(window, file);
 

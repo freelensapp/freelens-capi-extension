@@ -120,11 +120,27 @@ export type Rule = (typeof RULES)[number];
 // The widths of the window at which a screenshot is taken, each 900 px high but the large one, 1080 (P12).
 export type ShotWidth = 1280 | 1024 | 1920;
 
-// A screenshot that an entry takes, with the part that its name holds, if any, and its widths (P12).
+// A screenshot that an entry takes, with the part that its name holds, if any, and its widths (P12); and the element that
+// it shows away from the top of its page, which keeps its scroll (`Kept`).
 export interface Shot {
   readonly part?: string;
   readonly widths: readonly ShotWidth[];
+  readonly keep?: Kept;
 }
+
+// The element that a screenshot shows away from the top of its page, by its selector, and what brings it into the
+// window (P12): the walk, which scrolls it to the top of the window (`start`) or to its middle (`center`), and reads back
+// that its box meets the window; or the page itself (`page`), as the page of the tree brings the selected node into view
+// as its details open, and the walk reads back that it lies inside the window from its top to its bottom. The scrollers
+// that hold it keep their scroll, and every other is reset to its top.
+export interface Kept {
+  readonly selector: string;
+  readonly by: "start" | "center" | "page";
+}
+
+// The row of the selected node of the tree, which the page of the tree scrolls into view as the details of the node open,
+// and which the screenshots of those details keep in view (P12).
+export const SELECTED_NODE = '[data-testid="capi-tree"] [role="row"][aria-selected="true"]';
 
 // What an entry opens: the page of the Clusters, with the Cluster whose details are open; the page of the tree, with its
 // Cluster and the node whose details are open; the overview, with the value of its filter; or the list of the host for
@@ -383,7 +399,7 @@ function nodeDetails(state: string, step: Step, part: string, marks: boolean): E
     ],
     window: true,
     expects: [],
-    shots: [{ part, widths: BASE_WIDTH }],
+    shots: [{ part, widths: BASE_WIDTH, keep: { selector: SELECTED_NODE, by: "page" } }],
     judgment: [WORDS],
   };
 }
@@ -904,7 +920,7 @@ export const DEMO_ENTRIES: readonly Entry[] = [
           ...(MARKLESS_KINDS.includes(kind) ? [] : (["colors", "contrast"] as const)),
           ...(index === 0 ? keyboardOn(state) : []),
         ],
-        shots: [{ part: kind.toLowerCase(), widths: BASE_WIDTH }],
+        shots: [{ part: kind.toLowerCase(), widths: BASE_WIDTH, keep: { selector: SELECTED_NODE, by: "page" } }],
         judgment: [WORDS],
         walkthrough: "Walk through the tree of a Cluster 3",
       }),
