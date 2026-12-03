@@ -4047,3 +4047,13 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
   extension; a checkout that the host marks Incompatible fails the check,
   saying so (SPEC-0007, "Changes to the approved specs"). The sessions of this
   spec change nothing else.
+- Amended by SPEC-0007, in its third pull request, as its "Changes to the
+  approved specs" says of "Manual verification": the check of the themes of the
+  tree, which this spec showed in a comment of each pull request "until the pass
+  before the review of M1 runs it (SPEC-0007)", is from then on a run of the
+  workflow of the pass, `.github/workflows/pre-review.yaml`, dispatched on the
+  branch of the pull request that touches a view, whose report and screenshots
+  are an artifact of the run kept 30 days, which the comment of the pull
+  request names; for a pull request from a fork, whose branch is not in the
+  repository, the way of the kit stays, a branch made for it and deleted after
+  (SPEC-0007, P4). The views and the sessions of this spec change nothing.

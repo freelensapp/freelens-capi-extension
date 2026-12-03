@@ -3599,6 +3599,18 @@ these were decided while implementing it:
   Secret": it is still to be seen, in CI from a branch that is no part of the
   pull request, as the planted runs of the sessions were (SPEC-0007, "Seen
   failing").
+- Amended by SPEC-0007, in its third pull request, as its "Changes to the
+  approved specs" says of "Manual verification": the check of the themes of the
+  views of the Kamaji Clusters, which this spec took from a machine at hand or
+  from a branch made for its screenshots "until the pass before the review of
+  M1 runs it (SPEC-0007)", is from then on a run of the workflow of the pass,
+  `.github/workflows/pre-review.yaml`, dispatched on the branch of the pull
+  request that touches a view, whose walks on the cluster of the definitions
+  open the nine Kamaji states (SPEC-0007, P7), and whose report and
+  screenshots are an artifact of the run kept 30 days, which the comment of the
+  pull request names; for a pull request from a fork, the way of the kit stays,
+  a branch made for it and deleted after (SPEC-0007, P4). The views and the
+  sessions of this spec change nothing.
 
 The first revision of this draft took the facts of the first probe of the
 provider, L1 to L20, and of the probe of the host, H1 to H11, and the two

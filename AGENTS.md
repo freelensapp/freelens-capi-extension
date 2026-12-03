@@ -241,7 +241,7 @@ pnpm demo:up                      # e2e:cluster:up, then how to open it in Freel
 pnpm demo:down                    # Alias for e2e:cluster:down
 pnpm pre-review                   # The pass before a milestone review: Freelens dev in each theme, the walks, the report (SPEC-0007)
 pnpm pre-review walk --attach <endpoint> --profile <folder> --theme <name>:<variant> --cluster <cluster> --output <folder>
-pnpm pre-review report <folder>... [--output <folder>] # One report from the folders of several walks
+pnpm pre-review report <folder>... [--output <folder>] [--theme <name>:<variant>]... [--cluster <cluster>]... [--walk-only] # One report from the folders of several walks, against the walks that the run asked
 
 # Build
 pnpm build                # Both Vite runs, without the type check
@@ -1237,6 +1237,7 @@ problem does not show.
 | `e2e-pins-check.yaml`    | on a change to the pins or the scripts of the test environment: `pnpm e2e:pins:check`                                                                                       |
 | `kamaji-capture.yaml`    | when it is dispatched alone, on a branch made for it: the captures of the Kamaji states, uploaded as an artifact of the folders of their sets alone (SPEC-0028, P7)         |
 | `test-environment.yaml`  | the fixtures and the real project of the test environment, with the tests of the real tier and, in Freelens dev on each release, its sessions (docs/development/TESTING.md) |
+| `pre-review.yaml`        | when it is dispatched, and on a pull request of its own paths: the pass before a milestone review in full, its report and screenshots an artifact of 30 days (SPEC-0007)    |
 | `cleanup-cache.yaml`     | on a closed pull request: deletes the caches of its merge ref                                                                                                               |
 
 The type check has a workflow of its own, on pull requests and on pushes to
@@ -1244,6 +1245,19 @@ The type check has a workflow of its own, on pull requests and on pushes to
 tests included, which no build reaches, and a type error shows as its own
 failed check rather than as a failed build. `check.yaml` builds without the
 type check for the same reason, so it does not run twice.
+
+The workflow of the pass before a milestone review, `pre-review.yaml`, runs the
+command `pnpm pre-review` in full: a walk for each theme and each cluster, eight
+in seven jobs, the two of `freelens` on the cluster of the definitions in one
+job of the first form, which starts and ends Freelens dev itself in each theme,
+every other a job of the second form against Freelens dev that its job starts
+with the theme of the walk in the profile, and a last job that writes the report
+of the folders of the walks with the third form, given the walks that the run
+asked (docs/development/TESTING.md, "Continuous integration"; SPEC-0007, P4). It
+runs when it is dispatched, with the themes, the clusters and whether to leave
+out the sessions of the views as inputs, the full pass by default, and on a pull
+request that changes it or the command; dispatched on the branch of a pull
+request that touches a view, it is the check of the themes of that pull request.
 
 The integration tests are a pattern for other extensions to copy, not part of
 the extension API contract; an extension may leave them out. They run in this

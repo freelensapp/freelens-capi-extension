@@ -821,7 +821,14 @@ Vitest in `e2e/scripts/pre-review-reporter.mts`, each with its unit test
   application that whoever started it names with `--attach` and `--profile`,
   for the workflow of the pass; it writes records and no report.
 - **The third form**, `pnpm pre-review report <folder>...`, writes one report
-  from the folders of several walks.
+  from the folders of several walks, judged against the walks that the run
+  asked: those of the full pass, or those that `--theme`, `--cluster` and
+  `--walk-only` name, as the last job of the workflow of the pass gives them
+  from the inputs of a dispatch. A walk asked that no folder holds is a failure
+  of the environment, and a run that its arguments narrowed, with nothing else
+  left out, is "Incomplete by request" (P4, P16). The second form judges its one
+  walk on its theme and its cluster alone, so it ends with 0 when that walk is
+  whole and every check held.
 - **The folder of a run** is outside the repository: by default a new folder,
   named by its time in UTC and its commit, in
   `freelens-capi-extension-pre-review` beside the state folder of the scripts,
@@ -952,6 +959,41 @@ Vitest in `e2e/scripts/pre-review-reporter.mts`, each with its unit test
   panel open, and the key is a column that the list repeats, as the host makes
   its columns from the definition; any other repeated key counts (`AGENTS.md`).
   The session of the template installs the extension, as before.
+- `pre-review.yaml`, when it is dispatched, and on a pull request that changes
+  it or the command of the pass, `e2e/scripts/pre-review.mts` and its modules of
+  the command, of the report and of the reporter; never on a push, a tag or a
+  schedule (SPEC-0007, P4). A dispatch names the themes, the clusters and
+  whether to leave out the sessions of the views beside the walks, the full pass
+  by default, which a pull request walks. Its first job reads them, refuses a
+  theme that is not `<name>:<variant>` and a cluster that is not `definitions`
+  or `demo`, and orders the themes as the command does; the first walk that the
+  run asks of each cluster takes the small and the large sizes, every other the
+  size of 1280 alone. The walks of `freelens` on the cluster of the definitions
+  are one job of the first form, on `ubuntu-24.04-arm`, with the steps of
+  `integration-tests.yaml` up to the start of Freelens dev, which the command
+  makes in each theme with a profile of its own, checks, ends and removes, a
+  start after an end among them; every other walk is a job of the second form,
+  on the cluster of the definitions on `ubuntu-24.04-arm`, with the steps of
+  `integration-tests.yaml`, the fixtures applied once Freelens dev answers, and
+  on the demo cluster on `ubuntu-24.04`, with the steps of the job of the real
+  project of `test-environment.yaml` but the two that write to its cluster,
+  "Bring the real project up again" and "Run the tests of the real tier", each
+  starting Freelens dev with the theme of its walk and both of its preferences
+  in the profile. Eight walks in seven jobs on the full pass. The jobs restore
+  the caches that the two other workflows save, under their keys, and save
+  none, since they run side by side. A job of a walk is red on 1 and on 2 and
+  green on 0 and on 3, and uploads the folder of its walks, whatever they did,
+  as an artifact of 30 days. The last job runs whatever the others did: it
+  downloads the folders that exist, writes the report with the third form,
+  given the walks that the run asked, puts its first lines and the failed checks
+  in the summary of the run, uploads the report with every screenshot as the
+  artifact `pre-review-<commit>`, kept 30 days, and is red on 1 and on 2, and on
+  3 unless the report says "Incomplete by request". The limits are the ceilings
+  of SPEC-0007, P2, a step of a walk above the 25 minutes of the sessions of the
+  cluster of the definitions and the 40 of the demo cluster, so that the command
+  reaches its own limit first and closes its records, until the first runs give
+  their durations (F7). A new push to a pull request cancels the run that still
+  runs for it.
 - `test-environment.yaml`, when the scripts, the pins, the fixtures, the
   toolchain, the main process and the shared modules, `src/main/` and
   `src/common/`, which the tests and the sessions of the real tier load, the
@@ -1014,7 +1056,11 @@ No workflow uploads the state folder of the scripts, a kubeconfig or a Secret,
 and none uploads any other file of a cluster but the workflow of the captures of
 Kamaji, whose artifact holds the folders of the Kamaji sets alone, files of a
 cluster cleaned as every capture cleans them, which go into the repository
-anyway (SPEC-0028, P7).
+anyway (SPEC-0028, P7), and the workflow of the pass, whose artifacts hold the
+folders of its walks alone and the report with the screenshots: the records and
+the lines of the reporter, cleaned of the paths of the machine, and screenshots
+of the views on the clusters that the scripts made, with synthetic data alone,
+never the profile, its main log or the state folder (SPEC-0007, P13, "Safety").
 
 ## The pins
 

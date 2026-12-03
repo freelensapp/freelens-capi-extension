@@ -1,6 +1,6 @@
 # SPEC-0007: The pass before a milestone review
 
-- **Status:** Approved
+- **Status:** Implemented
 - **Milestone:** `M1` (see [ROADMAP.md](../development/ROADMAP.md))
 - **Reviewed project:** Cluster API `v1.14.4`, commit
   `4356c154f4a76b8939748ef7ebc2d0793ffe47e8`
@@ -4175,6 +4175,83 @@ the demo cluster, their parts, their rules and their screenshots, the entry of
 the sidebar with the overview open, and the length of the place of the
 overview; and the restricted session with the emptying in the step of its hook
 and the steps of case 14.
+
+The third pull request, the full pass in CI. It adds `.github/workflows/pre-review.yaml`, with its job of the first form
+and the 30 days of its artifact (P4, P13); the argument of the third form for the walks that a run asked; the cases of
+`test/environment.test.ts` for the workflow, each seen failing once against a broken rule, the broken line printed as it
+was mutated; and the three planted runs of the command that need the application, below. Decided while implementing,
+each where the spec is silent:
+
+- A first job of the workflow reads the walks that the run asks, the inputs of a dispatch or the full pass on a pull
+  request, which has none: the themes and the clusters as words separated by spaces, the full pass by default, and
+  `walk_only`, a boolean, false by default. It refuses a theme that is not `<name>:<variant>` with a name of lower case
+  letters, digits and hyphens, as a `metadata.name` of the host is, and a cluster that is not `definitions` or `demo`,
+  and orders the themes as the command does, each name in the order in which it was first given, its dark variant
+  before its light one (P2). The walks of `freelens` on the cluster of the definitions go to the job of the first
+  form, and every other to a job of the second form, one job for each cluster whose matrix that first job gives, so
+  that a dispatch can walk any theme by its name (P3) and the full pass is eight walks in seven jobs. A unit case runs
+  its step with bash, as a runner runs it, on the full pass and on dispatches made for it.
+- The first walk that the run asks of each cluster, in that order, takes `--sizes all`, and every other `--sizes base`
+  (P4, P12); the job of the first form takes the sizes by its default when `freelens` is the first name asked, and is
+  given `--sizes base` when another theme comes first, so that one walk alone of a cluster takes them.
+- A pull request starts the workflow when it changes the workflow or one of the four modules of the command, its
+  entry, what it decides, its report and its reporter (P1): the walk and its modules run as suites in the integration
+  tests and in the test environment, and the pass runs in full where the command changes.
+- The jobs of the walks take the steps of their models as they are, but that they restore the caches of the
+  integration tests and of the test environment under their keys and save none, since they run side by side, as the
+  job of the fixtures of the test environment restores its own; the jobs of the demo cluster also leave out the steps
+  of their model after its sessions, the workload clusters shown on a failure, the end of the test environment and its
+  check, which are the test environment's, and keep the output of Freelens dev in the log of the job. The job of the
+  first form makes the sandbox helper of Electron setuid root in a step of its own, and runs the command with the Node
+  of the extension, as its model runs its sessions; Freelens dev then runs on the same Node 24.22.3 that its own
+  `.nvmrc` names at `v2.1.0`. Each job of the second form seeds the profile as the first form makes one, the copy of
+  the kubeconfig of its cluster, on the cluster of the definitions with the folder of the restricted session, and the
+  theme of its walk with both of its preferences (F2); the cluster with no Cluster API is no cluster of the walk (P17),
+  and no profile of the pass syncs it.
+- The release of Freelens of the pass is a value of the workflow, `v2.1.0`, which a unit case ties to the release of
+  the matrix of the integration tests (P17).
+- A step of a walk turns the exit 3 of the command into a green step and prints how the command ended; the limits of a
+  step of a walk, 30 minutes on the cluster of the definitions, 45 on the demo cluster and 110 for the two themes of the
+  first form, stand above the ceilings of the sessions of P2, so that the command reaches its own limit first and closes
+  its records; the step of the workflow, which cuts a walk with no closing line, is the limit after it (P16). They are
+  revised from the durations of the first runs (F7).
+- The folder of every job is uploaded whatever its walk did, as `pre-review-walk-<theme>-<cluster>`, and
+  `pre-review-walk-freelens-definitions` for the job of the first form, kept 30 days as the report, whose rows its
+  records back. The last job downloads each into a folder of its own, since each holds the line of its runs at its top;
+  writes the report from an empty folder when no walk left one, so that every walk asked is said to be held by no
+  folder; says that the walks of the run could not be read, with 2 and no report, when the first job failed; puts in
+  the summary of the run the report up to its checks and every failed row with its lines; gathers every screenshot
+  into the folder of the report, in the folders of their themes; and is green on 3 only when the third line of the
+  report, the first verdict, starts with "Incomplete by request".
+- A new push to a pull request cancels the run that still runs for it; a dispatched run has a group of its own.
+- The third form takes `--theme`, `--cluster` and `--walk-only` as the walks that the run asked, read as the first form
+  reads them, the full pass when none is given, and still refuses `--sizes`, `--freelens`, `--attach` and `--profile`,
+  which it would ignore (`reportRunOf` of `e2e/scripts/pre-review-command.mts`). A run that those arguments narrow is
+  narrowed by request: the inputs of a dispatch, or a person who names the walks of a run. It makes the folder of
+  `--output` when it is new.
+- The sessions that a walk is expected to have run beside it are those of the order of P2 for the `--walk-only` of the
+  run that the report judges, and no longer those that the closing line of their file names: so a walk run with
+  `--walk-only` in a run that asked the sessions has no line of them, a failure of the environment, and not a run
+  where every check passed. The first and the second form judge their own walks, for which the two are the same.
+- A row of "Checks" that no walk asked holds an entry of, a place or a rule of a cluster that the run did not ask, is
+  `not run` with "no walk that the run asked holds its entries", and is not counted again, since the narrowing of the
+  run counts it. So the second form judges one walk on its theme and its cluster alone, as the second table of P16
+  has it, and ends with 0 when that walk is whole: before, every walk ended with 3 at best, the rows of the sidebar,
+  of the empty state or of the resize, which one cluster alone holds, read as not run for the other.
+- "Incomplete by request" is said only when every row that was not run was left out by the inputs, nothing failed and
+  the environment did not fail: one row more not run for another reason, a window passed or an entry not opened,
+  keeps "Incomplete", and the last job red (P16). The writer said it whenever the run was narrowed by request before.
+- `.gitignore` leaves out `/.apt/`, where the workflows cache the archives of apt in the checkout: the command reads
+  an untracked folder as a change that is in no commit, and the head of every report of CI would have said so.
+
+What only the first run in CI shows: the whole of the workflow, on the pull request that adds it, which its paths
+start; the first form in CI, two themes with a start after an end, the check of the profile that the application
+took, its end by the session of its process group and the folder of `xvfb-run` that it removes; the jobs of the second
+form against Freelens dev with the theme in its profile; the artifacts, their download each in a folder of its own,
+the report of the third form on them and the summary of the run; the 30 days on the artifacts; the durations, from
+which the limits of P2 and of the steps are revised (F7); and whether that report reads "Every automated check passed",
+which "The full pass" expects. The look at every screenshot of the first full pass, after the merge, at the closure, is
+recorded here ("Manual verification").
 
 The three planted runs of the command that need the application ("Seen failing"), made in the third pull request for
 a throwaway branch that is no part of it, one branch for each, since the third needs a run where every check holds.
