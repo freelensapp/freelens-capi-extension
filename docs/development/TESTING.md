@@ -1006,12 +1006,14 @@ each with its unit test (SPEC-0007, P2, P13, P14, P16).
   given the walks that the run asked, puts its first lines and the failed checks
   in the summary of the run, uploads the report with every screenshot as the
   artifact `pre-review-<commit>`, kept 30 days, and is red on 1 and on 2, and on
-  3 unless the report says "Incomplete by request". The limits are the ceilings
-  of SPEC-0007, P2, a step of a walk above the 25 minutes of the sessions of the
-  cluster of the definitions and the 40 of the demo cluster, so that the command
-  reaches its own limit first and closes its records, until the first runs give
-  their durations (F7). A new push to a pull request cancels the run that still
-  runs for it.
+  3 unless the report says "Incomplete by request". The limits are those of
+  SPEC-0007, P2, revised from the durations of three runs, each at least one
+  and a half times the slowest (F7): a step of a walk has 30 minutes on the
+  cluster of the definitions and 45 on the demo cluster, above the 25 and the
+  40 minutes of the sessions of its walk, and the step of the first form 110,
+  above the 107 that the limits of its two themes add up to, so that the command
+  reaches its own limit first and closes its records. A new push to a pull
+  request cancels the run that still runs for it.
 - `test-environment.yaml`, when the scripts, the pins, the fixtures, the
   toolchain, the main process and the shared modules, `src/main/` and
   `src/common/`, which the tests and the sessions of the real tier load, the

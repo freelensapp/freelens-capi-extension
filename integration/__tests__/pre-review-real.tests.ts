@@ -77,17 +77,18 @@ import type { WalkTarget } from "./pre-review-walk";
 const VIEWPORT = { width: 1280, height: 900 };
 
 // The limits of the walk fit in the step of the job of the real project, which gives the sessions of the real tier
-// 2400 seconds together (F7): its start 300, the health of both Clusters 2 times 240, its places 720 and the case of
-// every node 300, 1800 seconds at most, which leaves 600 to the four other sessions of the real tier: the three before
-// the overview of the real project took about two minutes in the first run of this walk in CI, and the four took 86
+// 2400 seconds together (F7): its start 300, the health of both Clusters 2 times 240, its places 840 and the case of
+// every node 300, 1920 seconds at most, which leaves 480 to the four other sessions of the real tier, which took 86
 // seconds in the run of `main` at `f4104c3`.
 // The health that the walk waits for, for each Cluster of the demo (P6; F12), and how long.
 const SETTLED: Readonly<Record<string, string>> = { "demo-md": "Healthy", "demo-mp": "Degraded" };
 const SETTLE_MILLISECONDS = 4 * 60 * 1000;
 
 // The seconds that the places of the walk share, each a minute and a share of the rest by its number of entries; a
-// place opens no entry once it is 30 seconds from its limit.
-const PLACES_SECONDS = 12 * 60;
+// place opens no entry once it is 30 seconds from its limit. 14 minutes, so that the place of the details of the nodes,
+// 25 of the 40 entries, has 322 seconds, one and a half times the 203 that it took at most in the runs of the pass (F7);
+// every other place has 70 seconds at least, for 23 at most.
+const PLACES_SECONDS = 14 * 60;
 const LAST_ENTRY_SECONDS = 30;
 // The seconds of the case of every node of both trees, with a deadline of its own as a place has.
 const EVERY_NODE_SECONDS = 5 * 60;

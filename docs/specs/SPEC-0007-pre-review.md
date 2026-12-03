@@ -501,6 +501,33 @@ part, the rest in the second pull request; each has its fallback written now.
   taken from the workflows, are the rule, and a limit that is reached is a
   failure of the environment (P16). The pull requests measure the times and
   revise the limits, as the workflows revise theirs (TESTING.md:631-638).
+  Measured in three runs of the full pass: the first form on a workstation
+  with Linux and 16 CPUs at 55e2f0a, and the first two runs of the workflow
+  of the pass in CI on the third pull request. The slowest of each, in
+  seconds: a start of Freelens dev 10; the build under 1 on the workstation;
+  the apply of the fixtures of every state 206; on the cluster of the
+  definitions the invocation of the walk 256, the restricted session 397 and
+  the session of the two extensions 35; on the demo cluster the walk 324, and
+  the two sessions of the real tier beside it 17 and 29; the places of the
+  walk on the definitions, the Clusters 27, their details 60, the panel 20,
+  the trees 101, the details of the nodes 19 and the overview 20; on the
+  demo, the details of the nodes 203, and every other place 23 at most. Each
+  limit is now at least one and a half times the slowest: the places of the
+  walk on the demo share 14 minutes and no longer 12, so that its place of
+  the details of the nodes, 25 of its 40 entries, has 322 seconds where it
+  had 247; the build has 5 minutes and the apply of the fixtures 10, which
+  had none; a start keeps its 15 minutes, the sessions of a walk 25 minutes
+  on the definitions (688 seconds at most) and 40 on the demo (370 at most),
+  the places of the walk on the definitions their 13 minutes (the trees 235
+  seconds of them), and the end of the application its minute. The steps
+  that hold them keep their limits: in the workflow of the pass 30 minutes
+  for a walk on the definitions, 45 for one on the demo, and 110 for the two
+  themes of the first form, whose limits add up to 107 (the build, and two
+  starts, applies, sessions of a walk and ends); in the job of the real
+  project of `test-environment.yaml`, 2400 seconds, of which the walk on the
+  demo now takes 1920 at most, its start 300, the health 480, its places 840
+  and the case of every node 300, which leaves 480 to the four other
+  sessions of the real tier.
 - **F8. The drag, the reset and the storage. Holds, with a change.** On the page
   of the Clusters, a drag of the edge of a column through the protocol, with the
   mouse of Playwright, resized the list, and a double click on an edge gave that

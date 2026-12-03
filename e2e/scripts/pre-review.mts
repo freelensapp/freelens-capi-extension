@@ -120,8 +120,16 @@ const MACHINE = {
     }),
   ),
 };
-// The ceilings of P2, taken from the workflows until the runs give their own (F7).
+// The limits of P2, revised from the measures of three runs, the first form on a workstation with Linux and 16 CPUs at
+// 55e2f0a and the first two runs of the workflow of the pass in CI (F7), each at least one and a half times the slowest
+// of them: a start of Freelens dev, 15 minutes for at most 10 seconds; the build, 5 minutes for under a second on the
+// workstation; the apply of the fixtures of every state, 10 minutes for 206 seconds at most; the sessions of a walk on
+// the cluster of the definitions, 25 minutes for 688 seconds at most (the walk 256, the restricted session 397, the
+// session of the two extensions 35), and on the demo cluster 40 minutes for 370 at most (the walk 324, the two sessions
+// of the real tier 17 and 29).
 const START_LIMIT = 15 * 60 * 1000;
+const BUILD_LIMIT = 5 * 60 * 1000;
+const APPLY_LIMIT = 10 * 60 * 1000;
 const SESSION_LIMITS: Readonly<Record<WalkCluster, number>> = { definitions: 25 * 60 * 1000, demo: 40 * 60 * 1000 };
 
 // A failure of the environment of the command: exit 2, with what failed (P16).
@@ -439,8 +447,11 @@ async function passWith(args: Extract<Arguments, { form: "pass" }>, interrupts: 
 
   const building = Date.now();
   // The build, awaited as every child of the command is, so that a signal is handled as it comes (P2).
-  const built = await runChild("pnpm", ["build"], { cwd: ROOT }, interrupts);
+  const built = await runChild("pnpm", ["build"], { cwd: ROOT, limit: BUILD_LIMIT }, interrupts);
 
+  if (interrupts.signal() === undefined && built.limit) {
+    throw new EnvironmentStop(`pnpm build reached its limit of ${BUILD_LIMIT / 60000} minutes`);
+  }
   if (interrupts.signal() === undefined && built.status !== 0) throw new EnvironmentStop("pnpm build failed");
 
   const build = measureOf("the build of the extension, once for the run", building, Date.now());
@@ -549,11 +560,16 @@ async function passWith(args: Extract<Arguments, { form: "pass" }>, interrupts: 
         const applied = await runChild(
           "node",
           ["e2e/scripts/environment.mts", "fixtures-up", "all"],
-          { cwd: ROOT },
+          { cwd: ROOT, limit: APPLY_LIMIT },
           interrupts,
         );
 
         stopIfInterrupted();
+        if (applied.limit) {
+          throw new EnvironmentStop(
+            `The apply of the fixtures of every state reached its limit of ${APPLY_LIMIT / 60000} minutes`,
+          );
+        }
         if (applied.status !== 0) throw new EnvironmentStop("The apply of the fixtures of every state failed");
         recordMeasure(
           folder,
