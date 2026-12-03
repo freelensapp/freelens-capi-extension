@@ -4856,7 +4856,11 @@ CI of 43e3283 (46980356331) and the run of its screenshots and planted write
   once, as before. P7 said that a count shows the spinner while one of the
   Clusters that it counts waits; that holds now until the first pass alone.
   Unit cases of the filter and of the page, each seen failing on the code
-  before (`countOf` of `overview-filter.ts`); step 1 keeps its check.
+  before (`countOf` of `overview-filter.ts`); step 1 keeps its check. Step 4,
+  which read the counts once as the spinner left them, as the final ones,
+  reads them now until they are those that the expectations give, since a
+  count is a number from the end of the first pass, a Cluster that still
+  waits for an input left out of it as of the list.
 - **Step 2, the page across in a window 1024 px wide.** Measured on the page
   with every state: the page gives the list 673 px there, and the head of the
   host, which no element clips, needed 735 px, its 8 px before the first cell,
