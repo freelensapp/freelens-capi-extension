@@ -4725,6 +4725,23 @@ under the delegation for M1, and what was decided while implementing them:
   tests of the shell, a case of `test/environment.test.ts` fails on a pipeline that ends in a `grep -q` in a step of
   the workflow, seen failing on the five lines, and actionlint with shellcheck 0.12.0 exits 0. The checkers of the
   planted runs, which add such lines too, are written the same way: no pipeline of theirs ends in a `grep -q`.
+- The review of this pull request, and its round of fixes. The read of `settle` finds again, at its end, every element
+  inside the page that is not at its top, whether or not it was scrolled when the read began, so that a list that
+  scrolls during the read fails that screenshot and not the next: before, the read took an element inside the page
+  only when it was scrolled at the start, and a list that the page scrolled after the reset passed that read. The
+  checker of `LIST_SCROLLED` requires `clusters-every-state.png`, the first screenshot that its plant scrolls, so that
+  its green shows that screenshot refused; that of `OUT_OF_WINDOW` also accepts "is not there", the words of the read
+  when the virtual list of the tree unmounts the selected row once the plant reset its scroll; that of `FOCUS`
+  requires `button`, the name that its plant focuses. The case of SC2337 reads every `run`, of one line or of a block,
+  with a line continued after a pipe or a `\` joined to it, and every form of a quiet grep, `-q` among or after other
+  options, `--quiet`, `--silent`, `egrep`, `fgrep`, and leaves out a `grep -q` that is no part of a pipeline, after
+  the `||` of a list. A screenshot that the third form reads twice, its folder given twice, is no same picture of
+  itself, and a case shows the row of the same picture alone ending the report with 1. The test of the shell that
+  replaced `grep -Eqx` is not its equivalent on a value of two lines, which the `sed` of the version of kind prints
+  when `integration-tests.yaml` holds two `kind_version:` lines: `grep -Eqx` let it through, one of its lines
+  matching, and `[[ =~ ^...$ ]]` refuses it, so such a value no longer reaches the download; every value of one line
+  is judged as before. `SHOTS_KEPT_IN_VIEW` of `restricted-access.ts` stands after the group of the definitions that a
+  view reads by their names. The ten planted pairs apply on the last commit of the round, the checker then the plant.
 
 The catalog now gives the walk on the definitions 128 screenshots at most, 7 of them on the overview, and the walk on
 the demo 49, 4 on the overview and 25 in its place of the details of the nodes. Each new or changed case of this pull
