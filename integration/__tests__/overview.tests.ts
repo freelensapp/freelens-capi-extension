@@ -617,110 +617,124 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
     "step 1: opens the overview from the first child of the root entry, text only and marked active, with the title and the namespace filter of the host, which sets the namespaces that the list loads, and draws no row of the list before the first pass has ended (P1, P12; H8, H9, H19)",
     async () => {
       const { session, frame } = opened();
-      const children = () =>
-        frame.evaluate(
-          ({ root }) =>
-            [...document.querySelectorAll(`[data-testid="${root}"] [data-parent-id-test="${root}"]`)].map((child) => ({
-              id: child.getAttribute("data-testid") ?? "",
-              text: (child.querySelector(":scope > a")?.textContent ?? "").trim(),
-              // The icons of the entry, but the pin of the favorites, which the host gives every child.
-              icons: [...child.querySelectorAll(":scope > a .Icon, :scope > a svg")].filter(
-                (icon) => !(icon.closest("[data-testid]")?.getAttribute("data-testid") ?? "").startsWith("pin-icon-"),
-              ).length,
-              active: child.getAttribute("data-is-active-test"),
-            })),
-          { root: ROOT_ITEM },
+      // Whether the step made the choice of the filter that adds the namespace of without-topology: a check of the step
+      // that fails before it still leaves the filter on the namespaces of every state, which the next steps count.
+      let selected = false;
+
+      try {
+        const children = () =>
+          frame.evaluate(
+            ({ root }) =>
+              [...document.querySelectorAll(`[data-testid="${root}"] [data-parent-id-test="${root}"]`)].map(
+                (child) => ({
+                  id: child.getAttribute("data-testid") ?? "",
+                  text: (child.querySelector(":scope > a")?.textContent ?? "").trim(),
+                  // The icons of the entry, but the pin of the favorites, which the host gives every child.
+                  icons: [...child.querySelectorAll(":scope > a .Icon, :scope > a svg")].filter(
+                    (icon) =>
+                      !(icon.closest("[data-testid]")?.getAttribute("data-testid") ?? "").startsWith("pin-icon-"),
+                  ).length,
+                  active: child.getAttribute("data-is-active-test"),
+                }),
+              ),
+            { root: ROOT_ITEM },
+          );
+
+        // The children show while the root entry is expanded: a click on its link expands it, and navigates nowhere (H8).
+        if ((await children()).length === 0) {
+          await frame.evaluate((root) => {
+            document.querySelector<HTMLElement>(`[data-testid="link-for-${root}"]`)?.click();
+          }, ROOT_ITEM);
+          await until("the children of the root entry", async () => (await children()).length > 0);
+        }
+        expect((await children()).map((child) => [child.id, child.text])).toEqual([
+          [OVERVIEW_ITEM, "Management Cluster"],
+          [CLUSTERS_ITEM, "Workload Clusters"],
+        ]);
+        expect((await children()).map((child) => child.icons)).toEqual([0, 0]);
+
+        // An observer of the DOM records, from the click on, every list of rows that the overview draws, with whether the
+        // counts of the filter show the spinner of the host meanwhile (P12).
+        await frame.evaluate(() => {
+          const records: { rows: number; spinner: boolean; listSpinner: boolean }[] = [];
+          const read = () => {
+            const page = document.querySelector('[data-testid="capi-overview-page"]');
+
+            if (!page) return;
+            records.push({
+              rows: page.querySelectorAll('.KubeObjectListLayout .TableRow [data-testid="capi-overview-name"]').length,
+              spinner: page.querySelector('[data-testid="capi-overview-filter-spinner"]') !== null,
+              listSpinner: page.querySelector(".KubeObjectListLayout .Spinner") !== null,
+            });
+          };
+          const observer = new MutationObserver(read);
+
+          observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+          (globalThis as unknown as { capiOverviewDraws?: unknown }).capiOverviewDraws = { records, observer };
+        });
+        await frame.evaluate((item) => {
+          document.querySelector<HTMLElement>(`[data-testid="link-for-${item}"]`)?.click();
+        }, OVERVIEW_ITEM);
+
+        const overview = overviewOf();
+
+        await overview.waitFor(viewTimeout);
+        expect(new URL(frame.url()).pathname).toBe(OVERVIEW);
+        await until("the first pass of the evaluation", async () => (await rowsOf(overview).count()) > 0);
+
+        const draws = await frame.evaluate(() => {
+          const recorded = (
+            globalThis as unknown as {
+              capiOverviewDraws: {
+                records: { rows: number; spinner: boolean; listSpinner: boolean }[];
+                observer: MutationObserver;
+              };
+            }
+          ).capiOverviewDraws;
+
+          recorded.observer.disconnect();
+          return recorded.records;
+        });
+
+        console.log(
+          `step 1: ${draws.length} mutations recorded from the click; with the spinner of the counts ${draws.filter((draw) => draw.spinner).length}, of the list ${draws.filter((draw) => draw.listSpinner).length}`,
         );
 
-      // The children show while the root entry is expanded: a click on its link expands it, and navigates nowhere (H8).
-      if ((await children()).length === 0) {
-        await frame.evaluate((root) => {
-          document.querySelector<HTMLElement>(`[data-testid="link-for-${root}"]`)?.click();
-        }, ROOT_ITEM);
-        await until("the children of the root entry", async () => (await children()).length > 0);
+        // The overview active, with the root entry, and the Clusters not.
+        const active = await frame.evaluate(
+          (ids) =>
+            ids.map((id) => document.querySelector(`[data-testid="${id}"]`)?.getAttribute("data-is-active-test")),
+          [ROOT_ITEM, OVERVIEW_ITEM, CLUSTERS_ITEM],
+        );
+
+        expect(active).toEqual(["true", "true", "false"]);
+
+        // The title and the namespace filter of the host in the header of the page (H4, H9).
+        expect(((await overview.locator("h5").first().textContent()) ?? "").trim()).toBe("Management Cluster");
+        await overview.locator("#capi-overview-namespace-filter").waitFor(viewTimeout);
+
+        // The choice of the filter sets the namespaces that the list loads: the namespace that it adds, the frame lists
+        // the Clusters there, and its Cluster joins "Every Cluster" (H19).
+        const chosen = Date.now();
+
+        await selectNamespaces(frame, namespaces);
+        selected = true;
+        await until(`the list of the Clusters of ${LATE}`, async () =>
+          (recorder?.requests() ?? []).some(
+            (request) =>
+              request.at >= chosen &&
+              request.method === "GET" &&
+              request.url.includes(`/apis/cluster.x-k8s.io/v1beta2/namespaces/${LATE}/clusters`),
+          ),
+        );
+        await shot("top-charts");
+        // No row of the list drawn while the counts of the filter waited, checked once the filter holds every state.
+        expect(draws.filter((draw) => draw.rows > 0 && draw.spinner)).toEqual([]);
+        // The observer saw the spinner of the counts, so that the check above read the time before the first pass.
+        expect(draws.some((draw) => draw.spinner)).toBe(true);
+      } finally {
+        if (!selected) await selectNamespaces(frame, namespaces);
       }
-      expect((await children()).map((child) => [child.id, child.text])).toEqual([
-        [OVERVIEW_ITEM, "Management Cluster"],
-        [CLUSTERS_ITEM, "Workload Clusters"],
-      ]);
-      expect((await children()).map((child) => child.icons)).toEqual([0, 0]);
-
-      // An observer of the DOM records, from the click on, every list of rows that the overview draws, with whether the
-      // counts of the filter show the spinner of the host meanwhile (P12).
-      await frame.evaluate(() => {
-        const records: { rows: number; spinner: boolean; listSpinner: boolean }[] = [];
-        const read = () => {
-          const page = document.querySelector('[data-testid="capi-overview-page"]');
-
-          if (!page) return;
-          records.push({
-            rows: page.querySelectorAll('.KubeObjectListLayout .TableRow [data-testid="capi-overview-name"]').length,
-            spinner: page.querySelector('[data-testid="capi-overview-filter-spinner"]') !== null,
-            listSpinner: page.querySelector(".KubeObjectListLayout .Spinner") !== null,
-          });
-        };
-        const observer = new MutationObserver(read);
-
-        observer.observe(document.body, { childList: true, subtree: true, attributes: true });
-        (globalThis as unknown as { capiOverviewDraws?: unknown }).capiOverviewDraws = { records, observer };
-      });
-      await frame.evaluate((item) => {
-        document.querySelector<HTMLElement>(`[data-testid="link-for-${item}"]`)?.click();
-      }, OVERVIEW_ITEM);
-
-      const overview = overviewOf();
-
-      await overview.waitFor(viewTimeout);
-      expect(new URL(frame.url()).pathname).toBe(OVERVIEW);
-      await until("the first pass of the evaluation", async () => (await rowsOf(overview).count()) > 0);
-
-      const draws = await frame.evaluate(() => {
-        const recorded = (
-          globalThis as unknown as {
-            capiOverviewDraws: {
-              records: { rows: number; spinner: boolean; listSpinner: boolean }[];
-              observer: MutationObserver;
-            };
-          }
-        ).capiOverviewDraws;
-
-        recorded.observer.disconnect();
-        return recorded.records;
-      });
-
-      console.log(
-        `step 1: ${draws.length} mutations recorded from the click; with the spinner of the counts ${draws.filter((draw) => draw.spinner).length}, of the list ${draws.filter((draw) => draw.listSpinner).length}`,
-      );
-      expect(draws.filter((draw) => draw.rows > 0 && draw.spinner)).toEqual([]);
-      // The observer saw the spinner of the counts, so that the check above read the time before the first pass.
-      expect(draws.some((draw) => draw.spinner)).toBe(true);
-
-      // The overview active, with the root entry, and the Clusters not.
-      const active = await frame.evaluate(
-        (ids) => ids.map((id) => document.querySelector(`[data-testid="${id}"]`)?.getAttribute("data-is-active-test")),
-        [ROOT_ITEM, OVERVIEW_ITEM, CLUSTERS_ITEM],
-      );
-
-      expect(active).toEqual(["true", "true", "false"]);
-
-      // The title and the namespace filter of the host in the header of the page (H4, H9).
-      expect(((await overview.locator("h5").first().textContent()) ?? "").trim()).toBe("Management Cluster");
-      await overview.locator("#capi-overview-namespace-filter").waitFor(viewTimeout);
-
-      // The choice of the filter sets the namespaces that the list loads: the namespace that it adds, the frame lists
-      // the Clusters there, and its Cluster joins "Every Cluster" (H19).
-      const chosen = Date.now();
-
-      await selectNamespaces(frame, namespaces);
-      await until(`the list of the Clusters of ${LATE}`, async () =>
-        (recorder?.requests() ?? []).some(
-          (request) =>
-            request.at >= chosen &&
-            request.method === "GET" &&
-            request.url.includes(`/apis/cluster.x-k8s.io/v1beta2/namespaces/${LATE}/clusters`),
-        ),
-      );
-      await shot("top-charts");
       expect(await session.errors()).toEqual([]);
     },
     stepTimeout,

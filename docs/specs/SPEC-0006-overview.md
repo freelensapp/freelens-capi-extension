@@ -4887,3 +4887,17 @@ CI of 43e3283 (46980356331) and the run of its screenshots and planted write
   inventory first and the sources after it. Two unit cases of the page end
   the two reads in both orders, each seen failing on the code of `main`; the
   other views still wait for the sources alone.
+- **"Clusters (23)" in the run of the screenshots, not step 8.** Step 8
+  passed in every job of 46980386321, in the CI of 43e3283 and in a run of
+  the session before this round. "Clusters (23)" was step 2 of the job of the
+  theme high-contrast light, whose step 1 had failed on the race above before
+  it added the namespace of `without-topology`, a Cluster that needs no look:
+  the filter held 23 Clusters for every later step, step 2 counting 23, step
+  4 "Every Cluster" 23 and "Healthy" 7, and step 5 missing that Cluster among
+  the rows of a door. Neither step 8 nor the view: step 1, whose failed check
+  skipped the choice of the filter that the next steps count. Step 1 now
+  checks the race once it has made that choice, and makes it at its end when
+  an earlier check failed, so that no failure of step 1 changes what the next
+  steps read. The failure of step 8 at 77cdd2a, the list without the Cluster of
+  `healthy`, has not come back since; the step logs its rows and the counts of
+  the filter when it fails.
