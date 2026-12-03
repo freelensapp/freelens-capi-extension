@@ -812,7 +812,7 @@ export const PENDING_VIEWS: Readonly<Record<string, string>> = {
   [viewName({ field: "clusterPages", id: "overview" })]:
     "The fourth pull request of SPEC-0006, the sessions of the overview, which add its entries (SPEC-0007, P17)",
   [viewName({ field: "clusterPageMenus", id: "overview", parentId: "cluster-api" })]:
-    "The second pull request of SPEC-0007, the walk on the demo cluster",
+    "The join of this walk with the fourth pull request of SPEC-0006 (#50), the sessions of the overview: the walk on the demo cluster opens the entry of the sidebar of the overview once they are joined (SPEC-0007, P7)",
 };
 
 // The proof of a state that no walk opens: a test file and a case that it holds, by the words of its title, or a

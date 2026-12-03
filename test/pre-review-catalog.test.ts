@@ -372,6 +372,13 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
     ]);
     expect(readOf(PENDING_UNTIL)).toBeDefined();
   });
+
+  it("give for the entry of the sidebar of the overview the join with the sessions of the overview, #50, and not the pull request that this walk is", () => {
+    const reason = PENDING_VIEWS["clusterPageMenus overview under cluster-api"];
+
+    expect(reason).toMatch(/join .*#50/);
+    expect(reason).not.toContain("second pull request");
+  });
 });
 
 describe("the states that no walk opens (SPEC-0007, P7)", () => {
