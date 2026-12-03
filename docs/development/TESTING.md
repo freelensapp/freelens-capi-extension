@@ -66,7 +66,10 @@ variable of a plant is set ("The walk of the pass before a milestone review").
 What the walk decides is tested with no app: its catalog by
 `test/pre-review-catalog.test.ts`, its checks by
 `test/pre-review-checks.test.ts`, that its modules send no write by
-`test/pre-review-read-only.test.ts`, and the tie of its catalog to the
+`test/pre-review-read-only.test.ts`, what `settle` makes of the frames and of
+the scroll of a window before a screenshot by `test/pre-review-settle.test.ts`,
+on a fake window, and by `test/pre-review-settle-scroll.test.ts`, on a
+document of jsdom, and the tie of its catalog to the
 registrations of the extension by `src/renderer/index.test.tsx` (SPEC-0007,
 "Tests", "Unit"). `pnpm test:real-project` runs the
 tests of the real tier, and `pnpm test:integration:real-project` the sessions
