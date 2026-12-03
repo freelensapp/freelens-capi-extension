@@ -1773,7 +1773,8 @@ kubeconfig of the scripts for that cluster alone:
   opens every entry of the demo of the catalog, the sidebar, the page of the
   Clusters in `default`, the details and the panel of both Clusters, the
   overview in `default`, the trees of both Clusters as they open and with every
-  node expanded, and the details of the first node of each kind of each tree;
+  node expanded, and the details of one node of each kind of each tree, the
+  node of that kind whose name is the shortest, the same object in every run;
   runs on each the checks of the walk that the catalog gives it, follows every
   reference of the details, and runs the keyboard path on one entry of each
   place but the sidebar and the overview, where P11 names no control of the

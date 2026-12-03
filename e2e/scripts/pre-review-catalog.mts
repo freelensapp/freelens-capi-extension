@@ -790,7 +790,8 @@ function demo(entry: Omit<Entry, "cluster" | "window" | "expects">): Entry {
 
 // The entries of M1 on the demo cluster (P7), in the order of the walk: the sidebar, the page of the Clusters in the
 // namespace of the demo, the details and the panel of each Cluster, the overview in that namespace, the tree of each
-// Cluster as it opens and with every node expanded, and the details of the first node of each kind of each tree.
+// Cluster as it opens and with every node expanded, and the details of one node of each kind of each tree, the node of
+// that kind by its name (`nodeByName`).
 export const DEMO_ENTRIES: readonly Entry[] = [
   demo({
     view: SIDEBAR_ROOT,

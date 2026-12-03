@@ -459,10 +459,11 @@ describe.skipIf(project === undefined)("the walk of the pass on the demo cluster
     );
   }
 
-  // Every node of both trees, checked (P7): the walk opens above the first node of each kind, photographed; here the
-  // details of every node that the tree draws with every node expanded, an object of Cluster API or of a provider, each
-  // by the address of the tree that names it, with the checks of the details of a node but the references, which the
-  // entries above follow, and the colors and the contrast where the details draw a mark. No screenshot is taken.
+  // Every node of both trees, checked (P7): the walk opens above one node of each kind, by its name, photographed;
+  // here the details of every node that the tree draws with every node expanded, an object of Cluster API or of a
+  // provider, each by the address of the tree that names it, with the checks of the details of a node but the
+  // references, which the entries above follow, and the colors and the contrast where the details draw a mark. No
+  // screenshot is taken.
   it(
     "opens the details of every node of both trees of the demo and checks each (3; P7, P9, P10)",
     async ({ signal }) => {
