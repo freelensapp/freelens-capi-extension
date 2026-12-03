@@ -691,6 +691,29 @@ export const OVERVIEW_ENTRIES: readonly Entry[] = [
     shots: [{ widths: BASE_WIDTH }],
     judgment: [WORDS],
   },
+  // The list with the filter of the Clusters that hold a Machine, by its address, as the check of the themes of SPEC-0006
+  // photographed it ("Manual verification"), at its list, below the fold, kept in view from its head (P12).
+  {
+    view: OVERVIEW_PAGE,
+    place: "overview",
+    state: "holds-machine",
+    cluster: "definitions",
+    way: { page: "overview", show: "holds:Machine" },
+    namespaces: "every-state",
+    steps: [],
+    parts: [
+      { testId: "capi-overview-panels" },
+      { testId: "capi-overview-why" },
+      { testId: "capi-overview-changes" },
+      { testId: "capi-overview-providers" },
+      { columns: OVERVIEW_COLUMNS },
+    ],
+    rules: ["nested-links", "empty-cells", "one-line", "tooltips", "overlap", "raw-digits", "colors", "contrast"],
+    window: true,
+    expects: [],
+    shots: [{ part: "list", widths: BASE_WIDTH, keep: { selector: OVERVIEW_LIST, by: "start" } }],
+    judgment: [CUT_VALUES, WORDS],
+  },
 ];
 
 // The namespace of the Clusters of the demo, and their addresses by the state that the entries of the demo give them
