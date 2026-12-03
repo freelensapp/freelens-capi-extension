@@ -113,6 +113,58 @@ describe("the lists inside the page, which settle resets as the page (SPEC-0007,
     expect(await settle(windowOfDocument())).toEqual(["the page is not at its top: capi-tree scrolled by 300 px"]);
   }, 10000);
 
+  // A list at its top when the read begins, which the page scrolls during the read: the read finds it again at its end,
+  // so that the screenshot of that read, and not the next one, fails on it (R74, 1).
+  it("says a list inside the page that was at its top when the read began and that the page scrolls during every read", async () => {
+    const page = scroller("capi-clusters-page", 0);
+    const list = document.createElement("div");
+    let reads = 0;
+    let top = 0;
+
+    list.dataset.testid = "host-list";
+    Object.defineProperty(list, "scrollTop", {
+      get: () => {
+        reads += 1;
+        return reads === 1 ? 0 : top || 300;
+      },
+      set: (value: number) => {
+        top = value;
+      },
+    });
+    page.append(list);
+    document.body.append(page);
+
+    expect(await settle(windowOfDocument())).toEqual(["the page is not at its top: host-list scrolled by 300 px"]);
+  }, 10000);
+
+  it("resets a list inside the page that the page scrolled once during the first read, before the screenshot", async () => {
+    const page = scroller("capi-clusters-page", 0);
+    const list = document.createElement("div");
+    let scrolled = false;
+    let top = 0;
+
+    list.dataset.testid = "host-list";
+    Object.defineProperty(list, "scrollTop", {
+      get: () => {
+        const at = top;
+
+        if (!scrolled) {
+          scrolled = true;
+          top = 300;
+        }
+        return at;
+      },
+      set: (value: number) => {
+        top = value;
+      },
+    });
+    page.append(list);
+    document.body.append(page);
+
+    expect(await settle(windowOfDocument())).toEqual([]);
+    expect(list.scrollTop).toBe(0);
+  }, 10000);
+
   it("keeps the list of the tree at the selected node, whose row lies inside the window, and resets every other list", async () => {
     const page = scroller("capi-tree-page", 0);
     const tree = scroller("capi-tree", 500);

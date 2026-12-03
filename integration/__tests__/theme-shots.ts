@@ -251,6 +251,12 @@ async function readFrame(frame: Frame, { keepScroll: keep, whole = false }: Kept
           }
         })().filter((element) => element.tagName !== "IFRAME");
 
+        // Every element inside the page that is not at its top at the end of the read, found again whether or not it was
+        // scrolled when the read began: a list that scrolls during the read fails this screenshot, and not the next.
+        for (const page of document.querySelectorAll(pages)) {
+          for (const inside of page.querySelectorAll("*")) if (inside.scrollTop > 0) scrollers.add(inside);
+        }
+
         return {
           moving,
           focused: outlined.map(
