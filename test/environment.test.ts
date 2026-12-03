@@ -5643,6 +5643,19 @@ function walksOfRun(outputs: Record<string, string>): string[] {
   return [...(outputs.first ? [`first form: ${outputs.first}`] : []), ...walks("definitions"), ...walks("demo")];
 }
 
+// The lines of the steps of a workflow whose pipeline ends in a `grep -q`, under pipefail: grep can end at its first
+// match before the command that writes into the pipe has written it all, and the SIGPIPE of that command then fails the
+// pipeline where the match held (SC2337 of shellcheck 0.12.0, which Trunk pins). Bash runs a step of `shell: bash` with
+// pipefail, and actionlint gives shellcheck the script of every step of bash as such, one that names no shell included,
+// so every `run` is read.
+function pipefailGrepProblems(text: string): string[] {
+  return workflowSteps(text.split("\n")).flatMap((step) =>
+    (step.get("run")?.block ?? [])
+      .filter((line) => /\|\s*grep(\s+-[A-Za-z]+)*\s+-[A-Za-z]*q/.test(line))
+      .map((line) => `${step.get("name")?.value ?? "a step"}: ${line.trim()}`),
+  );
+}
+
 // The problems of the workflow of the pass, read as a file (SPEC-0007, "Tests", "Unit", `test/environment.test.ts`).
 function preReviewWorkflowProblems(text: string): string[] {
   const lines = text.split("\n");
@@ -5915,6 +5928,27 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
 
   it("runs dispatched and on a pull request of its own paths, walks the full pass in seven jobs, the walks of freelens on the cluster of the definitions in the one of the first form, and keeps its report 30 days", () => {
     expect(preReviewWorkflowProblems(workflow)).toEqual([]);
+  });
+
+  it("holds no pipeline that ends in a grep -q in a step under pipefail, whose writer a match that ends grep early would fail (SC2337)", () => {
+    expect(pipefailGrepProblems(workflow)).toEqual([]);
+    // The rule finds such a line in a step of `shell: bash`, in one with a `set -o pipefail` of its own and in one that
+    // names no shell, and leaves out a grep whose output goes elsewhere, with no -q.
+    const steps = (shell: readonly string[], run: readonly string[]) =>
+      ["jobs:", "  a:", "    steps:", "      - name: One", ...shell, "        run: |", ...run].join("\n");
+
+    expect(
+      pipefailGrepProblems(steps(["        shell: bash"], ["          printf '%s' \"${x}\" | grep -Eqx 'a'"])),
+    ).toEqual(["One: printf '%s' \"${x}\" | grep -Eqx 'a'"]);
+    expect(
+      pipefailGrepProblems(steps([], ["          set -eo pipefail", "          sed -n 3p f | grep -q '^b'"])),
+    ).toEqual(["One: sed -n 3p f | grep -q '^b'"]);
+    expect(pipefailGrepProblems(steps([], ["          sed -n 3p f | grep -q '^b'"]))).toEqual([
+      "One: sed -n 3p f | grep -q '^b'",
+    ]);
+    expect(
+      pipefailGrepProblems(steps(["        shell: bash"], ["          sed -n 3p f | grep -E '^b' > /dev/null"])),
+    ).toEqual([]);
   });
 
   it("reads the walks that a dispatch asks: the sizes for the first of each cluster alone, the first form given --sizes base when another theme comes first, and --walk-only given to every walk and to the third form", () => {
