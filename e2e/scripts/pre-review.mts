@@ -65,8 +65,10 @@ import {
   startEnvironment,
   stillThere,
   themeFolder,
+  walkSessionsOf,
   walkSettingOf,
   walkSizes,
+  writeReportFile,
 } from "./pre-review-command.mts";
 import { cleanLine, factsOfRuns, writeReport } from "./pre-review-report.mts";
 import { stateFolder } from "./state.mts";
@@ -301,19 +303,17 @@ function walksOf(folders: readonly string[], walkOnly: boolean): { walks: Walk[]
         const key = `${theme.name} ${cluster}`;
         // The last line of the walk, that of its last start in the folder.
         const run = runs.filter((each) => each.walk === key).at(-1);
-        const sessions = jsonLines<SessionLine | SessionsEnd>(join(folder, theme.name, `${cluster}.sessions.jsonl`));
         const walk: Walk = {
           theme: theme.name,
           cluster,
           commit: run?.commit ?? "no commit recorded",
           records,
-          sessions: sessions.filter((line): line is SessionLine => !("type" in line)),
-          sessionsEnd: sessions.find((line): line is SessionsEnd => "type" in line && line.type === "end"),
-          // The sessions of P8 that the order of P2 gives the walk in the run that the report judges, none with
-          // `--walk-only` (P14): in the third form those of the walks that the run asked, whatever the closing line of
-          // their file says the command ran, so that a walk whose sessions were left out of a run that asked them has
-          // no line of them, a failure of the environment.
-          expectedSessions: sessionsOf(cluster, walkOnly).slice(1),
+          // The lines of its sessions, and those that it is expected to have run (`walkSessionsOf`).
+          ...walkSessionsOf(
+            cluster,
+            walkOnly,
+            jsonLines<SessionLine | SessionsEnd>(join(folder, theme.name, `${cluster}.sessions.jsonl`)),
+          ),
           // The time at which the walk started, from the line of its run, which a walk cut before its closing line has.
           started: run?.started ?? records.find((record) => record.type === "end")?.started ?? "",
         };
@@ -885,11 +885,10 @@ function report(
 
   if (written.refused !== undefined) throw new EnvironmentStop(written.refused);
 
-  const file = join(run.output, "report.md");
-
-  // The folder of `--output` of the third form may be new, as it is in the last job of the workflow of the pass (P4).
-  mkdirSync(run.output, { recursive: true });
-  writeFileSync(file, written.text);
+  const file = writeReportFile(run.output, written.text, {
+    mkdir: (path) => mkdirSync(path, { recursive: true }),
+    write: (path, text) => writeFileSync(path, text),
+  });
   console.log(`The report: ${file}`);
   console.log(written.text.split("\n").slice(0, 4).join("\n"));
   return written.exit;
@@ -914,12 +913,7 @@ async function main(argv: readonly string[]): Promise<number> {
   if (refused.length > 0) throw new ArgumentRefusal(refused.join("; "));
   // The walks that the run asked, those of the full pass unless `--theme`, `--cluster` and `--walk-only` name them, as
   // the last job of the workflow of the pass gives them from the inputs of a dispatch (P4, P16).
-  return report(args.folders, {
-    ...reportRunOf(args),
-    walkOnly: args.walkOnly,
-    output: resolve(args.output ?? args.folders[0]),
-    environment: [],
-  });
+  return report(args.folders, reportRunOf(args));
 }
 
 try {

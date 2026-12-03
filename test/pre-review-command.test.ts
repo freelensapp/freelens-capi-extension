@@ -34,14 +34,17 @@ import {
   reportRunOf,
   runFolderOf,
   sessionEnvironment,
+  sessionsClosing,
   sessionsOf,
   signalsGroup,
   spawnErrorOf,
   startEnvironment,
   stillThere,
   themesOf,
+  walkSessionsOf,
   walkSettingOf,
   walkSizes,
+  writeReportFile,
 } from "../e2e/scripts/pre-review-command.mts";
 
 const SETTING = {
@@ -190,6 +193,9 @@ describe("the arguments of the command (P2)", () => {
       ],
       narrowed: [],
       byRequest: false,
+      walkOnly: false,
+      output: "/a",
+      environment: [],
       sizes: {
         "freelens-dark definitions": "all",
         "freelens-dark demo": "all",
@@ -236,7 +242,43 @@ describe("the arguments of the command (P2)", () => {
       ],
       byRequest: true,
       sizes: { "high-contrast-light demo": "all", "freelens-light demo": "base" },
+      walkOnly: true,
+      output: "/c",
+      environment: [],
     });
+  });
+
+  it("expect of a walk the sessions that the order of P2 gives it for the --walk-only of the run that the report judges, whatever the closing line of its file names (P14)", () => {
+    const left = sessionsClosing([], []);
+
+    expect(sessionsOf("definitions", false).slice(1).length).toBeGreaterThan(0);
+    expect(walkSessionsOf("definitions", false, [left])).toEqual({
+      sessions: [],
+      sessionsEnd: left,
+      expectedSessions: sessionsOf("definitions", false).slice(1),
+    });
+    expect(walkSessionsOf("demo", false, [left]).expectedSessions).toEqual(sessionsOf("demo", false).slice(1));
+    expect(
+      walkSessionsOf("definitions", true, [sessionsClosing(sessionsOf("definitions", false), [])]).expectedSessions,
+    ).toEqual([]);
+  });
+
+  it("write the report into the folder of the run, made first, since the folder of --output may be new (P4)", () => {
+    const calls: string[][] = [];
+    const file = writeReportFile("/out/new", "# Pre-review report\n", {
+      mkdir: (path) => {
+        calls.push(["mkdir", path]);
+      },
+      write: (path, text) => {
+        calls.push(["write", path, text]);
+      },
+    });
+
+    expect(file).toBe("/out/new/report.md");
+    expect(calls).toEqual([
+      ["mkdir", "/out/new"],
+      ["write", "/out/new/report.md", "# Pre-review report\n"],
+    ]);
   });
 
   it("give each walk its sizes from --sizes, else all in the first theme of the first form and 1280 alone after it and in the second form", () => {

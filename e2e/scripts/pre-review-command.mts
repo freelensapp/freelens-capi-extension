@@ -12,11 +12,12 @@
 // runs, and the one module of the command that acts.
 
 import { realpathSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import type { ChildProcess } from "node:child_process";
 
 import type { WalkCluster } from "./pre-review-catalog.mts";
 import type { SessionEnd, SessionsEnd, WalkRecord } from "./pre-review-report.mts";
+import type { SessionLine } from "./pre-review-reporter.mts";
 
 // A theme of the host by its `metadata.name`, and its variant (P3; H3).
 export interface Theme {
@@ -312,6 +313,22 @@ export function sessionsOf(cluster: WalkCluster, walkOnly: boolean): string[] {
 // The closing line of the file of the sessions of a walk (P13, P16): the sessions that the command ran beside the walk,
 // and how every invocation of Vitest ended, the walk's own first, which the report judges against the records of the
 // walk; never the sessions alone, so that a walk whose own Vitest failed after its closing line is judged too.
+// The lines of the sessions of a walk, read from its file, and the sessions of P8 that the order of P2 gives the walk in
+// the run that the report judges, none with `--walk-only` (P14): in the third form those of the walks that the run
+// asked, whatever the closing line of their file says the command ran, so that a walk whose sessions were left out of a
+// run that asked them has no line of them, a failure of the environment.
+export function walkSessionsOf(
+  cluster: WalkCluster,
+  walkOnly: boolean,
+  lines: readonly (SessionLine | SessionsEnd)[],
+): { sessions: SessionLine[]; sessionsEnd: SessionsEnd | undefined; expectedSessions: string[] } {
+  return {
+    sessions: lines.filter((line): line is SessionLine => !("type" in line)),
+    sessionsEnd: lines.find((line): line is SessionsEnd => "type" in line && line.type === "end"),
+    expectedSessions: sessionsOf(cluster, walkOnly).slice(1),
+  };
+}
+
 export function sessionsClosing(sessions: readonly string[], ended: readonly SessionEnd[]): SessionsEnd {
   return { type: "end", sessions: sessions.slice(1), ended: [...ended] };
 }
@@ -649,6 +666,9 @@ export function reportRunOf(args: Extract<Arguments, { form: "report" }>): {
   readonly narrowed: readonly string[];
   readonly byRequest: boolean;
   readonly sizes: Readonly<Record<string, Sizes>>;
+  readonly walkOnly: boolean;
+  readonly output: string;
+  readonly environment: readonly string[];
 } {
   const narrowed = narrowedBy(args);
 
@@ -663,5 +683,25 @@ export function reportRunOf(args: Extract<Arguments, { form: "report" }>): {
         args.clusters.map((cluster) => [`${themeFolder(theme)} ${cluster}`, index === 0 ? "all" : "base"] as const),
       ),
     ),
+    // Whether the run left out the sessions of the views, which the sessions that each walk is expected to have run
+    // follow, the folder of the report, `--output` or the first folder, and no failure of the environment of its own.
+    walkOnly: args.walkOnly,
+    output: resolve(args.output ?? args.folders[0]),
+    environment: [],
   };
+}
+
+// The file of the report in the folder of the run, made first, since the folder of `--output` of the third form may be
+// new, as it is in the last job of the workflow of the pass (P4); with the operations given, so that a case gives its
+// own.
+export function writeReportFile(
+  output: string,
+  text: string,
+  fs: { readonly mkdir: (path: string) => void; readonly write: (path: string, text: string) => void },
+): string {
+  const file = join(output, "report.md");
+
+  fs.mkdir(output);
+  fs.write(file, text);
+  return file;
 }
