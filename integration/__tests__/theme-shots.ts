@@ -78,16 +78,29 @@ interface FrameRead {
 const NOTHING: FrameRead = { scrolled: [], open: [], moving: [] };
 
 // Whether the element of a frame shows, read from its parent frame: the root frame always shows, and the frame of a
-// cluster when its element has a box and no `visibility: hidden`. The window keeps the frame of every other cluster
-// hidden, and a frame that does not render may never run `requestAnimationFrame`, while it holds nothing of the
-// screenshot. A frame that went away does not show.
+// cluster when its element has a box in the window, no `visibility: hidden`, and neither it nor an ancestor has an
+// opacity of 0. The window of Freelens keeps the frame of every other cluster in place with an opacity of 0, its class
+// `hidden`, which the visibility of Playwright counts as shown; such a frame holds nothing of the screenshot, and one
+// that does not render may never run `requestAnimationFrame`. A frame that went away does not show.
 async function frameShows(frame: Frame): Promise<boolean> {
   if (frame.parentFrame() === null) return true;
   try {
     const element = await frame.frameElement();
 
     try {
-      return await element.isVisible();
+      return await element.evaluate((node) => {
+        // The element of a frame, an iframe of its parent frame.
+        const iframe = node as Element;
+        const box = iframe.getBoundingClientRect();
+
+        if (box.width <= 0 || box.height <= 0 || box.right <= 0 || box.bottom <= 0) return false;
+        if (box.left >= innerWidth || box.top >= innerHeight) return false;
+        if (getComputedStyle(iframe).visibility === "hidden") return false;
+        for (let at: Element | null = iframe; at !== null; at = at.parentElement) {
+          if (Number.parseFloat(getComputedStyle(at).opacity) === 0) return false;
+        }
+        return true;
+      });
     } finally {
       await element.dispose();
     }

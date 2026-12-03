@@ -4,10 +4,12 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// The scroll that `settle` keeps before a screenshot (SPEC-0007, P12): the read of the frame runs here on a document of
-// jsdom, which has no layout, so each scroller holds the scroll that the case gives it. A case that scrolled an element
-// into view itself keeps the scroll of the scrollers that hold that element, and every other scroller is reset to its
-// top and read back.
+// The scroll that `settle` keeps before a screenshot, and the frames that it reads (SPEC-0007, P12): the read of the
+// root frame runs here on a document of jsdom, which has no layout, so each scroller holds the scroll that the case
+// gives it, and each frame of a cluster is an iframe of that document, whose element `settle` reads as Playwright reads
+// it from the root frame. A case that scrolled an element into view itself keeps the scroll of the scrollers that hold
+// that element, and every other scroller is reset to its top and read back; the frame of a cluster that the window keeps
+// with an opacity of 0, as Freelens keeps every cluster but the one that it shows, is not read.
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { settle } from "../integration/__tests__/theme-shots";
@@ -77,5 +79,50 @@ describe("the scroll that settle keeps (SPEC-0007, P12)", () => {
     expect(await settle(windowOfDocument(), { keepScroll: '[data-testid="capi-overview-providers"]' })).toEqual([
       "the page is not at its top: capi-clusters-page scrolled by 120 px",
     ]);
+  }, 10000);
+});
+
+describe("the frames that settle reads (SPEC-0007, P12)", () => {
+  it("does not read the frame of a cluster that the window keeps with an opacity of 0, which Playwright counts as visible, and reads the one that shows", async () => {
+    const shown = document.createElement("iframe");
+    const hidden = document.createElement("iframe");
+    const reads = new Map<HTMLIFrameElement, number>();
+
+    // The class `hidden` of the frames of the other clusters in Freelens: an opacity of 0, the frame left in place.
+    hidden.style.opacity = "0";
+    for (const element of [shown, hidden]) {
+      element.getBoundingClientRect = () =>
+        ({ width: 800, height: 600, left: 0, top: 0, right: 800, bottom: 600 }) as DOMRect;
+    }
+    document.body.append(shown, hidden);
+
+    const frameOf = (element: HTMLIFrameElement, found: object) => ({
+      url: () => `https://${element === hidden ? "hidden" : "shown"}.renderer`,
+      parentFrame: () => ({}),
+      frameElement: async () => ({
+        // What Playwright counts as visible: a box and no `visibility: hidden`, whatever the opacity.
+        isVisible: async () => true,
+        evaluate: async (read: (node: Element) => unknown) => read(element),
+        dispose: async () => {},
+      }),
+      evaluate: async () => {
+        reads.set(element, (reads.get(element) ?? 0) + 1);
+        return found;
+      },
+    });
+    const root = windowOfDocument().frames()[0];
+    const window = {
+      frames: () => [
+        root,
+        frameOf(shown, { scrolled: [], open: [], moving: [] }),
+        // What the other cluster shows, which the screenshot does not hold.
+        frameOf(hidden, { scrolled: [], open: ["a tooltip of the other cluster"], moving: [] }),
+      ],
+      mouse: { move: async () => {} },
+    } as unknown as Page;
+
+    expect(await settle(window)).toEqual([]);
+    expect(reads.get(shown)).toBe(1);
+    expect(reads.get(hidden)).toBeUndefined();
   }, 10000);
 });

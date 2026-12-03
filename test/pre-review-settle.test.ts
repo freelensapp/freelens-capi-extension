@@ -41,7 +41,7 @@ function frameOf(
     reads: () => reads,
     url: () => url,
     parentFrame: () => (root ? null : {}),
-    frameElement: async () => ({ isVisible: async () => shows, dispose: async () => {} }),
+    frameElement: async () => ({ evaluate: async () => shows, dispose: async () => {} }),
     evaluate: async () => {
       const it = answer(reads++);
 
