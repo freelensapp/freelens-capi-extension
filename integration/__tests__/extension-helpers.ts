@@ -691,11 +691,22 @@ async function uninstallExtension(window: Page, row: Locator, name = extensionNa
  */
 export async function installExtension(session: AppSession, options: { reinstall?: boolean } = {}) {
   // The extension that is not installed and enabled, whatever kept it, such as a status that never reads Enabled, is a
-  // failure of the environment (SPEC-0007, P16), with the message that it had.
-  return environmentStep(() => installCheckout(session, options));
+  // failure of the environment (SPEC-0007, P16), with the message that it had. A checkout that the host marks
+  // Incompatible is the exception: its own `engines.freelens` is what the host refuses, a defect of the extension under
+  // review, which fails the check, saying so, with what the host shows of it.
+  const incompatible = await environmentStep(() => installCheckout(session, options));
+
+  if (incompatible !== undefined) throw new Error(incompatible);
 }
 
-async function installCheckout({ window }: AppSession, { reinstall = false }: { reinstall?: boolean }) {
+/**
+ * Installs this checkout (`installExtension`), and says what the host shows of it when it marks it Incompatible, without
+ * waiting for the status to read Enabled.
+ */
+async function installCheckout(
+  { window }: AppSession,
+  { reinstall = false }: { reinstall?: boolean },
+): Promise<string | undefined> {
   await navigate(window, "/extensions");
 
   const table = window.getByTestId("extensions-table");
@@ -732,9 +743,21 @@ async function installCheckout({ window }: AppSession, { reinstall = false }: { 
   await window.getByTestId("confirmation-dialog").getByTestId("confirm").click(viewTimeout);
 
   // The status column reads "Incompatible" if the host refuses
-  // `engines.freelens`.
-  await enabled.waitFor(viewTimeout);
+  // `engines.freelens`: the wait ends there, and not when its time for
+  // "Enabled" is out.
+  const incompatible = row.locator("td").nth(2).getByText("Incompatible", { exact: true });
+
+  await enabled.or(incompatible).waitFor(viewTimeout);
+
+  if (await incompatible.count()) {
+    const shown = (await row.innerText()).replaceAll(/\s+/g, " ").trim();
+
+    return `The host marks ${extensionName} Incompatible, which it does when it refuses \`engines.freelens\` of the checkout: its row reads "${shown}"`;
+  }
+
   await dismissNotifications(window);
+
+  return undefined;
 }
 
 /**

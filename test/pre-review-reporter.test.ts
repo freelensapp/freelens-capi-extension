@@ -209,24 +209,31 @@ describe("the reporter of the pass (P16)", () => {
 
 // A window of Freelens dev as the helpers drive it, made of locators that act at once: its Extensions page lists no
 // extension, as in a fresh profile, and the status of the row of the checkout never reads Enabled, as the host shows an
-// extension that it did not enable, so that the wait for it times out as a locator of Playwright does. Its `evaluate`
-// runs a function as Playwright runs one in the page, from its text, without the scope of the module that wrote it, on a
-// page whose API of the host is `api`.
-function windowOf(api: Record<string, unknown> | undefined): AppSession["window"] {
-  const locator = (chain: string): unknown =>
-    new Proxy(
+// extension that it did not enable, so that the wait for it times out as a locator of Playwright does; or reads `shown`,
+// the one word that the page then draws in the status, which a wait for it ends at once. Its `evaluate` runs a function
+// as Playwright runs one in the page, from its text, without the scope of the module that wrote it, on a page whose API
+// of the host is `api`.
+function windowOf(api: Record<string, unknown> | undefined, shown = ""): AppSession["window"] {
+  // What each locator was made by, so that one that is given to another, as `or` takes one, is written whole.
+  const chains = new WeakMap<object, string>();
+  const locator = (chain: string): unknown => {
+    const made = new Proxy(
       {},
       {
         get: (_, key) => {
           const name = String(key);
+          const waitsFor = (status: string) => chain.includes(`getByText("${status}"`);
 
           // No promise, so that an action that is awaited gives the locator back.
           if (name === "then") return undefined;
-          if (name === "count") return async () => 0;
+          if (name === "count") {
+            return async () => (shown !== "" && chain.endsWith(`getByText("${shown}", object)`) ? 1 : 0);
+          }
+          if (name === "innerText") return async () => `@freelensapp/capi-extension\n1.0.0-0\ndevelopment\n${shown}\n`;
           if (name === "$$") return async () => [];
           if (name === "waitFor") {
             return async () => {
-              if (chain.includes('getByText("Enabled"')) {
+              if (waitsFor("Enabled") && !(shown !== "" && waitsFor(shown))) {
                 throw new errors.TimeoutError(`locator.waitFor: Timeout 60000ms exceeded, waiting for ${chain}`);
               }
             };
@@ -242,11 +249,20 @@ function windowOf(api: Record<string, unknown> | undefined): AppSession["window"
           }
           return (...args: unknown[]) =>
             locator(
-              `${chain}.${name}(${args.map((arg) => (typeof arg === "string" ? JSON.stringify(arg) : typeof arg)).join(", ")})`,
+              `${chain}.${name}(${args
+                .map((arg) =>
+                  typeof arg === "string" ? JSON.stringify(arg) : (chains.get(arg as object) ?? typeof arg),
+                )
+                .join(", ")})`,
             );
         },
       },
     );
+
+    chains.set(made, chain);
+
+    return made;
+  };
 
   return locator("window") as AppSession["window"];
 }
@@ -303,6 +319,23 @@ describe("the failures of the environment that the helpers of the sessions raise
     expect((error as Error).cause).toBeInstanceOf(errors.TimeoutError);
     expect((error as Error).message).toBe(((error as Error).cause as Error).message);
     expect(caseLine(FILE, "a case", "failed", [{ name: (error as Error).name }]).outcome).toBe("environment");
+  });
+
+  it("fail the check, and not the environment, where the host marks the checkout Incompatible, saying so with what the host shows of it, without waiting for the status to read Enabled, since its own engines.freelens is what the host refuses", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    const error: unknown = await installExtension({ window: windowOf(HOST_API, "Incompatible") } as AppSession).then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    );
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(EnvironmentFailure);
+    expect((error as Error).name).toBe("Error");
+    expect((error as Error).message).toContain("Incompatible");
+    expect((error as Error).message).toContain("engines.freelens");
+    expect((error as Error).message).toContain('"@freelensapp/capi-extension 1.0.0-0 development Incompatible"');
+    expect(caseLine(FILE, "a case", "failed", [{ name: (error as Error).name }]).outcome).toBe("failed");
   });
 
   it("raise the error of a step that the environment gives as an EnvironmentFailure with its message and the error as its cause, such as a package that cannot be downloaded, and keep the value of a step that succeeds and an error that already is one", async () => {
