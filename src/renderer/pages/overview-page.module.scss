@@ -197,7 +197,8 @@
 // The columns of the list fit, at their smallest, in the width that the page gives the list in a window 1024 px wide,
 // 673 px in Freelens 2.1.0, of which the head of the host takes 8 px before its first cell and its cell of the menu
 // 55 px: the columns of state keep their room, 24.5em, and those of the domain shrink to minimums that leave the rest,
-// so that the page does not scroll across (P6, P16), where the minimums of the page of the Clusters needed 735 px.
+// so that the page does not scroll across (P6; kit, `docs/design.md`, "Interaction and performance"), where the
+// minimums of the page of the Clusters needed 735 px.
 .layout {
   flex: 1 1 auto;
   min-height: 0;
