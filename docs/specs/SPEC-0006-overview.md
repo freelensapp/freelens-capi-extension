@@ -4936,3 +4936,56 @@ table of "Why", which no step reads and which fits by the sum of its minimums
 alone, as above. The session of the planted runs of the walk needs no
 clear of the search: it loads the frame again after each plant, which empties
 what the host keeps of the searches of the frame.
+
+The fourth fix round of the fourth pull request, decided while fixing, after the
+run of the screenshots and the planted write of a3a8111 (47110335454), whose
+step 11 failed in two jobs of five, "expected 0 to be greater than 0":
+
+- **Step 11 counted the requests of the frame from too late a moment.** Before
+  it checks that the frame of the cluster with no Cluster API asked nothing of
+  Cluster API, of the operator or of the Deployments of the providers, the step
+  wants to have recorded that frame, and it wanted one request of the frame at
+  least from the moment at which the sidebar of the frame showed. Neither page
+  of the extension sends a request there: both say that Cluster API is not
+  installed from the store of definitions of the host and from the APIs that it
+  registers. The requests of the frame are the reads that the host makes as the
+  frame starts, the discovery, the namespaces, the nodes, the Pods and the
+  events of `default`, its metrics, and the list of the definitions with its
+  watch, and in the runs on the worker the last of them came between 110 ms
+  before that moment and 102 ms after it. Four runs printed them, the session
+  and three runs of step 11 alone: the list of the definitions came 3, 85 and
+  199 ms before the moment and 25 ms after it; three runs counted 3, 12 and 3
+  requests, those of two of them from 1 to 4 ms after the moment, and the
+  fourth none, every request of the frame before the moment, which is the
+  failure of CI. In each run the requests of the frame carried the host of its
+  address, so the host had not loaded the frame again, and the recorder held
+  them, the list of the definitions among them: the moment was wrong, not the
+  host or the recorder. In CI the two jobs that failed were those in which the
+  overview said soonest that Cluster API is not installed, 150 and 56 ms from
+  its opening to the next line of their logs, against 360 to 500 ms in the
+  three that passed, which fits a frame that had listed the definitions before
+  the moment. The step now counts from the moment at which it opens the
+  cluster, by the host that the id of the cluster in the catalog gives the
+  frame, read before the frame opens and checked against it once it has
+  opened, and it wants there the reads of the definitions, the list from which
+  both pages say that Cluster API is not installed and its watch, in the place
+  of any request. No unit case holds it: the defect was the moment at which the
+  step read its clock against the start of the frame, which the order of the
+  calls of the step and the speed of the frame decide, and a function that took
+  the requests and the moment would be given the moment. The step passed in 17
+  runs in a row on the worker, in three fresh profiles, the whole session in
+  each, the last with the planted write, beside step 10, which failed as
+  planted, and step 11 alone 14 times; the nine that printed the requests
+  counted both reads of the definitions, the list and its watch, and in two of
+  them a count from the moment at which the sidebar showed would have held no
+  request and one. With the recorder stopped just before the step opens the
+  cluster, as a recorder that does not see the frame, the step failed on that
+  check.
+- **The table of "Why" taken in.** The three commits of its fix, made on a
+  branch of their own from a3a8111, are taken in as they were, and their cases
+  of the stylesheet pass here; the point on step 2 of the third round, above,
+  records the change.
+
+What the fourth fix round leaves. What only CI shows: step 11 on the runners of
+the five jobs of the run of the screenshots, and the screenshots of the check
+of the themes with the table of "Why" as it is now.
