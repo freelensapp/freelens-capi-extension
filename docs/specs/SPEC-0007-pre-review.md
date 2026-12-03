@@ -4495,7 +4495,8 @@ fixing it:
   same picture byte for byte, since the entries of the sidebar on the demo open the page of the Clusters in `default`,
   as its own entry does: "Screenshots" says of a file of a theme that is the same picture as one before it which, from
   the digest of its bytes. A restricted session cut by a signal leaves its identity on the cluster of the definitions,
-  which the next start of that session removes before it makes it again (TESTING.md, "Safety"). After a Ctrl-C with
+  its namespace, its ServiceAccount, five ClusterRoles and two ClusterRoleBindings, which the next start of that session
+  removes before it makes it again, as its code already did (TESTING.md, "Safety"). After a Ctrl-C with
   `pnpm` in front, `pnpm` ends at once and the prompt comes back while the command ends about a second later with 3,
   which TRY-IT.md and TESTING.md now say, with the third form giving the report of the command only with the same
   `--theme`, `--cluster` and `--walk-only`.

@@ -1225,15 +1225,18 @@ The scripts follow the rules of the kit for development and tests, and those
 of SPEC-0002:
 
 - **What a run that was cut leaves on a cluster.** A restricted session that a
-  signal cut, in a run of the pass as in a session alone, leaves its identity
-  on the cluster of the definitions: its namespace with its ServiceAccount,
-  five ClusterRoles and two bindings, all named `freelens-capi-restricted`,
-  as a run on a workstation found. They stay until `pnpm e2e:cluster:down` or
-  the next start of that session, which removes them first, the roles and the
-  bindings by the label of the identity and the namespace with the
-  ServiceAccount, with its kubeconfig files, before it makes them again
-  (`removeLeftovers` of `integration/__tests__/clusters-restricted.tests.ts`).
-  The token of the identity lasts an hour.
+  signal cut, whose own end then does not run, leaves its identity on the
+  cluster of the definitions, as a run on a workstation found: the namespace
+  and the ServiceAccount `freelens-capi-restricted`, and five ClusterRoles and
+  two ClusterRoleBindings named after it, such as
+  `freelens-capi-restricted-definitions`. They stay until
+  `pnpm e2e:cluster:down` or the next start of that session, which removes
+  them first, the roles and the bindings by the label of the identity and the
+  namespace with the ServiceAccount, with its kubeconfig files, before it makes
+  them again (`removeLeftovers` of
+  `integration/__tests__/clusters-restricted.tests.ts`). Under the command of
+  the pass the file with the token of the identity is in the profile, which
+  the end of the theme removes; the token lasts an hour.
 
 - **A private state folder.** `$XDG_STATE_HOME/freelens-capi-extension`, or
   `~/.local/state/freelens-capi-extension`, readable by the user alone, refused
