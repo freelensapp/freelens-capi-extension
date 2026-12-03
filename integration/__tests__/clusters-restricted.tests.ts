@@ -101,6 +101,7 @@ import {
   selectNamespaces,
 } from "./extension-helpers";
 import { EXPECTED_PANELS, parsedGroup } from "./overview-expectations";
+import { expandRootEntry } from "./pre-review-walk";
 import {
   accessObjects,
   accessReviews,
@@ -470,6 +471,9 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
   async function shot(name: string, { scrolled = false }: { readonly scrolled?: boolean } = {}) {
     if (screenshotsFolder() === undefined) return;
     makeScreenshotsFolder();
+    // "Cluster API" expanded, as the walks expand it, so that the screenshot shows the entry of the page that is open:
+    // the storage of the sidebar is one for each cluster, and the cluster of the identity has its own (SPEC-0007, P12).
+    await expandRootEntry(opened().frame);
     // No tooltip open, and the page at its top as the walk photographs, unless the case scrolled the view itself to what
     // it photographs, whose scroll the screenshot keeps (SPEC-0007, P12).
     expect(await settleForShot(opened().session.window, { keepScroll: scrolled }), `restricted-${name}.png`).toEqual(

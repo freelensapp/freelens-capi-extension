@@ -1734,9 +1734,11 @@ export async function checkKeyboard(
 
 // Expands the root entry of the sidebar, "Cluster API", at the start of a walk, before its first screenshot, so that
 // every screenshot shows the entry of the page that is open, which the host draws only while its parent is expanded,
-// and which a new profile does not keep, while its storage of the sidebar keeps it for the rest of the walk (P12): the
-// link of the root entry is clicked only while its first child is not drawn, and opens the page of the Clusters before
-// the first entry of the walk opens its own way.
+// and which a new profile does not keep, while its storage of the sidebar, one for each cluster, keeps it for the rest
+// of the walk (P12): the link of the root entry is clicked only while its first child is not drawn, and a click on an
+// entry with children toggles it and opens no page, since the host prevents the navigation of its link
+// (`sidebar-item.tsx` of Freelens 2.1.0, `onClick`). The restricted session expands it the same way in the frame of the
+// cluster of its identity, whose storage is its own.
 export async function expandRootEntry(frame: Frame): Promise<void> {
   const root = entryBeforeOpening(extensionPageAddress("")) ?? "";
   const sidebar = frame.getByTestId(CLUSTER_SIDEBAR);
