@@ -129,13 +129,13 @@ export interface Shot {
 }
 
 // The element that a screenshot shows away from the top of its page, by its selector, and what brings it into the
-// window (P12): the walk, which scrolls it to the top of the window (`start`) or to its middle (`center`), and reads back
-// that its box meets the window; or the page itself (`page`), as the page of the tree brings the selected node into view
-// as its details open, and the walk reads back that it lies inside the window from its top to its bottom. The scrollers
-// that hold it keep their scroll, and every other is reset to its top.
+// window (P12): the walk, which scrolls it to the top of the window (`start`), or the page itself (`page`), as the page
+// of the tree brings the selected node into view as its details open. The walk reads back that it shows from its top to
+// its bottom, by what the page draws there, so that what covers it counts as outside the window. The scrollers that hold
+// it keep their scroll, and every other is reset to its top.
 export interface Kept {
   readonly selector: string;
-  readonly by: "start" | "center" | "page";
+  readonly by: "start" | "page";
 }
 
 // The row of the selected node of the tree, which the page of the tree scrolls into view as the details of the node open,
@@ -155,13 +155,12 @@ export function oneViewByDesign(file: string, other: string): boolean {
   return ONE_VIEW_BY_DESIGN.some((files) => files.includes(file) && files.includes(other));
 }
 
-// The list of the Clusters that need a look, below the fold of the overview, which a screenshot of its own keeps in view
-// from its head, on the cluster of the definitions and on the demo cluster (P12; SPEC-0006, P6).
-export const OVERVIEW_LIST = '[data-testid="capi-overview-page"] .ItemListLayout';
-
-// The empty state that the list of the overview draws where a search leaves no row, below the fold of its page, which
-// the screenshot of that state keeps in view (P12).
-export const OVERVIEW_EMPTY_STATE = '[data-testid="capi-overview-page"] .NoItems';
+// The toolbar of the list of the Clusters that need a look, the head of the list, below the fold of the overview, with
+// the title of the list, its count and its search: the screenshots of the list keep it in view at the top of the window,
+// the rows of the list under it, on the cluster of the definitions and on the demo cluster, and so does the screenshot of
+// the search that matches nothing, the empty state of the list under it (P12; SPEC-0006, P6). The toolbar and not the
+// list, which is taller than the page in a window 900 px high and never shows to its bottom.
+export const OVERVIEW_LIST_TOOLBAR = '[data-testid="capi-overview-page"] .ItemListLayout > .header';
 
 // What an entry opens: the page of the Clusters, with the Cluster whose details are open; the page of the tree, with its
 // Cluster and the node whose details are open; the overview, with the value of its filter; or the list of the host for
@@ -651,10 +650,10 @@ export const OVERVIEW_ENTRIES: readonly Entry[] = [
     rules: ["nested-links", "empty-cells", "one-line", "tooltips", "overlap", "raw-digits", "colors", "contrast"],
     window: true,
     expects: [],
-    // The page from its top at every size, and its list, below the fold, from its head (P12).
+    // The page from its top at every size, and its list, below the fold, from its toolbar (P12).
     shots: [
       { widths: PAGE_WIDTHS },
-      { part: "list", widths: BASE_WIDTH, keep: { selector: OVERVIEW_LIST, by: "start" } },
+      { part: "list", widths: BASE_WIDTH, keep: { selector: OVERVIEW_LIST_TOOLBAR, by: "start" } },
     ],
     judgment: [CUT_VALUES, WORDS, AT_A_GLANCE],
   },
@@ -670,8 +669,9 @@ export const OVERVIEW_ENTRIES: readonly Entry[] = [
     rules: ["nested-links", "overlap", "empty-state"],
     window: false,
     expects: [],
-    // The empty state of the list, below the fold of the page, in the middle of the window.
-    shots: [{ widths: BASE_WIDTH, keep: { selector: OVERVIEW_EMPTY_STATE, by: "center" } }],
+    // The toolbar of the list, with the words searched and its count, at the top of the window, and the empty state of
+    // the list under it, below the fold of the page.
+    shots: [{ widths: BASE_WIDTH, keep: { selector: OVERVIEW_LIST_TOOLBAR, by: "start" } }],
     judgment: [WORDS],
   },
   {
@@ -711,7 +711,7 @@ export const OVERVIEW_ENTRIES: readonly Entry[] = [
     rules: ["nested-links", "empty-cells", "one-line", "tooltips", "overlap", "raw-digits", "colors", "contrast"],
     window: true,
     expects: [],
-    shots: [{ part: "list", widths: BASE_WIDTH, keep: { selector: OVERVIEW_LIST, by: "start" } }],
+    shots: [{ part: "list", widths: BASE_WIDTH, keep: { selector: OVERVIEW_LIST_TOOLBAR, by: "start" } }],
     judgment: [CUT_VALUES, WORDS],
   },
 ];
@@ -925,7 +925,7 @@ export const DEMO_ENTRIES: readonly Entry[] = [
     rules: ["nested-links", "empty-cells", "one-line", "tooltips", "overlap", "raw-digits", "colors", "contrast"],
     shots: [
       { widths: PAGE_WIDTHS },
-      { part: "list", widths: BASE_WIDTH, keep: { selector: OVERVIEW_LIST, by: "start" } },
+      { part: "list", widths: BASE_WIDTH, keep: { selector: OVERVIEW_LIST_TOOLBAR, by: "start" } },
     ],
     judgment: [CUT_VALUES, WORDS, AT_A_GLANCE],
     walkthrough: "Walk through the overview 1",

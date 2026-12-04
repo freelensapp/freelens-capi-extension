@@ -476,16 +476,23 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     // the storage of the sidebar is one for each cluster, and the cluster of the identity has its own (SPEC-0007, P12).
     await expandRootEntry(opened().frame);
 
-    // The element that tells the state of the name, away from the top of the page, scrolled into view (SPEC-0007, P12).
-    const scrolledTo = SHOTS_KEPT_IN_VIEW[name];
+    // The element that tells the state of the name, away from the top of the page, scrolled into view: to the top of the
+    // window, or as little as it needs (SPEC-0007, P12).
+    const kept = SHOTS_KEPT_IN_VIEW[name];
 
-    if (scrolledTo !== undefined) await opened().frame.locator(scrolledTo).first().scrollIntoViewIfNeeded(viewTimeout);
+    if (kept !== undefined) {
+      const element = opened().frame.locator(kept.selector).first();
+
+      if (kept.start) await element.evaluate((node) => node.scrollIntoView({ block: "start" }), undefined, viewTimeout);
+      else await element.scrollIntoViewIfNeeded(viewTimeout);
+    }
     // No tooltip open, no focus, and the page at its top as the walk photographs, but the scrollers that hold the element
-    // that tells the state of the name, whose scroll the screenshot keeps, that element read back in the window
-    // (SPEC-0007, P12).
-    expect(await settleForShot(opened().session.window, { keepScroll: scrolledTo }), `restricted-${name}.png`).toEqual(
-      [],
-    );
+    // that tells the state of the name, whose scroll the screenshot keeps, that element read back from its top to its
+    // bottom, by what the page draws there (SPEC-0007, P12).
+    expect(
+      await settleForShot(opened().session.window, { keepScroll: kept?.selector }),
+      `restricted-${name}.png`,
+    ).toEqual([]);
     await shoot(opened().session.window, `restricted-${name}.png`);
   }
 

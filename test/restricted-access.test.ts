@@ -122,12 +122,12 @@ function providerKindsOfTheFixtures(): string[] {
 }
 
 describe("the screenshots of the restricted session that keep an element in view (SPEC-0007, P12)", () => {
-  it("scroll to the element that tells the state of their name below the fold: the notice of the Clusters refused over the whole cluster, and the part of the providers of the overview where cases 10, 11 and 12 say their refusals", () => {
+  it("scroll to the element that tells the state of their name below the fold: the notice of the Clusters refused over the whole cluster as little as it needs, and the heading of the part of the providers of the overview, where cases 10, 11 and 12 say their refusals, to the top of the window, the same place in the three", () => {
     expect(SHOTS_KEPT_IN_VIEW).toEqual({
-      "clusters-restricted": '[data-testid="capi-notice-list-restricted"]',
-      "overview-inventory-refused": '[data-testid="capi-overview-providers"]',
-      "overview-definitions-refused": '[data-testid="capi-overview-providers"]',
-      "overview-providers-refused": '[data-testid="capi-overview-providers"]',
+      "clusters-restricted": { selector: '[data-testid="capi-notice-list-restricted"]', start: false },
+      "overview-inventory-refused": { selector: '[data-testid="capi-overview-providers"] > h6', start: true },
+      "overview-definitions-refused": { selector: '[data-testid="capi-overview-providers"] > h6', start: true },
+      "overview-providers-refused": { selector: '[data-testid="capi-overview-providers"] > h6', start: true },
     });
   });
 });

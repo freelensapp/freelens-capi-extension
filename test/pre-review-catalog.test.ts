@@ -22,8 +22,7 @@ import {
   nodePartsOf,
   ONE_VIEW_BY_DESIGN,
   OVERVIEW_COLUMN_IDS,
-  OVERVIEW_EMPTY_STATE,
-  OVERVIEW_LIST,
+  OVERVIEW_LIST_TOOLBAR,
   oneViewByDesign,
   PENDING_UNTIL,
   PENDING_VIEWS,
@@ -430,14 +429,14 @@ describe("the details of the nodes that the walk opens (SPEC-0007, P7)", () => {
       "overview-holds-machine-list.png",
     ]);
     expect(holds.flatMap((entry) => entry.shots.map((shot) => shot.keep))).toEqual([
-      { selector: OVERVIEW_LIST, by: "start" },
+      { selector: OVERVIEW_LIST_TOOLBAR, by: "start" },
     ]);
   });
 
-  it("photograph the list of the Clusters that need a look, below the fold of the overview, from its head, kept in view, on the cluster of the definitions and on the demo cluster, the entry keeping its name (P12)", () => {
+  it("photograph the list of the Clusters that need a look, below the fold of the overview, from its toolbar at the top of the window, on the cluster of the definitions and on the demo cluster, the entry keeping its name, and so the search that matches nothing, its words and its count above the empty state (P12)", () => {
     const lists = CATALOG.flatMap((entry) =>
       entry.shots
-        .filter((shot) => shot.keep?.selector === OVERVIEW_LIST)
+        .filter((shot) => shot.keep?.selector === OVERVIEW_LIST_TOOLBAR)
         .map(
           (shot) =>
             `${entryName(entry)}: ${shotName(entry, shot, 1280)} ${JSON.stringify(shot.widths)} ${shot.keep?.by}`,
@@ -446,19 +445,12 @@ describe("the details of the nodes that the walk opens (SPEC-0007, P7)", () => {
 
     expect(lists).toEqual([
       "overview every-state: overview-every-state-list.png [1280] start",
+      "overview no-match: overview-no-match.png [1280] start",
       "overview holds-machine list: overview-holds-machine-list.png [1280] start",
       "overview demo: overview-demo-list.png [1280] start",
     ]);
-    expect(OVERVIEW_LIST).toBe('[data-testid="capi-overview-page"] .ItemListLayout');
-  });
-
-  it("keep in view, in the screenshot of the overview whose search matches nothing, the empty state of its list, below the fold of the page, which the walk scrolls to the middle of the window (P12)", () => {
-    expect(
-      CATALOG.filter((entry) => entry.place === "overview" && entry.state === "no-match").flatMap((entry) =>
-        entry.shots.map((shot) => shot.keep),
-      ),
-    ).toEqual([{ selector: OVERVIEW_EMPTY_STATE, by: "center" }]);
-    expect(OVERVIEW_EMPTY_STATE).toBe('[data-testid="capi-overview-page"] .NoItems');
+    // The toolbar of the list of the host, its head, and not the list, which is taller than the page at 900 px.
+    expect(OVERVIEW_LIST_TOOLBAR).toBe('[data-testid="capi-overview-page"] .ItemListLayout > .header');
   });
 
   it("keep, in each screenshot of the details of a node that the walk selects, the list of the tree at that node, which the page brings into view, and in no other screenshot of the tree (P12)", () => {

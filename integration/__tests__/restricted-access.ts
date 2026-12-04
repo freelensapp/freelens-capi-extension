@@ -151,16 +151,20 @@ export const NAMED_DEFINITIONS = [
   MACHINE_TEMPLATE_DEFINITION,
 ] as const;
 
+// The heading of the part of the providers of the overview, "Providers (<n>)", its first line.
+const PROVIDERS_HEADING = '[data-testid="capi-overview-providers"] > h6';
+
 // The screenshots of the session whose state the page tells away from its top, by their names, and the element that
-// tells it, which the session scrolls into view before the screenshot and keeps there, read back in the window by
-// `settle` (SPEC-0007, P12): the notice that the case of the Clusters refused over the whole cluster waits for, under the
-// notices of the other kinds, and the part of the providers of the overview, where cases 10, 11 and 12 say their
-// refusals.
-export const SHOTS_KEPT_IN_VIEW: Readonly<Record<string, string>> = {
-  "clusters-restricted": '[data-testid="capi-notice-list-restricted"]',
-  "overview-inventory-refused": '[data-testid="capi-overview-providers"]',
-  "overview-definitions-refused": '[data-testid="capi-overview-providers"]',
-  "overview-providers-refused": '[data-testid="capi-overview-providers"]',
+// tells it, which the session scrolls into view before the screenshot and keeps there, read back by `settle` from its top
+// to its bottom (SPEC-0007, P12): the notice that the case of the Clusters refused over the whole cluster waits for,
+// under the notices of the other kinds, scrolled as little as it needs; and the heading of the part of the providers of
+// the overview, where cases 10, 11 and 12 say their refusals, scrolled to the top of the window (`start`), under the
+// strip of the tabs, so that the three show the part from its heading, whatever its length.
+export const SHOTS_KEPT_IN_VIEW: Readonly<Record<string, { readonly selector: string; readonly start: boolean }>> = {
+  "clusters-restricted": { selector: '[data-testid="capi-notice-list-restricted"]', start: false },
+  "overview-inventory-refused": { selector: PROVIDERS_HEADING, start: true },
+  "overview-definitions-refused": { selector: PROVIDERS_HEADING, start: true },
+  "overview-providers-refused": { selector: PROVIDERS_HEADING, start: true },
 };
 
 // What the page of the Clusters reads, that of SPEC-0004 alone: its kinds, the infrastructure cluster and the
