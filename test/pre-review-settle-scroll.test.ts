@@ -384,6 +384,28 @@ describe("the element that a screenshot keeps in view, read by what the page dra
     expect(await settle(windowOfDocument(), { keepScroll: selector })).toEqual([]);
   }, 20000);
 
+  // A cover drawn in an opaque color whose last number is 0, black as a dark theme of high contrast draws its surfaces,
+  // or yellow: three values and no alpha, so it draws, and the toolbar under it does not show.
+  it("counts as a cover a notification drawn in black or in yellow, opaque colors whose last number is 0", async () => {
+    const toolbar = boxed(document.createElement("div"), 50, 64);
+    const notifications = placed(document.createElement("div"), 700, 40, 324, 60);
+    const selector = '[data-testid="capi-overview-page"] .header';
+
+    toolbar.className = "header";
+    notifications.className = "Notifications";
+    notifications.style.backgroundColor = "rgb(0, 0, 0)";
+    tabLayout(toolbar);
+    document.body.append(notifications);
+
+    expect(await settle(windowOfDocument(), { keepScroll: selector })).toEqual([
+      `the element that the screenshot shows is covered at its top by div.Notifications: ${selector}`,
+    ]);
+    notifications.style.backgroundColor = "rgb(255, 255, 0)";
+    expect(await settle(windowOfDocument(), { keepScroll: selector })).toEqual([
+      `the element that the screenshot shows is covered at its top by div.Notifications: ${selector}`,
+    ]);
+  }, 20000);
+
   // The details of a node over the tree: the drawer covers the right part of the row of the selected node, whose left
   // part shows from its top to its bottom.
   it("takes the row of the selected node for shown when its left part shows from its top to its bottom, the drawer of the details over its right part", async () => {

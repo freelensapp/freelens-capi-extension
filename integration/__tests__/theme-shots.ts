@@ -226,13 +226,27 @@ async function readFrame(frame: Frame, { keepScroll: keep }: KeptInView): Promis
           return view;
         };
 
+        // A color is clear when it is empty, `transparent`, or of an alpha of zero: the fourth value of a function
+        // written with commas, `rgba(0, 0, 0, 0)`, or the value after its `/`, `rgb(0 0 0 / 0)`. Three values and no
+        // `/` are an opaque color, whatever its numbers.
+        const clear = (color: string) => {
+          const value = color.trim();
+          const inside = /^[a-z-]+\((.*)\)$/i.exec(value)?.[1];
+
+          if (value === "" || value === "transparent") return true;
+          if (inside === undefined) return false;
+
+          const values = inside.split(",");
+          const alpha = inside.includes("/") ? inside.slice(inside.lastIndexOf("/") + 1) : values[3];
+
+          return alpha !== undefined && values.length <= 4 && Number.parseFloat(alpha) === 0;
+        };
+
         // Whether an element draws something of its own over its box, read on its computed style and never on a class
         // or a name of the host: a background color that is not transparent or a background image, a border, an outline
         // or a shadow, or text, an image, an SVG, a canvas or a video of its own. An element that draws nothing, such as
         // the areas of the host that take the pointer to resize the sidebar of the frame or the drawer of the details,
         // each 12 px wide over the edge of what it resizes, lets a point through to the element under it.
-        const clear = (color: string) =>
-          color === "" || color === "transparent" || /[,/]\s*0(?:\.0*)?%?\s*\)$/.test(color.trim());
         const sides = ["top", "right", "bottom", "left"];
         const draws = (element: Element) => {
           if (element.namespaceURI === "http://www.w3.org/2000/svg") return true;
