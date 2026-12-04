@@ -293,32 +293,45 @@ async function readFrame(frame: Frame, { keepScroll: keep }: KeptInView): Promis
         // of the window or where the page draws nothing of the frame or an ancestor of the element; or covered by the
         // first element that draws something there and does not hold the element kept, named by the outermost element
         // that holds it and does not hold the element kept, by its test id or by its tag and its first class.
+        // Every point lies 2 px inside the part of the element that it reads, on each side, never 1 px: the edges 2 px
+        // inside the top and the bottom of the element, the lines from 2 px inside the left to 2 px inside the right of
+        // their part, beside the drawer as well; that part is empty, and not inside the window, under 4 px. Chromium
+        // gives at a point every element whose box meets the square of one pixel from it, [x, x + 1) by [y, y + 1), so
+        // a point 1 px inside the bottom of a box that ends a fraction of a pixel past the edge of what clips it, as
+        // the row of the selected node at 806.4 in a list and a layout that end at 806, reads the dock of the host
+        // under that edge, which a full pass refused for a cover (SPEC-0007, "Notes and deviations").
+        const inset = 2;
         const hidden = (element: Element): string | undefined => {
           const box = element.getBoundingClientRect();
           const view = visible(element);
           let left = Math.max(box.left, view.left);
           let right = Math.min(box.right, view.right);
 
-          if (right - left < 2 || Math.min(box.bottom, view.bottom) - Math.max(box.top, view.top) < 2) {
+          if (right - left < 2 * inset || Math.min(box.bottom, view.bottom) - Math.max(box.top, view.top) < 2 * inset) {
             return "not inside the window";
           }
 
           for (const drawer of document.querySelectorAll(".Drawer")) {
             const over = drawer.getBoundingClientRect();
 
-            if (drawer.contains(element) || over.width <= 0 || over.top > box.top + 1 || over.bottom < box.bottom - 1)
+            if (
+              drawer.contains(element) ||
+              over.width <= 0 ||
+              over.top > box.top + inset ||
+              over.bottom < box.bottom - inset
+            )
               continue;
             if (over.right <= left || over.left >= right) continue;
 
             const [from, to] = over.left - left >= right - over.right ? [left, over.left] : [over.right, right];
 
-            if (to - from >= 2) [left, right] = [from, to];
+            if (to - from >= 2 * inset) [left, right] = [from, to];
           }
 
-          const lines = [0, 0.25, 0.5, 0.75, 1].map((at) => left + 1 + (right - left - 2) * at);
+          const lines = [0, 0.25, 0.5, 0.75, 1].map((at) => left + inset + (right - left - 2 * inset) * at);
           const edges = [
-            ["top", box.top + 1],
-            ["bottom", box.bottom - 1],
+            ["top", box.top + inset],
+            ["bottom", box.bottom - inset],
           ] as const;
           const own = (drawn: Element | null) => drawn !== null && element.contains(drawn);
 

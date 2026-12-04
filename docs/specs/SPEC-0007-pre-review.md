@@ -1688,8 +1688,14 @@ under "For human judgment".
   vertical lines spread across the part of it that lies inside the window
   and inside the clips of its ancestors, never across its whole box, which
   can reach under the sidebar of the frame past the edge of the list that
-  clips it (`elementsFromPoint` at its top and at its bottom); that part
-  empty is not inside the window. Each of those points is read first against the part of the
+  clips it (`elementsFromPoint` at its top and at its bottom). Every point
+  lies 2 px inside that part on each side, never 1 px: the edges 2 px inside
+  the top and the bottom of the element, the lines from 2 px inside the left
+  to 2 px inside the right of their part, since Chromium gives at a point
+  every element whose box meets the square of one pixel from it, [x, x + 1)
+  by [y, y + 1), and a point 1 px inside the bottom of a box that ends a
+  fraction of a pixel past the edge of what clips it reads what lies under
+  that edge; that part, under 4 px, is empty, and not inside the window. Each of those points is read first against the part of the
   window where the element can show, the window cut by each ancestor that
   clips what it holds: a point outside it is not inside the window,
   whatever the page draws there, as where the `main` of the tab layout of
@@ -4859,6 +4865,32 @@ them:
   the sidebar, and a case an element that draws something at their place, still a cover. What that rule cannot see: an
   element is read on its own computed style, so one that draws only through `::before` or `::after` lets the point
   through, and one that an opacity of 0 hides still covers.
+  The full pass of the head of the next round, `c7a38eb`, 47417277736, no longer refused the pages of those areas, but
+  refused three pages "covered at its bottom by div.main-layout-module__footer---nGaS", whose screenshots show each
+  element whole, its last row of pixels just above the top border of the dock of the host:
+  `node-details-demo-md-machinehealthcheck.png` on the demo, in the three themes where the MachineHealthCheck of the
+  control plane is the last row of the tree, the list scrolled to its end; `node-details-no-status-ipaddress.png` on
+  the definitions, in both themes of high contrast; and, in the restricted session, `restricted-clusters-restricted.png`,
+  its notice of the Clusters, case 1. A probe on a throwaway branch, the read of `c7a38eb` writing into its words its
+  geometry, the element drawn, the boxes of the footer, the clips and the first elements of the stack, 47421680452
+  (four walks of the demo) and 47421875559 (the walk on the definitions in `high-contrast:dark`), gave the same in all
+  five, at 1205 by 839 CSS pixels of the frame: the row of the selected node at [200, 773.4, 1189, 806.4], its clips,
+  the list and the contents of the layout, ending at 806, and from 806 the footer of the layout, the dock, its tabs with
+  a top border of 1 px and the area that resizes the dock; at the point 1 px inside the bottom of the row, (201, 805.4),
+  the stack held that area, the area that resizes the sidebar, the tabs of the dock, the dock and the footer, and only
+  then the row. So Chromium gives at a point every element whose box meets the square of one pixel from it, [x, x + 1)
+  by [y, y + 1), and a box that ends a fraction of a pixel past the edge of what clips it puts the point 1 px inside
+  its bottom on the element past that edge; the square is open at its far side, since the line at 479 beside a drawer
+  from 480 is not covered (`node-details-demo-md-cluster` passes in every theme of 47417277736). Decided under the
+  delegation for M1: every point of the read lies at least 2 px inside the part of the element that it reads, on each
+  side, the edges 2 px inside the top and the bottom of the element and the five lines from 2 px inside the left to
+  2 px inside the right of their part, beside the drawer as well, never 1 px, and that part, under 4 px, is empty, not
+  inside the window; the fake of the stack of the cases gives the elements whose box meets that square and that no
+  clip hides there, in the same order as before, and a case reproduces the probe, cut to the window of jsdom, a row
+  whose box ends 0.4 px past the bottom of the list that clips it and the footer of the layout from that bottom, with
+  a child that draws its top border, which fails on the read of `c7a38eb` with "covered at its bottom by" the footer.
+  Decided while implementing: the drawer of the details lies over the element from its top to its bottom when it
+  reaches the two edges of the read, 2 px inside them. What that rule cannot see is said below.
 - Each element kept clear of what covers it. The narrowest way: the element kept in view becomes the toolbar of the
   list of the overview and the heading of its part of the providers, each scrolled to the top of the window of the
   page, which scrolls inside the `main` of the tab layout of the host, under the strip of the tabs and its margin, so
@@ -4896,8 +4928,11 @@ them:
   so an element of the root frame over the frame of the cluster, such as a notification of the root frame, is not
   seen; `elementsFromPoint` leaves out an element with `pointer-events: none`, so such a cover passes, the tooltips
   being caught apart by the check of the open tooltips; the five lines read the top and the bottom of the element, so a
-  cover over the middle of a tall element alone passes; and `settle` reads once before the screenshot, so a cover drawn
-  after that read passes. The words of a failure are taken from the first line that fails, top edge first, so they
+  cover over the middle of a tall element alone passes; `settle` reads once before the screenshot, so a cover drawn
+  after that read passes; and every point lies 2 px inside the part of the element that it reads, so a cut or a cover
+  of less than 2 px at an edge, where the boxes of the host meet at a fraction of a pixel, is not seen, but for one of
+  more than 1 px at the bottom or at the right, which the square of the point there reaches, read as a cover by what
+  the square meets past that edge. The words of a failure are taken from the first line that fails, top edge first, so they
   name what is drawn there, which may be a small element and not what covers most of the element. `nodeByRole` off the
   demo: with no node of the control plane it picks the first node of the kind in the order of the tree, so the order
   of the names; with two control planes under the Cluster, the object of the first in the order of the tree; and while
