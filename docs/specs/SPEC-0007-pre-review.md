@@ -1683,23 +1683,60 @@ under "For human judgment".
   a session.
 - **What a screenshot keeps in view.** A screenshot of an entry or of a
   session whose state the page tells below the fold scrolls the element
-  that tells it into view, keeps that scroll, and reads back that the box of
-  that element meets the window; the scrollers that hold it keep their
-  scroll, and every other is reset. The one exception: the details of a
-  node, whose page brings the selected node into view as they open; there
-  the list of the tree keeps that scroll, and the walk reads back that the
-  row of the selected node lies inside the window, from its top to its
-  bottom. Every screenshot that keeps a scroll, with the element that it
-  shows:
+  that tells it into view, keeps that scroll, and reads back that the page
+  draws that element from its top to its bottom, on every one of five
+  vertical lines spread across the part of it that lies inside the window
+  and inside the clips of its ancestors, never across its whole box, which
+  can reach under the sidebar of the frame past the edge of the list that
+  clips it (`elementsFromPoint` at its top and at its bottom). Every point
+  lies 2 px inside that part on each side, never 1 px: the edges 2 px inside
+  the top and the bottom of the element, the lines from 2 px inside the left
+  to 2 px inside the right of their part, since Chromium gives at a point
+  every element whose box meets the square of one pixel from it, [x, x + 1)
+  by [y, y + 1), and a point 1 px inside the bottom of a box that ends a
+  fraction of a pixel past the edge of what clips it reads what lies under
+  that edge; that part, under 4 px, is empty, and not inside the window. Each of those points is read first against the part of the
+  window where the element can show, the window cut by each ancestor that
+  clips what it holds: a point outside it is not inside the window,
+  whatever the page draws there, as where the `main` of the tab layout of
+  the host clips the page under the strip of the tabs and its margin; a
+  point inside it that the page draws with another element is covered by
+  that element, a notification at the top right of the window or anything
+  fixed or sticky above it, which counts as outside the window too. What
+  the page draws at a point is the first element of the stack there that
+  draws something, read on its computed style and never on a class or a
+  name of the host: a background color that is not transparent or a
+  background image, a border, an outline, a shadow, or text, an image, an
+  SVG, a canvas or a video of its own; the element kept, an element inside
+  it and an element that holds it end the search whether they draw or not.
+  An element that draws nothing lets the point through to the element
+  under it, as the areas of the host that take the pointer to resize the
+  sidebar of the frame and the drawer of the details do, each 12 px wide
+  over the edge of what it resizes, over the two ends of the row of the
+  selected node. The words of a failure name the element and, for a cover,
+  what the page draws over it. The scrollers that
+  hold it keep their scroll, and every other is reset. The details of a
+  node are the one page that brings the element into view itself, the
+  selected node, as they open; there the list of the tree keeps that
+  scroll, and the row of the selected node is read back the same way, by
+  the part of it beside the drawer of the details, which covers its right
+  part by design: the five lines are spread over that part, which must not
+  be empty. An element taller than the window never shows to its bottom,
+  so a screenshot keeps the head of what it shows, the toolbar of a list
+  or the heading of a part, at the top of the window of the page, the top
+  of the `main` of the tab layout of the host, under the strip of the tabs
+  and its margin, which nothing covers and which clips the page above it.
+  Every screenshot that keeps a scroll, with
+  the element that it shows:
 
-  | Screenshot                                                                                                                              | The element that it shows                                                                    | Brought into view by                      |
-  | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------- |
-  | `node-details-<state>-<kind>.png`, of a node that the walk selects (31 entries)                                                         | The row of the selected node, `[data-testid="capi-tree"] [role="row"][aria-selected="true"]` | The page of the tree, as the details open |
-  | `overview-no-match.png`                                                                                                                 | The empty state of the list that the search leaves, `.NoItems` of the overview               | The walk, to the middle of the window     |
-  | `overview-every-state-list.png`, `overview-demo-list.png`, `overview-holds-machine-list.png`                                            | The list of the Clusters that need a look, `.ItemListLayout` of the overview, from its head  | The walk, to the top of the window        |
-  | `restricted-clusters-restricted.png`                                                                                                    | The notice that the case waits for, `capi-notice-list-restricted`, the mark not counted      | The restricted session                    |
-  | `restricted-overview-definitions-refused.png`, `restricted-overview-inventory-refused.png`, `restricted-overview-providers-refused.png` | The part of the providers, `capi-overview-providers`                                         | The restricted session                    |
-  | `kamaji-tenant-link.png`                                                                                                                | The row Tenant of the details, `capi-details-tenant`                                         | The session of the two extensions         |
+  | Screenshot                                                                                                                              | The element that it shows                                                                                                                         | Brought into view by                             |
+  | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+  | `node-details-<state>-<kind>.png`, of a node that the walk selects (31 entries)                                                         | The row of the selected node, `[data-testid="capi-tree"] [role="row"][aria-selected="true"]`                                                      | The page of the tree, as the details open        |
+  | `overview-no-match.png`                                                                                                                 | The toolbar of the list, with the words searched and its count, `.ItemListLayout > .header` of the overview, the empty state of the list under it | The walk, to the top of the window               |
+  | `overview-every-state-list.png`, `overview-demo-list.png`, `overview-holds-machine-list.png`                                            | The list of the Clusters that need a look from its toolbar, `.ItemListLayout > .header` of the overview                                           | The walk, to the top of the window               |
+  | `restricted-clusters-restricted.png`                                                                                                    | The notice that the case waits for, `capi-notice-list-restricted`, the mark not counted                                                           | The restricted session, as little as it needs    |
+  | `restricted-overview-definitions-refused.png`, `restricted-overview-inventory-refused.png`, `restricted-overview-providers-refused.png` | The part of the providers from its heading, `[data-testid="capi-overview-providers"] > h6`                                                        | The restricted session, to the top of the window |
+  | `kamaji-tenant-link.png`                                                                                                                | The row Tenant of the details, `capi-details-tenant`                                                                                              | The session of the two extensions                |
 
   The walk takes them from the catalog (`keep` of a screenshot), and the
   restricted session from `SHOTS_KEPT_IN_VIEW` of
@@ -1708,13 +1745,17 @@ under "For human judgment".
   from the kit, which asks a screenshot of the details of every object of
   the demo cluster: the walk opens and checks the details of every node of
   both trees of the demo, and photographs one node of each kind in each
-  tree: the node of that kind whose name is the shortest, then the first of
-  those by their names (`nodeByName` of the catalog), so that two runs and
-  two themes photograph the same object, the object of the control plane,
-  which the topology names `<cluster>-<random>`, before those of the
-  workers, `<cluster>-<topology>-<random>`; the order of the tree among the
-  objects of one kind is that of their names, whose random suffix differs
-  from one demo cluster to the next. On the cluster of the definitions,
+  tree: the object of that kind that belongs to the control plane, by its
+  role in the tree (`nodeByRole` of the catalog), the node under the node
+  of the control plane or the one that bears its name, its
+  MachineHealthCheck, which the topology names after the object that it
+  checks; of a kind of which the control plane has no object, the first of
+  its kind in the order of the tree, which each tree of the demo holds
+  once. So two runs and two themes photograph the same object: the order
+  of the tree among the objects of one kind is that of their names, whose
+  random suffix differs from one demo cluster to the next, and the
+  shortest name is, in the tree of `freelens-capi-mp`, that of an object
+  of its MachinePool. On the cluster of the definitions,
   whose fixtures keep their names, the details of a node take the first of
   its kind in the order of the tree. Two nodes of one kind have the
   same parts, and a screenshot is there to be looked at (kit,
@@ -2751,7 +2792,7 @@ application started on another profile, the first form stops at the check
 of the profile, with 2, before it opens a cluster; and with `--walk-only`
 on a run where every check holds, exit 3 and "Incomplete".
 
-And four of the screenshots, which the look at every screenshot of a full
+And five of the screenshots, which the looks at the screenshots of a full
 pass asked for ("Manual verification"), each a planted run of the command
 on a throwaway branch, since each needs the application: `LIST_SCROLLED`,
 every element inside the page that can scroll scrolled after the reset of
@@ -2760,12 +2801,19 @@ every element inside the page that can scroll scrolled after the reset of
 of a row focused as the keyboard focuses it after `settle` takes the focus
 off, "a focus shows: ..."; `OUT_OF_WINDOW`, the scroll that keeps an
 element in view reset, "the element that the screenshot shows is not
-inside the window" at the details of a node, or "not in the window" at the
-overview; and `SAME_PICTURE`, the screenshot of the overview whose search
-matches nothing written as the picture of the overview of every state,
-which must end the run with 1 and the row of the same picture FAILED with
-its two files. Their unit cases hold `settle` on documents of jsdom, the
-catalog and the report on folders made by hand.
+inside the window", "is covered at its top" or "at its bottom by" what the
+page draws there, or "is not there", at the details of a node or at the
+overview; `COVERED`, an element set over the top of the toolbar of the
+list of the overview, found by the search of the list and not by the
+selector of the element kept, which must refuse
+`overview-every-state-list.png` with "the element that the screenshot
+shows is covered at its top by plant-covered"; and `SAME_PICTURE`, the
+screenshot of the overview whose search matches nothing written as the
+picture of the overview of every state, which must end the run with 1 and
+the row of the same picture FAILED with its two files. Their unit cases
+hold `settle` on documents of jsdom, given the boxes that the read and
+what the page draws there read, the catalog and the report on folders
+made by hand.
 
 The session of the two extensions keeps its two plants, each now a branch
 inside the case that it plants for (P8): its planted run with
@@ -4755,6 +4803,153 @@ the overview, its list, the notice of the Clusters and the part of the providers
 full run are the same picture but those of one view by design; that the nodes of the demo that `nodeByName` picks are
 the same in two runs; the place of the overview within its limit with its new entry and its two new screenshots; and
 the ten planted runs, until each has run and failed where it should.
+
+The fifth pull request of this spec: what the look at the screenshots that the fourth changed or added showed, on the
+run of the workflow of the pass on the fourth pull request, 47208569062, the tree of `338dd54`. Every file that the first
+look found wrong is fixed there; three points were left, each given a check of the walk that fails on it, then its fix
+("Manual verification", item 1). The decisions, under the delegation for M1, and what was decided while implementing
+them:
+
+- What covers an element kept in view. The read-back of the element that a screenshot keeps in view, by the walk and by
+  the sessions (`settle`), counts as outside the window any part of it that another element covers, a notification at
+  the top right of the window or anything fixed or sticky above it, as a part beyond the window or clipped by an
+  ancestor does: the element must show from its top to its bottom, read by what the page draws at those points,
+  `elementFromPoint`, and not by its box against the window alone. The second point of the look, the part of the
+  providers of `restricted-overview-inventory-refused` brought into view from its middle, its first notice cut at the
+  top and its heading out of the window, fails that read as the fourth pull request took it: `main` clips the top of the
+  part, "the element that the screenshot shows is not inside the window". The first point, `overview-no-match`, whose
+  toolbar, with the words searched and "Filtered: 0 / 24", was cut in half at the top, passes the read as the fourth
+  pull request took it, since that pull request kept the empty state of the list, which showed whole; the element that
+  this pull request keeps there, the toolbar of the list, fixes it (the next decision), and the read refuses that
+  toolbar cut at the top. The cases of `settle` say the same: the part of the providers and the toolbar, each where
+  `main` clips its top, are not inside the window, and each fails on the read before. Decided while implementing, and
+  in the round of the review of this pull request: the element shows when the page draws it, or an element inside it,
+  at its top and at its bottom on every one of five vertical lines, spread across the part of it that lies inside the
+  window and inside the clips of its ancestors, never across its whole box, and beside the drawer of the details, the
+  one element that covers a part by design, the right part of the row of the selected node of a tree; that part empty
+  is not inside the window. Each point is read first against the clips of the ancestors: outside them it is "not inside
+  the window", whatever the page draws there, as where `main` clips the page under the strip of the tabs and its
+  margin, so the words no longer depend on where in the strip or in the margin the point falls; inside them, another
+  element drawn there is a cover, named as the outermost element that does not hold the element kept, by its test id
+  or by its tag and its first class, "covered at its top by <what>" or "at its bottom". The first version of the read
+  took one line of the five for enough, which passed a toolbar whose search a notification covered, and named the strip
+  of the tabs as a cover where `main` clips the page, which nothing covers. The runs of the three planted pairs on the
+  head of that version, `eb4eada`, 47401057149 and 47401082342 (`COVERED`), 47401115013 and 47401138162
+  (`OUT_OF_WINDOW`), 47401161812 and 47401280987 (`FOCUS`), refused a page that shows whole: each that reached it, with
+  no plant or with the plant of `COVERED`, which acts on the overview alone, ended the walk on the cluster of the
+  definitions at `node-details-no-status-ipaddress.png`, "covered at its top by div.main-layout-module__sidebar--4VRWJ"
+  for the row of the selected node, the words of the first line, at the left end of the box of the row, which reaches
+  under the sidebar of the frame past the edge of the list that clips it. The lines spread over the part that the clips
+  show are the fix, and a case holds it; where the box of that row sits is read from those words, not from the code,
+  so a run shows whether the page passes now. The rule is one for every element kept, so the option `whole` of
+  `settle`, which read the row of the selected node inside the window and any other element meeting it, is gone. A
+  case holds each rule of the read that none held before: a point that lands on an element inside the element kept
+  counts as the element, and the cover named is the outermost element drawn there that does not hold the element kept.
+  The walk of the head of that round, `988dcdc`, 47408205603, then refused a page that the tree of `338dd54` accepted
+  and that the look saw whole, `node-details-rolling-out-machine.png`, "covered at its top by
+  div.main-layout-module__sidebar--4VRWJ" on the row of the selected node. A probe on a throwaway branch, the read of
+  `988dcdc` writing its geometry into its words, 47409870373, showed why, at 1205 by 839 CSS pixels of the frame: of the
+  five lines over the part of the row beside the drawer, from 200 to 480, those at 271, 340 and 410 met the cell of the
+  name, while at 201 the page drew `div.ResizingAnchor.horizontal`, the area that takes the pointer to resize the
+  sidebar, 6 px past the sidebar that holds it, and at 479 the one of the drawer of the details, 6 px over the row;
+  both draw nothing, and the screenshots show the row whole. Decided under the delegation for M1: what the page draws
+  at a point is the first element of `elementsFromPoint` that draws something there, read on its computed style and
+  never on a class or a name of the host, a background color that is not transparent or a background image, a border,
+  an outline, a shadow, or text, an image, an SVG, a canvas or a video of its own; an element that draws nothing lets
+  the point through to the element under it, and the words name the first element that draws something and does not
+  hold the element kept, climbed as before. Decided while implementing: the element kept, an element inside it and an
+  element that holds it end the search whether they draw or not, as the first element of the stack did before, since
+  the element kept may draw nothing where a line meets it, as a toolbar with no background of its own; the fake of the
+  cases gives the stack, and their covers draw a background. A case holds the two areas, 12 px wide over the two ends
+  of the row with the cell of the name under them, which fails on the read of `988dcdc` with "covered at its top by"
+  the sidebar, and a case an element that draws something at their place, still a cover. What that rule cannot see: an
+  element is read on its own computed style, so one that draws only through `::before` or `::after` lets the point
+  through, and one that an opacity of 0 hides still covers.
+  The full pass of the head of the next round, `c7a38eb`, 47417277736, no longer refused the pages of those areas, but
+  refused three pages "covered at its bottom by div.main-layout-module__footer---nGaS", whose screenshots show each
+  element whole, its last row of pixels just above the top border of the dock of the host:
+  `node-details-demo-md-machinehealthcheck.png` on the demo, in the three themes where the MachineHealthCheck of the
+  control plane is the last row of the tree, the list scrolled to its end; `node-details-no-status-ipaddress.png` on
+  the definitions, in both themes of high contrast; and, in the restricted session, `restricted-clusters-restricted.png`,
+  its notice of the Clusters, case 1. A probe on a throwaway branch, the read of `c7a38eb` writing into its words its
+  geometry, the element drawn, the boxes of the footer, the clips and the first elements of the stack, 47421680452
+  (four walks of the demo) and 47421875559 (the walk on the definitions in `high-contrast:dark`), gave the same in all
+  five, at 1205 by 839 CSS pixels of the frame: the row of the selected node at [200, 773.4, 1189, 806.4], its clips,
+  the list and the contents of the layout, ending at 806, and from 806 the footer of the layout, the dock, its tabs with
+  a top border of 1 px and the area that resizes the dock; at the point 1 px inside the bottom of the row, (201, 805.4),
+  the stack held that area, the area that resizes the sidebar, the tabs of the dock, the dock and the footer, and only
+  then the row. So Chromium gives at a point every element whose box meets the square of one pixel from it, [x, x + 1)
+  by [y, y + 1), and a box that ends a fraction of a pixel past the edge of what clips it puts the point 1 px inside
+  its bottom on the element past that edge; the square is open at its far side, since the line at 479 beside a drawer
+  from 480 is not covered (`node-details-demo-md-cluster` passes in every theme of 47417277736). Decided under the
+  delegation for M1: every point of the read lies at least 2 px inside the part of the element that it reads, on each
+  side, the edges 2 px inside the top and the bottom of the element and the five lines from 2 px inside the left to
+  2 px inside the right of their part, beside the drawer as well, never 1 px, and that part, under 4 px, is empty, not
+  inside the window; the fake of the stack of the cases gives the elements whose box meets that square and that no
+  clip hides there, in the same order as before, and a case reproduces the probe, cut to the window of jsdom, a row
+  whose box ends 0.4 px past the bottom of the list that clips it and the footer of the layout from that bottom, with
+  a child that draws its top border, which fails on the read of `c7a38eb` with "covered at its bottom by" the footer.
+  Decided while implementing: the drawer of the details lies over the element from its top to its bottom when it
+  reaches the two edges of the read, 2 px inside them. What that rule cannot see is said below.
+- Each element kept clear of what covers it. The narrowest way: the element kept in view becomes the toolbar of the
+  list of the overview and the heading of its part of the providers, each scrolled to the top of the window of the
+  page, which scrolls inside the `main` of the tab layout of the host, under the strip of the tabs and its margin, so
+  that nothing covers what the page brings to its top; no margin for the scroll, which would be a style of the page
+  that a screenshot must not change. `overview-no-match` shows the toolbar of the list with the words searched and its
+  count above the empty state, and the three screenshots of the part of the providers start at its heading, the same
+  place. Decided while implementing: the three screenshots of the list of the overview keep its toolbar too, at the
+  scroll that they had, since the list, 759 px, is taller than the page in a window 900 px high, 740 px, and its
+  bottom, which `main` clips above the dock of the host, fails the read above; the scroll to the middle of the window and the
+  empty state as an element kept are gone; the restricted session keeps its notice of the Clusters scrolled as little
+  as it needs, `SHOTS_KEPT_IN_VIEW` saying of each element whether it goes to the top of the window; the heading is
+  found by its tag in the part, `[data-testid="capi-overview-providers"] > h6`, since it carries no test id and a view
+  does not change for a screenshot.
+- The node of each kind of the demo by its role. `nodeByName` became `nodeByRole`: of the nodes of a kind, the object
+  of the control plane, read from the rows of the tree as the walk reads them, their ids and their levels: the node of
+  the control plane, of the group `controlplane.cluster.x-k8s.io` under the Cluster, a node under it, its Machine with
+  the infrastructure machine and the bootstrap config of that Machine, and its template, or the node that bears its
+  name, its MachineHealthCheck, which the topology names after the object that it checks; of a kind of which the
+  control plane has no object, the first node of the kind in the order of the tree. The shortest name had picked the
+  objects of the MachinePool in the tree of `freelens-capi-mp`, `worker-<random>` for its Machine and its DevMachine and
+  `freelens-capi-mp-mp-0-<random>` for its KubeadmConfig, where the comment of the function and P12 said the object of
+  the control plane, which held for the tree of `freelens-capi-md` alone; the run on `2d38c6e` had photographed the
+  Machine of the control plane there. A unit case with the ids of that tree, the names that the look read, fails on the
+  code of the fourth pull request with those three objects. Decided while implementing: the levels come from
+  `aria-level` of the rows, which `allRows` already reads, since the ids alone do not give the template of the control
+  plane, which the topology names after the Cluster; a case with the workers drawn before the control plane holds the
+  role, not the order of the tree.
+- The planted run. `COVERED`, prepared for a throwaway branch as those of the fourth pull request, a checker and a plant
+  ("Seen failing"): an element set over the top of the toolbar of the list of the overview, found by the search of the
+  list and not by the selector of the element kept. The pair of `OUT_OF_WINDOW` still applies, but its checker no
+  longer held the words of the read nor the element that the overview keeps: it was made again, with the same plant,
+  and in the round of the review narrowed back to the words that its plant gives, "is not inside the window" or "is
+  not there", since a clip no longer reads as a cover.
+- What the read cannot see, recorded in the round of the review and not changed. Each frame is read in its own window,
+  so an element of the root frame over the frame of the cluster, such as a notification of the root frame, is not
+  seen; `elementsFromPoint` leaves out an element with `pointer-events: none`, so such a cover passes, the tooltips
+  being caught apart by the check of the open tooltips; the five lines read the top and the bottom of the element, so a
+  cover over the middle of a tall element alone passes; `settle` reads once before the screenshot, so a cover drawn
+  after that read passes; and every point lies 2 px inside the part of the element that it reads, so a cut or a cover
+  of less than 2 px at an edge, where the boxes of the host meet at a fraction of a pixel, is not seen, but for one of
+  more than 1 px at the bottom or at the right, which the square of the point there reaches, read as a cover by what
+  the square meets past that edge. The words of a failure are taken from the first line that fails, top edge first, so they
+  name what is drawn there, which may be a small element and not what covers most of the element. `nodeByRole` off the
+  demo: with no node of the control plane it picks the first node of the kind in the order of the tree, so the order
+  of the names; with two control planes under the Cluster, the object of the first in the order of the tree; and while
+  the Machine of the control plane is not drawn yet, a worker, since the step of the walk takes the first look that
+  finds a node of the kind, as `nodeByName` did. None of this occurs in the trees of the demo once they are drawn,
+  where each control plane has one replica.
+
+Each new or changed case of this pull request was seen failing once against the code before it, or under a mutation
+printed in the log of the round, in a copy of the worktree with the module cache of Vitest off. What only a run shows of
+it: that the page draws every element kept in view from its top to its bottom in a full run, the rows of the selected
+nodes, the toolbar of the list of the overview, the heading of the part of the providers, the notice of the Clusters and
+the row Tenant, none covered; that the three screenshots of the part of the providers start at its heading and that of
+the search that matches nothing shows its toolbar; that the row of the selected node of
+`node-details-no-status-ipaddress.png`, which the first version of the read refused, passes, and that of
+`node-details-rolling-out-machine.png`, which the read of `988dcdc` refused; that the nodes of the demo that `nodeByRole` picks are those of the
+control plane in both trees, the same in two runs and in two themes; and the planted runs of `COVERED` and of
+`OUT_OF_WINDOW`, until each has run and failed where it should.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).
