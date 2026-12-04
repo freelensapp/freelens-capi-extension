@@ -696,7 +696,15 @@ the third the full pass in CI (SPEC-0007, "The plan of the pull requests").
 Under the command the walk takes the screenshots of each entry at the sizes of
 its run, in CSS pixels, makes the check of the resize of a column on the page
 of the Clusters, and appends a record of each check, measure and screenshot to
-the folder of its theme.
+the folder of its theme. A screenshot is a page at rest (SPEC-0007, P12): the
+pointer away, no tooltip open, the focus taken off the page and no element
+that shows a focus outline, nothing that still moves, and the page and every
+element that scrolls inside it at its top, each read back by `settle` of
+`integration/__tests__/theme-shots.ts` in every frame that shows; but the
+element that a screenshot keeps in view, below the fold of its page, which the
+walk or a session scrolls into view, or the page itself, as the page of the
+tree brings the selected node of its details, whose scrollers keep their
+scroll and which is read back in the window. P12 lists those screenshots.
 
 - **The catalog**, `e2e/scripts/pre-review-catalog.mts`, is data: one entry for
   each thing that the walk opens, by the registration that it belongs to, its
@@ -855,7 +863,10 @@ each with its unit test (SPEC-0007, P2, P13, P14, P16).
   its arguments narrowed, with nothing else left out, is "Incomplete by
   request" (P4, P16). Its "Screenshots" lists every file of the folder of each
   theme, those of the sessions included, each with its size read from the file
-  and, when it is the same picture as a file before it, which; a screenshot of
+  and, when it is the same picture as a file before it, which; two files of one
+  theme that are the same picture fail the run, in the row of "Checks" of the
+  screenshots, unless the catalog says that their entries show one view by
+  design (`ONE_VIEW_BY_DESIGN`); a screenshot of
   a walk whose size is not the one that its name gives is a failure of the
   environment (P12), and those of the sessions, which take the window as it is,
   are none. Its head names, for each walk of the cluster of the definitions,

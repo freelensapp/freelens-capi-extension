@@ -93,7 +93,7 @@ jobs:
             exit 1
           fi
           for theme in "${themes[@]}"; do
-            if ! printf '%s\n' "${theme}" | grep -Eqx '[a-z0-9]([a-z0-9-]*[a-z0-9])?:(dark|light)'; then
+            if ! [[ "${theme}" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?:(dark|light)$ ]]; then
               echo "::error::A theme is <name>:<variant>, its name in lower case letters, digits and hyphens and its variant dark or light, not ${theme}"
               exit 1
             fi
@@ -251,7 +251,7 @@ jobs:
         id: kind
         run: |
           version=$(sed -n 's/^  kind_version: *\([0-9.]*\).*/\1/p' .github/workflows/integration-tests.yaml)
-          if ! printf '%s\n' "${version}" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+'; then
+          if ! [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::integration-tests.yaml has no kind_version in its env that this step can read"
             exit 1
           fi
@@ -483,7 +483,7 @@ jobs:
         id: kind
         run: |
           version=$(sed -n 's/^  kind_version: *\([0-9.]*\).*/\1/p' .github/workflows/integration-tests.yaml)
-          if ! printf '%s\n' "${version}" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+'; then
+          if ! [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::integration-tests.yaml has no kind_version in its env that this step can read"
             exit 1
           fi
@@ -772,7 +772,7 @@ jobs:
         id: kind
         run: |
           version=$(sed -n 's/^  kind_version: *\([0-9.]*\).*/\1/p' .github/workflows/integration-tests.yaml)
-          if ! printf '%s\n' "${version}" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+'; then
+          if ! [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::integration-tests.yaml has no kind_version in its env that this step can read"
             exit 1
           fi
@@ -1121,7 +1121,8 @@ jobs:
         shell: bash
         run: |
           status="${STATUS:-2}"
-          if [ "${status}" -eq 3 ] && sed -n 3p "${RUNNER_TEMP}/pre-review/report.md" | grep -q '^\*\*Incomplete by request'; then
+          verdict=$(sed -n 3p "${RUNNER_TEMP}/pre-review/report.md" || true)
+          if [ "${status}" -eq 3 ] && [[ "${verdict}" == "**Incomplete by request"* ]]; then
             echo "Incomplete by request: the inputs of the dispatch left out every row that was not run"
             exit 0
           fi

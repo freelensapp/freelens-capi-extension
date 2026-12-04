@@ -151,6 +151,18 @@ export const NAMED_DEFINITIONS = [
   MACHINE_TEMPLATE_DEFINITION,
 ] as const;
 
+// The screenshots of the session whose state the page tells away from its top, by their names, and the element that
+// tells it, which the session scrolls into view before the screenshot and keeps there, read back in the window by
+// `settle` (SPEC-0007, P12): the notice that the case of the Clusters refused over the whole cluster waits for, under the
+// notices of the other kinds, and the part of the providers of the overview, where cases 10, 11 and 12 say their
+// refusals.
+export const SHOTS_KEPT_IN_VIEW: Readonly<Record<string, string>> = {
+  "clusters-restricted": '[data-testid="capi-notice-list-restricted"]',
+  "overview-inventory-refused": '[data-testid="capi-overview-providers"]',
+  "overview-definitions-refused": '[data-testid="capi-overview-providers"]',
+  "overview-providers-refused": '[data-testid="capi-overview-providers"]',
+};
+
 // What the page of the Clusters reads, that of SPEC-0004 alone: its kinds, the infrastructure cluster and the
 // KamajiControlPlane of the fixtures, and the definitions of the control planes and of the infrastructure cluster by
 // their names. Its cases leave out the refusals of these alone, so that a read of a kind or of a definition of the tree

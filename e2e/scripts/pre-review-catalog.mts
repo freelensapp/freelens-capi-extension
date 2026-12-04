@@ -120,11 +120,48 @@ export type Rule = (typeof RULES)[number];
 // The widths of the window at which a screenshot is taken, each 900 px high but the large one, 1080 (P12).
 export type ShotWidth = 1280 | 1024 | 1920;
 
-// A screenshot that an entry takes, with the part that its name holds, if any, and its widths (P12).
+// A screenshot that an entry takes, with the part that its name holds, if any, and its widths (P12); and the element that
+// it shows away from the top of its page, which keeps its scroll (`Kept`).
 export interface Shot {
   readonly part?: string;
   readonly widths: readonly ShotWidth[];
+  readonly keep?: Kept;
 }
+
+// The element that a screenshot shows away from the top of its page, by its selector, and what brings it into the
+// window (P12): the walk, which scrolls it to the top of the window (`start`) or to its middle (`center`), and reads back
+// that its box meets the window; or the page itself (`page`), as the page of the tree brings the selected node into view
+// as its details open, and the walk reads back that it lies inside the window from its top to its bottom. The scrollers
+// that hold it keep their scroll, and every other is reset to its top.
+export interface Kept {
+  readonly selector: string;
+  readonly by: "start" | "center" | "page";
+}
+
+// The row of the selected node of the tree, which the page of the tree scrolls into view as the details of the node open,
+// and which the screenshots of those details keep in view (P12).
+export const SELECTED_NODE = '[data-testid="capi-tree"] [role="row"][aria-selected="true"]';
+
+// The screenshots of the entries that show one view by design, by their files, whose pictures are the same, and which
+// the report does not fail on that (P12, P14): the entries of the sidebar of the demo and the page that each opens, the
+// page of the Clusters in `default` as the root entry and its child open it, and the overview as its child opens it.
+export const ONE_VIEW_BY_DESIGN: readonly (readonly string[])[] = [
+  ["sidebar-demo.png", "sidebar-demo-clusters.png", "clusters-demo.png"],
+  ["sidebar-demo-overview.png", "overview-demo.png"],
+];
+
+// Whether two files of the screenshots of a theme are of entries that show one view by design (P12, P14).
+export function oneViewByDesign(file: string, other: string): boolean {
+  return ONE_VIEW_BY_DESIGN.some((files) => files.includes(file) && files.includes(other));
+}
+
+// The list of the Clusters that need a look, below the fold of the overview, which a screenshot of its own keeps in view
+// from its head, on the cluster of the definitions and on the demo cluster (P12; SPEC-0006, P6).
+export const OVERVIEW_LIST = '[data-testid="capi-overview-page"] .ItemListLayout';
+
+// The empty state that the list of the overview draws where a search leaves no row, below the fold of its page, which
+// the screenshot of that state keeps in view (P12).
+export const OVERVIEW_EMPTY_STATE = '[data-testid="capi-overview-page"] .NoItems';
 
 // What an entry opens: the page of the Clusters, with the Cluster whose details are open; the page of the tree, with its
 // Cluster and the node whose details are open; the overview, with the value of its filter; or the list of the host for
@@ -149,8 +186,11 @@ export type Step =
   | { readonly searchMatching: string }
   // The refresh of the tree, which reads it again (P7).
   | { readonly refresh: true }
-  // The details of the first node of a kind, in the order of the tree, or of the first node that is not found (P12).
-  | { readonly nodeOf: string }
+  // The details of the first node of a kind, in the order of the tree, or of the first node that is not found (P12); on
+  // the demo cluster, `byName`, the node of the kind whose name is the shortest, then the first of those by their names
+  // (`nodeByName`), since the order of the tree among the objects of one kind is that of their names, which hold a
+  // random suffix of their own in each demo cluster.
+  | { readonly nodeOf: string; readonly byName?: true }
   | { readonly nodeNotFound: true }
   // The parent of an entry of the sidebar expanded, which the host draws closed in a new profile and which alone draws
   // its children (freelens:packages/core/src/renderer/components/layout/sidebar-item.tsx:36-66).
@@ -350,6 +390,27 @@ export function nodeKindOf(id: string): string {
   return id.split("/")[1] ?? "";
 }
 
+// The name of a node of the tree by its id, its last part.
+export function nodeNameOf(id: string): string {
+  return id.split("/").at(-1) ?? "";
+}
+
+// The node of a kind that the details of an entry of the demo open, of the ids of the nodes of the tree (P12): of the
+// nodes of that kind, the one whose name is the shortest, then the first of those in the order of their names. The
+// topology of Cluster API names an object of the control plane after its Cluster, `<cluster>-<random>`, and one of the
+// workers after the topology name of its MachineDeployment or MachinePool, `<cluster>-<topology>-<random>`, so that the
+// node is the same object of the same role in every demo cluster, two runs and two themes: the check of the control
+// plane among the MachineHealthChecks, never the one that the random suffixes put first in the tree.
+export function nodeByName(ids: readonly string[], kind: string): string | undefined {
+  return ids
+    .filter((id) => nodeKindOf(id) === kind)
+    .sort(
+      (one, other) =>
+        nodeNameOf(one).length - nodeNameOf(other).length ||
+        (nodeNameOf(one) < nodeNameOf(other) ? -1 : nodeNameOf(one) > nodeNameOf(other) ? 1 : 0),
+    )[0];
+}
+
 // The parts of the details of a node of the tree, by its kind (P9): the node of the Cluster opens the view of a Cluster
 // in the tree, with its metadata and its status and no row Tree (`ClusterView ... inTree` of
 // `src/renderer/details/tree-details-drawer.tsx`); any other node the details of an object, whose first section is its
@@ -383,7 +444,7 @@ function nodeDetails(state: string, step: Step, part: string, marks: boolean): E
     ],
     window: true,
     expects: [],
-    shots: [{ part, widths: BASE_WIDTH }],
+    shots: [{ part, widths: BASE_WIDTH, keep: { selector: SELECTED_NODE, by: "page" } }],
     judgment: [WORDS],
   };
 }
@@ -590,7 +651,11 @@ export const OVERVIEW_ENTRIES: readonly Entry[] = [
     rules: ["nested-links", "empty-cells", "one-line", "tooltips", "overlap", "raw-digits", "colors", "contrast"],
     window: true,
     expects: [],
-    shots: [{ widths: PAGE_WIDTHS }],
+    // The page from its top at every size, and its list, below the fold, from its head (P12).
+    shots: [
+      { widths: PAGE_WIDTHS },
+      { part: "list", widths: BASE_WIDTH, keep: { selector: OVERVIEW_LIST, by: "start" } },
+    ],
     judgment: [CUT_VALUES, WORDS, AT_A_GLANCE],
   },
   {
@@ -605,7 +670,8 @@ export const OVERVIEW_ENTRIES: readonly Entry[] = [
     rules: ["nested-links", "overlap", "empty-state"],
     window: false,
     expects: [],
-    shots: [{ widths: BASE_WIDTH }],
+    // The empty state of the list, below the fold of the page, in the middle of the window.
+    shots: [{ widths: BASE_WIDTH, keep: { selector: OVERVIEW_EMPTY_STATE, by: "center" } }],
     judgment: [WORDS],
   },
   {
@@ -624,6 +690,29 @@ export const OVERVIEW_ENTRIES: readonly Entry[] = [
     expects: [],
     shots: [{ widths: BASE_WIDTH }],
     judgment: [WORDS],
+  },
+  // The list with the filter of the Clusters that hold a Machine, by its address, as the check of the themes of SPEC-0006
+  // photographed it ("Manual verification"), at its list, below the fold, kept in view from its head (P12).
+  {
+    view: OVERVIEW_PAGE,
+    place: "overview",
+    state: "holds-machine",
+    cluster: "definitions",
+    way: { page: "overview", show: "holds:Machine" },
+    namespaces: "every-state",
+    steps: [],
+    parts: [
+      { testId: "capi-overview-panels" },
+      { testId: "capi-overview-why" },
+      { testId: "capi-overview-changes" },
+      { testId: "capi-overview-providers" },
+      { columns: OVERVIEW_COLUMNS },
+    ],
+    rules: ["nested-links", "empty-cells", "one-line", "tooltips", "overlap", "raw-digits", "colors", "contrast"],
+    window: true,
+    expects: [],
+    shots: [{ part: "list", widths: BASE_WIDTH, keep: { selector: OVERVIEW_LIST, by: "start" } }],
+    judgment: [CUT_VALUES, WORDS],
   },
 ];
 
@@ -701,7 +790,8 @@ function demo(entry: Omit<Entry, "cluster" | "window" | "expects">): Entry {
 
 // The entries of M1 on the demo cluster (P7), in the order of the walk: the sidebar, the page of the Clusters in the
 // namespace of the demo, the details and the panel of each Cluster, the overview in that namespace, the tree of each
-// Cluster as it opens and with every node expanded, and the details of the first node of each kind of each tree.
+// Cluster as it opens and with every node expanded, and the details of one node of each kind of each tree, the node of
+// that kind by its name (`nodeByName`).
 export const DEMO_ENTRIES: readonly Entry[] = [
   demo({
     view: SIDEBAR_ROOT,
@@ -833,7 +923,10 @@ export const DEMO_ENTRIES: readonly Entry[] = [
       { columns: OVERVIEW_COLUMNS },
     ],
     rules: ["nested-links", "empty-cells", "one-line", "tooltips", "overlap", "raw-digits", "colors", "contrast"],
-    shots: [{ widths: PAGE_WIDTHS }],
+    shots: [
+      { widths: PAGE_WIDTHS },
+      { part: "list", widths: BASE_WIDTH, keep: { selector: OVERVIEW_LIST, by: "start" } },
+    ],
     judgment: [CUT_VALUES, WORDS, AT_A_GLANCE],
     walkthrough: "Walk through the overview 1",
   }),
@@ -893,7 +986,7 @@ export const DEMO_ENTRIES: readonly Entry[] = [
         state,
         way: { page: "cluster-tree", cluster: address },
         namespaces: "of-state",
-        steps: [{ nodeOf: kind }],
+        steps: [{ nodeOf: kind, byName: true }],
         parts: nodePartsOf(kind),
         rules: [
           "references",
@@ -904,7 +997,7 @@ export const DEMO_ENTRIES: readonly Entry[] = [
           ...(MARKLESS_KINDS.includes(kind) ? [] : (["colors", "contrast"] as const)),
           ...(index === 0 ? keyboardOn(state) : []),
         ],
-        shots: [{ part: kind.toLowerCase(), widths: BASE_WIDTH }],
+        shots: [{ part: kind.toLowerCase(), widths: BASE_WIDTH, keep: { selector: SELECTED_NODE, by: "page" } }],
         judgment: [WORDS],
         walkthrough: "Walk through the tree of a Cluster 3",
       }),
@@ -1084,10 +1177,11 @@ export function everyStateProblems(
   });
 }
 
-// The name of an entry in the problems of its checks: its place, its state, and the part that its screenshots name, so
-// that the tree of a state as it opens and with every node expanded, or two nodes of one state, are told apart.
+// The name of an entry in the problems of its checks: its place, its state, and the part that its first screenshot
+// names, so that the tree of a state as it opens and with every node expanded, or two nodes of one state, are told
+// apart; a second screenshot of the entry, such as the list of the overview below the fold, leaves it as it is.
 export function entryName(entry: Entry): string {
-  const part = entry.shots.find((shot) => shot.part !== undefined)?.part;
+  const part = entry.shots[0]?.part;
 
   return part === undefined ? `${entry.place} ${entry.state}` : `${entry.place} ${entry.state} ${part}`;
 }

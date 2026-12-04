@@ -17,14 +17,20 @@ import {
   MARKLESS_KINDS,
   NO_MATCH_WORDS,
   NOT_OPENED,
+  nodeByName,
   nodeKindOf,
   nodePartsOf,
+  ONE_VIEW_BY_DESIGN,
   OVERVIEW_COLUMN_IDS,
+  OVERVIEW_EMPTY_STATE,
+  OVERVIEW_LIST,
+  oneViewByDesign,
   PENDING_UNTIL,
   PENDING_VIEWS,
   proofProblems,
   RULES,
   registrationProblems,
+  SELECTED_NODE,
   shotName,
   shotNames,
   statesOpenedBy,
@@ -105,14 +111,25 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
       (entry) => viewName(entry.view) === "clusterPages overview" && entry.cluster === "definitions",
     );
 
-    expect(overview.map(entryName)).toEqual(["overview every-state", "overview no-match", "overview empty"]);
+    expect(overview.map(entryName)).toEqual([
+      "overview every-state",
+      "overview no-match",
+      "overview empty",
+      "overview holds-machine list",
+    ]);
     expect(overview.every((entry) => entry.place === "overview" && entry.cluster === "definitions")).toBe(true);
     expect(overview.map((entry) => entry.way)).toEqual([
       { page: "overview", show: "all" },
       { page: "overview", show: "all" },
       { page: "overview", show: "all" },
+      { page: "overview", show: "holds:Machine" },
     ]);
-    expect(overview.map((entry) => entry.namespaces)).toEqual(["every-state", "every-state", "with-no-cluster"]);
+    expect(overview.map((entry) => entry.namespaces)).toEqual([
+      "every-state",
+      "every-state",
+      "with-no-cluster",
+      "every-state",
+    ]);
     expect(overview[0]?.parts).toEqual([
       { testId: "capi-overview-panels" },
       { testId: "capi-overview-why" },
@@ -162,6 +179,7 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
       "overview-demo.png",
       "overview-demo-1024.png",
       "overview-demo-1920.png",
+      "overview-demo-list.png",
     ]);
     // The entry of the sidebar after that of the Clusters, which expands the root entry, and the page between the
     // panels and the trees, as TRY-IT.md walks them.
@@ -190,6 +208,14 @@ describe("the catalog of the walk (SPEC-0007, P5)", () => {
     expect(shotName(entry, { part: "expanded", widths: [1024] }, 1024)).toBe(
       `${entry.place}-${entry.state}-expanded-1024.png`,
     );
+  });
+
+  it("names the entries that show one view by design by files of the catalog: the entries of the sidebar of the demo and the page that each opens, and no two files of different views (P12, P14)", () => {
+    expect(ONE_VIEW_BY_DESIGN.flat().filter((file) => !shotNames().includes(file))).toEqual([]);
+    expect(oneViewByDesign("sidebar-demo.png", "clusters-demo.png")).toBe(true);
+    expect(oneViewByDesign("sidebar-demo-overview.png", "overview-demo.png")).toBe(true);
+    expect(oneViewByDesign("overview-no-match.png", "overview-every-state.png")).toBe(false);
+    expect(oneViewByDesign("sidebar-demo.png", "overview-demo.png")).toBe(false);
   });
 
   it("takes every screenshot that the session of the tree takes today, under its name of the catalog (P7, P12)", () => {
@@ -340,7 +366,7 @@ function rulesOf(entry: Entry): string[] {
   if (entry.place === "cluster-tree" && ofState)
     add("empty-cells", "one-line", "tooltips", "raw-digits", "colors", "contrast");
   // The overview of every state, and that of the demo, whose list and parts draw cells and marks (SPEC-0006; P17).
-  if (entry.place === "overview" && (entry.state === "every-state" || entry.state === "demo")) {
+  if (entry.place === "overview" && ["every-state", "holds-machine", "demo"].includes(entry.state)) {
     add("empty-cells", "one-line", "tooltips", "raw-digits", "colors", "contrast");
   }
   if ((entry.place === "cluster-details" || entry.place === "host-details") && ofState) {
@@ -394,6 +420,61 @@ describe("the details of the nodes that the walk opens (SPEC-0007, P7)", () => {
       'remediation [{"nodeOf":"Machine"}] machine',
       'kamaji-healthy [{"nodeOf":"KamajiControlPlane"}] kamajicontrolplane',
     ]);
+  });
+
+  it('photograph the list of the overview with the filter of the Clusters that hold a Machine, by its address, at its list, as the check of the themes of SPEC-0006 photographed it (SPEC-0006, "Manual verification"; P12)', () => {
+    const holds = CATALOG.filter((entry) => entry.place === "overview" && entry.state === "holds-machine");
+
+    expect(holds.map((entry) => entry.way)).toEqual([{ page: "overview", show: "holds:Machine" }]);
+    expect(holds.flatMap((entry) => entry.shots.map((shot) => shotName(entry, shot, 1280)))).toEqual([
+      "overview-holds-machine-list.png",
+    ]);
+    expect(holds.flatMap((entry) => entry.shots.map((shot) => shot.keep))).toEqual([
+      { selector: OVERVIEW_LIST, by: "start" },
+    ]);
+  });
+
+  it("photograph the list of the Clusters that need a look, below the fold of the overview, from its head, kept in view, on the cluster of the definitions and on the demo cluster, the entry keeping its name (P12)", () => {
+    const lists = CATALOG.flatMap((entry) =>
+      entry.shots
+        .filter((shot) => shot.keep?.selector === OVERVIEW_LIST)
+        .map(
+          (shot) =>
+            `${entryName(entry)}: ${shotName(entry, shot, 1280)} ${JSON.stringify(shot.widths)} ${shot.keep?.by}`,
+        ),
+    );
+
+    expect(lists).toEqual([
+      "overview every-state: overview-every-state-list.png [1280] start",
+      "overview holds-machine list: overview-holds-machine-list.png [1280] start",
+      "overview demo: overview-demo-list.png [1280] start",
+    ]);
+    expect(OVERVIEW_LIST).toBe('[data-testid="capi-overview-page"] .ItemListLayout');
+  });
+
+  it("keep in view, in the screenshot of the overview whose search matches nothing, the empty state of its list, below the fold of the page, which the walk scrolls to the middle of the window (P12)", () => {
+    expect(
+      CATALOG.filter((entry) => entry.place === "overview" && entry.state === "no-match").flatMap((entry) =>
+        entry.shots.map((shot) => shot.keep),
+      ),
+    ).toEqual([{ selector: OVERVIEW_EMPTY_STATE, by: "center" }]);
+    expect(OVERVIEW_EMPTY_STATE).toBe('[data-testid="capi-overview-page"] .NoItems');
+  });
+
+  it("keep, in each screenshot of the details of a node that the walk selects, the list of the tree at that node, which the page brings into view, and in no other screenshot of the tree (P12)", () => {
+    const selects = (entry: Entry) => entry.steps.some((step) => "nodeOf" in step || "nodeNotFound" in step);
+    const kept = (entry: Entry) =>
+      entry.shots.every((shot) => shot.keep?.selector === SELECTED_NODE && shot.keep.by === "page");
+
+    expect(CATALOG.filter((entry) => entry.place === "node-details" && selects(entry) && !kept(entry))).toEqual([]);
+    expect(
+      CATALOG.filter(
+        (entry) =>
+          (entry.place === "cluster-tree" || (entry.place === "node-details" && !selects(entry))) &&
+          entry.shots.some((shot) => shot.keep !== undefined),
+      ).map(entryName),
+    ).toEqual([]);
+    expect(CATALOG.filter((entry) => entry.place === "node-details" && selects(entry))).toHaveLength(31);
   });
 });
 
@@ -578,6 +659,45 @@ describe("the entries of the sidebar of the demo (P7)", () => {
         entryName(entry),
       ).toBe(child(entry));
     }
+  });
+});
+
+describe("the node of a kind that the details of an entry of the demo open (P12)", () => {
+  it("is the node of the kind whose name is the shortest, the object of the control plane, whatever the random suffixes put first in the order of the tree, which is that of the names", () => {
+    // Two demo clusters, two runs: the check of the workers first in the order of the tree in one, last in the other.
+    const runs = [
+      ["freelens-capi-md-md-0-w87sb", "freelens-capi-md-zt7tc"],
+      ["freelens-capi-md-bn7tc", "freelens-capi-md-md-0-x2k4p"],
+    ].map((names) => names.map((name) => `cluster.x-k8s.io/MachineHealthCheck/${name}`));
+
+    expect(runs.map((ids) => nodeByName(ids, "MachineHealthCheck"))).toEqual([
+      "cluster.x-k8s.io/MachineHealthCheck/freelens-capi-md-zt7tc",
+      "cluster.x-k8s.io/MachineHealthCheck/freelens-capi-md-bn7tc",
+    ]);
+    expect(nodeByName(runs[0] ?? [], "Machine")).toBeUndefined();
+  });
+
+  it("is, in the tree of the fixtures captured from the template of freelens-capi-md, the object of the control plane of each kind that the control plane and the workers both have", () => {
+    const ids = objectNodesOf("healthy").map((node) => node.id);
+
+    expect(
+      ["Machine", "MachineHealthCheck", "KubeadmConfig", "DevMachine"].map((kind) =>
+        nodeByName(ids, kind)?.split("/").at(-1),
+      ),
+    ).toEqual([
+      "freelens-capi-healthy-d2lgq-zqlcx",
+      "freelens-capi-healthy-d2lgq",
+      "freelens-capi-healthy-d2lgq-zqlcx",
+      "freelens-capi-healthy-d2lgq-zqlcx",
+    ]);
+  });
+
+  it("is asked of every entry of the details of a node of the demo, and of none on the cluster of the definitions, whose fixtures keep their names", () => {
+    const steps = CATALOG.filter((entry) => entry.place === "node-details").flatMap((entry) =>
+      entry.steps.flatMap((step) => ("nodeOf" in step ? [`${entry.cluster} ${step.byName === true}`] : [])),
+    );
+
+    expect([...new Set(steps)].sort()).toEqual(["definitions false", "demo true"]);
   });
 });
 

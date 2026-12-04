@@ -1669,14 +1669,60 @@ under "For human judgment".
   tooltip open, and every list at its top, as the session of the tree
   scrolls a tree to its top before it photographs it
   (`integration/__tests__/cluster-tree.tests.ts`:511-512; SPEC-0005, "Manual
-  verification").
+  verification"). Every element that scrolls inside the page of the
+  extension is reset and read back, as the page is, not the page and its
+  ancestors alone; and the focus is taken off the page in each frame that
+  shows, and no element shows a focus outline (`:focus-visible`), read back:
+  a screenshot is a page at rest, with no ring that a step before it left,
+  the keyboard path, the expansion of the tree or the selected row of the
+  tree. The frame of a cluster keeps the focus of the window, so that a key
+  that a session presses after a screenshot still reaches it; its own focus
+  is taken off when it is read (`settle` of
+  `integration/__tests__/theme-shots.ts`). What does not hold after three
+  seconds is a failure of the environment of the walk and a failed case of
+  a session.
+- **What a screenshot keeps in view.** A screenshot of an entry or of a
+  session whose state the page tells below the fold scrolls the element
+  that tells it into view, keeps that scroll, and reads back that the box of
+  that element meets the window; the scrollers that hold it keep their
+  scroll, and every other is reset. The one exception: the details of a
+  node, whose page brings the selected node into view as they open; there
+  the list of the tree keeps that scroll, and the walk reads back that the
+  row of the selected node lies inside the window, from its top to its
+  bottom. Every screenshot that keeps a scroll, with the element that it
+  shows:
+
+  | Screenshot                                                                                                                              | The element that it shows                                                                    | Brought into view by                      |
+  | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------- |
+  | `node-details-<state>-<kind>.png`, of a node that the walk selects (31 entries)                                                         | The row of the selected node, `[data-testid="capi-tree"] [role="row"][aria-selected="true"]` | The page of the tree, as the details open |
+  | `overview-no-match.png`                                                                                                                 | The empty state of the list that the search leaves, `.NoItems` of the overview               | The walk, to the middle of the window     |
+  | `overview-every-state-list.png`, `overview-demo-list.png`, `overview-holds-machine-list.png`                                            | The list of the Clusters that need a look, `.ItemListLayout` of the overview, from its head  | The walk, to the top of the window        |
+  | `restricted-clusters-restricted.png`                                                                                                    | The notice that the case waits for, `capi-notice-list-restricted`, the mark not counted      | The restricted session                    |
+  | `restricted-overview-definitions-refused.png`, `restricted-overview-inventory-refused.png`, `restricted-overview-providers-refused.png` | The part of the providers, `capi-overview-providers`                                         | The restricted session                    |
+  | `kamaji-tenant-link.png`                                                                                                                | The row Tenant of the details, `capi-details-tenant`                                         | The session of the two extensions         |
+
+  The walk takes them from the catalog (`keep` of a screenshot), and the
+  restricted session from `SHOTS_KEPT_IN_VIEW` of
+  `integration/__tests__/restricted-access.ts`.
 - **Which entries.** Every entry of P7, in every theme of P3. One departure
   from the kit, which asks a screenshot of the details of every object of
   the demo cluster: the walk opens and checks the details of every node of
   both trees of the demo, and photographs one node of each kind in each
-  tree, the first in the order of the tree. Two nodes of one kind have the
+  tree: the node of that kind whose name is the shortest, then the first of
+  those by their names (`nodeByName` of the catalog), so that two runs and
+  two themes photograph the same object, the object of the control plane,
+  which the topology names `<cluster>-<random>`, before those of the
+  workers, `<cluster>-<topology>-<random>`; the order of the tree among the
+  objects of one kind is that of their names, whose random suffix differs
+  from one demo cluster to the next. On the cluster of the definitions,
+  whose fixtures keep their names, the details of a node take the first of
+  its kind in the order of the tree. Two nodes of one kind have the
   same parts, and a screenshot is there to be looked at (kit,
-  `docs/testing.md`, "What runs when").
+  `docs/testing.md`, "What runs when"). The overview is photographed at
+  its top and, in a screenshot of its own, at its list, on the cluster of
+  the definitions and on the demo cluster, and with the filter of the
+  Clusters that hold a Machine, as the check of the themes of SPEC-0006
+  photographed it.
 - **Which sizes.** 1280 by 900 for every entry, the size that the sessions
   of the tree give the window (R6). For the pages alone, the page of the
   Clusters and the tree, also 1024 by 900, the small size of the session of
@@ -1704,8 +1750,8 @@ under "For human judgment".
   the happy one, such as `empty`, `no-match`, `not-found` or
   `no-cluster-named`; for the sidebar, which shows no object, it is `demo`,
   the cluster that it is opened on. `<part>` is `expanded`, the kind of a
-  node, `search` for the tree with words that match, or `refreshed` for the
-  tree after its refresh.
+  node, `search` for the tree with words that match, `refreshed` for the
+  tree after its refresh, or `list` for the overview at its list.
   `<width>` is `1024` or `1920`, and absent at 1280. So
   `high-contrast-light/cluster-tree-deleting-expanded.png` and
   `freelens-dark/clusters-every-state-1024.png`. A name holds lower case
@@ -1715,6 +1761,17 @@ under "For human judgment".
   (kit, `templates/pre-review-report.md`); a folder for each theme and the
   state in the name are a departure from it, which "Notes and deviations"
   lists.
+- **The same picture.** Two files of one theme that are the same picture,
+  byte for byte, fail the run, unless the catalog says that their entries
+  show one view by design (`ONE_VIEW_BY_DESIGN`): the entries of the
+  sidebar of the demo and the page that each opens, `sidebar-demo.png`,
+  `sidebar-demo-clusters.png` and `clusters-demo.png`, and
+  `sidebar-demo-overview.png` and `overview-demo.png`. The report gives it
+  as a failed check, the row of "Checks" "Screenshots: every file of a
+  theme is a picture of its own, but those of the entries that show one
+  view by design", with a line for each file, `<theme>: <file> is the same
+  picture as <file>`, the file before it; "Screenshots" still says of every
+  such file "the same picture as", those of one view by design included.
 - **Those of the sessions of P8.** They keep the names that their sessions
   give them (R3; SPEC-0028, "Manual verification"), in the folder of their
   theme, and the size that the window has: the restricted session and the
@@ -2693,6 +2750,22 @@ not have, the walk ends at the case of the theme, with 2; with an
 application started on another profile, the first form stops at the check
 of the profile, with 2, before it opens a cluster; and with `--walk-only`
 on a run where every check holds, exit 3 and "Incomplete".
+
+And four of the screenshots, which the look at every screenshot of a full
+pass asked for ("Manual verification"), each a planted run of the command
+on a throwaway branch, since each needs the application: `LIST_SCROLLED`,
+every element inside the page that can scroll scrolled after the reset of
+`settle`, which must fail a screenshot with "the page is not at its top:
+<element> scrolled by <n> px", the element not the page; `FOCUS`, the name
+of a row focused as the keyboard focuses it after `settle` takes the focus
+off, "a focus shows: ..."; `OUT_OF_WINDOW`, the scroll that keeps an
+element in view reset, "the element that the screenshot shows is not
+inside the window" at the details of a node, or "not in the window" at the
+overview; and `SAME_PICTURE`, the screenshot of the overview whose search
+matches nothing written as the picture of the overview of every state,
+which must end the run with 1 and the row of the same picture FAILED with
+its two files. Their unit cases hold `settle` on documents of jsdom, the
+catalog and the report on folders made by hand.
 
 The session of the two extensions keeps its two plants, each now a branch
 inside the case that it plants for (P8): its planted run with
@@ -4576,6 +4649,112 @@ whether the frame of another cluster that the window keeps hidden reads as not s
 frame that shows answers within a second on a runner of CI; the states that each walk of the second form found, in the
 head of a run of the workflow, and the applications of its jobs; the scroll kept in the two screenshots that a session
 scrolls, every other scroller at its top; and the limits of P2 with the new `settle` on a runner of CI.
+
+The fourth pull request of this spec, after the plan of three: what the look at every screenshot of a full pass showed,
+each defect given a check of the walk or of the session that fails on it, then its fix ("Manual verification", item 1).
+The look was made on the fourth run of the workflow of the pass on the third pull request, 47185709573, the tree of
+`2d38c6e`: 30 files of `freelens` and 18 of `high-contrast` failed the expectation, nine names in all. The decisions,
+under the delegation for M1, and what was decided while implementing them:
+
+- The lists inside the page. Before a screenshot every element that scrolls inside the page of the extension is reset
+  and read back, as the page is, not the page and its ancestors alone (`readFrame` of `settle`). The one exception, the
+  details of a node, whose page brings the selected node into view: there the list of the tree keeps that scroll, and
+  the walk reads back that the row of the selected node lies inside the window, from its top to its bottom. The five
+  names of the look whose tree was scrolled, `node-details-demo-md-clusterresourceset`, `-clusterresourcesetbinding`,
+  `-machinehealthcheck`, `node-details-no-status-ipaddress` and `-ipaddressclaim`, pass for that reason, and a list
+  scrolled anywhere else fails. Decided while implementing: the kept element is read back in every frame that shows,
+  and the screenshot fails when no frame holds it ("is not there") or none shows it ("is not inside the window", "is
+  not in the window"); the part of the window where an element can show is the window cut by each ancestor that clips
+  what it holds.
+- The focus. Before a screenshot the focus is taken off the page in each frame that shows, and no element shows a
+  focus outline, `:focus-visible`, read back. Sixteen files of `freelens` carried a ring that an earlier step left: the
+  keyboard path, the expansion of the tree, the selected row of the tree. Decided while implementing: the element of
+  the frame of a cluster keeps the focus of the window in the root frame, so that a key that a session presses after a
+  screenshot still reaches that frame, whose own focus is taken off when it is read.
+- The state of its name in the window. The screenshot of an entry or of a session whose state the page tells below
+  the fold scrolls the element that tells it into view, keeps that scroll as the two kept screenshots do, and reads
+  back that the box of that element meets the window: `overview-no-match`, the empty state of the list that the search
+  leaves, scrolled to the middle of the window; `restricted-clusters-restricted`, the notice that the case waits for,
+  `capi-notice-list-restricted`, with the mark not counted; `restricted-overview-definitions-refused` and
+  `restricted-overview-inventory-refused`, the part of the providers. P12 lists every screenshot that keeps a scroll,
+  with the element that it shows. Decided while implementing: the restricted session takes the element of each name
+  from one table, `SHOTS_KEPT_IN_VIEW` of `integration/__tests__/restricted-access.ts`, which its case of the part of
+  the providers refused now reads too, in place of a scroll of its own.
+- "The same picture as". Two files of one theme that are the same picture fail the run, unless the catalog says that
+  their entries show one view by design, `ONE_VIEW_BY_DESIGN`: `sidebar-demo`, `sidebar-demo-clusters` and
+  `clusters-demo`; `sidebar-demo-overview` and `overview-demo`. The report gives it as a failed check, exit 1 where
+  nothing else fails before it: the row of "Checks" "Screenshots: every file of a theme is a picture of its own, but
+  those of the entries that show one view by design", FAILED, with a line `<theme>: <file> is the same picture as
+  <file>` for each file whose bytes are those of a file before it; "Screenshots" still names the same picture for
+  every file. Decided while implementing: the row stands when the report reads the files of the folders, and has none
+  when it reads the screenshots that the walks recorded alone.
+- The list of the overview. No screenshot showed the list of the Clusters that need a look: a screenshot of it,
+  `overview-every-state-list.png` on the cluster of the definitions and `overview-demo-list.png` on the demo cluster,
+  scrolled into view from its head and kept, at 1280 by 900. Decided while implementing: the name of an entry in the
+  problems of its checks is that of its first screenshot, so that the second leaves it as it was.
+- The node "first of its kind". The details of a node of the demo name the node of its kind whose name is the shortest,
+  then the first of those by their names (`nodeByName`), the object of the control plane, which the topology names
+  `<cluster>-<random>` before those of the workers, `<cluster>-<topology>-<random>`: two runs and two themes
+  photograph the same object, and the folders compare file by file. The order of the tree among the objects of one
+  kind is that of their names, whose random suffix differs from one demo cluster to the next:
+  `node-details-demo-md-machinehealthcheck` photographed the check of the control plane in one theme and that of the
+  workers in another. Decided while implementing: the cluster of the definitions keeps the first node of a kind in the
+  order of the tree, since its fixtures keep their names.
+- The states of the check of the themes of SPEC-0006. "The pass takes the place of the check of the themes that the
+  specs of the views recorded by hand" ("Manual verification"), and SPEC-0006 keeps its own "until the pass before the
+  review of M1 runs it", so the pass must show the states that it photographed. The pass runs the restricted session
+  and the session of the two extensions beside the walk (P8), not the sessions of the overview and of the controllers,
+  and no folder of the run holds their screenshots. Decided: the states that reading alone reaches become entries of
+  the catalog, the first of them the list with the filter of the Clusters that hold a Machine, `overview holds-machine`,
+  opened by its address, `show=holds:Machine`, and photographed at its list, `overview-holds-machine-list.png`. The pass
+  does not show yet, a point for the review of the milestone: the overview as cards, a preference that the root frame
+  writes; the details of a Cluster over the overview; the state Not installed, on a cluster with no Cluster API, which
+  the environment of the pass does not create; an address with no filter and one with no Cluster; and the mark
+  Controller not available in the list, in the details and in the tree, which needs the Deployments that the session
+  of the controllers makes. Running the sessions of the overview and of the controllers under the command, as P8 could,
+  would also have to meet the window of ten minutes of the fixtures of the session of the overview, which a session
+  that runs after the walk passes, and its cluster with no Cluster API.
+- The planted runs. Four, prepared for throwaway branches as those of the third pull request, a checker and a plant
+  each ("Seen failing"): `LIST_SCROLLED`, `FOCUS`, `OUT_OF_WINDOW` and `SAME_PICTURE`. The six of the third pull request
+  were made again, since the change of SC2337 below changed the lines of the workflow that their checkers hold.
+- The pipelines of the workflow of the pass under pipefail. actionlint 1.17.1 with shellcheck 0.12.0, the versions that
+  Trunk pins, exits 1 on `.github/workflows/pre-review.yaml` of `2d38c6e`: five SC2337, a `printf ... | grep -Eqx` of
+  the themes and of the version of kind, and the `sed ... | grep -q` of the step "Judge the run". Under pipefail `grep
+  -q` can end at its first match before the command that writes into the pipe has written it all, and the SIGPIPE of
+  that command then fails the pipeline where the match held; with shellcheck 0.11.0 it exits 0. Those tests are now
+  tests of the shell, a case of `test/environment.test.ts` fails on a pipeline that ends in a `grep -q` in a step of
+  the workflow, seen failing on the five lines, and actionlint with shellcheck 0.12.0 exits 0. The checkers of the
+  planted runs, which add such lines too, are written the same way: no pipeline of theirs ends in a `grep -q`.
+- The review of this pull request, and its round of fixes. The read of `settle` finds again, at its end, every element
+  inside the page that is not at its top, whether or not it was scrolled when the read began, so that a list that
+  scrolls during the read fails that screenshot and not the next: before, the read took an element inside the page
+  only when it was scrolled at the start, and a list that the page scrolled after the reset passed that read. The
+  checker of `LIST_SCROLLED` requires `clusters-every-state.png`, the first screenshot that its plant scrolls, so that
+  its green shows that screenshot refused; that of `OUT_OF_WINDOW` also accepts "is not there", the words of the read
+  when the virtual list of the tree unmounts the selected row once the plant reset its scroll; that of `FOCUS`
+  requires `button`, the name that its plant focuses. The case of SC2337 reads every `run`, of one line or of a block,
+  with a line continued after a pipe or a `\` joined to it, and every form of a quiet grep, `-q` among or after other
+  options, `--quiet`, `--silent`, `egrep`, `fgrep`, and leaves out a `grep -q` that is no part of a pipeline, after
+  the `||` of a list. A screenshot that the third form reads twice, its folder given twice, is no same picture of
+  itself, and a case shows the row of the same picture alone ending the report with 1. The test of the shell that
+  replaced `grep -Eqx` is not its equivalent on a value of two lines, which the `sed` of the version of kind prints
+  when `integration-tests.yaml` holds two `kind_version:` lines: `grep -Eqx` let it through, one of its lines
+  matching, and `[[ =~ ^...$ ]]` refuses it, so such a value no longer reaches the download; every value of one line
+  is judged as before. `SHOTS_KEPT_IN_VIEW` of `restricted-access.ts` stands after the group of the definitions that a
+  view reads by their names. The ten planted pairs apply on the last commit of the round, the checker then the plant.
+
+The catalog now gives the walk on the definitions 128 screenshots at most, 7 of them on the overview, and the walk on
+the demo 49, 4 on the overview and 25 in its place of the details of the nodes. Each new or changed case of this pull
+request was seen failing once against the code before it, or under a mutation printed in the log of the round, in a
+copy of the worktree with the module cache of Vitest off. What only a run shows of it: that the lists inside the page,
+the list of the host and the list of the tree, read back at their top, and that the row of the selected node of the
+details reads back inside the window in the frame of the cluster; that the focus taken off leaves the keyboard path of
+the walk and the keys of the sessions as they were, and that no element of the host takes the focus back; that the
+element of each kept screenshot comes into view where the walk and the restricted session scroll it, the empty state of
+the overview, its list, the notice of the Clusters and the part of the providers; that no two files of a theme of a
+full run are the same picture but those of one view by design; that the nodes of the demo that `nodeByName` picks are
+the same in two runs; the place of the overview within its limit with its new entry and its two new screenshots; and
+the ten planted runs, until each has run and failed where it should.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

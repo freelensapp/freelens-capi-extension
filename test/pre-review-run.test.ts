@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseArguments, reportRunOf } from "../e2e/scripts/pre-review-command.mts";
+import { SAME_PICTURE_SENTENCE } from "../e2e/scripts/pre-review-report.mts";
 import { reportOfRun, runChild } from "../e2e/scripts/pre-review-run.mts";
 import { SET_STATES } from "../e2e/scripts/sets.mts";
 
@@ -308,14 +309,17 @@ describe("the command on a signal (SPEC-0007, P2, P16)", () => {
 });
 
 // The first bytes of a PNG of a size: its signature and the chunk IHDR, which is what the report reads of a file.
-function pngOf(width: number, height: number): Buffer {
-  const bytes = Buffer.alloc(33);
+// The first bytes of a PNG of a size, and a mark after them, so that two files are the same picture where a case
+// gives them the same mark alone.
+function pngOf(width: number, height: number, mark = ""): Buffer {
+  const bytes = Buffer.alloc(33 + Buffer.byteLength(mark));
 
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(bytes, 0);
   bytes.writeUInt32BE(13, 8);
   bytes.write("IHDR", 12, "ascii");
   bytes.writeUInt32BE(width, 16);
   bytes.writeUInt32BE(height, 20);
+  bytes.write(mark, 33, "utf8");
   return bytes;
 }
 
@@ -342,7 +346,7 @@ function runFolder(sessionSize: { width: number; height: number }): string {
     `${JSON.stringify({ type: "applied", states: SET_STATES.map((state) => state.name) })}\n`,
   );
   for (const [file, width, height] of walk) {
-    writeFileSync(join(theme, file), pngOf(width, height));
+    writeFileSync(join(theme, file), pngOf(width, height, file));
     appendFileSync(
       join(theme, "definitions.records.jsonl"),
       `${JSON.stringify({ type: "shot", file, width, height })}\n`,
@@ -352,8 +356,11 @@ function runFolder(sessionSize: { width: number; height: number }): string {
     join(theme, "definitions.records.jsonl"),
     `${JSON.stringify({ type: "end", how: "ended", started: "2026-12-03T15:18:08.539Z", ended: "2026-12-03T15:21:20.000Z" })}\n`,
   );
-  writeFileSync(join(theme, "restricted-clusters-partial.png"), pngOf(sessionSize.width, sessionSize.height));
-  writeFileSync(join(theme, "kamaji-tenant-link.png"), pngOf(1280, 900));
+  writeFileSync(
+    join(theme, "restricted-clusters-partial.png"),
+    pngOf(sessionSize.width, sessionSize.height, "restricted-clusters-partial.png"),
+  );
+  writeFileSync(join(theme, "kamaji-tenant-link.png"), pngOf(1280, 900, "kamaji-tenant-link.png"));
   writeFileSync(
     join(theme, "definitions.sessions.jsonl"),
     `${JSON.stringify({ type: "end", sessions: [], ended: [] })}\n`,
@@ -380,9 +387,8 @@ describe("the screenshots of a run in its report (SPEC-0007, P12, P14)", () => {
         "- freelens-dark/clusters-every-state-1024.png: 1024 by 900",
         "- freelens-dark/clusters-every-state-1920.png: 1920 by 1080",
         "- freelens-dark/clusters-every-state.png: 1280 by 900",
-        // The first bytes of a PNG of a size alone, the same for each file of that size.
-        "- freelens-dark/kamaji-tenant-link.png: 1280 by 900, the same picture as clusters-every-state.png",
-        "- freelens-dark/restricted-clusters-partial.png: 1280 by 900, the same picture as clusters-every-state.png",
+        "- freelens-dark/kamaji-tenant-link.png: 1280 by 900",
+        "- freelens-dark/restricted-clusters-partial.png: 1280 by 900",
       ]);
       expect(report).not.toContain("that its name gives");
     } finally {
@@ -436,10 +442,16 @@ describe("the same picture in the screenshots of a run (SPEC-0007, P12, P14)", (
 
     try {
       // Two entries that open the same view, photographed alike.
-      writeFileSync(join(output, "freelens-dark", "sidebar-every-state.png"), pngOf(1280, 900));
+      writeFileSync(
+        join(output, "freelens-dark", "sidebar-every-state.png"),
+        pngOf(1280, 900, "clusters-every-state.png"),
+      );
       // The same bytes in another theme, a picture of that theme, which names no file of the first.
       mkdirSync(join(output, "freelens-light"));
-      writeFileSync(join(output, "freelens-light", "clusters-every-state.png"), pngOf(1280, 900));
+      writeFileSync(
+        join(output, "freelens-light", "clusters-every-state.png"),
+        pngOf(1280, 900, "clusters-every-state.png"),
+      );
 
       const shots = sectionOf(reportOfRun([output], runOf(), checkoutOf()).text, "Screenshots");
 
@@ -449,10 +461,46 @@ describe("the same picture in the screenshots of a run (SPEC-0007, P12, P14)", (
       expect(shots).toContain("- freelens-dark/clusters-every-state.png: 1280 by 900");
       expect(shots).toContain("- freelens-light/clusters-every-state.png: 1280 by 900");
       expect(shots.filter((line) => line.includes("the same picture"))).toEqual([
-        "- freelens-dark/kamaji-tenant-link.png: 1280 by 900, the same picture as clusters-every-state.png",
-        "- freelens-dark/restricted-clusters-partial.png: 1280 by 900, the same picture as clusters-every-state.png",
         "- freelens-dark/sidebar-every-state.png: 1280 by 900, the same picture as clusters-every-state.png",
       ]);
+    } finally {
+      rmSync(output, { recursive: true, force: true });
+    }
+  });
+
+  it("fails the run on two files of one theme that are the same picture, in a row of Checks that names them, but on those of the entries that the catalog says show one view by design", () => {
+    const output = runFolder({ width: 1280, height: 900 });
+
+    try {
+      const dark = join(output, "freelens-dark");
+
+      // The entries of the sidebar of the demo and the page that they open, one view by design.
+      for (const file of ["sidebar-demo.png", "sidebar-demo-clusters.png", "clusters-demo.png"]) {
+        writeFileSync(join(dark, file), pngOf(1280, 900, "the page of the Clusters in default"));
+      }
+      for (const file of ["sidebar-demo-overview.png", "overview-demo.png"]) {
+        writeFileSync(join(dark, file), pngOf(1280, 900, "the overview in default"));
+      }
+
+      const passed = reportOfRun([output], runOf(), checkoutOf());
+
+      expect(sectionOf(passed.text, "Checks")).toContain(`- ${SAME_PICTURE_SENTENCE}: passed`);
+
+      // Two entries of different states, photographed alike: the search that matches nothing out of the window.
+      writeFileSync(join(dark, "overview-every-state.png"), pngOf(1280, 900, "the overview from its top"));
+      writeFileSync(join(dark, "overview-no-match.png"), pngOf(1280, 900, "the overview from its top"));
+
+      const failed = reportOfRun([output], runOf(), checkoutOf());
+
+      // The folder holds no line of the sessions, a failure of the environment of its own, whose exit 2 comes first.
+      expect([passed.exit, failed.exit]).toEqual([2, 2]);
+      expect(passed.text.split("\n").slice(0, 6).join("\n")).not.toContain("checks failed");
+      expect(failed.text.split("\n").slice(0, 6).join("\n")).toContain("FAILED: 1 checks failed");
+      expect(sectionOf(failed.text, "Checks")).toContain(
+        `- ${SAME_PICTURE_SENTENCE}: FAILED: freelens-dark: overview-no-match.png is the same picture as overview-every-state.png`,
+      );
+      expect(failed.text).not.toContain("clusters-demo.png is the same picture");
+      expect(failed.text).not.toContain("overview-demo.png is the same picture");
     } finally {
       rmSync(output, { recursive: true, force: true });
     }

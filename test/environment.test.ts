@@ -5643,6 +5643,51 @@ function walksOfRun(outputs: Record<string, string>): string[] {
   return [...(outputs.first ? [`first form: ${outputs.first}`] : []), ...walks("definitions"), ...walks("demo")];
 }
 
+// The lines of the steps of a workflow whose pipeline ends in a `grep -q`, under pipefail: grep can end at its first
+// match before the command that writes into the pipe has written it all, and the SIGPIPE of that command then fails the
+// pipeline where the match held (SC2337 of shellcheck 0.12.0, which Trunk pins). Bash runs a step of `shell: bash` with
+// pipefail, and actionlint gives shellcheck the script of every step of bash as such, one that names no shell included,
+// so every `run` is read, of one line or of a block.
+function pipefailGrepProblems(text: string): string[] {
+  return workflowSteps(text.split("\n")).flatMap((step) =>
+    runCommands(step)
+      .filter(endsInQuietGrep)
+      .map((command) => `${step.get("name")?.value ?? "a step"}: ${command}`),
+  );
+}
+
+// The commands of the `run` of a step, of one line or of a block, each a line with the lines that continue it, after a
+// `\` or a pipe that ends a line, joined to it; the comments of the shell left out.
+function runCommands(step: Map<string, WorkflowKey>): string[] {
+  const run = step.get("run");
+  const lines = run === undefined ? [] : /^[|>][+-]?$/.test(run.value) ? run.block : [run.value, ...run.block];
+  const commands: string[] = [];
+  let pending = "";
+
+  for (const line of lines.map((text) => text.trim()).filter((text) => text !== "" && !text.startsWith("#"))) {
+    const joined = pending === "" ? line : `${pending} ${line}`;
+
+    if (joined.endsWith("\\")) {
+      pending = joined.slice(0, -1).trimEnd();
+    } else if (/(?<!\|)\|&?$/.test(joined)) {
+      pending = joined;
+    } else {
+      commands.push(joined);
+      pending = "";
+    }
+  }
+  return pending === "" ? commands : [...commands, pending];
+}
+
+// Whether a command pipes, with a pipe and not the `||` of a list, into a quiet grep, egrep or fgrep: `-q` alone or
+// among other short options, `--quiet` or `--silent`, wherever it stands among the arguments of that grep, the quoted
+// words left out so that a `|` inside a pattern is no pipe.
+function endsInQuietGrep(command: string): boolean {
+  const words = command.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, "''");
+
+  return /(?<!\|)\|&?\s*[ef]?grep(?=\s)[^|;&)]*\s(?:-[A-Za-z]*q[A-Za-z]*|--quiet|--silent)(?=[\s;&|)]|$)/.test(words);
+}
+
 // The problems of the workflow of the pass, read as a file (SPEC-0007, "Tests", "Unit", `test/environment.test.ts`).
 function preReviewWorkflowProblems(text: string): string[] {
   const lines = text.split("\n");
@@ -5915,6 +5960,54 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
 
   it("runs dispatched and on a pull request of its own paths, walks the full pass in seven jobs, the walks of freelens on the cluster of the definitions in the one of the first form, and keeps its report 30 days", () => {
     expect(preReviewWorkflowProblems(workflow)).toEqual([]);
+  });
+
+  it("holds no pipeline that ends in a grep -q in a step under pipefail, whose writer a match that ends grep early would fail (SC2337)", () => {
+    expect(pipefailGrepProblems(workflow)).toEqual([]);
+    // The rule finds such a line in a step of `shell: bash`, in one with a `set -o pipefail` of its own and in one that
+    // names no shell, and leaves out a grep whose output goes elsewhere, with no -q.
+    const steps = (shell: readonly string[], run: readonly string[]) =>
+      ["jobs:", "  a:", "    steps:", "      - name: One", ...shell, "        run: |", ...run].join("\n");
+
+    expect(
+      pipefailGrepProblems(steps(["        shell: bash"], ["          printf '%s' \"${x}\" | grep -Eqx 'a'"])),
+    ).toEqual(["One: printf '%s' \"${x}\" | grep -Eqx 'a'"]);
+    expect(
+      pipefailGrepProblems(steps([], ["          set -eo pipefail", "          sed -n 3p f | grep -q '^b'"])),
+    ).toEqual(["One: sed -n 3p f | grep -q '^b'"]);
+    expect(pipefailGrepProblems(steps([], ["          sed -n 3p f | grep -q '^b'"]))).toEqual([
+      "One: sed -n 3p f | grep -q '^b'",
+    ]);
+    expect(
+      pipefailGrepProblems(steps(["        shell: bash"], ["          sed -n 3p f | grep -E '^b' > /dev/null"])),
+    ).toEqual([]);
+    // Every `run`, of one line or of a block (R74, 3): a step of one line, a pipeline continued on the next line after
+    // its pipe or after a `\`, every form of a quiet grep, `--quiet`, `--silent`, `-q` after other options and egrep;
+    // and a `grep -q` that is no part of a pipeline, after the `||` of a list, left out.
+    const inline = (run: string) =>
+      ["jobs:", "  a:", "    steps:", "      - name: One", `        run: ${run}`].join("\n");
+
+    expect(pipefailGrepProblems(inline("sed -n 3p f | grep -q '^b'"))).toEqual(["One: sed -n 3p f | grep -q '^b'"]);
+    expect(pipefailGrepProblems(steps([], ["          sed -n 3p f |", "            grep -q '^b'"]))).toEqual([
+      "One: sed -n 3p f | grep -q '^b'",
+    ]);
+    expect(pipefailGrepProblems(steps([], ["          sed -n 3p f \\", "            | grep -q '^b'"]))).toEqual([
+      "One: sed -n 3p f | grep -q '^b'",
+    ]);
+    expect(pipefailGrepProblems(steps([], ["          sed -n 3p f | grep --quiet '^b'"]))).toEqual([
+      "One: sed -n 3p f | grep --quiet '^b'",
+    ]);
+    expect(pipefailGrepProblems(steps([], ["          sed -n 3p f | grep --silent '^b'"]))).toEqual([
+      "One: sed -n 3p f | grep --silent '^b'",
+    ]);
+    expect(pipefailGrepProblems(steps([], ["          sed -n 3p f | grep -e '^b' -q"]))).toEqual([
+      "One: sed -n 3p f | grep -e '^b' -q",
+    ]);
+    expect(pipefailGrepProblems(steps([], ["          sed -n 3p f | egrep -q 'a|b'"]))).toEqual([
+      "One: sed -n 3p f | egrep -q 'a|b'",
+    ]);
+    expect(pipefailGrepProblems(steps([], ["          test -f f || grep -q '^b' g"]))).toEqual([]);
+    expect(pipefailGrepProblems(steps([], ["          # sed -n 3p f | grep -q '^b'"]))).toEqual([]);
   });
 
   it("reads the walks that a dispatch asks: the sizes for the first of each cluster alone, the first form given --sizes base when another theme comes first, and --walk-only given to every walk and to the third form", () => {
