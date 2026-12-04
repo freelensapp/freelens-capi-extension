@@ -56,27 +56,32 @@ function windowOfDocument(): Page {
   return { frames: () => [frame], mouse: { move: async () => {} } } as unknown as Page;
 }
 
-// The stack of the elements at a point of the window, which jsdom does not tell: the elements whose box holds the point
-// and that no ancestor whose overflow is not visible clips there, the last in the order of the document first, as
-// Chromium draws a child and a later sibling over what comes before them; nothing outside the window of jsdom, 1024 by
-// 768. What the page draws there is the first of them that draws something, which the read decides on their style.
+// The stack of the elements at a point of the window, which jsdom does not tell, as Chromium gives it: the elements
+// whose box meets the square of one pixel from the point, [x, x + 1) by [y, y + 1), where no ancestor whose overflow is
+// not visible clips them, the last in the order of the document first, as Chromium draws a child and a later sibling over
+// what comes before them; nothing outside the window of jsdom, 1024 by 768. What the page draws there is the first of
+// them that draws something, which the read decides on their style.
 function stackAt(x: number, y: number): Element[] {
-  const holds = (element: Element) => {
+  const meets = (element: Element) => {
     const box = element.getBoundingClientRect();
+    let [left, top, right, bottom] = [box.left, box.top, box.right, box.bottom];
 
-    return box.width > 0 && box.height > 0 && x >= box.left && x < box.right && y >= box.top && y < box.bottom;
-  };
-  const clipped = (element: Element) => {
+    if (box.width <= 0 || box.height <= 0) return false;
     for (let at = element.parentElement; at !== null; at = at.parentElement) {
       const style = getComputedStyle(at);
 
-      if ((style.overflowX !== "visible" || style.overflowY !== "visible") && !holds(at)) return true;
+      if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+
+      const clip = at.getBoundingClientRect();
+
+      [left, top] = [Math.max(left, clip.left), Math.max(top, clip.top)];
+      [right, bottom] = [Math.min(right, clip.right), Math.min(bottom, clip.bottom)];
     }
-    return false;
+    return left < right && top < bottom && left < x + 1 && right > x && top < y + 1 && bottom > y;
   };
 
   if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return [];
-  return [...document.querySelectorAll("*")].filter((element) => holds(element) && !clipped(element)).reverse();
+  return [...document.querySelectorAll("*")].filter(meets).reverse();
 }
 
 // An element that draws a background, as the sidebar of the frame, the drawer of the details, a notification or a header
@@ -514,6 +519,41 @@ describe("the element that a screenshot keeps in view, read by what the page dra
       `the element that the screenshot shows is covered at its top by div.Drawer: ${SELECTED_ROW}`,
     ]);
   }, 20000);
+
+  // The row of the selected node at the end of the list of the tree, which a full pass of the fifth pull request refused
+  // although its screenshots show it whole, at the place that its probe read in a frame of 1205 by 839 CSS pixels, 71 px
+  // higher to fit the window of jsdom: the row at [200, 702.4, 1189, 735.4], 0.4 px past the bottom of the list that
+  // clips it at [200, 14.4, 1205, 735], and from that bottom the footer of the layout, which holds the dock of the host,
+  // its tabs, which draw their top border, and the area that resizes the dock, which draws nothing. The square of the
+  // point 1 px inside the bottom of the row meets the footer; that of the point 2 px inside does not (SPEC-0007, "Notes
+  // and deviations").
+  it("reads the row of the selected node whose box ends a fraction of a pixel past the bottom of the list that clips it, above the footer of the layout", async () => {
+    const tree = document.createElement("div");
+    const list = placed(document.createElement("div"), 200, 14.4, 1005, 720.6);
+    const row = placed(document.createElement("div"), 200, 702.4, 989, 33);
+    const footer = placed(document.createElement("div"), 200, 735, 1005, 33);
+    const dock = placed(document.createElement("div"), 200, 735, 1005, 33);
+    const tabs = placed(document.createElement("div"), 200, 735, 1005, 33);
+    const area = placed(document.createElement("div"), 200, 735, 1005, 12);
+
+    tree.dataset.testid = "capi-tree";
+    list.className = "list";
+    list.style.overflowY = "auto";
+    row.setAttribute("role", "row");
+    row.setAttribute("aria-selected", "true");
+    footer.className = "main-layout-module__footer---nGaS";
+    dock.className = "Dock";
+    tabs.className = "tabs-container";
+    tabs.style.borderTop = "1px solid rgb(66, 133, 244)";
+    area.className = "ResizingAnchor vertical";
+    list.append(row);
+    tree.append(list);
+    dock.append(tabs, area);
+    footer.append(dock);
+    document.body.append(tree, footer);
+
+    expect(await settle(windowOfDocument(), { keepScroll: SELECTED_ROW })).toEqual([]);
+  }, 10000);
 
   // The row of the selected node under the part of the list of the tree that shows, inside the window: the page draws
   // the list there, which clips the row.
