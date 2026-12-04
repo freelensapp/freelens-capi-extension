@@ -272,6 +272,43 @@ function tabLayout(...inside: HTMLElement[]): HTMLElement {
   return layout;
 }
 
+const SELECTED_ROW = '[data-testid="capi-tree"] [role="row"][aria-selected="true"]';
+
+// The details of a node over the tree as the walk of the fifth pull request photographed them, at the place that its
+// probe read in a frame of 1205 by 839 CSS pixels, cut by the window of jsdom: the row of the selected node at [200, 184,
+// 1189, 217] in the list of the tree, which clips it at [200, 85, 1205, 806], with the cell of its name; the sidebar of the
+// frame at [0, 0, 200, 839] and the drawer of the details from 480, each holding the area that takes the pointer to
+// resize it, [194, 0, 206, 839] and [474, 0, 486, 839], which the host draws over the row by a z-index and the fake of
+// the stack by the order of the document. The two areas draw nothing.
+function rowUnderResizingAreas(): { sidebarArea: HTMLElement; drawerArea: HTMLElement } {
+  const tree = document.createElement("div");
+  const list = placed(document.createElement("div"), 200, 85, 1005, 721);
+  const row = placed(document.createElement("div"), 200, 184, 989, 33);
+  const name = placed(document.createElement("div"), 200, 184, 400, 33);
+  const sidebar = painted(placed(document.createElement("div"), 0, 0, 200, 839));
+  const sidebarArea = placed(document.createElement("div"), 194, 0, 12, 839);
+  const drawer = painted(placed(document.createElement("div"), 480, 0, 725, 839));
+  const drawerArea = placed(document.createElement("div"), 474, 0, 12, 839);
+
+  tree.dataset.testid = "capi-tree";
+  list.className = "list";
+  list.style.overflowY = "auto";
+  row.setAttribute("role", "row");
+  row.setAttribute("aria-selected", "true");
+  name.textContent = "rolling-out-control-plane-machine";
+  sidebar.className = "main-layout-module__sidebar--4VRWJ";
+  drawer.className = "Drawer right";
+  sidebarArea.className = "ResizingAnchor horizontal";
+  drawerArea.className = "ResizingAnchor horizontal";
+  row.append(name);
+  list.append(row);
+  tree.append(list);
+  sidebar.append(sidebarArea);
+  drawer.append(drawerArea);
+  document.body.append(tree, sidebar, drawer);
+  return { sidebarArea, drawerArea };
+}
+
 describe("the element that a screenshot keeps in view, read by what the page draws there (SPEC-0007, P12)", () => {
   // The overview whose search matches nothing, as the walk of #59 photographed it: the empty state of the list in the
   // middle of the window, and the toolbar of the list, with the words searched and the count, cut in half at the top,
@@ -431,6 +468,30 @@ describe("the element that a screenshot keeps in view, read by what the page dra
 
     expect(await settle(windowOfDocument(), { keepScroll: selected })).toEqual([]);
   }, 10000);
+
+  // The areas of the host that take the pointer to resize the sidebar of the frame and the drawer of the details, each
+  // 12 px wide over the edge of what it resizes, draw nothing over the two ends of the row of the selected node, the
+  // cell of its name drawn under them: a walk of the fifth pull request refused such a page with the sidebar for a
+  // cover when the read took the first element of the stack (SPEC-0007, "Notes and deviations").
+  it("lets a point through the areas that resize the sidebar and the drawer, which draw nothing over the two ends of the row of the selected node", async () => {
+    rowUnderResizingAreas();
+
+    expect(await settle(windowOfDocument(), { keepScroll: SELECTED_ROW })).toEqual([]);
+  }, 10000);
+
+  it("still counts as a cover an element that draws something at the place of the area that resizes the sidebar or the drawer", async () => {
+    const { sidebarArea, drawerArea } = rowUnderResizingAreas();
+
+    painted(sidebarArea);
+    expect(await settle(windowOfDocument(), { keepScroll: SELECTED_ROW })).toEqual([
+      `the element that the screenshot shows is covered at its top by div.main-layout-module__sidebar--4VRWJ: ${SELECTED_ROW}`,
+    ]);
+    sidebarArea.style.backgroundColor = "";
+    drawerArea.style.borderLeft = "1px solid rgb(66, 133, 244)";
+    expect(await settle(windowOfDocument(), { keepScroll: SELECTED_ROW })).toEqual([
+      `the element that the screenshot shows is covered at its top by div.Drawer: ${SELECTED_ROW}`,
+    ]);
+  }, 20000);
 
   // The row of the selected node under the part of the list of the tree that shows, inside the window: the page draws
   // the list there, which clips the row.
