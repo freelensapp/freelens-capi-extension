@@ -70,8 +70,8 @@ const TOOLTIPS = '[role="tooltip"], .Tooltip';
 const FRAME_READ_MS = 1000;
 
 // What one read of a frame finds: the scrollers not at their top, the tooltips open, what still moves, and the element
-// that still shows its focus; and the elements that the screenshot keeps in view that the frame holds, and how many of
-// them show in the window as the screenshot wants them.
+// that still shows its focus; and the elements that the screenshot keeps in view that the frame holds, how many of them
+// show from their top to their bottom, and why the first of the others does not.
 interface FrameRead {
   readonly scrolled: readonly string[];
   readonly open: readonly string[];
@@ -79,16 +79,15 @@ interface FrameRead {
   readonly focused: readonly string[];
   readonly kept: number;
   readonly keptShown: number;
+  readonly keptHidden?: string;
 }
 
 const NOTHING: FrameRead = { scrolled: [], open: [], moving: [], focused: [], kept: 0, keptShown: 0 };
 
 // What the screenshot keeps in view (SPEC-0007, P12): the selector of the element that the case or the page brought into
-// the window, whose scrollers keep their scroll, and whether that element lies inside the window from its top to its
-// bottom, as the row of the selected node of the tree, or meets it, as a part that may be taller than the window.
+// the window, whose scrollers keep their scroll, and which must show from its top to its bottom.
 export interface KeptInView {
   readonly keepScroll?: string;
-  readonly whole?: boolean;
 }
 
 // Whether the element of a frame shows, read from its parent frame: the root frame always shows, and the frame of a
@@ -127,12 +126,12 @@ async function frameShows(frame: Frame): Promise<boolean> {
 // page that scrolls included, but those that hold the element that `keep` selects, which the case or the page brought
 // into view; the focus taken off the page and no element that shows a focus outline, read back; the tooltips open; what
 // still moves, the charts whose canvas changes between two reads a moment apart and the animations of a finite length
-// that run; and whether the element that `keep` selects shows in the window. A frame that went away while it was read
-// holds nothing of the screenshot.
-async function readFrame(frame: Frame, { keepScroll: keep, whole = false }: KeptInView): Promise<FrameRead> {
+// that run; and whether the element that `keep` selects shows from its top to its bottom, read by what the page draws
+// there. A frame that went away while it was read holds nothing of the screenshot.
+async function readFrame(frame: Frame, { keepScroll: keep }: KeptInView): Promise<FrameRead> {
   return frame
     .evaluate(
-      async ({ pages, tooltips, keep, whole }) => {
+      async ({ pages, tooltips, keep }) => {
         const scrollers = new Set<Element>();
 
         // The focus taken off the page: a screenshot is a page at rest, with no outline that a step before it left, the
@@ -208,38 +207,41 @@ async function readFrame(frame: Frame, { keepScroll: keep, whole = false }: Kept
             ),
         ];
 
-        // The part of the window where an element can show: the window, cut by each ancestor that clips what it holds.
-        const visible = (element: Element) => {
-          const view = { top: 0, left: 0, bottom: innerHeight, right: innerWidth };
-
-          for (let at = element.parentElement; at !== null; at = at.parentElement) {
-            const style = getComputedStyle(at);
-
-            if (style.overflowX === "visible" && style.overflowY === "visible") continue;
-
-            const box = at.getBoundingClientRect();
-
-            view.top = Math.max(view.top, box.top);
-            view.left = Math.max(view.left, box.left);
-            view.bottom = Math.min(view.bottom, box.bottom);
-            view.right = Math.min(view.right, box.right);
-          }
-          return view;
-        };
-        // The element that the screenshot keeps in view meets that part of the window, or, `whole`, lies inside it from
-        // its top to its bottom.
-        const inWindow = (element: Element) => {
+        // The element that the screenshot keeps in view shows from its top to its bottom, read by what the page draws
+        // there and not by its box alone: along one vertical line through its box at least, the page draws the element,
+        // or an element inside it, at its top and at its bottom (`elementFromPoint`). A part of it that another element
+        // covers, the strip of the tabs of the page or anything fixed or sticky above it, counts as outside the window,
+        // as a part beyond the window, or clipped by an ancestor, does. It gives nothing when the element shows, and
+        // otherwise why, at the first edge that the first line does not show: covered by the element that the page draws
+        // there, the outermost one that does not hold the element kept, named by its test id or by its tag and its first
+        // class; or not inside the window, where the page draws nothing of the frame or an ancestor of the element.
+        const hidden = (element: Element): string | undefined => {
           const box = element.getBoundingClientRect();
-          const view = visible(element);
-          const meets =
-            box.width > 0 &&
-            box.height > 0 &&
-            box.top < view.bottom &&
-            box.bottom > view.top &&
-            box.left < view.right &&
-            box.right > view.left;
+          const left = Math.max(box.left, 0);
+          const right = Math.min(box.right, innerWidth);
 
-          return whole ? meets && box.top >= view.top - 0.5 && box.bottom <= view.bottom + 0.5 : meets;
+          if (box.height < 2 || right - left < 2) return "not inside the window";
+
+          const lines = [0, 0.25, 0.5, 0.75, 1].map((at) => left + 1 + (right - left - 2) * at);
+          const edges = [
+            ["top", box.top + 1],
+            ["bottom", box.bottom - 1],
+          ] as const;
+          const own = (drawn: Element | null) => drawn !== null && element.contains(drawn);
+
+          if (lines.some((x) => edges.every(([, y]) => own(document.elementFromPoint(x, y))))) return undefined;
+          for (const [edge, y] of edges) {
+            const drawn = document.elementFromPoint(lines[0] ?? left, y);
+
+            if (own(drawn)) continue;
+            if (drawn === null || drawn.contains(element)) return "not inside the window";
+
+            let cover = drawn;
+
+            while (cover.parentElement !== null && !cover.parentElement.contains(element)) cover = cover.parentElement;
+            return `covered at its ${edge} by ${cover.getAttribute("data-testid") ?? [cover.tagName.toLowerCase(), ...[...cover.classList].slice(0, 1)].join(".")}`;
+          }
+          return "not inside the window";
         };
 
         // No element shows a focus outline, read back as the scroll is.
@@ -257,6 +259,8 @@ async function readFrame(frame: Frame, { keepScroll: keep, whole = false }: Kept
           for (const inside of page.querySelectorAll("*")) if (inside.scrollTop > 0) scrollers.add(inside);
         }
 
+        const whyNot = kept.map(hidden);
+
         return {
           moving,
           focused: outlined.map(
@@ -265,7 +269,8 @@ async function readFrame(frame: Frame, { keepScroll: keep, whole = false }: Kept
               `${element.tagName.toLowerCase()}${element.getAttribute("role") === null ? "" : ` ${element.getAttribute("role")}`}`,
           ),
           kept: kept.length,
-          keptShown: kept.filter(inWindow).length,
+          keptShown: whyNot.filter((why) => why === undefined).length,
+          keptHidden: whyNot.find((why) => why !== undefined),
           scrolled: [...scrollers]
             .filter((scroller) => !holds(scroller) && scroller.scrollTop > 0)
             .map(
@@ -277,7 +282,7 @@ async function readFrame(frame: Frame, { keepScroll: keep, whole = false }: Kept
             .map((tooltip) => (tooltip.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 60)),
         };
       },
-      { pages: PAGES, tooltips: TOOLTIPS, keep: keep ?? null, whole },
+      { pages: PAGES, tooltips: TOOLTIPS, keep: keep ?? null },
     )
     .catch(() => NOTHING);
 }
@@ -285,11 +290,11 @@ async function readFrame(frame: Frame, { keepScroll: keep, whole = false }: Kept
 // What a frame still has to settle, read within the bound of one read of its own: nothing for a frame whose element
 // does not show, which is not read; and, for a frame that shows and does not answer within the bound, that it did not
 // answer, a problem of the screenshot said with the frame. With it, how many elements that the screenshot keeps in view
-// the frame holds, and how many of them show in the window.
+// the frame holds, how many of them show from their top to their bottom, and why the first of the others does not.
 async function frameProblems(
   frame: Frame,
   keep: KeptInView,
-): Promise<{ problems: string[]; kept: number; keptShown: number }> {
+): Promise<{ problems: string[]; kept: number; keptShown: number; keptHidden?: string }> {
   let timer: NodeJS.Timeout | undefined;
   const found = await Promise.race([
     frameShows(frame).then((shows) => (shows ? readFrame(frame, keep) : NOTHING)),
@@ -310,21 +315,25 @@ async function frameProblems(
     ],
     kept: found.kept ?? 0,
     keptShown: found.keptShown ?? 0,
+    keptHidden: found.keptHidden,
   };
 }
 
-// What the screenshot keeps in view, read back over every frame that shows (P12): the element is there, and shows in
-// the window as the screenshot wants it.
+// What the screenshot keeps in view, read back over every frame that shows (P12): the element is there, and shows from
+// its top to its bottom; otherwise the words name the element, and what covers it where the page draws another element
+// over it.
 function keptProblems(
-  { keepScroll, whole = false }: KeptInView,
-  reads: readonly { kept: number; keptShown: number }[],
+  { keepScroll }: KeptInView,
+  reads: readonly { kept: number; keptShown: number; keptHidden?: string }[],
 ): string[] {
   if (keepScroll === undefined) return [];
   if (reads.every((read) => read.kept === 0)) {
     return [`the element that the screenshot shows is not there: ${keepScroll}`];
   }
   if (reads.every((read) => read.keptShown === 0)) {
-    return [`the element that the screenshot shows is not ${whole ? "inside" : "in"} the window: ${keepScroll}`];
+    const why = reads.find((read) => read.keptHidden !== undefined)?.keptHidden ?? "not inside the window";
+
+    return [`the element that the screenshot shows is ${why}: ${keepScroll}`];
   }
   return [];
 }
@@ -335,7 +344,8 @@ function keptProblems(
 // its ancestors that scrolls and every element inside it that scrolls, reset as P12 resets the lists and read back, but
 // those that hold the element that the case scrolled into view itself to photograph it, or that the page brought into
 // view, as the page of the tree brings its selected node (`keepScroll`, its selector), whose scroll the screenshot keeps,
-// and they alone, that element read back in the window (`whole`: inside it from its top to its bottom); and the animations of the page ended, read
+// and they alone, that element read back as the page draws it, from its top to its bottom, a part that another element
+// covers counting as outside the window; and the animations of the page ended, read
 // back as the scroll is: no chart whose canvas still changes, such as a ring of the overview that the host draws in its
 // opening animation, and no animation or transition of a finite length that runs. The frames are read side by side,
 // each within a bound of its own, and a frame whose element does not show is not read. It gives what still does not

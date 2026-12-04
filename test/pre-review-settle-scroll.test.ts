@@ -6,10 +6,12 @@
 
 // The scroll that `settle` keeps before a screenshot, and the frames that it reads (SPEC-0007, P12): the read of the
 // root frame runs here on a document of jsdom, which has no layout, so each scroller holds the scroll that the case
-// gives it, and each frame of a cluster is an iframe of that document, whose element `settle` reads as Playwright reads
+// gives it, each element the box that the case gives it, and what the page draws at a point is read from those boxes,
+// and each frame of a cluster is an iframe of that document, whose element `settle` reads as Playwright reads
 // it from the root frame. A case that scrolled an element into view itself keeps the scroll of the scrollers that hold
-// that element, and every other scroller is reset to its top and read back; the frame of a cluster that the window keeps
-// with an opacity of 0, as Freelens keeps every cluster but the one that it shows, is not read.
+// that element, which must show from its top to its bottom, and every other scroller is reset to its top and read back;
+// the frame of a cluster that the window keeps with an opacity of 0, as Freelens keeps every cluster but the one that it
+// shows, is not read.
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { settle } from "../integration/__tests__/theme-shots";
@@ -49,10 +51,35 @@ function windowOfDocument(): Page {
   return { frames: () => [frame], mouse: { move: async () => {} } } as unknown as Page;
 }
 
-// What jsdom leaves out of the document that Chromium gives the frame: its scrolling element and its animations.
+// What the page draws at a point of the window, which jsdom does not tell: of the elements whose box holds the point and
+// that no ancestor whose overflow is not visible clips there, the last in the order of the document, as Chromium draws a
+// child and a later sibling over what comes before them; nothing outside the window of jsdom, 1024 by 768.
+function drawnAt(x: number, y: number): Element | null {
+  const holds = (element: Element) => {
+    const box = element.getBoundingClientRect();
+
+    return box.width > 0 && box.height > 0 && x >= box.left && x < box.right && y >= box.top && y < box.bottom;
+  };
+  const clipped = (element: Element) => {
+    for (let at = element.parentElement; at !== null; at = at.parentElement) {
+      const style = getComputedStyle(at);
+
+      if ((style.overflowX !== "visible" || style.overflowY !== "visible") && !holds(at)) return true;
+    }
+    return false;
+  };
+  let drawn: Element | null = null;
+
+  if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return null;
+  for (const element of document.querySelectorAll("*")) if (holds(element) && !clipped(element)) drawn = element;
+  return drawn;
+}
+
+// What jsdom leaves out of the document that Chromium gives the frame: its scrolling element, its animations and what it
+// draws at a point.
 beforeEach(() => {
   Object.defineProperty(document, "scrollingElement", { value: document.documentElement, configurable: true });
-  Object.assign(document, { getAnimations: () => [] });
+  Object.assign(document, { getAnimations: () => [], elementFromPoint: drawnAt });
 });
 
 afterEach(() => {
@@ -180,7 +207,6 @@ describe("the lists inside the page, which settle resets as the page (SPEC-0007,
     expect(
       await settle(windowOfDocument(), {
         keepScroll: '[data-testid="capi-tree"] [role="row"][aria-selected="true"]',
-        whole: true,
       }),
     ).toEqual([]);
     expect(tree.scrollTop).toBe(500);
@@ -199,20 +225,134 @@ describe("the lists inside the page, which settle resets as the page (SPEC-0007,
     page.append(tree);
     document.body.append(page);
 
-    expect(await settle(windowOfDocument(), { keepScroll: selected, whole: true })).toEqual([
+    expect(await settle(windowOfDocument(), { keepScroll: selected })).toEqual([
       `the element that the screenshot shows is not inside the window: ${selected}`,
     ]);
-    // Cut by the bottom of the window: it meets the window, and does not lie inside it.
+    // Cut by the bottom of the window: it meets the window, and does not show from its top to its bottom.
     boxed(row, 750, 31);
-    expect(await settle(windowOfDocument(), { keepScroll: selected })).toEqual([]);
-    expect(await settle(windowOfDocument(), { keepScroll: selected, whole: true })).toEqual([
+    expect(await settle(windowOfDocument(), { keepScroll: selected })).toEqual([
       `the element that the screenshot shows is not inside the window: ${selected}`,
     ]);
     row.remove();
-    expect(await settle(windowOfDocument(), { keepScroll: selected, whole: true })).toEqual([
+    expect(await settle(windowOfDocument(), { keepScroll: selected })).toEqual([
       `the element that the screenshot shows is not there: ${selected}`,
     ]);
   }, 20000);
+});
+
+// The tab layout of the host around a page of the extension, as Freelens 2.1.0 draws the overview in a window 1280 by
+// 900 (`tab-layout.scss`): the strip of the tabs, 34 px high at the top of the frame, and 16 px under it `main`, which
+// clips the page that scrolls inside it; the page holds what the case gives it.
+function tabLayout(...inside: HTMLElement[]): HTMLElement {
+  const layout = document.createElement("div");
+  const strip = boxed(document.createElement("div"), 0, 34);
+  const main = boxed(document.createElement("main"), 50, 700);
+  const page = boxed(scroller("capi-overview-page", 600), 50, 700);
+
+  layout.className = "TabLayout";
+  strip.className = "Tabs center";
+  main.style.overflowY = "hidden";
+  main.style.overflowX = "auto";
+  page.style.overflowY = "auto";
+  page.append(...inside);
+  main.append(page);
+  layout.append(strip, main);
+  document.body.append(layout);
+  return layout;
+}
+
+describe("the element that a screenshot keeps in view, read by what the page draws there (SPEC-0007, P12)", () => {
+  // The overview whose search matches nothing, as the walk of #59 photographed it: the empty state of the list in the
+  // middle of the window, and the toolbar of the list, with the words searched and the count, cut in half at the top.
+  it("counts as outside the window the top of the toolbar of the list under the strip of the tabs, and names the strip", async () => {
+    const toolbar = boxed(document.createElement("div"), 17, 64);
+    const selector = '[data-testid="capi-overview-page"] .header';
+
+    toolbar.className = "header";
+    tabLayout(toolbar);
+
+    expect(await settle(windowOfDocument(), { keepScroll: selector })).toEqual([
+      `the element that the screenshot shows is covered at its top by div.Tabs: ${selector}`,
+    ]);
+  }, 10000);
+
+  // The part of the providers of the restricted session, as #59 photographed it when the read of the inventory is
+  // refused: brought into view from its middle, its top under the strip of the tabs, its bottom under the window.
+  it("counts as outside the window the top of the part of the providers under the strip of the tabs, and names the strip", async () => {
+    const part = boxed(document.createElement("section"), 2, 1400);
+    const selector = '[data-testid="capi-overview-providers"]';
+
+    part.dataset.testid = "capi-overview-providers";
+    tabLayout(part);
+
+    expect(await settle(windowOfDocument(), { keepScroll: selector })).toEqual([
+      `the element that the screenshot shows is covered at its top by div.Tabs: ${selector}`,
+    ]);
+  }, 10000);
+
+  it("names an element fixed or sticky over the top of the element kept, by its test id", async () => {
+    const heading = boxed(document.createElement("h6"), 120, 20);
+    const sticky = boxed(document.createElement("div"), 110, 20);
+    const selector = '[data-testid="capi-overview-page"] h6';
+
+    sticky.dataset.testid = "capi-sticky";
+    tabLayout(heading, sticky);
+
+    expect(await settle(windowOfDocument(), { keepScroll: selector })).toEqual([
+      `the element that the screenshot shows is covered at its top by capi-sticky: ${selector}`,
+    ]);
+    boxed(sticky, 125, 20);
+    expect(await settle(windowOfDocument(), { keepScroll: selector })).toEqual([
+      `the element that the screenshot shows is covered at its bottom by capi-sticky: ${selector}`,
+    ]);
+    boxed(sticky, 300, 20);
+    expect(await settle(windowOfDocument(), { keepScroll: selector })).toEqual([]);
+  }, 20000);
+
+  // The details of a node over the tree: the drawer covers the right part of the row of the selected node, whose left
+  // part shows from its top to its bottom.
+  it("takes the row of the selected node for shown when its left part shows from its top to its bottom, the drawer of the details over its right part", async () => {
+    const selected = '[data-testid="capi-tree"] [role="row"][aria-selected="true"]';
+    const tree = scroller("capi-tree", 500);
+    const row = boxed(document.createElement("div"), 300, 33);
+    const drawer = document.createElement("div");
+
+    drawer.getBoundingClientRect = () =>
+      ({ width: 724, height: 768, left: 300, top: 0, right: 1024, bottom: 768, x: 300, y: 0 }) as DOMRect;
+    drawer.className = "Drawer right";
+    row.setAttribute("role", "row");
+    row.setAttribute("aria-selected", "true");
+    tree.append(row);
+    document.body.append(tree, drawer);
+
+    expect(await settle(windowOfDocument(), { keepScroll: selected })).toEqual([]);
+    // The drawer over the whole row: no line shows it.
+    drawer.getBoundingClientRect = () =>
+      ({ width: 1024, height: 768, left: 0, top: 0, right: 1024, bottom: 768, x: 0, y: 0 }) as DOMRect;
+    expect(await settle(windowOfDocument(), { keepScroll: selected })).toEqual([
+      `the element that the screenshot shows is covered at its top by div.Drawer: ${selected}`,
+    ]);
+  }, 20000);
+
+  // The row of the selected node under the part of the list of the tree that shows, inside the window: the page draws
+  // the list there, which clips the row.
+  it("says not inside the window an element that an ancestor clips, where the page draws that ancestor", async () => {
+    const selected = '[data-testid="capi-tree"] [role="row"][aria-selected="true"]';
+    const page = boxed(scroller("capi-tree-page", 0), 0, 768);
+    const tree = boxed(scroller("capi-tree", 0), 100, 300);
+    const row = boxed(document.createElement("div"), 500, 33);
+
+    tree.style.overflowY = "auto";
+    row.setAttribute("role", "row");
+    row.setAttribute("aria-selected", "true");
+    tree.append(row);
+    page.append(tree);
+    document.body.append(page);
+
+    expect(await settle(windowOfDocument(), { keepScroll: selected })).toEqual([
+      `the element that the screenshot shows is not inside the window: ${selected}`,
+    ]);
+  }, 10000);
 });
 
 describe("the focus, which settle takes off the page (SPEC-0007, P12)", () => {

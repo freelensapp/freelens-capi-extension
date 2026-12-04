@@ -1854,16 +1854,13 @@ export async function photograph(
           .catch(() => undefined);
       }
 
-      // No tooltip open, the page and every list inside it at its top but the element kept in view, which shows in the
-      // window, each read back: what does not hold is a failure of the environment, as a screenshot of the large size
-      // that is not of that size (P12; F3).
+      // No tooltip open, the page and every list inside it at its top but the element kept in view, which shows from its
+      // top to its bottom, each read back: what does not hold is a failure of the environment, as a screenshot of the
+      // large size that is not of that size (P12; F3).
       environment.push(
-        ...(
-          await settle(
-            window,
-            shot.keep === undefined ? {} : { keepScroll: shot.keep.selector, whole: shot.keep.by === "page" },
-          )
-        ).map((problem) => `${entryName(entry)}: ${file}: ${problem}`),
+        ...(await settle(window, shot.keep === undefined ? {} : { keepScroll: shot.keep.selector })).map(
+          (problem) => `${entryName(entry)}: ${file}: ${problem}`,
+        ),
       );
 
       const at = await shoot(window, file);
