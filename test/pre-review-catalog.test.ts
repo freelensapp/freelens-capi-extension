@@ -17,7 +17,7 @@ import {
   MARKLESS_KINDS,
   NO_MATCH_WORDS,
   NOT_OPENED,
-  nodeByName,
+  nodeByRole,
   nodeKindOf,
   nodePartsOf,
   ONE_VIEW_BY_DESIGN,
@@ -43,7 +43,7 @@ import { buildTree, indexTree } from "../src/common/views/cluster-tree";
 import { fixtureSet } from "./fixture-sets";
 import { treeSourceOf } from "./tree-sources";
 
-import type { Entry, NotOpened } from "../e2e/scripts/pre-review-catalog.mts";
+import type { Entry, NotOpened, TreeRowPlace } from "../e2e/scripts/pre-review-catalog.mts";
 import type { KubeObjectData } from "../src/common/status/index";
 import type { ObjectNode, TreeNode } from "../src/common/views/cluster-tree";
 
@@ -322,6 +322,23 @@ function objectNodesOf(state: string): ObjectNode[] {
   if (outcome.state !== "found") throw new Error(`No tree of ${state}`);
   walk(outcome.tree.root);
   return nodes;
+}
+
+// The rows of the tree of the Cluster of a state of the fixtures, every node expanded, in the order of the tree, each
+// with the id of its node and its level, from 1 for the Cluster, as the walk reads them in the frame.
+function rowsOf(state: string): TreeRowPlace[] {
+  const name = TREE_CLUSTERS[state];
+  const source = treeSourceOf(fixtureSet(state) as unknown as KubeObjectData[], { cluster: { namespace: name, name } });
+  const outcome = buildTree(indexTree(source.clusters, source.objects), name, name);
+  const rows: TreeRowPlace[] = [];
+  const walk = (node: TreeNode, level: number) => {
+    rows.push({ id: node.id, level });
+    for (const child of node.children) walk(child, level + 1);
+  };
+
+  if (outcome.state !== "found") throw new Error(`No tree of ${state}`);
+  walk(outcome.tree.root, 1);
+  return rows;
 }
 
 // Whether the objects of a kind have no status, and so no mark in their details, as the model of the status reads the
@@ -655,38 +672,102 @@ describe("the entries of the sidebar of the demo (P7)", () => {
 });
 
 describe("the node of a kind that the details of an entry of the demo open (P12)", () => {
-  it("is the node of the kind whose name is the shortest, the object of the control plane, whatever the random suffixes put first in the order of the tree, which is that of the names", () => {
+  // A row of a tree of the demo, written by hand: its level, from 1 for the Cluster, and the id of its node.
+  const at = (level: number, id: string): TreeRowPlace => ({ level, id });
+
+  it("is the check of the control plane, which bears its name, whatever the random suffixes put first in the order of the tree, which is that of the names", () => {
     // Two demo clusters, two runs: the check of the workers first in the order of the tree in one, last in the other.
     const runs = [
-      ["freelens-capi-md-md-0-w87sb", "freelens-capi-md-zt7tc"],
-      ["freelens-capi-md-bn7tc", "freelens-capi-md-md-0-x2k4p"],
-    ].map((names) => names.map((name) => `cluster.x-k8s.io/MachineHealthCheck/${name}`));
+      ["freelens-capi-md-zt7tc", ["freelens-capi-md-md-0-w87sb", "freelens-capi-md-zt7tc"]],
+      ["freelens-capi-md-bn7tc", ["freelens-capi-md-bn7tc", "freelens-capi-md-md-0-x2k4p"]],
+    ] as const;
+    const rows = runs.map(([plane, checks]) => [
+      at(1, "cluster.x-k8s.io/Cluster/freelens-capi-md"),
+      at(2, `controlplane.cluster.x-k8s.io/KubeadmControlPlane/${plane}`),
+      at(2, "virtual:health-checks"),
+      ...checks.map((check) => at(3, `cluster.x-k8s.io/MachineHealthCheck/${check}`)),
+    ]);
 
-    expect(runs.map((ids) => nodeByName(ids, "MachineHealthCheck"))).toEqual([
+    expect(rows.map((each) => nodeByRole(each, "MachineHealthCheck"))).toEqual([
       "cluster.x-k8s.io/MachineHealthCheck/freelens-capi-md-zt7tc",
       "cluster.x-k8s.io/MachineHealthCheck/freelens-capi-md-bn7tc",
     ]);
-    expect(nodeByName(runs[0] ?? [], "Machine")).toBeUndefined();
+    expect(nodeByRole(rows[0] ?? [], "Machine")).toBeUndefined();
   });
 
-  it("is, in the tree of the fixtures captured from the template of freelens-capi-md, the object of the control plane of each kind that the control plane and the workers both have", () => {
-    const ids = objectNodesOf("healthy").map((node) => node.id);
+  // The tree of freelens-capi-mp with the names that the look at the screenshots of #59 read, those of the objects of the
+  // MachinePool shorter than those of the control plane: `worker-<random>`, 13 characters, for its Machine and its
+  // DevMachine, and `freelens-capi-mp-mp-0-<random>`, 27, for its KubeadmConfig, against 28 for the Machine of the
+  // control plane, `freelens-capi-mp-<random>-<random>`, which a run before #59 photographed.
+  it("is, in the tree of freelens-capi-mp, the object of the control plane, never the shorter name of an object of the MachinePool", () => {
+    const rows = [
+      at(1, "cluster.x-k8s.io/Cluster/freelens-capi-mp"),
+      at(2, "infrastructure.cluster.x-k8s.io/DevCluster/freelens-capi-mp-kbnxz"),
+      at(2, "controlplane.cluster.x-k8s.io/KubeadmControlPlane/freelens-capi-mp-h8klw"),
+      at(3, "cluster.x-k8s.io/Machine/freelens-capi-mp-h8klw-jx26f"),
+      at(4, "infrastructure.cluster.x-k8s.io/DevMachine/freelens-capi-mp-h8klw-jx26f"),
+      at(4, "bootstrap.cluster.x-k8s.io/KubeadmConfig/freelens-capi-mp-h8klw-jx26f"),
+      at(3, "virtual:templates:controlplane.cluster.x-k8s.io/KubeadmControlPlane/freelens-capi-mp-h8klw"),
+      at(4, "infrastructure.cluster.x-k8s.io/DevMachineTemplate/freelens-capi-mp-q7nfx"),
+      at(2, "virtual:workers"),
+      at(3, "cluster.x-k8s.io/MachinePool/freelens-capi-mp-mp-0-n4gwm"),
+      at(4, "infrastructure.cluster.x-k8s.io/DevMachinePool/freelens-capi-mp-mp-0-tq2sl"),
+      at(4, "bootstrap.cluster.x-k8s.io/KubeadmConfig/freelens-capi-mp-mp-0-cvgqn"),
+      at(4, "cluster.x-k8s.io/Machine/worker-h4svmv"),
+      at(5, "infrastructure.cluster.x-k8s.io/DevMachine/worker-h4svmv"),
+      at(2, "cluster.x-k8s.io/ClusterClass/quick-start"),
+      at(2, "virtual:health-checks"),
+      at(3, "cluster.x-k8s.io/MachineHealthCheck/freelens-capi-mp-h8klw"),
+    ];
 
-    expect(
-      ["Machine", "MachineHealthCheck", "KubeadmConfig", "DevMachine"].map((kind) =>
-        nodeByName(ids, kind)?.split("/").at(-1),
-      ),
-    ).toEqual([
+    const picked = (tree: readonly TreeRowPlace[]) =>
+      DEMO_NODE_KINDS["demo-mp"]?.map((kind) => `${kind} ${nodeByRole(tree, kind)?.split("/").at(-1)}`);
+    const objects = [
+      "Cluster freelens-capi-mp",
+      "DevCluster freelens-capi-mp-kbnxz",
+      "KubeadmControlPlane freelens-capi-mp-h8klw",
+      "Machine freelens-capi-mp-h8klw-jx26f",
+      "DevMachine freelens-capi-mp-h8klw-jx26f",
+      "KubeadmConfig freelens-capi-mp-h8klw-jx26f",
+      "DevMachineTemplate freelens-capi-mp-q7nfx",
+      "MachinePool freelens-capi-mp-mp-0-n4gwm",
+      "DevMachinePool freelens-capi-mp-mp-0-tq2sl",
+      "ClusterClass quick-start",
+      "MachineHealthCheck freelens-capi-mp-h8klw",
+    ];
+
+    expect(picked(rows)).toEqual(objects);
+    // The role and not the order of the tree: the same objects with the workers drawn before the control plane.
+    expect(picked([...rows.slice(0, 1), ...rows.slice(8, 14), ...rows.slice(1, 8), ...rows.slice(14)])).toEqual(
+      objects,
+    );
+  });
+
+  it("is, in the trees of the fixtures captured from the templates of freelens-capi-md and of freelens-capi-mp, the object of the control plane of each kind that the control plane and the workers both have", () => {
+    const picked = (state: string) =>
+      ["Machine", "DevMachine", "KubeadmConfig", "DevMachineTemplate", "MachineHealthCheck"].map((kind) =>
+        nodeByRole(rowsOf(state), kind)?.split("/").at(-1),
+      );
+
+    expect(picked("healthy")).toEqual([
       "freelens-capi-healthy-d2lgq-zqlcx",
+      "freelens-capi-healthy-d2lgq-zqlcx",
+      "freelens-capi-healthy-d2lgq-zqlcx",
+      "freelens-capi-healthy-rclml",
       "freelens-capi-healthy-d2lgq",
-      "freelens-capi-healthy-d2lgq-zqlcx",
-      "freelens-capi-healthy-d2lgq-zqlcx",
+    ]);
+    expect(picked("machine-pools")).toEqual([
+      "freelens-capi-machine-pools-xcx9m-m5lvm",
+      "freelens-capi-machine-pools-xcx9m-m5lvm",
+      "freelens-capi-machine-pools-xcx9m-m5lvm",
+      "freelens-capi-machine-pools-z92dz",
+      "freelens-capi-machine-pools-xcx9m",
     ]);
   });
 
   it("is asked of every entry of the details of a node of the demo, and of none on the cluster of the definitions, whose fixtures keep their names", () => {
     const steps = CATALOG.filter((entry) => entry.place === "node-details").flatMap((entry) =>
-      entry.steps.flatMap((step) => ("nodeOf" in step ? [`${entry.cluster} ${step.byName === true}`] : [])),
+      entry.steps.flatMap((step) => ("nodeOf" in step ? [`${entry.cluster} ${step.byRole === true}`] : [])),
     );
 
     expect([...new Set(steps)].sort()).toEqual(["definitions false", "demo true"]);

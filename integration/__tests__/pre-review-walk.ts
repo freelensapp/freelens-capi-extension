@@ -21,7 +21,7 @@ import {
   CLUSTERS_COLUMN_IDS,
   DEMO_NAMESPACE,
   entryName,
-  nodeByName,
+  nodeByRole,
   nodeKindOf,
   OVERVIEW_COLUMN_IDS,
   shotName,
@@ -851,14 +851,9 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
 
           const rows = await allRows(tree);
 
-          // On the demo cluster the node of the kind by its name, the same object in every run (`nodeByName`).
-          const named =
-            "nodeOf" in step && step.byName === true
-              ? nodeByName(
-                  rows.map((each) => each.id),
-                  step.nodeOf,
-                )
-              : undefined;
+          // On the demo cluster the node of the kind by its role, the object of the control plane, read from the ids and
+          // the levels of the rows: the same object in every run (`nodeByRole`).
+          const named = "nodeOf" in step && step.byRole === true ? nodeByRole(rows, step.nodeOf) : undefined;
 
           row = rows.find((each) =>
             named !== undefined

@@ -186,10 +186,10 @@ export type Step =
   // The refresh of the tree, which reads it again (P7).
   | { readonly refresh: true }
   // The details of the first node of a kind, in the order of the tree, or of the first node that is not found (P12); on
-  // the demo cluster, `byName`, the node of the kind whose name is the shortest, then the first of those by their names
-  // (`nodeByName`), since the order of the tree among the objects of one kind is that of their names, which hold a
-  // random suffix of their own in each demo cluster.
-  | { readonly nodeOf: string; readonly byName?: true }
+  // the demo cluster, `byRole`, the object of the kind that belongs to the control plane (`nodeByRole`), since the order
+  // of the tree among the objects of one kind is that of their names, which hold a random suffix of their own in each
+  // demo cluster.
+  | { readonly nodeOf: string; readonly byRole?: true }
   | { readonly nodeNotFound: true }
   // The parent of an entry of the sidebar expanded, which the host draws closed in a new profile and which alone draws
   // its children (freelens:packages/core/src/renderer/components/layout/sidebar-item.tsx:36-66).
@@ -394,20 +394,48 @@ export function nodeNameOf(id: string): string {
   return id.split("/").at(-1) ?? "";
 }
 
-// The node of a kind that the details of an entry of the demo open, of the ids of the nodes of the tree (P12): of the
-// nodes of that kind, the one whose name is the shortest, then the first of those in the order of their names. The
-// topology of Cluster API names an object of the control plane after its Cluster, `<cluster>-<random>`, and one of the
-// workers after the topology name of its MachineDeployment or MachinePool, `<cluster>-<topology>-<random>`, so that the
-// node is the same object of the same role in every demo cluster, two runs and two themes: the check of the control
-// plane among the MachineHealthChecks, never the one that the random suffixes put first in the tree.
-export function nodeByName(ids: readonly string[], kind: string): string | undefined {
-  return ids
-    .filter((id) => nodeKindOf(id) === kind)
-    .sort(
-      (one, other) =>
-        nodeNameOf(one).length - nodeNameOf(other).length ||
-        (nodeNameOf(one) < nodeNameOf(other) ? -1 : nodeNameOf(one) > nodeNameOf(other) ? 1 : 0),
-    )[0];
+// A node of the tree as the walk reads its row in the frame, in the order of the tree: its id and its level, from 1 for
+// the Cluster (`aria-level`; SPEC-0005, P18).
+export interface TreeRowPlace {
+  readonly id: string;
+  readonly level: number;
+}
+
+// The group of the control plane of a Cluster, whose object the tree draws under the Cluster: the KubeadmControlPlane of
+// the demo.
+const CONTROL_PLANE_GROUP = "controlplane.cluster.x-k8s.io";
+
+// The node of a kind that the details of an entry of the demo open (P12): the object of that kind that belongs to the
+// control plane, by its role, so that it is the same object in every demo cluster, two runs and two themes. The role is
+// read from the rows of the tree as the walk reads them, every node expanded: an object of the control plane is the node
+// of the control plane, a node under it, its Machine with the infrastructure machine and the bootstrap config of that
+// Machine, and its template, or a node that bears its name, its MachineHealthCheck, which the topology names after the
+// object that it checks and the tree draws under Health checks. Of a kind of which the control plane has no object, the
+// first node of the kind in the order of the tree, a kind that each tree of the demo holds once. Never the order of the
+// tree among the objects of one kind, which is that of their names, whose random suffix differs from one demo cluster to
+// the next; never the shortest name, which in the tree of `freelens-capi-mp` is that of an object of the MachinePool,
+// `worker-<random>` or `<cluster>-mp-0-<random>`.
+export function nodeByRole(rows: readonly TreeRowPlace[], kind: string): string | undefined {
+  const above: string[] = [];
+  const ancestors = new Map<string, readonly string[]>();
+
+  for (const row of rows) {
+    above.length = Math.max(row.level - 1, 0);
+    ancestors.set(row.id, [...above]);
+    above.push(row.id);
+  }
+
+  const planes = rows
+    .filter((row) => row.level === 2 && row.id.startsWith(`${CONTROL_PLANE_GROUP}/`))
+    .map((row) => row.id);
+  const ofPlane = (id: string) =>
+    planes.includes(id) ||
+    (ancestors.get(id) ?? []).some((node) => planes.includes(node)) ||
+    planes.some((plane) => nodeNameOf(plane) === nodeNameOf(id));
+  // The nodes of the objects of the kind, never a virtual node, whose id holds the id of its parent.
+  const ofKind = rows.map((row) => row.id).filter((id) => !id.startsWith("virtual:") && nodeKindOf(id) === kind);
+
+  return ofKind.find(ofPlane) ?? ofKind[0];
 }
 
 // The parts of the details of a node of the tree, by its kind (P9): the node of the Cluster opens the view of a Cluster
@@ -724,9 +752,9 @@ export const DEMO_CLUSTERS: Readonly<Record<string, string>> = {
   "demo-mp": `${DEMO_NAMESPACE}/freelens-capi-mp`,
 };
 
-// The kinds of the nodes of each tree of the demo whose details the walk opens, the first node of each in the order of
-// the tree, each photographed: every kind that the tree of each workload cluster holds, as the tree of the fixtures
-// captured from a Cluster of the same template gives them, `healthy` for `freelens-capi-md`, both from the template
+// The kinds of the nodes of each tree of the demo whose details the walk opens, the node of each that `nodeByRole` picks,
+// each photographed: every kind that the tree of each workload cluster holds, as the tree of the fixtures captured from
+// a Cluster of the same template gives them, `healthy` for `freelens-capi-md`, both from the template
 // `development` with kindnet applied by a ClusterResourceSet, and `machine-pools` for `freelens-capi-mp`, both from
 // `development-mp` with no network add-on (`e2e/scripts/commands.mts`, `e2e/scripts/states.mts`; P7, P12).
 export const DEMO_NODE_KINDS: Readonly<Record<string, readonly string[]>> = {
@@ -790,8 +818,8 @@ function demo(entry: Omit<Entry, "cluster" | "window" | "expects">): Entry {
 
 // The entries of M1 on the demo cluster (P7), in the order of the walk: the sidebar, the page of the Clusters in the
 // namespace of the demo, the details and the panel of each Cluster, the overview in that namespace, the tree of each
-// Cluster as it opens and with every node expanded, and the details of one node of each kind of each tree, the node of
-// that kind by its name (`nodeByName`).
+// Cluster as it opens and with every node expanded, and the details of one node of each kind of each tree, the object of
+// that kind that belongs to the control plane (`nodeByRole`).
 export const DEMO_ENTRIES: readonly Entry[] = [
   demo({
     view: SIDEBAR_ROOT,
@@ -986,7 +1014,7 @@ export const DEMO_ENTRIES: readonly Entry[] = [
         state,
         way: { page: "cluster-tree", cluster: address },
         namespaces: "of-state",
-        steps: [{ nodeOf: kind, byName: true }],
+        steps: [{ nodeOf: kind, byRole: true }],
         parts: nodePartsOf(kind),
         rules: [
           "references",
