@@ -268,8 +268,10 @@ function tabLayout(...inside: HTMLElement[]): HTMLElement {
 
 describe("the element that a screenshot keeps in view, read by what the page draws there (SPEC-0007, P12)", () => {
   // The overview whose search matches nothing, as the walk of #59 photographed it: the empty state of the list in the
-  // middle of the window, and the toolbar of the list, with the words searched and the count, cut in half at the top.
-  it("counts as outside the window the top of the toolbar of the list under the strip of the tabs, and names the strip", async () => {
+  // middle of the window, and the toolbar of the list, with the words searched and the count, cut in half at the top,
+  // where `main` clips the page; nothing is drawn over it, and the words are the same whether its top lies under the
+  // strip of the tabs or in the margin of `main` under it (R75, 2).
+  it("says not inside the window the top of the toolbar of the list that `main` clips, under the strip of the tabs and in its margin alike", async () => {
     const toolbar = boxed(document.createElement("div"), 17, 64);
     const selector = '[data-testid="capi-overview-page"] .header';
 
@@ -277,13 +279,19 @@ describe("the element that a screenshot keeps in view, read by what the page dra
     tabLayout(toolbar);
 
     expect(await settle(windowOfDocument(), { keepScroll: selector })).toEqual([
-      `the element that the screenshot shows is covered at its top by div.Tabs: ${selector}`,
+      `the element that the screenshot shows is not inside the window: ${selector}`,
     ]);
-  }, 10000);
+    boxed(toolbar, 36, 64);
+    expect(await settle(windowOfDocument(), { keepScroll: selector })).toEqual([
+      `the element that the screenshot shows is not inside the window: ${selector}`,
+    ]);
+    boxed(toolbar, 50, 64);
+    expect(await settle(windowOfDocument(), { keepScroll: selector })).toEqual([]);
+  }, 20000);
 
   // The part of the providers of the restricted session, as #59 photographed it when the read of the inventory is
-  // refused: brought into view from its middle, its top under the strip of the tabs, its bottom under the window.
-  it("counts as outside the window the top of the part of the providers under the strip of the tabs, and names the strip", async () => {
+  // refused: brought into view from its middle, its top above the `main` that clips it, its bottom under the window.
+  it("says not inside the window the part of the providers whose top `main` clips under the strip of the tabs", async () => {
     const part = boxed(document.createElement("section"), 2, 1400);
     const selector = '[data-testid="capi-overview-providers"]';
 
@@ -291,7 +299,7 @@ describe("the element that a screenshot keeps in view, read by what the page dra
     tabLayout(part);
 
     expect(await settle(windowOfDocument(), { keepScroll: selector })).toEqual([
-      `the element that the screenshot shows is covered at its top by div.Tabs: ${selector}`,
+      `the element that the screenshot shows is not inside the window: ${selector}`,
     ]);
   }, 10000);
 

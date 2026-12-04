@@ -207,20 +207,43 @@ async function readFrame(frame: Frame, { keepScroll: keep }: KeptInView): Promis
             ),
         ];
 
+        // The part of the window where an element can show: the window, cut by each ancestor that clips what it holds.
+        const visible = (element: Element) => {
+          const view = { top: 0, left: 0, bottom: innerHeight, right: innerWidth };
+
+          for (let at = element.parentElement; at !== null; at = at.parentElement) {
+            const style = getComputedStyle(at);
+
+            if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+
+            const box = at.getBoundingClientRect();
+
+            view.top = Math.max(view.top, box.top);
+            view.left = Math.max(view.left, box.left);
+            view.bottom = Math.min(view.bottom, box.bottom);
+            view.right = Math.min(view.right, box.right);
+          }
+          return view;
+        };
+
         // The element that the screenshot keeps in view shows from its top to its bottom, read by what the page draws
         // there and not by its box alone: on every one of five vertical lines spread across its box inside the window,
-        // the page draws the element, or an element inside it, at its top and at its bottom (`elementFromPoint`). A part
-        // of it that another element covers, the strip of the tabs of the page, a notification at the top right of the
-        // window or anything fixed or sticky above it, counts as outside the window, as a part beyond the window, or
-        // clipped by an ancestor, does. The drawer of the details of the host (`.Drawer`) alone covers a part by design,
-        // the right part of the row of the selected node of a tree: where it lies over the element from its top to its
-        // bottom, the five lines are spread over the part of the element beside it, which must not be empty. It gives
-        // nothing when the element shows, and otherwise why, at the first edge of the first line that does not show it:
-        // covered by the element that the page draws there, the outermost one that does not hold the element kept,
-        // named by its test id or by its tag and its first class; or not inside the window, where the page draws nothing
-        // of the frame or an ancestor of the element.
+        // the page draws the element, or an element inside it, at its top and at its bottom (`elementFromPoint`). Each
+        // of those points is read first against the part of the window where the element can show (`visible`): a point
+        // outside it is not inside the window, whatever the page draws there, as where the `main` of the tab layout of
+        // the host clips the page under the strip of the tabs and its margin; a point inside it that the page draws with
+        // another element is covered by that element, a notification at the top right of the window or anything fixed
+        // or sticky above the element, which counts as outside the window too. The drawer of the details of the host
+        // (`.Drawer`) alone covers a part by design, the right part of the row of the selected node of a tree: where it
+        // lies over the element from its top to its bottom, the five lines are spread over the part of the element
+        // beside it, which must not be empty. It gives nothing when the element shows, and otherwise why, at the first
+        // edge of the first line that does not show it: not inside the window, at a point outside that part of the
+        // window or where the page draws nothing of the frame or an ancestor of the element; or covered by the element
+        // that the page draws there, the outermost one that does not hold the element kept, named by its test id or by
+        // its tag and its first class.
         const hidden = (element: Element): string | undefined => {
           const box = element.getBoundingClientRect();
+          const view = visible(element);
           let left = Math.max(box.left, 0);
           let right = Math.min(box.right, innerWidth);
 
@@ -247,6 +270,8 @@ async function readFrame(frame: Frame, { keepScroll: keep }: KeptInView): Promis
 
           for (const x of lines) {
             for (const [edge, y] of edges) {
+              if (x < view.left || x >= view.right || y < view.top || y >= view.bottom) return "not inside the window";
+
               const drawn = document.elementFromPoint(x, y);
 
               if (own(drawn)) continue;

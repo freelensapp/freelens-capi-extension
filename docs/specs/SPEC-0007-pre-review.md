@@ -1686,11 +1686,16 @@ under "For human judgment".
   that tells it into view, keeps that scroll, and reads back that the page
   draws that element from its top to its bottom, on every one of five
   vertical lines across it (`elementFromPoint` at its top and at its
-  bottom): a part of it that another element covers, the strip of the tabs
-  of the page, a notification at the top right of the window or anything
-  fixed or sticky above it, counts as outside the window, as a part beyond
-  the window or clipped by an ancestor does, and the words of a failure
-  name the element and what the page draws over it. The scrollers that
+  bottom). Each of those points is read first against the part of the
+  window where the element can show, the window cut by each ancestor that
+  clips what it holds: a point outside it is not inside the window,
+  whatever the page draws there, as where the `main` of the tab layout of
+  the host clips the page under the strip of the tabs and its margin; a
+  point inside it that the page draws with another element is covered by
+  that element, a notification at the top right of the window or anything
+  fixed or sticky above it, which counts as outside the window too. The
+  words of a failure name the element and, for a cover, what the page
+  draws over it. The scrollers that
   hold it keep their scroll, and every other is reset. The details of a
   node are the one page that brings the element into view itself, the
   selected node, as they open; there the list of the tree keeps that
@@ -1699,9 +1704,10 @@ under "For human judgment".
   part by design: the five lines are spread over that part, which must not
   be empty. An element taller than the window never shows to its bottom,
   so a screenshot keeps the head of what it shows, the toolbar of a list
-  or the heading of a part, at the top of the window, which the strip of
-  the tabs does not cover: the page scrolls under it, inside the `main` of
-  the tab layout of the host. Every screenshot that keeps a scroll, with
+  or the heading of a part, at the top of the window of the page, the top
+  of the `main` of the tab layout of the host, under the strip of the tabs
+  and its margin, which nothing covers and which clips the page above it.
+  Every screenshot that keeps a scroll, with
   the element that it shows:
 
   | Screenshot                                                                                                                              | The element that it shows                                                                                                                         | Brought into view by                             |
