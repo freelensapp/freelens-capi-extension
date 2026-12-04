@@ -1685,8 +1685,11 @@ under "For human judgment".
   session whose state the page tells below the fold scrolls the element
   that tells it into view, keeps that scroll, and reads back that the page
   draws that element from its top to its bottom, on every one of five
-  vertical lines across it (`elementFromPoint` at its top and at its
-  bottom). Each of those points is read first against the part of the
+  vertical lines spread across the part of it that lies inside the window
+  and inside the clips of its ancestors, never across its whole box, which
+  can reach under the sidebar of the frame past the edge of the list that
+  clips it (`elementFromPoint` at its top and at its bottom); that part
+  empty is not inside the window. Each of those points is read first against the part of the
   window where the element can show, the window cut by each ancestor that
   clips what it holds: a point outside it is not inside the window,
   whatever the page draws there, as where the `main` of the tab layout of

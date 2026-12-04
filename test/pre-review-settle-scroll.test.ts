@@ -366,6 +366,28 @@ describe("the element that a screenshot keeps in view, read by what the page dra
     ]);
   }, 20000);
 
+  // The row of the selected node whose box reaches past the left edge of the list of the tree that clips it, under the
+  // sidebar of the frame, with the drawer of the details over its right part: the part of the row that the list and the
+  // window show is drawn whole, and the read spreads its five lines over it, never over the whole box, whose first line
+  // would meet the sidebar (a run of the planted runs of the fifth pull request refused such a page).
+  it("reads the row of the selected node on the part of it that its list shows, its box reaching under the sidebar of the frame and the drawer over its right part", async () => {
+    const selected = '[data-testid="capi-tree"] [role="row"][aria-selected="true"]';
+    const sidebar = placed(document.createElement("div"), 0, 0, 300, 768);
+    const tree = placed(scroller("capi-tree", 500), 300, 100, 724, 600);
+    const row = placed(document.createElement("div"), 0, 300, 1024, 33);
+    const drawer = placed(document.createElement("div"), 500, 0, 524, 768);
+
+    sidebar.className = "main-layout-module__sidebar";
+    tree.style.overflowY = "auto";
+    drawer.className = "Drawer right";
+    row.setAttribute("role", "row");
+    row.setAttribute("aria-selected", "true");
+    tree.append(row);
+    document.body.append(sidebar, tree, drawer);
+
+    expect(await settle(windowOfDocument(), { keepScroll: selected })).toEqual([]);
+  }, 10000);
+
   // The row of the selected node under the part of the list of the tree that shows, inside the window: the page draws
   // the list there, which clips the row.
   it("says not inside the window an element that an ancestor clips, where the page draws that ancestor", async () => {

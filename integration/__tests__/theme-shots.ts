@@ -227,9 +227,11 @@ async function readFrame(frame: Frame, { keepScroll: keep }: KeptInView): Promis
         };
 
         // The element that the screenshot keeps in view shows from its top to its bottom, read by what the page draws
-        // there and not by its box alone: on every one of five vertical lines spread across its box inside the window,
-        // the page draws the element, or an element inside it, at its top and at its bottom (`elementFromPoint`). Each
-        // of those points is read first against the part of the window where the element can show (`visible`): a point
+        // there and not by its box alone: on every one of five vertical lines spread across the part of it that lies
+        // inside the part of the window where it can show (`visible`), never across its whole box, which can reach under
+        // the sidebar of the frame past the edge of the list that clips it, the page draws the element, or an element
+        // inside it, at its top and at its bottom (`elementFromPoint`); that part empty is not inside the window. Each
+        // of those points is read first against the part of the window where the element can show: a point
         // outside it is not inside the window, whatever the page draws there, as where the `main` of the tab layout of
         // the host clips the page under the strip of the tabs and its margin; a point inside it that the page draws with
         // another element is covered by that element, a notification at the top right of the window or anything fixed
@@ -244,10 +246,12 @@ async function readFrame(frame: Frame, { keepScroll: keep }: KeptInView): Promis
         const hidden = (element: Element): string | undefined => {
           const box = element.getBoundingClientRect();
           const view = visible(element);
-          let left = Math.max(box.left, 0);
-          let right = Math.min(box.right, innerWidth);
+          let left = Math.max(box.left, view.left);
+          let right = Math.min(box.right, view.right);
 
-          if (box.height < 2 || right - left < 2) return "not inside the window";
+          if (right - left < 2 || Math.min(box.bottom, view.bottom) - Math.max(box.top, view.top) < 2) {
+            return "not inside the window";
+          }
 
           for (const drawer of document.querySelectorAll(".Drawer")) {
             const over = drawer.getBoundingClientRect();
