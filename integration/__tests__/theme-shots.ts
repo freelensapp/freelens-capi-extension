@@ -226,23 +226,59 @@ async function readFrame(frame: Frame, { keepScroll: keep }: KeptInView): Promis
           return view;
         };
 
+        // Whether an element draws something of its own over its box, read on its computed style and never on a class
+        // or a name of the host: a background color that is not transparent or a background image, a border, an outline
+        // or a shadow, or text, an image, an SVG, a canvas or a video of its own. An element that draws nothing, such as
+        // the areas of the host that take the pointer to resize the sidebar of the frame or the drawer of the details,
+        // each 12 px wide over the edge of what it resizes, lets a point through to the element under it.
+        const clear = (color: string) =>
+          color === "" || color === "transparent" || /[,/]\s*0(?:\.0*)?%?\s*\)$/.test(color.trim());
+        const sides = ["top", "right", "bottom", "left"];
+        const draws = (element: Element) => {
+          if (element.namespaceURI === "http://www.w3.org/2000/svg") return true;
+          if (["img", "canvas", "video"].includes(element.localName)) return true;
+
+          const text = (node: ChildNode) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "";
+
+          if ([...element.childNodes].some(text)) return true;
+
+          const style = getComputedStyle(element);
+          const lined = (prefix: string) =>
+            Number.parseFloat(style.getPropertyValue(`${prefix}-width`)) > 0 &&
+            !["", "none", "hidden"].includes(style.getPropertyValue(`${prefix}-style`)) &&
+            !clear(style.getPropertyValue(`${prefix}-color`));
+
+          // No shadow is the keyword `none`, which Chromium gives alone and jsdom after a color.
+          return (
+            !clear(style.backgroundColor) ||
+            !["", "none"].includes(style.backgroundImage) ||
+            sides.some((side) => lined(`border-${side}`)) ||
+            lined("outline") ||
+            (style.boxShadow !== "" && !style.boxShadow.split(/\s+/).includes("none"))
+          );
+        };
+
         // The element that the screenshot keeps in view shows from its top to its bottom, read by what the page draws
         // there and not by its box alone: on every one of five vertical lines spread across the part of it that lies
         // inside the part of the window where it can show (`visible`), never across its whole box, which can reach under
         // the sidebar of the frame past the edge of the list that clips it, the page draws the element, or an element
-        // inside it, at its top and at its bottom (`elementFromPoint`); that part empty is not inside the window. Each
-        // of those points is read first against the part of the window where the element can show: a point
-        // outside it is not inside the window, whatever the page draws there, as where the `main` of the tab layout of
-        // the host clips the page under the strip of the tabs and its margin; a point inside it that the page draws with
-        // another element is covered by that element, a notification at the top right of the window or anything fixed
-        // or sticky above the element, which counts as outside the window too. The drawer of the details of the host
-        // (`.Drawer`) alone covers a part by design, the right part of the row of the selected node of a tree: where it
-        // lies over the element from its top to its bottom, the five lines are spread over the part of the element
-        // beside it, which must not be empty. It gives nothing when the element shows, and otherwise why, at the first
-        // edge of the first line that does not show it: not inside the window, at a point outside that part of the
-        // window or where the page draws nothing of the frame or an ancestor of the element; or covered by the element
-        // that the page draws there, the outermost one that does not hold the element kept, named by its test id or by
-        // its tag and its first class.
+        // inside it, at its top and at its bottom; that part empty is not inside the window. Each of those points is read
+        // first against the part of the window where the element can show: a point outside it is not inside the window,
+        // whatever the page draws there, as where the `main` of the tab layout of the host clips the page under the strip
+        // of the tabs and its margin; a point inside it that the page draws with another element is covered by that
+        // element, a notification at the top right of the window or anything fixed or sticky above the element, which
+        // counts as outside the window too. What the page draws at a point is the first element of the stack there
+        // (`elementsFromPoint`) that draws something (`draws`), or that is the element kept, an element inside it or one
+        // that holds it, whether it draws or not: an element that draws nothing lets the point through, as the areas that
+        // resize the sidebar and the drawer do over the two ends of the row of the selected node, which a walk refused for
+        // them when the read took the first element of the stack (SPEC-0007, "Notes and deviations"). The drawer of the
+        // details of the host (`.Drawer`) alone covers a part by design, the right part of the row of the selected node
+        // of a tree: where it lies over the element from its top to its bottom, the five lines are spread over the part
+        // of the element beside it, which must not be empty. It gives nothing when the element shows, and otherwise why,
+        // at the first edge of the first line that does not show it: not inside the window, at a point outside that part
+        // of the window or where the page draws nothing of the frame or an ancestor of the element; or covered by the
+        // first element that draws something there and does not hold the element kept, named by the outermost element
+        // that holds it and does not hold the element kept, by its test id or by its tag and its first class.
         const hidden = (element: Element): string | undefined => {
           const box = element.getBoundingClientRect();
           const view = visible(element);
@@ -276,7 +312,10 @@ async function readFrame(frame: Frame, { keepScroll: keep }: KeptInView): Promis
             for (const [edge, y] of edges) {
               if (x < view.left || x >= view.right || y < view.top || y >= view.bottom) return "not inside the window";
 
-              const drawn = document.elementFromPoint(x, y);
+              const drawn =
+                document
+                  .elementsFromPoint(x, y)
+                  .find((at) => element.contains(at) || at.contains(element) || draws(at)) ?? null;
 
               if (own(drawn)) continue;
               if (drawn === null || drawn.contains(element)) return "not inside the window";

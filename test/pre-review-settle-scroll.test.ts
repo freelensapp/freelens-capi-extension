@@ -56,10 +56,11 @@ function windowOfDocument(): Page {
   return { frames: () => [frame], mouse: { move: async () => {} } } as unknown as Page;
 }
 
-// What the page draws at a point of the window, which jsdom does not tell: of the elements whose box holds the point and
-// that no ancestor whose overflow is not visible clips there, the last in the order of the document, as Chromium draws a
-// child and a later sibling over what comes before them; nothing outside the window of jsdom, 1024 by 768.
-function drawnAt(x: number, y: number): Element | null {
+// The stack of the elements at a point of the window, which jsdom does not tell: the elements whose box holds the point
+// and that no ancestor whose overflow is not visible clips there, the last in the order of the document first, as
+// Chromium draws a child and a later sibling over what comes before them; nothing outside the window of jsdom, 1024 by
+// 768. What the page draws there is the first of them that draws something, which the read decides on their style.
+function stackAt(x: number, y: number): Element[] {
   const holds = (element: Element) => {
     const box = element.getBoundingClientRect();
 
@@ -73,18 +74,23 @@ function drawnAt(x: number, y: number): Element | null {
     }
     return false;
   };
-  let drawn: Element | null = null;
 
-  if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return null;
-  for (const element of document.querySelectorAll("*")) if (holds(element) && !clipped(element)) drawn = element;
-  return drawn;
+  if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return [];
+  return [...document.querySelectorAll("*")].filter((element) => holds(element) && !clipped(element)).reverse();
 }
 
-// What jsdom leaves out of the document that Chromium gives the frame: its scrolling element, its animations and what it
-// draws at a point.
+// An element that draws a background, as the sidebar of the frame, the drawer of the details, a notification or a header
+// fixed over the page do in the host: an element that draws nothing lets the read through to the element under it.
+function painted<T extends HTMLElement>(element: T): T {
+  element.style.backgroundColor = "rgb(36, 41, 46)";
+  return element;
+}
+
+// What jsdom leaves out of the document that Chromium gives the frame: its scrolling element, its animations and the
+// stack of the elements at a point.
 beforeEach(() => {
   Object.defineProperty(document, "scrollingElement", { value: document.documentElement, configurable: true });
-  Object.assign(document, { getAnimations: () => [], elementFromPoint: drawnAt });
+  Object.assign(document, { getAnimations: () => [], elementsFromPoint: stackAt });
 });
 
 afterEach(() => {
@@ -305,7 +311,7 @@ describe("the element that a screenshot keeps in view, read by what the page dra
 
   it("names an element fixed or sticky over the top of the element kept, by its test id", async () => {
     const heading = boxed(document.createElement("h6"), 120, 20);
-    const sticky = boxed(document.createElement("div"), 110, 20);
+    const sticky = painted(boxed(document.createElement("div"), 110, 20));
     const selector = '[data-testid="capi-overview-page"] h6';
 
     sticky.dataset.testid = "capi-sticky";
@@ -326,7 +332,7 @@ describe("the element that a screenshot keeps in view, read by what the page dra
   // host draws its search with the words searched: the rest of the toolbar shows, and the toolbar does not (R75, 1).
   it("counts as outside the window the right end of the toolbar of the list under a notification at the top right", async () => {
     const toolbar = boxed(document.createElement("div"), 50, 64);
-    const notifications = placed(document.createElement("div"), 700, 40, 324, 60);
+    const notifications = painted(placed(document.createElement("div"), 700, 40, 324, 60));
     const selector = '[data-testid="capi-overview-page"] .header';
 
     toolbar.className = "header";
@@ -347,7 +353,7 @@ describe("the element that a screenshot keeps in view, read by what the page dra
     const selected = '[data-testid="capi-tree"] [role="row"][aria-selected="true"]';
     const tree = scroller("capi-tree", 500);
     const row = boxed(document.createElement("div"), 300, 33);
-    const drawer = document.createElement("div");
+    const drawer = painted(document.createElement("div"));
 
     drawer.getBoundingClientRect = () =>
       ({ width: 724, height: 768, left: 300, top: 0, right: 1024, bottom: 768, x: 300, y: 0 }) as DOMRect;
@@ -389,7 +395,7 @@ describe("the element that a screenshot keeps in view, read by what the page dra
   it("names the outermost element drawn over the element kept that does not hold it, not the element inside it that the point lands on", async () => {
     const toolbar = boxed(document.createElement("div"), 50, 64);
     const notifications = document.createElement("div");
-    const notification = placed(document.createElement("div"), 700, 40, 324, 60);
+    const notification = painted(placed(document.createElement("div"), 700, 40, 324, 60));
     const selector = '[data-testid="capi-overview-page"] .header';
 
     toolbar.className = "header";
@@ -410,10 +416,10 @@ describe("the element that a screenshot keeps in view, read by what the page dra
   // would meet the sidebar (a run of the planted runs of the fifth pull request refused such a page).
   it("reads the row of the selected node on the part of it that its list shows, its box reaching under the sidebar of the frame and the drawer over its right part", async () => {
     const selected = '[data-testid="capi-tree"] [role="row"][aria-selected="true"]';
-    const sidebar = placed(document.createElement("div"), 0, 0, 300, 768);
+    const sidebar = painted(placed(document.createElement("div"), 0, 0, 300, 768));
     const tree = placed(scroller("capi-tree", 500), 300, 100, 724, 600);
     const row = placed(document.createElement("div"), 0, 300, 1024, 33);
-    const drawer = placed(document.createElement("div"), 500, 0, 524, 768);
+    const drawer = painted(placed(document.createElement("div"), 500, 0, 524, 768));
 
     sidebar.className = "main-layout-module__sidebar";
     tree.style.overflowY = "auto";

@@ -1688,7 +1688,7 @@ under "For human judgment".
   vertical lines spread across the part of it that lies inside the window
   and inside the clips of its ancestors, never across its whole box, which
   can reach under the sidebar of the frame past the edge of the list that
-  clips it (`elementFromPoint` at its top and at its bottom); that part
+  clips it (`elementsFromPoint` at its top and at its bottom); that part
   empty is not inside the window. Each of those points is read first against the part of the
   window where the element can show, the window cut by each ancestor that
   clips what it holds: a point outside it is not inside the window,
@@ -1696,9 +1696,19 @@ under "For human judgment".
   the host clips the page under the strip of the tabs and its margin; a
   point inside it that the page draws with another element is covered by
   that element, a notification at the top right of the window or anything
-  fixed or sticky above it, which counts as outside the window too. The
-  words of a failure name the element and, for a cover, what the page
-  draws over it. The scrollers that
+  fixed or sticky above it, which counts as outside the window too. What
+  the page draws at a point is the first element of the stack there that
+  draws something, read on its computed style and never on a class or a
+  name of the host: a background color that is not transparent or a
+  background image, a border, an outline, a shadow, or text, an image, an
+  SVG, a canvas or a video of its own; the element kept, an element inside
+  it and an element that holds it end the search whether they draw or not.
+  An element that draws nothing lets the point through to the element
+  under it, as the areas of the host that take the pointer to resize the
+  sidebar of the frame and the drawer of the details do, each 12 px wide
+  over the edge of what it resizes, over the two ends of the row of the
+  selected node. The words of a failure name the element and, for a cover,
+  what the page draws over it. The scrollers that
   hold it keep their scroll, and every other is reset. The details of a
   node are the one page that brings the element into view itself, the
   selected node, as they open; there the list of the tree keeps that
@@ -4829,6 +4839,26 @@ them:
   `settle`, which read the row of the selected node inside the window and any other element meeting it, is gone. A
   case holds each rule of the read that none held before: a point that lands on an element inside the element kept
   counts as the element, and the cover named is the outermost element drawn there that does not hold the element kept.
+  The walk of the head of that round, `988dcdc`, 47408205603, then refused a page that the tree of `338dd54` accepted
+  and that the look saw whole, `node-details-rolling-out-machine.png`, "covered at its top by
+  div.main-layout-module__sidebar--4VRWJ" on the row of the selected node. A probe on a throwaway branch, the read of
+  `988dcdc` writing its geometry into its words, 47409870373, showed why, at 1205 by 839 CSS pixels of the frame: of the
+  five lines over the part of the row beside the drawer, from 200 to 480, those at 271, 340 and 410 met the cell of the
+  name, while at 201 the page drew `div.ResizingAnchor.horizontal`, the area that takes the pointer to resize the
+  sidebar, 6 px past the sidebar that holds it, and at 479 the one of the drawer of the details, 6 px over the row;
+  both draw nothing, and the screenshots show the row whole. Decided under the delegation for M1: what the page draws
+  at a point is the first element of `elementsFromPoint` that draws something there, read on its computed style and
+  never on a class or a name of the host, a background color that is not transparent or a background image, a border,
+  an outline, a shadow, or text, an image, an SVG, a canvas or a video of its own; an element that draws nothing lets
+  the point through to the element under it, and the words name the first element that draws something and does not
+  hold the element kept, climbed as before. Decided while implementing: the element kept, an element inside it and an
+  element that holds it end the search whether they draw or not, as the first element of the stack did before, since
+  the element kept may draw nothing where a line meets it, as a toolbar with no background of its own; the fake of the
+  cases gives the stack, and their covers draw a background. A case holds the two areas, 12 px wide over the two ends
+  of the row with the cell of the name under them, which fails on the read of `988dcdc` with "covered at its top by"
+  the sidebar, and a case an element that draws something at their place, still a cover. What that rule cannot see: an
+  element is read on its own computed style, so one that draws only through `::before` or `::after` lets the point
+  through, and one that an opacity of 0 hides still covers.
 - Each element kept clear of what covers it. The narrowest way: the element kept in view becomes the toolbar of the
   list of the overview and the heading of its part of the providers, each scrolled to the top of the window of the
   page, which scrolls inside the `main` of the tab layout of the host, under the strip of the tabs and its margin, so
@@ -4864,9 +4894,9 @@ them:
   not there", since a clip no longer reads as a cover.
 - What the read cannot see, recorded in the round of the review and not changed. Each frame is read in its own window,
   so an element of the root frame over the frame of the cluster, such as a notification of the root frame, is not
-  seen; `elementFromPoint` skips an element with `pointer-events: none`, so such a cover passes, the tooltips being
-  caught apart by the check of the open tooltips; the five lines read the top and the bottom of the element, so a cover
-  over the middle of a tall element alone passes; and `settle` reads once before the screenshot, so a cover drawn
+  seen; `elementsFromPoint` leaves out an element with `pointer-events: none`, so such a cover passes, the tooltips
+  being caught apart by the check of the open tooltips; the five lines read the top and the bottom of the element, so a
+  cover over the middle of a tall element alone passes; and `settle` reads once before the screenshot, so a cover drawn
   after that read passes. The words of a failure are taken from the first line that fails, top edge first, so they
   name what is drawn there, which may be a small element and not what covers most of the element. `nodeByRole` off the
   demo: with no node of the control plane it picks the first node of the kind in the order of the tree, so the order
@@ -4881,7 +4911,8 @@ it: that the page draws every element kept in view from its top to its bottom in
 nodes, the toolbar of the list of the overview, the heading of the part of the providers, the notice of the Clusters and
 the row Tenant, none covered; that the three screenshots of the part of the providers start at its heading and that of
 the search that matches nothing shows its toolbar; that the row of the selected node of
-`node-details-no-status-ipaddress.png`, which the first version of the read refused, passes; that the nodes of the demo that `nodeByRole` picks are those of the
+`node-details-no-status-ipaddress.png`, which the first version of the read refused, passes, and that of
+`node-details-rolling-out-machine.png`, which the read of `988dcdc` refused; that the nodes of the demo that `nodeByRole` picks are those of the
 control plane in both trees, the same in two runs and in two themes; and the planted runs of `COVERED` and of
 `OUT_OF_WINDOW`, until each has run and failed where it should.
 
