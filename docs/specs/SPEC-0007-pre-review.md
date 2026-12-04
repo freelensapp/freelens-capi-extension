@@ -4795,21 +4795,40 @@ look found wrong is fixed there; three points were left, each given a check of t
 them:
 
 - What covers an element kept in view. The read-back of the element that a screenshot keeps in view, by the walk and by
-  the sessions (`settle`), counts as outside the window any part of it that another element covers, the strip of the
-  tabs of the page or anything fixed or sticky above it: the element must show from its top to its bottom, read by
-  what the page draws at those points, `elementFromPoint`, and not by its box against the window alone. Two screenshots
-  of the fourth pull request fail that read as they were: `overview-no-match`, the toolbar of its list, with the words
-  searched and "Filtered: 0 / 24", cut in half by the strip of the tabs, and `restricted-overview-inventory-refused`,
-  the part of the providers brought into view from its middle, its first notice cut at the top by the strip and its
-  heading out of the window; two cases of `settle` give each its words, "the element that the screenshot shows is
-  covered at its top by div.Tabs", and fail on the read before. Decided while implementing: the element shows when the
-  page draws it, or an element inside it, at its top and at its bottom along one of five vertical lines through its
-  box, so that the row of the selected node of a tree, whose right part the drawer of the details covers, shows by its
-  left part; the words name what the page draws there, the outermost element that does not hold the element kept, by
-  its test id or by its tag and its first class, "covered at its top by <what>" or "at its bottom", and say "not inside
-  the window" where the page draws nothing of the frame there, or an ancestor of the element, which clips it. The rule
-  is one for every element kept, so the option `whole` of `settle`, which read the row of the selected node inside the
-  window and any other element meeting it, is gone.
+  the sessions (`settle`), counts as outside the window any part of it that another element covers, a notification at
+  the top right of the window or anything fixed or sticky above it, as a part beyond the window or clipped by an
+  ancestor does: the element must show from its top to its bottom, read by what the page draws at those points,
+  `elementFromPoint`, and not by its box against the window alone. The second point of the look, the part of the
+  providers of `restricted-overview-inventory-refused` brought into view from its middle, its first notice cut at the
+  top and its heading out of the window, fails that read as the fourth pull request took it: `main` clips the top of the
+  part, "the element that the screenshot shows is not inside the window". The first point, `overview-no-match`, whose
+  toolbar, with the words searched and "Filtered: 0 / 24", was cut in half at the top, passes the read as the fourth
+  pull request took it, since that pull request kept the empty state of the list, which showed whole; the element that
+  this pull request keeps there, the toolbar of the list, fixes it (the next decision), and the read refuses that
+  toolbar cut at the top. The cases of `settle` say the same: the part of the providers and the toolbar, each where
+  `main` clips its top, are not inside the window, and each fails on the read before. Decided while implementing, and
+  in the round of the review of this pull request: the element shows when the page draws it, or an element inside it,
+  at its top and at its bottom on every one of five vertical lines, spread across the part of it that lies inside the
+  window and inside the clips of its ancestors, never across its whole box, and beside the drawer of the details, the
+  one element that covers a part by design, the right part of the row of the selected node of a tree; that part empty
+  is not inside the window. Each point is read first against the clips of the ancestors: outside them it is "not inside
+  the window", whatever the page draws there, as where `main` clips the page under the strip of the tabs and its
+  margin, so the words no longer depend on where in the strip or in the margin the point falls; inside them, another
+  element drawn there is a cover, named as the outermost element that does not hold the element kept, by its test id
+  or by its tag and its first class, "covered at its top by <what>" or "at its bottom". The first version of the read
+  took one line of the five for enough, which passed a toolbar whose search a notification covered, and named the strip
+  of the tabs as a cover where `main` clips the page, which nothing covers. The runs of the three planted pairs on the
+  head of that version, `eb4eada`, 47401057149 and 47401082342 (`COVERED`), 47401115013 and 47401138162
+  (`OUT_OF_WINDOW`), 47401161812 and 47401280987 (`FOCUS`), refused a page that shows whole: each that reached it, with
+  no plant or with the plant of `COVERED`, which acts on the overview alone, ended the walk on the cluster of the
+  definitions at `node-details-no-status-ipaddress.png`, "covered at its top by div.main-layout-module__sidebar--4VRWJ"
+  for the row of the selected node, the words of the first line, at the left end of the box of the row, which reaches
+  under the sidebar of the frame past the edge of the list that clips it. The lines spread over the part that the clips
+  show are the fix, and a case holds it; where the box of that row sits is read from those words, not from the code,
+  so a run shows whether the page passes now. The rule is one for every element kept, so the option `whole` of
+  `settle`, which read the row of the selected node inside the window and any other element meeting it, is gone. A
+  case holds each rule of the read that none held before: a point that lands on an element inside the element kept
+  counts as the element, and the cover named is the outermost element drawn there that does not hold the element kept.
 - Each element kept clear of what covers it. The narrowest way: the element kept in view becomes the toolbar of the
   list of the overview and the heading of its part of the providers, each scrolled to the top of the window of the
   page, which scrolls inside the `main` of the tab layout of the host, under the strip of the tabs and its margin, so
@@ -4818,7 +4837,7 @@ them:
   count above the empty state, and the three screenshots of the part of the providers start at its heading, the same
   place. Decided while implementing: the three screenshots of the list of the overview keep its toolbar too, at the
   scroll that they had, since the list, 759 px, is taller than the page in a window 900 px high, 740 px, and its
-  bottom, under the Terminal bar of the host, fails the read above; the scroll to the middle of the window and the
+  bottom, which `main` clips above the dock of the host, fails the read above; the scroll to the middle of the window and the
   empty state as an element kept are gone; the restricted session keeps its notice of the Clusters scrolled as little
   as it needs, `SHOTS_KEPT_IN_VIEW` saying of each element whether it goes to the top of the window; the heading is
   found by its tag in the part, `[data-testid="capi-overview-providers"] > h6`, since it carries no test id and a view
@@ -4840,15 +4859,29 @@ them:
 - The planted run. `COVERED`, prepared for a throwaway branch as those of the fourth pull request, a checker and a plant
   ("Seen failing"): an element set over the top of the toolbar of the list of the overview, found by the search of the
   list and not by the selector of the element kept. The pair of `OUT_OF_WINDOW` still applies, but its checker no
-  longer holds the words of the read, "covered at its top" or "at its bottom by" what the page draws there among them,
-  nor the element that the overview keeps: it was made again, with the same plant.
+  longer held the words of the read nor the element that the overview keeps: it was made again, with the same plant,
+  and in the round of the review narrowed back to the words that its plant gives, "is not inside the window" or "is
+  not there", since a clip no longer reads as a cover.
+- What the read cannot see, recorded in the round of the review and not changed. Each frame is read in its own window,
+  so an element of the root frame over the frame of the cluster, such as a notification of the root frame, is not
+  seen; `elementFromPoint` skips an element with `pointer-events: none`, so such a cover passes, the tooltips being
+  caught apart by the check of the open tooltips; the five lines read the top and the bottom of the element, so a cover
+  over the middle of a tall element alone passes; and `settle` reads once before the screenshot, so a cover drawn
+  after that read passes. The words of a failure are taken from the first line that fails, top edge first, so they
+  name what is drawn there, which may be a small element and not what covers most of the element. `nodeByRole` off the
+  demo: with no node of the control plane it picks the first node of the kind in the order of the tree, so the order
+  of the names; with two control planes under the Cluster, the object of the first in the order of the tree; and while
+  the Machine of the control plane is not drawn yet, a worker, since the step of the walk takes the first look that
+  finds a node of the kind, as `nodeByName` did. None of this occurs in the trees of the demo once they are drawn,
+  where each control plane has one replica.
 
 Each new or changed case of this pull request was seen failing once against the code before it, or under a mutation
 printed in the log of the round, in a copy of the worktree with the module cache of Vitest off. What only a run shows of
 it: that the page draws every element kept in view from its top to its bottom in a full run, the rows of the selected
 nodes, the toolbar of the list of the overview, the heading of the part of the providers, the notice of the Clusters and
 the row Tenant, none covered; that the three screenshots of the part of the providers start at its heading and that of
-the search that matches nothing shows its toolbar; that the nodes of the demo that `nodeByRole` picks are those of the
+the search that matches nothing shows its toolbar; that the row of the selected node of
+`node-details-no-status-ipaddress.png`, which the first version of the read refused, passes; that the nodes of the demo that `nodeByRole` picks are those of the
 control plane in both trees, the same in two runs and in two themes; and the planted runs of `COVERED` and of
 `OUT_OF_WINDOW`, until each has run and failed where it should.
 
