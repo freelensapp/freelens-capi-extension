@@ -366,6 +366,44 @@ describe("the element that a screenshot keeps in view, read by what the page dra
     ]);
   }, 20000);
 
+  // The overview whose search matches nothing as the fourth pull request kept it in view, by its empty state in the
+  // middle of the window, whose message lies over the lines of the read: the empty state shows whole, so the read passes
+  // that screenshot, the toolbar cut at the top, which the toolbar kept in view fixes (R75, 3 and 4).
+  it("counts as the element kept a point that lands on an element inside it, and passes the empty state of the list kept in the middle of the window", async () => {
+    const toolbar = boxed(document.createElement("div"), 17, 64);
+    const empty = boxed(document.createElement("div"), 380, 60);
+    const message = boxed(document.createElement("div"), 380, 60);
+    const selector = '[data-testid="capi-overview-page"] .NoItems';
+
+    toolbar.className = "header";
+    empty.className = "NoItems";
+    message.className = "message";
+    empty.append(message);
+    tabLayout(toolbar, empty);
+
+    expect(await settle(windowOfDocument(), { keepScroll: selector })).toEqual([]);
+  }, 10000);
+
+  // A notification of the host is drawn by an element inside the container of the notifications: the words name the
+  // container, the outermost element drawn there that does not hold the element kept (R75, 4).
+  it("names the outermost element drawn over the element kept that does not hold it, not the element inside it that the point lands on", async () => {
+    const toolbar = boxed(document.createElement("div"), 50, 64);
+    const notifications = document.createElement("div");
+    const notification = placed(document.createElement("div"), 700, 40, 324, 60);
+    const selector = '[data-testid="capi-overview-page"] .header';
+
+    toolbar.className = "header";
+    notifications.className = "Notifications";
+    notification.className = "notification";
+    notifications.append(notification);
+    tabLayout(toolbar);
+    document.body.append(notifications);
+
+    expect(await settle(windowOfDocument(), { keepScroll: selector })).toEqual([
+      `the element that the screenshot shows is covered at its top by div.Notifications: ${selector}`,
+    ]);
+  }, 10000);
+
   // The row of the selected node whose box reaches past the left edge of the list of the tree that clips it, under the
   // sidebar of the frame, with the drawer of the details over its right part: the part of the row that the list and the
   // window show is drawn whole, and the read spreads its five lines over it, never over the whole box, whose first line
