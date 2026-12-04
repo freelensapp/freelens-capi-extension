@@ -35,8 +35,13 @@ function scroller(testId: string, scrollTop: number, { stuck = false } = {}): HT
 
 // An element of the document with a box in the window of jsdom, 1024 by 768, which has no layout of its own.
 function boxed(element: HTMLElement, top: number, height: number): HTMLElement {
+  return placed(element, 0, top, 800, height);
+}
+
+// The same, with the left edge and the width that the case gives it.
+function placed(element: HTMLElement, left: number, top: number, width: number, height: number): HTMLElement {
   element.getBoundingClientRect = () =>
-    ({ width: 800, height, left: 0, top, right: 800, bottom: top + height, x: 0, y: top }) as DOMRect;
+    ({ width, height, left, top, right: left + width, bottom: top + height, x: left, y: top }) as DOMRect;
   return element;
 }
 
@@ -306,6 +311,25 @@ describe("the element that a screenshot keeps in view, read by what the page dra
       `the element that the screenshot shows is covered at its bottom by capi-sticky: ${selector}`,
     ]);
     boxed(sticky, 300, 20);
+    expect(await settle(windowOfDocument(), { keepScroll: selector })).toEqual([]);
+  }, 20000);
+
+  // A notification of the host at the top right of the window, over the right end of the toolbar of the list, where the
+  // host draws its search with the words searched: the rest of the toolbar shows, and the toolbar does not (R75, 1).
+  it("counts as outside the window the right end of the toolbar of the list under a notification at the top right", async () => {
+    const toolbar = boxed(document.createElement("div"), 50, 64);
+    const notifications = placed(document.createElement("div"), 700, 40, 324, 60);
+    const selector = '[data-testid="capi-overview-page"] .header';
+
+    toolbar.className = "header";
+    notifications.className = "Notifications";
+    tabLayout(toolbar);
+    document.body.append(notifications);
+
+    expect(await settle(windowOfDocument(), { keepScroll: selector })).toEqual([
+      `the element that the screenshot shows is covered at its top by div.Notifications: ${selector}`,
+    ]);
+    notifications.remove();
     expect(await settle(windowOfDocument(), { keepScroll: selector })).toEqual([]);
   }, 20000);
 

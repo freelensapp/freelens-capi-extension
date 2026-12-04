@@ -208,19 +208,35 @@ async function readFrame(frame: Frame, { keepScroll: keep }: KeptInView): Promis
         ];
 
         // The element that the screenshot keeps in view shows from its top to its bottom, read by what the page draws
-        // there and not by its box alone: along one vertical line through its box at least, the page draws the element,
-        // or an element inside it, at its top and at its bottom (`elementFromPoint`). A part of it that another element
-        // covers, the strip of the tabs of the page or anything fixed or sticky above it, counts as outside the window,
-        // as a part beyond the window, or clipped by an ancestor, does. It gives nothing when the element shows, and
-        // otherwise why, at the first edge that the first line does not show: covered by the element that the page draws
-        // there, the outermost one that does not hold the element kept, named by its test id or by its tag and its first
-        // class; or not inside the window, where the page draws nothing of the frame or an ancestor of the element.
+        // there and not by its box alone: on every one of five vertical lines spread across its box inside the window,
+        // the page draws the element, or an element inside it, at its top and at its bottom (`elementFromPoint`). A part
+        // of it that another element covers, the strip of the tabs of the page, a notification at the top right of the
+        // window or anything fixed or sticky above it, counts as outside the window, as a part beyond the window, or
+        // clipped by an ancestor, does. The drawer of the details of the host (`.Drawer`) alone covers a part by design,
+        // the right part of the row of the selected node of a tree: where it lies over the element from its top to its
+        // bottom, the five lines are spread over the part of the element beside it, which must not be empty. It gives
+        // nothing when the element shows, and otherwise why, at the first edge of the first line that does not show it:
+        // covered by the element that the page draws there, the outermost one that does not hold the element kept,
+        // named by its test id or by its tag and its first class; or not inside the window, where the page draws nothing
+        // of the frame or an ancestor of the element.
         const hidden = (element: Element): string | undefined => {
           const box = element.getBoundingClientRect();
-          const left = Math.max(box.left, 0);
-          const right = Math.min(box.right, innerWidth);
+          let left = Math.max(box.left, 0);
+          let right = Math.min(box.right, innerWidth);
 
           if (box.height < 2 || right - left < 2) return "not inside the window";
+
+          for (const drawer of document.querySelectorAll(".Drawer")) {
+            const over = drawer.getBoundingClientRect();
+
+            if (drawer.contains(element) || over.width <= 0 || over.top > box.top + 1 || over.bottom < box.bottom - 1)
+              continue;
+            if (over.right <= left || over.left >= right) continue;
+
+            const [from, to] = over.left - left >= right - over.right ? [left, over.left] : [over.right, right];
+
+            if (to - from >= 2) [left, right] = [from, to];
+          }
 
           const lines = [0, 0.25, 0.5, 0.75, 1].map((at) => left + 1 + (right - left - 2) * at);
           const edges = [
@@ -229,19 +245,21 @@ async function readFrame(frame: Frame, { keepScroll: keep }: KeptInView): Promis
           ] as const;
           const own = (drawn: Element | null) => drawn !== null && element.contains(drawn);
 
-          if (lines.some((x) => edges.every(([, y]) => own(document.elementFromPoint(x, y))))) return undefined;
-          for (const [edge, y] of edges) {
-            const drawn = document.elementFromPoint(lines[0] ?? left, y);
+          for (const x of lines) {
+            for (const [edge, y] of edges) {
+              const drawn = document.elementFromPoint(x, y);
 
-            if (own(drawn)) continue;
-            if (drawn === null || drawn.contains(element)) return "not inside the window";
+              if (own(drawn)) continue;
+              if (drawn === null || drawn.contains(element)) return "not inside the window";
 
-            let cover = drawn;
+              let cover = drawn;
 
-            while (cover.parentElement !== null && !cover.parentElement.contains(element)) cover = cover.parentElement;
-            return `covered at its ${edge} by ${cover.getAttribute("data-testid") ?? [cover.tagName.toLowerCase(), ...[...cover.classList].slice(0, 1)].join(".")}`;
+              while (cover.parentElement !== null && !cover.parentElement.contains(element))
+                cover = cover.parentElement;
+              return `covered at its ${edge} by ${cover.getAttribute("data-testid") ?? [cover.tagName.toLowerCase(), ...[...cover.classList].slice(0, 1)].join(".")}`;
+            }
           }
-          return "not inside the window";
+          return undefined;
         };
 
         // No element shows a focus outline, read back as the scroll is.
