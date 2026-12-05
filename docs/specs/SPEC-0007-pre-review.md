@@ -2239,8 +2239,9 @@ It crosses by the name of the class, in two ways:
   never a pass.
 
 What is known of Freelens dev stays with the helpers: a frame for which
-Chromium refused modules of the dev server is loaded again once, when its host
-answers again, and its refusals are left out once it rendered (SPEC-0005,
+Chromium refused modules of the dev server is loaded again once its host has
+answered again for a while, three loads at most, and its refusals are left out
+once it rendered (SPEC-0005,
 "Notes and deviations"; `integration/__tests__/expected-refusals.ts`:125;
 "Notes and deviations" below, the defect of the second load). A second failure of the
 frame is of the environment. The command retries no check: the sessions are
@@ -4772,11 +4773,15 @@ nothing more, also when it navigated the frame to its address; the host then sta
 the frame of the cluster of the definitions, opened after it, loaded every time. Asked every 5 s after a refusal, the host answered a new connection of
 HTTP/2 from the tests at once, and through Chromium from the window 5 s later; in 3 refusals out of 3 a load made then
 rendered whole, 3,525 requests. So the server is never at fault, and Chromium refuses the requests of that host for a
-few seconds. Decided while implementing, under the delegation: the second load waits until the host answers a module
-through Chromium twice in a row, asked from the window every second, a minute at most, and navigates the frame to its
-address (`untilHostAnswers` of `integration/__tests__/frame-recovery.ts`, with its unit cases, each seen failing under a
-mutation printed in the log; `untilFrameRenders` of `extension-helpers.ts`); the refusals of the wait are left out with
-those of the load. Why Chromium refuses at all is not known: the probe saw no count of the renderer near a limit, and
+few seconds. Decided while implementing, under the delegation: a load after refusals waits until the host has
+answered a module through Chromium for ten seconds in a row, asked from the window every second, a minute and a half at
+most, and navigates the frame to its address; when Chromium refuses modules of that load too, it waits and loads once
+more, three loads in all (`untilHostAnswers` of `integration/__tests__/frame-recovery.ts`, with its unit cases, each
+seen failing under a mutation printed in the log; `loadAgainAfterRefusals` of `extension-helpers.ts`); the refusals of
+the waits are left out with those of the loads. Two answers in a row were not enough: on the first head of this pull
+request, which waited for them, the host answered 3 s after the refusal in each of four refusals, and the load made
+then rendered once out of four, the other three with 20 to 35 of their modules refused again; the loads of the probe,
+made about 12 s after the refusal, rendered three times out of three. Why Chromium refuses at all is not known: the probe saw no count of the renderer near a limit, and
 the network service of Electron runs where the tests cannot read it. Two other failures came in those runs, apart from
 it and from the probe, to count: the walk of `freelens` dark by the first form, whose application took no profile
 ("The application took the profile none"), and step 9 of the session of the overview, which waited 60 s for the rows of

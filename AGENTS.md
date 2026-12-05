@@ -1804,10 +1804,10 @@ integration"): a step that reaches its limit fails, as a case that reaches its
 own does, and loses the report of the sessions after it, which a run of one file
 gives again. A retry repeats the same failure, and every view of a session waits
 its full timeout before it fails. The one exception is the cluster frame, which
-`openKindCluster` and `reloadClusterFrame` load a second time when it did not
-render and the dev file route of Freelens failed a request meanwhile, or
-Chromium refused requests of its modules for lack of resources (see below); that
-failure is of Freelens dev, not of a test.
+`openKindCluster` and `reloadClusterFrame` load again when it did not render and
+the dev file route of Freelens failed a request meanwhile, once, or Chromium
+refused requests of its modules for lack of resources, three loads at most (see
+below); that failure is of Freelens dev, not of a test.
 
 The sessions reach the app through its renderer only; the main process, and
 with it the application menu, is out of reach of CDP. They navigate the root
@@ -1868,16 +1868,18 @@ each module of the renderer, thousands of them, can meet that limit: Chromium
 logs `Failed to load resource: net::ERR_INSUFFICIENT_RESOURCES` for each module
 that it refused, under `/@fs/`, `/@id/`, `/@vite/` or `/node_modules/`, and
 the frame does not start. Chromium then goes on refusing the requests of that
-host for a few seconds, so a load made at once dies as well, with its modules
+host for some seconds, so a load made at once dies as well, with its modules
 refused or on the error page of Chromium, and the frame never starts (SPEC-0007,
 "Notes and deviations"). `openKindCluster` and `reloadClusterFrame` wait until
-the host answers a module through Chromium twice in a row, asked from the root
-window every second, a minute at most (`untilHostAnswers` of
-`frame-recovery.ts`), then load the frame again once, by navigating it to its
-address, which also takes it off the error page, and leave out of the errors
-the refusals of the first load and of the wait once it rendered
-(`isRefusedModuleLoad` of `expected-refusals.ts`); a refusal of any other
-request, and one of a frame that rendered without a second load, counts.
+the host has answered a module through Chromium for ten seconds in a row, asked
+from the root window every second, a minute and a half at most
+(`untilHostAnswers` of `frame-recovery.ts`), then load the frame again by
+navigating it to its address, which also takes it off the error page, and do
+the same once more when Chromium refuses modules of that load too, three loads
+in all (`loadAgainAfterRefusals` of `extension-helpers.ts`); once it rendered,
+they leave out of the errors the refusals of the loads before and of the waits
+(`isRefusedModuleLoad` of `expected-refusals.ts`). A refusal of any other
+request, and one of a frame that rendered without another load, counts.
 
 The list of the host for a custom resource keys its columns by the names of
 the printer columns of the CRD, and at `v1beta2` the CRDs of MachineDeployment
