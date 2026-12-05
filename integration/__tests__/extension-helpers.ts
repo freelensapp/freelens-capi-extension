@@ -156,6 +156,8 @@ export interface AppSession {
   leaveOutRefusedModuleLoads(count: number): void;
   /** Probe (throwaway branch): the requests in flight now, by host and kind, and the peak since the last mark. */
   probeRequests(mark?: boolean): string;
+  /** Probe (throwaway branch): the memory and the DOM of the renderer of the root window, and whether a frame is an OOPIF. */
+  probeMemory(frame?: Frame): Promise<string>;
   /**
    * Leaves out of the errors the refusals that a step of a session expects, from now until the returned function is
    * called (`expected-refusals.ts`); each refusal left out is kept, which `refusalsLeftOut` gives.
@@ -355,6 +357,50 @@ function collectErrors(window: Page) {
     }
 
     return line;
+  };
+
+  // Probe (throwaway branch): the counters of the renderer of the root window, read through CDP, with the heap of
+  // `performance.memory`, and whether a frame has a CDP session of its own (an out-of-process frame).
+  let cdp: Promise<import("playwright").CDPSession> | undefined;
+  const probeMemory = async (frame?: Frame) => {
+    try {
+      cdp ??= window
+        .context()
+        .newCDPSession(window)
+        .then(async (session) => {
+          await session.send("Performance.enable");
+
+          return session;
+        });
+
+      const session = await cdp;
+      const { metrics } = await session.send("Performance.getMetrics");
+      const value = (name: string) => metrics.find((metric) => metric.name === name)?.value ?? Number.NaN;
+      const mb = (bytes: number) => Math.round(bytes / 1024 / 1024);
+      const heap = await window.evaluate(() => {
+        const memory = (performance as unknown as { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } })
+          .memory;
+
+        return memory ? [memory.usedJSHeapSize, memory.jsHeapSizeLimit] : [Number.NaN, Number.NaN];
+      });
+      let oopif = "no frame";
+
+      if (frame) {
+        oopif = await window
+          .context()
+          .newCDPSession(frame)
+          .then(async (own) => {
+            await own.detach();
+
+            return "out of process";
+          })
+          .catch(() => "in process");
+      }
+
+      return `PROBE-MEM documents ${value("Documents")}, frames ${value("Frames")}, nodes ${value("Nodes")}, listeners ${value("JSEventListeners")}, heap used ${mb(value("JSHeapUsedSize"))} MB of ${mb(value("JSHeapTotalSize"))} MB, performance.memory ${mb(heap[0] ?? Number.NaN)} MB of limit ${mb(heap[1] ?? Number.NaN)} MB; the cluster frame ${oopif}`;
+    } catch (error) {
+      return `PROBE-MEM not read: ${error instanceof Error ? error.message : String(error)}`;
+    }
   };
 
   const onRequest = (request: Request) => {
@@ -600,6 +646,7 @@ function collectErrors(window: Page) {
       }
     },
     probeRequests,
+    probeMemory,
     stop: () => {
       window.off("request", onRequest);
       window.off("request", onProbeRequest);
@@ -650,6 +697,7 @@ export async function connectApp(endpoint = cdpUrl): Promise<AppSession> {
       },
       devFileRouteFailures: collector.devFileRouteFailures,
       probeRequests: collector.probeRequests,
+      probeMemory: collector.probeMemory,
       refusedModuleLoads: collector.refusedModuleLoads,
       leaveOutRefusedModuleLoads: collector.leaveOutRefusedModuleLoads,
       expectRefusals: collector.expectRefusals,
@@ -1105,18 +1153,21 @@ async function untilFrameRenders(
         .catch(() => false)
     ) {
       console.log(`${session.probeRequests(true)} (the load rendered)`);
+      console.log(`${await session.probeMemory(frame)} (the load rendered)`);
 
       return;
     }
 
     if (session.refusedModuleLoads() > before.refused) {
       console.log(`${session.probeRequests()} (at the first refusal)`);
+      console.log(`${await session.probeMemory(frame)} (at the first refusal; frame at ${frame.url().slice(0, 60)})`);
       // The other refusals of the same load arrive with the first.
       await pause(2000);
 
       const refused = session.refusedModuleLoads();
 
       console.log(`${session.probeRequests(true)} (2 s after the first refusal, before the second load)`);
+      console.log(`${await session.probeMemory(frame)} (before the second load; frame at ${frame.url().slice(0, 60)})`);
 
       console.log(
         `the frame did not start: Chromium refused ${refused - before.refused} requests of its modules for lack of resources: loading it again`,
@@ -1126,6 +1177,9 @@ async function untilFrameRenders(
         await frame.waitForSelector(selector, clusterTimeout);
       } finally {
         console.log(`${session.probeRequests(true)} (the second load, rendered or not)`);
+        console.log(
+          `${await session.probeMemory(frame)} (after the second load; frame at ${frame.url().slice(0, 60)})`,
+        );
       }
       session.leaveOutRefusedModuleLoads(refused);
 
@@ -1198,7 +1252,16 @@ export async function catalogLists({ window }: AppSession, name: string): Promis
  */
 export async function reloadClusterFrame(session: AppSession, frame: Frame) {
   const before = { failures: session.devFileRouteFailures().length, refused: session.refusedModuleLoads() };
+  const address = frame.url();
   const reload = async () => {
+    // Probe (throwaway branch): a frame on the error page of Chromium is navigated to its address, never reloaded.
+    if (frame.url().startsWith("chrome-error:")) {
+      console.log(`PROBE the frame is on ${frame.url()}: navigate it to ${address.slice(0, 60)}`);
+      await frame.goto(address, { waitUntil: "commit" });
+
+      return;
+    }
+
     await frame.evaluate(() => {
       document.documentElement.dataset.capiReloading = "";
       setTimeout(() => globalThis.location.reload(), 0);
@@ -1207,6 +1270,7 @@ export async function reloadClusterFrame(session: AppSession, frame: Frame) {
 
   console.log("load the frame of the cluster again");
   console.log(`${session.probeRequests(true)} (before the reload)`);
+  console.log(`${await session.probeMemory(frame)} (before the reload)`);
   await reload();
   await untilFrameRenders(
     session,
