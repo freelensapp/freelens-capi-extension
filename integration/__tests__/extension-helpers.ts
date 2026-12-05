@@ -362,6 +362,50 @@ function collectErrors(window: Page) {
   // Probe (throwaway branch): the counters of the renderer of the root window, read through CDP, with the heap of
   // `performance.memory`, and whether a frame has a CDP session of its own (an out-of-process frame).
   let cdp: Promise<import("playwright").CDPSession> | undefined;
+  // Probe (throwaway branch): on Linux, for each renderer of Electron and its network service, the memory maps, the
+  // open files and the resident memory, read from /proc, with the limits of the system.
+  const procCounters = () => {
+    if (!fs.existsSync("/proc/sys/vm/max_map_count")) {
+      return "PROBE-PROC no /proc";
+    }
+
+    const read = (file: string) => {
+      try {
+        return fs.readFileSync(file, "utf8");
+      } catch {
+        return "";
+      }
+    };
+    const rows: string[] = [];
+
+    for (const pid of fs.readdirSync("/proc").filter((name) => /^\d+$/.test(name))) {
+      const cmdline = read(`/proc/${pid}/cmdline`).split("\0");
+      const type = cmdline.find((arg) => arg.startsWith("--type="))?.slice("--type=".length);
+      const sub = cmdline.find((arg) => arg.startsWith("--utility-sub-type="))?.slice("--utility-sub-type=".length);
+
+      if (!cmdline[0]?.includes("electron") || (type !== "renderer" && !sub?.includes("network"))) {
+        continue;
+      }
+
+      const maps = read(`/proc/${pid}/maps`).split("\n").filter(Boolean).length;
+      let fds = -1;
+
+      try {
+        fds = fs.readdirSync(`/proc/${pid}/fd`).length;
+      } catch {
+        // gone
+      }
+
+      const rss = /VmRSS:\s+(\d+)/.exec(read(`/proc/${pid}/status`))?.[1];
+      const files = /Max open files\s+(\S+)/.exec(read(`/proc/${pid}/limits`))?.[1];
+
+      rows.push(
+        `${type === "renderer" ? "renderer" : "network"} ${pid}: maps ${maps}, fds ${fds} of ${files}, rss ${Math.round(Number(rss) / 1024)} MB`,
+      );
+    }
+
+    return `PROBE-PROC max_map_count ${read("/proc/sys/vm/max_map_count").trim()}; ${rows.join("; ")}`;
+  };
   const probeMemory = async (frame?: Frame) => {
     try {
       cdp ??= window
@@ -397,7 +441,7 @@ function collectErrors(window: Page) {
           .catch(() => "in process");
       }
 
-      return `PROBE-MEM documents ${value("Documents")}, frames ${value("Frames")}, nodes ${value("Nodes")}, listeners ${value("JSEventListeners")}, heap used ${mb(value("JSHeapUsedSize"))} MB of ${mb(value("JSHeapTotalSize"))} MB, performance.memory ${mb(heap[0] ?? Number.NaN)} MB of limit ${mb(heap[1] ?? Number.NaN)} MB; the cluster frame ${oopif}`;
+      return `${procCounters()} | PROBE-MEM documents ${value("Documents")}, frames ${value("Frames")}, nodes ${value("Nodes")}, listeners ${value("JSEventListeners")}, heap used ${mb(value("JSHeapUsedSize"))} MB of ${mb(value("JSHeapTotalSize"))} MB, performance.memory ${mb(heap[0] ?? Number.NaN)} MB of limit ${mb(heap[1] ?? Number.NaN)} MB; the cluster frame ${oopif}`;
     } catch (error) {
       return `PROBE-MEM not read: ${error instanceof Error ? error.message : String(error)}`;
     }
