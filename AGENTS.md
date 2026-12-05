@@ -309,6 +309,7 @@ test/kamaji-describe.test.ts     # The row of `clusterctl describe cluster` of e
                                  #   (SPEC-0028, P6)
 test/restricted-access.test.ts   # Unit tests of the second identity of the restricted session (SPEC-0004, P23)
 test/expected-refusals.test.ts   # Unit tests of the refusals that a session expects and leaves out of its errors
+test/frame-recovery.test.ts      # Unit tests of the wait of a second load of a cluster frame for its host (SPEC-0007)
 test/real-project-checks.test.ts # Unit tests of what the sessions of the real tier compare
 test/large-cluster.test.ts       # Unit tests of the large Cluster of the session of the tree (SPEC-0005, P22)
 test/large-management-cluster.test.ts # Unit tests of the large management cluster of the session of the overview
@@ -1866,10 +1867,17 @@ process hold, and a load of the cluster frame, which asks the dev server for
 each module of the renderer, thousands of them, can meet that limit: Chromium
 logs `Failed to load resource: net::ERR_INSUFFICIENT_RESOURCES` for each module
 that it refused, under `/@fs/`, `/@id/`, `/@vite/` or `/node_modules/`, and
-the frame does not start. `openKindCluster` and `reloadClusterFrame` then load
-the frame again once, at once, and leave those refusals out of the errors once
-it rendered (`isRefusedModuleLoad` of `expected-refusals.ts`); a refusal of any
-other request, and one of a frame that rendered without a second load, counts.
+the frame does not start. Chromium then goes on refusing the requests of that
+host for a few seconds, so a load made at once dies as well, with its modules
+refused or on the error page of Chromium, and the frame never starts (SPEC-0007,
+"Notes and deviations"). `openKindCluster` and `reloadClusterFrame` wait until
+the host answers a module through Chromium twice in a row, asked from the root
+window every second, a minute at most (`untilHostAnswers` of
+`frame-recovery.ts`), then load the frame again once, by navigating it to its
+address, which also takes it off the error page, and leave out of the errors
+the refusals of the first load and of the wait once it rendered
+(`isRefusedModuleLoad` of `expected-refusals.ts`); a refusal of any other
+request, and one of a frame that rendered without a second load, counts.
 
 The list of the host for a custom resource keys its columns by the names of
 the printer columns of the CRD, and at `v1beta2` the CRDs of MachineDeployment
@@ -1950,10 +1958,11 @@ the entries of the catalog. The sessions of the overview read
 overview read too, and the session of the large management cluster makes its
 set with `large-management-cluster.ts`. What a session decides of the requests
 of the renderer, those that ask for something of `kamaji.clastix.io` and those
-that read a Secret, is in `request-checks.ts`, and the fields that a session
+that read a Secret, is in `request-checks.ts`, the fields that a session
 reads of a definition, with the jsonpath that asks kubectl for them alone and
-not for the whole definition, with its schema, in `definition-fields.ts`, both
-as pure functions with unit cases. No name of these matches `*.tests.ts`, so
+not for the whole definition, with its schema, in `definition-fields.ts`, and
+the wait of a second load of a cluster frame for its host in
+`frame-recovery.ts`, each as pure functions with unit cases. No name of these matches `*.tests.ts`, so
 Vitest does not collect them.
 `integration/tsconfig.json` compiles the directory with Node and the DOM,
 because the callbacks of `page.evaluate` run in the page, and with the types
