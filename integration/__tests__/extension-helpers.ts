@@ -11,6 +11,7 @@
 
 import { execFile, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
+import * as http2 from "node:http2";
 import * as path from "node:path";
 import { promisify } from "node:util";
 import { chromium } from "playwright";
@@ -1185,6 +1186,72 @@ export async function clusterFrameHost({ window }: AppSession, name: string): Pr
 const pause = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 /**
+ * Probe (throwaway branch): after a refusal, whether the host of the frame answers a module, every 5 s for 60 s,
+ * through the connection of Chromium from the root window, through a new HTTP/2 connection from Node, and from the
+ * frame itself; ends at the second answer in a row through Chromium.
+ */
+async function probeHostAfterRefusal(window: Page, frame: Frame, address: string) {
+  const { host, hostname, port } = new URL(address);
+  const path = "/@vite/client";
+  const viaNode = () =>
+    new Promise<string>((resolve) => {
+      const client = http2.connect(`https://127.0.0.1:${port}`, { rejectUnauthorized: false, servername: hostname });
+      const done = (value: string) => {
+        client.destroy();
+        resolve(value);
+      };
+
+      client.on("error", (error) => done(`error ${error.message}`));
+      client.setTimeout(5000, () => done("timeout"));
+
+      const request = client.request({ ":path": path, ":authority": host });
+
+      request.on("response", (headers) => {
+        request.resume();
+        request.on("end", () => done(`status ${headers[":status"]}`));
+      });
+      request.on("error", (error) => done(`error ${error.message}`));
+      request.end();
+    });
+  const viaChromium = () =>
+    window
+      .evaluate(async (url) => {
+        try {
+          await fetch(url, { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(5000) });
+
+          return "ok";
+        } catch (error) {
+          return `error ${error instanceof Error ? error.message : String(error)}`;
+        }
+      }, `https://${host}${path}`)
+      .catch((error: unknown) => `not run: ${error instanceof Error ? error.message : String(error)}`);
+  const viaFrame = () =>
+    frame
+      .evaluate(async (url) => {
+        try {
+          const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(5000) });
+
+          return `status ${response.status}`;
+        } catch (error) {
+          return `error ${error instanceof Error ? error.message : String(error)}`;
+        }
+      }, path)
+      .catch((error: unknown) => `not run: ${error instanceof Error ? error.message : String(error)}`);
+  let answered = 0;
+
+  for (let second = 0; second <= 60; second += 5) {
+    const [chromium, node, own] = await Promise.all([viaChromium(), viaNode(), viaFrame()]);
+
+    console.log(`PROBE-HOST +${second} s: chromium ${chromium}; new connection from node ${node}; the frame ${own}`);
+    answered = chromium === "ok" ? answered + 1 : 0;
+    if (answered >= 2) {
+      return;
+    }
+    await pause(5000);
+  }
+}
+
+/**
  * Waits until the frame of a cluster that loads shows the element of a
  * selector, its sidebar, and loads it again once when it does not: at once
  * when Chromium refused requests of its modules for lack of resources since
@@ -1200,6 +1267,7 @@ async function untilFrameRenders(
   selector: string,
   before: { failures: number; refused: number },
   loadAgain: () => Promise<void>,
+  probeAddress?: string,
 ) {
   const deadline = Date.now() + clusterTimeout.timeout;
 
@@ -1228,6 +1296,7 @@ async function untilFrameRenders(
 
       console.log(`${session.probeRequests(true)} (2 s after the first refusal, before the second load)`);
       console.log(`${await session.probeMemory(frame)} (before the second load; frame at ${frame.url().slice(0, 60)})`);
+      await probeHostAfterRefusal(session.window, frame, probeAddress ?? frame.url());
 
       console.log(
         `the frame did not start: Chromium refused ${refused - before.refused} requests of its modules for lack of resources: loading it again`,
@@ -1336,6 +1405,7 @@ export async function reloadClusterFrame(session: AppSession, frame: Frame) {
     `html:not([data-capi-reloading]) [data-testid=${CLUSTER_SIDEBAR}]`,
     before,
     loadAgain,
+    address,
   );
 }
 
