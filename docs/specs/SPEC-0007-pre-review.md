@@ -2280,9 +2280,11 @@ It crosses by the name of the class, in two ways:
   never a pass.
 
 What is known of Freelens dev stays with the helpers: a frame for which
-Chromium refused modules of the dev server is loaded again once, and its
-refusals are left out once it rendered (SPEC-0005, "Notes and deviations";
-`integration/__tests__/expected-refusals.ts`:125). A second failure of the
+Chromium refused modules of the dev server is loaded again once its host has
+answered again for a while, three loads at most, and its refusals are left out
+once it rendered (SPEC-0005,
+"Notes and deviations"; `integration/__tests__/expected-refusals.ts`:125;
+"Notes and deviations" below, the defect of the second load). A second failure of the
 frame is of the environment. The command retries no check: the sessions are
 deterministic, and a failure is not retried
 (.github/workflows/integration-tests.yaml:347).
@@ -4803,6 +4805,35 @@ the overview, its list, the notice of the Clusters and the part of the providers
 full run are the same picture but those of one view by design; that the nodes of the demo that `nodeByName` picks are
 the same in two runs; the place of the overview within its limit with its new entry and its two new screenshots; and
 the ten planted runs, until each has run and failed where it should.
+
+A pull request of its own, after the fourth part: the defect of the second load of a cluster frame, found by the full
+passes of #59 and #61 and by the integration tests of a pull request of Renovate. The restricted session loads the frame
+of its identity again at many of its steps, and at some of those loads Chromium refused about 350 requests of its
+modules for lack of resources: 4 of the last 6 jobs of the full pass on `high-contrast` dark on the cluster of the
+definitions, and the integration tests now and then. The helpers loaded the frame a second time 2 s after the first
+refusal, and that load never rendered: every case after it failed on its timeout. A probe on a throwaway branch, in
+twelve runs of the workflows, settled it. At a first refusal the load had started 865 to 976 requests, at most 363 to
+451 at once, fewer than the 570 to 780 of a load that renders, and 2 s later none was in flight; the renderer held 4 to
+15 documents and a heap far from its limit, the window and the frame were its only frames, and the defect came with a
+limit of open files of 1024 as with the 65,536 of the runner. In 5 refusals out of 5 the second load made 2 s after it
+died: one request and the error page of Chromium, whose `location.reload()` stays there, or 5 to 32 requests and
+nothing more, also when it navigated the frame to its address; the host then stayed dead for the whole session, while
+the frame of the cluster of the definitions, opened after it, loaded every time. Asked every 5 s after a refusal, the host answered a new connection of
+HTTP/2 from the tests at once, and through Chromium from the window 5 s later; in 3 refusals out of 3 a load made then
+rendered whole, 3,525 requests. So the server is never at fault, and Chromium refuses the requests of that host for a
+few seconds. Decided while implementing, under the delegation: a load after refusals waits until the host has
+answered a module through Chromium for ten seconds in a row, asked from the window every second, a minute and a half at
+most, and navigates the frame to its address; when Chromium refuses modules of that load too, it waits and loads once
+more, three loads in all (`untilHostAnswers` of `integration/__tests__/frame-recovery.ts`, with its unit cases, each
+seen failing under a mutation printed in the log; `loadAgainAfterRefusals` of `extension-helpers.ts`); the refusals of
+the waits are left out with those of the loads. Two answers in a row were not enough: on the first head of this pull
+request, which waited for them, the host answered 3 s after the refusal in each of four refusals, and the load made
+then rendered once out of four, the other three with 20 to 35 of their modules refused again; the loads of the probe,
+made about 12 s after the refusal, rendered three times out of three. Why Chromium refuses at all is not known: the probe saw no count of the renderer near a limit, and
+the network service of Electron runs where the tests cannot read it. Two other failures came in those runs, apart from
+it and from the probe, to count: the walk of `freelens` dark by the first form, whose application took no profile
+("The application took the profile none"), and step 9 of the session of the overview, which waited 60 s for the rows of
+a search.
 
 The fifth pull request of this spec: what the look at the screenshots that the fourth changed or added showed, on the
 run of the workflow of the pass on the fourth pull request, 47208569062, the tree of `338dd54`. Every file that the first

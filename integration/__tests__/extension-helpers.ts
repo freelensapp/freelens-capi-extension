@@ -17,6 +17,7 @@ import { chromium } from "playwright";
 import { PRINTER_FIELDS, printerFieldsOf } from "./definition-fields";
 import { API_KUBE_PREFIX, isExpectedRefusal, isExpectedThrottling, isRefusedModuleLoad } from "./expected-refusals";
 import { CLUSTER_SIDEBAR, entryBeforeOpening, extensionName, extensionPageAddress } from "./extension-pages";
+import { untilHostAnswers } from "./frame-recovery";
 
 import type { Browser, ConsoleMessage, Frame, Locator, Page, Request } from "playwright";
 
@@ -967,9 +968,11 @@ export async function openCluster(session: AppSession, name: string): Promise<Fr
     throw new Error(`The cluster ${name} has no frame`);
   }
 
-  await untilFrameRenders(session, frame, `[data-testid=${CLUSTER_SIDEBAR}]`, before, async () => {
-    await frame.evaluate(() => globalThis.location.reload());
-  });
+  // The address that the host gave the frame, to load it again at: a frame whose load was refused can be on the error
+  // page of Chromium, whose address is not that of the cluster.
+  const address = await element.evaluate((iframe) => (iframe as HTMLIFrameElement).src);
+
+  await untilFrameRenders(session, frame, `[data-testid=${CLUSTER_SIDEBAR}]`, before, address);
 
   return frame;
 }
@@ -1000,47 +1003,56 @@ export async function clusterFrameHost({ window }: AppSession, name: string): Pr
 const pause = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 /**
+ * Whether the host of a frame of a cluster answers a module of the dev server
+ * through Chromium, asked from the root window: the request goes where the
+ * frame's go, and its refusal is one more refusal of a module, left out with
+ * those of the load that failed.
+ */
+async function hostAnswersModule(window: Page, host: string): Promise<boolean> {
+  return window
+    .evaluate(async (url) => {
+      try {
+        await fetch(url, { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(5000) });
+
+        return true;
+      } catch {
+        return false;
+      }
+    }, `https://${host}/@vite/client`)
+    .catch(() => false);
+}
+
+/**
  * Waits until the frame of a cluster that loads shows the element of a
- * selector, its sidebar, and loads it again once when it does not: at once
- * when Chromium refused requests of its modules for lack of resources since
- * the load started, which a frame of Freelens dev, with a request for each of
- * its modules, can meet, and after which the frame does not start; and when
- * the dev file route of Freelens dev failed a request meanwhile, once the time
- * ran out. The refusals of the first load are left out of the errors once the
- * second load rendered; a second load that does not render fails.
+ * selector, its sidebar, and loads it again when it does not: when Chromium
+ * refused requests of its modules for lack of resources since the load
+ * started, which a frame of Freelens dev, with a request for each of its
+ * modules, can meet, and after which the frame does not start
+ * (`loadAgainAfterRefusals`); and when the dev file route of Freelens dev
+ * failed a request meanwhile, once the time ran out, once.
  */
 async function untilFrameRenders(
   session: AppSession,
   frame: Frame,
   selector: string,
   before: { failures: number; refused: number },
-  loadAgain: () => Promise<void>,
+  address: string,
 ) {
   const deadline = Date.now() + clusterTimeout.timeout;
+  const rendered = () =>
+    frame
+      .locator(selector)
+      .first()
+      .isVisible()
+      .catch(() => false);
 
   for (;;) {
-    if (
-      await frame
-        .locator(selector)
-        .first()
-        .isVisible()
-        .catch(() => false)
-    ) {
+    if (await rendered()) {
       return;
     }
 
     if (session.refusedModuleLoads() > before.refused) {
-      // The other refusals of the same load arrive with the first.
-      await pause(2000);
-
-      const refused = session.refusedModuleLoads();
-
-      console.log(
-        `the frame did not start: Chromium refused ${refused - before.refused} requests of its modules for lack of resources: loading it again`,
-      );
-      await loadAgain();
-      await frame.waitForSelector(selector, clusterTimeout);
-      session.leaveOutRefusedModuleLoads(refused);
+      await loadAgainAfterRefusals(session, frame, selector, before.refused, address, rendered);
 
       return;
     }
@@ -1051,7 +1063,7 @@ async function untilFrameRenders(
       }
 
       console.log("the frame did not render after a failed request of the dev file route: loading it again");
-      await loadAgain();
+      await frame.goto(address, { waitUntil: "commit" });
       await frame.waitForSelector(selector, clusterTimeout);
 
       return;
@@ -1059,6 +1071,82 @@ async function untilFrameRenders(
 
     await pause(250);
   }
+}
+
+/** The loads of a frame whose modules Chromium refused, the first included. */
+const loadsAfterRefusals = 3;
+
+/**
+ * Loads the frame of a cluster again after Chromium refused requests of its
+ * modules for lack of resources. Chromium goes on refusing the requests of
+ * that host for some seconds, and a load made while it does dies as well, so
+ * each load waits until the host has answered a module through Chromium for
+ * ten seconds in a row, a minute and a half at most, and then navigates the
+ * frame to its address, which also takes it off the error page of Chromium,
+ * where a frame whose load was refused can be left. A load whose modules
+ * Chromium refuses again is followed by another, three loads in all. Once the
+ * frame rendered, the refusals of the loads before it and of the waits are
+ * left out of the errors; a load that neither renders nor meets a refusal
+ * fails, as does the third that meets one.
+ */
+async function loadAgainAfterRefusals(
+  session: AppSession,
+  frame: Frame,
+  selector: string,
+  refusedBefore: number,
+  address: string,
+  rendered: () => Promise<boolean>,
+) {
+  let since = refusedBefore;
+
+  for (let load = 2; load <= loadsAfterRefusals; load += 1) {
+    // The other refusals of the same load arrive with the first.
+    await pause(2000);
+
+    const refusedByTheLoad = session.refusedModuleLoads() - since;
+    const wait = await untilHostAnswers({
+      answers: () => hostAnswersModule(session.window, new URL(address).host),
+      sleep: pause,
+      now: Date.now,
+      interval: 1000,
+      timeout: 90_000,
+      answersInARow: 10,
+    });
+    const refused = session.refusedModuleLoads();
+
+    console.log(
+      `the frame did not start: Chromium refused ${refusedByTheLoad} requests of its modules for lack of resources; ${
+        wait.answered
+          ? `its host answered for ${Math.round(wait.waited / 1000)} s`
+          : `its host did not answer ten times in a row in ${Math.round(wait.waited / 1000)} s`
+      }: load ${load} of ${loadsAfterRefusals}`,
+    );
+    await frame.goto(address, { waitUntil: "commit" });
+
+    const deadline = Date.now() + clusterTimeout.timeout;
+
+    while (session.refusedModuleLoads() === refused) {
+      if (await rendered()) {
+        session.leaveOutRefusedModuleLoads(refused);
+
+        return;
+      }
+
+      if (Date.now() > deadline) {
+        throw new Error(
+          `Waited ${clusterTimeout.timeout / 1000} s for ${selector} in the frame of the cluster, loaded again after refusals`,
+        );
+      }
+
+      await pause(250);
+    }
+
+    since = refused;
+  }
+
+  throw new Error(
+    `The frame of the cluster did not start in ${loadsAfterRefusals} loads: Chromium refused requests of its modules at each`,
+  );
 }
 
 /**
@@ -1111,21 +1199,19 @@ export async function catalogLists({ window }: AppSession, name: string): Promis
  */
 export async function reloadClusterFrame(session: AppSession, frame: Frame) {
   const before = { failures: session.devFileRouteFailures().length, refused: session.refusedModuleLoads() };
-  const reload = async () => {
-    await frame.evaluate(() => {
-      document.documentElement.dataset.capiReloading = "";
-      setTimeout(() => globalThis.location.reload(), 0);
-    });
-  };
+  const address = frame.url();
 
   console.log("load the frame of the cluster again");
-  await reload();
+  await frame.evaluate(() => {
+    document.documentElement.dataset.capiReloading = "";
+    setTimeout(() => globalThis.location.reload(), 0);
+  });
   await untilFrameRenders(
     session,
     frame,
     `html:not([data-capi-reloading]) [data-testid=${CLUSTER_SIDEBAR}]`,
     before,
-    reload,
+    address,
   );
 }
 
