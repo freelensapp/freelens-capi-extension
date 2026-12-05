@@ -158,6 +158,8 @@ export interface AppSession {
   probeRequests(mark?: boolean): string;
   /** Probe (throwaway branch): the memory and the DOM of the renderer of the root window, and whether a frame is an OOPIF. */
   probeMemory(frame?: Frame): Promise<string>;
+  /** Probe (throwaway branch): the open files, the memory maps and the memory of the processes of Electron, from /proc. */
+  probeProc(): string;
   /**
    * Leaves out of the errors the refusals that a step of a session expects, from now until the returned function is
    * called (`expected-refusals.ts`); each refusal left out is kept, which `refusalsLeftOut` gives.
@@ -702,6 +704,7 @@ function collectErrors(window: Page) {
     },
     probeRequests,
     probeMemory,
+    probeProc: () => procCounters(),
     stop: () => {
       window.off("request", onRequest);
       window.off("request", onProbeRequest);
@@ -753,6 +756,7 @@ export async function connectApp(endpoint = cdpUrl): Promise<AppSession> {
       devFileRouteFailures: collector.devFileRouteFailures,
       probeRequests: collector.probeRequests,
       probeMemory: collector.probeMemory,
+      probeProc: collector.probeProc,
       refusedModuleLoads: collector.refusedModuleLoads,
       leaveOutRefusedModuleLoads: collector.leaveOutRefusedModuleLoads,
       expectRefusals: collector.expectRefusals,
@@ -1208,12 +1212,14 @@ async function untilFrameRenders(
         .catch(() => false)
     ) {
       console.log(`${session.probeRequests(true)} (the load rendered)`);
+      console.log(`${session.probeProc()} (the load rendered)`);
 
       return;
     }
 
     if (session.refusedModuleLoads() > before.refused) {
       console.log(`${session.probeRequests()} (at the first refusal)`);
+      console.log(`${session.probeProc()} (at the first refusal)`);
       console.log(`${await session.probeMemory(frame)} (at the first refusal; frame at ${frame.url().slice(0, 60)})`);
       // The other refusals of the same load arrive with the first.
       await pause(2000);
@@ -1322,6 +1328,7 @@ export async function reloadClusterFrame(session: AppSession, frame: Frame) {
 
   console.log("load the frame of the cluster again");
   console.log(`${session.probeRequests(true)} (before the reload)`);
+  console.log(`${session.probeProc()} (before the reload)`);
   await reload();
   await untilFrameRenders(
     session,

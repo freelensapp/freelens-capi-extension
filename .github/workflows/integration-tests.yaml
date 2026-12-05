@@ -17,12 +17,13 @@ env:
 
 jobs:
   test-integration:
-    name: "integration tests with Freelens ${{ matrix.freelens_version }} (probe ${{ matrix.attempt }})"
+    name: "integration tests with Freelens ${{ matrix.freelens_version }} (probe nofile ${{ matrix.nofile }})"
 
     strategy:
       fail-fast: false
       matrix:
-        attempt: [1, 2, 3]
+        # Probe (throwaway branch): the limit of open files that Freelens dev starts with, one per run.
+        nofile: ["1024", "4096", "hard"]
         include:
           # The Freelens releases the extension supports, by their tags.
           - freelens_version: v2.1.0
@@ -322,6 +323,9 @@ jobs:
           chrome_sandbox="$(dirname "$(cd freelens && node -p 'require("electron")')")/chrome-sandbox"
           sudo chown root:root "$chrome_sandbox"
           sudo chmod 4755 "$chrome_sandbox"
+          echo "PROBE-ULIMIT before: soft $(ulimit -Sn), hard $(ulimit -Hn); asked ${PROBE_NOFILE}"
+          if [ "${PROBE_NOFILE}" = hard ]; then ulimit -Sn "$(ulimit -Hn)" || echo "PROBE-ULIMIT not set"; else ulimit -Sn "${PROBE_NOFILE}" || echo "PROBE-ULIMIT not set"; fi
+          echo "PROBE-ULIMIT after: soft $(ulimit -Sn), hard $(ulimit -Hn)"
           nohup xvfb-run -a pnpm dev > "$FREELENS_MAIN_LOG" 2>&1 &
           if ! timeout 900 bash -c 'until curl -sf http://127.0.0.1:9223/json/version; do sleep 5; done'; then
             cat "$FREELENS_MAIN_LOG"
@@ -331,6 +335,7 @@ jobs:
           # In GitHub Actions turbo groups the output of a task and prints it
           # when the task ends, which a persistent `dev` task never does.
           TURBO_LOG_ORDER: stream
+          PROBE_NOFILE: ${{ matrix.nofile }}
           FREELENS_INTEGRATION_TESTING_DIR: /tmp/freelens-integration-testing
           FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
 
