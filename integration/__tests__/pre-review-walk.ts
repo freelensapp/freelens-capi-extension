@@ -21,7 +21,7 @@ import {
   CLUSTERS_COLUMN_IDS,
   DEMO_NAMESPACE,
   entryName,
-  nodeByName,
+  nodeByRole,
   nodeKindOf,
   OVERVIEW_COLUMN_IDS,
   shotName,
@@ -851,14 +851,9 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
 
           const rows = await allRows(tree);
 
-          // On the demo cluster the node of the kind by its name, the same object in every run (`nodeByName`).
-          const named =
-            "nodeOf" in step && step.byName === true
-              ? nodeByName(
-                  rows.map((each) => each.id),
-                  step.nodeOf,
-                )
-              : undefined;
+          // On the demo cluster the node of the kind by its role, the object of the control plane, read from the ids and
+          // the levels of the rows: the same object in every run (`nodeByRole`).
+          const named = "nodeOf" in step && step.byRole === true ? nodeByRole(rows, step.nodeOf) : undefined;
 
           row = rows.find((each) =>
             named !== undefined
@@ -1854,16 +1849,13 @@ export async function photograph(
           .catch(() => undefined);
       }
 
-      // No tooltip open, the page and every list inside it at its top but the element kept in view, which shows in the
-      // window, each read back: what does not hold is a failure of the environment, as a screenshot of the large size
-      // that is not of that size (P12; F3).
+      // No tooltip open, the page and every list inside it at its top but the element kept in view, which shows from its
+      // top to its bottom, each read back: what does not hold is a failure of the environment, as a screenshot of the
+      // large size that is not of that size (P12; F3).
       environment.push(
-        ...(
-          await settle(
-            window,
-            shot.keep === undefined ? {} : { keepScroll: shot.keep.selector, whole: shot.keep.by === "page" },
-          )
-        ).map((problem) => `${entryName(entry)}: ${file}: ${problem}`),
+        ...(await settle(window, shot.keep === undefined ? {} : { keepScroll: shot.keep.selector })).map(
+          (problem) => `${entryName(entry)}: ${file}: ${problem}`,
+        ),
       );
 
       const at = await shoot(window, file);

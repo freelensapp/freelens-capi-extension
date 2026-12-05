@@ -704,7 +704,9 @@ element that scrolls inside it at its top, each read back by `settle` of
 element that a screenshot keeps in view, below the fold of its page, which the
 walk or a session scrolls into view, or the page itself, as the page of the
 tree brings the selected node of its details, whose scrollers keep their
-scroll and which is read back in the window. P12 lists those screenshots.
+scroll and which is read back from its top to its bottom by what the page
+draws there, so that a part of it that another element covers counts as
+outside the window. P12 lists those screenshots.
 
 - **The catalog**, `e2e/scripts/pre-review-catalog.mts`, is data: one entry for
   each thing that the walk opens, by the registration that it belongs to, its
