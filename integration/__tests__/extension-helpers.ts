@@ -154,6 +154,8 @@ export interface AppSession {
    * of the frame of a cluster that did not start, which a helper made again, and which then rendered.
    */
   leaveOutRefusedModuleLoads(count: number): void;
+  /** Probe (throwaway branch): the requests in flight now, by host and kind, and the peak since the last mark. */
+  probeRequests(mark?: boolean): string;
   /**
    * Leaves out of the errors the refusals that a step of a session expects, from now until the returned function is
    * called (`expected-refusals.ts`); each refusal left out is kept, which `refusalsLeftOut` gives.
@@ -287,6 +289,73 @@ function collectErrors(window: Page) {
   // request before the answer to it, and so before the message of a refusal.
   const methodsByAddress = new Map<string, string[]>();
   let mainLogOffset = mainLogFile && fs.existsSync(mainLogFile) ? fs.statSync(mainLogFile).size : 0;
+
+  // Probe (throwaway branch): every request in flight, by the host of its address and its kind, with the peak since
+  // the last mark and the requests started since then.
+  const inFlight = new Map<Request, string>();
+  let peak = 0;
+  let startedSinceMark = 0;
+  const probeKey = (request: Request) => {
+    const url = request.url();
+
+    if (!URL.canParse(url)) {
+      return `other:${url.slice(0, 20)}`;
+    }
+
+    const { host, pathname, searchParams } = new URL(url);
+    const shortHost = host.split(".")[0]?.slice(0, 8) ?? host;
+    const kind = /^\/(@fs|@id|@vite|node_modules|src)\//.test(pathname)
+      ? "module"
+      : pathname.startsWith(`${API_KUBE_PREFIX}/`)
+        ? searchParams.get("watch") === "1" || searchParams.get("watch") === "true"
+          ? "watch"
+          : "kube"
+        : "other";
+
+    return `${shortHost}:${kind}`;
+  };
+  const onProbeRequest = (request: Request) => {
+    inFlight.set(request, probeKey(request));
+    startedSinceMark += 1;
+    peak = Math.max(peak, inFlight.size);
+  };
+  const onProbeDone = (request: Request) => {
+    inFlight.delete(request);
+  };
+  const probeRequests = (mark = false) => {
+    for (const request of [...inFlight.keys()]) {
+      try {
+        if (request.frame().isDetached()) {
+          inFlight.delete(request);
+        }
+      } catch {
+        // A request of a worker has no frame.
+      }
+    }
+
+    const counts = new Map<string, number>();
+
+    for (const key of inFlight.values()) {
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+
+    const byKey = [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([key, count]) => `${key}=${count}`)
+      .join(" ");
+    const frames = window
+      .frames()
+      .map((frame) => (URL.canParse(frame.url()) ? new URL(frame.url()).host.split(".")[0]?.slice(0, 8) : frame.url()))
+      .join(",");
+    const line = `PROBE in flight ${inFlight.size} (${byKey}); peak ${peak}, started ${startedSinceMark} since the mark; frames ${window.frames().length} [${frames}]`;
+
+    if (mark) {
+      peak = inFlight.size;
+      startedSinceMark = 0;
+    }
+
+    return line;
+  };
 
   const onRequest = (request: Request) => {
     const address = sameAddress(request.url());
@@ -474,6 +543,9 @@ function collectErrors(window: Page) {
   };
 
   window.on("request", onRequest);
+  window.on("request", onProbeRequest);
+  window.on("requestfinished", onProbeDone);
+  window.on("requestfailed", onProbeDone);
   window.on("console", onConsole);
   window.on("pageerror", onPageError);
 
@@ -527,8 +599,12 @@ function collectErrors(window: Page) {
         await Promise.all(pending.splice(0));
       }
     },
+    probeRequests,
     stop: () => {
       window.off("request", onRequest);
+      window.off("request", onProbeRequest);
+      window.off("requestfinished", onProbeDone);
+      window.off("requestfailed", onProbeDone);
       window.off("console", onConsole);
       window.off("pageerror", onPageError);
     },
@@ -573,6 +649,7 @@ export async function connectApp(endpoint = cdpUrl): Promise<AppSession> {
         return collector.errors();
       },
       devFileRouteFailures: collector.devFileRouteFailures,
+      probeRequests: collector.probeRequests,
       refusedModuleLoads: collector.refusedModuleLoads,
       leaveOutRefusedModuleLoads: collector.leaveOutRefusedModuleLoads,
       expectRefusals: collector.expectRefusals,
@@ -958,6 +1035,7 @@ export async function openCluster(session: AppSession, name: string): Promise<Fr
   );
   const id = await found.jsonValue();
 
+  console.log(`${session.probeRequests(true)} (before opening ${name})`);
   await navigate(window, `/cluster/${id}`);
 
   const element = await window.waitForSelector(`#cluster-frame-${id}`, clusterTimeout);
@@ -1026,20 +1104,29 @@ async function untilFrameRenders(
         .isVisible()
         .catch(() => false)
     ) {
+      console.log(`${session.probeRequests(true)} (the load rendered)`);
+
       return;
     }
 
     if (session.refusedModuleLoads() > before.refused) {
+      console.log(`${session.probeRequests()} (at the first refusal)`);
       // The other refusals of the same load arrive with the first.
       await pause(2000);
 
       const refused = session.refusedModuleLoads();
 
+      console.log(`${session.probeRequests(true)} (2 s after the first refusal, before the second load)`);
+
       console.log(
         `the frame did not start: Chromium refused ${refused - before.refused} requests of its modules for lack of resources: loading it again`,
       );
       await loadAgain();
-      await frame.waitForSelector(selector, clusterTimeout);
+      try {
+        await frame.waitForSelector(selector, clusterTimeout);
+      } finally {
+        console.log(`${session.probeRequests(true)} (the second load, rendered or not)`);
+      }
       session.leaveOutRefusedModuleLoads(refused);
 
       return;
@@ -1119,6 +1206,7 @@ export async function reloadClusterFrame(session: AppSession, frame: Frame) {
   };
 
   console.log("load the frame of the cluster again");
+  console.log(`${session.probeRequests(true)} (before the reload)`);
   await reload();
   await untilFrameRenders(
     session,

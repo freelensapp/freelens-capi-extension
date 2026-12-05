@@ -17,11 +17,12 @@ env:
 
 jobs:
   test-integration:
-    name: "integration tests with Freelens ${{ matrix.freelens_version }}"
+    name: "integration tests with Freelens ${{ matrix.freelens_version }} (probe ${{ matrix.attempt }})"
 
     strategy:
       fail-fast: false
       matrix:
+        attempt: [1, 2, 3]
         include:
           # The Freelens releases the extension supports, by their tags.
           - freelens_version: v2.1.0
