@@ -383,7 +383,7 @@ function collectErrors(window: Page) {
       const type = cmdline.find((arg) => arg.startsWith("--type="))?.slice("--type=".length);
       const sub = cmdline.find((arg) => arg.startsWith("--utility-sub-type="))?.slice("--utility-sub-type=".length);
 
-      if (!cmdline[0]?.includes("electron") || (type !== "renderer" && !sub?.includes("network"))) {
+      if (type !== "renderer" && !sub?.includes("network")) {
         continue;
       }
 
@@ -404,7 +404,18 @@ function collectErrors(window: Page) {
       );
     }
 
-    return `PROBE-PROC max_map_count ${read("/proc/sys/vm/max_map_count").trim()}; ${rows.join("; ")}`;
+    // Every process with a --type, by its first argument, when none matched: what the filter missed.
+    const seen = rows.length
+      ? ""
+      : fs
+          .readdirSync("/proc")
+          .filter((name) => /^\d+$/.test(name))
+          .map((pid) => read(`/proc/${pid}/cmdline`).split("\0"))
+          .filter((args) => args.some((arg) => arg.startsWith("--type=")))
+          .map((args) => `${args[0]?.slice(-30)} ${args.find((arg) => arg.startsWith("--type="))}`)
+          .join(", ");
+
+    return `PROBE-PROC max_map_count ${read("/proc/sys/vm/max_map_count").trim()}; ${rows.join("; ")}${seen ? ` (none matched; seen: ${seen})` : ""}`;
   };
   const probeMemory = async (frame?: Frame) => {
     try {
@@ -1197,7 +1208,6 @@ async function untilFrameRenders(
         .catch(() => false)
     ) {
       console.log(`${session.probeRequests(true)} (the load rendered)`);
-      console.log(`${await session.probeMemory(frame)} (the load rendered)`);
 
       return;
     }
@@ -1298,30 +1308,27 @@ export async function reloadClusterFrame(session: AppSession, frame: Frame) {
   const before = { failures: session.devFileRouteFailures().length, refused: session.refusedModuleLoads() };
   const address = frame.url();
   const reload = async () => {
-    // Probe (throwaway branch): a frame on the error page of Chromium is navigated to its address, never reloaded.
-    if (frame.url().startsWith("chrome-error:")) {
-      console.log(`PROBE the frame is on ${frame.url()}: navigate it to ${address.slice(0, 60)}`);
-      await frame.goto(address, { waitUntil: "commit" });
-
-      return;
-    }
-
     await frame.evaluate(() => {
       document.documentElement.dataset.capiReloading = "";
       setTimeout(() => globalThis.location.reload(), 0);
     });
   };
+  // Probe (throwaway branch): the second load navigates the frame to its address, from the error page of Chromium or
+  // not, never reloads what the frame shows.
+  const loadAgain = async () => {
+    console.log(`PROBE the frame is on ${frame.url().slice(0, 60)}: navigate it to ${address.slice(0, 60)}`);
+    await frame.goto(address, { waitUntil: "commit" });
+  };
 
   console.log("load the frame of the cluster again");
   console.log(`${session.probeRequests(true)} (before the reload)`);
-  console.log(`${await session.probeMemory(frame)} (before the reload)`);
   await reload();
   await untilFrameRenders(
     session,
     frame,
     `html:not([data-capi-reloading]) [data-testid=${CLUSTER_SIDEBAR}]`,
     before,
-    reload,
+    loadAgain,
   );
 }
 
