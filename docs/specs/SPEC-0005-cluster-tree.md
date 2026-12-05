@@ -3769,7 +3769,9 @@ the contract label of the definition for a control plane of a provider; and
   (`isRefusedModuleLoad` of `expected-refusals.ts`), as they load a frame again
   after a failed request of the dev file route (AGENTS.md, "Workflows"); a
   refusal of any other request, or one of a frame that rendered with no second
-  load, counts.
+  load, counts. Changed on 2026-12-05: the second load waits until the host of
+  the frame answers again through Chromium, a minute at most, and navigates the
+  frame to its address (SPEC-0007, "Notes and deviations").
 - Decided while implementing the third part, for the session on the real
   project: the condition that the health of a node rests on is read from the
   summary of its details, opened at the address of the node, and the condition
