@@ -1,6 +1,6 @@
 # SPEC-0007: The pass before a milestone review
 
-- **Status:** Implemented
+- **Status:** Verified
 - **Milestone:** `M1` (see [ROADMAP.md](../development/ROADMAP.md))
 - **Reviewed project:** Cluster API `v1.14.4`, commit
   `4356c154f4a76b8939748ef7ebc2d0793ffe47e8`
@@ -4981,6 +4981,22 @@ the search that matches nothing shows its toolbar; that the row of the selected 
 `node-details-rolling-out-machine.png`, which the read of `988dcdc` refused; that the nodes of the demo that `nodeByRole` picks are those of the
 control plane in both trees, the same in two runs and in two themes; and the planted runs of `COVERED` and of
 `OUT_OF_WINDOW`, until each has run and failed where it should.
+
+- Verified on 2026-12-05: the pull requests of the spec, the walk on the cluster of the definitions (#43), the walk on
+  the demo cluster with the command and its report (#56), the workflow of the full pass (#57), the two that came from
+  the look at every screenshot (#59, #61) and the second load of a cluster frame after refused modules (#62), are
+  merged, and the full pass dispatched once on `main` after them, at `5a6ec77`, ended green, "Every automated check
+  passed" (47573380931), with the 584 files of the run of #61 on its last head (47570118861) by the same names, every
+  job of CI green on `main` at `5a6ec77` as well. The looks at the screenshots: LOOK1 at every screenshot of
+  47185709573, LOOK2 at what #59
+  changed in 47208569062, and LOOK3 at every screenshot of the full pass of #61 on `ddbecde`, 584 files with the five
+  restricted ones of 47429442653, none failing its expectation; the points of the views that they found are gathered
+  for the review of the milestone, none a failure. The planted runs, each red by its own checker alone and green with
+  its plant: the six of #57 (THEME, PROFILE, WALK_ONLY, SCROLLED, TOOLTIP, NO_EXPAND), the four of #59 (LIST_SCROLLED,
+  FOCUS, OUT_OF_WINDOW, SAME_PICTURE) and the three of #61 (COVERED, OUT_OF_WINDOW, FOCUS). Decided at the closure,
+  under the delegation: LOOK3 stands for the tree that `main` has, since the merge of `main` into #61 before its own
+  merge brought #62 alone, which changes the helpers and the documents and no view. The spec has no other manual
+  check.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).
