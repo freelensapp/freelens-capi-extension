@@ -204,7 +204,7 @@ jobs:
       - name: Set up mise
         uses: jdx/mise-action@v5
         with:
-          version: 2026.12.2 # datasource=github-releases depName=jdx/mise
+          version: 2026.12.4 # datasource=github-releases depName=jdx/mise
           install_args: yq
           cache: false
 
@@ -439,7 +439,7 @@ jobs:
       - name: Set up mise
         uses: jdx/mise-action@v5
         with:
-          version: 2026.12.2 # datasource=github-releases depName=jdx/mise
+          version: 2026.12.4 # datasource=github-releases depName=jdx/mise
           install_args: yq
           cache: false
 
@@ -727,7 +727,7 @@ jobs:
       - name: Set up mise
         uses: jdx/mise-action@v5
         with:
-          version: 2026.12.2 # datasource=github-releases depName=jdx/mise
+          version: 2026.12.4 # datasource=github-releases depName=jdx/mise
           install_args: yq
           cache: false
 
