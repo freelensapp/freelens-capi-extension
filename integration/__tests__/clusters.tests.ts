@@ -1735,7 +1735,9 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
     240 * 1000,
   );
 
-  it("leaves no entry for the Clusters in the Custom Resources tree of the host (7; A7, R7.13)", async () => {
+  // The two kinds with a page of the extension, the Clusters and, since SPEC-0008, the Machines, are left out of the
+  // tree; the MachineSets, which have no page yet, prove that the group itself is there.
+  it("leaves no entry for the Clusters and the Machines in the Custom Resources tree of the host (7; A7, R7.13; SPEC-0008)", async () => {
     const cluster = opened();
     const group = "sidebar-item-custom-resource-group-cluster.x-k8s.io";
     const expand = (id: string) =>
@@ -1752,12 +1754,13 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
       await expand("sidebar-item-custom-resources");
     }
     await cluster.getByTestId(group).waitFor(viewTimeout);
-    if (!(await cluster.getByTestId(`${group}/machines`).count())) {
+    if (!(await cluster.getByTestId(`${group}/machinesets`).count())) {
       await expand(group);
     }
-    await cluster.getByTestId(`${group}/machines`).waitFor(viewTimeout);
+    await cluster.getByTestId(`${group}/machinesets`).waitFor(viewTimeout);
 
     expect(await cluster.getByTestId(`${group}/clusters`).count()).toBe(0);
+    expect(await cluster.getByTestId(`${group}/machines`).count()).toBe(0);
     expect(await session?.errors()).toEqual([]);
   });
 

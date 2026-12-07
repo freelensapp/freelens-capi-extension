@@ -110,20 +110,46 @@ export interface MachineHealthCheckRemediationTemplateReference {
 export type IntOrString = number | string;
 
 // The bootstrap of a Machine (api/core/v1beta2/machine_types.go:781-795), of which the tree follows the reference to
-// its config (SPEC-0005, P6).
+// its config (SPEC-0005, P6). `dataSecretName` names the object that holds the bootstrap data: the view reads the name
+// alone, never what it names (SPEC-0001, A3).
 export interface Bootstrap {
   configRef?: ContractVersionedObjectReference;
+  dataSecretName?: string;
 }
 
-// The fields of the spec of a Machine that the tree follows (SPEC-0005, P6; api/core/v1beta2/machine_types.go:416-453):
-// the references to its bootstrap config and to its infrastructure machine, its version and its provider ID. The
-// models of the kinds that the view reads as the context of the status model type no other field of the struct
-// (SPEC-0004, P1), which the view of Machines types whole (SPEC-0008).
+// The spec of a Machine, whole (SPEC-0008, "The model of a Machine"; SPEC-0001, A4;
+// api/core/v1beta2/machine_types.go:416-500), shared with the template of the Machines of a MachineSet, a
+// MachineDeployment and a MachinePool, which carries the same struct: the Cluster it belongs to, the references to its
+// bootstrap config and to its infrastructure machine, its version, its provider ID, its failure domain, the seconds
+// before it counts as available, its readiness gates, the limits of its deletion and its taints. The tree follows its
+// references and its version (SPEC-0005, P6).
 export interface MachineSpec {
+  clusterName: string;
   bootstrap: Bootstrap;
   infrastructureRef: ContractVersionedObjectReference;
   version?: string;
   providerID?: string;
+  failureDomain?: string;
+  minReadySeconds?: number;
+  readinessGates?: MachineReadinessGate[];
+  deletion?: MachineDeletionSpec;
+  taints?: MachineTaint[];
+}
+
+// The limits of the deletion of a Machine, in seconds (api/core/v1beta2/machine_types.go:512-531).
+export interface MachineDeletionSpec {
+  nodeDrainTimeoutSeconds?: number;
+  nodeVolumeDetachTimeoutSeconds?: number;
+  nodeDeletionTimeoutSeconds?: number;
+}
+
+// An address of a Machine, copied from its infrastructure machine, with its type
+// (api/core/v1beta2/common_types.go:308-335).
+export type MachineAddressType = "Hostname" | "ExternalIP" | "InternalIP" | "ExternalDNS" | "InternalDNS";
+
+export interface MachineAddress {
+  type: MachineAddressType;
+  address: string;
 }
 
 // The template of the Machines of a MachineDeployment, a MachineSet and a MachinePool

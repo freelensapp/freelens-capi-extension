@@ -66,7 +66,13 @@ export type KindFeeds =
   | "bindings"
   // The TenantControlPlanes of Kamaji, which the details of a control plane read for their row Tenant, and no model
   // takes: no node of the tree, and no input of a health or of an activity (SPEC-0028, P13, P16).
-  | "tenant";
+  | "tenant"
+  // The Clusters as the context of the Machines of their page (SPEC-0008, "The reads"): the `cluster` of the model of
+  // a Machine, and the link of the Cluster column.
+  | "clusters"
+  // The bootstrap objects and the infrastructure machines that the Machines of their page name (SPEC-0008, P8), which
+  // the links of the details open and no model takes.
+  | "machine-objects";
 
 interface RunningLoad {
   readonly id: number;
@@ -453,9 +459,14 @@ function refusalLine(descriptor: KindDescriptor, failures: readonly ReadFailure[
 }
 
 const FEEDS_WORDS: Record<
-  Exclude<KindFeeds, "rows" | "infrastructure" | "nodes" | "bindings" | "tenant" | "deployments" | "inventory">,
+  Exclude<
+    KindFeeds,
+    "rows" | "infrastructure" | "nodes" | "bindings" | "tenant" | "deployments" | "inventory" | "machine-objects"
+  >,
   string
 > = {
+  clusters:
+    "their pause, the first provisioning of their Cluster and its probe of the workload cluster are not read, and the Cluster column is text",
   machines: "their activities read Unknown where their Machines count, never Idle",
   "machine-sets": "the activities of their MachineDeployments, and so their own, read Unknown, never Idle",
   parts: "their activities read Unknown, never Idle",
@@ -465,23 +476,26 @@ const FEEDS_WORDS: Record<
   controllers: "the availability of the controllers of their providers is not known",
 };
 
-// What a kind that cannot be read leaves out of the list of the Clusters and of the model, as its value of `KindFeeds`
-// says (P25): nothing more for the Clusters, whose notice says it, and nothing for the kinds that the tree of a
-// Cluster alone reads, whose notices are those of the tree (`treeNotices`).
-function whatItLeavesOut(feeds: KindFeeds): string {
+// What a kind that cannot be read leaves out of a list and of the model, as its value of `KindFeeds` says (P25), for
+// the rows named by their noun, the Clusters or the Machines (SPEC-0008, "The states that are not the happy one"):
+// nothing more for the kind of the rows, whose notice says it, nothing for the kinds that the tree of a Cluster alone
+// reads, whose notices are those of the tree (`treeNotices`), and nothing for the objects of P8 of the Machines, whose
+// links the details show.
+function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
   switch (feeds) {
     case "rows":
     case "nodes":
     case "bindings":
     case "deployments":
     case "inventory":
+    case "machine-objects":
       return "";
     case "infrastructure":
-      return "Until they can be read, the details of the Clusters of those namespaces show their infrastructure cluster as text, with no health.";
+      return `Until they can be read, the details of the ${noun} of those namespaces show their infrastructure cluster as text, with no health.`;
     case "tenant":
-      return "Until they can be read, the details of the Clusters of those namespaces whose control plane is a KamajiControlPlane show its tenant as text, with the reason.";
+      return `Until they can be read, the details of the ${noun} of those namespaces whose control plane is a KamajiControlPlane show its tenant as text, with the reason.`;
     default:
-      return `Until they can be read, the Clusters of those namespaces are evaluated without them, which the status model notes: ${FEEDS_WORDS[feeds]}.`;
+      return `Until they can be read, the ${noun} of those namespaces are evaluated without them, which the status model notes: ${FEEDS_WORDS[feeds]}.`;
   }
 }
 
@@ -621,35 +635,38 @@ export interface ListNotices {
   readonly notCounted: boolean;
 }
 
+// The rows are the Clusters of their page or the Machines of theirs (SPEC-0008, "The states that are not the happy
+// one"): every sentence names them by the noun and the kind of their descriptor, so that each page gets its words.
 export function listNotices(
   state: ReadsState,
-  clusters: KindDescriptor & { readonly key: string },
+  rows: KindDescriptor & { readonly key: string },
   context: readonly (KindDescriptor & { readonly key: string })[],
-  rows: number,
+  count: number,
   providers?: ProvidersObjects,
 ): ListNotices {
-  const reads = kindOf(state, clusters.key);
-  const outcome = listOutcome(state, clusters.key);
+  const reads = kindOf(state, rows.key);
+  const outcome = listOutcome(state, rows.key);
+  const { noun, kind } = rows;
   const overList: Notice[] = [];
   let inPlaceOfRows: Notice | undefined;
-  const permission = `Listing them takes ${permissionOf(clusters)}, in those namespaces or over the whole cluster.`;
+  const permission = `Listing them takes ${permissionOf(rows)}, in those namespaces or over the whole cluster.`;
 
   if (outcome.state === "restricted") {
     inPlaceOfRows = {
       id: "list:restricted",
       tone: "warning",
       title: outcome.overWholeCluster
-        ? "You may not list the Clusters over the whole cluster, which is how Freelens reads every namespace"
-        : "You may not list the Clusters of the namespaces that the filter selects",
+        ? `You may not list the ${noun} over the whole cluster, which is how Freelens reads every namespace`
+        : `You may not list the ${noun} of the namespaces that the filter selects`,
       messages: outcome.failures.map((failure) => failure.message),
-      lines: [permission, "Select in the namespace filter the namespaces whose Clusters you may read."],
+      lines: [permission, `Select in the namespace filter the namespaces whose ${noun} you may read.`],
       at: undefined,
     };
   } else if (outcome.state === "failed") {
     inPlaceOfRows = {
       id: "list:failed",
       tone: "warning",
-      title: "The Clusters could not be read",
+      title: `The ${noun} could not be read`,
       messages: outcome.failures.map((failure) => failure.message),
       lines: outcome.failures.some((failure) => failure.refused) ? [permission] : [],
       at: undefined,
@@ -658,36 +675,36 @@ export function listNotices(
     const notice: Notice = {
       id: "list:partial",
       tone: "warning",
-      title: "The Clusters could not all be read",
+      title: `The ${noun} could not all be read`,
       messages: outcome.failures.map((failure) => failure.message),
       lines: [
         ...(outcome.failures.some((failure) => failure.refused) ? [permission] : []),
-        ...(rows === 0 ? ["The namespaces that could be read hold no Cluster."] : []),
+        ...(count === 0 ? [`The namespaces that could be read hold no ${kind}.`] : []),
       ],
       at: undefined,
     };
 
-    if (rows === 0) inPlaceOfRows = notice;
+    if (count === 0) inPlaceOfRows = notice;
     else overList.push(notice);
   }
 
-  // A refresh of the Clusters that failed: an event of the past.
+  // A refresh of the rows that failed: an event of the past.
   if (reads.refreshHold !== undefined) {
     const notice: Notice = {
       id: "list:refresh",
       tone: "warning",
-      title: `The Clusters could not be read again, at ${TIME}`,
+      title: `The ${noun} could not be read again, at ${TIME}`,
       messages: reads.refreshHold.failures.map((failure) => failure.message),
       lines: reads.refreshHold.failures.some((failure) => failure.refused) ? [permission] : [],
       at: reads.refreshHold.at,
     };
 
-    if (rows === 0 && inPlaceOfRows === undefined) inPlaceOfRows = notice;
+    if (count === 0 && inPlaceOfRows === undefined) inPlaceOfRows = notice;
     else overList.push(notice);
   }
 
   for (const descriptor of context) {
-    const what = whatItLeavesOut(descriptor.feeds);
+    const what = whatItLeavesOut(descriptor.feeds, noun);
     const notice = contextNotice(descriptor, kindOf(state, descriptor.key), what === "" ? [] : [what]);
 
     if (notice !== undefined) overList.push(notice);
@@ -698,7 +715,7 @@ export function listNotices(
   const last = reads.last;
   const once = readOnceAt(providers);
 
-  if (last !== undefined && isNotFollowed(state, clusters.key)) {
+  if (last !== undefined && isNotFollowed(state, rows.key)) {
     overList.push({
       id: "list:not-followed",
       tone: "info",
@@ -727,5 +744,5 @@ export function listNotices(
 
   const held = reads.loadHold !== undefined || reads.refreshHold !== undefined;
 
-  return { inPlaceOfRows, overList, notCounted: rows === 0 && (failedRead || held) };
+  return { inPlaceOfRows, overList, notCounted: count === 0 && (failedRead || held) };
 }

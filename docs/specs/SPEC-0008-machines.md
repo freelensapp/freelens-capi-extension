@@ -1034,3 +1034,104 @@ Departures from the kit: none. From AGENTS.md: the `KubeApi` and
 stores of P7, as those of SPEC-0004, P31 and P34, instantiate the
 `KubeObjectStore` of the model with the API that the host registered, under
 the same rules.
+
+The first pull request: the model of Machine, the page, its sidebar entry
+(P10), the list with its columns, sorts and search (P3, P4), the reads of the
+page with the kinds of P8 and the read of the providers, the states that are
+not the happy one, with the row of the README, AGENTS.md, ARCHITECTURE.md and
+DESIGN.md, "Navigation" and the words of the list. Decided while implementing,
+and not by the maintainer, under the delegation for M2, each for the review of
+the milestone:
+
+- **Where `MachineSpec` lives.** In `src/renderer/api/types.ts`, in the place
+  of the partial one that the models of the context typed, and not in
+  `machine-v1beta2.ts`, where "The model of a Machine" puts the types: the
+  templates of a MachineSet, a MachineDeployment and a MachinePool carry the
+  same struct, `MachineTemplateSpec.spec`, so it is a type that several kinds
+  share (AGENTS.md, "Adding an API", step 1), and a type-only import from the
+  model into `types.ts` would make a cycle. `machine-v1beta2.ts` holds
+  `MachineStatus` and its parts, `MachinePhase` and the class, and imports
+  `MachineSpec`.
+- **What the name of a row opens.** A minimal drawer, as "Pull requests"
+  leaves the first pull request free to choose: the `Drawer` of the host
+  titled "Machine: <name>", with the metadata of the host, the owners as text
+  (SPEC-0004, P32), and the Status section as the details of a Cluster show it,
+  from the row of the page alone, so that the parameter `details` (SPEC-0004,
+  P6), the button of the name and the focus given back (SPEC-0004, P13, P15)
+  come with the page that they belong to, and the second pull request replaces
+  the body with the sections of P1 without touching the shell. The page takes
+  `details` alone; P2 comes with the second pull request.
+- **The dependent stores of the first pull request.** The Clusters, for the
+  Cluster column and the context of the status model, the MachineHealthChecks,
+  for the threshold of the tone, the bootstrap objects and the infrastructure
+  machines that the listed Machines name (P8), and the read of the providers
+  (SPEC-0006, P20). The owners of a Machine, the MachineSets, the
+  MachineDeployments, the MachinePools, the KubeadmControlPlanes and the
+  control planes of other providers, which "What the view reads" lists, join
+  in the second pull request with the sections that read them: a dependent
+  store whose objects no cell reads would cost a list and a watch per
+  namespace, and the notice of its refusal would describe a section that does
+  not exist yet. The status model takes of a Machine its Cluster, the health
+  checks of its namespace and the controllers (SPEC-0003, "What it takes and
+  returns"), so no mark of the list waits for an owner.
+- **A Machine outside the namespaces of the filter.** Its details say that its
+  namespace is not selected in the namespace filter, so the page has not read
+  it, and read nothing for it, until the stores of P7 come with the second
+  pull request, which removes that state.
+- **The words of the Empty state.** "No Machines in the selected namespaces"
+  is given to the layout of the host as its `noItems` only once the list is
+  ready with no row and no notice stands in the place of the rows (SPEC-0004,
+  P25): before, the host shows its spinner, and for a search that matches no
+  row it keeps its own words, with the reset of its filters, which the page of
+  the Clusters leaves to the host in every case.
+- **The tone of the mark Gone.** The tone of an error, the token of Unhealthy,
+  since `NodeHealthy` `False` `NodeDeleted` makes the Machine Unhealthy
+  (SPEC-0003; SPEC-0001, R2.44), and the view authors no color of its own
+  ("The theme"). The marks Updating and Not up to date of P4 take the tones of
+  progress and of a warning. The status model of SPEC-0003 has no rule for
+  these three marks, which the cells and the page read from the conditions
+  `NodeHealthy` and `UpToDate` as the Node column and P4 write them, so their
+  tones are decided here and written with the marks in DESIGN.md, "Words", and
+  nowhere else, until the review of M2 settles whether the marks belong to the
+  result of the rule of Machine of SPEC-0003, which the cells would then read
+  as they read the health.
+- **The marks as search words.** Gone, Updating and Not up to date are words
+  of the search, beyond the letter of P3, which names the words of the state
+  columns: its rationale, the search as the filter by state of the list, holds
+  for them too, so typing one leaves the Machines that carry it.
+- **The words of the tooltips that the spec gives the content of.** A Machine
+  with no Node: "No Node: NodeReady is <status>, <reason>." then the message of
+  the condition, and "No Node: the Machine reports no NodeReady condition."
+  when it has none; the Node gone: "Gone: NodeHealthy is False, NodeDeleted."
+  then its message; the Version: "Wanted: <a>", or "Wanted: not set", then
+  "Reported: <b>", or "Reported: N/A, the Node has reported no kubelet
+  version", then the mark with the first line of its message, "Updating: ..."
+  or "Not up to date: ..."; the Condition of a deleting Machine: "No health:
+  the Machine is deleting, at the stage <reason>"; the Status of a Machine with
+  no `Ready`: "Ready is not written yet". The Cluster column is said above.
+- **The link of the Cluster column.** A button of the page, as the name of a
+  row is (SPEC-0004, P13), in the color of the links of the host, which opens
+  the details of the Cluster on the page of the Clusters through its parameter
+  (SPEC-0004, P6) and stops the click at it; text with why in its tooltip when
+  the view did not read the Cluster: its Clusters still loading, held back
+  (SPEC-0004, P25), not read since its namespace is not selected, no Cluster of
+  that name in its namespace, which was read, or no Cluster served by the
+  cluster.
+- **A Machine that is not there any more.** The drawer keeps the last row and
+  object that it showed for its address, with a line that says so, until the
+  details close or the address changes; a Machine of a namespace held back
+  after a read that failed is said so with the words of SPEC-0004, P25.
+- **The catalog of the pass of SPEC-0007.** The page of the Machines and its
+  entry of the sidebar are listed as pending in the catalog of the walk
+  (`PENDING_VIEWS`), with the third pull request as what brings their entries
+  and their sessions, so that the unit cases of the registrations accept them
+  with no entry (SPEC-0007, P5).
+- **The context of the frame.** The page builds the one store of the frame for
+  it with the API of Clusters when the host registered it, as the page of the
+  Clusters does, and with the API of Machines otherwise, of which that store
+  reads nothing but its `context` (SPEC-0004, P34).
+
+Of the rules proposed above, the first pull request implements P3, P4 and P8
+(`src/common/views/machine-cells.ts`, `src/renderer/pages/machines-page-v1beta2.tsx`,
+`src/renderer/reads/page-stores.ts`) and P10 (`src/renderer/index.tsx`); P1,
+P2, P5, P6, P7 and P9 come with the next two.

@@ -533,9 +533,12 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
     ).toEqual(["The view clusterPageMenus gone is listed as pending and is not registered"]);
   });
 
-  it("list no view as pending once the session of the walk of the demo is there, the page of the overview and its entry of the sidebar opened on the demo cluster", () => {
+  it("list as pending the page of the Machines and its entry of the sidebar alone, until the third pull request of SPEC-0008, the views of M1 opened by the session of the walk of the demo", () => {
     expect(readOf(PENDING_UNTIL)).toBeDefined();
-    expect(Object.keys(PENDING_VIEWS)).toEqual([]);
+    expect(Object.keys(PENDING_VIEWS)).toEqual([
+      "clusterPages machines",
+      "clusterPageMenus machines under cluster-api",
+    ]);
   });
 });
 

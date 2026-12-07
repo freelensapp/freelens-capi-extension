@@ -522,9 +522,11 @@ export function headlineOf(message: Extract<ConditionMessage, { state: "read" }>
   return worded === undefined ? first.text.trim() : `${first.text.trim()} ${worded.text.trim()}`;
 }
 
-export function statusCell(conditions: ConditionsResult): StatusCell {
+// The condition that sums the object up is `Available` for a Cluster (P11), and `Ready` for a Machine (SPEC-0008, "The
+// list", Status): the page of each gives its type.
+export function statusCell(conditions: ConditionsResult, type = "Available"): StatusCell {
   const available =
-    conditions.state === "read" ? conditions.conditions.find((condition) => condition.type === "Available") : undefined;
+    conditions.state === "read" ? conditions.conditions.find((condition) => condition.type === type) : undefined;
 
   if (available === undefined) return { text: "N/A", lines: [], reported: false };
 

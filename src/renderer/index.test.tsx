@@ -15,18 +15,33 @@ import {
 import { entryBeforeOpening, extensionName, extensionPageAddress } from "../../integration/__tests__/extension-pages";
 import { Common, host } from "../../test/freelens-extensions";
 import { Cluster } from "./api/cluster/cluster-v1beta2";
-import CapiRenderer, { CLUSTERS_PAGE, OVERVIEW_PAGE, ROOT_MENU, TREE_PAGE } from "./index";
+import { Machine } from "./api/machine/machine-v1beta2";
+import CapiRenderer, { CLUSTERS_PAGE, MACHINES_PAGE, OVERVIEW_PAGE, ROOT_MENU, TREE_PAGE } from "./index";
 
 import type { Renderer, Common as Sdk } from "@freelensapp/extensions";
 
 import type * as TreeModule from "./pages/cluster-tree-page";
 import type * as PageModule from "./pages/clusters-page-v1beta2";
+import type * as MachinesModule from "./pages/machines-page-v1beta2";
 import type * as OverviewModule from "./pages/overview-page";
 
 // The props that the registration gives the page of the Clusters and the page of the tree, recorded around each page.
 const pageProps = vi.hoisted(() => [] as unknown[]);
 const treeProps = vi.hoisted(() => [] as unknown[]);
 const overviewProps = vi.hoisted(() => [] as unknown[]);
+const machinesProps = vi.hoisted(() => [] as unknown[]);
+
+vi.mock("./pages/machines-page-v1beta2", async (importOriginal) => {
+  const actual = await importOriginal<typeof MachinesModule>();
+
+  return {
+    ...actual,
+    MachinesPage: (props: MachinesModule.MachinesPageProps) => {
+      machinesProps.push(props);
+      return <actual.MachinesPage {...props} />;
+    },
+  };
+});
 
 vi.mock("./pages/overview-page", async (importOriginal) => {
   const actual = await importOriginal<typeof OverviewModule>();
@@ -89,12 +104,17 @@ afterEach(() => {
 });
 
 describe("the registrations of the renderer", () => {
-  it("register three pages, the page of the Clusters, with the parameter details, given the extension from the registration", () => {
+  it("register four pages, the page of the Clusters, with the parameter details, given the extension from the registration", () => {
     const renderer = extension();
     const { Page } = renderer.clusterPages[0].components;
     const params = { details: { get: () => "" } } as unknown as Sdk.Types.PageComponentProps["params"];
 
-    expect(renderer.clusterPages.map((page) => page.id)).toEqual([CLUSTERS_PAGE, TREE_PAGE, OVERVIEW_PAGE]);
+    expect(renderer.clusterPages.map((page) => page.id)).toEqual([
+      CLUSTERS_PAGE,
+      TREE_PAGE,
+      OVERVIEW_PAGE,
+      MACHINES_PAGE,
+    ]);
     expect(CLUSTERS_PAGE).toBe("clusters");
     // The address of the Cluster whose details are open, `<namespace>/<name>`, empty while none is (P6).
     expect(renderer.clusterPages[0].params).toEqual({ details: "" });
@@ -148,10 +168,55 @@ describe("the registrations of the renderer", () => {
     expect((overviewProps[0] as OverviewModule.OverviewPageProps).extension).toBe(renderer);
   });
 
+  it("register the page of the Machines, with the parameter details, given the extension from the registration (SPEC-0008, P10; SPEC-0004, P6)", () => {
+    const renderer = extension();
+    const [, , , machines] = renderer.clusterPages;
+    const { Page } = machines.components;
+    const params = { details: { get: () => "" } } as unknown as Sdk.Types.PageComponentProps["params"];
+
+    expect(MACHINES_PAGE).toBe("machines");
+    // The address of the Machine whose details are open, `<namespace>/<name>`, empty while none is; the parameter
+    // `cluster` of P2 comes with the second pull request.
+    expect(machines.params).toEqual({ details: "" });
+
+    machinesProps.length = 0;
+    render(<Page params={params} />);
+
+    expect(machinesProps).toEqual([{ params, extension: renderer }]);
+    expect((machinesProps[0] as MachinesModule.MachinesPageProps).extension).toBe(renderer);
+  });
+
+  it("render the page of the Machines inside the error boundary of the template", () => {
+    const [, , , machines] = extension().clusterPages;
+    const { Page } = machines.components;
+
+    // A definition that the page cannot read makes it throw as it renders.
+    runInAction(() => {
+      host.crdStore.items = [{}];
+    });
+    Common.logger.error.mockClear();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    render(
+      <>
+        <Page params={{}} />
+        <p>sidebar</p>
+      </>,
+    );
+
+    expect(screen.getByText(/^TypeError: /)).toBeDefined();
+    expect(screen.getByText("sidebar")).toBeDefined();
+    expect(Common.logger.error).toHaveBeenCalledTimes(1);
+  });
+
   it("register no entry of the sidebar for the page of the tree, which is that of one Cluster (SPEC-0005, P1)", () => {
     const menus = extension().clusterPageMenus;
 
-    expect(menus.map((menu) => menu.target?.pageId)).toEqual([CLUSTERS_PAGE, OVERVIEW_PAGE, CLUSTERS_PAGE]);
+    expect(menus.map((menu) => menu.target?.pageId)).toEqual([
+      CLUSTERS_PAGE,
+      OVERVIEW_PAGE,
+      CLUSTERS_PAGE,
+      MACHINES_PAGE,
+    ]);
   });
 
   it("render the page of the tree inside the error boundary of the template", () => {
@@ -176,14 +241,14 @@ describe("the registrations of the renderer", () => {
     expect(Common.logger.error).toHaveBeenCalledTimes(1);
   });
 
-  it("register the root entry, Cluster API, with its icon and the page of the Clusters as its target, and two children of text, the overview first (SPEC-0006, P1)", () => {
+  it("register the root entry, Cluster API, with its icon and the page of the Clusters as its target, and three children of text, the overview first, the Machines third (SPEC-0006, P1; SPEC-0008, P10)", () => {
     const [root, ...children] = extension().clusterPageMenus;
 
     expect(root).toMatchObject({ id: ROOT_MENU, title: "Cluster API", target: { pageId: CLUSTERS_PAGE } });
     expect(root.components.Icon).toBeTypeOf("function");
     expect(root.parentId).toBeUndefined();
     expect(root.visible).toBeUndefined();
-    expect(children).toHaveLength(2);
+    expect(children).toHaveLength(3);
     expect(children[0]).toMatchObject({
       parentId: ROOT_MENU,
       title: "Management Cluster",
@@ -195,6 +260,14 @@ describe("the registrations of the renderer", () => {
       title: "Workload Clusters",
       target: { pageId: CLUSTERS_PAGE },
       orderNumber: 20,
+    });
+    // The third child, text only, with the order 30: each kind that M2 gives a page takes the next child, by tens (P10).
+    expect(children[2]).toMatchObject({
+      id: MACHINES_PAGE,
+      parentId: ROOT_MENU,
+      title: "Machines",
+      target: { pageId: MACHINES_PAGE },
+      orderNumber: 30,
     });
     for (const child of children) expect(child.components.Icon).toBeUndefined();
   });
@@ -209,8 +282,8 @@ describe("the registrations of the renderer", () => {
     const shown = `sidebar-item-${name.replace("@", "").replace("/", "--")}-${root.id}`;
 
     expect(extensionName).toBe(name);
-    expect(renderer.clusterPages.map(({ id }) => id)).toEqual([CLUSTERS_PAGE, TREE_PAGE, OVERVIEW_PAGE]);
-    for (const id of [CLUSTERS_PAGE, TREE_PAGE, OVERVIEW_PAGE]) {
+    expect(renderer.clusterPages.map(({ id }) => id)).toEqual([CLUSTERS_PAGE, TREE_PAGE, OVERVIEW_PAGE, MACHINES_PAGE]);
+    for (const id of [CLUSTERS_PAGE, TREE_PAGE, OVERVIEW_PAGE, MACHINES_PAGE]) {
       expect(entryBeforeOpening(extensionPageAddress(id))).toBe(shown);
       expect(entryBeforeOpening(`${extensionPageAddress(id)}?cluster=a%2Fb&details=c`)).toBe(shown);
     }
@@ -240,8 +313,8 @@ describe("the registrations of the renderer", () => {
     expect(Common.logger.error).toHaveBeenCalledTimes(1);
   });
 
-  it("list in customResources the model of Cluster alone, and no model of the context", () => {
-    expect(extension().customResources).toEqual([Cluster]);
+  it("list in customResources the models of Cluster and of Machine, the kinds with a page, and no model of the context (SPEC-0001, A7; SPEC-0008)", () => {
+    expect(extension().customResources).toEqual([Cluster, Machine]);
   });
 
   it("register the details of Cluster at v1beta2 alone, at priority 250, and no menu item", () => {
@@ -287,6 +360,16 @@ describe("the registrations of the renderer", () => {
 
     expect(host.navigateExtension).toHaveBeenCalledWith(CLUSTERS_PAGE, {
       details: "freelens-capi-healthy/freelens-capi-healthy",
+    });
+  });
+
+  it("open the details of a Machine on the page of the Machines through its parameter (SPEC-0008; SPEC-0004, P6)", () => {
+    const renderer = extension() as Renderer.LensExtension & { openMachine(namespace: string, name: string): void };
+
+    renderer.openMachine("freelens-capi-healthy", "freelens-capi-healthy-d2lgq-zqlcx");
+
+    expect(host.navigateExtension).toHaveBeenCalledWith(MACHINES_PAGE, {
+      details: "freelens-capi-healthy/freelens-capi-healthy-d2lgq-zqlcx",
     });
   });
 
@@ -385,10 +468,15 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
       "clusterPageMenus clusters under cluster-api",
     );
     expect(viewName({ field: "clusterPages", id: "clusters" })).toBe("clusterPages clusters");
-    // The three entries of the sidebar are opened on the demo cluster alone, each by an entry of the demo, and the page
-    // of the overview on both clusters, its entries on the demo cluster with the walk of the demo, joined with the
-    // sessions of the overview (SPEC-0007, P7, P17): no view is pending.
-    expect(Object.keys(PENDING_VIEWS)).toEqual([]);
+    // The three entries of the sidebar of M1 are opened on the demo cluster alone, each by an entry of the demo, and
+    // the page of the overview on both clusters, its entries on the demo cluster with the walk of the demo, joined with
+    // the sessions of the overview (SPEC-0007, P7, P17): of M1 no view is pending. The page of the Machines and its
+    // entry of the sidebar are pending until the third pull request of SPEC-0008 brings their sessions.
+    expect(Object.keys(PENDING_VIEWS)).toEqual([
+      "clusterPages machines",
+      "clusterPageMenus machines under cluster-api",
+    ]);
+    expect(viewName({ field: "clusterPages", id: "machines" }) in PENDING_VIEWS).toBe(true);
     expect(CATALOG.filter((entry) => entry.place === "sidebar").map((entry) => viewName(entry.view))).toEqual([
       "clusterPageMenus cluster-api",
       "clusterPageMenus clusters under cluster-api",
@@ -401,9 +489,9 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
   it("report a page more, by its field and its id", () => {
     const fields = fieldsOf(extension());
 
-    fields.clusterPages = [...fields.clusterPages, { id: "machines", components: {} }];
+    fields.clusterPages = [...fields.clusterPages, { id: "machine-sets", components: {} }];
 
-    expect(registrationProblems(fields)).toEqual(["The registration clusterPages machines has no entry"]);
+    expect(registrationProblems(fields)).toEqual(["The registration clusterPages machine-sets has no entry"]);
   });
 
   it("report a panel of another kind, and one of other versions, by its field, its kind and its versions", () => {

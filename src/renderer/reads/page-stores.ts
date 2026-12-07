@@ -14,20 +14,21 @@
 // many kinds or references name it.
 
 import { Renderer } from "@freelensapp/extensions";
-import { contractReferenceOf, resolveReference } from "../../common/views/references";
+import { contractReferenceOf, machineReferencesOf, resolveReference } from "../../common/views/references";
 import { isKamajiControlPlane, TENANT_GROUP, TENANT_KIND, TENANT_RESOURCE } from "../../common/views/tenant";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import {
   ClusterClass,
   KubeadmControlPlane,
-  Machine,
   MachineDeployment,
   MachineHealthCheck,
   MachinePool,
   MachineSet,
 } from "../api/context/context-models";
+import { Machine } from "../api/machine/machine-v1beta2";
 import { tenantApi, tenantGate } from "./tenant-reads";
 
+import type { KubeObjectData } from "../../common/status/index";
 import type { KindDescriptor, KindFeeds } from "../../common/views/read-state";
 import type { ContractReference, ResolvedReference } from "../../common/views/references";
 import type { TenantGate } from "../../common/views/tenant";
@@ -79,14 +80,27 @@ function descriptorOf(
   return { store, kind, noun, feeds, group, resource };
 }
 
-export function clustersKind(store: AnyStore): ReadKind & { readonly store: AnyStore } {
+// The Clusters as the rows of their page, or as the context of the Machines of theirs (SPEC-0008, "The reads").
+export function clustersKind(store: AnyStore, feeds: KindFeeds = "rows"): ReadKind & { readonly store: AnyStore } {
   return {
     store,
     kind: Cluster.kind,
     noun: "Clusters",
-    feeds: "rows",
+    feeds,
     group: "cluster.x-k8s.io",
     resource: Cluster.crd.plural,
+  };
+}
+
+// The Machines as the rows of their page (SPEC-0008, "The list").
+export function machinesKind(store: AnyStore): ReadKind & { readonly store: AnyStore } {
+  return {
+    store,
+    kind: Machine.kind,
+    noun: "Machines",
+    feeds: "rows",
+    group: "cluster.x-k8s.io",
+    resource: Machine.crd.plural,
   };
 }
 
@@ -146,6 +160,15 @@ export function infrastructureKinds(
   definitions: DefinitionReads,
 ): Map<string, ProviderKind> {
   return providerKinds(references, definitions, "infrastructure");
+}
+
+// The kinds of bootstrap object and of infrastructure machine that the Machines of their page name, by `group/kind`,
+// each with its store at the version of its contract (SPEC-0008, P8), found as those of control plane are.
+export function machineObjectKinds(
+  references: readonly ContractReference[],
+  definitions: DefinitionReads,
+): Map<string, ProviderKind> {
+  return providerKinds(references, definitions, "machine-objects");
 }
 
 function providerKinds(
@@ -275,4 +298,58 @@ export function referencesOf(
     if (reference !== undefined) references.set(`${reference.apiGroup}/${reference.kind}`, reference);
   }
   return references;
+}
+
+// What the page of the Machines reads beside its rows (SPEC-0008, "The reads", P8; decided while implementing, under
+// the delegation for M2): the Clusters, as the context of the model of a Machine and for the link of the Cluster
+// column, the MachineHealthChecks, for the threshold of its tone, and the kinds of bootstrap object and of
+// infrastructure machine that the listed Machines name, each at the version of its contract; the owner kinds join with
+// the sections of the details that read them. The store of each once, in the order of the page (SPEC-0004, P19).
+export interface MachinePageKinds {
+  readonly referenceIds: readonly string[];
+  readonly clusters: ReadKind;
+  readonly healthChecks: ReadKind;
+  readonly objects: ReadonlyMap<string, ProviderKind>;
+  readonly readKinds: readonly ReadKind[];
+  readonly stores: readonly PageStore[];
+}
+
+export function machinePageKinds(
+  items: readonly KubeObjectData[],
+  machineStore: PageStore,
+  definitions: DefinitionReads,
+): MachinePageKinds {
+  // The kinds that the references of the listed Machines name, each once, by `group/kind` (P8).
+  const references = new Map<string, ContractReference>();
+
+  for (const machine of items) {
+    for (const { reference } of machineReferencesOf(machine)) {
+      references.set(`${reference.apiGroup}/${reference.kind}`, reference);
+    }
+  }
+
+  const clusterStore = storeOfModel(Cluster);
+  const clusters =
+    clusterStore === undefined
+      ? descriptorOf(undefined, Cluster.kind, "Clusters", "clusters", "cluster.x-k8s.io", Cluster.crd.plural)
+      : clustersKind(clusterStore, "clusters");
+  const healthChecks = descriptorOf(
+    storeOfModel(MachineHealthCheck),
+    MachineHealthCheck.kind,
+    "MachineHealthChecks",
+    "health-checks",
+    MachineHealthCheck.crd.apiVersions[0].split("/")[0],
+    MachineHealthCheck.crd.plural,
+  );
+  const objects = machineObjectKinds([...references.values()], definitions);
+  const readKinds = [clusters, healthChecks, ...objects.values()];
+
+  return {
+    referenceIds: [...references.keys()].sort(),
+    clusters,
+    healthChecks,
+    objects,
+    readKinds,
+    stores: uniqueStores([machinesKind(machineStore), ...readKinds]),
+  };
 }

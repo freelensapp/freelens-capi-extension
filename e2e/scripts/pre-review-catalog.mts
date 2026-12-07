@@ -1043,12 +1043,19 @@ export const EVERY_STATE_PLACES: readonly Place[] = ["clusters", "cluster-detail
 
 // The registrations that no entry opens yet, each with the pull request that brings its entries. The cases of the
 // registrations accept them with no entry, and fail on one of them that has an entry, or that is not registered; and
-// the list ends with the session of the walk of the demo, `PENDING_UNTIL`, whose file fails a unit case while a view is
-// pending. None is: the walk of the demo, joined with the sessions of the overview, opens the page of the overview and
-// its entry of the sidebar on the demo cluster (P7, P17).
+// the list ends with the session of the walk of the demo, `PENDING_UNTIL`, whose file fails a unit case while a view of
+// M1 is pending. Of M1 none is: the walk of the demo, joined with the sessions of the overview, opens the page of the
+// overview and its entry of the sidebar on the demo cluster (P7, P17). The page of the Machines and its entry of the
+// sidebar (SPEC-0008, P10) are pending until the third pull request of SPEC-0008, which brings their sessions and their
+// entries of the pass.
 export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
 
-export const PENDING_VIEWS: Readonly<Record<string, string>> = {};
+const MACHINES_PENDING = "the third pull request of SPEC-0008, the sessions of the page of the Machines";
+
+export const PENDING_VIEWS: Readonly<Record<string, string>> = {
+  "clusterPages machines": MACHINES_PENDING,
+  "clusterPageMenus machines under cluster-api": MACHINES_PENDING,
+};
 
 // The proof of a state that no walk opens: a test file and a case that it holds, by the words of its title, or a
 // session that an approved spec gives and that is not in the repository yet (P7).
