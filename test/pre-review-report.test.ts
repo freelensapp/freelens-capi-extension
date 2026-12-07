@@ -867,8 +867,16 @@ describe("the decisions under the delegation (P14)", () => {
     expect(section).toMatch(/SPEC-0002-test-environment\.md\)\n\n[^\n]+\n\nNo rule is marked: the spec as a whole\./);
     expect(section).toContain("Approved on 2026-11-22 under the maintainer's delegation");
     expect(section).toMatch(/\n- P1: Proposed: the pass has three parts, each a file of the kind that its job needs\./);
-    // The section of another milestone lists none of the specs of M1.
-    expect(delegationSection(specs, "abc1234", "M2").join("\n")).not.toMatch(/### \[SPEC-/);
+    // The section of another milestone lists none of the specs of M1, only its own; a milestone with no approved
+    // spec lists none.
+    const m2 = delegationSection(specs, "abc1234", "M2").join("\n");
+    for (const spec of ["SPEC-0002", "SPEC-0003", "SPEC-0004", "SPEC-0005", "SPEC-0006", "SPEC-0007", "SPEC-0028"]) {
+      expect(m2).not.toMatch(new RegExp(`### \\[${spec}-`));
+    }
+    expect(m2).toMatch(
+      /### \[SPEC-0008-machines\]\(https:\/\/github\.com\/freelensapp\/freelens-capi-extension\/blob\/abc1234\/docs\/specs\/SPEC-0008-/,
+    );
+    expect(delegationSection(specs, "abc1234", "M9").join("\n")).not.toMatch(/### \[SPEC-/);
     expect(writeReport({ ...FACTS, milestone: "M2" }, [], specs, PATHS, SMALL).text).not.toMatch(/### \[SPEC-0007/);
   });
 
