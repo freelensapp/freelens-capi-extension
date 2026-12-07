@@ -38,6 +38,16 @@ else:
   bindings, and the IPAddressClaims and the IPAddresses, in the namespace of the
   Cluster, and its ClusterClass in the namespace that its class reference names
   (SPEC-0005, P6);
+- for the page of the Machines, through the stores of the host as the
+  dependent stores of its list, in the namespaces of the filter, the Clusters
+  and the MachineHealthChecks that the status model reads of a Machine, and the
+  bootstrap objects and the infrastructure machines that its Machines name,
+  each kind at the version that the contract label of its definition gives, of
+  which the view reads the names and the presence alone, so that a link to one
+  opens an object that is there (SPEC-0008, P8); the page holds the read of the
+  providers as the page of the Clusters does (SPEC-0006, P20); the owners of a
+  Machine, and the stores of the details of a Machine outside the namespaces of
+  the filter, come with the next pull requests of SPEC-0008 (P7);
 - the objects of the providers that those kinds reference, at the version
   that the contract label of their definition gives;
 - the definitions of those kinds, from the store of definitions of the host,

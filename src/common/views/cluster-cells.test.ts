@@ -3,6 +3,7 @@ import { CAPTURE, fixtureSet, ofKind, STATES } from "../../../test/fixture-sets"
 import { READ_NO_DEPLOYMENT } from "../../../test/provider-sources";
 import { parseConditionMessage } from "../parsers/condition-message";
 import { ACTIVITY_NAMES } from "../status/activity";
+import { conditionsOf } from "../status/index";
 import {
   activityCell,
   classCell,
@@ -22,7 +23,7 @@ import { NO_READS, reduceReads } from "./read-state";
 import { ACTIVITY_ORDER } from "./words";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
-import type { Activity, ClusterObject, ObjectStatus } from "../status/index";
+import type { Activity, ClusterObject, MachineObject, ObjectStatus } from "../status/index";
 import type { ClusterRow } from "./context";
 import type { ReadEvent } from "./read-state";
 
@@ -463,6 +464,19 @@ describe("the status (P11)", () => {
   it("is the reason of Available when its message is empty, and N/A when the Cluster reports none", () => {
     expect(statusCell(rowOf("healthy").conditions)).toMatchObject({ text: "Available", reported: true });
     expect(statusCell(rowOf("no-status").conditions)).toMatchObject({ text: "N/A", reported: false });
+  });
+
+  it("reads the condition of the type given, Ready for a Machine (SPEC-0008, The list, Status): its headline or its reason, and N/A with none", () => {
+    const conditionsOfMachine = (state: string, index: number) =>
+      conditionsOf(ofKind<MachineObject>(fixtureSet(state), "Machine")[index], { now: CAPTURE });
+
+    expect(statusCell(conditionsOfMachine("healthy", 0), "Ready")).toMatchObject({ text: "Ready", reported: true });
+    expect(statusCell(conditionsOfMachine("deleting", 1), "Ready").text).toBe(
+      "Deleting: Machine deletion in progress, stage: WaitingForPreTerminateHook",
+    );
+    // The default reads Available, which a Machine of healthy has, with its reason.
+    expect(statusCell(conditionsOfMachine("healthy", 0)).text).toBe("Available");
+    expect(statusCell(conditionsOfMachine("no-status", 0), "Ready")).toMatchObject({ text: "N/A", reported: false });
   });
 });
 

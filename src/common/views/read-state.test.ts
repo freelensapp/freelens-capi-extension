@@ -857,3 +857,78 @@ describe("the read of the providers in the notices of a list and of a tree (SPEC
     );
   });
 });
+
+describe("the notices of the page of the Machines (SPEC-0008, The states that are not the happy one)", () => {
+  const machineRows: KindDescriptor & { key: string } = { ...machines, feeds: "rows" };
+  const clustersOfMachines: KindDescriptor & { key: string } = { ...clusters, feeds: "clusters" };
+
+  it("say Restricted, Failed and Partial with the noun Machines and the permission on machines of cluster.x-k8s.io", () => {
+    const restricted = listNotices(
+      run([FILTER_AB, ...load(MACHINES, 1, ["a", "b"], [REFUSED_A, REFUSED_B])]),
+      machineRows,
+      [],
+      0,
+    );
+
+    expect(restricted.inPlaceOfRows?.title).toBe(
+      "You may not list the Machines of the namespaces that the filter selects",
+    );
+    expect(restricted.inPlaceOfRows?.lines).toEqual([
+      "Listing them takes get, list and watch on machines of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+      "Select in the namespace filter the namespaces whose Machines you may read.",
+    ]);
+
+    const failed = listNotices(
+      run([FILTER_AB, ...load(MACHINES, 1, ["a", "b"], [REFUSED_A, FAILED])]),
+      machineRows,
+      [],
+      0,
+    );
+
+    expect(failed.inPlaceOfRows?.title).toBe("The Machines could not be read");
+
+    const partial = listNotices(run([FILTER_AB, ...load(MACHINES, 1, ["a", "b"], [FAILED])]), machineRows, [], 0);
+
+    expect(partial.inPlaceOfRows?.title).toBe("The Machines could not all be read");
+    expect(partial.inPlaceOfRows?.lines).toContain("The namespaces that could be read hold no Machine.");
+  });
+
+  it("say of the Clusters held back what the model of the Machines leaves out, and that the Cluster column is text", () => {
+    const state = run([FILTER_AB, ...load(CLUSTERS, 1, ["a", "b"], [REFUSED_A]), ...load(MACHINES, 2, ["a", "b"])]);
+    const notices = listNotices(state, machineRows, [clustersOfMachines], 2);
+
+    expect(notices.overList).toHaveLength(1);
+    expect(notices.overList[0].title).toBe("The Clusters could not all be read");
+    expect(notices.overList[0].lines).toEqual([
+      "Reading them takes get, list and watch on clusters of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+      "Until they can be read, the Machines of those namespaces are evaluated without them, which the status model notes: their pause, the first provisioning of their Cluster and its probe of the workload cluster are not read, and the Cluster column is text.",
+    ]);
+  });
+
+  it("say nothing more of the objects of P8 held back, and keep the words of the page of the Clusters unchanged", () => {
+    const objects: KindDescriptor & { key: string } = {
+      key: "/apis/bootstrap.cluster.x-k8s.io/v1beta2/kubeadmconfigs",
+      kind: "KubeadmConfig",
+      noun: "KubeadmConfigs",
+      resource: "kubeadmconfigs",
+      group: "bootstrap.cluster.x-k8s.io",
+      feeds: "machine-objects",
+    };
+    const state = run([FILTER_AB, ...load(objects.key, 1, ["a", "b"], [REFUSED_A]), ...load(MACHINES, 2, ["a", "b"])]);
+    const notices = listNotices(state, machineRows, [objects], 2);
+
+    expect(notices.overList[0].title).toBe("The KubeadmConfigs could not all be read");
+    expect(notices.overList[0].lines).toHaveLength(1);
+
+    const ofClusters = listNotices(
+      run([FILTER_AB, ...load(MACHINES, 1, ["a", "b"], [REFUSED_A])]),
+      clusters,
+      [machines],
+      0,
+    );
+
+    expect(ofClusters.overList[0].lines[1]).toBe(
+      "Until they can be read, the Clusters of those namespaces are evaluated without them, which the status model notes: their activities read Unknown where their Machines count, never Idle.",
+    );
+  });
+});

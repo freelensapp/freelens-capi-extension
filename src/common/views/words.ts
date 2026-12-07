@@ -30,6 +30,19 @@ const COVERS_EVERY_ACTIVITY: [Missing] extends [never] ? true : never = true;
 
 void COVERS_EVERY_ACTIVITY;
 
+// The words of the list of Machines (SPEC-0008, "Words"; DESIGN.md, "Words"): the roles Control plane and Worker
+// (fact 3), the mark Gone of a Node that was deleted (SPEC-0001, R2.44), wanted and reported for the two versions of
+// a cell (P4), and the marks Updating and Not up to date of `UpToDate` (P4), each as written.
+export const MACHINE_WORDS = {
+  controlPlane: "Control plane",
+  worker: "Worker",
+  gone: "Gone",
+  wanted: "wanted",
+  reported: "reported",
+  updating: "Updating",
+  notUpToDate: "Not up to date",
+} as const;
+
 // The roles of the objects of a provider, in the words of the closed set of SPEC-0003, the eight of `ProviderRole`
 // (SPEC-0003, P15; DESIGN.md, "Words"), which the tree writes after the name of such an object (SPEC-0005, P9).
 export const ROLE_WORDS = {

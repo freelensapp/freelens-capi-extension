@@ -262,16 +262,20 @@ pnpm clean:all            # Clean everything (dist, dts, node_modules, tgz)
 src/
   main/index.ts                  # Main entry (Main.LensExtension)
   renderer/index.tsx             # Renderer entry (Renderer.LensExtension): every registration
-  renderer/api/                  # The models: Cluster at v1beta2 (cluster/), the kinds that the view of Clusters
-                                 #   reads as the context of the status model and those that the tree of a Cluster
-                                 #   adds, and the Deployments of the providers and the `Provider` of `clusterctl`
-                                 #   that the read of the providers reads (context/), and their shared types
+  renderer/api/                  # The models: Cluster at v1beta2 (cluster/), Machine at v1beta2 (machine/), the
+                                 #   kinds that the view of Clusters reads as the context of the status model and
+                                 #   those that the tree of a Cluster adds, and the Deployments of the providers and
+                                 #   the `Provider` of `clusterctl` that the read of the providers reads (context/),
+                                 #   and their shared types, the spec of a Machine among them
   renderer/pages/                # The page of the Clusters and its list (SPEC-0004), the page of the tree of a
-                                 #   Cluster (SPEC-0005), and the overview of a management cluster, its parts and the
-                                 #   list of its Clusters (SPEC-0006)
+                                 #   Cluster (SPEC-0005), the overview of a management cluster, its parts and the
+                                 #   list of its Clusters (SPEC-0006), and the page of the Machines and its list
+                                 #   (SPEC-0008)
   renderer/details/              # The details of a Cluster (SPEC-0004): the drawer that the page opens over its list,
-                                 #   the view of one Cluster and the panel in the details of the host; and the details
-                                 #   of a node of the tree, in the drawer that its page opens over the tree (SPEC-0005)
+                                 #   the view of one Cluster and the panel in the details of the host; the details of
+                                 #   a node of the tree, in the drawer that its page opens over the tree (SPEC-0005);
+                                 #   and the details of a Machine, in the drawer that its page opens over its list
+                                 #   (SPEC-0008)
   renderer/reads/                # How a view reads the stores of the host: the adapter of each store, the reads of a
                                  #   mount, the stores of the page, the definitions, the context of the frame, and the
                                  #   stores of its own that a view of one Cluster reads outside the page, with the
@@ -279,7 +283,8 @@ src/
                                  #   before it reads a TenantControlPlane of Kamaji (SPEC-0028, P15, P16), and the read
                                  #   of the providers, one for the frame, which every view holds, with the inventory of
                                  #   `clusterctl` while the overview holds it (SPEC-0006, P3, P20); the kinds of both
-                                 #   lists of the Clusters, the page of the Clusters and the overview, in page-stores.ts
+                                 #   lists of the Clusters, the page of the Clusters and the overview, and of the list
+                                 #   of the Machines, in page-stores.ts
   renderer/components/           # ErrorBoundary and its registration wrappers, ErrorPage, the marks of state, notices
   renderer/icons/                # The icon of the root entry of the sidebar
   common/parsers/                # The parsers of the status model (SPEC-0003), each with its unit test
@@ -336,9 +341,9 @@ e2e/scripts/                     # The scripts of the test environment, run by N
 
 The extension registers the page of the Clusters of SPEC-0004, with its
 sidebar entry, the panel of the Clusters in the details of the host, the page
-of the tree of a Cluster of SPEC-0005, with no entry of its own, and the
-overview of SPEC-0006, the first child of the root entry; each feature adds its
-files with its spec.
+of the tree of a Cluster of SPEC-0005, with no entry of its own, the overview
+of SPEC-0006, the first child of the root entry, and the page of the Machines
+of SPEC-0008, its third child; each feature adds its files with its spec.
 
 Build output goes to `dist/`: `main.js`, `renderer.js` and `renderer.css`, with
 source maps. `main` and `renderer` in `package.json` point at the two entries.
@@ -346,18 +351,26 @@ source maps. `main` and `renderer` in `package.json` point at the two entries.
 ## CRD KubeObject Pattern
 
 The models of this extension follow the pattern of
-freelensapp/freelens-example-extension: the model of Cluster at `v1beta2`,
-and the models that SPEC-0004 gives the kinds that the view of Clusters reads
-only as the context of the status model (SPEC-0004, P1), with those that
-SPEC-0005 adds for the tree of a Cluster (SPEC-0005, P6).
+freelensapp/freelens-example-extension: the model of Cluster at `v1beta2`, the
+model of Machine at `v1beta2`, which SPEC-0008 gives the kind in the place of
+the model of the context that SPEC-0004 gave it (SPEC-0004, P1), and the models
+that SPEC-0004 gives the other kinds that the view of Clusters reads only as
+the context of the status model, with those that SPEC-0005 adds for the tree
+of a Cluster (SPEC-0005, P6).
 
 A model is a subclass of `Renderer.K8sApi.LensExtensionKubeObject`, one file
 per API version: `src/renderer/api/cluster/cluster-v1beta2.ts`, exporting a
 class named `Cluster`, with the types of a Cluster written from the schema of
-the release. The name stays inside its module and those that import it:
-`Renderer.K8sApi` exports a model named `Cluster` for another group
+the release, and `src/renderer/api/machine/machine-v1beta2.ts`, exporting a
+class named `Machine`, with the types of the status of a Machine; its
+`MachineSpec` is in `src/renderer/api/types.ts`, since the templates of a
+MachineSet, a MachineDeployment and a MachinePool carry the same struct
+("Adding an API", step 1). The name stays inside its module and those that
+import it: `Renderer.K8sApi` exports a model named `Cluster` for another group
 (SPEC-0001, R7.20). The models of the context are in
-`src/renderer/api/context/context-models.ts`, one class for each kind.
+`src/renderer/api/context/context-models.ts`, one class for each kind, which
+imports the model of Machine from its own module, since the status model still
+reads the Machines as the context of a Cluster (SPEC-0003).
 
 The host reads the model's metadata from the class, through `static readonly`
 properties. The objects it hands to the extension, in a list, a details panel
@@ -483,9 +496,12 @@ would not call.
 and its sidebar entries (`clusterPageMenus`), the page of the tree of a
 Cluster, with its parameters `cluster` and `details` and no sidebar entry,
 which the details of a Cluster open from their row Tree (SPEC-0005, P1, P3),
-and the overview, with its parameters `details` and `show`, whose entry is the
+the overview, with its parameters `details` and `show`, whose entry is the
 first child of the root entry, with the order 10, before that of the Clusters,
-with the order 20 (SPEC-0006, P1, P2).
+with the order 20 (SPEC-0006, P1, P2), and the page of the Machines,
+`machines`, with its parameter `details`, whose entry is the third child,
+"Machines", text only, with the order 30; each kind that M2 gives a page takes
+the next child, by tens (SPEC-0008, P10).
 The details panel and the menu
 items of a kind are registered (`kubeObjectDetailItems`,
 `kubeObjectMenuItems`) with `Renderer.K8sApi.detailsFor` and
@@ -496,7 +512,8 @@ section and its events (SPEC-0004, P16). The details of the extension are not a
 registration: the page renders them over its list while its parameter
 `details`, which its registration declares in `params`, names a Cluster (P6,
 P15), as the page of the tree renders the details of a node over the tree
-(SPEC-0005, P17).
+(SPEC-0005, P17), and the page of the Machines those of a Machine over its list
+(SPEC-0008).
 The page of a kind of the template is made by `createAvailableVersionPage`
 from the list pages of its versions, newest first: it renders the first one
 whose store the host has, and a "not available" message when the cluster
@@ -506,11 +523,12 @@ registers and from its store of definitions whether the host is still
 checking, Cluster API is not installed, or the cluster serves Clusters at an
 older version alone, which that page does not tell apart.
 
-`customResources` lists the model of Cluster at `v1beta2`. The host reads the
-group and plural from the class's `crd`, and while the extension is enabled it
-leaves the resource out of the Custom Resources tree of the cluster sidebar,
-where it would otherwise be listed a second time next to the "Workload
-Clusters" page. The definition stays in the Definitions list, and the host's
+`customResources` lists the models of Cluster and of Machine at `v1beta2`, the
+kinds that have a page (SPEC-0001, A7). The host reads the group and plural
+from the class's `crd`, and while the extension is enabled it leaves each
+resource out of the Custom Resources tree of the cluster sidebar, where it
+would otherwise be listed a second time next to the "Workload Clusters" and
+"Machines" pages. The definition stays in the Definitions list, and the host's
 own list and details stay reachable by URL and from the command palette. A
 model the extension only reads or decorates, with no page of its own, such as
 the models of the context, stays out of the field: registered, it would leave
@@ -545,7 +563,10 @@ A new kind, or a new version of a kind, takes the same set of files as
      plain-data types of the status model for the fields that its rules read,
      and the fields that the tree follows, its references and its version
      (SPEC-0005, P6), and nothing else, until the spec of its own view gives
-     it its whole types (SPEC-0004, P1). The specs of a KubeadmControlPlane
+     it its whole types (SPEC-0004, P1), as SPEC-0008 gave the Machine its
+     whole `MachineSpec`, in `src/renderer/api/types.ts` since the templates
+     of three kinds carry it, and its whole `MachineStatus`, in its model. The
+     specs of a KubeadmControlPlane
      and of a KubeadmConfig hold fields that SPEC-0001, A3 never reads: of a
      KubeadmConfig and of its template no field of the spec is typed. No model
      types a field that holds what a variable is set to, the model of a
@@ -586,8 +607,9 @@ A new kind, or a new version of a kind, takes the same set of files as
 3. **The list page** per version in `src/renderer/pages/`, joined into one page
    per kind by `createAvailableVersionPage`, newest version first, and
    registered once in `clusterPages` and `clusterPageMenus`. A page that reads
-   one version alone tells itself whether the cluster serves it, as the page of
-   the Clusters does (SPEC-0004, P20; "CRD KubeObject Pattern").
+   one version alone tells itself whether the cluster serves it, as the pages
+   of the Clusters and of the Machines do (SPEC-0004, P20; "CRD KubeObject
+   Pattern").
 4. **The details panel** per version in `src/renderer/details/`, registered in
    `kubeObjectDetailItems` with `Renderer.K8sApi.detailsFor` and the version's
    model class.
@@ -615,7 +637,10 @@ menu items work, and the resource is gone from the Custom Resources tree.
 ## Renderer Components
 
 The examples of this section name the classes and files of the first view, the
-Clusters of SPEC-0004, with their list and their details.
+Clusters of SPEC-0004, with their list and their details. The page of the
+Machines of SPEC-0008 is made the same way: its component created once, given
+the extension from its registration, its list the layout of the host, and its
+details the `Drawer` of the host over its list.
 
 - Pages and details panels are `observer` components from `mobx-react`, which the build maps to the host's copy.
 - Every page, panel, menu item and preference the extension registers renders inside an `ErrorBoundary` from
@@ -703,7 +728,8 @@ Clusters of SPEC-0004, with their list and their details.
   panel sets with `navigate` of the extension (P6, P18). The page of the tree of a Cluster renders the details of a
   node the same way, over the tree (`src/renderer/details/tree-details-drawer.tsx`), and an object of Cluster API that
   they name, an owner, a template or a name in a message, selects its node and opens its details in the same drawer
-  (SPEC-0005, P5, P17).
+  (SPEC-0005, P5, P17). The page of the Machines renders the details of a Machine the same way, over its list, and
+  gives the focus back to the name that opened them as the drawer of the Clusters does (SPEC-0008; SPEC-0004, P15).
 - The host renders a cluster page with `params` only. A page gets the extension from the registration, which passes
   the `params` of the host on
   (`Page: (props: Common.Types.PageComponentProps) => <ClustersPage {...props} extension={this} />`), with the page

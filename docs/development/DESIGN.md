@@ -303,6 +303,25 @@ variable (SPEC-0006, P4, P16).
   shows whatever the object of the control plane; the spinner takes the place
   of the version only when neither gives one and that object still loads
   (SPEC-0028, P11).
+- The role of a Machine is Control plane, when it carries the label
+  `cluster.x-k8s.io/control-plane`, whatever its value, and Worker otherwise,
+  the words of the two columns of counters of the Clusters for the one; Control
+  plane sorts first (SPEC-0008, "The list", P3).
+- The Node of a Machine is the name that `status.nodeRef` gives, with the mark
+  Gone once the Machine reports that its Node was deleted, `NodeHealthy` False
+  with the reason `NodeDeleted`, in the tone of an error, the token of
+  Unhealthy, which that condition makes the Machine, and the message of that
+  condition in the tooltip (SPEC-0001, R2.44; SPEC-0008, "Notes and
+  deviations"); a Machine with no Node reads N/A, with the reason and the
+  message of `NodeReady` as the project wrote them (SPEC-0008, "The list").
+- The versions of a Machine are Wanted, `spec.version`, and Reported, the
+  version of the kubelet that its Node reports, in the cell as in the details:
+  a cell shows the version wanted alone while they agree, and "wanted <a>,
+  reported <b>" when they differ. The marks of `UpToDate` are Updating, while
+  its writer says so, in the tone of progress, and Not up to date, with the
+  first line of its message in the tooltip, in the tone of a warning; a Machine
+  that is up to date, or has no such condition, takes none. A version that is
+  not set reads N/A (SPEC-0008, P4).
 - A yes or no is phrased so that Yes is the healthy answer, as "Initialized:
   Yes", and reads Unknown, never No, when the project has not said
   (SPEC-0004, P27; kit, `docs/design.md`, "Status"). A field that the project
@@ -348,11 +367,14 @@ variable (SPEC-0006, P4, P16).
   project, whose use is under a trademark policy (SPEC-0001, C3). It shows on
   every cluster, so that a page can say why a cluster has nothing to show
   (SPEC-0004, P4). Its children are text only: the overview, "Management
-  Cluster", first, with the order 10, and the page of the Clusters, "Workload
-  Clusters", second, with 20. Its target stays the page of the Clusters, which
-  no user sees: a click on an entry with children only expands or collapses it,
-  and it is active while one of its children is, whatever its target
-  (SPEC-0006, P1).
+  Cluster", first, with the order 10, the page of the Clusters, "Workload
+  Clusters", second, with 20, and the page of the Machines, "Machines", third,
+  with 30; each kind that M2 gives a page takes the next child, by tens, in the
+  order of the rows of its roadmap, so that a page added between two needs no
+  renumbering of the others (SPEC-0008, P10). Its target stays the page of the
+  Clusters, which no user sees: a click on an entry with children only expands
+  or collapses it, and it is active while one of its children is, whatever its
+  target (SPEC-0006, P1).
 - **A page of a kind.** The list layout of the host, with no selection, no menu
   and no remove button of the host, whose details are those of the extension
   (SPEC-0001, A7; SPEC-0004, P19). Its rows keep an empty cell of the menu,
@@ -365,9 +387,13 @@ variable (SPEC-0006, P4, P16).
   performance"; SPEC-0004, "Notes and deviations"). The search matches the
   fields that `getSearchFields()` of the host gives, which the page passes to
   the layout itself, and the words that the columns show (SPEC-0004, P14). The
-  id of a list is a qualified literal, as `clusterApiClustersTable`, since the
-  host keeps the sort of every list by its id in one place that every extension
-  shares (SPEC-0004, P5).
+  id of a list is a qualified literal, as `clusterApiClustersTable` and
+  `clusterApiMachinesTable`, since the host keeps the sort of every list by its
+  id in one place that every extension shares (SPEC-0004, P5). A list sorts at
+  first by the column that its spec names, the Machines by their Cluster, whose
+  order is the Cluster, the Role, then the name, so that the Machines of one
+  Cluster read together, its control plane first (SPEC-0008, P3); a sort that
+  the user changed stays, by the id of the list.
 - **The tree of a Cluster.** A page of its own, `cluster-tree`, with no entry
   in the sidebar, titled "Cluster Tree" with the name of the Cluster and its
   namespace as text, since the namespace badge would set a filter that the tree
@@ -408,8 +434,14 @@ variable (SPEC-0006, P4, P16).
   navigating to the page of its kind with it (SPEC-0004, P6). The objects of a
   Cluster other than the Cluster have the address of their node in the tree of
   their Cluster, each object one row, until a view of M2 gives their kind a
-  page of its own, whose spec says where its references go (SPEC-0005, P2). A
-  value that names no object has a state of its own, and reads nothing.
+  page of its own, whose spec says where its references go (SPEC-0005, P2). The
+  Machines have the page of their kind, `machines`, with the parameter `details`
+  alone; its details are, until the second pull request of SPEC-0008 gives them
+  their sections (SPEC-0008, P1), the metadata of the host and the Status
+  section of the row, and the references to a Machine from the details of a
+  Cluster and from a message keep opening its node in the tree until that pull
+  request moves them to the page (SPEC-0008, "Changes to the approved specs").
+  A value that names no object has a state of its own, and reads nothing.
 - **The overview.** A page of its own, `overview`, titled "Management Cluster",
   with two parameters: `details`, as a page of a kind has it, for the details of
   a Cluster over the overview, and `show`, what its list shows, one value of a

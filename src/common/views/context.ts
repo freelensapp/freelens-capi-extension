@@ -106,6 +106,9 @@ export interface TreeKindObjects {
 
 export interface ContextObjects {
   readonly reads: ReadsState;
+  // The Clusters, which the model of a Machine takes as its `cluster` (SPEC-0003, "What it takes and returns";
+  // SPEC-0008, "The reads"): the page of the Machines gives them, the page of the Clusters, which is their list, none.
+  readonly clusters?: KindObjects<ClusterObject>;
   readonly machines: KindObjects<MachineObject>;
   readonly machineSets: KindObjects<MachineSetObject>;
   readonly machineDeployments: KindObjects<MachineDeploymentObject>;
@@ -169,6 +172,9 @@ interface Controllers {
 
 export interface ContextIndex {
   readonly objects: ContextObjects;
+  // The Clusters by `<namespace>/<name>`, which `spec.clusterName` of a Machine names in its namespace (SPEC-0008,
+  // fact 2); empty for a view that gives none.
+  readonly clusters: ReadonlyMap<string, ClusterObject>;
   readonly machinesByCluster: ReadonlyMap<string, readonly MachineObject[]>;
   readonly machinesByController: ReadonlyMap<string, readonly MachineObject[]>;
   readonly machineSetsByController: ReadonlyMap<string, readonly MachineSetObject[]>;
@@ -415,8 +421,15 @@ export function indexContext(objects: ContextObjects): ContextIndex {
     classes.set(scoped(namespaceOf(item), nameOf(item) ?? ""), item);
   }
 
+  const clusters = new Map<string, ClusterObject>();
+
+  for (const item of readItems(reads, objects.clusters ?? { key: undefined, items: [] })) {
+    clusters.set(scoped(namespaceOf(item), nameOf(item) ?? ""), item);
+  }
+
   return {
     objects,
+    clusters,
     machinesByCluster: byClusterLabel(machines),
     machinesByController: byController(machines),
     machineSetsByController: byController(machineSets),
@@ -439,7 +452,9 @@ export function contextVersions(objects: ContextObjects): string {
   const infrastructures = objects.infrastructures ?? new Map<string, ProviderKindObjects>();
   const { tree } = objects;
   const providers = tree?.providers ?? new Map<string, ProviderKindObjects>();
+  // The Clusters count only for a view that gives them: the text of a view that gives none does not change.
   const kinds: readonly KindObjects[] = [
+    ...(objects.clusters === undefined ? [] : [objects.clusters]),
     objects.machines,
     objects.machineSets,
     objects.machineDeployments,
@@ -906,6 +921,95 @@ function rowOf(
 
 export function clusterRowOf(index: ContextIndex, cluster: ClusterObject, now: number, memo: StatusMemo): ClusterRow {
   return rowOf(cluster, clusterContextOf(index, cluster, now, memo), memo, index.controllers);
+}
+
+// The Cluster of a Machine of the list, as the context gives it (SPEC-0008, "The list", Cluster): the object read, or
+// how it is not given, its Clusters still loading, held back (P25), not read in its namespace (P19), not served by the
+// cluster, or no Cluster of that name in its namespace, which was read. A kind not served is told apart from one not
+// read, so that the tooltip of the cell says which (decided while implementing, under the delegation for M2). A
+// Cluster given is the object itself, never the state "given".
+export type MachineClusterInput =
+  | { readonly object: ClusterObject }
+  | Exclude<InputState, "given">
+  | "not-served"
+  | "not-found";
+
+// A Machine of the list with what the model computes for it (SPEC-0008, "The list"; SPEC-0003, "What it takes and
+// returns": a Machine takes its Cluster, the MachineHealthChecks of its namespace and the controllers).
+export interface MachineRow {
+  readonly machine: MachineObject;
+  readonly status: ObjectStatus;
+  readonly conditions: ConditionsResult;
+  // An input of the model is not loaded yet: the marks of state show the spinner, never a mark computed without it.
+  readonly pending: boolean;
+  readonly cluster: MachineClusterInput;
+  readonly inputs: Readonly<Partial<Record<"cluster" | "healthChecks" | "controllers", InputState>>>;
+  // The time of a read of the providers that the host does not follow (SPEC-0006, P20); undefined while followed.
+  readonly controllersReadOnce: number | undefined;
+}
+
+// The Cluster that `spec.clusterName` of a Machine names in its namespace (SPEC-0008, fact 2), from the index.
+function clusterOfMachine(index: ContextIndex, machine: MachineObject, namespace: string): MachineClusterInput {
+  const state = inputStateOf(index.objects.reads, index.objects.clusters?.key, namespace);
+
+  if (state !== "given") return state;
+
+  const name = textOf(fieldsOf(machine.spec)?.clusterName) ?? "";
+  const found = index.clusters.get(scoped(namespace, name));
+
+  return found === undefined ? "not-found" : { object: found };
+}
+
+// The context of the status model for one Machine of the list (SPEC-0003, "What it takes and returns"): `now`, its
+// Cluster, the MachineHealthChecks of its namespace and the controllers, each given when read, else marked, and the
+// result and the conditions through the memo under the key of `contextKeyOf` with the inputs appended, as the Clusters
+// are keyed (SPEC-0003, "How a view uses it"). The row is pending while the Clusters or the health checks of the
+// namespace, or the controllers, are still loading (SPEC-0004, P19).
+export function machineRowOf(index: ContextIndex, machine: MachineObject, now: number, memo: StatusMemo): MachineRow {
+  const { reads } = index.objects;
+  const namespace = namespaceOf(machine) ?? "";
+  const inputs: Partial<Record<"cluster" | "healthChecks" | "controllers", InputState>> = {};
+  const context: { -readonly [Key in keyof StatusContext]: StatusContext[Key] } = { now };
+  const { controllers } = index;
+
+  inputs.controllers = controllers.state;
+  if (controllers.state === "given" || controllers.state === "held") context.controllers = controllers.record;
+
+  const checksState = inputStateOf(reads, index.objects.healthChecks.key, namespace);
+
+  if (checksState === "not-served" || checksState === "given") {
+    context.healthChecks = checksState === "given" ? (index.checksByNamespace.get(namespace) ?? []) : [];
+    inputs.healthChecks = "given";
+  } else {
+    inputs.healthChecks = checksState;
+  }
+
+  const cluster = clusterOfMachine(index, machine, namespace);
+
+  if (typeof cluster === "object") {
+    context.cluster = cluster.object;
+    inputs.cluster = "given";
+  } else {
+    inputs.cluster = cluster === "not-found" || cluster === "not-served" ? "not-read" : cluster;
+  }
+
+  const pending = Object.values(inputs).some((state) => state === "pending");
+  const key = [
+    contextKeyOf(machine, context, controllers.version),
+    ...Object.entries(inputs)
+      .map(([input, state]) => `${input}=${state}`)
+      .sort(),
+  ].join("|");
+
+  return {
+    machine,
+    status: memo.status(machine, context, key),
+    conditions: memo.conditions(machine, context, key),
+    pending,
+    cluster,
+    inputs,
+    controllersReadOnce: controllers.readOnceAt,
+  };
 }
 
 // A worker Machine, with its conditions, whose `Available` the Cluster counts (P17).

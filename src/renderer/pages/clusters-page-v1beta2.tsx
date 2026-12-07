@@ -159,7 +159,7 @@ function PageState({ availability: state }: { availability: Exclude<Availability
   );
 }
 
-function objectsOf(kind: ReadKind): KindObjects<never> {
+export function objectsOf(kind: ReadKind): KindObjects<never> {
   return {
     key: kind.store === undefined ? undefined : storeKey(kind.store),
     items: (kind.store?.items ?? []) as never[],
@@ -196,8 +196,11 @@ export function contextObjectsOf(
 }
 
 // The kinds that the notices of the page name, each once, by its store, as its model names it when it has one; the
-// Clusters apart.
-export function noticeKindsOf(kinds: PageKinds, clusterStore: PageStore): (ReadKind & { readonly key: string })[] {
+// rows of the page, the Clusters or the Machines, apart (SPEC-0008, "The states that are not the happy one").
+export function noticeKindsOf(
+  kinds: Pick<PageKinds, "readKinds">,
+  clusterStore: PageStore,
+): (ReadKind & { readonly key: string })[] {
   const found = new Map<string, ReadKind & { readonly key: string }>();
 
   for (const kind of kinds.readKinds) {

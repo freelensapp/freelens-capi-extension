@@ -69,9 +69,10 @@ says why, with the permission it takes.
 
 ### cluster.x-k8s.io
 
-| API Version | Kind      | Scope      | Description                                               |
-| ----------- | --------- | ---------- | --------------------------------------------------------- |
-| v1beta2     | `Cluster` | Namespaced | The workload clusters: a page with their list and details |
+| API Version | Kind      | Scope      | Description                                                               |
+| ----------- | --------- | ---------- | ------------------------------------------------------------------------- |
+| v1beta2     | `Cluster` | Namespaced | The workload clusters: a page with their list and details                 |
+| v1beta2     | `Machine` | Namespaced | The Machines of the workload clusters: a page with their list and details |
 
 The definitions are those of the release of Cluster API, which `clusterctl
 init` or the Cluster API Operator installs. To try the extension, the demo

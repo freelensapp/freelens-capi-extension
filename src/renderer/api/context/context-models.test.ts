@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { providerRows } from "../../../common/views/overview-providers";
+import { Machine } from "../machine/machine-v1beta2";
 import {
   AddonProvider,
   BootstrapProvider,
@@ -17,7 +18,6 @@ import {
   KubeadmConfig,
   KubeadmConfigTemplate,
   KubeadmControlPlane,
-  Machine,
   MachineDeployment,
   MachineHealthCheck,
   MachinePool,
@@ -38,7 +38,6 @@ import type {
   KubeObjectData,
   MachineDeploymentObject,
   MachineHealthCheckObject,
-  MachineObject,
   MachinePoolObject,
   MachineSetObject,
   OperatorProviderObject,
@@ -130,7 +129,7 @@ describe("the models of the context (P1)", () => {
     },
   );
 
-  it("are the fourteen kinds of What the view reads, the seven of the operator among them", () => {
+  it("are the fourteen kinds of What the view reads, the seven of the operator among them, the Machine from its own module (SPEC-0008)", () => {
     expect(CONTEXT_MODELS.map((model) => model.kind)).toEqual([
       "Machine",
       "MachineSet",
@@ -149,9 +148,8 @@ describe("the models of the context (P1)", () => {
     ]);
   });
 
-  it("fit the input of the rule of each in SPEC-0003", () => {
+  it("fit the input of the rule of each in SPEC-0003, the Machine's checked with its own model", () => {
     const inputs = [
-      (object: Machine): MachineObject => object,
       (object: MachineSet): MachineSetObject => object,
       (object: MachineDeployment): MachineDeploymentObject => object,
       (object: MachinePool): MachinePoolObject => object,
@@ -167,7 +165,7 @@ describe("the models of the context (P1)", () => {
       (object: RuntimeExtensionProvider): OperatorProviderObject => object,
     ];
 
-    expect(inputs).toHaveLength(14);
+    expect(inputs).toHaveLength(13);
   });
 });
 
@@ -273,14 +271,28 @@ describe("the models of the tree (SPEC-0005, P6)", () => {
     expect([exactly, reference, onlyTheReference, configuration]).toEqual([true, true, [true, true], undefined]);
   });
 
-  it("type the references, the version and the provider ID of a Machine, and of the template of a MachineDeployment, a MachineSet and a MachinePool", () => {
+  it("type the whole spec of a Machine as the template of a MachineDeployment, a MachineSet and a MachinePool (SPEC-0008, The model of a Machine)", () => {
     type Template<Model extends { spec: { template: { spec: unknown } } }> = Model["spec"]["template"]["spec"];
 
     const machine: [
+      Same<Machine["spec"], MachineSpec>,
+      Same<
+        keyof MachineSpec,
+        | "clusterName"
+        | "bootstrap"
+        | "infrastructureRef"
+        | "version"
+        | "providerID"
+        | "failureDomain"
+        | "minReadySeconds"
+        | "readinessGates"
+        | "deletion"
+        | "taints"
+      >,
       Same<Machine["spec"]["infrastructureRef"], ContractVersionedObjectReference>,
       Same<Machine["spec"]["bootstrap"]["configRef"], ContractVersionedObjectReference | undefined>,
       Same<Machine["spec"]["providerID"], string | undefined>,
-    ] = [true, true, true];
+    ] = [true, true, true, true, true];
     const templates: [
       Same<Template<MachineDeployment>, MachineSpec>,
       Same<Template<MachineSet>, MachineSpec>,
@@ -289,7 +301,7 @@ describe("the models of the tree (SPEC-0005, P6)", () => {
     ] = [true, true, true, true];
 
     expect([machine, templates]).toEqual([
-      [true, true, true],
+      [true, true, true, true, true],
       [true, true, true, true],
     ]);
   });

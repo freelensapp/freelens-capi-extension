@@ -185,6 +185,9 @@ export function sourceOf(objects: readonly HostObject[], options: SourceOptions 
   };
   const contextObjects: ContextObjects = {
     reads,
+    // The Clusters, which the Machines of the source take as their Cluster (SPEC-0008, "The reads"); the views of a
+    // Cluster read none of them from here.
+    clusters: kindObjects(objects, "clusters"),
     machines: kindObjects(objects, "machines"),
     machineSets: kindObjects(objects, "machineSets"),
     machineDeployments: kindObjects(objects, "machineDeployments"),

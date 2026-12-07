@@ -40,8 +40,8 @@ import {
   MachineHealthCheckStore,
   MachinePoolStore,
   MachineSetStore,
-  MachineStore,
 } from "../api/context/context-models";
+import { MachineStore } from "../api/machine/machine-v1beta2";
 import { ClusterPanel, SourcedClusterView } from "../details/cluster-details-v1beta2";
 import { CLUSTER_VIEW_KINDS, ClusterNamespaceRead, TREE_VIEW_KINDS } from "./cluster-namespace-read";
 import { publishPageSource } from "./cluster-source";
