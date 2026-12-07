@@ -8,7 +8,7 @@
 // namespaces of every state selected in the filter of the page, the root page 1280 by 900 CSS pixels. It reads what it
 // expects from `overview-expectations.ts`, written by hand, added up over the states that it selects:
 //
-// 1. the entry and the page: the two children of the root entry, text only, the overview first, marked active with
+// 1. the entry and the page: the three children of the root entry, text only, the overview first, marked active with
 //    the root entry; the title and the namespace filter of the host in the header, whose choice sets the namespaces
 //    that the list loads, read from the requests of the frame; and no row of the list drawn while the counts of the
 //    filter show the spinner of the host, which an observer of the DOM records from the click on the entry (P1, P12);
@@ -125,10 +125,12 @@ const DRAWER_LEFT = 480;
 const LIST_ROWS = 20;
 
 const OVERVIEW = extensionPageAddress("overview");
-// The entries of the sidebar: the root entry of the extension and its two children (P1).
+// The entries of the sidebar: the root entry of the extension and its three children (P1; SPEC-0008, P10).
 const ROOT_ITEM = entryBeforeOpening(OVERVIEW) as string;
 const OVERVIEW_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}overview`;
 const CLUSTERS_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}clusters`;
+// The third child of the root entry, the page of the Machines (SPEC-0008, P10).
+const MACHINES_ITEM = `${ROOT_ITEM.slice(0, -ROOT_ENTRY.length)}machines`;
 
 // The panels of P4, by the kind in their test ids, with their nouns.
 const PANELS: readonly (readonly [kind: string, noun: string])[] = [
@@ -652,8 +654,9 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         expect((await children()).map((child) => [child.id, child.text])).toEqual([
           [OVERVIEW_ITEM, "Management Cluster"],
           [CLUSTERS_ITEM, "Workload Clusters"],
+          [MACHINES_ITEM, "Machines"],
         ]);
-        expect((await children()).map((child) => child.icons)).toEqual([0, 0]);
+        expect((await children()).map((child) => child.icons)).toEqual([0, 0, 0]);
 
         // An observer of the DOM records, from the click on, every list of rows that the overview draws, with whether the
         // counts of the filter show the spinner of the host meanwhile (P12).
