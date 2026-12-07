@@ -1,6 +1,6 @@
 # SPEC-0008: Machines, list and details
 
-- **Status:** Draft
+- **Status:** Approved
 - **Milestone:** `M2` (see [ROADMAP.md](../development/ROADMAP.md))
 - **Reviewed project:** Cluster API `v1.14.4`, commit
   `4356c154f4a76b8939748ef7ebc2d0793ffe47e8`, and, for what the next minor
@@ -14,7 +14,10 @@
   SPEC-0005 gives a Machine (SPEC-0005, P17), the read of the providers that
   every view holds (SPEC-0006, P20), and the pass of SPEC-0007, which this view
   joins.
-- **Approval:** Pending
+- **Approval:** Approved on 2026-12-07 under the maintainer's delegation for
+  the work inside M2, after three independent reviews applied in full; the
+  spec as drafted at that date, P1 to P10 included; it is reviewed with the
+  rest of M2 at its review
 
 ## Goal
 
@@ -84,8 +87,9 @@ Included:
 - The documents that this view changes, in the same pull request (kit,
   `docs/process.md`, "The loop"): DESIGN.md ("Navigation", the children of the
   root entry, and where the objects of a Cluster other than the Cluster wait
-  for a page of their kind, and "Words", the words of this view), AGENTS.md ("CRD KubeObject Pattern", the
-  model of Machine, and the field of a KubeadmControlPlane that P5 reads),
+  for a page of their kind, and "Words", the words of this view), AGENTS.md
+  ("CRD KubeObject Pattern", the model of Machine, and the field of a
+  KubeadmControlPlane that P5 reads),
   ARCHITECTURE.md ("What it reads"), TESTING.md (the fixture set that this
   view adds) and TRY-IT.md (the walk through this view on the demo), the
   README ("Supported APIs", the row of Machine), and the pass of SPEC-0007 (its
@@ -145,9 +149,12 @@ the sources where this spec needs more than SPEC-0001 holds:
    (core/reconcilers/machineset/machineset_controller.go:1243-1244;
    core/reconcilers/machinepool/machinepool_controller_phases.go:490-491;
    core/reconcilers/machine/machine_controller.go:450-460, 1087-1111). The
-   labels say the rest: `cluster.x-k8s.io/cluster-name` always
-   (api/core/v1beta2/common_types.go:30); `cluster.x-k8s.io/control-plane`, with an empty value, and
-   `cluster.x-k8s.io/control-plane-name` on a control plane Machine, set by the
+   labels say the rest: `cluster.x-k8s.io/cluster-name` always, set by the
+   defaulting webhook from `spec.clusterName` on every Machine
+   (api/core/v1beta2/common_types.go:30;
+   core/webhooks/admission/machine.go:61); `cluster.x-k8s.io/control-plane`,
+   with an empty value, and `cluster.x-k8s.io/control-plane-name` on a control
+   plane Machine, set by the
    control plane provider, the second a hash when the name is longer than 63
    characters; `cluster.x-k8s.io/set-name` and `cluster.x-k8s.io/pool-name` on
    the Machines of a MachineSet and of a MachinePool, each a hash under the
@@ -243,8 +250,10 @@ the sources where this spec needs more than SPEC-0001 holds:
    The pre-drain hooks, the drain, the wait for the volumes and the deletion of
    the Node run only when the Node may be deleted, which four causes deny: the
    Machine has no `nodeRef`; its Cluster is deleting; its control plane is
-   deleting; or no active control plane Machine of the Cluster is left,
-   whatever the role of the Machine being deleted, a cause that a control plane
+   deleting; or no active control plane Machine of the Cluster is left, active
+   being one with no `deletionTimestamp`
+   (util/collections/machine_filters.go:137-142), whatever the role of the
+   Machine being deleted, a cause that a control plane
    externally managed, `status.externalManagedControlPlane` of the contract,
    lifts, since such a control plane has no Machines (SPEC-0001, R2.41;
    core/reconcilers/machine/machine_controller.go:480-497, 656, 767-856;
@@ -406,8 +415,6 @@ Bootstrap         KubeadmConfig freelens-capi-md-md-0-abcde-fghij   (the host)
                   Data Secret created: Yes
 Infrastructure    DevMachine freelens-capi-md-md-0-abcde-fghij      (the host)
                   Provisioned: Yes
-Readiness gates   N/A
-Taints            N/A
 Conditions        [Ok] Ready ... [At rest] Deleting ... [At rest] Paused ...
 ```
 
@@ -497,8 +504,8 @@ tested once for the shared sections, cannot.
 
 The page, `machines`, is the third child of the root entry of the extension,
 "Machines", with the order 30, after "Management Cluster" and "Workload
-Clusters" (P10); the root keeps its target. Its id of the
-list is `clusterApiMachinesTable` (SPEC-0004, P5), its parameter `details`,
+Clusters" (P10); the root keeps its target. Its id of the list is
+`clusterApiMachinesTable` (SPEC-0004, P5), its parameter `details`,
 `<namespace>/<name>` of the Machine whose details are open (SPEC-0004, P6). The
 page tells apart, before its list, the four cases of SPEC-0004, P20 from the
 API of Machines at `v1beta2` that the host registers and from its store of
@@ -577,8 +584,9 @@ list, which the exit of M2 asks (ROADMAP.md, M2): typing "Degraded" or
 "Deleting" leaves those Machines, as it does on the page of the Clusters.
 
 **P4.** Proposed: the Version column shows the version wanted, `spec.version`,
-and, only when the kubelet reports another, both, "wanted <a>, reported <b>", with
-the mark of `UpToDate` when the Machine has it: Updating while its writer says
+and, only when the kubelet reports another, both, "wanted <a>, reported <b>",
+with the mark of `UpToDate` when the Machine has it: Updating while its writer
+says
 so, Not up to date with the first line of its message in the tooltip, and
 nothing when it is up to date or has none (fact 7). The two differ during an
 upgrade and after a failed one, which is what the column is for; showing both
@@ -611,9 +619,10 @@ inside an error boundary of its own:
 4. **Node**: the name of `nodeRef`; the addresses, one per line, each with its
    type as written (fact 4); the failure domain; the provider ID, with a copy
    control beside it, as the roadmap promises (ROADMAP.md, "Out of scope");
-   what the Node reports of itself, from `nodeInfo`, in one line each: the
-   kubelet version, the operating system and the architecture, the OS image,
-   the kernel, the container runtime; and behind a row "More", a disclosure
+   what the Node reports of itself, from `nodeInfo`, under the label
+   "Reports", in one line each: the kubelet version, the operating system and
+   the architecture, the OS image, the kernel, the container runtime; and
+   behind a row "More", a disclosure
    button with its state, the rest: the kube-proxy version with the label
    "deprecated" after it (SPEC-0001, A5), the machine ID, the system UUID, the
    boot ID and the swap capacity, which identify a host and rarely help. When
@@ -679,15 +688,15 @@ declared, and the field is none of them, so the check does not change
 **P6.** Proposed: the deletion is shown as its stages in order, pre-drain
 hooks, drain, volumes, pre-terminate hooks, infrastructure, bootstrap, Node,
 each labelled by the view and each with the reason of `Deleting` as written
-beside the label of the stage it names (DESIGN.md, "Words"), in one of four
+beside the label of the stage it names (DESIGN.md, "Words"), in one of five
 states: done, when it has a start time and a later stage started or the
 reason of `Deleting` has passed it; in progress, the stage of the reason, with
 when it started, from its start time, for how long, as a duration of the host,
 and its limit from `spec.deletion`, "4m12s, limit 10m" or "4m12s, no limit",
 with the message of the condition nested, the drain with its Pods line by line;
-not yet, with its limit; and skipped, with why when the view can tell it, and
-"did not run" when a later stage started and the stage has no start time, as
-the hooks of a Machine that registers none. The pre-drain hooks, the drain, the
+not yet, with its limit; skipped, with why when the view can tell it; and did
+not run, when a later stage started and the stage has no start time, as the
+hooks of a Machine that registers none. The pre-drain hooks, the drain, the
 volumes and the Node are skipped together when the Node may not be deleted,
 with the cause among the four of fact 9 that the view reads: no `nodeRef`, the
 Cluster deleting, the control plane deleting, or no active control plane
@@ -696,8 +705,8 @@ Machines of the Cluster that it read, unless the control plane is externally
 managed, which lifts that cause; the drain and the volumes are also skipped by
 the annotation that excludes each, once the pre-terminate wait started, when
 the infrastructure machine is gone or deleting, and past their limit, and the
-volumes when the Node is unreachable. A stage past its
-limit reads skipped by its limit, never in progress, since the controller moves
+volumes when the Node is unreachable. A stage past its limit reads skipped by
+its limit, never in progress, since the controller moves
 on (fact 9); the view adds no limit where the project sets none. The deletion
 of the Node, at `v1.14.4`, is measured from the `deletionTimestamp`, and its
 tooltip says so, since a limit of 10 seconds that has passed before the stage
@@ -719,10 +728,10 @@ The page holds the read of the providers as the page of the Clusters does
 **P7.** Proposed: the details of a Machine opened outside the namespaces of the
 filter, by their address from the details of a Cluster or a message (SPEC-0004,
 P6) or from the details of the host (SPEC-0004, P16), read the Machine, its
-Cluster, its owner, the control plane Machines of its Cluster, the health
-checks of its namespace and the objects of the providers that it names (P8)
-through stores of
-their own, as a view of one Cluster does (SPEC-0004, P31), hold the read of
+Cluster, the control plane of its Cluster, its owner, the control plane
+Machines of its Cluster, the health checks of its namespace and the objects of
+the providers that it names (P8) through stores of their own, as a view of one
+Cluster does (SPEC-0004, P31), hold the read of
 the providers, and read nothing else; the page of the Machines reads its rows
 through the layout alone. The same rule, for the same reason: the host hands
 the panel an object that it follows only while a subscription of the host
@@ -800,8 +809,9 @@ control of the provider ID a button with its label.
 The words that this view adds to DESIGN.md, "Words": the roles Control plane
 and Worker; the mark Gone of a Node; Wanted and Reported for the versions, in
 the cell as in the details, and the marks Updating and Not up to date of
-`UpToDate`; "More" as the label of the disclosure row of the Node section; the
-row "Data Secret created" of the flags of `initialization`, beside Provisioned,
+`UpToDate`; "Reports" as the label of the lines of `nodeInfo` and "More" as
+the label of the disclosure row of the Node section; the row "Data Secret
+created" of the flags of `initialization`, beside Provisioned,
 which DESIGN.md has; the states of a stage of a deletion, done, in progress,
 not yet, skipped and did not run; "limit" and "no limit" for the limits of a
 deletion; "rolled <n> days before" for the threshold of the certificates, and
@@ -878,8 +888,9 @@ on any of them in the view of the Machines; the field of P5 is none of them.
   Machine, and the targets of the links different as P1 says.
 - `src/renderer/read-only.test.ts`, the check of Safety, unchanged: no name
   of SPEC-0001, R3.36 appears in the view of the Machines; and the test of the
-  model of the KubeadmControlPlane types `spec.rollout.before.certificatesExpiryDays`
-  and no other new field of its spec.
+  model of the KubeadmControlPlane types
+  `spec.rollout.before.certificatesExpiryDays` and no other new field of its
+  spec.
 
 ### In Freelens, on the definitions and the fixtures
 
@@ -895,9 +906,10 @@ removed by the mouse and by the keyboard; the links of the Bootstrap and
 Infrastructure sections of a Machine of `healthy`, which open the details of
 the host of its KubeadmConfig and of its DevMachine (P8); the panel in the
 details of the host; the same Machine from the tree, with the shared sections
-equal (P1); the
-details of a Machine of a namespace that the filter does not select, opened by
-their address from the details of its Cluster, through the stores of P7, and
+equal (P1); the details of a worker Machine of a namespace that the filter does
+not select, opened by their address from the details of its Cluster, through
+the stores of P7, its Deletion section with the control plane of its Cluster
+read, and
 what they show once the Machine is deleted through the scripts; the restricted
 identity, in cases of its own: the Machines refused in the namespace of
 `healthy`, the list said once with the permission; the owners and the health
@@ -952,12 +964,14 @@ Three, as the views of M1 came (ROADMAP.md, M1):
 1. The model of Machine, the page, its sidebar entry (P10), the list with its
    columns, sorts and search (P3, P4), the reads of the page with the kinds of
    P8 and the read of the providers, the states that are not the happy one,
-   with the row of the README, AGENTS.md and ARCHITECTURE.md.
+   with the row of the README, AGENTS.md, ARCHITECTURE.md and DESIGN.md,
+   "Navigation", "The sidebar" (P10).
 2. The details, the shared sections in the three places (P1), with the Node,
    the versions, the certificates (P5), the deletion (P6), the references, the
    gates and the taints, the stores of P7, the filter of P2 with the rows of
    the details of a Cluster that open it, the field of P5 in the model of the
-   KubeadmControlPlane and in SPEC-0004, "Safety", and DESIGN.md.
+   KubeadmControlPlane and in SPEC-0004, "Safety", and DESIGN.md, "Words" and
+   "An address for the details".
 3. The sessions in Freelens, the fixture set of P9, the walk on the real
    project, the pass of SPEC-0007 with the new entries, TESTING.md and
    TRY-IT.md, and the roadmap row Done.
@@ -973,9 +987,12 @@ Three, as the views of M1 came (ROADMAP.md, M1):
 - SPEC-0004, P3, and SPEC-0005, P6: the kinds of the providers that a page
   reads as dependent stores include, for this page, the bootstrap objects and
   the infrastructure machines that its Machines name (P8).
-- SPEC-0004, P8 and P17, and SPEC-0005, P5: the rows of the control plane
-  and of the workers of the details of a Cluster gain the link "n Machines" to
-  this page with the filter of P2, beside the links to the tree that they keep.
+- SPEC-0004, "The details", 2, and P17, and SPEC-0005, P5: the row of the
+  control plane and the rows of the workers of the details of a Cluster gain
+  the link "n Machines" to this page with the filter of P2, beside the links to
+  the tree that they keep; the row of a stand-alone worker Machine opens its
+  details on this page, as the next bullet says, and keeps its link to the tree
+  beside it.
 - SPEC-0005, P5 and P17: the details of a Machine of the tree render the
   shared sections of P1 in the place of the facts of the node; the links from
   them keep the rules of the tree. DESIGN.md, "Navigation", "The sidebar": the
