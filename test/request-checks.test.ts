@@ -2,17 +2,22 @@ import { describe, expect, it } from "vitest";
 import {
   KAMAJI_GROUP,
   kamajiRequests,
+  kubeadmConfigRequests,
   requestLines,
   requestsBetween,
+  requestsWithin,
   secretRequests,
+  v1beta1Requests,
 } from "../integration/__tests__/request-checks";
 
 import type { RecordedRequest } from "../integration/__tests__/request-checks";
 
 // What the sessions decide of the requests of the renderer for the checks of "Safety" of SPEC-0028: the requests of
 // `kamaji.clastix.io`, which the extension sends only while the Kamaji extension is enabled (P16), and the requests
-// that read a Secret, which it never sends. The addresses are those of a frame of a cluster, under the prefix of its
-// API (freelens:packages/core/src/common/vars.ts:16).
+// that read a Secret, which it never sends; and, for those of SPEC-0008, the requests for a kind of Cluster API at
+// v1beta1 and those for the KubeadmConfigs, which the page of the Machines and the details of a Machine never send,
+// read in the windows in which the frame shows them. The addresses are those of a frame of a cluster, under the prefix
+// of its API (freelens:packages/core/src/common/vars.ts:16).
 
 const FRAME = "https://0123456789abcdef.renderer.freelens.app:9191/api-kube";
 const NAMESPACE = "freelens-capi-kamaji-healthy";
@@ -99,8 +104,83 @@ describe("the requests that read a Secret (SPEC-0028, Safety)", () => {
   });
 });
 
+describe("the requests at v1beta1 of Cluster API (SPEC-0008, Safety)", () => {
+  const MACHINES = "freelens-capi-healthy";
+
+  it.each([
+    [`/apis/cluster.x-k8s.io/v1beta1/namespaces/${MACHINES}/machines`],
+    [`/apis/cluster.x-k8s.io/v1beta1/namespaces/${MACHINES}/machines?watch=1&resourceVersion=12`],
+    [`/apis/cluster.x-k8s.io/v1beta1/namespaces/${MACHINES}/machines/freelens-capi-healthy-d2lgq-zqlcx`],
+    ["/apis/cluster.x-k8s.io/v1beta1/machines?limit=500"],
+    [`/apis/infrastructure.cluster.x-k8s.io/v1beta1/namespaces/${MACHINES}/devmachines`],
+    [`/apis/controlplane.cluster.x-k8s.io/v1beta1/namespaces/${MACHINES}/kubeadmcontrolplanes?watch=1`],
+    ["/apis/bootstrap.cluster.x-k8s.io/v1beta1/kubeadmconfigs"],
+  ])("finds %s", (path) => {
+    expect(v1beta1Requests([request(path)])).toHaveLength(1);
+  });
+
+  it.each([
+    [`/apis/cluster.x-k8s.io/v1beta2/namespaces/${MACHINES}/machines`],
+    ["/apis/cluster.x-k8s.io/v1beta2/machines?watch=1"],
+    [`/apis/infrastructure.cluster.x-k8s.io/v1beta2/namespaces/${MACHINES}/devmachines`],
+    // Another group, at v1beta1.
+    ["/apis/policy/v1beta1/poddisruptionbudgets"],
+    ["/apis/kamaji.clastix.io/v1beta1/tenantcontrolplanes"],
+    ["/apis/cluster.x-k8s.io.example.com/v1beta1/things"],
+    // The discovery of a group version, which names no kind.
+    ["/apis/cluster.x-k8s.io/v1beta1"],
+    // A definition read by its name, at the version of the API of the definitions.
+    ["/apis/apiextensions.k8s.io/v1/customresourcedefinitions/devmachines.infrastructure.cluster.x-k8s.io"],
+    [`/api/v1/namespaces/${MACHINES}/configmaps/v1beta1`],
+  ])("finds none in %s", (path) => {
+    expect(v1beta1Requests([request(path)])).toEqual([]);
+  });
+});
+
+describe("the requests for the KubeadmConfigs (SPEC-0008, Safety)", () => {
+  const MACHINES = "freelens-capi-healthy";
+
+  it.each([
+    [`/apis/bootstrap.cluster.x-k8s.io/v1beta2/namespaces/${MACHINES}/kubeadmconfigs`],
+    [`/apis/bootstrap.cluster.x-k8s.io/v1beta2/namespaces/${MACHINES}/kubeadmconfigs?watch=1&resourceVersion=3`],
+    [
+      `/apis/bootstrap.cluster.x-k8s.io/v1beta2/namespaces/${MACHINES}/kubeadmconfigs/freelens-capi-healthy-d2lgq-zqlcx`,
+    ],
+    ["/apis/bootstrap.cluster.x-k8s.io/v1beta2/kubeadmconfigs?limit=500"],
+    ["/apis/bootstrap.cluster.x-k8s.io/v1beta1/kubeadmconfigs"],
+    ["/apis/apiextensions.k8s.io/v1/customresourcedefinitions/kubeadmconfigs.bootstrap.cluster.x-k8s.io"],
+  ])("finds %s", (path) => {
+    expect(kubeadmConfigRequests([request(path)])).toHaveLength(1);
+  });
+
+  it.each([
+    [`/apis/bootstrap.cluster.x-k8s.io/v1beta2/namespaces/${MACHINES}/kubeadmconfigtemplates`],
+    ["/apis/apiextensions.k8s.io/v1/customresourcedefinitions/kubeadmconfigtemplates.bootstrap.cluster.x-k8s.io"],
+    [`/apis/controlplane.cluster.x-k8s.io/v1beta2/namespaces/${MACHINES}/kubeadmcontrolplanes`],
+    [`/apis/cluster.x-k8s.io/v1beta2/namespaces/${MACHINES}/machines`],
+    // The list of every definition, which the host sends as a frame starts.
+    ["/apis/apiextensions.k8s.io/v1/customresourcedefinitions?limit=500"],
+    [`/api/v1/namespaces/${MACHINES}/configmaps/kubeadmconfigs`],
+    // A plural of another kind that starts with the same letters.
+    [`/apis/bootstrap.cluster.x-k8s.io/v1beta2/namespaces/${MACHINES}/kubeadmconfigsnapshots`],
+  ])("finds none in %s", (path) => {
+    expect(kubeadmConfigRequests([request(path)])).toEqual([]);
+  });
+});
+
 describe("the window of a check, and its report", () => {
   const requests = [1, 2, 3, 4, 5].map((at) => request("/apis/kamaji.clastix.io/v1alpha1/datastores", at));
+
+  it("takes the requests sent within any of several windows, their ends included, and on from a window with no end", () => {
+    expect(
+      requestsWithin(requests, [
+        { from: 1, to: 1 },
+        { from: 3, to: 4 },
+      ]).map((each) => each.at),
+    ).toEqual([1, 3, 4]);
+    expect(requestsWithin(requests, [{ from: 2, to: 2 }, { from: 4 }]).map((each) => each.at)).toEqual([2, 4, 5]);
+    expect(requestsWithin(requests, [])).toEqual([]);
+  });
 
   it("takes the requests sent from a moment on, that moment included", () => {
     expect(requestsBetween(requests, 3).map((each) => each.at)).toEqual([3, 4, 5]);

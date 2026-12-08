@@ -3155,6 +3155,20 @@ that spec. Decided while implementing, each where the spec is silent:
   `machine:<namespace>/<name>` and `machines:<namespace>/<name>`, which its
   "Notes and deviations" record with how the walk judges them; P10 lists the
   four of this spec, for the review of M2.
+- The sessions of SPEC-0008 bring the views of the Machines into the walk, as
+  its "Changes to the approved specs" say: two places, the page of the Machines
+  and the details of a Machine, with their entries on both clusters, the panel
+  of the Machines among the entries of the place of the panel in the details of
+  the host, and the page of the Machines among the places opened on every
+  state. No view is listed as pending after them (`PENDING_VIEWS`). The places
+  of the walk on the cluster of the definitions share 15 minutes, no longer 13,
+  and those of the walk on the demo cluster 17, no longer 14, so that each
+  place of M1 keeps about the limit that it had; the limits of the steps that
+  hold the walks do not change, and the restricted session leaves the step of
+  the tests of the integration workflow for a step of its own, so that the
+  other sessions of that step end within the 600 seconds that the 900 of the
+  places leave them. The "Notes and deviations" of SPEC-0008 record
+  the entries and their numbers, and that step ("The entries of the pass").
 - `writesOfAnyGroup` leaves out a `POST` whose path is `/api/metrics`, on any
   host, its query ignored, and counts every other request that is not a GET.
 - The case of the theme of `theme-shots.ts` reads and logs the theme of each

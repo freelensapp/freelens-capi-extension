@@ -1,20 +1,25 @@
 // What the sessions of the real tier compare (SPEC-0004, "With the real project"; SPEC-0005, "With the real project"),
 // with no cluster: the row of a Cluster that `clusterctl describe cluster` prints, the counters of the details, the row
 // that they give, summed as the project sums them (SPEC-0001, R4.21, R4.22), the lists of the Clusters that the page of
-// the Sveltos extension sends without a watch, and the tree that the tool prints with every row of an object shown,
-// against the tree of the extension. The tables below are written for these cases, in the layout of R4.21: the columns
-// of R4.21, no border, and cells at least two spaces apart, each column as wide as its widest cell, a cell that the tool
-// leaves empty with no mark in its place (internal/util/tree/tree.go:69-93). Every counter of a row, and of a sum, has
-// a value of its own, so that two counters read in each other's place fail.
+// the Sveltos extension sends without a watch, the tree that the tool prints with every row of an object shown,
+// against the tree of the extension, and the Machines that kubectl prints with `--output wide`, against the list and
+// the details of the Machines (SPEC-0008, "With the real project"). The tables of the tool are written for these cases,
+// in the layout of R4.21: the columns of R4.21, no border, and cells at least two spaces apart, each column as wide as
+// its widest cell, a cell that the tool leaves empty with no mark in its place (internal/util/tree/tree.go:69-93). Those
+// of kubectl are made below from their cells, as its printer aligns them. Every counter of a row, and of a sum, has a
+// value of its own, so that two counters read in each other's place fail.
 
 import { describe, expect, it } from "vitest";
 import {
+  CERTIFICATES_EXPIRY,
+  certificatesDifference,
   clusterListsBetween,
   countersDifferences,
   countersOf,
   describedCluster,
   describedConditionType,
   describedTree,
+  machineDifferences,
   objectOfNode,
   replicaCountersOf,
   summaryConditionOf,
@@ -23,9 +28,15 @@ import {
   TREE_FLAGS,
   treeDifferences,
   upgradePlanRows,
+  wideMachines,
 } from "../integration/__tests__/real-project-checks";
 
-import type { ReadNode } from "../integration/__tests__/real-project-checks";
+import type {
+  DetailedMachine,
+  ListedMachine,
+  ReadNode,
+  WideMachine,
+} from "../integration/__tests__/real-project-checks";
 
 const HEADER =
   "NAME                                       REPLICAS  AVAILABLE  READY  UP TO DATE  STATUS  REASON     SINCE  MESSAGE";
@@ -650,5 +661,234 @@ describe("the providers that clusterctl upgrade plan prints", () => {
     expect(upgradePlanRows(output)).toEqual([
       { name: "cluster-api", namespace: "capi-system", type: "CoreProvider", version: "v1.12.0" },
     ]);
+  });
+});
+
+// The titles of the table of `kubectl get machines.v1beta2.cluster.x-k8s.io --output wide`, the printer columns of the
+// definition at v1beta2 in their order, in capitals (api/core/v1beta2/machine_types.go:801-814).
+const WIDE_TITLES = [
+  "NAME",
+  "CLUSTER",
+  "NODE NAME",
+  "PROVIDER ID",
+  "FAILURE DOMAIN",
+  "READY",
+  "AVAILABLE",
+  "UP-TO-DATE",
+  "INTERNAL-IP",
+  "EXTERNAL-IP",
+  "OS-IMAGE",
+  "PAUSED",
+  "PHASE",
+  "AGE",
+  "VERSION",
+];
+
+// A table as the printer of kubectl aligns it: each column as wide as its widest cell, the title included, then the
+// padding, three spaces by default, the last column not padded.
+function kubectlTable(titles: readonly string[], rows: readonly (readonly string[])[], padding = 3): string {
+  const widths = titles.map((title, column) => Math.max(title.length, ...rows.map((row) => row[column].length)));
+  const line = (cells: readonly string[]) =>
+    cells
+      .map((cell, column) => (column === cells.length - 1 ? cell : cell.padEnd(widths[column] + padding)))
+      .join("")
+      .trimEnd();
+
+  return [line(titles), ...rows.map(line), ""].join("\n");
+}
+
+// Two Machines of a Cluster, each cell of a value of its own: a control plane Machine with every cell, an OS image with
+// spaces in it, and a worker with no Node yet, whose empty cells kubectl leaves empty or writes `<none>` or `<nil>`.
+const WIDE_ROWS = [
+  [
+    "workload-a-cp-x1",
+    "workload-a",
+    "workload-a-cp-x1",
+    "dev:////workload-a-cp-x1",
+    "zone-1",
+    "True",
+    "False",
+    "Unknown",
+    "172.18.0.5",
+    "172.18.0.6",
+    "Test OS 24.04.2 LTS",
+    "False",
+    "Running",
+    "12m",
+    "v1.37.0",
+  ],
+  [
+    "workload-a-md-0-a1",
+    "workload-a",
+    "",
+    "<none>",
+    "",
+    "False",
+    "",
+    "True",
+    "",
+    "<nil>",
+    "",
+    "<none>",
+    "Provisioning",
+    "3m4s",
+    "v1.36.4",
+  ],
+];
+
+const CONTROL_PLANE: WideMachine = {
+  name: "workload-a-cp-x1",
+  cluster: "workload-a",
+  nodeName: "workload-a-cp-x1",
+  providerID: "dev:////workload-a-cp-x1",
+  failureDomain: "zone-1",
+  ready: "True",
+  available: "False",
+  upToDate: "Unknown",
+  internalIP: "172.18.0.5",
+  externalIP: "172.18.0.6",
+  osImage: "Test OS 24.04.2 LTS",
+  paused: "False",
+  phase: "Running",
+  age: "12m",
+  version: "v1.37.0",
+};
+
+const WORKER: WideMachine = {
+  name: "workload-a-md-0-a1",
+  cluster: "workload-a",
+  nodeName: undefined,
+  providerID: undefined,
+  failureDomain: undefined,
+  ready: "False",
+  available: undefined,
+  upToDate: "True",
+  internalIP: undefined,
+  externalIP: undefined,
+  osImage: undefined,
+  paused: undefined,
+  phase: "Provisioning",
+  age: "3m4s",
+  version: "v1.36.4",
+};
+
+describe("the Machines that kubectl get machines --output wide prints (SPEC-0008, With the real project)", () => {
+  it("reads each cell by the column that the header names, an empty cell, <none> and <nil> as none, whatever the widths", () => {
+    expect(wideMachines(kubectlTable(WIDE_TITLES, WIDE_ROWS))).toEqual([CONTROL_PLANE, WORKER]);
+    // The same table with wider padding, and with the colors of a terminal, reads the same.
+    expect(wideMachines(`\u001b[1m${kubectlTable(WIDE_TITLES, WIDE_ROWS, 6)}\u001b[0m`)).toEqual([
+      CONTROL_PLANE,
+      WORKER,
+    ]);
+  });
+
+  it("refuses a header without a column of the definition at v1beta2, naming it, and gives no Machine with no header", () => {
+    // The printer columns of the definition at v1beta1, which name the Node and the provider ID otherwise.
+    const older = kubectlTable(
+      ["NAME", "CLUSTER", "NODENAME", "PROVIDERID", "PHASE", "AGE", "VERSION"],
+      [["workload-a-cp-x1", "workload-a", "workload-a-cp-x1", "dev:////workload-a-cp-x1", "Running", "12m", "v1.37.0"]],
+    );
+
+    expect(() => wideMachines(older)).toThrow(/no column NODE NAME: NAME +CLUSTER +NODENAME/);
+    expect(wideMachines("")).toEqual([]);
+  });
+});
+
+describe("the Machines of the list and of their details against kubectl (SPEC-0008, With the real project)", () => {
+  const rows: ListedMachine[] = [
+    { name: "workload-a-cp-x1", cluster: "workload-a", node: "workload-a-cp-x1", version: "v1.37.0" },
+    // A kubelet that reports another version: the list shows both, and the version wanted is compared.
+    { name: "workload-a-md-0-a1", cluster: "workload-a", node: "N/A", version: "wanted v1.36.4, reported v1.35.2" },
+  ];
+  const shown: DetailedMachine = {
+    addresses: ["Hostname workload-a-cp-x1", "InternalIP 172.18.0.5", "ExternalIP 172.18.0.6", "InternalIP 10.0.0.9"],
+    providerID: "dev:////workload-a-cp-x1",
+    failureDomain: "zone-1",
+    osImage: "Test OS 24.04.2 LTS",
+    phase: "Running",
+  };
+  const none: DetailedMachine = {
+    addresses: [],
+    providerID: undefined,
+    failureDomain: undefined,
+    osImage: undefined,
+    phase: "Provisioning",
+  };
+  const details = new Map([
+    ["workload-a-cp-x1", shown],
+    ["workload-a-md-0-a1", none],
+  ]);
+
+  it("says nothing when both agree, the first address of each type compared", () => {
+    expect(machineDifferences([CONTROL_PLANE, WORKER], rows, details)).toEqual([]);
+  });
+
+  it("reports a Machine on one side alone and each cell that differs, in the list and in the details", () => {
+    const other: WideMachine = { ...WORKER, name: "workload-a-md-0-b2" };
+
+    expect(
+      machineDifferences(
+        [CONTROL_PLANE, other],
+        [{ ...rows[0], cluster: "workload-b", node: "N/A", version: "wanted v1.36.4, reported v1.37.0" }, rows[1]],
+        details,
+      ),
+    ).toEqual([
+      'workload-a-cp-x1: Cluster "workload-b" in the list, "workload-a" in kubectl',
+      'workload-a-cp-x1: Node "N/A" in the list, "workload-a-cp-x1" in kubectl',
+      'workload-a-cp-x1: version "v1.36.4" in the list, "v1.37.0" in kubectl',
+      "kubectl prints the Machine workload-a-md-0-b2 of workload-a, which the list does not show",
+      "the list shows the Machine workload-a-md-0-a1, which kubectl does not print",
+    ]);
+    expect(
+      machineDifferences(
+        [CONTROL_PLANE],
+        [rows[0]],
+        new Map([
+          [
+            "workload-a-cp-x1",
+            {
+              addresses: ["ExternalIP 172.18.0.5", "InternalIP 172.18.0.6"],
+              providerID: "dev:////workload-a-cp-x2",
+              failureDomain: undefined,
+              osImage: "Test OS 24.04.1 LTS",
+              phase: "Provisioned",
+            },
+          ],
+        ]),
+      ),
+    ).toEqual([
+      'workload-a-cp-x1: InternalIP "172.18.0.6" in the details, "172.18.0.5" in kubectl',
+      'workload-a-cp-x1: ExternalIP "172.18.0.5" in the details, "172.18.0.6" in kubectl',
+      'workload-a-cp-x1: provider ID "dev:////workload-a-cp-x2" in the details, "dev:////workload-a-cp-x1" in kubectl',
+      'workload-a-cp-x1: failure domain nothing in the details, "zone-1" in kubectl',
+      'workload-a-cp-x1: OS image "Test OS 24.04.1 LTS" in the details, "Test OS 24.04.2 LTS" in kubectl',
+      'workload-a-cp-x1: phase "Provisioned" in the details, "Running" in kubectl',
+    ]);
+  });
+});
+
+describe("the certificates of a control plane Machine against the annotation of its KubeadmConfig (SPEC-0008, fact 8)", () => {
+  it("agrees on the same instant, in another time zone or not, read beside the time left, and on N/A with no annotation", () => {
+    expect(certificatesDifference("2027-01-01T00:00:00Z", "2027-01-01T00:00:00Zin 11 months")).toBeUndefined();
+    expect(certificatesDifference("2027-01-01T00:00:00Z\n", "2027-01-01T01:00:00+01:00 in 11 months")).toBeUndefined();
+    // The annotation not written yet, which the details say as N/A.
+    expect(certificatesDifference(undefined, "N/A")).toBeUndefined();
+    expect(certificatesDifference("", " N/A ")).toBeUndefined();
+  });
+
+  it("says an instant that differs, an instant with no annotation, an annotation that is not a time, and a row with no instant", () => {
+    expect(certificatesDifference("2027-01-01T00:00:00Z", "2027-01-01T00:00:01Zin 11 months")).toBe(
+      `The row Expiry shows 2027-01-01T00:00:01Z, and the annotation ${CERTIFICATES_EXPIRY} 2027-01-01T00:00:00Z`,
+    );
+    expect(certificatesDifference(undefined, "2027-01-01T00:00:00Zin 11 months")).toBe(
+      `The row Expiry shows "2027-01-01T00:00:00Zin 11 months", while the KubeadmConfig has no annotation ${CERTIFICATES_EXPIRY}`,
+    );
+    expect(certificatesDifference("", "2027-01-01T00:00:00Z")).toBe(
+      `The row Expiry shows "2027-01-01T00:00:00Z", while the KubeadmConfig has no annotation ${CERTIFICATES_EXPIRY}`,
+    );
+    expect(certificatesDifference("next year", "2027-01-01T00:00:00Z")).toBe(
+      `The annotation ${CERTIFICATES_EXPIRY} holds "next year", which is not a time`,
+    );
+    expect(certificatesDifference("2027-01-01T00:00:00Z", "N/A")).toBe('The row Expiry shows no instant: "N/A"');
   });
 });

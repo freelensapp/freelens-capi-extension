@@ -1,12 +1,13 @@
-// What the list of the Machines shows of the fixtures (SPEC-0008, "Tests", "In Freelens, on the definitions and the
-// fixtures"; P3, P4, P9), written by hand from the sets and from the rules of SPEC-0003 and of SPEC-0008, and never
-// computed by the code that it tests, so that a defect of that code cannot write its own expectation:
-// `test/machine-expectations.test.ts` checks each against what the model and the cells give the files of the sets, as
-// `tree-expectations.ts` and `overview-expectations.ts` are checked, so that a session that does not find them in the
-// page finds a fault of the page.
+// What the list of the Machines and the details of a Machine show of the fixtures (SPEC-0008, "Tests", "In Freelens,
+// on the definitions and the fixtures"; P3 to P6, P9), written by hand from the sets and from the rules of SPEC-0003
+// and of SPEC-0008, and never computed by the code that it tests, so that a defect of that code cannot write its own
+// expectation: `test/machine-expectations.test.ts` checks each against what the model, the cells and the sections of
+// the details give the files of the sets, as `tree-expectations.ts` and `overview-expectations.ts` are checked, so that
+// a session that does not find them in the page finds a fault of the page.
 //
-// It holds what the list shows. What the details of a Machine show of the set of P9, the stages of its deletion, the
-// tone of the time left of its certificates and its sections, joins it with the details themselves.
+// It holds what the list shows of each Machine, and, of the details, the words that a defect of the view would get
+// wrong: the tone of the time left of the certificates, the state of each stage of a deletion and the lines of the
+// Pods that hold a drain.
 
 // The set of SPEC-0008, P9, `integration/fixtures/machine-states`, written by hand: its state, its namespace, its
 // Cluster and its owners, and its five Machines by what each one holds, the certificates of a control plane Machine
@@ -31,9 +32,18 @@ export const MACHINE_STATES = {
 // A row of the list, by the name of its Machine: its Role; its Node, N/A for a Machine that has none, with the mark
 // Gone; its Version, both versions when the kubelet reports another, with the mark of `UpToDate` (P4); the word of its
 // Condition, N/A for a deleting Machine, to which the model gives no health; and its activities, in the order of the
-// closed set of SPEC-0003. The words hold for the 25 minutes after the apply of the fixtures within which a session
-// reads them (SPEC-0028, "Notes and deviations"); the tones that a threshold moves within them are those of
-// `activityTones` and `IN_FLIGHT` of `tree-expectations.ts`.
+// closed set of SPEC-0003. Its Status is written apart, in `EXPECTED_STATUSES`; the field `status` is the one that a
+// session gives a row from there, or from the model on the objects read back (`modelRows` of `machines-checks.ts`).
+// The words hold for the 25 minutes after the apply of the fixtures within which a session reads them (SPEC-0028,
+// "Notes and deviations"); the tones that a threshold moves within them are those of `activityTones` and `IN_FLIGHT`
+// of `tree-expectations.ts`.
+//
+// Of the details (P5, P6): `certificates`, on a control plane Machine whose time left takes a tone alone, the two of the
+// set of P9, the tone, the time left as the page writes it with the duration of the host at any time of that window
+// after the apply (at the capture itself the first reads 20 days), and the threshold of its KubeadmControlPlane; a
+// Machine with no such field shows no tone there, or no section. `stages`, on a deleting Machine alone, the word of the
+// state of each stage, by the id of the stage, in the order of the controller. `drainLines`, on the Machine whose drain
+// is in progress alone, the number of the lines of the Pods that hold it, each a bullet of the message of its stage.
 export interface ExpectedMachine {
   readonly name: string;
   readonly role: "Control plane" | "Worker";
@@ -41,7 +51,14 @@ export interface ExpectedMachine {
   readonly version: { readonly text: string; readonly mark?: "Updating" | "Not up to date" };
   readonly condition: string;
   readonly activities: readonly string[];
+  readonly status?: string;
+  readonly certificates?: { readonly tone: "warning" | "error"; readonly left: string; readonly threshold: string };
+  readonly stages?: Readonly<Record<string, string>>;
+  readonly drainLines?: number;
 }
+
+// The threshold of the KubeadmControlPlane of the set of P9, `spec.rollout.before.certificatesExpiryDays` 30.
+const ROLLED_BEFORE = "rolled 30 days before";
 
 const KUBERNETES = "v1.37.0";
 
@@ -112,16 +129,31 @@ export const EXPECTED_MACHINES: Readonly<Record<string, readonly ExpectedMachine
       ...healthy("freelens-capi-deleting-md-0-8dcql-vp49h-nwsqw", "Worker"),
       condition: "N/A",
       activities: ["Deleting"],
+      // Its Cluster is deleting, so the controller leaves the Node as it is, and the stages of the Node are skipped
+      // together; it waits for its pre-terminate hook (SPEC-0008, P6; fact 9).
+      stages: {
+        "pre-drain": "skipped",
+        drain: "skipped",
+        volumes: "skipped",
+        "pre-terminate": "in progress",
+        infrastructure: "not yet",
+        bootstrap: "not yet",
+        node: "skipped",
+      },
     },
   ],
   [MACHINE_STATES.state]: [
     {
       ...healthy(MACHINE_STATES.machines.certificatesSoon, "Control plane"),
       version: { text: KUBERNETES, mark: "Not up to date" },
+      // 20 days before the date, within the 30 of its control plane: a warning (P5).
+      certificates: { tone: "warning", left: "in 19d", threshold: ROLLED_BEFORE },
     },
     {
       ...healthy(MACHINE_STATES.machines.certificatesExpired, "Control plane"),
       version: { text: KUBERNETES, mark: "Not up to date" },
+      // 2 days past the date: an error, whoever the control plane is (P5).
+      certificates: { tone: "error", left: "expired 2d ago", threshold: ROLLED_BEFORE },
     },
     {
       ...healthy(MACHINE_STATES.machines.outdated, "Worker"),
@@ -131,6 +163,19 @@ export const EXPECTED_MACHINES: Readonly<Record<string, readonly ExpectedMachine
       ...healthy(MACHINE_STATES.machines.draining, "Worker"),
       condition: "N/A",
       activities: ["Deleting"],
+      // The drain in progress, with no limit; no pre-drain hook registered, so the hooks did not run, with no cause to
+      // tell; the stages after it not yet (P6; fact 9).
+      stages: {
+        "pre-drain": "did not run",
+        drain: "in progress",
+        volumes: "not yet",
+        "pre-terminate": "not yet",
+        infrastructure: "not yet",
+        bootstrap: "not yet",
+        node: "not yet",
+      },
+      // The two Pods that hold the drain, one evicted and not removed, one that its disruption budget keeps.
+      drainLines: 2,
     },
     {
       ...healthy(MACHINE_STATES.machines.nodeGone, "Worker"),
@@ -139,6 +184,47 @@ export const EXPECTED_MACHINES: Readonly<Record<string, readonly ExpectedMachine
       activities: ["Provisioning"],
     },
   ],
+};
+
+// The Status of each row of `EXPECTED_MACHINES`, by its state and the name of its Machine, written by hand: the headline
+// of its `Ready` (SPEC-0008, "The list", Status; SPEC-0004, P11), the reason `Ready` of a Machine that is, else the
+// first line of the message of `Ready` with the first line under it that has words, as the files of the sets write
+// them, none of which carries a time that the apply moves. It stands apart from the rows, which the unit cases of the
+// page compare whole with the cells that they read.
+const READY = "Ready";
+
+export const EXPECTED_STATUSES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  healthy: {
+    "freelens-capi-healthy-d2lgq-zqlcx": READY,
+    "freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg": READY,
+    "freelens-capi-healthy-md-0-m9x7h-m5gtb-5pzv9": READY,
+  },
+  "machine-without-node": {
+    "freelens-capi-without-node-glvg7-tjzjx": READY,
+    "freelens-capi-without-node-md-0-glbqj-j9nhm-whkkn": READY,
+    "freelens-capi-without-node-without-node-h5zrd":
+      "NodeHealthy: Waiting for a Node with spec.providerID docker:////freelens-capi-without-node-without-node-h5zrd to exist",
+  },
+  provisioning: {
+    // The words of the message of its set, as its provider wrote them.
+    "freelens-capi-provisioning-5cqww-6fcc7":
+      "InfrastructureReady: BootstrapCompleted: Running boostrap command [ /bin/sh -c sleep 150 ] (33 of 34)",
+    "freelens-capi-provisioning-md-0-5cs96-hbvpm-c26hp":
+      "BootstrapConfigReady: DataSecretAvailable: Waiting for Cluster control plane to be initialized",
+  },
+  deleting: {
+    "freelens-capi-deleting-4kcdh-cgs69": READY,
+    "freelens-capi-deleting-md-0-8dcql-vp49h-nwsqw":
+      "Deleting: Machine deletion in progress, stage: WaitingForPreTerminateHook",
+  },
+  [MACHINE_STATES.state]: {
+    [MACHINE_STATES.machines.certificatesSoon]: READY,
+    [MACHINE_STATES.machines.certificatesExpired]: READY,
+    [MACHINE_STATES.machines.outdated]: READY,
+    [MACHINE_STATES.machines.draining]: "Deleting: Machine deletion in progress, stage: DrainingNode",
+    [MACHINE_STATES.machines.nodeGone]:
+      `NodeHealthy: Node ${MACHINE_STATES.machines.nodeGone} has been deleted while the Machine still exists`,
+  },
 };
 
 // The Machines of every set that holds some, 51 of 23 sets, each `<namespace>/<name>`, in the default order of the

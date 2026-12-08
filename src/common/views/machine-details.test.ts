@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MACHINE_STATES } from "../../../integration/__tests__/machine-expectations";
 import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
 import { READ_NO_DEPLOYMENT } from "../../../test/provider-sources";
 import {
@@ -26,9 +27,10 @@ import type { ReadEvent } from "./read-state";
 import type { ResolvedReference } from "./references";
 
 // The cases of SPEC-0008, "Tests", "Unit", `machine-details.test.ts`: the shared sections of the details of a Machine
-// (P1; "The details", 3 to 11) from the Machines of the fixtures of SPEC-0002 and, where no fixture holds the case,
-// from made-up statuses, each written as the controller writes it, with the line of the sources that it imitates (the
-// fixture set of P9 comes with the third pull request).
+// (P1; "The details", 3 to 11) from the Machines of the fixtures of SPEC-0002, the fixture set of P9, `machine-states`,
+// among them, which holds the Node gone, the versions Updating and Not up to date, the certificates within the
+// threshold and expired, and a drain in progress, and, where no fixture holds the case, from made-up statuses, each
+// written as the controller writes it, with the line of the sources that it imitates.
 
 const CORE = "cluster.x-k8s.io";
 const CORE_KINDS = [
@@ -224,6 +226,10 @@ const KUBEADM_CONTROL_PLANE = "freelens-capi-healthy-d2lgq";
 const WORKER = "freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg";
 const MACHINE_SET = "freelens-capi-healthy-md-0-m9x7h-m5gtb";
 
+// The set of P9 and its five Machines.
+const P9 = MACHINE_STATES.state;
+const { certificatesSoon, certificatesExpired, outdated, nodeGone, draining } = MACHINE_STATES.machines;
+
 describe("the words of the details of a Machine (SPEC-0008, Words)", () => {
   it("label the seven stages in the order of the controller, and word their five states", () => {
     expect(STAGE_LABELS).toEqual({
@@ -338,18 +344,23 @@ describe("the Node section (SPEC-0008, The details 4; facts 4 and 5)", () => {
     ]);
   });
 
-  it("with the Node gone, carries the message of NodeHealthy, and keeps the fields as they come", () => {
-    // machine_controller_status.go:391-397: NodeHealthy False NodeDeleted on a Machine that still runs.
-    const message = `Node ${WORKER} has been deleted while the Machine still exists`;
-    const { node } = detailsOf(["healthy"], WORKER, {
-      change: changing("Machine", WORKER, (machine) =>
-        withCondition(machine, "NodeHealthy", { status: "False", reason: "NodeDeleted", message }),
-      ),
-    });
+  it("with the Node gone, carries the message of NodeHealthy, and keeps the fields as they come, from the set of P9", () => {
+    // machine_controller_status.go:391-397: NodeHealthy False NodeDeleted on a Machine that still runs, as the set
+    // holds it.
+    const { node } = detailsOf([P9], nodeGone);
 
-    expect(node).toMatchObject({ state: "node", name: WORKER, providerID: `docker:////${WORKER}` });
-    expect(node.state === "node" ? texts(node.gone?.lines ?? []) : []).toEqual([message]);
+    expect(node).toMatchObject({ state: "node", name: nodeGone, providerID: `docker:////${nodeGone}` });
+    expect(node.state === "node" ? texts(node.gone?.lines ?? []) : []).toEqual([
+      `Node ${nodeGone} has been deleted while the Machine still exists`,
+    ]);
+    expect(node.state === "node" ? node.reports.find((line) => line.label === "Kubelet") : undefined).toEqual({
+      label: "Kubelet",
+      text: "v1.37.0",
+    });
     expect(node.state === "node" ? node.reports.length : 0).toBe(5);
+    expect(node.addresses.map((address) => address.type)).toEqual(["Hostname", "InternalIP", "ExternalIP"]);
+    // The Machine whose Node is there carries no mark Gone.
+    expect(detailsOf([P9], outdated).node).toMatchObject({ state: "node", name: outdated, gone: undefined });
   });
 
   it("gives six fields of nodeInfo in the first lines and five behind More, the kube-proxy version deprecated", () => {
@@ -436,24 +447,31 @@ describe("the Versions section (SPEC-0008, The details 5; P4)", () => {
     expect(versions).toMatchObject({ wanted: "v1.37.0", reported: "v1.36.4", mark: undefined, lines: [] });
   });
 
-  it("Updating carries its mark in the tone of progress, with the message of UpToDate nested", () => {
-    // machine_controller_status.go:658-741: UpToDate False Updating while the kubelet version differs.
-    const message = "* Version v1.36.4, v1.37.0 required";
-    const { versions } = detailsOf(["healthy"], WORKER, {
-      change: changing("Machine", WORKER, (machine) =>
-        withCondition(reporting("v1.36.4")(machine), "UpToDate", { status: "False", reason: "Updating", message }),
-      ),
-    });
+  it("Updating carries its mark in the tone of progress, with the message of UpToDate nested, from the set of P9", () => {
+    // machine_controller_status.go:732-738: UpToDate False Updating while the kubelet version differs, as the set
+    // holds it.
+    const { versions } = detailsOf([P9], outdated);
 
+    expect(versions).toMatchObject({ wanted: "v1.37.0", reported: "v1.36.4", reportedWhy: undefined });
     expect(versions.mark).toEqual({ word: MACHINE_WORDS.updating, tone: "info" });
-    expect(texts(versions.lines)).toEqual(["Version v1.36.4, v1.37.0 required"]);
+    expect(texts(versions.lines)).toEqual(["Node.status.nodeInfo.kubeletVersion v1.36.4, v1.37.0 required"]);
   });
 
-  it("Not up to date carries its mark in the tone of a warning, from a fixture", () => {
+  it("Not up to date carries its mark in the tone of a warning, with the first line of UpToDate, from the fixtures", () => {
     const { versions } = detailsOf(["rolling-out"], "freelens-capi-rolling-out-md-0-t96dp-xkg62-kkdsc");
 
     expect(versions.mark).toEqual({ word: MACHINE_WORDS.notUpToDate, tone: "warning" });
     expect(texts(versions.lines)).toEqual(["MachineDeployment spec.rolloutAfter expired"]);
+
+    // The control plane Machines of the set of P9, whose certificates their control plane rolls
+    // (controlplane/kubeadm/pkg/filters.go:80-82), with both versions alike.
+    for (const name of [certificatesSoon, certificatesExpired]) {
+      const set = detailsOf([P9], name).versions;
+
+      expect(set, name).toMatchObject({ wanted: "v1.37.0", reported: "v1.37.0" });
+      expect(set.mark, name).toEqual({ word: MACHINE_WORDS.notUpToDate, tone: "warning" });
+      expect(texts(set.lines), name).toEqual(["Certificates will expire soon"]);
+    }
   });
 
   it("with no Node, Reported reads N/A with why", () => {
@@ -494,10 +512,9 @@ describe("the Certificates section (SPEC-0008, The details 6; P5; fact 8)", () =
     expect(detailsOf(["healthy"], CONTROL_PLANE).certificates).toBeDefined();
   });
 
-  it("within the threshold of its KubeadmControlPlane, takes the tone of a warning", () => {
-    const { certificates } = detailsOf(["healthy"], CONTROL_PLANE, {
-      change: both(rolledBefore(30), expiring(CAPTURE + 20 * DAY)),
-    });
+  it("within the threshold of its KubeadmControlPlane, takes the tone of a warning, from the set of P9", () => {
+    // 20 days before the date, against the 30 of spec.rollout.before.certificatesExpiryDays of its control plane.
+    const { certificates } = detailsOf([P9], certificatesSoon);
 
     expect(certificates).toEqual({
       expiresAt: { state: "written", text: "2026-01-21T00:00:00Z" },
@@ -505,6 +522,7 @@ describe("the Certificates section (SPEC-0008, The details 6; P5; fact 8)", () =
       threshold: { state: "days", days: 30 },
       why: undefined,
     });
+    expect(MACHINE_DETAIL_WORDS.rolledBefore(30)).toBe("rolled 30 days before");
   });
 
   it("the threshold is the instant at which the control plane rolls the Machine, and not one instant before", () => {
@@ -592,16 +610,22 @@ describe("the Certificates section (SPEC-0008, The details 6; P5; fact 8)", () =
     expect(loading).toMatchObject({ tone: undefined, threshold: { state: "pending" } });
   });
 
-  it("expired, takes the tone of an error, whoever the control plane is", () => {
-    const expired = detailsOf(["healthy"], CONTROL_PLANE, { change: expiring(CAPTURE - 2 * DAY) }).certificates;
-    const unread = detailsOf(["healthy"], CONTROL_PLANE, {
-      change: expiring(CAPTURE - 2 * DAY),
-      held: ["KubeadmControlPlane"],
-    }).certificates;
+  it("expired, takes the tone of an error, whoever the control plane is, from the set of P9", () => {
+    // 2 days past the date, with the threshold of 30 days of its control plane.
+    const expired = detailsOf([P9], certificatesExpired).certificates;
+    const unread = detailsOf([P9], certificatesExpired, { held: ["KubeadmControlPlane"] }).certificates;
+    // Made up, as no set holds them: a control plane that sets no threshold, and the instant of the date itself.
+    const noThreshold = detailsOf(["healthy"], CONTROL_PLANE, { change: expiring(CAPTURE - 2 * DAY) }).certificates;
     const now = detailsOf(["healthy"], CONTROL_PLANE, { change: expiring(CAPTURE) }).certificates;
 
-    expect(expired).toMatchObject({ tone: "error", threshold: { state: "none" }, why: undefined });
+    expect(expired).toEqual({
+      expiresAt: { state: "written", text: "2025-12-30T00:00:00Z" },
+      tone: "error",
+      threshold: { state: "days", days: 30 },
+      why: undefined,
+    });
     expect(unread).toMatchObject({ tone: "error", threshold: { state: "not-read" }, why: undefined });
+    expect(noThreshold).toMatchObject({ tone: "error", threshold: { state: "none" }, why: undefined });
     expect(now?.tone).toBe("error");
   });
 
@@ -814,16 +838,13 @@ describe("the Deletion section, from the fixtures (SPEC-0008, The details 7; P6;
 });
 
 describe("the Deletion section, from made-up statuses (SPEC-0008, P6; fact 9)", () => {
-  it("a drain in progress carries its start, no limit, and the Pods of the condition line by line", () => {
-    // machine_controller.go:543-544 and drain/drain.go:469-540: the message of a drain that is not completed.
-    const message = [
-      `Drain not completed yet (started at ${at(-250)}):`,
-      "* Pods default/web-0, default/web-1: deletionTimestamp set, but still not removed from the Node",
-      "* Pod default/db-0: cannot evict pod as it would violate the pod's disruption budget. The disruption budget db needs 1 healthy pods and has 1 currently",
-    ].join("\n");
-    const details = leaving({ since: 252, reason: "DrainingNode", message, starts: { nodeDrainStartTime: -250 } });
+  it("a drain in progress carries its start, no limit, and the Pods of the condition line by line, from the set of P9", () => {
+    // machine_controller.go:543-544 and drain/drain.go:474-528: the message of a drain that is not completed, as the
+    // set holds it.
+    const details = detailsOf([P9], draining);
     const stages = stagesOf(details);
 
+    expect(details.deletion?.startedAt).toEqual({ state: "written", text: "2025-12-31T23:59:48Z" });
     expect(statesOf(details)).toEqual([
       "pre-drain: did-not-run",
       "drain: in-progress",
@@ -835,14 +856,28 @@ describe("the Deletion section, from made-up statuses (SPEC-0008, P6; fact 9)", 
     ]);
     expect(stages.drain).toMatchObject({
       reason: "DrainingNode",
-      startedAt: { state: "written", text: at(-250) },
+      startedAt: { state: "written", text: "2025-12-31T23:59:48Z" },
+      endedAt: undefined,
       limit: "none",
       limitFrom: "stage",
       why: undefined,
     });
-    expect(texts(stages.drain.lines).filter((text) => text.includes("default/"))).toHaveLength(2);
-    // The hooks of a Machine that registers none did not run, with no cause to tell.
-    expect(stages["pre-drain"].why).toBeUndefined();
+    expect(texts(stages.drain.lines)).toEqual([
+      "Drain not completed yet (started at 2025-12-31T23:59:48Z):",
+      "Pod default/web-5b7c9d6f48-q2m7x: deletionTimestamp set, but still not removed from the Node",
+      "Pod default/store-0: cannot evict pod as it would violate the pod's disruption budget. The disruption budget store needs 1 healthy pods and has 1 currently",
+    ]);
+    // The lines and the reason go to the stage of the reason alone.
+    expect(details.deletion?.stages.filter((stage) => stage.reason !== undefined || stage.lines.length > 0)).toEqual([
+      stages.drain,
+    ]);
+    // The hooks of a Machine that registers none did not run, with no cause to tell; the stages after the drain have
+    // not started.
+    expect(stages["pre-drain"]).toMatchObject({ startedAt: undefined, why: undefined });
+    expect(
+      ["volumes", "pre-terminate", "infrastructure", "bootstrap", "node"].map((id) => stages[id as StageId].why),
+    ).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    expect(details.deletion?.other).toBeUndefined();
   });
 
   it("a stage with a start time is done once a later stage started, and ends where the next starts", () => {
@@ -1309,22 +1344,29 @@ describe("the Deletion section, from made-up statuses (SPEC-0008, P6; fact 9)", 
 });
 
 describe("the readiness gates and the taints (SPEC-0008, The details 9 and 10; fact 10)", () => {
-  it("names the six gates of a KubeadmControlPlane with managed etcd as its, each against its condition", () => {
-    const { readinessGates } = detailsOf(["healthy"], CONTROL_PLANE);
+  it.each([
+    ["healthy", CONTROL_PLANE],
+    [P9, certificatesSoon],
+    [P9, certificatesExpired],
+  ])(
+    "names the six gates of a KubeadmControlPlane with managed etcd as its, each against its condition, on %s %s",
+    (state, name) => {
+      const { readinessGates } = detailsOf([state], name);
 
-    expect(readinessGates.map((gate) => gate.type)).toEqual([
-      "NodeKubeadmLabelsAndTaintsSet",
-      "APIServerPodHealthy",
-      "ControllerManagerPodHealthy",
-      "SchedulerPodHealthy",
-      "EtcdPodHealthy",
-      "EtcdMemberHealthy",
-    ]);
-    expect(readinessGates.every((gate) => gate.ofKubeadm && gate.polarity === "Positive")).toBe(true);
-    expect(
-      readinessGates.map((gate) => [gate.condition?.type, gate.condition?.status, gate.condition?.weight]),
-    ).toEqual(readinessGates.map((gate) => [gate.type, "True", "Ok"]));
-  });
+      expect(readinessGates.map((gate) => gate.type)).toEqual([
+        "NodeKubeadmLabelsAndTaintsSet",
+        "APIServerPodHealthy",
+        "ControllerManagerPodHealthy",
+        "SchedulerPodHealthy",
+        "EtcdPodHealthy",
+        "EtcdMemberHealthy",
+      ]);
+      expect(readinessGates.every((gate) => gate.ofKubeadm && gate.polarity === "Positive")).toBe(true);
+      expect(
+        readinessGates.map((gate) => [gate.condition?.type, gate.condition?.status, gate.condition?.weight]),
+      ).toEqual(readinessGates.map((gate) => [gate.type, "True", "Ok"]));
+    },
+  );
 
   it("names the four gates of a KubeadmControlPlane with external etcd as its", () => {
     // desired_state.go:63-69: the four that every control plane Machine carries; the fixtures hold managed etcd.

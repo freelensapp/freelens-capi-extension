@@ -31,9 +31,13 @@ jobs:
     # sessions of the overview; the first run with them took 37 minutes, its
     # step of the tests 17.7, with 20 cases failing, many on their view
     # timeouts; the step of the large management cluster adds its own limit
-    # of 35 minutes (SPEC-0006, P17), which the job makes room for.
+    # of 35 minutes (SPEC-0006, P17), and the steps of the session of the
+    # Machines and of the restricted session 15 each (SPEC-0008): with the 25
+    # of the step of the tests, 90 minutes of limits, which the job makes
+    # room for beside its setup, the start of Freelens dev and the two applies
+    # of the fixtures.
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 100
+    timeout-minutes: 120
 
     env:
       DO_NOT_TRACK: "1"
@@ -379,12 +383,62 @@ jobs:
       # reaches its limit fails, as a case that reaches its own does, and loses
       # the report of the sessions after it, which a run of one file gives
       # again (SPEC-0004, "Notes and deviations").
+      #
+      # The restricted session is left out of this step, by the flag of Vitest,
+      # and runs in a step of its own below (SPEC-0008, "Notes and
+      # deviations"): the limit of this step is the window of the marks of the
+      # fixtures and cannot grow, the step took 931 s of it before the sessions
+      # of the Machines came, 206 of them the places of the walk, and the walk
+      # may take the 900 s that its places share, so the other sessions must
+      # end within 600: the restricted session is the longest of them, 311 s on
+      # a workstation in a step of 890, and reads no mark that the window
+      # holds.
       - name: Run integration tests
-        run: timeout 1500 pnpm --color=always test:integration --reporter=verbose --reporter=github-actions --includeTaskLocation
+        run: timeout 1500 pnpm --color=always test:integration --exclude integration/__tests__/clusters-restricted.tests.ts --reporter=verbose --reporter=github-actions --includeTaskLocation
         env:
           FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
           TEST_KIND_CLUSTER_NAME: freelens-capi-definitions
           TEST_FIXTURE_STATE: healthy,kamaji-healthy
+          KUBECONFIG: ${{ runner.temp }}/freelens-capi-definitions.kubeconfig
+
+      # The session of the Machines (SPEC-0008, "Tests", "In Freelens, on the
+      # definitions and the fixtures"), in a step of its own after the tests,
+      # also when they failed, as long as the run goes on: the step of the
+      # tests measured 931 s of its 1500, which is also the window of the marks
+      # of the fixtures, and the session reads the rows of every state within
+      # 25 minutes of their apply, so the fixtures of every state are applied
+      # again first, about 69 s. The session deletes the worker Machine of
+      # `deleting` through the scripts and applies that set again at its end.
+      # Its limit, 900 s, was set from an estimate of 3.5 minutes for its
+      # cases; on a workstation a run took 100 s, with one wait of 60 s that
+      # failed, and the next 41 s, all green. A run in CI lowers the limit.
+      - name: Apply the fixtures of every state again
+        if: ${{ !cancelled() }}
+        run: pnpm e2e:fixtures:up all
+
+      - name: Run the session of the Machines
+        if: ${{ !cancelled() }}
+        run: timeout 900 pnpm --color=always test:integration:machines --reporter=verbose --reporter=github-actions --includeTaskLocation
+        env:
+          FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
+          TEST_KIND_CLUSTER_NAME: freelens-capi-definitions
+          KUBECONFIG: ${{ runner.temp }}/freelens-capi-definitions.kubeconfig
+
+      # The restricted session (SPEC-0004, P23; SPEC-0008, cases 16 to 19), in
+      # a step of its own after the session of the Machines, also when a step
+      # before it failed, as long as the run goes on, through the configuration
+      # of the step of the tests, which that step leaves it out of. It reads
+      # the sets of healthy and of paused, which hold no mark of the window,
+      # and makes and deletes its identity, its namespace and its kubeconfig
+      # file. Its limit, 900 s, is more than one and a half times the 311 s of
+      # its cases on a workstation, 72 of them cases 16 to 19, until a run in
+      # CI measures the step.
+      - name: Run the restricted session
+        if: ${{ !cancelled() }}
+        run: timeout 900 pnpm --color=always test:integration integration/__tests__/clusters-restricted.tests.ts --reporter=verbose --reporter=github-actions --includeTaskLocation
+        env:
+          FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
+          TEST_KIND_CLUSTER_NAME: freelens-capi-definitions
           TEST_RESTRICTED_KUBECONFIG_FOLDER: ${{ runner.temp }}/freelens-capi-restricted
           KUBECONFIG: ${{ runner.temp }}/freelens-capi-definitions.kubeconfig
 

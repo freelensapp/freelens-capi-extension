@@ -72,11 +72,19 @@ const VIEWPORT = { width: 1280, height: 900 };
 // The minutes after the apply of the fixtures within which the marks of a state in flight hold (P6; R9).
 const WINDOW_MINUTES = 25;
 
-// The limits of the places fit the step of the tests of the integration workflow together (P4; F7): the step has 1500
-// seconds, the sessions before and after the walk took 654 of them in the first run of this pull request, and the walk
-// 120, so the places share 13 minutes, which leaves room for the start and the end of the walk. Each place has a minute,
-// and a share of the rest by its number of entries.
-const PLACES_SECONDS = 13 * 60;
+// The limits of the places fit the step of the tests of the integration workflow together (P4; F7). The step has 1500
+// seconds, which is also the window of the marks of the fixtures, so it cannot grow. It took 931 of them in CI before
+// the Machines of SPEC-0008, 206 of them the places of the walk, and 890 on a workstation with the cases and the
+// entries of the Machines, 243 of them the places and 311 the cases of the restricted session. The places share 15
+// minutes, each a minute and a share of the rest by its number of entries, eight places and 95 entries: the page of
+// the Clusters 73 s, where that run took 15; the details of a Cluster 179, where it took 45; the panel 82, 20; the tree
+// 201, 78, and 87 in CI; the details of a node 99, 12; the overview 77, 20; the page of the Machines 77, 34; the details
+// of a Machine 108, 20: each more than one and a half times its measure. With 900 seconds for the places, the sessions
+// before and after the walk must end within 600, which those of the step no longer did together, 725 in CI before the
+// cases 16 to 19 of the restricted session: that session, the longest of them, runs in a step of its own of the
+// workflow, which leaves it out of this one, and the session of the Machines in another (SPEC-0008, "Notes and
+// deviations"; docs/development/TESTING.md, "Continuous integration").
+const PLACES_SECONDS = 15 * 60;
 
 // The seconds that one entry may still take once its place stops opening entries: the longest wait of the readers of
 // an entry is a minute, and the first run opened and checked an entry in 6 seconds at most.

@@ -1596,7 +1596,14 @@ P7 (`src/renderer/reads/cluster-namespace-read.ts`), and, of P8, the links of
 the sections Bootstrap and Infrastructure, with the owners and the control
 planes of "What the view reads" among the dependent stores of the page
 (`src/renderer/reads/page-stores.ts`). P9 comes with the third, in two parts: its
-fixture set first, then the sessions in Freelens.
+fixture set first (`integration/fixtures/machine-states/`, with
+`integration/__tests__/machine-expectations.ts`), then the sessions in Freelens
+that read it (`integration/__tests__/machines.tests.ts`, the entries of the
+Machines in `e2e/scripts/pre-review-catalog.mts`), with the sessions of
+"Tests": on the definitions and the fixtures, `machines.tests.ts` and cases 16
+to 19 of `integration/__tests__/clusters-restricted.tests.ts`; with the real
+project, `integration/__tests__/machines-real.tests.ts`. With them every rule
+proposed above, P1 to P10, is implemented.
 
 The fixture set of P9, the first part of the third pull request:
 `integration/fixtures/machine-states/` with its README, its registration in the
@@ -1827,3 +1834,284 @@ the review of the milestone:
   its control plane or its infrastructure cluster. The paragraph of the README
   on the page of the Machines and the details of a Machine names the control
   plane alone, the one reference of a Cluster that those two follow.
+
+The sessions in Freelens, the second part of the third pull request: the
+session of the Machines on the definitions and the fixtures
+(`integration/__tests__/machines.tests.ts`), with its readers, its checks and
+their unit cases (`machines-page.ts`, `machines-checks.ts`,
+`test/machines-checks.test.ts`), the checks of the requests at `v1beta1` and
+for the KubeadmConfigs (`request-checks.ts`), and its step of the integration
+workflow (`vitest.integration-machines.config.ts`, the script
+`test:integration:machines`, `.github/workflows/integration-tests.yaml`); what
+the details show of the set of P9, in `machine-expectations.ts`, with the unit
+cases of the details on the set (`src/common/views/machine-details.test.ts`,
+`src/renderer/details/machine-details.test.tsx`,
+`src/renderer/pages/machines-page-v1beta2.test.tsx`,
+`test/machine-expectations.test.ts`); cases 16 to 19 of the restricted session
+(`clusters-restricted.tests.ts`, `restricted-access.ts`,
+`test/restricted-access.test.ts`); the session on the real project
+(`machines-real.tests.ts`, `real-project-checks.ts`, the watches that a change
+of the network aborts in `expected-refusals.ts` and `extension-helpers.ts`,
+`.github/workflows/test-environment.yaml`); and the entries of the pass of
+SPEC-0007 (`e2e/scripts/pre-review-catalog.mts`,
+`integration/__tests__/pre-review-walk.ts`, the limits of both walks,
+`e2e/scripts/pre-review-report.mts`, `src/renderer/index.test.tsx`), with
+TRY-IT.md, TESTING.md, AGENTS.md and the roadmap row. Decided while
+implementing, and not by the maintainer, under the delegation for M2, each for
+the review of the milestone:
+
+- **The roadmap row.** "Pull requests", 3 ends with "the roadmap row Done".
+  This pull request writes "In PR, the third of three": the rows of SPEC-0002
+  to SPEC-0007 and of SPEC-0028 each read "In PR" when the last pull request of
+  its spec landed, and Done with its closure, and the closure after the merge
+  of this one moves the row to Done with the spec Verified, since a pull
+  request can only say "In PR" about itself (kit, `docs/process.md`, "Closure
+  after the merge").
+- **A step of its own for the session.** `machines.tests.ts` is left out of
+  `pnpm test:integration` (`MACHINES_SESSIONS` of
+  `vitest.integration.config.ts`) and runs in a step of its own of the
+  integration workflow, after the step of the tests and a second apply of the
+  fixtures of every state. The step of the tests took 931 of its 1500 seconds
+  before this view (SPEC-0007, "Notes and deviations"), and that limit is also
+  the window of the marks of the fixtures: a step of its own, after an apply of
+  its own, gives the session a new window, the Machine that its case of P7
+  deletes harms no session after it, and its failure does not cost the report
+  of the others. Its limit, 900 seconds, is set from an estimate of three and a
+  half minutes, until a run in CI measures it; the cases of the restricted
+  identity and the entries of the walk stay in the step of the tests, whose
+  first run in CI says whether another session must leave it.
+- **What the first case compares.** The order of the 51 Machines of the
+  fixtures, and the Cluster and the Role of every row against the Machines read
+  back through the scripts; the Node with its mark Gone, the Version with its
+  mark, the activities, the word of the Condition and the Status against
+  expectations written by hand, the Status in a table of its own
+  (`EXPECTED_STATUSES`), on the fifteen rows of the five sets whose
+  Machines the session opens, `healthy`, `machine-without-node`,
+  `provisioning`, `deleting` and `machine-states`; and the same cells of every
+  row of every set that holds Machines, 51 of 23, against what the model and
+  the cells give the objects that the session reads back through the scripts,
+  at either of the two moments around the read of the rows (`modelRows` of
+  `machines-checks.ts`). So every row has the seven columns of the sentence of
+  "Tests" compared, those of 36 rows with the code of the model and of the
+  cells as the reference, which `src/common/views/machine-cells.test.ts` and
+  `test/machine-expectations.test.ts` prove on the files: there the session
+  proves that the page draws what the cells give.
+- **Expectations written by hand, sections from the files.** The words that a
+  defect of the view would get wrong are written by hand in
+  `machine-expectations.ts` and proven against the model by unit cases: the
+  Role, the marks, the word of the Condition, the activities, the state of each
+  stage of a deletion, the tone of the time left of the certificates. The time
+  left is written as the page reads within the window of a session, "in 19d"
+  for the certificates 20 days after the time of the set, which read 20 days
+  at the capture itself, and the lines of the Pods of the drain are counted as
+  the bullets of the message of its stage, two, since the message lists them
+  after its head and does not nest them. The sections that the details of a
+  Machine must show are read from the file of the Machine by the rules of "The
+  details", never from the code under test. With the set, the unit cases of
+  the Node gone, of Updating and Not up to date, of the certificates within
+  the threshold and expired and of the drain in progress read it in the place
+  of the statuses made up for them; those that no set holds stay made up, each
+  with the line of the controller that it imitates: the taints, an externally
+  managed control plane, the annotations that exclude the drain and the
+  volumes, a stage past its limit, `nodeDeletionStartTime` of `v1.15`, a
+  control plane of another provider or not read, an expiry with no threshold
+  and the boundary of the threshold.
+- **How the case of P7 deletes and gives back.** The Machine is the worker of
+  `deleting`, which already waits for its pre-terminate hook; the draining
+  Machine of `machine-states` is opened before it, with its namespace out of
+  the filter too, since its stage of the Node is "not yet" only when the
+  KubeadmControlPlane of its Cluster is read, where the stages of the worker
+  of `deleting` do not depend on it. The details of each open from the button
+  `machine:<namespace>/<name>` of the details of its Cluster, and the case
+  fails when they give none; the stores of P7 are proven by a list and a watch
+  of the Machines and of the KubeadmControlPlanes of that namespace among the
+  requests of the frame after the click, counted from a mark that the session
+  takes once the view of the Cluster has sent its own. The scripts give a
+  session no function that
+  applies a state, since `applyObjects` refuses the namespace of a state, so
+  the case removes the finalizers of the Machine with kubectl of its session
+  of the scripts and, at its end, also when a check failed, closes that
+  session, which holds the lock of the state folder, runs the command of the
+  scripts, `fixtures-up deleting`, opens the session again and records the
+  versions of that namespace as writes of its own.
+- **Back, and the close of the details of the host.** One Back from the tree
+  to the details of a Machine is checked by the address of the frame, and
+  whether the drawer shows again is logged and not asserted, after the
+  precedent of the session of the Clusters, where the details of a Cluster did
+  not show again after such a Back on Freelens 2.1.0. The details of the host
+  opened by their address over the list of the host do not close on Escape:
+  the search of that list takes the focus as it mounts and stops the key, as
+  the first run of the session showed, so the session closes them by their
+  close icon, as the sessions of the Clusters and of the tree do.
+- **Two checks of the requests beyond the three of "Tests".** "Tests" names a
+  write, a Secret and `v1beta1`. The check of `v1beta1` counts a list, a get or
+  a watch under `/apis/<group>/v1beta1/` for `cluster.x-k8s.io` and the groups
+  that end with it, and not the discovery of a group version, which the host
+  sends of itself; it and the check of the Secrets read the requests from the
+  moment at which the frame first showed the page of the Machines. Since a
+  KubeadmConfig opens its node in the tree and the page reads none (the
+  decision recorded above), the session also fails on a request for the
+  KubeadmConfigs, or for their definition, sent while the frame shows the page
+  of the Machines, the details of a Machine or the panel of a Machine in the
+  details of the host, in windows that it opens before the frame navigates to
+  each, so that the reads of a mount are in them, and closes before it takes
+  the frame to another page, since the tree reads them; so does case 18 of the
+  restricted session. Each has its planted run: `TEST_PLANT_WRITE`,
+  `TEST_PLANT_SECRET_READ`, `TEST_PLANT_V1BETA1_READ` and
+  `TEST_PLANT_KUBEADM_CONFIG_READ`.
+- **The restricted cases against the letter of "Tests".** Four departures,
+  each where the code of the views differs from the sentence, for the review
+  of M2. The Condition of a row whose owners and health checks were refused is
+  not Unknown with the note, as "The states that are not the happy one" and
+  "Tests" say: the model of a Machine takes no owner, and takes of the health
+  checks the threshold of a Machine that is not available alone (SPEC-0003),
+  so the Machines of `healthy` keep their Condition, and case 17 checks that
+  they do; the note of the model, "Not read, so not given to the status model:
+  its Cluster.", shows in the Status section once the Clusters are refused too,
+  the second step of the case, where the Cluster column is text. So the
+  clause "the Condition Unknown with the note of the model when the owner or
+  the health checks could not be read" of "The states that are not the happy
+  one", and "its Condition Unknown with the note" of "Tests", are corrected
+  here, decided while implementing under the delegation for M2: a row keeps
+  the Condition that the model gives the Machine from its own conditions,
+  whatever of its owners and of the health checks was read, and the note of
+  the model comes when its Cluster is not read, the Condition still kept. Two
+  unit cases of `test/restricted-access.test.ts` prove it on the model, with
+  the Machines of `healthy` and those kinds not read. A Condition Unknown there
+  would be a change of the status model, which SPEC-0003 owns, and of the
+  view, outside this pull request: it is for the review of M2 to ask. The read of
+  the providers refused leaves the rows with no mark and the list with no
+  notice, as it leaves the page of the Clusters (SPEC-0006, P20), and the
+  details say the refusal once, with the note that the availability of the
+  controller of `cluster-api` is not known: the "mark Not known" of "Tests" is
+  that note, which case 19 reads. Case 18 refuses the definition of the
+  DevMachines alone, and the KubeadmConfigs of `healthy` with it: since that
+  decision the page reads no definition of the bootstrap object,
+  whose button needs no grant. And the cases have a planted run that the plan
+  did not give them, `TEST_PLANT_MACHINES_GRANTED`, under which each takes its
+  access with nothing refused and its first check fails with its words. The
+  session walks the filter of P2 and the panel in the details of the host too,
+  as "Changes to the approved specs" says of SPEC-0007: case 17 opens the page
+  with its parameter `cluster` naming the Cluster of `healthy` under its
+  refusals, the chip shown, the rows and the notice of the MachineSets kept,
+  and case 19 the panel of the Machine in the details of the host, with the
+  line of the refusal once, each with its screenshot, seven for the four
+  cases; `TEST_PLANT_MACHINES_WALK` opens the page with no filter and the
+  details of the host of a Cluster, and both checks fail with their words.
+  Cases
+  16 and 17 run before case 10, case 18 in the frame that may not list the
+  definitions, between cases 9 and 11, and case 19 after case 15, before the
+  cases that stay last; the kinds of the page for the grants,
+  `MACHINES_PAGE_KINDS`, leave out the ClusterClasses, which the page does not
+  read, and name the KamajiControlPlanes that the Kamaji Clusters name.
+- **The real project against kubectl.** The scripts read
+  `machines.v1beta2.cluster.x-k8s.io`, so that the columns printed are those of
+  the definition at the version that the views read; a cell that is empty,
+  `<none>` or `<nil>` reads as none, and the failure domain is compared beside
+  what "With the real project" names. The certificates are compared on the
+  control plane Machine of both Clusters: the annotation must be there on that
+  of `freelens-capi-md`, and N/A agrees with a KubeadmConfig that holds none
+  yet, as that of `freelens-capi-mp` may. Seen in its first run: both control
+  planes carried the same expiry, to the second, so that run could not tell a
+  row that showed the certificates of the other Cluster; the case logs whether
+  the two annotations differ, and the unit cases of `certificatesDifference`
+  stay the proof of the comparison. The session also opens the page with its
+  parameter `cluster` naming `freelens-capi-md`, which must list the Machines
+  that kubectl prints of that Cluster and none of `freelens-capi-mp`: the two
+  share a namespace, where every fixture set holds one Cluster in its own, so
+  no session on the fixtures tells the filter by Cluster from a filter by
+  namespace (`TEST_PLANT_NO_CLUSTER_FILTER` is its planted run).
+- **The deletion on the real project, held by the hooks of the scripts.** The
+  session gives the worker the two hooks of the scripts before it deletes it,
+  and removes each once it has read its stage, so that no reading depends on
+  how fast a Node of kind drains; "with the drain of its Pods" is read as the
+  drain done with its start, since nothing holds it, and the drain that a
+  PodDisruptionBudget holds stays with "Manual verification". The worker is
+  the first by name of the two Running workers of the MachineDeployment, and
+  the session fails at once when it does not find two. "As before" is the
+  status of `Available` of the Cluster and the available of the desired
+  replicas of each of its MachineDeployments, read through the scripts. A
+  reading has a minute, the Machine three to go once its last hook is removed,
+  since the controllers then delete its infrastructure machine, its bootstrap
+  object and its Node with no hook to hold them, the replacement and the
+  Cluster as before ten from the deletion, and the case fifteen. Its first run
+  measured 2.0, 4.1, 10.7 and 48.8 seconds from the deletion to the four
+  readings, in a session of 64 seconds, and so did the run that passed whole,
+  so the limits stay. The start of the drain that its stage shows is compared
+  with `status.deletion.nodeDrainStartTime`, as instants. The session leaves
+  the real project with a worker of a new name; the step of the sessions of
+  the real tier keeps its limit, and the session and its readers join the
+  paths that start `test-environment.yaml`. Two things keep the deletion from
+  the other sessions of the tier, which "With the real project" does not say:
+  the configuration of the tier runs this session last, by a sequencer, since
+  Vitest with no result of an earlier run would run it first, as the largest
+  file (`test/session-order.test.ts`); and a case that fails once the deletion
+  is sent removes the hooks and waits at its end, within the ten minutes of
+  the replacement, until the workers are Running and the Cluster reports what
+  it reported before (`TEST_PLANT_FAILED_STAGE` is its planted run).
+- **The watches that a change of the network aborts.** That first run failed
+  on 22 errors of one kind and on nothing else: the development provider makes
+  each Machine a container of the machine that runs the session, so the
+  deletion and the replacement change its network interfaces, and Chromium
+  aborts the watches that the frame has in flight, `net::ERR_NETWORK_CHANGED`,
+  which the client of the host connects again. The session leaves those out,
+  and those alone: a request of the frame of that cluster that was a GET, of
+  the API of a cluster, with `watch=1`, logged by Chromium from the deletion
+  to the reading of the replacement Running with the Cluster as before
+  (`isExpectedNetworkChange` of `expected-refusals.ts`, a pure function with
+  its unit cases; `expectNetworkChange` of the session of the app). It logs
+  how many it left out and asserts no number, none where the network does not
+  change, and reads the list and the details of the replacement after the
+  window, a reading that the case did not make before. A list or a get that
+  fails so, a watch of another frame or of the root window, and one outside
+  the window still fail the session. The first run with this change failed
+  before its first case, on loads of the modules of the frame that Chromium
+  aborted with the same error as the frame opened, which are no watch and are
+  not left out, for a cause that is not known; the next, alone, on a real
+  project of its own, passed whole, in 64 seconds, with 22 watches left out
+  and no error.
+- **The entries of the pass.** Two places, the page of the Machines and the
+  details of a Machine, eighteen entries on the cluster of the definitions and
+  seven on the demo cluster, 29 names of screenshots more for a theme, which
+  bring the catalog to 142 entries and 210 names; `PENDING_VIEWS` is empty, and
+  the page is among the places opened on every state. The panel of a Machine is
+  an entry of the place of the panel in the details of the host, told from the
+  panel of a Cluster by the part of its screenshot and by its way, the list of
+  the host for the Machines. The names of the Machines that the walk opens are
+  repeated in the catalog (`WALKED_MACHINES`), since no module of the scripts
+  reads the expectations of the sessions, and a unit case finds each in the
+  files of its set and in `MACHINE_STATES`. On the demo a Machine is found by
+  its Cluster and its role among the rows of the page (the step `machineOf`),
+  since its name is new in every demo. The draining Machine of `machine-states`
+  is opened as a node of the tree by the address of the tree, and counts among
+  the selected nodes that a screenshot keeps in view. The page with no Machine
+  shows the words of the page, not those of the host, so its entry finds them
+  as a part and has no rule of the empty state, which reads the words of the
+  host. The keyboard path reads the name buttons and the links of the Cluster
+  on the page, and the buttons that open something, More and the copy on the
+  details. The places share 15 minutes on the cluster of the definitions,
+  where they shared 13, and 17 on the demo cluster, where they shared 14, so
+  that each place of M1 keeps about the limit that it had, and the session of
+  the walk of the demo leaves five minutes of the step of the real tier to the
+  other sessions. On the cluster of the definitions those 900 seconds leave
+  the other sessions of the step of the tests 600 of its 1500, which is the
+  window of the marks and cannot grow, and they took 725 in CI before this
+  pull request: the restricted session, the longest of them, 311 seconds of a
+  step of 890 on a workstation with its cases 16 to 19, runs in a step of its
+  own of the integration workflow, after the session of the Machines, under a
+  limit of 900 seconds; the step of the tests leaves it out with the flag
+  `--exclude` of Vitest, and the configuration still holds it, so that
+  `pnpm test:integration` whole and the command of the pass run it as before.
+  The job has 120 minutes for the 90 of its four limits. Decided while
+  implementing under the delegation for M2, from the run of the whole step on
+  a workstation; a run in CI measures the two steps. Two files that the plan of
+  this pull request did not list
+  change with them: `e2e/scripts/pre-review-report.mts`, for the titles of the
+  two places, and `src/renderer/index.test.tsx`, whose cases pin the pending
+  views and the entries of the sidebar. The notes of SPEC-0007 point here.
+
+Each new or changed unit case of this part was seen failing once, under a
+mutation of the code that it tests, restored after. A check of a session
+cannot be seen failing without Freelens: each has a planted run, named above,
+which runs before the merge of this part with the sessions themselves, the
+round trip of the fixtures and the walk in a dark and in a light theme.
