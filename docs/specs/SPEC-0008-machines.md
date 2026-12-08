@@ -952,7 +952,13 @@ checks refused, each row with its Cluster as text, its Role, its Condition
 Unknown with the note, and the sections Place and Status that say what they
 could not read; the definitions refused, the infrastructure machine as text
 with why (SPEC-0004, S2), and the KubeadmConfig still a button to its node,
-which needs no definition; the read of the
+which needs no definition; the KubeadmConfigs refused in the namespace of
+`healthy`, on the page of the tree, where an address of a KubeadmConfig that
+no Machine names opens details that say Not read, with the reason and the
+notice of the kind, the notice over the tree still once, with its own test
+id, and the screenshot of those details in the check of the themes, a case
+that comes with the third pull request as the others do ("Notes and
+deviations", the follow-up of the review); the read of the
 providers refused, the mark Not known; and the requests of the frame, none a
 write, none a Secret, none `v1beta1`.
 
@@ -1051,6 +1057,17 @@ Three, as the views of M1 came (ROADMAP.md, M1):
   the drain, `Drain not completed yet (started at` (`DRAIN_TIME_WORDS`), which a
   shift moves as it moves the times after the words of the probes. The Notes of
   SPEC-0002 record it as amended by this spec.
+- SPEC-0005, P19, and the words that its "Notes and deviations" give the
+  details of a node that the tree does not hold: for a kind that the tree
+  could not read in the namespace where it reads it, the details say that the
+  object is not read, with the reason of P12 and the notice of the kind, and
+  no longer that no such object is in the tree, which was read.
+  SPEC-0007, R13 and P10: that state has the test id
+  `capi-tree-details-unread`, which the walk of the pass counts among the
+  states of an object that is not found or not read (`NOT_FOUND_STATES` of
+  `e2e/scripts/pre-review-checks.mts`). Both decided while implementing the
+  follow-up of the review of the KubeadmConfigs, under the delegation for M2
+  ("Notes and deviations").
 
 ## Notes and deviations
 
@@ -1468,9 +1485,10 @@ milestone:
   details of the host, or text with why, and never a load that does not end.
   It gave the KubeadmConfigs too, which the tree reads through a model and not
   among those kinds (SPEC-0005, P6), until the decision of the maintainer of
-  2026-12-08: a KubeadmConfig opens its node, whatever the tree read of it. The details of a node that is a Machine no longer show the facts that the tree gave a Machine, its version, its
-  provider ID, its Node and its objects, which the shared sections show
-  (`src/common/views/node-details.ts`).
+  2026-12-08: a KubeadmConfig opens its node, whatever the tree read of it. The
+  details of a node that is a Machine no longer show the facts that the tree
+  gave a Machine, its version, its provider ID, its Node and its objects, which
+  the shared sections show (`src/common/views/node-details.ts`).
 - **One way into the details.** The drawer of the page takes the reads of the
   page and gives them to the view of one Machine, which takes them when the
   page reads the namespace of the Machine and follows its Machines and its
@@ -1553,10 +1571,13 @@ milestone:
   page of the Machines and the details of a Machine read, with the list of
   `kubeadmconfigs` named for those views as for the tree, beyond the one
   sentence on the fields of a KubeadmControlPlane; since the decision of the
-  maintainer of 2026-12-08 it names that list for the tree alone. The sentence of SPEC-0004,
-  "Tests" on what the model of a KubeadmControlPlane types names the field of
-  P5 too, as its "Safety" does, beyond the one sentence that "Changes to the
-  approved specs" lists.
+  maintainer of 2026-12-08 it names that list for the tree alone. It names too
+  the exception of a Cluster whose own reference names a KubeadmConfig, which
+  the decision does not name: a fact of the code, kept as a question for the
+  review of the milestone (the notes on that decision below). The sentence of
+  SPEC-0004, "Tests" on what the model of a KubeadmControlPlane types names the
+  field of P5 too, as its "Safety" does, beyond the one sentence that "Changes
+  to the approved specs" lists.
 
 Of the rules proposed above, the first pull request implements P3, P4 and P8
 (`src/common/views/machine-cells.ts`, `src/renderer/pages/machines-page-v1beta2.tsx`,
@@ -1749,22 +1770,60 @@ the review of the milestone:
   Secret" and "Data Secret created" do not change. The button says that it
   opens `node:<group>/<Kind>/<name>`, a word of SPEC-0007, P10 that the walk of
   the pass already judges, by the page of the tree, its parameter `details` and
-  the row that it makes active, so the walk gains unit cases and no word; its rule for a node now fails too
-  when the details of the host stay open over the node, as a button of the
-  panel in those details would leave them. The check of Safety,
-  `src/renderer/read-only.test.ts`, gains the rule that the parts that "Safety"
-  names, of the page of the Machines and of the read of one Machine, name no
-  KubeadmConfig kind for a list and take the references of a Machine through
-  `machineObjectReferencesOf` alone; the cases of the reads, a Machine that
-  names a KubeadmConfig and one that names a bootstrap object of another
-  provider, prove what they read. A reference that a Cluster names, its control
-  plane or its infrastructure cluster, is not filtered: Cluster API writes no
-  KubeadmConfig there, and a view given no kind for such a reference would wait
-  for it without end, so it stays a question for the review of the milestone. DESIGN.md, "Navigation"
-  and "Links to the objects of providers", README.md, "Permissions",
-  ARCHITECTURE.md, "What it reads", and the sentences of this spec that said
-  that the KubeadmConfig of a Machine is read or linked to the details of the
-  host say so. No sentence of SPEC-0004, SPEC-0005 or SPEC-0007 becomes
-  untrue: SPEC-0005, P5 has no view of the extension open the details of the
-  host for an object of Cluster API, which the KubeadmConfig is (SPEC-0001,
-  R1), and the details of a Machine now keep that rule too.
+  the row that it makes active, so the walk gains unit cases and no word; its
+  rule for a node now fails too when the details of the host stay open over
+  the node, as a button of the panel in those details would leave them. The
+  check of Safety, `src/renderer/read-only.test.ts`, gains the rule that the
+  parts that "Safety" names, of the page of the Machines and of the read of
+  one Machine, name no KubeadmConfig kind for a list and take the references
+  of a Machine through `machineObjectReferencesOf` alone; the cases of the
+  reads, a Machine that names a KubeadmConfig and one that names a bootstrap
+  object of another provider, prove what they read. A reference that a Cluster
+  names, its control plane or its infrastructure cluster, is not filtered:
+  Cluster API writes no KubeadmConfig there, and a view given no kind for such
+  a reference would wait for it without end, so it stays a question for the
+  review of the milestone.
+  DESIGN.md, "Navigation" and "Links to the objects of providers", README.md,
+  "Permissions", ARCHITECTURE.md, "What it reads", and the sentences of this
+  spec that said that the KubeadmConfig of a Machine is read or linked to the
+  details of the host say so. No sentence of SPEC-0004, SPEC-0005 or SPEC-0007
+  becomes untrue: SPEC-0005, P5 has no view of the extension open the details
+  of the host for an object of Cluster API, which the KubeadmConfig is
+  (SPEC-0001, R1), and the details of a Machine now keep that rule too.
+- **What the follow-up of the review changes.** The tree said of an address
+  whose node it does not hold, in the namespace where it reads the kind of the
+  address, that no such object is in the tree, "which was read", also when it
+  could not read that kind. The tree holds a node, not read, for the
+  KubeadmConfig of each Machine that it holds, so for an identity that may not
+  list the KubeadmConfigs it was the button of the section Bootstrap of a
+  Machine that is gone from the tree, or an address given by hand, that opened
+  a drawer saying that the object was not there. `addressKindRead` of
+  `src/common/views/cluster-tree.ts` now answers `unread` for a kind that the
+  tree tried there and could not read, for every kind and every reason: its
+  read refused or failed, or held back after a refresh that failed, its
+  definition not read, or naming no version of the contract that the
+  extension knows, or the kind not served, at all or at the version that its
+  definition names. It gives the reason that the node of a reference to an
+  object of that kind gives, through one function that both share. The drawer then says "Not read in the tree of the Cluster
+  `<namespace>/<name>`: `<Kind> <name>`." with the words of that reason
+  (SPEC-0005, P12), and the notice of the kind that the page shows over the
+  tree, with the message of each answer and the permission, or the message of
+  each answer when the page shows no notice of the kind, as for a kind whose
+  definition could not be read, which holds no read back; it says so for an
+  object that was there and went with a refresh that failed too, never that
+  it is gone. The notice in the drawer is a copy, with a test id of its own
+  and without the role of a status, which the notice over the tree keeps, so
+  that a change of what both say is announced once. The session that shows
+  this state in Freelens, with its screenshot in the check of the themes,
+  comes with the third pull request ("Tests", "In Freelens, on the definitions
+  and the fixtures"). A kind that the tree read there and that holds no such
+  object still says that it is not in the tree, and a kind that the reads
+  never tried as well. The page of the Machines and the panel open the tree at the address
+  of the node, so the three ways in follow one rule. README.md, "Permissions",
+  ARCHITECTURE.md and DESIGN.md, which said that the tree alone lists the
+  kind, now name the exception of the references of a Cluster that the note
+  above keeps for the review of the milestone: a Cluster whose own reference
+  names a KubeadmConfig, which Cluster API never writes, has the kind read as
+  its control plane or its infrastructure cluster. The paragraph of the README
+  on the page of the Machines and the details of a Machine names the control
+  plane alone, the one reference of a Cluster that those two follow.

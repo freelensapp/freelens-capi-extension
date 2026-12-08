@@ -625,6 +625,21 @@ function readNamespaceOf(tree: ClusterTree, kind: TreeKind): string | undefined 
   return kind.where === "class" ? tree.classNamespace : tree.root.namespace;
 }
 
+// What the tree says of an object of a kind that it tries to read in a namespace and holds no node of (P12): still
+// pending; not found, in a read that holds no such object; or not read, with why and the failures of each answer. The
+// node of a reference and the details of an address that the tree holds no node for share it, so that both say the
+// same of the same object (P19).
+function objectReadOf(
+  read: KindRead,
+  namespace: string,
+  classNamespace: boolean,
+): { readonly state: "pending" } | Unread {
+  if (read.state === "pending") return { state: "pending" };
+  return read.state === "read"
+    ? { state: "not-found", reason: "not-found", failures: [], namespace, classNamespace }
+    : { state: "not-read", reason: read.reason, failures: read.failures, namespace, classNamespace };
+}
+
 // How the reads of the tree stand on the kind of an address in the namespace that it names, for the details of a node
 // that the tree does not hold (P19, P23).
 export type AddressKindRead =
@@ -634,7 +649,12 @@ export type AddressKindRead =
   // The tree reads that kind in another namespace alone, or not at all, as the ClusterClasses of a Cluster that names no
   // class: an object named there is not read, and its read is never pending.
   | { readonly state: "not-read"; readonly noun: string }
-  // The tree read it there, or could not, or the reads never tried the kind: no such object is in the tree.
+  // The tree reads that kind in that namespace and could not: its read refused or failed, or held back, its definition
+  // not read, or naming no version of the contract that the extension knows, or the kind not served, at all or at the
+  // version that its definition names. The details say that the object is not read, with why, as the node of a
+  // reference to it would, never that it is not in the tree (decided while implementing, under the delegation for M2).
+  | { readonly state: "unread"; readonly unread: Unread }
+  // The tree read it there, or the reads never tried the kind: no such object is in the tree.
   | { readonly state: "read" };
 
 export function addressKindRead(
@@ -648,7 +668,11 @@ export function addressKindRead(
 
   if (known === undefined) return { state: "read" };
   if (readNamespaceOf(tree, known) !== namespace) return { state: "not-read", noun: known.noun };
-  return kindReadOf(index, known, namespace).state === "pending" ? { state: "pending" } : { state: "read" };
+
+  const read = objectReadOf(kindReadOf(index, known, namespace), namespace, namespace !== tree.root.namespace);
+
+  if (read.state === "pending") return { state: "pending" };
+  return read.state === "not-read" ? { state: "unread", unread: read } : { state: "read" };
 }
 
 // Whether the objects of a kind cannot be read in a namespace, as an owner row or a kind node says it (P12): its read
@@ -887,7 +911,6 @@ class Placer {
       return placed;
     }
 
-    const read = kindReadOf(this.#index, kind, namespace);
     const draft = this.#add(parent, this.#order(parent, row, reference.kind, reference.name, rootOrder), {
       form: "reference",
       id,
@@ -896,16 +919,7 @@ class Placer {
       kind: reference.kind,
       name: reference.name,
       role: isClusterApiKind(reference.apiGroup, reference.kind) ? undefined : role,
-      read:
-        read.state === "pending"
-          ? { state: "pending" }
-          : {
-              state: read.state === "read" ? "not-found" : "not-read",
-              reason: read.state === "read" ? "not-found" : read.reason,
-              failures: read.state === "read" ? [] : read.failures,
-              namespace,
-              classNamespace: elsewhere,
-            },
+      read: objectReadOf(kindReadOf(this.#index, kind, namespace), namespace, elsewhere),
       placement,
       namedBy: [],
     });
@@ -2055,7 +2069,7 @@ export function pausedByAnnotation(object: KubeObjectData): boolean {
 
 // The reason why the tree cannot read an object, or does not find it, in the words of SPEC-0004, the namespace named:
 // that of the Cluster, or that of its class, which its reference names.
-function reasonWords(unread: Unread): string {
+export function reasonWords(unread: Unread): string {
   if (unread.classNamespace && unread.reason === "kind-not-read") {
     return `Its kind could not be read in the namespace ${unread.namespace}, which the class reference of the Cluster names.`;
   }

@@ -16,8 +16,9 @@
 // other node, read or not, are those of `object-details.tsx`, which shows of the node of a Machine the sections that
 // every view of a Machine shares, with the read of the tree (SPEC-0008, P1). A value that names no node says so, as written; a node
 // that the tree does not hold says that no such object is in the tree of the Cluster, or that it is no longer, for one
-// that was there, or that the tree does not read its kind in the namespace that the address names, and shows the
-// spinner while its kind loads in the namespace where the tree reads it (P19, P23). The drawer stays open when the
+// that was there, or that the tree does not read its kind in the namespace that the address names, or that the object
+// is not read where the tree could not read its kind, with why and the notice of the kind, and shows the
+// spinner while its kind loads in the namespace where the tree reads it (P12, P19, P23). The drawer stays open when the
 // Cluster goes after the page showed its tree, and says that its node is gone with it, until the user closes it; the page
 // shows none for a Cluster that it never found (P23).
 //
@@ -30,16 +31,20 @@
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
+import { reasonWords } from "../../common/views/cluster-tree";
 import { providersLines } from "../../common/views/providers";
 import { readOnceAt } from "../../common/views/read-state";
 import { ErrorBoundary } from "../components/error-boundary";
+import { NoticeView } from "../components/notice";
 import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
 import { ClusterView } from "./cluster-details-v1beta2";
 import { useDrawerClose } from "./drawer-focus";
 import { ObjectDetails } from "./object-details";
 
+import type { Unread } from "../../common/views/cluster-tree";
 import type { NodeDetails } from "../../common/views/node-details";
+import type { Notice } from "../../common/views/read-state";
 import type { NodeAddress } from "../../common/views/tree-address";
 import type { ClusterSource } from "../reads/cluster-source";
 import type { MessageLinks, ViewHost } from "./cluster-details-v1beta2";
@@ -62,7 +67,10 @@ export type DrawerContent =
       readonly state: "absent";
       readonly gone: boolean;
       readonly notRead?: { readonly noun: string; readonly namespace: string };
-    };
+    }
+  // The tree holds no node of the object, since it could not read its kind in the namespace where it reads it: why, in
+  // the words of the node of a reference (P12), and the notice of the kind over the tree, when the page shows one.
+  | { readonly state: "unread"; readonly unread: Unread; readonly notice: Notice | undefined };
 
 export interface TreeDetailsDrawerProps {
   readonly address: NodeAddress;
@@ -88,6 +96,11 @@ function titleOf(address: NodeAddress): string {
   return `${address.kind}: ${address.namespace === undefined ? address.name : `${address.namespace}/${address.name}`}`;
 }
 
+// The kind and the name of the object that the address names, with the namespace of a class read in another namespace.
+function objectOf(address: Extract<NodeAddress, { readonly state: "node" }>): string {
+  return `${address.kind} ${address.namespace === undefined ? address.name : `${address.namespace}/${address.name}`}`;
+}
+
 type BodyProps = Omit<TreeDetailsDrawerProps, "close" | "address"> & {
   readonly address: Extract<NodeAddress, { readonly state: "node" }>;
 };
@@ -104,7 +117,7 @@ const DrawerBody = observer(({ address, contentOf, namespace, name, source, host
     case "loading":
       return <Spinner center data-testid="capi-tree-details-loading" />;
     case "absent": {
-      const object = `${address.kind} ${address.namespace === undefined ? address.name : `${address.namespace}/${address.name}`}`;
+      const object = objectOf(address);
 
       return (
         <div className={styles.state} role="status" data-testid="capi-tree-details-absent">
@@ -113,6 +126,29 @@ const DrawerBody = observer(({ address, contentOf, namespace, name, source, host
             : content.notRead === undefined
               ? `No such object is in the tree of the Cluster ${namespace}/${name}, which was read: ${object}.`
               : `Not read: the tree of the Cluster ${namespace}/${name} reads no ${content.notRead.noun} in the namespace ${content.notRead.namespace}: ${object}.`}
+        </div>
+      );
+    }
+    case "unread": {
+      const object = objectOf(address);
+      const { unread, notice } = content;
+
+      // The words are the live region of the drawer. The notice is a copy of the one over the tree, which is the live
+      // region of what it says: the copy has no role of a status, so that a change of the hold is announced once.
+      return (
+        <div className={styles.state} data-testid="capi-tree-details-unread">
+          <p role="status" data-testid="capi-tree-details-unread-words">
+            {`Not read in the tree of the Cluster ${namespace}/${name}: ${object}. ${reasonWords(unread)}`}
+          </p>
+          {notice === undefined ? (
+            unread.failures.map((failure, index) => (
+              <p key={`message-${index}`} className={styles.message}>
+                {failure.message}
+              </p>
+            ))
+          ) : (
+            <NoticeView notice={notice} testId="capi-tree-details-notice" live={false} />
+          )}
         </div>
       );
     }

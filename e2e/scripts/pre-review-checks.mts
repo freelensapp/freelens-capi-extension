@@ -417,6 +417,7 @@ export const NOT_FOUND_STATES = [
   "capi-details-invalid",
   "capi-tree-not-found",
   "capi-tree-details-absent",
+  "capi-tree-details-unread",
   "capi-tree-details-invalid",
 ] as const;
 

@@ -1461,6 +1461,110 @@ describe("the details of a node that the tree does not hold (P19, P23)", () => {
   const OTHER = "freelens-capi-other-classes";
   const CLASS = `cluster.x-k8s.io/ClusterClass/${CLASSES}/quick-start`;
 
+  it("say that an object of a kind that the tree could not read is not read, with why and the notice of the kind, never that it is not in the tree, also once its Machine is gone", async () => {
+    const refused = refusal("kubeadmconfigs.bootstrap.cluster.x-k8s.io");
+    const built = host.builtStores.length;
+    const params = paramsOf(ADDRESS, CONFIG);
+
+    serveTree(objectsOfStates(["healthy"]), { KubeadmConfig: [refused] });
+    render(pageOf(params));
+    await settle();
+
+    // The node of the KubeadmConfig that the Machine names, which the section Bootstrap opens: not read (P12).
+    expect(screen.getByTestId("capi-node-unread").textContent).toContain(
+      "Not read. Its kind could not be read in the namespace of the Cluster.",
+    );
+
+    // The Machine goes, while the details of its KubeadmConfig are open: the tree holds no node of it, and says that
+    // it is not read, not that it is not in the tree.
+    const machines = ownStore("Machine", built);
+
+    act(() => {
+      runInAction(() =>
+        machines.items.replace(
+          machines.items.filter((machine) => machine.getName() !== `${HEALTHY}-md-0-m9x7h-m5gtb-2xxxg`),
+        ),
+      );
+    });
+    await settle();
+
+    const config = `KubeadmConfig ${HEALTHY}-md-0-m9x7h-m5gtb-2xxxg`;
+    const words = `Not read in the tree of the Cluster ${HEALTHY}/${HEALTHY}: ${config}. Its kind could not be read in the namespace of the Cluster.`;
+
+    expect(rowIds()).not.toContain(CONFIG);
+    expect(screen.queryByTestId("capi-tree-details-absent")).toBeNull();
+    expect(screen.getByTestId("capi-tree-details-unread-words").textContent).toBe(words);
+
+    const notice = screen.getByTestId("capi-tree-details-notice").textContent;
+
+    expect(notice).toContain("The KubeadmConfigs could not all be read");
+    expect(notice).toContain(`kubeadmconfigs.bootstrap.cluster.x-k8s.io is forbidden in "${HEALTHY}"`);
+    expect(notice).toContain(
+      "Reading them takes get, list and watch on kubeadmconfigs of bootstrap.cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+    );
+    // The notice over the tree keeps its own test id, once, and is the live region of what both say: the copy in the
+    // drawer has no role, so that a change of the hold is announced once.
+    expect(document.querySelectorAll('[data-testid^="capi-notice-"]')).toHaveLength(1);
+    expect(screen.getByTestId("capi-notice-kind-KubeadmConfig").getAttribute("role")).toBe("status");
+    expect(screen.getByTestId("capi-tree-details-notice").hasAttribute("role")).toBe(false);
+    expect(screen.getByTestId("capi-tree-details-unread-words").getAttribute("role")).toBe("status");
+    cleanup();
+
+    // An address that no Machine of the tree names, as one given by hand.
+    serveTree(objectsOfStates(["healthy"]), { KubeadmConfig: [refused] });
+    render(pageOf(paramsOf(ADDRESS, "bootstrap.cluster.x-k8s.io/KubeadmConfig/none")));
+    await settle();
+    expect(screen.getByTestId("capi-tree-details-unread-words").textContent).toBe(
+      `Not read in the tree of the Cluster ${HEALTHY}/${HEALTHY}: KubeadmConfig none. Its kind could not be read in the namespace of the Cluster.`,
+    );
+  });
+
+  it("say that an object of a kind whose definition could not be read is not read, with why and the message of the answer, where the page has no notice of the kind", async () => {
+    // The identity may not list the definitions, nor get that of the DevMachines by its name: the tree never reads the
+    // kind, so no read of it is held, and the page shows no notice of it.
+    const message =
+      'customresourcedefinitions.apiextensions.k8s.io "devmachines.infrastructure.cluster.x-k8s.io" is forbidden';
+    const definitions = new Map(
+      [...DEFINITIONS, DEV_CLUSTERS, ...DEV_DEFINITIONS].map((each) => [each.metadata?.name, each]),
+    );
+
+    serveTree(objectsOfStates(["healthy"]));
+    runInAction(() => {
+      host.crdStore.items = [];
+      host.crdStore.failedLoading = true;
+    });
+    host.crdGet.mockImplementation(async (name) => {
+      if (name === "devmachines.infrastructure.cluster.x-k8s.io") {
+        throw new Error("Failed to get", { cause: { kind: "Status", code: 403, message } });
+      }
+      return definitions.get(name) ?? null;
+    });
+    // A DevMachine that the tree holds no node for, as an address given by hand.
+    render(pageOf(paramsOf(ADDRESS, "infrastructure.cluster.x-k8s.io/DevMachine/none")));
+    await settle();
+
+    expect(screen.queryByTestId("capi-tree-details-absent")).toBeNull();
+    expect(screen.getByTestId("capi-tree-details-unread-words").textContent).toBe(
+      `Not read in the tree of the Cluster ${HEALTHY}/${HEALTHY}: DevMachine none. Its definition could not be read: reading it takes get on customresourcedefinitions of apiextensions.k8s.io, for that definition.`,
+    );
+    // The message of the answer, as the cluster wrote it, once, after the words.
+    expect(
+      [...screen.getByTestId("capi-tree-details-unread").querySelectorAll("p")].map((each) => each.textContent),
+    ).toEqual([screen.getByTestId("capi-tree-details-unread-words").textContent, message]);
+    // No notice in the drawer, and none of the kind over the tree to show again.
+    expect(screen.queryByTestId("capi-tree-details-notice")).toBeNull();
+    expect(document.querySelector('[data-testid="capi-notice-kind-DevMachine"]')).toBeNull();
+  });
+
+  it("say that an object of a kind that the tree read is not in the tree, when its namespace holds no such object", async () => {
+    await opened("bootstrap.cluster.x-k8s.io/KubeadmConfig/none");
+
+    expect(screen.queryByTestId("capi-tree-details-unread")).toBeNull();
+    expect(screen.getByTestId("capi-tree-details-absent").textContent).toBe(
+      `No such object is in the tree of the Cluster ${HEALTHY}/${HEALTHY}, which was read: KubeadmConfig none.`,
+    );
+  });
+
   it("say that an object named in a namespace where the tree does not read its kind is not read, never loading", async () => {
     await opened(`cluster.x-k8s.io/Machine/other-namespace/${HEALTHY}-x`);
     await settle();
