@@ -2278,6 +2278,75 @@ stores of P13, as those of SPEC-0004, P31 and of SPEC-0008, P7, instantiate the
 `KubeObjectStore` of the model with the API that the host registered, under the
 same rules.
 
+Decided while implementing the capture of P14, under the delegation for M2,
+before its run on the real project:
+
+- The state `rollout-states` is in `FIXTURE_STATES` of
+  `e2e/scripts/states.mts` with its capture before its set is in the
+  repository, and in `PENDING_SETS` of `e2e/scripts/sets.mts`, which
+  `SET_STATES` leaves out: `pnpm e2e:fixtures:capture rollout-states` takes it,
+  and the commands that apply or check the sets, the sessions and the walk do
+  not look for its folder, a command that names it saying that it has no set
+  yet and how to capture it. The pull request that brings its files takes it
+  out of the list, which a unit case holds to: it fails while a pending state
+  has a folder. `down` deletes the containers of its workload cluster, as of
+  every capture.
+- Its three MachineDeployments are named after the Cluster,
+  `freelens-capi-rollout-states-on-delete`, `-paused` and `-percentages`, each
+  with a DevMachineTemplate and a KubeadmConfigTemplate of its own named as it,
+  written by the function that writes the workers of `without-topology`
+  (`workerDeployment` of `e2e/scripts/manifests.mts`), whose objects stay as
+  they were, key for key.
+- The third sets `spec.replicas` to 2 itself: with both annotations of the
+  autoscaler and no replicas, the webhook would give a new object the minimum,
+  1 (core/webhooks/admission/machinedeployment.go:360-365, 381-387).
+- The steps wait for the workload cluster to be healthy, every condition of
+  every object at its normal value and every Machine with a Node, as
+  `without-topology` is captured, within its 20 minutes, so that each
+  MachineDeployment has its MachineSet and its Machines before any instant is
+  set. Before each instant the capture checks, on a reading, that every
+  MachineSet of that MachineDeployment was created before the instant,
+  strictly, since the controller takes a MachineSet created at the instant for
+  one created after it, and so for the new one, with no rollout
+  (core/reconcilers/machinedeployment/mdutil/util.go:478-484, 518-522), as the
+  set of `rolling-out` shows, whose new MachineSet was created in the second of
+  its `spec.rollout.after`
+  (`integration/fixtures/rolling-out/machineset.yaml`), and that
+  `spec.paused` is as the step wants it: false for the restart, which the tool
+  refuses on a paused object (cmd/clusterctl/client/alpha/rollout_restarter.go:39-41),
+  true for the second, read back after its patch. The instant of the second
+  follows the patch of the pause with no wait for the controller: every version
+  of the object after that patch holds the pause, so no reconcile reads the
+  instant without it. It is written as the restart writes it, a merge patch of
+  `spec.rollout.after` at the present second
+  (cmd/clusterctl/client/alpha/machinedeployment.go:51-53).
+- The capture holds the state when, read twice with the same version of every
+  object, the first MachineDeployment has one MachineSet created before its
+  `spec.rollout.after`, with `cluster.x-k8s.io/disable-machine-create` `true`
+  and both Machines, and one created after it, with `spec.replicas` 0 and the
+  revision that the MachineDeployment carries; the second has `spec.paused`
+  true and its one MachineSet, created before the instant; every Machine of the
+  two reads `UpToDate` `False` with the line
+  `* MachineDeployment spec.rolloutAfter expired` and each of the two
+  `RollingOut` `True` with that line; and the third has one MachineSet and its
+  two Machines, each with a Node, every condition of the three kinds at its
+  normal value. It waits 5 minutes at most, and stops at once when a worker
+  deletes, when the new MachineSet of the first asks for a Machine, or when the
+  second or the third has a second MachineSet, the second saying that the
+  pause did not hold the rollout. It reads no revision of the second as a
+  condition of the state, and writes in its log the annotation
+  `machinedeployment.clusters.x-k8s.io/revision` of the second, empty or not,
+  which this section records with the files of the set (P14).
+- When the state is not reached, the wait ending at its deadline or stopped as
+  above, the capture reads the namespace once more before the command removes
+  the workload cluster, and writes in its log the same annotation, `RollingOut`
+  of the second and `UpToDate` of its Machine, each with its reason and its
+  message, then fails as before: that is the run in which P14 brings the state
+  by a change of the template, and the record of both inferences of fact 5 is
+  wanted most. A reading made outside the wait, the one after the pause and
+  that record, is made again after an error, 2 seconds apart, three times at
+  most; the patches and the restart are sent once, as in the other captures.
+
 For the review of M2, three points that this spec does not settle:
 
 - The pause of a MachineDeployment or of a MachineSet, and of the rollouts of a

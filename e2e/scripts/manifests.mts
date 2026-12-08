@@ -408,8 +408,16 @@ const CLUSTER_NETWORK = {
 // its infrastructure and its control plane, one control plane Machine of a KubeadmControlPlane and two worker
 // Machines of a MachineDeployment, of the development provider, with the label of kindnet.
 export function clusterWithoutTopology(name: string, namespace: string, version: string): unknown[] {
+  return [
+    ...clusterWithControlPlane(name, namespace, version),
+    ...workerDeployment(name, `${name}-md-0`, namespace, version, { replicas: 2 }),
+  ];
+}
+
+// The Cluster of `clusterWithoutTopology` and its control plane: the Cluster, with the label of kindnet, its
+// DevCluster, and a KubeadmControlPlane of one Machine with its machine template.
+function clusterWithControlPlane(name: string, namespace: string, version: string): unknown[] {
   const controlPlane = `${name}-control-plane`;
-  const workers = `${name}-md-0`;
 
   return [
     object(CORE, "Cluster", name, namespace, {
@@ -435,28 +443,89 @@ export function clusterWithoutTopology(name: string, namespace: string, version:
         },
       },
     }),
-    object(INFRASTRUCTURE, "DevMachineTemplate", workers, namespace, {
+  ];
+}
+
+// What a MachineDeployment of `workerDeployment` adds to its replicas: annotations, and fields of its spec.
+interface DeploymentFields {
+  replicas: number;
+  annotations?: Record<string, string>;
+  spec?: Record<string, unknown>;
+}
+
+// The workers of a MachineDeployment of a Cluster: its machine template and its bootstrap template, named as it, and the
+// MachineDeployment, which selects its Machines by the label of its name.
+function workerDeployment(
+  cluster: string,
+  name: string,
+  namespace: string,
+  version: string,
+  fields: DeploymentFields,
+): unknown[] {
+  return [
+    object(INFRASTRUCTURE, "DevMachineTemplate", name, namespace, {
       spec: { template: { spec: { backend: { docker: {} } } } },
     }),
-    object(BOOTSTRAP, "KubeadmConfigTemplate", workers, namespace, {
+    object(BOOTSTRAP, "KubeadmConfigTemplate", name, namespace, {
       spec: {
         template: { spec: { joinConfiguration: { nodeRegistration: { kubeletExtraArgs: KUBELET_ARGUMENTS } } } },
       },
     }),
-    object(CORE, "MachineDeployment", workers, namespace, {
+    object(CORE, "MachineDeployment", name, namespace, {
+      ...(fields.annotations ? { metadata: { name, namespace, annotations: fields.annotations } } : {}),
       spec: {
-        clusterName: name,
-        replicas: 2,
-        selector: { matchLabels: { [`${CORE}/deployment-name`]: workers } },
+        clusterName: cluster,
+        replicas: fields.replicas,
+        selector: { matchLabels: { [`${CORE}/deployment-name`]: name } },
         template: {
-          metadata: { labels: { [`${CORE}/deployment-name`]: workers } },
+          metadata: { labels: { [`${CORE}/deployment-name`]: name } },
           spec: {
-            clusterName: name,
+            clusterName: cluster,
             version,
-            bootstrap: { configRef: reference(BOOTSTRAP, "KubeadmConfigTemplate", workers) },
-            infrastructureRef: reference(INFRASTRUCTURE, "DevMachineTemplate", workers),
+            bootstrap: { configRef: reference(BOOTSTRAP, "KubeadmConfigTemplate", name) },
+            infrastructureRef: reference(INFRASTRUCTURE, "DevMachineTemplate", name),
           },
         },
+        ...fields.spec,
+      },
+    }),
+  ];
+}
+
+// The annotations of the autoscaler on a MachineDeployment, its bounds (api/core/v1beta2/common_types.go:187-205).
+export const AUTOSCALER_MIN_SIZE = "cluster.x-k8s.io/cluster-api-autoscaler-node-group-min-size";
+export const AUTOSCALER_MAX_SIZE = "cluster.x-k8s.io/cluster-api-autoscaler-node-group-max-size";
+
+// The three MachineDeployments of the Cluster of `rollout-states` (SPEC-0009, P14), named after the Cluster: one under
+// `OnDelete`, one whose rollouts the capture pauses, and one whose numbers are percentages.
+export function rolloutStatesDeployments(cluster: string): { onDelete: string; paused: string; percentages: string } {
+  return { onDelete: `${cluster}-on-delete`, paused: `${cluster}-paused`, percentages: `${cluster}-percentages` };
+}
+
+// The Cluster of `rollout-states` (SPEC-0009, P14): the Cluster of `clusterWithoutTopology`, written from the schemas of
+// the release in the same way, with three MachineDeployments in the place of its MachineDeployment of two workers, each
+// with templates of its own: one of 2 replicas under `OnDelete`; one of 1 replica, which the capture pauses with
+// `spec.paused`, created without it so that it has its MachineSet first; and one of 2 replicas whose surge and
+// unavailable are percentages, 25% each, which carries the annotations of the autoscaler, 1 and 5, and bounds its
+// remediations at 20% (api/core/v1beta2/machinedeployment_types.go:267, 286, 294, 299-383;
+// api/core/v1beta2/common_types.go:187-205). The third sets its replicas, which the webhook would otherwise default to
+// the minimum of the annotations for a new object (core/webhooks/admission/machinedeployment.go:360-365, 381-387).
+export function clusterWithRolloutStates(name: string, namespace: string, version: string): unknown[] {
+  const deployments = rolloutStatesDeployments(name);
+
+  return [
+    ...clusterWithControlPlane(name, namespace, version),
+    ...workerDeployment(name, deployments.onDelete, namespace, version, {
+      replicas: 2,
+      spec: { rollout: { strategy: { type: "OnDelete" } } },
+    }),
+    ...workerDeployment(name, deployments.paused, namespace, version, { replicas: 1 }),
+    ...workerDeployment(name, deployments.percentages, namespace, version, {
+      replicas: 2,
+      annotations: { [AUTOSCALER_MIN_SIZE]: "1", [AUTOSCALER_MAX_SIZE]: "5" },
+      spec: {
+        rollout: { strategy: { type: "RollingUpdate", rollingUpdate: { maxSurge: "25%", maxUnavailable: "25%" } } },
+        remediation: { maxInFlight: "20%" },
       },
     }),
   ];

@@ -119,8 +119,12 @@ import {
   readmeRecords,
 } from "../e2e/scripts/kamaji.mts";
 import {
+  AUTOSCALER_MAX_SIZE,
+  AUTOSCALER_MIN_SIZE,
   chartDefinitions,
   clusterctlConfiguration,
+  clusterWithoutTopology,
+  clusterWithRolloutStates,
   customResourceDefinitions,
   definitionName,
   KAMAJI_PROVIDER,
@@ -133,12 +137,13 @@ import {
   objectsWithoutStatus,
   poolAddress,
   relabeledDefinitions,
+  rolloutStatesDeployments,
   S7,
   s7Clusters,
   s7ClusterWithNoReference,
 } from "../e2e/scripts/manifests.mts";
 import { kubernetesMinor, PINS_FILE, parsePins, parseWorkflowPins, readPins } from "../e2e/scripts/pins.mts";
-import { isKamajiState, SET_STATES, statesOf } from "../e2e/scripts/sets.mts";
+import { isKamajiState, PENDING_SETS, SET_STATES, statesOf } from "../e2e/scripts/sets.mts";
 import {
   changedFiles,
   fingerprints,
@@ -149,12 +154,20 @@ import {
   takeLock,
 } from "../e2e/scripts/state.mts";
 import {
+  DISABLE_MACHINE_CREATE,
   FIXTURE_STATES,
   fixtureReadme,
   HAND_WRITTEN_STATES,
   healthChecksPending,
   MINUTES_TO_HEALTHY,
   notHealthy,
+  pausedConditionsRecord,
+  pausedRevisionRecord,
+  REVISION,
+  ROLLOUT_AFTER_EXPIRED,
+  rolloutAfterRefusal,
+  rolloutStatesMissed,
+  rolloutStatesPending,
   selects,
 } from "../e2e/scripts/states.mts";
 import { parseDocuments, plainAllowed, stringifyDocuments } from "../e2e/scripts/yaml.mts";
@@ -171,6 +184,7 @@ import type { Fetch, PinnedFile } from "../e2e/scripts/downloads.mts";
 import type { KubeObject } from "../e2e/scripts/fixtures.mts";
 import type { ConntrackHost } from "../e2e/scripts/host.mts";
 import type { KamajiProject, KamajiState } from "../e2e/scripts/kamaji.mts";
+import type { RealProject } from "../e2e/scripts/states.mts";
 
 const root = join(import.meta.dirname, "..");
 const pinsText = readFileSync(join(root, PINS_FILE), "utf8");
@@ -2585,6 +2599,622 @@ describe("the states of the fixtures", () => {
       if (name === "healthy") expect(notHealthy(objects)).toBeUndefined();
     },
   );
+
+  it("leave a state whose set is not in the repository yet to the capture alone, and say how to capture it", () => {
+    const pending = "rollout-states";
+    const refusal = `${pending} has no set in the repository yet: pnpm e2e:fixtures:capture ${pending} captures it`;
+
+    expect(PENDING_SETS).toEqual([pending]);
+    for (const name of PENDING_SETS) {
+      // The pull request that brings the files of a set takes it out of the list, which this case holds to.
+      expect(existsSync(join(root, FIXTURES_FOLDER, name)), name).toBe(false);
+      expect(SET_STATES.map((state) => state.name)).not.toContain(name);
+      expect(statesOf(["all"]).map((state) => state.name)).not.toContain(name);
+      expect(statesOf(["all"], true).map((state) => state.name)).toContain(name);
+    }
+    expect(statesOf([pending], true).map((state) => state.namespace)).toEqual(["freelens-capi-rollout-states"]);
+    expect(() => statesOf([pending])).toThrow(refusal);
+    expect(() => parseCommand(["fixtures-up", pending])).toThrow(refusal);
+    expect(() => parseCommand(["fixtures-check", pending])).toThrow(refusal);
+    expect(parseCommand(["capture", pending]).states.map((state) => state.name)).toEqual([pending]);
+    // `down` deletes the containers of its workload cluster, as of every capture.
+    expect(DOWN_WORKLOADS.map((workload) => workload.name)).toContain("freelens-capi-rollout-states");
+  });
+});
+
+// The instants of the readings of rollout-states that the cases make: the creation of the objects of the Cluster,
+// `spec.rollout.after`, and the creation of the new MachineSet of the MachineDeployment under OnDelete.
+const CREATED = "2020-01-01T00:00:00Z";
+const AFTER = "2020-01-01T01:00:00Z";
+const CREATED_AFTER = "2020-01-01T01:00:01Z";
+
+// A condition of a reading of rollout-states.
+function rolloutCondition(type: string, status: string, message?: string) {
+  return { type, status, ...(message === undefined ? {} : { message }) };
+}
+
+// The objects of the Cluster `workload` of rollout-states as the capture reads them, made in the test after the lines of
+// the controllers that its checks follow: at rest, once every condition is at its normal value, or holding the state
+// (core/reconcilers/machinedeployment/machinedeployment_rollout_planner.go:141-158, 207-211;
+// core/reconcilers/machinedeployment/mdutil/util.go:665-695;
+// core/reconcilers/machine/machine_controller_status.go:699-713;
+// core/reconcilers/machinedeployment/machinedeployment_status.go:190-242).
+function rolloutStatesReading(held: boolean): KubeObject[] {
+  const { onDelete, paused, percentages } = rolloutStatesDeployments("workload");
+  const atRest = {
+    deployment: [rolloutCondition("Available", "True"), rolloutCondition("RollingOut", "False")],
+    set: [rolloutCondition("ScalingUp", "False")],
+    machine: [rolloutCondition("Ready", "True"), rolloutCondition("UpToDate", "True")],
+  };
+  const rollingOut = (count: number) =>
+    rolloutCondition("RollingOut", "True", `Rolling out ${count} not up-to-date replicas\n${ROLLOUT_AFTER_EXPIRED}`);
+  const expired = [rolloutCondition("Ready", "True"), rolloutCondition("UpToDate", "False", ROLLOUT_AFTER_EXPIRED)];
+  const deployment = (
+    name: string,
+    spec: Record<string, unknown>,
+    revision: string,
+    conditions: Record<string, unknown>[],
+  ) =>
+    fixtureObject("MachineDeployment", name, "Cluster/workload", {
+      metadata: { name, annotations: { [REVISION]: revision } },
+      spec,
+      status: { conditions },
+    });
+  const set = (name: string, owner: string, created: string, replicas: number, annotations: Record<string, string>) =>
+    fixtureObject("MachineSet", name, `MachineDeployment/${owner}`, {
+      metadata: { name, creationTimestamp: created, annotations },
+      spec: { replicas },
+      status: { conditions: atRest.set },
+    });
+  const machine = (name: string, owner: string, deploymentName: string, conditions: Record<string, unknown>[]) =>
+    fixtureObject("Machine", name, `MachineSet/${owner}`, {
+      metadata: { name, labels: { "cluster.x-k8s.io/deployment-name": deploymentName } },
+      status: { nodeRef: { name }, conditions },
+    });
+  const rollout = held ? { after: AFTER } : {};
+
+  return [
+    fixtureObject("Cluster", "workload", undefined, {
+      status: { conditions: [rolloutCondition("Available", "True")] },
+    }),
+    deployment(
+      onDelete,
+      { replicas: 2, rollout: { ...rollout, strategy: { type: "OnDelete" } } },
+      held ? "2" : "1",
+      held ? [rolloutCondition("Available", "True"), rollingOut(2)] : atRest.deployment,
+    ),
+    set(`${onDelete}-old`, onDelete, CREATED, 2, {
+      [REVISION]: "1",
+      [DISABLE_MACHINE_CREATE]: held ? "true" : "false",
+    }),
+    ...(held ? [set(`${onDelete}-new`, onDelete, CREATED_AFTER, 0, { [REVISION]: "2" })] : []),
+    ...["a", "b"].map((suffix) =>
+      machine(`${onDelete}-old-${suffix}`, `${onDelete}-old`, onDelete, held ? expired : atRest.machine),
+    ),
+    deployment(
+      paused,
+      held ? { replicas: 1, paused: true, rollout: { after: AFTER } } : { replicas: 1 },
+      held ? "" : "1",
+      held ? [rolloutCondition("Available", "True"), rollingOut(1)] : atRest.deployment,
+    ),
+    set(`${paused}-set`, paused, CREATED, 1, { [REVISION]: "1" }),
+    machine(`${paused}-set-a`, `${paused}-set`, paused, held ? expired : atRest.machine),
+    deployment(percentages, { replicas: 2 }, "1", atRest.deployment),
+    set(`${percentages}-set`, percentages, CREATED, 2, { [REVISION]: "1" }),
+    ...["a", "b"].map((suffix) =>
+      machine(`${percentages}-set-${suffix}`, `${percentages}-set`, percentages, atRest.machine),
+    ),
+  ];
+}
+
+// A reading of rollout-states changed by `change`, which finds an object by its name.
+function changedReading(change: (named: (name: string) => KubeObject) => void): KubeObject[] {
+  const objects = rolloutStatesReading(true);
+
+  change((name) => objects.find((object) => object.metadata.name === name) as KubeObject);
+  return objects;
+}
+
+// The real project for a capture of rollout-states, which answers the readings of the namespace in the order given,
+// the last one again once they run out, a reading that is an Error failing with it, and records every other request
+// and every line of the log.
+function rolloutProject(readings: (KubeObject[] | Error)[]): {
+  project: RealProject;
+  requests: string[][];
+  logged: string[];
+} {
+  const requests: string[][] = [];
+  const logged: string[] = [];
+  const project: RealProject = {
+    kubectl: (args) => {
+      if (args[0] === "get" && args[1] === FIXTURE_RESOURCES.join(",")) {
+        const items = readings.length > 1 ? readings.shift() : readings[0];
+
+        requests.push(["read"]);
+        if (items instanceof Error) throw items;
+        return JSON.stringify({ items });
+      }
+      requests.push(args);
+      return "";
+    },
+    apply: (manifest) => {
+      const parsed = JSON.parse(manifest);
+
+      requests.push(["apply", ...(parsed.items ?? [parsed]).map((item: KubeObject) => item.kind)]);
+    },
+    clusterctl: (args) => {
+      requests.push(["clusterctl", ...args]);
+      return "";
+    },
+    generate: () => "",
+    kindnet: (namespace) => JSON.stringify({ kind: "ClusterResourceSet", metadata: { namespace } }),
+    resources: FIXTURE_RESOURCES,
+    log: (line) => logged.push(line),
+    // At once, but through the loop of events, so that a capture that waits for good meets the timeout of its case.
+    pause: () => new Promise((resolve) => setImmediate(resolve)),
+    kubernetesVersion: "v1.37.0",
+    upgradeFromKubernetesVersion: "v1.36.4",
+    clusterApiVersion: "v1.14.4",
+  };
+
+  return { project, requests, logged };
+}
+
+describe("the state rollout-states (SPEC-0009, P14)", () => {
+  const state = FIXTURE_STATES.find((each) => each.name === "rollout-states");
+  const { onDelete, paused, percentages } = rolloutStatesDeployments("workload");
+
+  it("leaves the objects of without-topology as they were, key for key and in their order", () => {
+    // What clusterWithoutTopology wrote before the set of P14 shared its functions, taken from its output at the commit
+    // before them: JSON compares the order of the keys too, which `toEqual` does not.
+    const kubelet = [{ name: "eviction-hard", value: "nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%" }];
+    const metadata = (name: string) => ({ name, namespace: "workload" });
+    const machineTemplate = (name: string) => ({
+      apiVersion: "infrastructure.cluster.x-k8s.io/v1beta2",
+      kind: "DevMachineTemplate",
+      metadata: metadata(name),
+      spec: { template: { spec: { backend: { docker: {} } } } },
+    });
+    const before = [
+      {
+        apiVersion: "cluster.x-k8s.io/v1beta2",
+        kind: "Cluster",
+        metadata: { name: "workload", namespace: "workload", labels: { cni: "kindnet" } },
+        spec: {
+          clusterNetwork: {
+            pods: { cidrBlocks: ["192.168.0.0/16"] },
+            services: { cidrBlocks: ["10.128.0.0/12"] },
+            serviceDomain: "cluster.local",
+          },
+          infrastructureRef: { apiGroup: "infrastructure.cluster.x-k8s.io", kind: "DevCluster", name: "workload" },
+          controlPlaneRef: {
+            apiGroup: "controlplane.cluster.x-k8s.io",
+            kind: "KubeadmControlPlane",
+            name: "workload-control-plane",
+          },
+        },
+      },
+      {
+        apiVersion: "infrastructure.cluster.x-k8s.io/v1beta2",
+        kind: "DevCluster",
+        metadata: metadata("workload"),
+        spec: { backend: { docker: {} } },
+      },
+      machineTemplate("workload-control-plane"),
+      {
+        apiVersion: "controlplane.cluster.x-k8s.io/v1beta2",
+        kind: "KubeadmControlPlane",
+        metadata: metadata("workload-control-plane"),
+        spec: {
+          replicas: 1,
+          version: "v1.37.0",
+          machineTemplate: {
+            spec: {
+              infrastructureRef: {
+                apiGroup: "infrastructure.cluster.x-k8s.io",
+                kind: "DevMachineTemplate",
+                name: "workload-control-plane",
+              },
+            },
+          },
+          kubeadmConfigSpec: {
+            initConfiguration: { nodeRegistration: { kubeletExtraArgs: kubelet } },
+            joinConfiguration: { nodeRegistration: { kubeletExtraArgs: kubelet } },
+          },
+        },
+      },
+      machineTemplate("workload-md-0"),
+      {
+        apiVersion: "bootstrap.cluster.x-k8s.io/v1beta2",
+        kind: "KubeadmConfigTemplate",
+        metadata: metadata("workload-md-0"),
+        spec: { template: { spec: { joinConfiguration: { nodeRegistration: { kubeletExtraArgs: kubelet } } } } },
+      },
+      {
+        apiVersion: "cluster.x-k8s.io/v1beta2",
+        kind: "MachineDeployment",
+        metadata: metadata("workload-md-0"),
+        spec: {
+          clusterName: "workload",
+          replicas: 2,
+          selector: { matchLabels: { "cluster.x-k8s.io/deployment-name": "workload-md-0" } },
+          template: {
+            metadata: { labels: { "cluster.x-k8s.io/deployment-name": "workload-md-0" } },
+            spec: {
+              clusterName: "workload",
+              version: "v1.37.0",
+              bootstrap: {
+                configRef: {
+                  apiGroup: "bootstrap.cluster.x-k8s.io",
+                  kind: "KubeadmConfigTemplate",
+                  name: "workload-md-0",
+                },
+              },
+              infrastructureRef: {
+                apiGroup: "infrastructure.cluster.x-k8s.io",
+                kind: "DevMachineTemplate",
+                name: "workload-md-0",
+              },
+            },
+          },
+        },
+      },
+    ];
+
+    expect(JSON.stringify(clusterWithoutTopology("workload", "workload", "v1.37.0"), null, 2)).toBe(
+      JSON.stringify(before, null, 2),
+    );
+  });
+
+  it("writes the Cluster of without-topology, with three MachineDeployments and their templates in the place of its one", () => {
+    const objects = clusterWithRolloutStates("workload", "workload", "v1.37.0") as KubeObject[];
+    const without = clusterWithoutTopology("workload", "workload", "v1.37.0") as KubeObject[];
+    const named = (kind: string, name: string) =>
+      objects.find((object) => object.kind === kind && object.metadata.name === name) as KubeObject;
+
+    // The Cluster, its DevCluster, and its control plane, as without-topology writes them, which the case before holds.
+    expect(objects.slice(0, 4)).toEqual(without.slice(0, 4));
+    expect(objects.slice(0, 4).map((object) => object.kind)).toEqual([
+      "Cluster",
+      "DevCluster",
+      "DevMachineTemplate",
+      "KubeadmControlPlane",
+    ]);
+    expect(
+      objects.filter((object) => object.kind === "MachineDeployment").map((object) => object.metadata.name),
+    ).toEqual([onDelete, paused, percentages]);
+    for (const name of [onDelete, paused, percentages]) {
+      const deployment = named("MachineDeployment", name);
+
+      expect(named("DevMachineTemplate", name).spec).toEqual({ template: { spec: { backend: { docker: {} } } } });
+      expect(named("KubeadmConfigTemplate", name)).toBeDefined();
+      expect(deployment.spec).toMatchObject({
+        clusterName: "workload",
+        selector: { matchLabels: { "cluster.x-k8s.io/deployment-name": name } },
+        template: {
+          metadata: { labels: { "cluster.x-k8s.io/deployment-name": name } },
+          spec: {
+            clusterName: "workload",
+            version: "v1.37.0",
+            bootstrap: { configRef: { kind: "KubeadmConfigTemplate", name } },
+            infrastructureRef: { kind: "DevMachineTemplate", name },
+          },
+        },
+      });
+    }
+    expect(objects).toHaveLength(13);
+    expect(named("MachineDeployment", onDelete).spec).toMatchObject({
+      replicas: 2,
+      rollout: { strategy: { type: "OnDelete" } },
+    });
+    // Created without the pause, so that it has its MachineSet before the capture pauses it.
+    expect(named("MachineDeployment", paused).spec).toMatchObject({ replicas: 1 });
+    expect(named("MachineDeployment", paused).spec).not.toHaveProperty("paused");
+    expect(named("MachineDeployment", paused).spec).not.toHaveProperty("rollout");
+    expect(named("MachineDeployment", percentages).metadata.annotations).toEqual({
+      [AUTOSCALER_MIN_SIZE]: "1",
+      [AUTOSCALER_MAX_SIZE]: "5",
+    });
+    expect(named("MachineDeployment", percentages).spec).toMatchObject({
+      replicas: 2,
+      rollout: { strategy: { type: "RollingUpdate", rollingUpdate: { maxSurge: "25%", maxUnavailable: "25%" } } },
+      remediation: { maxInFlight: "20%" },
+    });
+    expect(objects.every((object) => object.metadata.namespace === "workload")).toBe(true);
+  });
+
+  it("asks for a rollout at an instant only when every MachineSet precedes it, and with spec.paused as the step wants it", () => {
+    const atRest = rolloutStatesReading(false);
+
+    expect(rolloutAfterRefusal(atRest, onDelete, AFTER, false)).toBeUndefined();
+    // A MachineSet created at the instant is taken for one created after it, and so for the new one.
+    expect(rolloutAfterRefusal(atRest, onDelete, CREATED, false)).toBe(
+      `MachineSet ${onDelete}-old was not created before ${CREATED}`,
+    );
+    expect(rolloutAfterRefusal(atRest, paused, AFTER, true)).toBe(
+      `MachineDeployment ${paused} does not hold spec.paused true`,
+    );
+    const pausedAtRest = structuredClone(atRest);
+
+    (pausedAtRest.find((object) => object.metadata.name === paused)?.spec as Record<string, unknown>).paused = true;
+    expect(rolloutAfterRefusal(pausedAtRest, paused, AFTER, true)).toBeUndefined();
+    // clusterctl refuses to restart a paused MachineDeployment.
+    expect(rolloutAfterRefusal(pausedAtRest, paused, AFTER, false)).toBe(
+      `MachineDeployment ${paused} holds spec.paused true`,
+    );
+    expect(rolloutAfterRefusal(atRest, "other", AFTER, false)).toBe("there is no MachineDeployment other");
+    expect(
+      rolloutAfterRefusal(
+        atRest.filter((object) => object.kind !== "MachineSet"),
+        onDelete,
+        AFTER,
+        false,
+      ),
+    ).toBe(`MachineDeployment ${onDelete} has no MachineSet`);
+  });
+
+  it("waits until each MachineDeployment holds its state, the line of the passed spec.rollout.after in its Machines and in RollingOut", () => {
+    expect(rolloutStatesPending(rolloutStatesReading(true), "workload")).toBeUndefined();
+    expect(rolloutStatesPending(rolloutStatesReading(false), "workload")).toBe(
+      `MachineDeployment ${onDelete} has no spec.rollout.after`,
+    );
+
+    const cases: [(named: (name: string) => KubeObject) => void, string][] = [
+      [
+        (named) => delete named(`${onDelete}-old`).metadata.annotations?.[DISABLE_MACHINE_CREATE],
+        `MachineSet ${onDelete}-old does not carry ${DISABLE_MACHINE_CREATE} true`,
+      ],
+      [
+        (named) => {
+          named(`${onDelete}-new`).metadata.creationTimestamp = CREATED;
+        },
+        `MachineDeployment ${onDelete} has 2 MachineSets created before spec.rollout.after and 0 after it, not one of each`,
+      ],
+      [
+        (named) => {
+          (named(`${onDelete}-new`).spec as Record<string, unknown>).replicas = 1;
+        },
+        `MachineSet ${onDelete}-new does not ask for 0 Machines`,
+      ],
+      [
+        (named) => {
+          (named(onDelete).metadata.annotations as Record<string, string>)[REVISION] = "1";
+        },
+        `MachineDeployment ${onDelete} does not carry the revision of MachineSet ${onDelete}-new`,
+      ],
+      [
+        (named) => {
+          (named(`${onDelete}-old-b`).metadata.ownerReferences ?? [])[0].name = `${onDelete}-new`;
+        },
+        `the Machines of MachineDeployment ${onDelete} are not its 2 replicas, all of MachineSet ${onDelete}-old`,
+      ],
+      [
+        (named) => {
+          named(`${onDelete}-old-a`).status = { nodeRef: {}, conditions: [rolloutCondition("UpToDate", "True")] };
+        },
+        `Machine ${onDelete}-old-a does not report UpToDate False with the line ${ROLLOUT_AFTER_EXPIRED}`,
+      ],
+      [
+        (named) => {
+          named(onDelete).status = {
+            conditions: [rolloutCondition("RollingOut", "True", "Rolling out 2 not up-to-date replicas")],
+          };
+        },
+        `MachineDeployment ${onDelete} does not report RollingOut True with the line ${ROLLOUT_AFTER_EXPIRED}`,
+      ],
+      [
+        (named) => delete (named(paused).spec as Record<string, unknown>).paused,
+        `MachineDeployment ${paused} does not hold spec.paused true`,
+      ],
+      [
+        (named) => {
+          named(`${paused}-set`).metadata.creationTimestamp = AFTER;
+        },
+        `MachineDeployment ${paused} does not have one MachineSet, created before spec.rollout.after`,
+      ],
+      [
+        (named) => {
+          named(paused).status = { conditions: [rolloutCondition("RollingOut", "False")] };
+        },
+        `MachineDeployment ${paused} does not report RollingOut True with the line ${ROLLOUT_AFTER_EXPIRED}`,
+      ],
+      [
+        (named) => {
+          named(`${percentages}-set-b`).status = { nodeRef: {}, conditions: [rolloutCondition("Ready", "False")] };
+        },
+        `Machine ${percentages}-set-b reports Ready False`,
+      ],
+      [(named) => delete named(`${percentages}-set-a`).status?.nodeRef, `Machine ${percentages}-set-a has no Node`],
+    ];
+
+    for (const [change, missing] of cases)
+      expect(rolloutStatesPending(changedReading(change), "workload")).toBe(missing);
+  });
+
+  it("stops the capture when a state can no longer be reached", () => {
+    const second = (owner: string) =>
+      fixtureObject("MachineSet", `${owner}-second`, `MachineDeployment/${owner}`, {
+        metadata: { name: `${owner}-second`, creationTimestamp: CREATED_AFTER },
+        spec: { replicas: 0 },
+      });
+
+    expect(rolloutStatesMissed(rolloutStatesReading(true), "workload")).toBeUndefined();
+    expect(rolloutStatesMissed(rolloutStatesReading(false), "workload")).toBeUndefined();
+    expect(rolloutStatesMissed([...rolloutStatesReading(true), second(paused)], "workload")).toBe(
+      `the pause did not hold the rollout: MachineDeployment ${paused} has 2 MachineSets`,
+    );
+    expect(rolloutStatesMissed([...rolloutStatesReading(true), second(percentages)], "workload")).toBe(
+      `MachineDeployment ${percentages} rolls out, with 2 MachineSets`,
+    );
+    expect(
+      rolloutStatesMissed(
+        changedReading((named) => {
+          (named(`${onDelete}-new`).spec as Record<string, unknown>).replicas = 1;
+        }),
+        "workload",
+      ),
+    ).toBe(`MachineSet ${onDelete}-new, the new MachineSet under OnDelete, asks for Machines`);
+    expect(
+      rolloutStatesMissed(
+        changedReading((named) => {
+          named(`${onDelete}-old-a`).metadata.deletionTimestamp = AFTER;
+        }),
+        "workload",
+      ),
+    ).toBe(`Machine ${onDelete}-old-a is deleting`);
+  });
+
+  it("records the revision of the paused MachineDeployment, empty or not", () => {
+    expect(pausedRevisionRecord(rolloutStatesReading(true), paused)).toBe(
+      `MachineDeployment ${paused} carries ${REVISION} "": empty, the inference of fact 5 of SPEC-0009 holds`,
+    );
+    expect(pausedRevisionRecord(rolloutStatesReading(false), paused)).toBe(
+      `MachineDeployment ${paused} carries ${REVISION} "1": not empty, the inference of fact 5 of SPEC-0009 is refuted`,
+    );
+    expect(
+      pausedRevisionRecord(
+        changedReading((named) => delete named(paused).metadata.annotations?.[REVISION]),
+        paused,
+      ),
+    ).toBe(`MachineDeployment ${paused} carries no annotation ${REVISION}`);
+  });
+
+  it("brings the real project into the state in the order that the controllers allow, and captures it once it holds", async () => {
+    const atRest = rolloutStatesReading(false);
+    const afterPause = structuredClone(atRest);
+
+    (afterPause.find((object) => object.metadata.name === paused)?.spec as Record<string, unknown>).paused = true;
+
+    const held = rolloutStatesReading(true);
+    const { project, requests, logged } = rolloutProject([atRest, afterPause, held, held]);
+    const captured = await state?.capture?.(project, "workload");
+    const order = requests.map((request) => request.join(" "));
+
+    expect(captured?.objects).toEqual(held);
+    expect(order).toEqual([
+      "create namespace workload",
+      "apply ClusterResourceSet",
+      `apply ${(clusterWithRolloutStates("workload", "workload", "v1.37.0") as KubeObject[]).map((object) => object.kind).join(" ")}`,
+      "read",
+      `clusterctl alpha rollout restart machinedeployment/${onDelete} --namespace workload`,
+      `patch machinedeployments.v1beta2.cluster.x-k8s.io ${paused} --namespace workload --type merge --patch {"spec":{"paused":true}}`,
+      "read",
+      expect.stringMatching(
+        new RegExp(
+          `^patch machinedeployments\\.v1beta2\\.cluster\\.x-k8s\\.io ${paused} --namespace workload --type merge --patch \\{"spec":\\{"rollout":\\{"after":"\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ"\\}\\}\\}$`,
+        ),
+      ),
+      "read",
+      "read",
+    ]);
+    expect(logged).toContain(`workload: ${pausedRevisionRecord(held, paused)}`);
+
+    // The instant waits for the pause: a MachineDeployment read without it is not given the instant.
+    const unpaused = rolloutProject([atRest, atRest]);
+
+    await expect(state?.capture?.(unpaused.project, "workload")).rejects.toThrow(
+      `workload: the rollout of ${paused} cannot be asked yet: MachineDeployment ${paused} does not hold spec.paused true`,
+    );
+    expect(unpaused.requests.filter((request) => request[0] === "patch")).toHaveLength(1);
+  });
+
+  it("records RollingOut of the paused MachineDeployment and UpToDate of its Machines, with their reasons and messages", () => {
+    expect(pausedConditionsRecord(rolloutStatesReading(true), paused)).toBe(
+      `MachineDeployment ${paused} reports RollingOut True "Rolling out 1 not up-to-date replicas\\n${ROLLOUT_AFTER_EXPIRED}"; Machine ${paused}-set-a reports UpToDate False "${ROLLOUT_AFTER_EXPIRED}"`,
+    );
+    expect(pausedConditionsRecord(rolloutStatesReading(false), paused)).toBe(
+      `MachineDeployment ${paused} reports RollingOut False; Machine ${paused}-set-a reports UpToDate True`,
+    );
+    expect(
+      pausedConditionsRecord(
+        changedReading((named) => {
+          named(paused).status = { conditions: [{ type: "RollingOut", status: "False", reason: "NotRollingOut" }] };
+          named(`${paused}-set-a`).status = { nodeRef: {} };
+        }),
+        paused,
+      ),
+    ).toBe(
+      `MachineDeployment ${paused} reports RollingOut False NotRollingOut; Machine ${paused}-set-a has no condition UpToDate`,
+    );
+    expect(
+      pausedConditionsRecord(
+        rolloutStatesReading(true).filter((object) => object.kind !== "Machine"),
+        paused,
+      ),
+    ).toBe(
+      `MachineDeployment ${paused} reports RollingOut True "Rolling out 1 not up-to-date replicas\\n${ROLLOUT_AFTER_EXPIRED}"; MachineDeployment ${paused} has no Machine`,
+    );
+    expect(pausedConditionsRecord(rolloutStatesReading(true), "other")).toBe("there is no MachineDeployment other");
+  });
+
+  // A reading in which the pause did not hold the rollout: the paused MachineDeployment carries the revision of a second
+  // MachineSet, which `missed` stops the capture on.
+  function missedReading(): KubeObject[] {
+    return [
+      ...changedReading((named) => {
+        (named(paused).metadata.annotations as Record<string, string>)[REVISION] = "2";
+      }),
+      fixtureObject("MachineSet", `${paused}-second`, `MachineDeployment/${paused}`, {
+        metadata: { name: `${paused}-second`, creationTimestamp: CREATED_AFTER, annotations: { [REVISION]: "2" } },
+        spec: { replicas: 0 },
+      }),
+    ];
+  }
+
+  function pausedReading(): KubeObject[] {
+    const objects = rolloutStatesReading(false);
+
+    (objects.find((object) => object.metadata.name === paused)?.spec as Record<string, unknown>).paused = true;
+    return objects;
+  }
+
+  const missedFailure = `workload: the state can no longer be reached: the pause did not hold the rollout: MachineDeployment ${paused} has 2 MachineSets`;
+
+  it("writes the record of P14 also when the capture stops, from a reading made before the workload cluster goes", async () => {
+    const { project, requests, logged } = rolloutProject([
+      rolloutStatesReading(false),
+      pausedReading(),
+      missedReading(),
+      missedReading(),
+    ]);
+
+    await expect(state?.capture?.(project, "workload")).rejects.toThrow(missedFailure);
+    // The reading of the wait, then the one of the record.
+    expect(requests.slice(-3).map((request) => request[0])).toEqual(["patch", "read", "read"]);
+    expect(logged.slice(-2)).toEqual([
+      `workload: after the failure, MachineDeployment ${paused} carries ${REVISION} "2": not empty, the inference of fact 5 of SPEC-0009 is refuted`,
+      `workload: after the failure, MachineDeployment ${paused} reports RollingOut True "Rolling out 1 not up-to-date replicas\\n${ROLLOUT_AFTER_EXPIRED}"; Machine ${paused}-set-a reports UpToDate False "${ROLLOUT_AFTER_EXPIRED}"`,
+    ]);
+  });
+
+  it("reads the namespace again after a reading that fails, three readings at most, and keeps the failure of the capture", async () => {
+    const held = rolloutStatesReading(true);
+    const once = rolloutProject([rolloutStatesReading(false), new Error("connection refused"), pausedReading(), held]);
+
+    expect((await state?.capture?.(once.project, "workload"))?.objects).toEqual(held);
+    expect(once.logged).toContain("workload: the objects could not be read, and are read again: connection refused");
+
+    // Three readings that fail after the pause end the capture before the instant is written.
+    const thrice = rolloutProject([rolloutStatesReading(false), new Error("connection refused")]);
+
+    await expect(state?.capture?.(thrice.project, "workload")).rejects.toThrow("connection refused");
+    expect(thrice.requests.filter((request) => request[0] === "read")).toHaveLength(4);
+    expect(thrice.requests.filter((request) => request[0] === "patch")).toHaveLength(1);
+
+    // A record that cannot be read is said, and the capture fails with what stopped it.
+    const unread = rolloutProject([
+      rolloutStatesReading(false),
+      pausedReading(),
+      missedReading(),
+      new Error("connection refused"),
+    ]);
+
+    await expect(state?.capture?.(unread.project, "workload")).rejects.toThrow(missedFailure);
+    expect(unread.requests.slice(-4).map((request) => request[0])).toEqual(["read", "read", "read", "read"]);
+    expect(unread.logged.at(-1)).toBe(
+      `workload: after the failure, the objects could not be read for the record of ${paused}: connection refused`,
+    );
+  });
 });
 
 describe("the objects that a session applies to a namespace of its own", () => {
@@ -2731,26 +3361,26 @@ describe("the fixture sets of the repository", () => {
     },
   );
 
-  it.each(FIXTURE_STATES.filter((state) => state.capture).map((state) => [state.name, state]))(
-    "%s has the README that the scripts write for it",
-    (_name, state) => {
-      const folder = join(setsFolder, state.name);
-      const readme = readFileSync(join(folder, "README.md"), "utf8");
-      const { clusterApi } = readPins(root).pins;
-      // What a capture left out of A3 is not in the files any more: the README is what says it.
-      const leftOut = [
-        ...(/What SPEC-0001 A3 forbids showing is left out:([^]*)$/.exec(readme)?.[1] ?? "").matchAll(/`([^`]+)`/g),
-      ].map((match) => match[1]);
+  // A state of PENDING_SETS has no set yet, and so no README.
+  it.each(
+    FIXTURE_STATES.filter((state) => state.capture && SET_STATES.includes(state)).map((state) => [state.name, state]),
+  )("%s has the README that the scripts write for it", (_name, state) => {
+    const folder = join(setsFolder, state.name);
+    const readme = readFileSync(join(folder, "README.md"), "utf8");
+    const { clusterApi } = readPins(root).pins;
+    // What a capture left out of A3 is not in the files any more: the README is what says it.
+    const leftOut = [
+      ...(/What SPEC-0001 A3 forbids showing is left out:([^]*)$/.exec(readme)?.[1] ?? "").matchAll(/`([^`]+)`/g),
+    ].map((match) => match[1]);
 
-      expect(readme).toBe(
-        fixtureReadme(state, readFixtureSet(folder), leftOut, {
-          clusterApi: clusterApi.version,
-          kubernetes: clusterApi.workloadKubernetesVersion,
-          upgradeFrom: clusterApi.workloadKubernetesUpgradeFrom,
-        }),
-      );
-    },
-  );
+    expect(readme).toBe(
+      fixtureReadme(state, readFixtureSet(folder), leftOut, {
+        clusterApi: clusterApi.version,
+        kubernetes: clusterApi.workloadKubernetesVersion,
+        upgradeFrom: clusterApi.workloadKubernetesUpgradeFrom,
+      }),
+    );
+  });
 
   it.each(KAMAJI_STATES.map((state) => [state.name, state]))(
     "%s has the README that the scripts write for a Kamaji set, with the run and the row of clusterctl that it records (SPEC-0028, P6)",
@@ -3403,7 +4033,10 @@ describe("the command line of the captures of Kamaji", () => {
       "healthy",
     ]);
     expect(statesOf(["all"]).filter(isKamajiState)).toEqual(KAMAJI_STATES);
-    expect(SET_STATES).toEqual([...FIXTURE_STATES, ...KAMAJI_STATES]);
+    // A state of PENDING_SETS joins them once its set is in the repository.
+    expect(SET_STATES).toEqual(
+      [...FIXTURE_STATES, ...KAMAJI_STATES].filter((state) => !PENDING_SETS.includes(state.name)),
+    );
     expect(new Set(SET_STATES.map((state) => state.namespace)).size).toBe(SET_STATES.length);
   });
 });
