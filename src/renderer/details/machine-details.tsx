@@ -122,8 +122,9 @@ export interface MachineLinks {
   readonly openCluster: (namespace: string, name: string) => void;
   // Opens the owner of the Machine: the tree of its Cluster at the node of the owner, or that node in the tree.
   readonly openOwner: (owner: Extract<OwnerRead, { state: "found" }>) => void;
-  // Opens a node of the tree of the Cluster of the Machine, a KubeadmConfig that it names: the page of the tree at the
-  // node, or that node in the tree (decided by the maintainer on 2026-12-08).
+  // Opens a node of the tree of the Cluster of the Machine, a KubeadmConfig that it names (decided by the maintainer on
+  // 2026-12-08). Decided while implementing, under the delegation for M2: the page of the tree at the node, or that
+  // node in the tree.
   readonly openNode: (node: string) => void;
   // What the names in a message open.
   readonly messages: MessageLinks;

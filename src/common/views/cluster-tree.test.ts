@@ -1776,6 +1776,84 @@ describe("the reads of the kind of an address whose node the tree does not hold 
       noun: "ClusterClasses",
     });
   });
+
+  it("are unread for a kind that the tree could not read where it reads it, as the node of a reference to an object of that kind says, never read", () => {
+    const BOOTSTRAP = "bootstrap.cluster.x-k8s.io";
+    const refused: ReadFailure = {
+      refused: true,
+      message: 'kubeadmconfigs.bootstrap.cluster.x-k8s.io is forbidden in "x"',
+    };
+    const { index, tree } = sourced("healthy", setOf("healthy"), {
+      failures: { [`${BOOTSTRAP}/KubeadmConfig`]: [refused] },
+    });
+    const unread = {
+      state: "not-read",
+      reason: "kind-not-read",
+      failures: [refused],
+      namespace: HEALTHY,
+      classNamespace: false,
+    };
+
+    // A KubeadmConfig that no Machine of the tree names, as the address of one whose Machine is gone gives it.
+    expect(addressKindRead(index, tree, BOOTSTRAP, "KubeadmConfig", HEALTHY)).toEqual({ state: "unread", unread });
+    // The node of the KubeadmConfig that a Machine of the tree names says the same.
+    expect(
+      (tree.nodes.get(`${BOOTSTRAP}/KubeadmConfig/${HEALTHY}-md-0-m9x7h-m5gtb-2xxxg`) as ReferenceNode).read,
+    ).toEqual(unread);
+    // Every kind alike: the Machines refused, and a kind of a provider whose definition could not be read.
+    const machines = sourced("healthy", setOf("healthy"), { failures: { [`${CORE}/Machine`]: [REFUSED] } });
+
+    expect(addressKindRead(machines.index, machines.tree, CORE, "Machine", HEALTHY)).toEqual({
+      state: "unread",
+      unread: { ...unread, failures: [REFUSED] },
+    });
+
+    const definition: ReadFailure = {
+      refused: true,
+      message: "customresourcedefinitions.apiextensions.k8s.io is forbidden",
+    };
+    const devMachines = sourced("healthy", setOf("healthy"), {
+      resolutions: {
+        "infrastructure.cluster.x-k8s.io/DevMachine": {
+          state: "unresolved",
+          reference: { apiGroup: "", kind: "", name: "" },
+          reason: "definition-refused",
+          failure: definition,
+        },
+      },
+    });
+
+    expect(
+      addressKindRead(devMachines.index, devMachines.tree, "infrastructure.cluster.x-k8s.io", "DevMachine", HEALTHY),
+    ).toEqual({ state: "unread", unread: { ...unread, reason: "definition-refused", failures: [definition] } });
+  });
+
+  it("are unread for the class refused in the namespace that the class reference of the Cluster names, with that namespace", () => {
+    const { index, tree } = sourced("healthy", classIn(CLASSES), {
+      classNamespace: CLASSES,
+      failures: { [`${CORE}/ClusterClass`]: [REFUSED] },
+    });
+
+    expect(addressKindRead(index, tree, CORE, "ClusterClass", CLASSES)).toEqual({
+      state: "unread",
+      unread: {
+        state: "not-read",
+        reason: "kind-not-read",
+        failures: [REFUSED],
+        namespace: CLASSES,
+        classNamespace: true,
+      },
+    });
+  });
+
+  it("are read for a kind read there that holds no such object, which the details say is not in the tree", () => {
+    const { index, tree } = sourced("healthy", setOf("healthy"));
+
+    expect(addressKindRead(index, tree, "bootstrap.cluster.x-k8s.io", "KubeadmConfig", HEALTHY)).toEqual({
+      state: "read",
+    });
+    expect(addressKindRead(index, tree, CORE, "Machine", HEALTHY)).toEqual({ state: "read" });
+  });
 });
 
 describe("the status of each node (P16; SPEC-0003, What it takes and returns)", () => {

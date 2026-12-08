@@ -55,9 +55,11 @@ else:
   there (SPEC-0008, P8), but the KubeadmConfigs: the details open the
   KubeadmConfig of a Machine at its node in the tree of its Cluster, with no
   read of it, and the tree is the one view that lists the kind (SPEC-0008,
-  "Notes and deviations", decided by the maintainer on 2026-12-08); the page
-  holds the read of the providers as the page of the Clusters does (SPEC-0006,
-  P20);
+  "Notes and deviations", decided by the maintainer on 2026-12-08), but for a
+  Cluster whose own reference names a KubeadmConfig, which Cluster API never
+  writes, whose kind is then read as the control plane or the infrastructure
+  cluster that the Cluster names; the page holds the read of the providers as
+  the page of the Clusters does (SPEC-0006, P20);
 - for the details of a Machine whose namespace the page does not read, the
   same in that namespace alone, through stores of the extension's own, which
   the host never holds: the Machines, the Clusters, the three kinds that own a
