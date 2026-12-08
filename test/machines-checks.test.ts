@@ -177,7 +177,7 @@ describe("modelRows, the rows that the model and the cells give the objects read
     for (const resource of Object.values(ROW_KINDS)) expect(resource).toMatch(/^[a-z]+\.v1beta2\.cluster\.x-k8s\.io$/);
   });
 
-  it("gives a row to every Machine of every set at once, the 56 of the default order, each with a Status", () => {
+  it("gives a row to every Machine of every set at once, the 62 of the default order, each with a Status", () => {
     const rows = modelRows(everySet, CAPTURE);
 
     expect(rows.map((row) => `${row.namespace}/${row.expected.name}`).sort()).toEqual([...DEFAULT_ORDER].sort());

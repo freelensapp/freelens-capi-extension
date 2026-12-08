@@ -1,0 +1,438 @@
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KubeadmConfig
+metadata:
+  annotations:
+    machine.cluster.x-k8s.io/certificates-expiry: "2026-12-31T23:58:32Z"
+  creationTimestamp: "2025-12-31T23:58:17Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-rollout-states
+    cluster.x-k8s.io/control-plane: ""
+    cluster.x-k8s.io/control-plane-name: freelens-capi-rollout-states-control-plane
+  name: freelens-capi-rollout-states-control-plane-87dw4
+  namespace: freelens-capi-rollout-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-rollout-states-control-plane-87dw4
+spec:
+  clusterConfiguration:
+    controlPlaneEndpoint: 172.19.0.10:6443
+  initConfiguration:
+    nodeRegistration:
+      kubeletExtraArgs:
+      - name: eviction-hard
+        value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:58:21Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:58:21Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: CertificatesAvailable
+  - lastTransitionTime: "2025-12-31T23:58:21Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: DataSecretAvailable
+  - lastTransitionTime: "2025-12-31T23:58:20Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  dataSecretName: freelens-capi-rollout-states-control-plane-87dw4
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:58:21Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:58:21Z"
+        status: "True"
+        type: CertificatesAvailable
+      - lastTransitionTime: "2025-12-31T23:58:21Z"
+        status: "True"
+        type: DataSecretAvailable
+  initialization:
+    dataSecretCreated: true
+  observedGeneration: 1
+---
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KubeadmConfig
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: KubeadmConfigTemplate.bootstrap.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: freelens-capi-rollout-states-on-delete
+  creationTimestamp: "2025-12-31T23:58:32Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-rollout-states
+    cluster.x-k8s.io/deployment-name: freelens-capi-rollout-states-on-delete
+    cluster.x-k8s.io/set-name: freelens-capi-rollout-states-on-delete-wrd8d
+    machine-template-hash: 2554747086-wrd8d
+  name: freelens-capi-rollout-states-on-delete-wrd8d-44cgs
+  namespace: freelens-capi-rollout-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-rollout-states-on-delete-wrd8d-44cgs
+spec:
+  joinConfiguration:
+    discovery:
+      bootstrapToken:
+        apiServerEndpoint: 172.19.0.10:6443
+        caCertHashes:
+        - sha256:cd74d4e7db92dc9e9af563db68e57d2dabb0036e40849a57479913cd13426c92
+    nodeRegistration:
+      kubeletExtraArgs:
+      - name: eviction-hard
+        value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:58:48Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:58:48Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: CertificatesAvailable
+  - lastTransitionTime: "2025-12-31T23:58:48Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: DataSecretAvailable
+  - lastTransitionTime: "2025-12-31T23:58:34Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  dataSecretName: freelens-capi-rollout-states-on-delete-wrd8d-44cgs
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:58:48Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:58:48Z"
+        status: "True"
+        type: CertificatesAvailable
+      - lastTransitionTime: "2025-12-31T23:58:48Z"
+        status: "True"
+        type: DataSecretAvailable
+  initialization:
+    dataSecretCreated: true
+  observedGeneration: 1
+---
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KubeadmConfig
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: KubeadmConfigTemplate.bootstrap.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: freelens-capi-rollout-states-on-delete
+  creationTimestamp: "2025-12-31T23:58:32Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-rollout-states
+    cluster.x-k8s.io/deployment-name: freelens-capi-rollout-states-on-delete
+    cluster.x-k8s.io/set-name: freelens-capi-rollout-states-on-delete-wrd8d
+    machine-template-hash: 2554747086-wrd8d
+  name: freelens-capi-rollout-states-on-delete-wrd8d-dfvcj
+  namespace: freelens-capi-rollout-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-rollout-states-on-delete-wrd8d-dfvcj
+spec:
+  joinConfiguration:
+    discovery:
+      bootstrapToken:
+        apiServerEndpoint: 172.19.0.10:6443
+        caCertHashes:
+        - sha256:cd74d4e7db92dc9e9af563db68e57d2dabb0036e40849a57479913cd13426c92
+    nodeRegistration:
+      kubeletExtraArgs:
+      - name: eviction-hard
+        value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:58:48Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:58:48Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: CertificatesAvailable
+  - lastTransitionTime: "2025-12-31T23:58:48Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: DataSecretAvailable
+  - lastTransitionTime: "2025-12-31T23:58:34Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  dataSecretName: freelens-capi-rollout-states-on-delete-wrd8d-dfvcj
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:58:48Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:58:48Z"
+        status: "True"
+        type: CertificatesAvailable
+      - lastTransitionTime: "2025-12-31T23:58:48Z"
+        status: "True"
+        type: DataSecretAvailable
+  initialization:
+    dataSecretCreated: true
+  observedGeneration: 1
+---
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KubeadmConfig
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: KubeadmConfigTemplate.bootstrap.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: freelens-capi-rollout-states-paused
+  creationTimestamp: "2025-12-31T23:58:32Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-rollout-states
+    cluster.x-k8s.io/deployment-name: freelens-capi-rollout-states-paused
+    cluster.x-k8s.io/set-name: freelens-capi-rollout-states-paused-jvgt4
+    machine-template-hash: 3372893994-jvgt4
+  name: freelens-capi-rollout-states-paused-jvgt4-xsd57
+  namespace: freelens-capi-rollout-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-rollout-states-paused-jvgt4-xsd57
+spec:
+  joinConfiguration:
+    discovery:
+      bootstrapToken:
+        apiServerEndpoint: 172.19.0.10:6443
+        caCertHashes:
+        - sha256:cd74d4e7db92dc9e9af563db68e57d2dabb0036e40849a57479913cd13426c92
+    nodeRegistration:
+      kubeletExtraArgs:
+      - name: eviction-hard
+        value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:58:48Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:58:48Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: CertificatesAvailable
+  - lastTransitionTime: "2025-12-31T23:58:48Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: DataSecretAvailable
+  - lastTransitionTime: "2025-12-31T23:58:34Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  dataSecretName: freelens-capi-rollout-states-paused-jvgt4-xsd57
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:58:48Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:58:48Z"
+        status: "True"
+        type: CertificatesAvailable
+      - lastTransitionTime: "2025-12-31T23:58:48Z"
+        status: "True"
+        type: DataSecretAvailable
+  initialization:
+    dataSecretCreated: true
+  observedGeneration: 1
+---
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KubeadmConfig
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: KubeadmConfigTemplate.bootstrap.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: freelens-capi-rollout-states-percentages
+  creationTimestamp: "2025-12-31T23:58:32Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-rollout-states
+    cluster.x-k8s.io/deployment-name: freelens-capi-rollout-states-percentages
+    cluster.x-k8s.io/set-name: freelens-capi-rollout-states-percentages-6zn7d
+    machine-template-hash: 1710194886-6zn7d
+  name: freelens-capi-rollout-states-percentages-6zn7d-l6bqz
+  namespace: freelens-capi-rollout-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-rollout-states-percentages-6zn7d-l6bqz
+spec:
+  joinConfiguration:
+    discovery:
+      bootstrapToken:
+        apiServerEndpoint: 172.19.0.10:6443
+        caCertHashes:
+        - sha256:cd74d4e7db92dc9e9af563db68e57d2dabb0036e40849a57479913cd13426c92
+    nodeRegistration:
+      kubeletExtraArgs:
+      - name: eviction-hard
+        value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:58:48Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:58:48Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: CertificatesAvailable
+  - lastTransitionTime: "2025-12-31T23:58:48Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: DataSecretAvailable
+  - lastTransitionTime: "2025-12-31T23:58:34Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  dataSecretName: freelens-capi-rollout-states-percentages-6zn7d-l6bqz
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:58:48Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:58:48Z"
+        status: "True"
+        type: CertificatesAvailable
+      - lastTransitionTime: "2025-12-31T23:58:48Z"
+        status: "True"
+        type: DataSecretAvailable
+  initialization:
+    dataSecretCreated: true
+  observedGeneration: 1
+---
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KubeadmConfig
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: KubeadmConfigTemplate.bootstrap.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: freelens-capi-rollout-states-percentages
+  creationTimestamp: "2025-12-31T23:58:32Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-rollout-states
+    cluster.x-k8s.io/deployment-name: freelens-capi-rollout-states-percentages
+    cluster.x-k8s.io/set-name: freelens-capi-rollout-states-percentages-6zn7d
+    machine-template-hash: 1710194886-6zn7d
+  name: freelens-capi-rollout-states-percentages-6zn7d-ps7t6
+  namespace: freelens-capi-rollout-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-rollout-states-percentages-6zn7d-ps7t6
+spec:
+  joinConfiguration:
+    discovery:
+      bootstrapToken:
+        apiServerEndpoint: 172.19.0.10:6443
+        caCertHashes:
+        - sha256:cd74d4e7db92dc9e9af563db68e57d2dabb0036e40849a57479913cd13426c92
+    nodeRegistration:
+      kubeletExtraArgs:
+      - name: eviction-hard
+        value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:58:48Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:58:48Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: CertificatesAvailable
+  - lastTransitionTime: "2025-12-31T23:58:48Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: DataSecretAvailable
+  - lastTransitionTime: "2025-12-31T23:58:34Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  dataSecretName: freelens-capi-rollout-states-percentages-6zn7d-ps7t6
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:58:48Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:58:48Z"
+        status: "True"
+        type: CertificatesAvailable
+      - lastTransitionTime: "2025-12-31T23:58:48Z"
+        status: "True"
+        type: DataSecretAvailable
+  initialization:
+    dataSecretCreated: true
+  observedGeneration: 1

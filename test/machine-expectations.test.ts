@@ -426,11 +426,11 @@ describe("the default order that the session of the Machines expects (P3)", () =
     CAPTURE,
   );
 
-  it("is the order of the Cluster column over the Machines of every set that holds some, 56 of 26 sets", () => {
-    expect(withMachines).toHaveLength(26);
-    expect(rows).toHaveLength(56);
+  it("is the order of the Cluster column over the Machines of every set that holds some, 62 of 27 sets", () => {
+    expect(withMachines).toHaveLength(27);
+    expect(rows).toHaveLength(62);
     expect([...rows].sort(byClusterColumn).map(addressOf)).toEqual(DEFAULT_ORDER);
-    expect(new Set(DEFAULT_ORDER).size).toBe(56);
+    expect(new Set(DEFAULT_ORDER).size).toBe(62);
   });
 
   it("holds the rows of each set of the expectations together, in the order in which the expectations write them", () => {

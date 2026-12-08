@@ -8,11 +8,25 @@ import {
   REFUSAL,
   source,
 } from "../../../test/provider-sources";
-import { clusterContextOf, clusterPartsOf, clusterRowOf, contextVersions, indexContext, StatusMemo } from "./context";
+import {
+  clusterContextOf,
+  clusterPartsOf,
+  clusterRowOf,
+  contextVersions,
+  indexContext,
+  machinePoolRowOf,
+  StatusMemo,
+} from "./context";
 import { NO_READS, reduceReads } from "./read-state";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
-import type { ClusterObject, KubeObjectData, OperatorProviderObject, StatusContext } from "../status/index";
+import type {
+  ClusterObject,
+  KubeObjectData,
+  MachinePoolObject,
+  OperatorProviderObject,
+  StatusContext,
+} from "../status/index";
 import type { ContextObjects } from "./context";
 import type { ProvidersObjects } from "./providers";
 import type { ReadEvent, ReadFailure, ReadsState } from "./read-state";
@@ -1071,5 +1085,220 @@ describe("the key of the indexes and the infrastructure clusters", () => {
     expect(contextVersions(withDev([...devClusters]))).toBe(versions);
     expect(contextVersions(withDev([]))).not.toBe(versions);
     expect(contextVersions(withDev(devClusters, { ...resolution, state: "pending" } as never))).not.toBe(versions);
+  });
+});
+
+describe("the row of a MachinePool of its own list (SPEC-0010, What the view reads; SPEC-0003, P10)", () => {
+  const CLUSTERS = "/apis/cluster.x-k8s.io/v1beta2/clusters";
+  const EVERY_KEY = [...Object.values(KEYS), CLUSTERS];
+  const POOL_NAME = "cluster.x-k8s.io/pool-name";
+
+  // The objects of the context as the page of the MachinePools gives them: those of the list of the Clusters, and the
+  // Clusters, which the model of a pool takes as its `cluster`.
+  function poolObjects(
+    objects: readonly KubeObjectData[],
+    reads: ReadsState,
+    options: { clustersKey?: string | undefined; providers?: ProvidersObjects } = {},
+  ): ContextObjects {
+    return {
+      ...objectsOf(objects, reads, options.providers ?? READ_NO_DEPLOYMENT),
+      clusters: {
+        key: "clustersKey" in options ? options.clustersKey : CLUSTERS,
+        items: objects.filter((object) => object.kind === "Cluster") as never[],
+      },
+    };
+  }
+
+  function poolOf(objects: readonly KubeObjectData[]): MachinePoolObject {
+    return ofKind<MachinePoolObject>(objects as KubeObject[], "MachinePool")[0];
+  }
+
+  it.each([
+    ["machine-pools", "Unhealthy"],
+    ["machine-pool-without-machines", "Unknown"],
+    ["no-status", "Unknown"],
+  ])("gives the pool of %s the same status as the part of the row of its Cluster", (state, health) => {
+    const objects = fixtureSet(state);
+    const index = indexContext(poolObjects(objects, readsOf(namespacesOf(objects), { keys: EVERY_KEY })));
+    const pool = poolOf(objects);
+    const [cluster] = ofKind<ClusterObject>(objects, "Cluster");
+    const row = machinePoolRowOf(index, pool, CAPTURE, new StatusMemo());
+    const parts = clusterContextOf(index, cluster, CAPTURE, new StatusMemo()).parts.machinePools;
+    const part = typeof parts === "string" ? undefined : parts.find((each) => each.object === pool);
+
+    expect(part).toBeDefined();
+    expect(row.status).toEqual(part?.status);
+    expect(row.status.health).toMatchObject({ health });
+    expect(row.pool).toBe(pool);
+    expect(row.cluster).toEqual({ object: cluster });
+    expect(row.inputs).toEqual({ cluster: "given", machines: "given", healthChecks: "given", controllers: "given" });
+    expect(row.pending).toBe(false);
+    expect(row.conditions.state).toBe("read");
+  });
+
+  it("gives the pool of machine-pool-without-machines the note of the model, and the pool of machine-pools none", () => {
+    const noted = (state: string) => {
+      const objects = fixtureSet(state);
+      const index = indexContext(poolObjects(objects, readsOf(namespacesOf(objects), { keys: EVERY_KEY })));
+
+      return machinePoolRowOf(index, poolOf(objects), CAPTURE, new StatusMemo()).status.notes.map((note) => note.code);
+    };
+
+    expect(noted("machine-pool-without-machines")).toContain("no-machine");
+    expect(noted("machine-pools")).not.toContain("no-machine");
+  });
+
+  it.each([
+    ["machines", KEYS.machines],
+    ["cluster", CLUSTERS],
+    ["healthChecks", KEYS.healthChecks],
+  ] as const)("is pending while the %s of its namespace load, with no mark computed without them", (input, key) => {
+    const objects = fixtureSet("machine-pools");
+    const reads = readsOf(namespacesOf(objects), { keys: EVERY_KEY.filter((each) => each !== key) });
+    const row = machinePoolRowOf(indexContext(poolObjects(objects, reads)), poolOf(objects), CAPTURE, new StatusMemo());
+
+    expect(row.pending).toBe(true);
+    expect(row.inputs[input]).toBe("pending");
+    if (input === "cluster") expect(row.cluster).toBe("pending");
+  });
+
+  it("is pending while the read of the providers has not answered", () => {
+    const objects = fixtureSet("machine-pools");
+    const index = indexContext(
+      poolObjects(objects, readsOf(namespacesOf(objects), { keys: EVERY_KEY }), {
+        providers: providersOf(source("deployments", [], { state: "pending" })),
+      }),
+    );
+    const row = machinePoolRowOf(index, poolOf(objects), CAPTURE, new StatusMemo());
+
+    expect(row.inputs.controllers).toBe("pending");
+    expect(row.pending).toBe(true);
+  });
+
+  it("gives no Machines when they were not read, and the model notes it, never a pool with no Machines", () => {
+    const objects = fixtureSet("machine-pool-without-machines");
+    const refused: ReadFailure = { refused: true, message: "machines.cluster.x-k8s.io is forbidden" };
+    const reads = readsOf(namespacesOf(objects), { keys: EVERY_KEY, failures: { [KEYS.machines]: [refused] } });
+    const row = machinePoolRowOf(indexContext(poolObjects(objects, reads)), poolOf(objects), CAPTURE, new StatusMemo());
+
+    expect(row.inputs.machines).toBe("held");
+    expect(row.pending).toBe(false);
+    expect(row.status.notes).toContainEqual({ code: "input-not-given", input: "machines" });
+    expect(row.status.notes.map((note) => note.code)).not.toContain("no-machine");
+    expect(row.status.health).toMatchObject({ health: "Unknown" });
+  });
+
+  it("tells a Cluster that is not found, not read and not served apart, and gives the model none", () => {
+    const objects = fixtureSet("machine-pools") as KubeObjectData[];
+    const namespaces = namespacesOf(objects);
+    const pool = poolOf(objects);
+    const read = readsOf(namespaces, { keys: EVERY_KEY });
+    const rowWith = (contextObjects: ContextObjects, of: MachinePoolObject = pool) =>
+      machinePoolRowOf(indexContext(contextObjects), of, CAPTURE, new StatusMemo());
+    const elsewhere = { ...pool, spec: { ...pool.spec, clusterName: "another" } };
+    const notFound = rowWith(
+      poolObjects(
+        objects.map((object) => (object === pool ? elsewhere : object)),
+        read,
+      ),
+      elsewhere,
+    );
+    const notRead = rowWith(poolObjects(objects, readsOf(namespaces, { keys: EVERY_KEY, filter: ["elsewhere"] })));
+    const notServed = rowWith(poolObjects(objects, read, { clustersKey: undefined }));
+
+    expect(notFound.cluster).toBe("not-found");
+    expect(notRead.cluster).toBe("not-read");
+    expect(notServed.cluster).toBe("not-served");
+    for (const row of [notFound, notRead, notServed]) {
+      expect(row.inputs.cluster).toBe("not-read");
+      expect(row.status.notes).toContainEqual({ code: "input-not-given", input: "cluster" });
+    }
+  });
+
+  it("leaves out a Machine that carries the label of the pool and has another controller", () => {
+    const objects = fixtureSet("machine-pools");
+    const pool = poolOf(objects);
+    const [own] = (objects as KubeObjectData[]).filter(
+      (object) => object.kind === "Machine" && object.metadata.labels?.[POOL_NAME] === pool.metadata.name,
+    );
+    const stranger: KubeObjectData = {
+      ...own,
+      metadata: {
+        ...own.metadata,
+        name: "stranger",
+        ownerReferences: [
+          { apiVersion: "cluster.x-k8s.io/v1beta2", kind: "MachineSet", name: "a-set", controller: true },
+        ],
+      },
+    } as KubeObjectData;
+    const rowOf = (all: readonly KubeObjectData[], memo = new StatusMemo()) => {
+      machinePoolRowOf(
+        indexContext(poolObjects(all, readsOf(namespacesOf(all), { keys: EVERY_KEY }))),
+        pool,
+        CAPTURE,
+        memo,
+      );
+      return memo;
+    };
+
+    expect(own).toBeDefined();
+    // The stranger changes nothing of the key of the result: with the same memo, nothing is computed again.
+    const memo = rowOf(objects);
+
+    expect(memo.computed).toBe(1);
+    rowOf([...objects, stranger], memo);
+    expect(memo.computed).toBe(1);
+    // A Machine that the pool controls does: the result is computed again.
+    const second = { ...own, metadata: { ...own.metadata, name: "second" } } as KubeObjectData;
+
+    rowOf([...objects, second], memo);
+    expect(memo.computed).toBe(2);
+  });
+
+  it("finds the Machines of a pool whose name is longer than 63 characters by their owner references", () => {
+    const objects = fixtureSet("machine-pools") as KubeObjectData[];
+    const pool = poolOf(objects);
+    const long = `${"a-long-name-of-a-machine-pool-".repeat(3)}mp-0`;
+    const renamed = { ...pool, metadata: { ...pool.metadata, name: long } } as MachinePoolObject;
+    const all = objects.map((object) => {
+      if (object === pool) return renamed;
+      if (object.kind !== "Machine" || object.metadata.labels?.[POOL_NAME] !== pool.metadata.name) return object;
+      // The label holds a hash of a name that it cannot hold; the owner reference holds the name.
+      return {
+        ...object,
+        metadata: {
+          ...object.metadata,
+          labels: { ...object.metadata.labels, [POOL_NAME]: "hash-0123456789" },
+          ownerReferences: object.metadata.ownerReferences?.map((owner) =>
+            owner.kind === "MachinePool" ? { ...owner, name: long } : owner,
+          ),
+        },
+      } as KubeObjectData;
+    });
+    const index = indexContext(poolObjects(all, readsOf(namespacesOf(all), { keys: EVERY_KEY })));
+    const row = machinePoolRowOf(index, renamed, CAPTURE, new StatusMemo());
+
+    expect(long.length).toBeGreaterThan(63);
+    expect(row.inputs.machines).toBe("given");
+    expect(row.status.notes.map((note) => note.code)).not.toContain("no-machine");
+    expect(row.status.health).toMatchObject({ health: "Unhealthy" });
+  });
+
+  it("keeps the result while its key holds, and computes it again when a Machine of the pool changes", () => {
+    const objects = fixtureSet("machine-pools") as KubeObjectData[];
+    const pool = poolOf(objects);
+    const memo = new StatusMemo();
+    const reads = readsOf(namespacesOf(objects), { keys: EVERY_KEY });
+    const bumped = objects.map((object) =>
+      object.kind === "Machine" && object.metadata.labels?.[POOL_NAME] === pool.metadata.name
+        ? ({ ...object, metadata: hostMetadata({ ...object.metadata, resourceVersion: "2" }) } as KubeObjectData)
+        : object,
+    );
+
+    machinePoolRowOf(indexContext(poolObjects(objects, reads)), pool, CAPTURE, memo);
+    machinePoolRowOf(indexContext(poolObjects(objects, reads)), pool, CAPTURE, memo);
+    expect(memo.computed).toBe(1);
+    machinePoolRowOf(indexContext(poolObjects(bumped, reads)), pool, CAPTURE, memo);
+    expect(memo.computed).toBe(2);
   });
 });

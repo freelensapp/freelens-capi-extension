@@ -27,11 +27,15 @@ import {
   printedObjects,
 } from "./fixtures.mts";
 import {
+  AUTOSCALER_MAX_SIZE,
+  AUTOSCALER_MIN_SIZE,
   clusterWithoutTopology,
+  clusterWithRolloutStates,
   FOREIGN_PROVIDER_ID,
   kindnetLabelArgument,
   machineSetWithoutNode,
   objectsWithoutStatus,
+  rolloutStatesDeployments,
 } from "./manifests.mts";
 
 import type { KubeObject } from "./fixtures.mts";
@@ -251,6 +255,18 @@ export function healthChecksPending(objects: readonly KubeObject[]): string | un
   return undefined;
 }
 
+// What keeps an object from being healthy: a Machine without a Node, or a condition away from its normal value, True
+// for a positive one, False for a negative one.
+function notNormal(object: KubeObject): string | undefined {
+  if (object.kind === "Machine" && !object.status?.nodeRef) return `${name(object)} has no Node`;
+  for (const item of conditionsOf(object)) {
+    if (item.status !== (NEGATIVE_CONDITIONS.has(item.type) ? "False" : "True")) {
+      return `${name(object)} reports ${item.type} ${item.status}${item.reason ? ` ${item.reason}` : ""}`;
+    }
+  }
+  return undefined;
+}
+
 // What keeps a workload cluster from being healthy: its Cluster not Available, a Machine without a Node, a
 // condition of any object away from its normal value, True for a positive one, False for a negative one, or
 // a MachineHealthCheck that does not report every Machine it targets healthy.
@@ -259,14 +275,257 @@ export function notHealthy(objects: readonly KubeObject[]): string | undefined {
 
   if (!is(cluster, "Available", "True")) return "the Cluster does not report Available True";
   for (const object of objects) {
-    if (object.kind === "Machine" && !object.status?.nodeRef) return `${name(object)} has no Node`;
-    for (const item of conditionsOf(object)) {
-      if (item.status !== (NEGATIVE_CONDITIONS.has(item.type) ? "False" : "True")) {
-        return `${name(object)} reports ${item.type} ${item.status}${item.reason ? ` ${item.reason}` : ""}`;
-      }
-    }
+    const problem = notNormal(object);
+
+    if (problem) return problem;
   }
   return healthChecksPending(objects);
+}
+
+// The annotation of an old MachineSet of a MachineDeployment under `OnDelete`, by which it creates no Machine
+// (api/core/v1beta2/common_types.go:115-118;
+// core/reconcilers/machinedeployment/machinedeployment_rollout_planner.go:207-211).
+export const DISABLE_MACHINE_CREATE = "cluster.x-k8s.io/disable-machine-create";
+// The revision of a MachineSet, and of its MachineDeployment, which carries that of its new MachineSet
+// (api/core/v1beta2/machinedeployment_types.go:47;
+// core/reconcilers/machinedeployment/machinedeployment_controller.go:455-461).
+export const REVISION = "machinedeployment.clusters.x-k8s.io/revision";
+// The one line that the Machine controller writes in `UpToDate` `False` of a Machine whose MachineSet was created before
+// the passed `spec.rollout.after` of its MachineDeployment, and that `RollingOut` of the MachineDeployment lists after
+// the line that counts its Machines (core/reconcilers/machine/machine_controller_status.go:699-713;
+// core/reconcilers/machinedeployment/machinedeployment_status.go:190-242).
+export const ROLLOUT_AFTER_EXPIRED = "* MachineDeployment spec.rolloutAfter expired";
+
+// The time of a field of an object, as Kubernetes writes it, in milliseconds, or NaN.
+function timeOf(value: unknown): number {
+  return typeof value === "string" ? Date.parse(value) : Number.NaN;
+}
+
+function deploymentNamed(objects: readonly KubeObject[], deployment: string): KubeObject | undefined {
+  return ofKind(objects, "MachineDeployment").find((object) => object.metadata.name === deployment);
+}
+
+function rolloutAfterOf(deployment: KubeObject): string | undefined {
+  return (deployment.spec?.rollout as { after?: string } | undefined)?.after;
+}
+
+// Whether an object was created before an instant, as the controllers compare a creation with `spec.rollout.after`:
+// strictly, a MachineSet created at the instant being one created after it
+// (core/reconcilers/machinedeployment/mdutil/util.go:478-484, 518-522).
+function createdBefore(object: KubeObject, instant: string | undefined): boolean {
+  return timeOf(object.metadata.creationTimestamp) < timeOf(instant);
+}
+
+// Whether a condition of an object has a status and, among the lines of its message, a line.
+function saysLine(object: KubeObject | undefined, type: string, status: string, line: string): boolean {
+  return is(object, type, status) && (condition(object, type)?.message?.split("\n") ?? []).includes(line);
+}
+
+// Why `spec.rollout.after` of a MachineDeployment cannot be set to an instant yet, or undefined when it can. The
+// instant makes old every MachineSet created before it, and asks for one created after it
+// (core/reconcilers/machinedeployment/mdutil/util.go:472-476, 518-535), so a MachineSet that the MachineDeployment
+// controls and that was created at the instant or later would be taken for the new one, with no rollout. `paused`
+// says whether the MachineDeployment is to hold `spec.paused` true when the instant is set, which the scripts write
+// themselves, or not, when `clusterctl alpha rollout restart` writes it, which refuses a paused one
+// (cmd/clusterctl/client/alpha/rollout_restarter.go:39-41).
+export function rolloutAfterRefusal(
+  objects: readonly KubeObject[],
+  deployment: string,
+  instant: string,
+  paused: boolean,
+): string | undefined {
+  const found = deploymentNamed(objects, deployment);
+
+  if (!found) return `there is no MachineDeployment ${deployment}`;
+
+  const sets = ownedBy(objects, found, "MachineSet");
+  const late = sets.find((set) => !createdBefore(set, instant));
+
+  if (!sets.length) return `${name(found)} has no MachineSet`;
+  if (late) return `${name(late)} was not created before ${instant}`;
+  if ((found.spec?.paused === true) !== paused) {
+    return `${name(found)} ${paused ? "does not hold" : "holds"} spec.paused true`;
+  }
+  return undefined;
+}
+
+// What keeps the MachineDeployment under `OnDelete` of `rollout-states` from its state (SPEC-0009, P14): a passed
+// `spec.rollout.after`, one old MachineSet, created before it, which carries DISABLE_MACHINE_CREATE `true` and holds
+// every Machine, one new MachineSet, created after it, which asks for none and whose revision the MachineDeployment
+// carries, each Machine `UpToDate` `False` with ROLLOUT_AFTER_EXPIRED, and the MachineDeployment `RollingOut` `True`
+// with that line (fact 5; core/reconcilers/machinedeployment/machinedeployment_rollout_planner.go:141-158, 207-211;
+// core/reconcilers/machinedeployment/mdutil/util.go:665-695).
+export function onDeleteRolloutPending(objects: readonly KubeObject[], deployment: string): string | undefined {
+  const found = deploymentNamed(objects, deployment);
+
+  if (!found) return `there is no MachineDeployment ${deployment}`;
+
+  const after = rolloutAfterOf(found);
+  const sets = ownedBy(objects, found, "MachineSet");
+  const old = sets.filter((set) => createdBefore(set, after));
+  const current = sets.filter((set) => !createdBefore(set, after));
+  const machines = machinesOf(objects, found);
+
+  if (!after) return `${name(found)} has no spec.rollout.after`;
+  if (old.length !== 1 || current.length !== 1) {
+    return `${name(found)} has ${old.length} MachineSets created before spec.rollout.after and ${current.length} after it, not one of each`;
+  }
+  if (old[0].metadata.annotations?.[DISABLE_MACHINE_CREATE] !== "true") {
+    return `${name(old[0])} does not carry ${DISABLE_MACHINE_CREATE} true`;
+  }
+  if (current[0].spec?.replicas !== 0) return `${name(current[0])} does not ask for 0 Machines`;
+
+  const revision = current[0].metadata.annotations?.[REVISION];
+
+  if (!revision || found.metadata.annotations?.[REVISION] !== revision) {
+    return `${name(found)} does not carry the revision of ${name(current[0])}`;
+  }
+  if (machines.length !== found.spec?.replicas || ownedBy(machines, old[0], "Machine").length !== machines.length) {
+    return `the Machines of ${name(found)} are not its ${found.spec?.replicas} replicas, all of ${name(old[0])}`;
+  }
+  return rolloutAfterExpired(found, machines);
+}
+
+// What keeps a MachineDeployment and its Machines from saying that its passed `spec.rollout.after` makes them old:
+// each Machine `UpToDate` `False` with ROLLOUT_AFTER_EXPIRED, and the MachineDeployment `RollingOut` `True` with it.
+function rolloutAfterExpired(deployment: KubeObject, machines: readonly KubeObject[]): string | undefined {
+  const stale = machines.find((machine) => !saysLine(machine, "UpToDate", "False", ROLLOUT_AFTER_EXPIRED));
+
+  if (stale) return `${name(stale)} does not report UpToDate False with the line ${ROLLOUT_AFTER_EXPIRED}`;
+  return saysLine(deployment, "RollingOut", "True", ROLLOUT_AFTER_EXPIRED)
+    ? undefined
+    : `${name(deployment)} does not report RollingOut True with the line ${ROLLOUT_AFTER_EXPIRED}`;
+}
+
+// What keeps the MachineDeployment of `rollout-states` whose rollouts are paused from its state (SPEC-0009, P14):
+// `spec.paused` true, a passed `spec.rollout.after`, its one MachineSet, created before it, and no new one, which a
+// paused MachineDeployment does not create, its Machine `UpToDate` `False` with ROLLOUT_AFTER_EXPIRED, which the
+// Machine controller writes with no read of the pause, and `RollingOut` `True` with that line, which the
+// MachineDeployment still writes (facts 5 and 9;
+// core/reconcilers/machinedeployment/machinedeployment_controller.go:331-333;
+// core/reconcilers/machinedeployment/machinedeployment_sync.go:40-50;
+// core/reconcilers/machinedeployment/machinedeployment_rollout_planner.go:141-144;
+// core/reconcilers/machine/machine_controller_status.go:658-713). An inference of P14, which the capture shows.
+export function pausedRolloutPending(objects: readonly KubeObject[], deployment: string): string | undefined {
+  const found = deploymentNamed(objects, deployment);
+
+  if (!found) return `there is no MachineDeployment ${deployment}`;
+
+  const after = rolloutAfterOf(found);
+  const sets = ownedBy(objects, found, "MachineSet");
+  const machines = machinesOf(objects, found);
+
+  if (found.spec?.paused !== true) return `${name(found)} does not hold spec.paused true`;
+  if (!after) return `${name(found)} has no spec.rollout.after`;
+  if (sets.length !== 1 || !createdBefore(sets[0], after)) {
+    return `${name(found)} does not have one MachineSet, created before spec.rollout.after`;
+  }
+  if (machines.length !== found.spec?.replicas || ownedBy(machines, sets[0], "Machine").length !== machines.length) {
+    return `the Machines of ${name(found)} are not its ${found.spec?.replicas} replicas, all of ${name(sets[0])}`;
+  }
+  return rolloutAfterExpired(found, machines);
+}
+
+// What keeps the MachineDeployment of `rollout-states` whose numbers are percentages from resting (SPEC-0009, P14): one
+// MachineSet, as many Machines as its replicas, each with a Node, and every condition of the three kinds at its normal
+// value.
+export function restingPending(objects: readonly KubeObject[], deployment: string): string | undefined {
+  const found = deploymentNamed(objects, deployment);
+
+  if (!found) return `there is no MachineDeployment ${deployment}`;
+
+  const sets = ownedBy(objects, found, "MachineSet");
+  const machines = machinesOf(objects, found);
+
+  if (sets.length !== 1) return `${name(found)} does not have one MachineSet`;
+  if (machines.length !== found.spec?.replicas)
+    return `${name(found)} does not have its ${found.spec?.replicas} Machines`;
+  for (const object of [found, ...sets, ...machines]) {
+    const problem = notNormal(object);
+
+    if (problem) return problem;
+  }
+  return undefined;
+}
+
+// What keeps the Cluster of `rollout-states` from its state: each of its three MachineDeployments in its own.
+export function rolloutStatesPending(objects: readonly KubeObject[], cluster: string): string | undefined {
+  const deployments = rolloutStatesDeployments(cluster);
+
+  return (
+    onDeleteRolloutPending(objects, deployments.onDelete) ??
+    pausedRolloutPending(objects, deployments.paused) ??
+    restingPending(objects, deployments.percentages)
+  );
+}
+
+// Why the Cluster of `rollout-states` can no longer reach its state: a worker deleting, which no step of the capture
+// asks for; a new MachineSet of the MachineDeployment under `OnDelete` that asks for a Machine, which that strategy
+// creates only for one that is deleted; or a second MachineSet of either other MachineDeployment, a rollout that the
+// pause did not hold, or one that nothing asked for.
+export function rolloutStatesMissed(objects: readonly KubeObject[], cluster: string): string | undefined {
+  const deployments = rolloutStatesDeployments(cluster);
+
+  for (const deployment of Object.values(deployments)) {
+    const found = deploymentNamed(objects, deployment);
+    const machine = machinesOf(objects, found).find(deleting);
+
+    if (machine) return `${name(machine)} is deleting`;
+    if (!found) continue;
+
+    const sets = ownedBy(objects, found, "MachineSet");
+
+    if (deployment === deployments.onDelete) {
+      const asking = sets.find(
+        (set) => !createdBefore(set, rolloutAfterOf(found)) && Number(set.spec?.replicas ?? 0) > 0,
+      );
+
+      if (rolloutAfterOf(found) && asking)
+        return `${name(asking)}, the new MachineSet under OnDelete, asks for Machines`;
+    } else if (sets.length > 1) {
+      return deployment === deployments.paused
+        ? `the pause did not hold the rollout: ${name(found)} has ${sets.length} MachineSets`
+        : `${name(found)} rolls out, with ${sets.length} MachineSets`;
+    }
+  }
+  return undefined;
+}
+
+// What the capture of `rollout-states` says of the revision of its paused MachineDeployment, which SPEC-0009, P14 asks
+// it to record: empty, the inference of fact 5 holds; anything else refutes it.
+export function pausedRevisionRecord(objects: readonly KubeObject[], deployment: string): string {
+  const found = deploymentNamed(objects, deployment);
+  const revision = found?.metadata.annotations?.[REVISION];
+
+  if (!found) return `there is no MachineDeployment ${deployment}`;
+  if (revision === undefined) return `${name(found)} carries no annotation ${REVISION}`;
+  return `${name(found)} carries ${REVISION} ${JSON.stringify(revision)}: ${revision === "" ? "empty, the inference of fact 5 of SPEC-0009 holds" : "not empty, the inference of fact 5 of SPEC-0009 is refuted"}`;
+}
+
+// A condition of an object as the log says it: its status, its reason and its message, whose lines JSON keeps on one.
+function conditionRecord(object: KubeObject, type: string): string {
+  const found = condition(object, type);
+
+  if (!found) return `${name(object)} has no condition ${type}`;
+  return `${name(object)} reports ${type} ${found.status}${found.reason ? ` ${found.reason}` : ""}${found.message ? ` ${JSON.stringify(found.message)}` : ""}`;
+}
+
+// What a reading says of the conditions that the inferences of P14 rest on, which the capture of `rollout-states` writes
+// in its log when it fails, with the revision of pausedRevisionRecord: `RollingOut` of its paused MachineDeployment and
+// `UpToDate` of each of its Machines.
+export function pausedConditionsRecord(objects: readonly KubeObject[], deployment: string): string {
+  const found = deploymentNamed(objects, deployment);
+
+  if (!found) return `there is no MachineDeployment ${deployment}`;
+
+  const machines = machinesOf(objects, found);
+
+  return [
+    conditionRecord(found, "RollingOut"),
+    ...(machines.length
+      ? machines.map((machine) => conditionRecord(machine, "UpToDate"))
+      : [`${name(found)} has no Machine`]),
+  ].join("; ");
 }
 
 // A time as Kubernetes writes it, in whole seconds.
@@ -290,6 +549,23 @@ export function readNamespace(
       items: KubeObject[];
     }
   ).items;
+}
+
+// The objects of a namespace, read again after a reading that failed, 2 seconds apart, `readings` times at most, for a
+// step that reads outside the wait of `waitFor`: one error of the API server does not end a capture that has waited for
+// its workload cluster.
+async function readNamespaceAgain(project: NamespaceReader, namespace: string, readings = 3): Promise<KubeObject[]> {
+  for (let reading = 1; ; reading++) {
+    try {
+      return readNamespace(project.kubectl, namespace, project.resources);
+    } catch (error) {
+      if (reading >= readings) throw error;
+      project.log(
+        `${namespace}: the objects could not be read, and are read again: ${error instanceof Error ? error.message : error}`,
+      );
+      await (project.pause ?? delay)(2_000);
+    }
+  }
 }
 
 // The version of each object of a reading, by its key.
@@ -523,6 +799,36 @@ function annotate(project: RealProject, namespace: string, machine: KubeObject, 
     ...annotations.map((annotation) => `${annotation}=`),
     "--overwrite",
   ]);
+}
+
+function patchDeployment(project: RealProject, namespace: string, deployment: string, patch: unknown): void {
+  project.kubectl([
+    ...["patch", MACHINE_DEPLOYMENT, deployment, "--namespace", namespace],
+    ...["--type", "merge", "--patch", JSON.stringify(patch)],
+  ]);
+}
+
+// The MachineDeployments of `rollout-states`, in its namespace, whose name is that of its Cluster.
+const ROLLOUT_STATES = rolloutStatesDeployments("freelens-capi-rollout-states");
+
+// Writes in the log what P14 asks the capture of `rollout-states` to record of its paused MachineDeployment, from a
+// reading made after the capture failed and before `capture` removes the workload cluster: its revision, and the
+// conditions of pausedConditionsRecord. A reading that fails is said, and leaves the failure of the capture as it was.
+async function recordPausedAfterFailure(
+  project: NamespaceReader,
+  namespace: string,
+  deployment: string,
+): Promise<void> {
+  try {
+    const objects = await readNamespaceAgain(project, namespace);
+
+    project.log(`${namespace}: after the failure, ${pausedRevisionRecord(objects, deployment)}`);
+    project.log(`${namespace}: after the failure, ${pausedConditionsRecord(objects, deployment)}`);
+  } catch (error) {
+    project.log(
+      `${namespace}: after the failure, the objects could not be read for the record of ${deployment}: ${error instanceof Error ? error.message : error}`,
+    );
+  }
 }
 
 // Every condition of the objects that follow the pause of their Cluster: all of them but a ClusterClass and a
@@ -976,6 +1282,61 @@ export const FIXTURE_STATES: readonly FixtureState[] = [
         },
         minutes: 5,
       });
+    },
+  },
+  {
+    name: "rollout-states",
+    namespace: "freelens-capi-rollout-states",
+    title: "The states of a MachineDeployment that no other set holds",
+    how: `A Cluster without a managed topology, written by the scripts from the schemas of the release as that of \`without-topology\` is, with a DevCluster, a KubeadmControlPlane of one Machine and kindnet applied by a ClusterResourceSet, and three MachineDeployments in the place of its one, each with templates of its own: \`${ROLLOUT_STATES.onDelete}\`, of 2 replicas under the strategy \`OnDelete\`; \`${ROLLOUT_STATES.paused}\`, of 1 replica; and \`${ROLLOUT_STATES.percentages}\`, of 2 replicas, whose \`maxSurge\` and \`maxUnavailable\` are \`25%\`, which carries the annotations of the autoscaler \`${AUTOSCALER_MIN_SIZE}\` \`1\` and \`${AUTOSCALER_MAX_SIZE}\` \`5\`, and whose \`spec.remediation.maxInFlight\` is \`20%\`. Once every condition of every object is at its normal value, \`clusterctl alpha rollout restart\` of the first sets its \`spec.rollout.after\` to the present, and the scripts set \`spec.paused\` of the second to \`true\` with a patch, then its \`spec.rollout.after\` to the present with another, the field that the restart writes, since the tool refuses to restart a paused MachineDeployment. No template changes. Captured once the first has an old MachineSet, created before that instant, which carries \`${DISABLE_MACHINE_CREATE}\` \`true\` and holds both Machines, and a new one, which holds none, the second has no new MachineSet, each reports \`RollingOut\` \`True\` and each of their Machines \`UpToDate\` \`False\` with the line \`${ROLLOUT_AFTER_EXPIRED}\`, and the third is at rest.`,
+    capture: async (project, namespace) => {
+      const deployments = rolloutStatesDeployments(namespace);
+
+      project.kubectl(["create", "namespace", namespace]);
+      project.apply(project.kindnet(namespace));
+      project.apply(list(clusterWithRolloutStates(namespace, namespace, project.kubernetesVersion)));
+
+      const objects = await until(project, namespace, {
+        what: "the workload cluster to be healthy",
+        check: notHealthy,
+        minutes: MINUTES_TO_HEALTHY,
+      });
+      const restart = rolloutAfterRefusal(objects, deployments.onDelete, now(), false);
+
+      ensure(!restart, `${namespace}: the rollout of ${deployments.onDelete} cannot be asked yet: ${restart}`);
+      project.clusterctl([
+        ...["alpha", "rollout", "restart", `machinedeployment/${deployments.onDelete}`],
+        ...["--namespace", namespace],
+      ]);
+      // The pause first, so that no version of the object holds the instant without it; then the instant, a moment
+      // that every MachineSet of the MachineDeployment precedes, read back after the pause.
+      patchDeployment(project, namespace, deployments.paused, { spec: { paused: true } });
+
+      const instant = now();
+      const paused = rolloutAfterRefusal(
+        await readNamespaceAgain(project, namespace),
+        deployments.paused,
+        instant,
+        true,
+      );
+
+      ensure(!paused, `${namespace}: the rollout of ${deployments.paused} cannot be asked yet: ${paused}`);
+      patchDeployment(project, namespace, deployments.paused, { spec: { rollout: { after: instant } } });
+
+      // The record of P14 is written also when the state is not reached, as in a run where the paused
+      // MachineDeployment does not report `RollingOut` `True`, which P14 plans for.
+      const captured = await snapshot(project, namespace, {
+        what: "the rollouts of the two MachineDeployments to wait, and the third to rest",
+        check: (current) => rolloutStatesPending(current, namespace),
+        missed: (current) => rolloutStatesMissed(current, namespace),
+        minutes: 5,
+      }).catch(async (error: unknown) => {
+        await recordPausedAfterFailure(project, namespace, deployments.paused);
+        throw error;
+      });
+
+      project.log(`${namespace}: ${pausedRevisionRecord(captured.objects, deployments.paused)}`);
+      return captured;
     },
   },
   {

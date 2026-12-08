@@ -110,3 +110,63 @@ export const ROLE_WORDS = {
   "remediation-request": "remediation request",
   template: "template",
 } as const satisfies Record<ProviderRole, string>;
+
+// The words of who sets the replicas of an object that a kind with replicas shares (SPEC-0009, P8; SPEC-0010, P7,
+// "Words"): the three answers of the topology of its Cluster, and the bounds that the annotations of the object give
+// to an autoscaler, each value as written and N/A for the one that is missing, with their tooltip.
+export const REPLICA_WORDS = {
+  setByTopology: "set by the topology of its Cluster",
+  notSetByTopology: "not set by the topology",
+  noTopologyEntry: "no entry of the topology found",
+  autoscalerBounds: (min: string | undefined, max: string | undefined) =>
+    `Autoscaler bounds: ${min ?? "N/A"} to ${max ?? "N/A"}`,
+  autoscalerBoundsNote:
+    "The bounds are those that the annotations of the object give to an autoscaler. The view does not read whether one runs.",
+} as const;
+
+// The words of the view of the MachinePools (SPEC-0010, "Words"; DESIGN.md, "Words"): the column Nodes; "set outside
+// Cluster API" (P7), with what its tooltip says alone and beside the topology; the three sentences of the note of a
+// pool with no Machines, by what its infrastructure pool says (P4); the lines of what the counters of a pool count, in
+// the three cases that have an answer (P4); the sentence of the field of P6 of a type that is not text, the one that
+// the details give a field of the model of the wrong type; "Ready Nodes: <n> of <m>" with its label and the lines of
+// its tooltip (P16); "No health: the MachinePool is deleting" (P17); why the activity of a pool reads Unknown
+// (SPEC-0003, "Activity"); and the sentence of the Empty state on the feature gate, on by default at Cluster API
+// v1.14.4 (feature/feature.go:103).
+export const MACHINE_POOL_WORDS = {
+  nodes: "Nodes",
+  setOutside: "set outside Cluster API",
+  setOutsideNote: "The number asked then follows what is observed, and is not a target.",
+  setByBothNote:
+    "The topology writes the number into the MachinePool. The annotation marks the scaling of its instances as made outside Cluster API, which the phase reads.",
+  noMachinesNoKind:
+    "This MachinePool has no Machines: its counters count the instances of its provider, whatever the readiness of their Nodes.",
+  noMachinesYet: (kind: string) =>
+    `This MachinePool has no Machines yet: its provider keeps Machines for it, as ${kind}, and has made none.`,
+  noMachines: "This MachinePool has no Machines.",
+  notRead: "Not read.",
+  wrongType: "The field status.infrastructureMachineKind holds a value of the wrong type, read as unknown.",
+  countsMachines: [
+    "Ready, Available and Up to date count the Machines of the pool whose Ready, Available and UpToDate is True.",
+    "Current is the count that its infrastructure pool reports.",
+  ],
+  countsReplicas: [
+    "Its provider keeps no Machines for the pool.",
+    "Ready and Available copy Current, whatever the readiness of the Nodes.",
+    "Up to date copies Desired.",
+    "Current is the count that its infrastructure pool reports.",
+  ],
+  countsNotKnown: "The infrastructure pool tells what these counters count.",
+  readyNodes: (ready: string, replicas: string) => `Ready Nodes: ${ready} of ${replicas}`,
+  deprecated: "deprecated",
+  readyNodesAvailable: (count: string) =>
+    `Available (deprecated), the Nodes ready for at least minReadySeconds: ${count}`,
+  readyNodesUnavailable: (count: string) => `Unavailable (deprecated): ${count}`,
+  readyNodesNote:
+    "The controller counted them from the Nodes of the provider IDs of the pool when it last wrote the Node references. It does not count again while its count of ready Nodes equals Current and the number of references and those Nodes still exist, so a Node that turned not ready since still counts as ready.",
+  notWritten: "not written yet",
+  deleting: "No health: the MachinePool is deleting",
+  activityUnknown:
+    "A MachinePool writes neither RollingOut nor Remediating, so whether it rolls out or remediates cannot be read.",
+  machinesNotRead: "Not read, so not given to the status model: its Machines.",
+  featureGate: "MachinePools need the feature gate MachinePool of Cluster API, which is on by default.",
+} as const;

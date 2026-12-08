@@ -2975,6 +2975,19 @@ Decided while writing, under the delegation for M2:
   the first activity of the fixtures that is not Progressing, which those
   checks took for the only state; the rows of the session of the Machines say
   it as well (`blocked` of `ExpectedMachine`).
+- With the set `rollout-states` of SPEC-0009, P14, which came to `main` before
+  these sets, the walk of SPEC-0007 opens the details and the tree of the
+  Cluster of each set of P16, six entries more, 103 on the cluster of the
+  definitions with the two of `rollout-states`: the limits of its places
+  become 72, 186, 80, 206, 96, 76, 76 and 104 seconds, 896 of the 900 that
+  they share, each still more than one and a half times what its place took in
+  the last run measured, which had 95 entries, with the time of one entry more
+  for each that the place gains, so the minutes that the places share and
+  `timeout 1500` hold as they are
+  (`integration/__tests__/pre-review.tests.ts`). They rest on that run until a
+  run with the 103 is measured, as SPEC-0009, "Notes and deviations" says of
+  the 97. The session of the Machines expects 62 Machines of 27 sets, the five
+  Machines of the sets of P16 and the six of `rollout-states` among them.
 
 Settled with SPEC-0012, which lands with this spec in one pull request. Each
 point is stated once, in the spec that owns it, and cited by the other:

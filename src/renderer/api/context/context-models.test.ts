@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { providerRows } from "../../../common/views/overview-providers";
 import { Machine } from "../machine/machine-v1beta2";
+import { MachinePool } from "../machine-pool/machine-pool-v1beta2";
+import * as contextModels from "./context-models";
 import {
   AddonProvider,
   BootstrapProvider,
@@ -20,7 +22,6 @@ import {
   KubeadmControlPlane,
   MachineDeployment,
   MachineHealthCheck,
-  MachinePool,
   MachineSet,
   OPERATOR_MODELS,
   ProviderDeployment,
@@ -38,12 +39,11 @@ import type {
   KubeObjectData,
   MachineDeploymentObject,
   MachineHealthCheckObject,
-  MachinePoolObject,
   MachineSetObject,
   OperatorProviderObject,
 } from "../../../common/status/index";
 import type { ProviderSource } from "../../../common/views/providers";
-import type { ContractVersionedObjectReference, MachineSpec } from "../types";
+import type { ContractVersionedObjectReference, MachineSpec, MachineTemplateSpec, ObjectMeta } from "../types";
 
 // Whether two types are the same, for the cases of what a model types.
 type Same<One, Other> = [One] extends [Other] ? ([Other] extends [One] ? true : false) : false;
@@ -129,7 +129,7 @@ describe("the models of the context (P1)", () => {
     },
   );
 
-  it("are the fourteen kinds of What the view reads, the seven of the operator among them, the Machine from its own module (SPEC-0008)", () => {
+  it("are the fourteen kinds of What the view reads, the seven of the operator among them, the Machine and the MachinePool each from its own module (SPEC-0008; SPEC-0010)", () => {
     expect(CONTEXT_MODELS.map((model) => model.kind)).toEqual([
       "Machine",
       "MachineSet",
@@ -148,11 +148,16 @@ describe("the models of the context (P1)", () => {
     ]);
   });
 
-  it("fit the input of the rule of each in SPEC-0003, the Machine's checked with its own model", () => {
+  it("hold the Machine and the MachinePool of the modules of their views, and export a model of neither (SPEC-0008; SPEC-0010, Changes to the approved specs)", () => {
+    expect(CONTEXT_MODELS[0]).toBe(Machine);
+    expect(CONTEXT_MODELS[3]).toBe(MachinePool);
+    expect(Object.keys(contextModels).filter((name) => /^Machine(Pool)?(Api|Store)?$/.test(name))).toEqual([]);
+  });
+
+  it("fit the input of the rule of each in SPEC-0003, the Machine's and the MachinePool's checked with their own models", () => {
     const inputs = [
       (object: MachineSet): MachineSetObject => object,
       (object: MachineDeployment): MachineDeploymentObject => object,
-      (object: MachinePool): MachinePoolObject => object,
       (object: KubeadmControlPlane): KubeadmControlPlaneObject => object,
       (object: MachineHealthCheck): MachineHealthCheckObject => object,
       (object: ClusterClass): ClusterClassObject => object,
@@ -165,7 +170,7 @@ describe("the models of the context (P1)", () => {
       (object: RuntimeExtensionProvider): OperatorProviderObject => object,
     ];
 
-    expect(inputs).toHaveLength(13);
+    expect(inputs).toHaveLength(12);
   });
 });
 
@@ -321,8 +326,9 @@ describe("the models of the tree (SPEC-0005, P6)", () => {
     ]);
   });
 
-  it("type the whole spec of a Machine as the template of a MachineDeployment, a MachineSet and a MachinePool (SPEC-0008, The model of a Machine)", () => {
+  it("type the whole spec of a Machine and the metadata of the template as the template of a MachineDeployment, a MachineSet and a MachinePool (SPEC-0008, The model of a Machine; SPEC-0010, The model of a MachinePool)", () => {
     type Template<Model extends { spec: { template: { spec: unknown } } }> = Model["spec"]["template"]["spec"];
+    type Metadata<Model extends { spec: { template: { metadata?: unknown } } }> = Model["spec"]["template"]["metadata"];
 
     const machine: [
       Same<Machine["spec"], MachineSpec>,
@@ -349,10 +355,21 @@ describe("the models of the tree (SPEC-0005, P6)", () => {
       Same<Template<MachinePool>, MachineSpec>,
       Same<MachineSpec["version"], string | undefined>,
     ] = [true, true, true, true];
+    // The metadata of the template, its labels and its annotations, which the schema does not require
+    // (api/core/v1beta2/machineset_types.go:259-270; api/core/v1beta2/common_types.go:361-375).
+    const metadata: [
+      Same<keyof MachineTemplateSpec, "metadata" | "spec">,
+      Same<Metadata<MachineDeployment>, ObjectMeta | undefined>,
+      Same<Metadata<MachineSet>, ObjectMeta | undefined>,
+      Same<Metadata<MachinePool>, ObjectMeta | undefined>,
+      Same<keyof ObjectMeta, "labels" | "annotations">,
+      Same<MachinePool["spec"]["template"], MachineTemplateSpec>,
+    ] = [true, true, true, true, true, true];
 
-    expect([machine, templates]).toEqual([
+    expect([machine, templates, metadata]).toEqual([
       [true, true, true, true, true],
       [true, true, true, true],
+      [true, true, true, true, true, true],
     ]);
   });
 
