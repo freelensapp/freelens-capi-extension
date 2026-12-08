@@ -113,11 +113,13 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   order of its own, the namespace first, then the Node, then the name, the
   Cluster and the role together, and the version last, since a version says
   nothing once cut (SPEC-0008, "Notes and deviations"). The list of the
-  MachinePools, of ten columns too, starts from the numbers of that measure,
-  the room of the Role and of the Node of a Machine going to its Replicas and
-  its Nodes, and most of what is left to its Status, whose text is longer, and
-  waits for a measure of its own (SPEC-0010, "The list", "Notes and
-  deviations"). Each cell is one line:
+  MachinePools, of ten columns too, departs from both the same way, by a
+  measure of its own in the app, and nothing scrolls sideways from a window
+  1016 px wide up; its Replicas and its Nodes have the bases of their titles,
+  wider than their values need, and give their room first after the
+  namespace, their room coming from the Status, whose sentences are cut and
+  whole in their tooltip, from the name and from the Cluster (SPEC-0010,
+  "Notes and deviations", the widths of the list). Each cell is one line:
   the marks of a cell sit side by side,
   with its notes after them, each part a quarter of an em after the one before
   it, a spinner of a part that waits for its inputs among the notes, all at the

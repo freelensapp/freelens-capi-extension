@@ -817,7 +817,8 @@ while the columns of state never shrink: there every column but the Age
 shrinks, the columns of state less than those of the domain, so that nothing
 scrolls sideways down to about 1010 px (SPEC-0008, "Notes and deviations", the
 widths of the list); the first pull request measures those of this list in
-Freelens 2.1.0 on the fixtures and records them there.
+Freelens 2.1.0 on the fixtures and records them in "Notes and deviations", the
+widths of the list.
 
 The phase is never a column; the details show it (SPEC-0004, P10): the phase
 of a pool reads `ScalingUp` for a Node that is not ready (fact 11), and the
@@ -2629,20 +2630,35 @@ under the delegation for M2, each for the review of the milestone:
   case compares the two on the three sets of the fixtures that hold a pool.
   Its result is kept in the memo under the key of the context with the inputs
   of the pool appended, as the row of a Machine of its list is keyed.
-- **The widths of the list.** Computed, and not measured yet, where "The
-  list" asks this pull request for a measure: the ten columns take the method
-  and the numbers of the measure of the list of the Machines (SPEC-0008,
-  "Notes and deviations", the widths of the list), a row having the width of
-  the table less 87 px and a cell about one character for each 7.2 px after
-  its padding, every column but the Age shrinking, the columns of state less
-  than those of the domain. The bases add up to 64.5em and the minimums to
-  44.5em, the sums of that list, so that the minimums fit in a window 1024 px
-  wide; the Replicas and the Nodes take part of the room that the Role and the
-  Node of a Machine had, and the Status most of what is left, since "0 of 1
-  Machines available" is longer than "Ready", the name the rest. The
-  stylesheet says that its numbers wait for their own measure in
-  Freelens 2.1.0 on the fixtures (`src/renderer/pages/machine-pools-page.module.scss`),
-  which this note then records.
+- **The widths of the list**, measured on 2026-12-08 in Freelens 2.1.0 on the
+  fixtures of every state, the MachinePools of `machine-pools`, of
+  `machine-pool-without-machines` and of `no-status`, at windows 1016, 1024,
+  1152, 1280, 1440 and 1920 px wide, as "The list" asks of this pull request.
+  The numbers first computed from the measure of the list of the Machines
+  (SPEC-0008, "Notes and deviations", the widths of the list), bases of 64.5em
+  and minimums of 44.5em, scrolled sideways at no size, but cut the titles
+  "Replicas" and "Nodes" at 1280 px, in 56 px and 49 px. With its sort arrow,
+  "Replicas" is whole from about 80 px and "Nodes" from about 59 px, where
+  their values, such as `N/A/1` and `N/A`, need 51 px and 28 px; so the two
+  columns have the bases of their titles and give their room first after the
+  namespace, with a shrink of 1.5, otherwise the Condition falls to 84 px at
+  1024 px and cuts "Unknown": they are at their minimums there, and the
+  Condition keeps 91 px. Their room comes from the Status, whose sentences are
+  cut at any width of the window and whole in their tooltip, 12 characters at
+  1280 px in the place of 17, from the name and from the Cluster. The ten
+  columns, `flex` and `min-width`: name `3 1 8.5em` and `5em`, namespace
+  `1 2 4.5em` and `2.75em`, Cluster `2 1 9.5em` and `4.75em`, Replicas
+  `0.5 1.5 5.75em` and `3.5em`, Nodes `0.5 1.5 4.25em` and `3em`, Version
+  `0.5 0.25 5em` and `4.75em`, Activity `1 0.5 7.25em` and `5.25em`, Condition
+  `1 0.25 7.25em` and `6em`, Status `3 1 6.75em` and `5em`, Age `0 0 4.5em` and
+  `4.5em`. The bases add up to 63.25em, what the ten columns have at 1280 px
+  in a list that scrolls, 886 px, each at its basis, and a little over in a
+  list with no scrollbar, as the three rows of the measure left it, 902 px;
+  the minimums add up to 44.5em, 623 px, 7 px under what a row has at 1024 px; nothing scrolls sideways from 1016 px up,
+  and every cell stays one line, cut with an ellipsis and whole in its
+  tooltip. Decided while implementing, under the delegation for M2; no rule of
+  this spec changes (`src/renderer/pages/machine-pools-page.module.scss`;
+  DESIGN.md, "The status model in lists and details").
 - **One module for what the lists of two kinds share.** The four cases before
   the list (SPEC-0004, P20), the head of a column, the chip of the filter by
   Cluster and the words of an empty filter (SPEC-0008, P2; SPEC-0009, P15)
@@ -2723,8 +2739,10 @@ under the delegation for M2, each for the review of the milestone:
   the details, the spinner stands in the place of the word, between the two
   numbers and "available", as "The list" and P4 put it; the cell then sorts
   and is searched by the two numbers with no word, "0 of 1 available". How
-  the spinner sits inside a line that the cell cuts is seen in Freelens alone,
-  with the measure of the widths.
+  the spinner sits inside a line that the cell cuts is seen in Freelens alone;
+  the measure of the widths did not see it, since no read was pending when the
+  list drew, so it is left to the session of the third pull request, which can
+  hold a read back, and listed for the review of M2.
 - **The minimal details.** Beside the health, the tone, the activities, the
   issues, the notes and the failure fields, the Status section shows a row
   "Rests on", the text of the Status cell of the row, with its spinner, and
