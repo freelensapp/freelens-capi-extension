@@ -158,8 +158,16 @@ describe("the expectations of the sessions of the tree", () => {
             activities.map((mark) => mark.word),
             where,
           ).toEqual(expected.activities);
-          for (const mark of activities)
-            expect(activityTones(mark.word), `${where}: ${mark.word}`).toContain(mark.tone);
+          // The activities that are Blocked are those that the expectation names, each in the tone of a warning.
+          expect(
+            activities.filter((mark) => mark.state === "Blocked").map((mark) => mark.word),
+            where,
+          ).toEqual(expected.blocked ?? []);
+          for (const mark of activities) {
+            expect(mark.state === undefined || mark.state === "Blocked", `${where}: ${mark.word}`).toBe(true);
+            if (mark.state === "Blocked") expect(mark.tone, `${where}: ${mark.word}`).toBe("warning");
+            else expect(activityTones(mark.word), `${where}: ${mark.word}`).toContain(mark.tone);
+          }
           // The word stale, which a cell shows after the word of a health alone.
           expect(health.mark !== undefined && health.stale.length > 0, where).toBe(expected.stale ?? false);
           expect(health.poolsUnknown > 0 ? `${health.poolsUnknown} MachinePool of unknown health` : undefined).toBe(

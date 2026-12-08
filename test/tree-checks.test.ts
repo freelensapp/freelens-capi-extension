@@ -71,6 +71,35 @@ describe("what the sessions of the tree decide", () => {
     expect(marksProblems(rows, EXPECTED_MARKS[state])).toEqual([]);
   });
 
+  it("report an activity that is Blocked where the expectation names none, and one that it names Blocked read Progressing (SPEC-0011, P16)", () => {
+    const { rows } = readRows("control-plane-single", { now: CAPTURE + 5 * MINUTE });
+    const machine = "Machine freelens-capi-control-plane-single-k4n7w-p9r2t";
+    const marks = EXPECTED_MARKS["control-plane-single"];
+    const named = marks.find((each) => each.text === machine);
+
+    expect(named?.blocked).toEqual(["Remediating"]);
+    expect(
+      marksProblems(
+        rows,
+        marks.map((each) => (each.text === machine ? { ...each, blocked: undefined } : each)),
+      ),
+    ).toEqual([`${machine}: Remediating is Blocked, expected Progressing`]);
+    expect(
+      marksProblems(
+        withRow(rows, machine, {
+          activities: [
+            { word: "Provisioning", state: "", tone: "info" },
+            { word: "Remediating", state: "", tone: "info" },
+          ],
+        }),
+        marks,
+      ),
+    ).toEqual([
+      `${machine}: Remediating is Progressing, expected Blocked`,
+      `${machine}: Remediating in the tone info, expected warning`,
+    ]);
+  });
+
   it("report a health, a tone, an activity, a state, a stale, a note or a row that differs", () => {
     const { rows } = readRows("paused", { now: CAPTURE + 5 * MINUTE });
     const cluster = "Cluster freelens-capi-paused";

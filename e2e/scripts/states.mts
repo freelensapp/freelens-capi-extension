@@ -7,10 +7,11 @@
 // its workload cluster, and how the real project is brought into each one to capture it. A capture makes a
 // workload cluster of its own in its namespace, from a template of the release or from objects of the scripts,
 // brings it into its state by what a user or the project does, and takes the objects of the namespace once
-// they hold the state and stop changing; the command that runs it then deletes the cluster. Two states are
-// written by hand: one from SPEC-0001 R2.66 to R2.69, since the development provider cannot show it, and one
-// from the lines of the controllers of the release, the states of a Machine of SPEC-0008, P9, which no moment
-// of the real project holds together.
+// they hold the state and stop changing; the command that runs it then deletes the cluster. Some states are
+// written by hand: one from SPEC-0001 R2.66 to R2.69, since the development provider cannot show it, and the
+// others from the lines of the controllers of the release: the states of a Machine of SPEC-0008, P9, which no
+// moment of the real project holds together, and the states of a control plane of SPEC-0011, P16, which hold
+// what happens in a workload cluster that the scripts do not reach.
 
 import { setTimeout as delay } from "node:timers/promises";
 import { ensure } from "./checks.mts";
@@ -907,6 +908,24 @@ export const FIXTURE_STATES: readonly FixtureState[] = [
     how: "",
   },
   {
+    name: "control-plane-remediating",
+    namespace: "freelens-capi-control-plane-remediating",
+    title: "A control plane of three Machines that defers a remediation within its retry period, written by hand",
+    how: "",
+  },
+  {
+    name: "control-plane-single",
+    namespace: "freelens-capi-control-plane-single",
+    title: "An initialized control plane of one Machine that a health check marked, written by hand",
+    how: "",
+  },
+  {
+    name: "control-plane-external-etcd",
+    namespace: "freelens-capi-control-plane-external-etcd",
+    title: "An initialized control plane that names an external etcd, written by hand",
+    how: "",
+  },
+  {
     name: "remediation",
     namespace: "freelens-capi-remediation",
     title: "A remediation in progress",
@@ -986,9 +1005,18 @@ export const FIXTURE_STATES: readonly FixtureState[] = [
 ];
 
 // The states whose sets are written by hand, which have no capture: the MachinePool whose provider keeps no Machines
-// (SPEC-0001, R2.66 to R2.69), and the states of a Machine that no capture of the real project can hold together
-// (SPEC-0008, P9).
-export const HAND_WRITTEN_STATES: readonly string[] = ["machine-pool-without-machines", "machine-states"];
+// (SPEC-0001, R2.66 to R2.69), the states of a Machine that no capture of the real project can hold together
+// (SPEC-0008, P9), and three states of a control plane, one of three Machines that defers the remediation of one within
+// its retry period while a part of the replacement is down, an initialized one of one Machine that a health check marked
+// and that cannot be remediated, and one that names an external etcd, which no capture reaches, since the scripts reach
+// no workload cluster (SPEC-0011, P16).
+export const HAND_WRITTEN_STATES: readonly string[] = [
+  "machine-pool-without-machines",
+  "machine-states",
+  "control-plane-remediating",
+  "control-plane-single",
+  "control-plane-external-etcd",
+];
 
 // A paragraph of Markdown in lines of at most 80 columns.
 export function paragraph(text: string): string {

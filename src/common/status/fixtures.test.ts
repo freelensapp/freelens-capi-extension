@@ -175,6 +175,10 @@ const STATES = [
   "no-status",
   // The set of SPEC-0008, P9, written by hand.
   "machine-states",
+  // The sets of SPEC-0011, P16, written by hand.
+  "control-plane-remediating",
+  "control-plane-single",
+  "control-plane-external-etcd",
   // The Kamaji sets of SPEC-0028, captured from the provider (P1).
   "kamaji-provisioning",
   "kamaji-healthy",
@@ -1660,6 +1664,376 @@ describe("The states of a Machine, written by hand (SPEC-0008, P9)", () => {
         marks: [],
         notes: [],
       });
+    });
+  }
+});
+
+describe("A control plane of three Machines that defers a remediation within its retry period, written by hand (SPEC-0011, P16)", () => {
+  const set = fixture("control-plane-remediating");
+  const cluster = only(set, "Cluster");
+  const controlPlane = only(set, "KubeadmControlPlane", CONTROL_PLANE);
+  const healthCheck = only(set, "MachineHealthCheck");
+  const members = set.controlledBy(controlPlane, "Machine");
+  const replacement = members.find(
+    (member) => member.metadata.annotations?.["controlplane.cluster.x-k8s.io/remediation-for"],
+  );
+  const older = members.filter((member) => member !== replacement);
+  const after = () => Date.parse(path(controlPlane, "spec", "rollout", "after") as string);
+  // The threshold that the model gives a remediation from its start, 600 seconds.
+  const REMEDIATION = 600 * SECOND;
+  const deferred = () => transition(replacement as KubeObject, "OwnerRemediated");
+  const remediating = () => `Remediating Progressing since ${offset(deferred())}`;
+  const provisioning = () => `Provisioning Progressing since ${offset(created(replacement as KubeObject))}`;
+  const tone = (now: number) =>
+    now === CAPTURE ? `progress by Remediating until ${offset(deferred() + REMEDIATION)}` : "warning by Remediating";
+
+  // Three members of an initialized control plane: the two created before its rollout after, not up to date and
+  // healthy, and the replacement of a remediated Machine, created after it, with its etcd member and its API server Pod
+  // down, marked by the health check, whose remediation the control plane defers within its retry period.
+  function membersHave() {
+    expectReachable(cluster);
+    expect(members).toHaveLength(3);
+    expect(replacement).toBeDefined();
+    expect(path(controlPlane, "spec", "remediation", "retryPeriodSeconds")).toBe(600);
+    expect(CAPTURE - after()).toBe(600_000);
+    for (const member of older) {
+      expect(created(member)).toBeLessThan(after());
+      expectCondition(member, "UpToDate", "False", "NotUpToDate");
+      expectCondition(member, "Ready", "True");
+    }
+    const machine = replacement as KubeObject;
+    const remediation = JSON.parse(
+      machine.metadata.annotations?.["controlplane.cluster.x-k8s.io/remediation-for"] as string,
+    ) as { machine: string; timestamp: string; retryCount: number };
+
+    expect(created(machine)).toBeGreaterThan(after());
+    expect(members.map(name)).not.toContain(remediation.machine);
+    expect(CAPTURE - Date.parse(remediation.timestamp)).toBeLessThan(600_000);
+    expect(remediation.retryCount).toBe(0);
+    expectCondition(machine, "EtcdMemberHealthy", "False", "NotHealthy");
+    expectCondition(machine, "APIServerPodHealthy", "False", "Failed");
+    expectCondition(machine, "HealthCheckSucceeded", "False", "UnhealthyMachine");
+    expectCondition(machine, "OwnerRemediated", "False", "RemediationDeferred");
+    expect(path(controlPlane, "status", "lastRemediation")).toEqual({
+      machine: remediation.machine,
+      retryCount: 0,
+      time: remediation.timestamp,
+    });
+  }
+
+  function controlPlaneHas() {
+    membersHave();
+    for (const type of ["EtcdClusterHealthy", "ControlPlaneComponentsHealthy"]) {
+      expectCondition(controlPlane, type, "False", "NotHealthy");
+    }
+    expectCondition(controlPlane, "Available", "True");
+    // Its two lines in their order: etcd, then the components.
+    expect(conditionOf(controlPlane, "Available")?.message?.split("\n")).toEqual([
+      "* 2 of 3 etcd members are healthy, at least 2 healthy member required for etcd quorum",
+      "* 2 of 3 Machines have healthy control plane components, at least 1 required",
+    ]);
+    for (const type of ["RollingOut", "Remediating"]) expectCondition(controlPlane, type, "True");
+  }
+
+  for (const [label, now] of [
+    ["at the capture", CAPTURE],
+    ["past the thresholds", PAST],
+  ] as const) {
+    it(`the replacement, ${label}: Unhealthy, Remediating Progressing while the control plane defers it`, () => {
+      membersHave();
+      expect(read(set.statusOf(replacement as KubeObject, now))).toEqual({
+        health: "Unhealthy",
+        issues: ["Available", "EtcdMemberHealthy", "APIServerPodHealthy", "HealthCheckSucceeded", "OwnerRemediated"],
+        tone: tone(now),
+        // Provisioning while the replacement, not available, is within its threshold from its creation (D3).
+        activities: now === CAPTURE ? [provisioning(), remediating()] : [remediating()],
+        marks: [],
+        notes: [],
+      });
+    });
+
+    it(`the two older members, ${label}: Healthy and Idle, not up to date`, () => {
+      membersHave();
+      for (const member of older) {
+        expect(read(set.statusOf(member, now)), name(member)).toEqual({
+          health: "Healthy",
+          issues: [],
+          tone: "health",
+          activities: ["Idle"],
+          marks: [],
+          notes: ["machines-differ-from-spec"],
+        });
+      }
+    });
+
+    it(`its KubeadmControlPlane, ${label}: Degraded, Available with a part down, Rolling out and Remediating`, () => {
+      controlPlaneHas();
+      expect(read(set.statusOf(controlPlane, now))).toEqual({
+        health: "Degraded",
+        issues: ["EtcdClusterHealthy", "ControlPlaneComponentsHealthy", "MachinesReady"],
+        tone: tone(now),
+        activities: [
+          ...(now === CAPTURE ? [provisioning()] : []),
+          `Rolling out Progressing since ${offset(transition(controlPlane, "RollingOut"))}`,
+          remediating(),
+        ],
+        marks: [],
+        notes: [],
+      });
+    });
+
+    it(`its Cluster, ${label}: Degraded through its control plane`, () => {
+      controlPlaneHas();
+      expect(read(set.statusOf(cluster, now))).toEqual({
+        health: "Degraded",
+        issues: ["ControlPlaneMachinesReady"],
+        tone: tone(now),
+        activities: [
+          ...(now === CAPTURE ? [provisioning()] : []),
+          `Rolling out Progressing since ${offset(transition(cluster, "RollingOut"))}`,
+          remediating(),
+        ],
+        marks: [],
+        notes: [],
+      });
+    });
+
+    it(`its MachineHealthCheck, ${label}: Degraded, one of its three targets not healthy, Idle`, () => {
+      membersHave();
+      expect(path(healthCheck, "status", "expectedMachines")).toBe(3);
+      expect(path(healthCheck, "status", "currentHealthy")).toBe(2);
+      expect(read(set.statusOf(healthCheck, now))).toEqual({
+        health: "Degraded",
+        issues: [`machine ${(replacement as KubeObject).metadata.name}`],
+        tone: "health",
+        activities: ["Idle"],
+        marks: [],
+        notes: [],
+      });
+    });
+  }
+
+  // The conditions that the controllers read from an object of the workload cluster, a Node or a static Pod.
+  const WORKLOAD = [
+    "NodeHealthy",
+    "NodeReady",
+    "NodeKubeadmLabelsAndTaintsSet",
+    "APIServerPodHealthy",
+    "ControllerManagerPodHealthy",
+    "SchedulerPodHealthy",
+    "EtcdPodHealthy",
+  ];
+  const conditionsIn = (object: KubeObject, ...at: string[]) => {
+    const found = path(object, "status", ...at, "conditions");
+
+    return Array.isArray(found) ? (found as Condition[]) : [];
+  };
+  const bothVersions = (object: KubeObject) => [
+    ...conditionsIn(object),
+    ...conditionsIn(object, "deprecated", "v1beta1"),
+  ];
+
+  // Etcd raises a `NOSPACE` alarm for the whole cluster, which then takes reads and deletes alone: from the alarm the
+  // workload cluster takes no write, so every condition that the controllers read from it turned before the alarm, on
+  // every member and in both versions, and the control plane reports the alarm in the same second as the Machine.
+  it("the alarm of the etcd member of the replacement: after the last write of the workload cluster that the set shows", () => {
+    membersHave();
+    const machine = replacement as KubeObject;
+    const alarm = transition(machine, "EtcdMemberHealthy");
+    const sameSecond = (object: KubeObject, type: string) =>
+      bothVersions(object)
+        .filter((condition) => condition.type === type)
+        .map((condition) => instantOf(condition.lastTransitionTime) - alarm);
+
+    for (const type of WORKLOAD) expect(conditionOf(machine, type), `${name(machine)}: ${type}`).toBeDefined();
+    expect(
+      members.flatMap((member) =>
+        bothVersions(member)
+          .filter((condition) => WORKLOAD.includes(condition.type))
+          .filter((condition) => instantOf(condition.lastTransitionTime) >= alarm)
+          .map(
+            (condition) => `${name(member)}: ${condition.type} at ${offset(instantOf(condition.lastTransitionTime))}`,
+          ),
+      ),
+      `no write of the workload cluster from the alarm, at ${offset(alarm)}`,
+    ).toEqual([]);
+    expect(sameSecond(machine, "EtcdMemberHealthy")).toEqual([0, 0]);
+    expect(sameSecond(controlPlane, "EtcdClusterHealthy")).toEqual([0, 0]);
+  });
+});
+
+describe("A control plane of one Machine that a health check marked, written by hand (SPEC-0011, P16)", () => {
+  const set = fixture("control-plane-single");
+  const cluster = only(set, "Cluster");
+  const controlPlane = only(set, "KubeadmControlPlane", CONTROL_PLANE);
+  const healthCheck = only(set, "MachineHealthCheck");
+  const [machine] = set.controlledBy(controlPlane, "Machine");
+
+  // The one Machine of an initialized control plane, marked by the health check for a condition of its Node that is
+  // none of the components, which the control plane cannot remediate: the six conditions that it writes on its member
+  // `True`, its components and etcd healthy.
+  function machineHas() {
+    expectReachable(cluster);
+    expect(set.controlledBy(controlPlane, "Machine").map(name)).toEqual([name(machine)]);
+    expect(set.ofKind("MachineDeployment")).toEqual([]);
+    expect(path(controlPlane, "status", "initialization", "controlPlaneInitialized")).toBe(true);
+    for (const type of [
+      "APIServerPodHealthy",
+      "ControllerManagerPodHealthy",
+      "SchedulerPodHealthy",
+      "EtcdPodHealthy",
+      "EtcdMemberHealthy",
+      "NodeKubeadmLabelsAndTaintsSet",
+    ]) {
+      expectCondition(machine, type, "True");
+    }
+    expectCondition(machine, "NodeHealthy", "True");
+    expectCondition(machine, "HealthCheckSucceeded", "False", "UnhealthyNode");
+    expectCondition(machine, "OwnerRemediated", "False", "CannotBeRemediated");
+    expectCondition(machine, "Ready", "False", "NotReady");
+    expectCondition(machine, "Available", "False", "NotReady");
+    expect(CAPTURE - created(machine)).toBeGreaterThan(MACHINE);
+  }
+
+  function controlPlaneHas() {
+    machineHas();
+    expect(path(controlPlane, "spec", "replicas")).toBe(1);
+    expect(path(controlPlane, "status", "replicas")).toBe(1);
+    expect(path(controlPlane, "status", "readyReplicas")).toBe(0);
+    expect(path(controlPlane, "status", "lastRemediation")).toBeUndefined();
+    for (const type of ["Available", "EtcdClusterHealthy", "ControlPlaneComponentsHealthy"]) {
+      expectCondition(controlPlane, type, "True");
+    }
+    expectCondition(controlPlane, "MachinesReady", "False", "NotReady");
+    expectCondition(controlPlane, "Remediating", "True", "Remediating");
+    for (const type of ["RollingOut", "ScalingUp", "ScalingDown"]) expectCondition(controlPlane, type, "False");
+  }
+
+  function clusterHas() {
+    controlPlaneHas();
+    expectCondition(cluster, "Available", "True");
+    expectCondition(cluster, "ControlPlaneAvailable", "True");
+    expectCondition(cluster, "WorkersAvailable", "True", "NoWorkers");
+    expectCondition(cluster, "ControlPlaneMachinesReady", "False", "NotReady");
+    expectCondition(cluster, "Remediating", "True", "Remediating");
+  }
+
+  for (const [label, now] of [
+    ["at the capture", CAPTURE],
+    ["past the thresholds", PAST],
+  ] as const) {
+    it(`the Machine, ${label}: Unhealthy from its health check and its remediation, Remediating Blocked by CannotBeRemediated, older than its threshold`, () => {
+      machineHas();
+      expect(read(set.statusOf(machine, now))).toEqual({
+        health: "Unhealthy",
+        issues: ["Available", "HealthCheckSucceeded", "OwnerRemediated"],
+        tone: "health",
+        activities: [`Remediating Blocked since ${offset(transition(machine, "OwnerRemediated"))}`],
+        marks: [],
+        notes: [],
+      });
+    });
+
+    it(`its KubeadmControlPlane, ${label}: Degraded from MachinesReady alone, Available, its components and etcd healthy, Remediating Blocked through its Machine`, () => {
+      controlPlaneHas();
+      expect(read(set.statusOf(controlPlane, now))).toEqual({
+        health: "Degraded",
+        issues: ["MachinesReady"],
+        tone: "health",
+        activities: [`Remediating Blocked since ${offset(transition(machine, "OwnerRemediated"))}`],
+        marks: [],
+        notes: [],
+      });
+    });
+
+    it(`its Cluster, ${label}: Degraded from ControlPlaneMachinesReady alone, with no workers, Remediating Blocked through its control plane`, () => {
+      clusterHas();
+      expect(read(set.statusOf(cluster, now))).toEqual({
+        health: "Degraded",
+        issues: ["ControlPlaneMachinesReady"],
+        tone: "health",
+        activities: [`Remediating Blocked since ${offset(transition(machine, "OwnerRemediated"))}`],
+        marks: [],
+        notes: [],
+      });
+    });
+
+    it(`its MachineHealthCheck, ${label}: Degraded, its one target not healthy, Idle`, () => {
+      machineHas();
+      expect(path(healthCheck, "status", "expectedMachines")).toBe(1);
+      expect(path(healthCheck, "status", "currentHealthy")).toBe(0);
+      expect(read(set.statusOf(healthCheck, now))).toEqual({
+        health: "Degraded",
+        issues: [`machine ${machine.metadata.name}`],
+        tone: "health",
+        activities: ["Idle"],
+        marks: [],
+        notes: [],
+      });
+    });
+  }
+});
+
+describe("A control plane that names an external etcd, written by hand (SPEC-0011, P16)", () => {
+  const set = fixture("control-plane-external-etcd");
+  const cluster = only(set, "Cluster");
+  const controlPlane = only(set, "KubeadmControlPlane", CONTROL_PLANE);
+  const [machine] = set.controlledBy(controlPlane, "Machine");
+  const gates = () =>
+    ((path(machine, "spec", "readinessGates") as { conditionType: string }[]) ?? []).map((gate) => gate.conditionType);
+
+  // A control plane that does not manage etcd: its kubeadm configuration names an external etcd, its Machine carries
+  // the four gates of the components and no gate of etcd, with no condition of etcd, and its `EtcdClusterHealthy` is
+  // the `Unknown` from before its initialization.
+  function controlPlaneHas() {
+    expectReachable(cluster);
+    expect(
+      path(controlPlane, "spec", "kubeadmConfigSpec", "clusterConfiguration", "etcd", "external", "endpoints"),
+    ).toHaveLength(3);
+    expect(path(controlPlane, "status", "initialization", "controlPlaneInitialized")).toBe(true);
+    expect(gates()).toEqual([
+      "NodeKubeadmLabelsAndTaintsSet",
+      "APIServerPodHealthy",
+      "ControllerManagerPodHealthy",
+      "SchedulerPodHealthy",
+    ]);
+    for (const type of gates()) expectCondition(machine, type, "True");
+    for (const type of ["EtcdPodHealthy", "EtcdMemberHealthy"]) expectNoCondition(machine, type);
+    expectCondition(controlPlane, "EtcdClusterHealthy", "Unknown", "InspectionFailed");
+    expectCondition(controlPlane, "ControlPlaneComponentsHealthy", "True");
+    expectCondition(controlPlane, "Available", "True");
+    expect(conditionOf(controlPlane, "Available")?.message).toBe("");
+    expectNoActivityCondition(controlPlane);
+  }
+
+  for (const [label, now] of [
+    ["at the capture", CAPTURE],
+    ["past the thresholds", PAST],
+  ] as const) {
+    it(`the KubeadmControlPlane, ${label}: Healthy and Idle, its EtcdClusterHealthy Unknown changing nothing`, () => {
+      controlPlaneHas();
+      expect(read(set.statusOf(controlPlane, now))).toEqual({
+        health: "Healthy",
+        issues: [],
+        tone: "health",
+        activities: ["Idle"],
+        marks: [],
+        notes: [],
+      });
+    });
+
+    it(`its Machine and its Cluster, ${label}: Healthy and Idle`, () => {
+      controlPlaneHas();
+      for (const object of [machine, cluster]) {
+        expect(read(set.statusOf(object, now)), name(object)).toEqual({
+          health: "Healthy",
+          issues: [],
+          tone: "health",
+          activities: ["Idle"],
+          marks: [],
+          notes: [],
+        });
+      }
     });
   }
 });

@@ -51,6 +51,9 @@ export interface ExpectedMachine {
   readonly version: { readonly text: string; readonly mark?: "Updating" | "Not up to date" };
   readonly condition: string;
   readonly activities: readonly string[];
+  // The words of its activities that are Blocked, each in the tone of a warning (SPEC-0003, P31); every other is
+  // Progressing.
+  readonly blocked?: readonly string[];
   readonly status?: string;
   readonly certificates?: { readonly tone: "warning" | "error"; readonly left: string; readonly threshold: string };
   readonly stages?: Readonly<Record<string, string>>;
@@ -87,7 +90,40 @@ function healthy(name: string, role: ExpectedMachine["role"]): ExpectedMachine {
 // as every Machine that is not available within its threshold does (SPEC-0003, D3), which from the apply, the moment
 // of its creation on the cluster of the definitions, covers the window of a session; the draining worker has no
 // health, and is Deleting.
+//
+// On the sets of SPEC-0011, P16, by the rules of SPEC-0003: on `control-plane-single` the one Machine of the control
+// plane, marked by its health check and not ready, Unhealthy, Provisioning as every Machine that is not available
+// within its threshold from the apply (D3), and Remediating, Blocked by `CannotBeRemediated` in the tone of a warning;
+// on `control-plane-external-etcd` the one Machine of a control plane that does not manage etcd, Healthy and Idle; on
+// `control-plane-remediating` the two members created before the rollout after of their control plane, `UpToDate`
+// `False`, with the mark Not up to date, Healthy and Idle, and the replacement of a remediated Machine, its etcd member
+// and its API server Pod down, marked by its health check, Unhealthy, Provisioning from the apply (D3), and
+// Remediating, Progressing while the control plane defers it within its retry period.
 export const EXPECTED_MACHINES: Readonly<Record<string, readonly ExpectedMachine[]>> = {
+  "control-plane-external-etcd": [healthy("freelens-capi-control-plane-external-etcd-v6d2s-b8q4n", "Control plane")],
+  "control-plane-remediating": [
+    {
+      ...healthy("freelens-capi-control-plane-remediating-r8m2q-c4w7d", "Control plane"),
+      version: { text: KUBERNETES, mark: "Not up to date" },
+    },
+    {
+      ...healthy("freelens-capi-control-plane-remediating-r8m2q-f2n9s", "Control plane"),
+      version: { text: KUBERNETES, mark: "Not up to date" },
+    },
+    {
+      ...healthy("freelens-capi-control-plane-remediating-r8m2q-v5j8k", "Control plane"),
+      condition: "Unhealthy",
+      activities: ["Provisioning", "Remediating"],
+    },
+  ],
+  "control-plane-single": [
+    {
+      ...healthy("freelens-capi-control-plane-single-k4n7w-p9r2t", "Control plane"),
+      condition: "Unhealthy",
+      activities: ["Provisioning", "Remediating"],
+      blocked: ["Remediating"],
+    },
+  ],
   healthy: [
     healthy("freelens-capi-healthy-d2lgq-zqlcx", "Control plane"),
     healthy("freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg", "Worker"),
@@ -194,6 +230,17 @@ export const EXPECTED_MACHINES: Readonly<Record<string, readonly ExpectedMachine
 const READY = "Ready";
 
 export const EXPECTED_STATUSES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  "control-plane-external-etcd": {
+    "freelens-capi-control-plane-external-etcd-v6d2s-b8q4n": READY,
+  },
+  "control-plane-remediating": {
+    "freelens-capi-control-plane-remediating-r8m2q-c4w7d": READY,
+    "freelens-capi-control-plane-remediating-r8m2q-f2n9s": READY,
+    "freelens-capi-control-plane-remediating-r8m2q-v5j8k": "HealthCheckSucceeded: Health check failed:",
+  },
+  "control-plane-single": {
+    "freelens-capi-control-plane-single-k4n7w-p9r2t": "HealthCheckSucceeded: Health check failed:",
+  },
   healthy: {
     "freelens-capi-healthy-d2lgq-zqlcx": READY,
     "freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg": READY,
@@ -227,9 +274,14 @@ export const EXPECTED_STATUSES: Readonly<Record<string, Readonly<Record<string, 
   },
 };
 
-// The Machines of every set that holds some, 51 of 23 sets, each `<namespace>/<name>`, in the default order of the
+// The Machines of every set that holds some, 56 of 26 sets, each `<namespace>/<name>`, in the default order of the
 // list (P3): by the Cluster that the Machine names, then the Role, the control plane first, then the name.
 export const DEFAULT_ORDER: readonly string[] = [
+  "freelens-capi-control-plane-external-etcd/freelens-capi-control-plane-external-etcd-v6d2s-b8q4n",
+  "freelens-capi-control-plane-remediating/freelens-capi-control-plane-remediating-r8m2q-c4w7d",
+  "freelens-capi-control-plane-remediating/freelens-capi-control-plane-remediating-r8m2q-f2n9s",
+  "freelens-capi-control-plane-remediating/freelens-capi-control-plane-remediating-r8m2q-v5j8k",
+  "freelens-capi-control-plane-single/freelens-capi-control-plane-single-k4n7w-p9r2t",
   "freelens-capi-deleting/freelens-capi-deleting-4kcdh-cgs69",
   "freelens-capi-deleting/freelens-capi-deleting-md-0-8dcql-vp49h-nwsqw",
   "freelens-capi-healthy/freelens-capi-healthy-d2lgq-zqlcx",

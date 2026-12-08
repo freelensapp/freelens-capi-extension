@@ -23,8 +23,9 @@ import type { ReadRow } from "./tree-outline";
 
 // What differs between the marks of the rows read and those that step 1 expects (`EXPECTED_MARKS`): each object of the
 // table of SPEC-0003 is one row, with the word and the tone of its health, or N/A and no mark for an object with none,
-// its activities in their order, each Progressing and in a tone of its word, none for a kind with no status, whose cell
-// says N/A, the word stale, and the note of the MachinePools of unknown health.
+// its activities in their order, each Progressing and in a tone of its word, or Blocked in the tone of a warning when
+// the expectation names it so, none for a kind with no status, whose cell says N/A, the word stale, and the note of the
+// MachinePools of unknown health.
 export function marksProblems(rows: readonly ReadRow[], expected: readonly ExpectedMarks[]): string[] {
   const problems: string[] = [];
 
@@ -59,8 +60,17 @@ export function marksProblems(rows: readonly ReadRow[], expected: readonly Expec
       problems.push(`${marks.text}: the cell Activity says ${row.activityWords}, expected N/A`);
     }
     for (const mark of row.activities) {
-      if (mark.state !== "") problems.push(`${marks.text}: ${mark.word} is ${mark.state}, expected Progressing`);
-      if (!activityTones(mark.word).includes(mark.tone)) {
+      const blocked = marks.blocked?.includes(mark.word) ?? false;
+      const state = blocked ? "Blocked" : "";
+
+      if (mark.state !== state) {
+        problems.push(
+          `${marks.text}: ${mark.word} is ${mark.state || "Progressing"}, expected ${state || "Progressing"}`,
+        );
+      }
+      if (blocked && mark.tone !== "warning") {
+        problems.push(`${marks.text}: ${mark.word} in the tone ${mark.tone}, expected warning`);
+      } else if (!blocked && !activityTones(mark.word).includes(mark.tone)) {
         problems.push(
           `${marks.text}: ${mark.word} in the tone ${mark.tone}, expected ${activityTones(mark.word).join(" or ")}`,
         );

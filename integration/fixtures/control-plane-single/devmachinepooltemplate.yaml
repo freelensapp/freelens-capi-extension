@@ -1,0 +1,15 @@
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachinePoolTemplate
+metadata:
+  creationTimestamp: "2025-12-31T23:48:26Z"
+  name: freelens-capi-control-plane-single-default-worker-machinepooltemplate
+  namespace: freelens-capi-control-plane-single
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: ClusterClass
+    name: freelens-capi-control-plane-single
+spec:
+  template:
+    spec:
+      backend:
+        docker: {}

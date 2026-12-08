@@ -357,20 +357,23 @@ describe("eight rows, then the count", () => {
     const { rows, more } = changeRows(clusters);
 
     expect(CHANGE_ROWS_SHOWN).toBe(8);
-    // Every row in the tone of progress at the capture, so by its start, the oldest first: the Scaling up and the
+    // The Remediating of `control-plane-single` first, Blocked in the tone of a warning (SPEC-0011, P16); then every
+    // row in the tone of progress at the capture, so by its start, the oldest first: the Scaling up and the
     // Provisioning of `machine-states`, whose control plane has scaled up since its first status and whose Machines
-    // are the oldest of the sets, and its Rolling out among the others.
+    // are the oldest of the sets, the Provisioning of `control-plane-single`, and the Rolling out and the Provisioning of
+    // `control-plane-remediating` among the others; its Remediating, the Rolling out of `machine-states` and the rest
+    // are counted.
     expect(rows.map((row) => `${row.cluster.name} ${row.activity}`)).toEqual([
+      "freelens-capi-control-plane-single Remediating",
       "freelens-capi-machine-states Scaling up",
+      "freelens-capi-control-plane-single Provisioning",
       "freelens-capi-machine-states Provisioning",
+      "freelens-capi-control-plane-remediating Rolling out",
+      "freelens-capi-control-plane-remediating Provisioning",
       "freelens-capi-kamaji-not-ready Provisioning",
       "freelens-capi-kamaji-sleeping Provisioning",
-      "freelens-capi-machine-states Rolling out",
-      "freelens-capi-machine-pools Provisioning",
-      "freelens-capi-pool-without-machines Provisioning",
-      "freelens-capi-remediation Provisioning",
     ]);
-    expect(more).toBe(23);
+    expect(more).toBe(28);
   });
 
   it("counts none when the rows fit", () => {

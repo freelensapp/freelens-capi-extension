@@ -2922,6 +2922,59 @@ Decided while writing, under the delegation for M2:
 - The session of this view runs in a step of its own of the integration
   workflow, and no pull request of this spec raises the limit of the step of
   the tests ("Pull requests").
+- The sets of P16, while writing them in the second pull request: each object
+  is named after the namespace of its set, `freelens-capi-` and the name of
+  the set, the Cluster with the name of its namespace, as every set has it and
+  as the expectations of the tree keep one name for both
+  (`integration/__tests__/tree-expectations.ts:32-33`), its class and the
+  templates of the class too, in the place of `quick-start`, so that no name is
+  shared with another set. Each starts from the set of `healthy`, ten minutes
+  earlier, twenty for `control-plane-remediating`, so that its three members
+  were up before its rollout after, with no workers, its Cluster saying
+  `NoWorkers` as the Clusters of the sets with no MachineDeployment do.
+- `control-plane-remediating`: its retry period and its surge of 0 are in the
+  KubeadmControlPlaneTemplate of its class, which the topology writes into the
+  control plane, and `spec.rollout.after` is on the control plane alone, a
+  field that the topology does not write. The health check of the class adds
+  `APIServerPodHealthy` `False` for 300 seconds to the checks of the Machines
+  of the control plane, the condition that marks the replacement
+  (`core/reconcilers/machinehealthcheck/machinehealthcheck_targets.go:166-196`).
+  The etcd member of the replacement is not healthy by an alarm,
+  `Etcd reports alarms: NOSPACE`, the one message of `NotHealthy` that keeps
+  the member a voter and the list of the members matching the Machines, which
+  `Available` `True` needs
+  (`controlplane/kubeadm/pkg/workload_cluster_conditions.go:133-188`;
+  `kcp/status.go:563-596`), and its API server Pod is `Failed`
+  `CrashLoopBackOff`, a container waiting after an exit with an error
+  (`workload_cluster_conditions.go:866-891`). The alarm comes after the last
+  write of the workload cluster that the set shows: etcd raises a `NOSPACE`
+  alarm for the whole cluster, which then takes reads and deletes alone, so
+  what the controllers read of the workload cluster, its Nodes and the status
+  of its Pods, stays as it was last written. The remediated Machine, named in
+  the annotation and in `status.lastRemediation`, is no object of the set; its
+  name, the alarm, the reasons of the Pod and the seconds between the steps of
+  the remediation, from the rollout after to the marking of the replacement,
+  are made up within what the lines cited in the README of the set allow. The
+  model reads its Remediating Progressing, since `RemediationDeferred` is no
+  reason that blocks a remediation (SPEC-0003, P21), and the Cluster carries
+  the two lines of its control plane in its `Available` `True`, under
+  `ControlPlaneAvailable`, a summary keeping the message of a condition that is
+  no issue while it is `True`
+  (`core/reconcilers/cluster/cluster_controller_status.go:1167-1225`;
+  `util/conditions/merge_strategies.go:357-387`).
+- The health check of `control-plane-single` marks its Machine for
+  `NetworkUnavailable` `True` on its Node, for 300 seconds, a condition that
+  the class adds to the checks of its control plane and that no condition of
+  the Machine summarizes, so that its six conditions of fact 7 and its
+  `NodeHealthy` stay `True`; the reason of that condition of the Node, which is
+  no object of the set, is made up.
+- The expectations of the sessions say an activity that is Blocked, in the
+  tone of a warning, by its word (`blocked` of the expected marks of the tree
+  and of the rows of the session of the Clusters): the Remediating of
+  `control-plane-single`, Blocked by `CannotBeRemediated` (SPEC-0003, P21), is
+  the first activity of the fixtures that is not Progressing, which those
+  checks took for the only state; the rows of the session of the Machines say
+  it as well (`blocked` of `ExpectedMachine`).
 
 Settled with SPEC-0012, which lands with this spec in one pull request. Each
 point is stated once, in the spec that owns it, and cited by the other:

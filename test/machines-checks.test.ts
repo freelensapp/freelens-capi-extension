@@ -48,7 +48,7 @@ function readOf(expected: ExpectedMachine, namespace: string): ReadMachineRow {
     versionMark: expected.version.mark,
     activities: expected.activities.map((word) => ({
       word,
-      state: "Progressing",
+      state: expected.blocked?.includes(word) ? "Blocked" : "",
       tone: word === "Idle" ? "info" : word === "Deleting" ? "terminated" : "warning",
     })),
     health: expected.condition,
@@ -75,7 +75,7 @@ describe("rowProblems", () => {
       version: "v1.36.4",
       versionMark: "Updating",
       health: "Healthy",
-      activities: [{ word: "Idle", state: "Progressing", tone: "info" }],
+      activities: [{ word: "Idle", state: "", tone: "info" }],
     };
 
     expect(rowProblems(read, nodeGone)).toEqual([
@@ -100,11 +100,44 @@ describe("rowProblems", () => {
   it("says an activity in a tone that its word does not allow", () => {
     const read: ReadMachineRow = {
       ...readOf(outdated, MACHINE_STATES.namespace),
-      activities: [{ word: "Idle", state: "Progressing", tone: "error" }],
+      activities: [{ word: "Idle", state: "", tone: "error" }],
     };
 
     expect(rowProblems(read, outdated)).toEqual([
       `${outdated.name}: the activity Idle is in the tone "error", expected one of info`,
+    ]);
+  });
+});
+
+describe("the state of an activity of a row", () => {
+  const blocked = expectedOf("control-plane-single", "freelens-capi-control-plane-single-k4n7w-p9r2t");
+  const read = readOf(blocked, "freelens-capi-control-plane-single");
+
+  it("is Blocked in the tone of a warning where the expectation names it so, the Remediating of control-plane-single (SPEC-0011, P16)", () => {
+    expect(blocked.blocked).toEqual(["Remediating"]);
+    expect(rowProblems(read, blocked)).toEqual([]);
+  });
+
+  it("tells a Blocked activity shown Progressing, in a tone that a Progressing one allows, and one shown in another tone", () => {
+    const shown = (state: string, tone: string): ReadMachineRow => ({
+      ...read,
+      activities: read.activities.map((each) => (each.word === "Remediating" ? { ...each, state, tone } : each)),
+    });
+
+    expect(rowProblems(shown("", "info"), blocked)).toEqual([
+      `${blocked.name}: the activity Remediating is Progressing, expected Blocked`,
+      `${blocked.name}: the activity Remediating is in the tone "info", expected one of warning`,
+    ]);
+    expect(rowProblems(shown("", "warning"), blocked)).toEqual([
+      `${blocked.name}: the activity Remediating is Progressing, expected Blocked`,
+    ]);
+  });
+
+  it("tells a Progressing activity shown Blocked", () => {
+    const { blocked: _blocked, ...progressing } = blocked;
+
+    expect(rowProblems(read, progressing)).toEqual([
+      `${blocked.name}: the activity Remediating is Blocked, expected Progressing`,
     ]);
   });
 });
@@ -144,7 +177,7 @@ describe("modelRows, the rows that the model and the cells give the objects read
     for (const resource of Object.values(ROW_KINDS)) expect(resource).toMatch(/^[a-z]+\.v1beta2\.cluster\.x-k8s\.io$/);
   });
 
-  it("gives a row to every Machine of every set at once, the 51 of the default order, each with a Status", () => {
+  it("gives a row to every Machine of every set at once, the 56 of the default order, each with a Status", () => {
     const rows = modelRows(everySet, CAPTURE);
 
     expect(rows.map((row) => `${row.namespace}/${row.expected.name}`).sort()).toEqual([...DEFAULT_ORDER].sort());
