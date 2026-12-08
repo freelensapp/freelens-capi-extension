@@ -650,7 +650,8 @@ export type AddressKindRead =
   // class: an object named there is not read, and its read is never pending.
   | { readonly state: "not-read"; readonly noun: string }
   // The tree reads that kind in that namespace and could not: its read refused or failed, or held back, its definition
-  // not read, or the kind not served. The details say that the object is not read, with why, as the node of a
+  // not read, or naming no version of the contract that the extension knows, or the kind not served, at all or at the
+  // version that its definition names. The details say that the object is not read, with why, as the node of a
   // reference to it would, never that it is not in the tree (decided while implementing, under the delegation for M2).
   | { readonly state: "unread"; readonly unread: Unread }
   // The tree read it there, or the reads never tried the kind: no such object is in the tree.

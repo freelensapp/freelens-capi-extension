@@ -172,8 +172,7 @@ the permission. Neither lists the KubeadmConfigs: the KubeadmConfig of a
 Machine is a button that opens its node in the tree of its Cluster, and the
 tree alone lists `kubeadmconfigs`, in the namespace of its Cluster, but for a
 Cluster whose own reference names a KubeadmConfig, which Cluster API never
-writes, whose kind is then read as the control plane or the infrastructure
-cluster that the Cluster names.
+writes, whose kind is then read as the control plane that the Cluster names.
 
 The details of a Cluster whose control plane is a KamajiControlPlane, and the
 details of the node of that control plane in the tree, link its tenant, the

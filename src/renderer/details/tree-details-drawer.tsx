@@ -133,6 +133,8 @@ const DrawerBody = observer(({ address, contentOf, namespace, name, source, host
       const object = objectOf(address);
       const { unread, notice } = content;
 
+      // The words are the live region of the drawer. The notice is a copy of the one over the tree, which is the live
+      // region of what it says: the copy has no role of a status, so that a change of the hold is announced once.
       return (
         <div className={styles.state} data-testid="capi-tree-details-unread">
           <p role="status" data-testid="capi-tree-details-unread-words">
@@ -145,7 +147,7 @@ const DrawerBody = observer(({ address, contentOf, namespace, name, source, host
               </p>
             ))
           ) : (
-            <NoticeView notice={notice} testId="capi-tree-details-notice" />
+            <NoticeView notice={notice} testId="capi-tree-details-notice" live={false} />
           )}
         </div>
       );

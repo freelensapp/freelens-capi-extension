@@ -23,6 +23,9 @@ export interface NoticeViewProps {
   // The test id of a notice shown again outside the notices of its page, as the details of a node of the tree show the
   // notice of a kind that the tree could not read, so that the one over the page keeps its own.
   testId?: string;
+  // Whether the notice is a live region, with the role of a status, as every notice of a page is. A notice shown again
+  // is not: the one of its page holds the same words, so that a change of what they say is announced once.
+  live?: boolean;
 }
 
 // The title of a notice, with the time of its event where the title places it.
@@ -39,12 +42,12 @@ function NoticeTitle({ notice }: { notice: Notice }) {
   );
 }
 
-export function NoticeView({ notice, inPlaceOfRows = false, testId }: NoticeViewProps) {
+export function NoticeView({ notice, inPlaceOfRows = false, testId, live = true }: NoticeViewProps) {
   const classes = [styles.notice, notice.tone === "info" ? styles.info : "", inPlaceOfRows ? styles.inPlaceOfRows : ""];
 
   return (
     <div
-      role="status"
+      role={live ? "status" : undefined}
       className={classes.filter((name) => name !== "").join(" ")}
       data-testid={testId ?? `capi-notice-${notice.id.replace(/[^a-z0-9-]/gi, "-")}`}
     >
