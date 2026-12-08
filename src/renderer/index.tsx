@@ -14,6 +14,7 @@ import {
   withPageErrorBoundary,
 } from "./components/error-boundary";
 import { ClusterPanel } from "./details/cluster-details-v1beta2";
+import { MachinePanel } from "./details/machine-details";
 import { ClusterApiIcon } from "./icons/cluster-api";
 import { ClusterTreePage } from "./pages/cluster-tree-page";
 import { ClustersPage } from "./pages/clusters-page-v1beta2";
@@ -38,13 +39,36 @@ export const ROOT_MENU = "cluster-api";
 export default class CapiRenderer extends Renderer.LensExtension {
   // The details of a Cluster at v1beta2 in the details of the host, after its metadata and before its custom resource
   // section and its events: priority 250, so order 50 (SPEC-0004, P16). The panel opens the details of another
-  // Cluster through the parameter of the page (P6), and the tree of its Cluster, at a node or at its root, through the
-  // parameters of the page of the tree (SPEC-0005, P3, P5).
+  // Cluster through the parameter of the page (P6), the tree of its Cluster, at a node or at its root, through the
+  // parameters of the page of the tree (SPEC-0005, P3, P5), and the page of the Machines, at the details of a Machine
+  // or with the filter by its Cluster (SPEC-0008, P2). The details of a Machine at v1beta2, the same way, at the same
+  // priority: the content of the details of the extension, without the metadata, which the host shows above it
+  // (SPEC-0008, "The details"; SPEC-0004, P16, S5).
   kubeObjectDetailItems: Renderer.LensExtension["kubeObjectDetailItems"] = [
     Renderer.K8sApi.detailsFor(Cluster, {
       priority: 250,
       Details: (props) => (
-        <ClusterPanel {...props} extension={this} openCluster={this.openCluster} openTree={this.openTree} />
+        <ClusterPanel
+          {...props}
+          extension={this}
+          openCluster={this.openCluster}
+          openTree={this.openTree}
+          openMachine={this.openMachine}
+          openMachines={this.openMachines}
+        />
+      ),
+    }),
+    Renderer.K8sApi.detailsFor(Machine, {
+      priority: 250,
+      Details: (props) => (
+        <MachinePanel
+          {...props}
+          extension={this}
+          openCluster={this.openCluster}
+          openTree={this.openTree}
+          openMachine={this.openMachine}
+          openMachines={this.openMachines}
+        />
       ),
     }),
   ].map((registration) => withDetailsErrorBoundary(this, registration));
@@ -78,11 +102,12 @@ export default class CapiRenderer extends Renderer.LensExtension {
         Page: (props: Common.Types.PageComponentProps) => <OverviewPage {...props} extension={this} />,
       },
     },
-    // The page of the Machines, with its parameter `details`, the address of the Machine whose details are open over
-    // its list (SPEC-0008, "The page and its sidebar entry"; SPEC-0004, P6).
+    // The page of the Machines, with its parameters `cluster`, the address of the Cluster whose Machines alone its
+    // list shows (SPEC-0008, P2), and `details`, the address of the Machine whose details are open over its list
+    // (SPEC-0008, "The page and its sidebar entry"; SPEC-0004, P6).
     {
       id: MACHINES_PAGE,
-      params: { details: "" },
+      params: { cluster: "", details: "" },
       components: {
         Page: (props: Common.Types.PageComponentProps) => <MachinesPage {...props} extension={this} />,
       },
@@ -146,10 +171,17 @@ export default class CapiRenderer extends Renderer.LensExtension {
     void this.navigate(CLUSTERS_PAGE, { details: detailsAddressOf(namespace, name) });
   };
 
-  // Opens the details of a Machine on the page of the Machines, from a view that is not on it (SPEC-0008; SPEC-0004,
-  // P6): the rows of the details of a Cluster and the references of the second pull request.
+  // Opens the details of a Machine on the page of the Machines, from a view that is not on it (SPEC-0008, "Changes to
+  // the approved specs"; SPEC-0004, P6): a row of the details of a Cluster, or a Machine named in a message.
   readonly openMachine = (namespace: string, name: string): void => {
     void this.navigate(MACHINES_PAGE, { details: detailsAddressOf(namespace, name) });
+  };
+
+  // Opens the page of the Machines with the filter by a Cluster, from a view that is not on it (SPEC-0008, P2): the
+  // parameter `cluster` alone, and no parameter with an empty value, which the history of the host would add once
+  // more (SPEC-0006, P2).
+  readonly openMachines = (namespace: string, cluster: string): void => {
+    void this.navigate(MACHINES_PAGE, { cluster: detailsAddressOf(namespace, cluster) });
   };
 
   // Opens the tree of a Cluster, at a node with its details when one is named (SPEC-0005, P2, P3, P5). The navigation

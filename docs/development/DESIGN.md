@@ -105,7 +105,15 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   the version before the others and the name last, through the classes of
   their cells, whose stylesheet gives the columns of state a minimum width, as
   small as cells of one line allow, and no shrink (SPEC-0004, P7, "Notes and
-  deviations"). Each cell is one line: the marks of a cell sit side by side,
+  deviations"). The list of the Machines, which has ten columns, departs from
+  both, by what was measured in the app: every column but the Age shrinks, the
+  columns of state less than those of the domain and down to a minimum that
+  keeps the first word of their first mark, so that nothing scrolls sideways
+  down to a window about 1010 px wide, and the domain gives its room in an
+  order of its own, the namespace first, then the Node, then the name, the
+  Cluster and the role together, and the version last, since a version says
+  nothing once cut (SPEC-0008, "Notes and deviations"). Each cell is one line:
+  the marks of a cell sit side by side,
   with its notes after them, each part a quarter of an em after the one before
   it, a spinner of a part that waits for its inputs among the notes, all at the
   middle of the line, what does not fit is cut with an ellipsis, and the
@@ -321,7 +329,100 @@ variable (SPEC-0006, P4, P16).
   its writer says so, in the tone of progress, and Not up to date, with the
   first line of its message in the tooltip, in the tone of a warning; a Machine
   that is up to date, or has no such condition, takes none. A version that is
-  not set reads N/A (SPEC-0008, P4).
+  not set reads N/A (SPEC-0008, P4). In a cell, the mark Gone and the mark of
+  `UpToDate` stand before the text of the cell, which is cut first, so that a
+  long name of a Node never hides its mark (SPEC-0008, "Notes and deviations").
+- The details of a Machine say what its Node reports of itself under the label
+  "Reports", a line for each: the kubelet version, the operating system with
+  the architecture, the OS image, the kernel and the container runtime; and,
+  behind a button labelled "More" in the same row, which says whether it is
+  open, the rest, which identify a host and rarely help: the kube-proxy
+  version, with the label "deprecated" after it (SPEC-0001, A5), the machine
+  ID, the system UUID, the boot ID and the swap capacity, in binary units.
+  What the Node does not report reads N/A, and the row is left out while the
+  Machine holds nothing that its Node reports. A Machine with no Node says the
+  reason and the message of `NodeReady` in the place of the name, as the
+  project wrote them, and keeps the addresses, each its type and its value,
+  the failure domain and the provider ID that it has. The provider ID has a
+  button beside it, "copy", labelled "Copy the provider ID", which reads
+  "copied" for a few seconds once the clipboard took it (SPEC-0008, "The
+  details", 4).
+- The two flags of the initialization of a Machine are the rows "Provisioned",
+  the word that a Cluster has for its own, under its infrastructure machine,
+  and "Data Secret created", under its bootstrap object, each Yes, No or
+  Unknown as any yes or no (below): Unknown says in its tooltip that the
+  Machine has no status yet, and a Machine whose bootstrap data the user gave
+  reads No, with the tooltip that the flag is never written for it. The Secret
+  of the bootstrap data is named as text, in a row "Data Secret", its name
+  followed by "not read: this extension never reads a Secret" (SPEC-0008, "The
+  details", 8; SPEC-0001, A3).
+- The label `cluster.x-k8s.io/control-plane-name` of a control plane Machine
+  shows as written in its details, in the row "Control plane name" of the
+  section Place, with the note that it holds a hash of the name when the name
+  is longer than 63 characters (SPEC-0008, "The details", 3).
+- The certificates of a control plane Machine show, in the row "Expiry", the
+  instant at which they expire and the time left, a duration as the host
+  writes one, counted from now: after "in" while the instant is ahead, and
+  between "expired" and "ago" once it has passed. The threshold of its control
+  plane reads "rolled <n> days before", in the row "Threshold", where it sets
+  one. The time left takes the tone of a warning inside that threshold and the
+  tone of an error once the instant has passed, whoever the control plane is,
+  and no tone otherwise, with why in its tooltip: the control plane sets no
+  threshold, is of another provider, or was not read. A Machine that reports
+  no date reads N/A, with why (SPEC-0008, P5).
+- The stages of the deletion of a Machine are labelled by the view, in the
+  order of the controller: Pre-drain hooks, Drain, Volumes, Pre-terminate
+  hooks, Infrastructure, Bootstrap, Node. The reason of `Deleting`, the stage
+  as the project names it, shows as written before the state of the stage that
+  it names, and a reason that names no stage in a row of its own, "Deleting",
+  beside none. A stage is in one of five states: done, in progress, not yet,
+  skipped, did not run, none with a tone; skipped says why, and a stage of the
+  Node that is not yet, or that did not run, says that the view cannot tell
+  whether the controller may delete the Node when it did not read the
+  Cluster, its control plane or its Machines.
+  A stage in progress says "since" its start, with its duration, where the
+  project wrote the start, and a stage behind "started" and, where the data
+  hold its end, "lasted" with a duration. A limit reads "limit" and a
+  duration, and "no limit" where the object holds none, never a limit of the
+  view's own, and is said of a stage in progress, not yet or skipped; the limit
+  of the Node stage adds "from the start of the deletion" where the project
+  counts it from there, with why in its tooltip (SPEC-0008, P6).
+- A readiness gate of a Machine shows its type, the condition of that type in
+  the weight of SPEC-0003, or "not written yet", and "polarity" with its
+  polarity as written; the gates that a KubeadmControlPlane sets on its
+  Machines add "of its KubeadmControlPlane". A taint shows its key and, as
+  written, "value", "effect" and "propagation", each before what the taint
+  holds, with the note that the taints reach the Node only with the feature
+  gate `MachineTaintPropagation`, off at Cluster API `v1.14.4` (SPEC-0008, "The
+  details", 9, 10).
+- A view of one Machine says its states in the words of a view of one
+  Cluster, with its own kind: the spinner of the host, "No Machine
+  <namespace>/<name> is in the namespace <namespace>, which was read.", a
+  namespace that the user may not list, and one whose Machines could not be
+  read, or could not be read again at its time (SPEC-0008, "The states that
+  are not the happy one"; SPEC-0004, P25). In its sections, a Cluster, an
+  owner, a bootstrap object or an infrastructure machine that the view could
+  not read says "Not read." with why, the message of each answer and, after a
+  refusal of its kind, "Reading it takes <permission>, in that namespace or
+  over the whole cluster.". A Machine that is not there any more
+  keeps what its details showed under a line that says so, the time left of
+  its certificates and the durations of its deletion as they were said last.
+- The Machines of a Cluster, in its details: the row "List" of its control
+  plane and of its workers holds a button, "1 Machine", "<n> Machines", or
+  "Machines" while the view cannot count them, which opens the page of the
+  Machines with the filter by that Cluster; a Machine among the parts opens its
+  details on that page from its name, and a button "tree" beside it, labelled
+  "The node of <name> in the tree", keeps its node. On the page, the filter
+  shows as a chip, "Cluster <name>", a button labelled "Remove the filter by
+  Cluster <name>" (SPEC-0008, P2).
+- The list of the Machines with no row says "No Machines in the selected
+  namespaces", and under the filter by Cluster "No Machines of <cluster> in
+  <namespace>" when the page read that namespace; when it did not, that the
+  namespace is not selected in the namespace filter, or that its Machines are
+  held back until a load of them ends well; and, for a value of `cluster` that
+  is not `<namespace>/<name>`, that the address names no Cluster, with the
+  value as written (SPEC-0008, "The states that are not the happy one", "Notes
+  and deviations").
 - A yes or no is phrased so that Yes is the healthy answer, as "Initialized:
   Yes", and reads Unknown, never No, when the project has not said
   (SPEC-0004, P27; kit, `docs/design.md`, "Status"). A field that the project
@@ -435,13 +536,40 @@ variable (SPEC-0006, P4, P16).
   Cluster other than the Cluster have the address of their node in the tree of
   their Cluster, each object one row, until a view of M2 gives their kind a
   page of its own, whose spec says where its references go (SPEC-0005, P2). The
-  Machines have the page of their kind, `machines`, with the parameter `details`
-  alone; its details are, until the second pull request of SPEC-0008 gives them
-  their sections (SPEC-0008, P1), the metadata of the host and the Status
-  section of the row, and the references to a Machine from the details of a
-  Cluster and from a message keep opening its node in the tree until that pull
-  request moves them to the page (SPEC-0008, "Changes to the approved specs").
-  A value that names no object has a state of its own, and reads nothing.
+  Machines have the page of their kind, `machines`, and its parameter
+  `details`: the references to a Machine from the details of a Cluster, a
+  Machine among its parts and one named in a message that the view read, open
+  it at its details on that page, as any kind with a page is opened, with a
+  button beside the Machine of a part that keeps its node in the tree; the tree
+  keeps its nodes, so that inside its page, and in the details of its root, the
+  same references select the node of the Machine (SPEC-0008, "Changes to the
+  approved specs"; SPEC-0005, P5). The details of a Machine are one content in
+  the three places where they open, over the list of its page, in the panel in
+  the details of the host and in the details of its node in the tree, which
+  keeps its own metadata and its own section Place; the links differ alone.
+  From the first two, the Cluster opens its details and the owner the tree of
+  the Cluster at its node, the bootstrap object and the infrastructure machine
+  are links to the details of the host, and a name in a message is text; from
+  the third, each selects a node of the tree, those two objects where the tree
+  holds them, and otherwise a link to the details of the host, or text with
+  why for one that the tree did not read (SPEC-0008, P1,
+  "Notes and deviations"). A Machine opened by its address in a namespace that
+  the page does not read, or reads without following it, is read through
+  stores of its own, as a view of one Cluster is (SPEC-0008, P7; SPEC-0004,
+  P31). A value that names no object has a state of its own,
+  and reads nothing.
+- **The Machines of one Cluster.** The page of the Machines takes a second
+  parameter, `cluster`, `<namespace>/<name>` of a Cluster, and then lists the
+  Machines of that Cluster alone, counted in its header, under a chip after the
+  namespace filter of the host. The chip is a button: a click, or Enter or
+  Space on it, removes it and clears the parameter, and the focus that it held
+  goes to the search of the list. The filter is in the address, so the history
+  of the frame keeps it, as it keeps the filter of the overview; it changes no
+  store of the layout; and a view that opens the page passes no parameter with
+  an empty value. The details of a Cluster open the page with it from their row
+  "List"; the tree does not, since it shows the Machines of its Cluster. The
+  search of the list matches the Cluster column too, so the chip is the shape
+  of the address, not the only way (SPEC-0008, P2, P3).
 - **The overview.** A page of its own, `overview`, titled "Management Cluster",
   with two parameters: `details`, as a page of a kind has it, for the details of
   a Cluster over the overview, and `show`, what its list shows, one value of a
@@ -471,10 +599,14 @@ variable (SPEC-0006, P4, P16).
   until SPEC-0005 gave them details of the extension (SPEC-0004, P18), open the
   tree of that Cluster at their node, with its details, as the maintainer
   decided on 2026-11-26 (SPEC-0005, P5). So do, as SPEC-0005 proposes, the
-  MachineSets and the worker Machines among the parts, every name in a message
-  that names an object of Cluster API of the Cluster that the view read,
-  MachineDeployments and MachinePools included, and the owners in the metadata
-  that the tree holds (SPEC-0005, P5). In the details of a Cluster, its
+  MachineSets among the parts, every name in a message that names an object of
+  Cluster API of the Cluster that the view read, MachineDeployments and
+  MachinePools included, and the owners in the metadata that the tree holds
+  (SPEC-0005, P5). A Machine is the exception, since its kind has a page: among
+  the parts or named in a message, it opens its details on the page of the
+  Machines, and a Machine among the parts keeps a button to its node in the
+  tree beside its name ("An address for the details"; SPEC-0008, "Changes to
+  the approved specs"). In the details of a Cluster, its
   infrastructure cluster and a control plane of a provider keep the link to the
   details of the host, which SPEC-0001, A6 gives an object of a provider; in the
   tree, their node opens the details of the extension, which carry that link

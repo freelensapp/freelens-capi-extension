@@ -516,6 +516,68 @@ describe("what a reference opened (P10; F17)", () => {
     ]);
   });
 
+  it("hold on the Machine that a button named, at its details on the page of the Machines, and fail on another, on a Machine of that name in another namespace and on another page (SPEC-0008)", () => {
+    const address = "freelens-capi-machine-pools/freelens-capi-machine-pools-worker";
+    const button = { tag: "button" as const, text: "freelens-capi-machine-pools-worker", opens: `machine:${address}` };
+    const machine: Opened = {
+      page: "machines",
+      params: { details: address, kubeDetails: "" },
+      title: "Machine: freelens-capi-machine-pools-worker",
+      states: [],
+      notFound: 0,
+    };
+
+    expect(opensOf(button.opens)).toEqual({ what: "machine", target: address });
+    expect(openedProblems(WHERE, button, machine)).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...machine, params: { details: "a/b" }, title: "Machine: b" })).toEqual([
+      `${WHERE}: the reference "freelens-capi-machine-pools-worker" opened machines "Machine: b" at a/b, not the Machine ${address}`,
+    ]);
+    // A Machine of the same name in another namespace: the title alone does not tell it.
+    expect(
+      openedProblems(WHERE, button, {
+        ...machine,
+        params: { details: "freelens-capi-healthy/freelens-capi-machine-pools-worker" },
+      }),
+    ).toEqual([
+      `${WHERE}: the reference "freelens-capi-machine-pools-worker" opened machines "Machine: freelens-capi-machine-pools-worker" at freelens-capi-healthy/freelens-capi-machine-pools-worker, not the Machine ${address}`,
+    ]);
+    // Its node in the tree, which the details of a Cluster opened before, is not its details on the page.
+    expect(openedProblems(WHERE, button, { ...machine, page: "cluster-tree" })).toEqual([
+      `${WHERE}: the reference "freelens-capi-machine-pools-worker" opened cluster-tree "Machine: freelens-capi-machine-pools-worker" at ${address}, not the Machine ${address}`,
+    ]);
+    // The details that are open, with no title of a Machine yet.
+    expect(openedProblems(WHERE, button, { ...machine, title: "" })).toEqual([
+      `${WHERE}: the reference "freelens-capi-machine-pools-worker" opened machines "" at ${address}, not the Machine ${address}`,
+    ]);
+    expect(openedProblems(WHERE, button, { ...machine, states: ["capi-details-not-found"] })).toEqual([
+      `${WHERE}: the reference "freelens-capi-machine-pools-worker" opened the state capi-details-not-found`,
+    ]);
+  });
+
+  it("hold on the page of the Machines with the filter by the Cluster that a button named, and fail on another Cluster, on no filter, on details over the list and on another page (SPEC-0008, P2)", () => {
+    const cluster = "freelens-capi-healthy/freelens-capi-healthy";
+    const button = { tag: "button" as const, text: "3 Machines", opens: `machines:${cluster}` };
+    const page: Opened = { page: "machines", params: { cluster, kubeDetails: "" }, title: "", states: [], notFound: 0 };
+    const problem = (opened: string, filter: string, details: string) =>
+      `${WHERE}: the reference "3 Machines" opened ${opened} with the filter ${filter} and the details ${details}, not the Machines of the Cluster ${cluster}`;
+
+    expect(opensOf(button.opens)).toEqual({ what: "machines", target: cluster });
+    expect(openedProblems(WHERE, button, page)).toEqual([]);
+    // A parameter with an empty value, which the host leaves in an address, is no details.
+    expect(openedProblems(WHERE, button, { ...page, params: { cluster, details: "" } })).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...page, params: { cluster: "a/b" } })).toEqual([
+      problem("machines", "a/b", "none"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, params: {} })).toEqual([problem("machines", "none", "none")]);
+    expect(openedProblems(WHERE, button, { ...page, params: { cluster, details: "a/b" } })).toEqual([
+      problem("machines", cluster, "a/b"),
+    ]);
+    // The page of the Clusters with the same parameter is not the list of the Machines.
+    expect(openedProblems(WHERE, button, { ...page, page: "clusters" })).toEqual([
+      problem("clusters", cluster, "none"),
+    ]);
+  });
+
   it("hold on the details of the host of the object that a link named, and fail on those of an object that does not exist", () => {
     // The address of the details of the object in the host, which ends with its name.
     const address =

@@ -23,6 +23,11 @@
 // proposes for the MachineSets and the worker Machines among the parts and for a name in a message that names an object
 // of Cluster API of the Cluster that the view read. A reference to an object of a provider is a link to the details of
 // the host when the view read the object, and otherwise text that says why.
+//
+// The Machines have the page of their kind (SPEC-0008, "Changes to the approved specs"): the Control plane and the
+// Workers each say how many Machines of the Cluster the view read, for the link that opens that page with the filter
+// by the Cluster (SPEC-0008, P2), and a reference to a Machine, a row of the parts or a name in a message, says that
+// it is one, so that the view opens it at its details on that page, where it is not the tree.
 
 import { PENDING_HOOKS_ANNOTATION, parseListAnnotation } from "../parsers/list-annotation";
 import {
@@ -34,12 +39,15 @@ import {
   notWrittenWords,
 } from "./cluster-cells";
 import { holdsOf } from "./cluster-view";
+import { inputStateOf } from "./context";
+import { roleOf } from "./machine-cells";
 import { countOf, fieldsOf, listOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
 import { namespaceRead } from "./read-state";
 import { classReferenceOf, contractReferenceOf, isClusterApiKind, targetReadOf } from "./references";
 import { isKamajiControlPlane, tenantRowOf } from "./tenant";
 import { addressOf } from "./tree-address";
 import { variableNamesOf } from "./variable-names";
+import { MACHINE_WORDS } from "./words";
 
 import type { ConditionMessage, MessageLine } from "../parsers/condition-message";
 import type { ParsedTime } from "../parsers/time";
@@ -163,9 +171,13 @@ export const UNREAD_WORDS: Record<UnreadReason, string> = {
 // Cluster that the view read opens the tree of the Cluster at its node (SPEC-0005, P5); an object of a provider that a
 // reference of the Cluster names, its control plane or its infrastructure cluster, read by the view, opens the details
 // of the host as the link of that reference does; every other name is text. The kind of the subject is the one that
-// the parser gives, as the message writes it, alone or in the plural (`subjectKindsOf`).
+// the parser gives, as the message writes it, alone or in the plural (`subjectKindsOf`). A Machine of the Cluster that
+// the view read is told apart from the other objects of Cluster API, with its namespace and its name beside its node:
+// a view that is not the tree opens it at its details on the page of the Machines (SPEC-0008, "Changes to the approved
+// specs"), and the tree at its node.
 export type SubjectTarget =
   | { readonly form: "cluster"; readonly namespace: string; readonly name: string }
+  | { readonly form: "machine"; readonly namespace: string; readonly name: string; readonly node: string }
   | { readonly form: "tree"; readonly node: string }
   | { readonly form: "host"; readonly selfLink: string }
   | { readonly form: "text" };
@@ -196,7 +208,11 @@ export function subjectTarget(
 
   const node = details.readObjects.get(`${kind}/${name}`);
 
-  if (node !== undefined) return { form: "tree", node };
+  if (node !== undefined) {
+    return subjectKindsOf("Machine").includes(kind)
+      ? { form: "machine", namespace: namespaceOf(details.cluster) ?? "", name, node }
+      : { form: "tree", node };
+  }
   for (const reference of [details.controlPlane?.reference, details.infrastructure?.reference]) {
     if (
       reference !== undefined &&
@@ -489,6 +505,10 @@ export interface PartRow {
   readonly namespace: string | undefined;
   // The node of the part in the tree of its Cluster, which its name opens (SPEC-0005, P5).
   readonly node: string;
+  // A Machine of Cluster API, a control plane Machine of the Cluster's own or a stand-alone worker: its name opens its
+  // details on the page of the Machines, and a button beside it keeps its node (SPEC-0008, "Changes to the approved
+  // specs").
+  readonly machine: boolean;
   readonly health: HealthCell;
   readonly activity: ActivityCell;
   // An input of its model is not loaded yet: its marks show the spinner.
@@ -499,7 +519,11 @@ export interface PartRow {
   readonly withoutMachines: boolean;
 }
 
-function partRow(part: Part, counted: { available: number | undefined; desired: number | undefined }): PartRow {
+function partRow(
+  part: Part,
+  counted: { available: number | undefined; desired: number | undefined },
+  machine = false,
+): PartRow {
   const kind = textOf(part.object.kind) ?? "";
   const name = nameOf(part.object) ?? "";
 
@@ -508,6 +532,7 @@ function partRow(part: Part, counted: { available: number | undefined; desired: 
     name,
     namespace: namespaceOf(part.object),
     node: addressOf("cluster.x-k8s.io", kind, name),
+    machine,
     health: healthCell(part.status),
     activity: activityCell(part.status),
     pending: part.pending,
@@ -535,7 +560,7 @@ function machineRow(part: MachinePart): PartRow {
         : 0
       : undefined;
 
-  return partRow(part, { available, desired: 1 });
+  return partRow(part, { available, desired: 1 }, true);
 }
 
 // A list of parts, or how it is not given: still loading, or not read, which the reads that failed say.
@@ -611,6 +636,37 @@ function provisionedOf(cluster: ClusterObject): Answer {
     : { answer: "No", reason: undefined };
 }
 
+// The link of a part of a Cluster to the page of the Machines with the filter by its Cluster (SPEC-0008, P2): the
+// Cluster of the filter, and how many Machines of the part the view read, those of the control plane by their label
+// and every other Machine of the Cluster as a worker (SPEC-0008, fact 3). The count is undefined while the Machines of
+// the namespace load, and when the view did not read them: the link then names no number.
+export interface MachinesLink {
+  readonly namespace: string;
+  readonly cluster: string;
+  readonly count: number | undefined;
+}
+
+function machinesLinksOf(
+  index: ContextIndex,
+  cluster: ClusterObject,
+): { readonly controlPlane: MachinesLink; readonly workers: MachinesLink } {
+  const namespace = namespaceOf(cluster) ?? "";
+  const name = nameOf(cluster) ?? "";
+  const link = { namespace, cluster: name };
+
+  if (inputStateOf(index.objects.reads, index.objects.machines.key, namespace) !== "given") {
+    return { controlPlane: { ...link, count: undefined }, workers: { ...link, count: undefined } };
+  }
+
+  const machines = index.machinesByCluster.get(`${namespace}/${name}`) ?? [];
+  const controlPlane = machines.filter((machine) => roleOf(machine) === MACHINE_WORDS.controlPlane).length;
+
+  return {
+    controlPlane: { ...link, count: controlPlane },
+    workers: { ...link, count: machines.length - controlPlane },
+  };
+}
+
 export interface ControlPlaneSection {
   readonly reference: ReferenceView | undefined;
   // The row Tenant of a KamajiControlPlane that the view read, after its object (SPEC-0028, P17); undefined for any
@@ -630,12 +686,16 @@ export interface ControlPlaneSection {
   readonly initialized: Answer;
   readonly initializedCondition: WeightedCondition | undefined;
   readonly endpoint: string | undefined;
+  // The control plane Machines of the Cluster on the page of the Machines (SPEC-0008, P2).
+  readonly machinesLink: MachinesLink;
 }
 
 export interface WorkersSection {
   readonly counters: readonly Counter[] | undefined;
   readonly versions: readonly VersionCount[];
   readonly rows: readonly PartRow[];
+  // The worker Machines of the Cluster on the page of the Machines (SPEC-0008, P2).
+  readonly machinesLink: MachinesLink;
   // The kinds of part that are still loading, or that were not read.
   readonly pending: boolean;
   readonly unread: boolean;
@@ -705,6 +765,7 @@ function controlPlaneSection(
   parts: ClusterParts,
   index: ContextIndex,
   conditions: ConditionsResult,
+  machinesLink: MachinesLink,
 ): ControlPlaneSection | undefined {
   const reference = referenceView(
     index.objects.reads,
@@ -742,6 +803,7 @@ function controlPlaneSection(
     initialized: initialized.answer,
     initializedCondition: initialized.condition,
     endpoint: host === undefined || host === "" ? undefined : port === undefined ? host : `${host}:${port}`,
+    machinesLink,
   };
   // A Cluster with a status says whether its control plane is initialized, Unknown while it reports none yet.
   const empty =
@@ -755,7 +817,11 @@ function controlPlaneSection(
   return empty ? undefined : section;
 }
 
-function workersSection(cluster: ClusterObject, parts: ClusterParts): WorkersSection | undefined {
+function workersSection(
+  cluster: ClusterObject,
+  parts: ClusterParts,
+  machinesLink: MachinesLink,
+): WorkersSection | undefined {
   const lists = [
     rowsOf(parts.machineDeployments, replicasRow),
     rowsOf(parts.machinePools, replicasRow),
@@ -769,7 +835,7 @@ function workersSection(cluster: ClusterObject, parts: ClusterParts): WorkersSec
   const unread = lists.some((list) => list.state === "held" || list.state === "not-read");
 
   if (rows.length === 0 && counters === undefined && versions.length === 0 && !pending && !unread) return undefined;
-  return { counters, versions, rows, pending, unread };
+  return { counters, versions, rows, machinesLink, pending, unread };
 }
 
 function infrastructureSection(
@@ -901,6 +967,7 @@ export function clusterDetailsOf(
 ): ClusterDetails {
   const { row } = parts;
   const { cluster } = row;
+  const machinesLinks = machinesLinksOf(index, cluster);
 
   return {
     cluster,
@@ -908,8 +975,8 @@ export function clusterDetailsOf(
     readObjects: readObjectsOf(index, cluster),
     pending: row.pending,
     status: statusSection(cluster, row.status, row.conditions, failures, row.controllersReadOnce),
-    controlPlane: controlPlaneSection(cluster, parts, index, row.conditions),
-    workers: workersSection(cluster, parts),
+    controlPlane: controlPlaneSection(cluster, parts, index, row.conditions, machinesLinks.controlPlane),
+    workers: workersSection(cluster, parts, machinesLinks.workers),
     infrastructure: infrastructureSection(cluster, parts, index),
     topology: topologySection(cluster),
     network: networkSection(cluster),

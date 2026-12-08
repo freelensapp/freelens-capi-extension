@@ -168,16 +168,19 @@ describe("the registrations of the renderer", () => {
     expect((overviewProps[0] as OverviewModule.OverviewPageProps).extension).toBe(renderer);
   });
 
-  it("register the page of the Machines, with the parameter details, given the extension from the registration (SPEC-0008, P10; SPEC-0004, P6)", () => {
+  it("register the page of the Machines, with the parameters cluster and details, given the extension from the registration (SPEC-0008, P2, P10; SPEC-0004, P6)", () => {
     const renderer = extension();
     const [, , , machines] = renderer.clusterPages;
     const { Page } = machines.components;
-    const params = { details: { get: () => "" } } as unknown as Sdk.Types.PageComponentProps["params"];
+    const params = {
+      cluster: { get: () => "" },
+      details: { get: () => "" },
+    } as unknown as Sdk.Types.PageComponentProps["params"];
 
     expect(MACHINES_PAGE).toBe("machines");
-    // The address of the Machine whose details are open, `<namespace>/<name>`, empty while none is; the parameter
-    // `cluster` of P2 comes with the second pull request.
-    expect(machines.params).toEqual({ details: "" });
+    // The address of the Cluster whose Machines alone the list shows (P2), and that of the Machine whose details are
+    // open, each `<namespace>/<name>`, empty while none is.
+    expect(machines.params).toEqual({ cluster: "", details: "" });
 
     machinesProps.length = 0;
     render(<Page params={params} />);
@@ -317,16 +320,43 @@ describe("the registrations of the renderer", () => {
     expect(extension().customResources).toEqual([Cluster, Machine]);
   });
 
-  it("register the details of Cluster at v1beta2 alone, at priority 250, and no menu item", () => {
+  it("register the details of Cluster and of Machine at v1beta2 alone, each at priority 250, and no menu item (SPEC-0004, P16; SPEC-0008, The details)", () => {
     const renderer = extension();
-    const [details, ...others] = renderer.kubeObjectDetailItems;
+    const [details, machine, ...others] = renderer.kubeObjectDetailItems;
 
     expect(others).toEqual([]);
     expect(details).toMatchObject({ kind: "Cluster", apiVersions: ["cluster.x-k8s.io/v1beta2"], priority: 250 });
     // The host orders the items of its details by 300 less the priority: 50, after its metadata, at 0, and before its
     // custom resource section, at 100, and its events, last (P16).
     expect(300 - (details.priority ?? 50)).toBe(50);
+    // The panel of the Machines, the same way (SPEC-0008, "The details"; SPEC-0004, S5).
+    expect(machine).toMatchObject({ kind: "Machine", apiVersions: ["cluster.x-k8s.io/v1beta2"], priority: 250 });
+    expect(300 - (machine.priority ?? 50)).toBe(50);
     expect(renderer.kubeObjectMenuItems).toEqual([]);
+  });
+
+  it("render the panel of the Machines inside the error boundary of the template, which keeps an error of the panel in its place", () => {
+    const { Details } = extension().kubeObjectDetailItems[1].components;
+    // An object whose namespace cannot be read makes the panel throw as it renders.
+    const object = {
+      getNs: () => {
+        throw new TypeError("no namespace of the Machine");
+      },
+      getName: () => "a-machine",
+    } as unknown as Renderer.K8sApi.KubeObject;
+
+    Common.logger.error.mockClear();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    render(
+      <>
+        <Details object={object} />
+        <p>the details of the host</p>
+      </>,
+    );
+
+    expect(screen.getByText("TypeError: no namespace of the Machine")).toBeDefined();
+    expect(screen.getByText("the details of the host")).toBeDefined();
+    expect(Common.logger.error).toHaveBeenCalledTimes(1);
   });
 
   it("render the panel inside the error boundary of the template, which keeps an error of the panel in its place", () => {
@@ -371,6 +401,19 @@ describe("the registrations of the renderer", () => {
     expect(host.navigateExtension).toHaveBeenCalledWith(MACHINES_PAGE, {
       details: "freelens-capi-healthy/freelens-capi-healthy-d2lgq-zqlcx",
     });
+  });
+
+  it("open the page of the Machines with the filter by a Cluster through its parameter cluster, and no parameter details (SPEC-0008, P2)", () => {
+    const renderer = extension() as Renderer.LensExtension & { openMachines(namespace: string, cluster: string): void };
+
+    host.navigateExtension.mockClear();
+    renderer.openMachines("freelens-capi-healthy", "freelens-capi-healthy");
+
+    // The parameter of the filter alone: no parameter with an empty value, which the history of the host would add
+    // once more (SPEC-0006, P2).
+    expect(host.navigateExtension.mock.calls).toEqual([
+      [MACHINES_PAGE, { cluster: "freelens-capi-healthy/freelens-capi-healthy" }],
+    ]);
   });
 
   it("open the tree of a Cluster from the panel through the parameters of the page of the tree (SPEC-0005, P3, P5)", () => {
@@ -470,12 +513,17 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
     expect(viewName({ field: "clusterPages", id: "clusters" })).toBe("clusterPages clusters");
     // The three entries of the sidebar of M1 are opened on the demo cluster alone, each by an entry of the demo, and
     // the page of the overview on both clusters, its entries on the demo cluster with the walk of the demo, joined with
-    // the sessions of the overview (SPEC-0007, P7, P17): of M1 no view is pending. The page of the Machines and its
-    // entry of the sidebar are pending until the third pull request of SPEC-0008 brings their sessions.
+    // the sessions of the overview (SPEC-0007, P7, P17): of M1 no view is pending. The page of the Machines, its entry
+    // of the sidebar and the panel of the Machines are pending until the third pull request of SPEC-0008 brings their
+    // sessions.
     expect(Object.keys(PENDING_VIEWS)).toEqual([
       "clusterPages machines",
       "clusterPageMenus machines under cluster-api",
+      "kubeObjectDetailItems Machine cluster.x-k8s.io/v1beta2",
     ]);
+    expect(
+      viewName({ field: "kubeObjectDetailItems", kind: "Machine", apiVersions: ["cluster.x-k8s.io/v1beta2"] }),
+    ).toBe("kubeObjectDetailItems Machine cluster.x-k8s.io/v1beta2");
     expect(viewName({ field: "clusterPages", id: "machines" }) in PENDING_VIEWS).toBe(true);
     expect(CATALOG.filter((entry) => entry.place === "sidebar").map((entry) => viewName(entry.view))).toEqual([
       "clusterPageMenus cluster-api",
@@ -499,12 +547,12 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
 
     fields.kubeObjectDetailItems = [
       ...fields.kubeObjectDetailItems,
-      { kind: "Machine", apiVersions: ["cluster.x-k8s.io/v1beta2"], components: {} },
+      { kind: "MachineSet", apiVersions: ["cluster.x-k8s.io/v1beta2"], components: {} },
       { kind: "Cluster", apiVersions: ["cluster.x-k8s.io/v1beta1"], components: {} },
     ];
 
     expect(registrationProblems(fields)).toEqual([
-      "The registration kubeObjectDetailItems Machine cluster.x-k8s.io/v1beta2 has no entry",
+      "The registration kubeObjectDetailItems MachineSet cluster.x-k8s.io/v1beta2 has no entry",
       "The registration kubeObjectDetailItems Cluster cluster.x-k8s.io/v1beta1 has no entry",
     ]);
   });
@@ -547,7 +595,8 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
   it("report an entry whose registration is gone, and a view still listed as pending that has an entry", () => {
     const fields = fieldsOf(extension());
 
-    fields.kubeObjectDetailItems = [];
+    // The panel of the Clusters gone, that of the Machines kept, which is pending and registered.
+    fields.kubeObjectDetailItems = fields.kubeObjectDetailItems.slice(1);
     expect(registrationProblems(fields)).toEqual([
       "An entry names the registration kubeObjectDetailItems Cluster cluster.x-k8s.io/v1beta2, which is not there",
     ]);

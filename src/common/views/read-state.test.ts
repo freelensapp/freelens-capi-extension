@@ -931,4 +931,72 @@ describe("the notices of the page of the Machines (SPEC-0008, The states that ar
       "Until they can be read, the Clusters of those namespaces are evaluated without them, which the status model notes: their activities read Unknown where their Machines count, never Idle.",
     );
   });
+
+  // The owner kinds and the control planes join the dependent stores of the page with the sections that read them
+  // (SPEC-0008, "What the view reads", "The details", 3, 6, 7): the notice of one held back says those sections, and
+  // never what the model of a Cluster leaves out, which the same kinds feed on the page of the Clusters.
+  it("say of an owner kind held back the section Place, and of a control plane Place, the certificates and Deletion", () => {
+    const machineSets: KindDescriptor & { key: string } = {
+      key: "/apis/cluster.x-k8s.io/v1beta2/machinesets",
+      kind: "MachineSet",
+      noun: "MachineSets",
+      resource: "machinesets",
+      group: "cluster.x-k8s.io",
+      feeds: "machine-owners",
+    };
+    const controlPlanes: KindDescriptor & { key: string } = {
+      key: "/apis/controlplane.cluster.x-k8s.io/v1beta2/kubeadmcontrolplanes",
+      kind: "KubeadmControlPlane",
+      noun: "KubeadmControlPlane objects",
+      resource: "kubeadmcontrolplanes",
+      group: "controlplane.cluster.x-k8s.io",
+      feeds: "machine-control-planes",
+    };
+    const state = run([
+      FILTER_AB,
+      ...load(machineSets.key, 1, ["a", "b"], [REFUSED_A]),
+      ...load(controlPlanes.key, 2, ["a", "b"], [REFUSED_A]),
+      ...load(MACHINES, 3, ["a", "b"]),
+    ]);
+    const notices = listNotices(state, machineRows, [machineSets, controlPlanes], 2);
+
+    expect(notices.overList.map((notice) => notice.title)).toEqual([
+      "The MachineSets could not all be read",
+      "The KubeadmControlPlane objects could not all be read",
+    ]);
+    expect(notices.overList[0].lines).toEqual([
+      "Reading them takes get, list and watch on machinesets of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+      "Until they can be read, the details of the Machines of those namespaces show an owner of this kind as not read, in the section Place.",
+    ]);
+    expect(notices.overList[1].lines).toEqual([
+      "Reading them takes get, list and watch on kubeadmcontrolplanes of controlplane.cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+      "Until they can be read, the details of the Machines of those namespaces show a control plane that owns them as not read, in the section Place, give the time left of their certificates no tone before its date, and cannot tell, in the section Deletion, whether their control plane is deleting or externally managed.",
+    ]);
+    // The rows are counted: a kind of the details held back takes no row.
+    expect(notices.notCounted).toBe(false);
+    expect(notices.inPlaceOfRows).toBeUndefined();
+  });
+
+  it("say of the MachineDeployments held back nothing more than the permission: no section of a Machine reads one", () => {
+    // No Machine is owned by a MachineDeployment, so the notice names no section that would show one as not read.
+    const machineDeployments: KindDescriptor & { key: string } = {
+      key: "/apis/cluster.x-k8s.io/v1beta2/machinedeployments",
+      kind: "MachineDeployment",
+      noun: "MachineDeployments",
+      resource: "machinedeployments",
+      group: "cluster.x-k8s.io",
+      feeds: "machine-no-section",
+    };
+    const state = run([
+      FILTER_AB,
+      ...load(machineDeployments.key, 1, ["a", "b"], [REFUSED_A]),
+      ...load(MACHINES, 2, ["a", "b"]),
+    ]);
+    const notices = listNotices(state, machineRows, [machineDeployments], 2);
+
+    expect(notices.overList.map((notice) => notice.title)).toEqual(["The MachineDeployments could not all be read"]);
+    expect(notices.overList[0].lines).toEqual([
+      "Reading them takes get, list and watch on machinedeployments of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+    ]);
+  });
 });

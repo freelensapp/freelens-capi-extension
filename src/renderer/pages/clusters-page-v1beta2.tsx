@@ -45,7 +45,7 @@ import { PageReads, storeKey, storesKey } from "../reads/page-reads";
 import { clustersKind, pageKinds, storeOfModel } from "../reads/page-stores";
 import { holdProvidersRead, providersObjects } from "../reads/providers-read";
 import styles from "./clusters-page.module.scss";
-import { TREE_PAGE } from "./page-ids";
+import { MACHINES_PAGE, TREE_PAGE } from "./page-ids";
 
 import type { Common } from "@freelensapp/extensions";
 
@@ -166,7 +166,9 @@ export function objectsOf(kind: ReadKind): KindObjects<never> {
   };
 }
 
-function providerObjectsOf(kinds: ReadonlyMap<string, ProviderKind>): Map<string, ProviderKindObjects> {
+// The objects of the kinds of a provider that the references of the rows name, by `group/kind`, each with how its
+// references resolve; the page of the Machines gives its own the same way (SPEC-0008, P8).
+export function providerObjectsOf(kinds: ReadonlyMap<string, ProviderKind>): Map<string, ProviderKindObjects> {
   return new Map(
     [...kinds].map(([id, kind]): [string, ProviderKindObjects] => [
       id,
@@ -479,7 +481,14 @@ const ClustersList = observer(({ clusterStore, details, extension }: ClustersLis
   // (SPEC-0005, P3, P5).
   const openTree = (namespace: string, name: string, node?: string) =>
     void extension.navigate(TREE_PAGE, treeParams(namespace, name, node));
-  const host: ViewHost = { extension, openCluster: openDetails, openTree };
+  // The page of the Machines, at the details of one Machine or with the filter by a Cluster, from the rows of the
+  // details that name the Machines (SPEC-0008, P2, "Changes to the approved specs"); neither passes a parameter with
+  // an empty value (SPEC-0006, P2).
+  const openMachine = (namespace: string, name: string) =>
+    void extension.navigate(MACHINES_PAGE, { details: detailsAddressOf(namespace, name) });
+  const openMachines = (namespace: string, cluster: string) =>
+    void extension.navigate(MACHINES_PAGE, { cluster: detailsAddressOf(namespace, cluster) });
+  const host: ViewHost = { extension, openCluster: openDetails, openTree, openMachine, openMachines };
   // The name of a Cluster in the list, which gets the focus back when its details close (P15).
   const focusName = (value: string) => {
     const names = root.current?.querySelectorAll<HTMLElement>("[data-capi-cluster]") ?? [];

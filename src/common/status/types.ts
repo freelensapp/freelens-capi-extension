@@ -12,7 +12,9 @@
 // The host hands a view the objects of its own stores, and a rule reads their fields and calls no method (AGENTS.md,
 // "CRD KubeObject Pattern"), so the model is a set of functions of the objects. No field that holds a secret is
 // declared (SPEC-0001, A3 and R3.36): of the spec of a KubeadmConfig, a KubeadmControlPlane and their templates, the
-// rules read the replicas and the version alone.
+// rules read the replicas and the version alone. One more field of the spec of a KubeadmControlPlane is declared, which
+// no rule reads: the days before the expiry of the certificates at which it rolls a Machine, which the details of a
+// Machine read as plain data for the tone of the time left (SPEC-0008, P5), and which is no field of R3.36.
 //
 // The rules do not take these types on trust. The unit tests write values that a schema rejects, and an object
 // stored before a field became required may lack it, so every field is read with a check of its type (fields.ts),
@@ -319,6 +321,10 @@ export interface KubeadmControlPlaneObject extends KubeObjectData {
   readonly spec: {
     readonly replicas?: number;
     readonly version: string;
+    // The threshold of the certificates of its Machines, of its rollout alone (SPEC-0008, P5;
+    // api/controlplane/kubeadm/v1beta2/kubeadm_control_plane_types.go:466-470, 569-573, 591-597): no rule of the model
+    // reads it.
+    readonly rollout?: { readonly before?: { readonly certificatesExpiryDays?: number } };
   };
   readonly status?: ReplicaCounters & {
     readonly conditions?: readonly Condition[];

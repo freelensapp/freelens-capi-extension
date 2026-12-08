@@ -1,0 +1,1328 @@
+// @vitest-environment jsdom
+
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations";
+import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
+import { Common, host, Renderer } from "../../../test/freelens-extensions";
+import { resolved, treeSourceOf } from "../../../test/tree-sources";
+import { hostObjects } from "../../../test/view-sources";
+import { UNREAD_WORDS } from "../../common/views/cluster-details";
+import { buildTree, evaluateTree, indexTree } from "../../common/views/cluster-tree";
+import { indexContext, StatusMemo } from "../../common/views/context";
+import { machineDetailsOf, treeMachineKinds } from "../../common/views/machine-details";
+import { nodeDetailsOf } from "../../common/views/node-details";
+import { MACHINE_DETAIL_WORDS } from "../../common/views/words";
+import { publishPageSource } from "../reads/cluster-source";
+import { MachinePanel, MachineSections, MachineView, SourcedMachineView } from "./machine-details";
+import { ObjectDetails } from "./object-details";
+
+import type { Renderer as Extensions } from "@freelensapp/extensions";
+
+import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
+import type { ClusterObject, KubeObjectData, MachineObject } from "../../common/status/index";
+import type { ClusterTree, NodeStatus } from "../../common/views/cluster-tree";
+import type { ContextIndex, ContextObjects, KindObjects, MachineRow } from "../../common/views/context";
+import type {
+  CertificatesSection,
+  DeletionSection,
+  MachineDetails,
+  StageView,
+} from "../../common/views/machine-details";
+import type { NodeDetails } from "../../common/views/node-details";
+import type { ReadsState } from "../../common/views/read-state";
+import type { Machine } from "../api/machine/machine-v1beta2";
+import type { MessageLinks, ViewHost } from "./cluster-details-v1beta2";
+import type { MachineLinks, MachineSource } from "./machine-details";
+
+// The cases of SPEC-0008, "Tests", "Unit", `machine-details.test.tsx`: the sections of the details of a Machine from
+// the fixtures, each left out when empty and inside its error boundary; the "More" of the Node section and the copy of
+// the provider ID; the time left of the certificates and the stages of a deletion as the component words them, from
+// made-up sections, since the fixtures hold no certificate near its date and no drain (the fixture set of P9 comes with
+// the third pull request); the shared sections of P1 equal between the page, the panel and the tree for the same
+// Machine, and the targets of their links different; and the states of a view of one Machine. What the sections hold
+// is the case of `machine-details.test.ts`; these cases render it.
+
+const EXTENSION = new Renderer.LensExtension({
+  name: "@freelensapp/capi-extension",
+}) as unknown as Extensions.LensExtension;
+
+const HEALTHY = "freelens-capi-healthy";
+const WORKER = `${HEALTHY}-md-0-m9x7h-m5gtb-2xxxg`;
+const CONTROL_PLANE = `${HEALTHY}-d2lgq-zqlcx`;
+const MACHINE_SET = `${HEALTHY}-md-0-m9x7h-m5gtb`;
+const machineId = (name: string) => `cluster.x-k8s.io/Machine/${name}`;
+
+interface View {
+  readonly tree: ClusterTree;
+  readonly statuses: ReadonlyMap<string, NodeStatus>;
+  readonly memo: StatusMemo;
+  readonly clusters: KindObjects<ClusterObject>;
+  readonly objects: ContextObjects;
+  readonly context: ContextIndex;
+}
+
+// The tree of the Cluster of a state, from its objects as the stores of the host hold them, with the change of the
+// case.
+function stateView(state: string, change: (objects: KubeObject[]) => void = () => undefined): View {
+  const objects = structuredClone(fixtureSet(state)) as KubeObject[];
+  const name = TREE_CLUSTERS[state];
+
+  change(objects);
+
+  const held = hostObjects(objects) as unknown as KubeObjectData[];
+  const source = treeSourceOf(held, { cluster: { namespace: name, name } });
+  const index = indexTree(source.clusters, source.objects);
+  const outcome = buildTree(index, name, name);
+
+  if (outcome.state !== "found") throw new Error(`No tree of ${name}`);
+
+  const memo = new StatusMemo();
+
+  return {
+    tree: outcome.tree,
+    statuses: evaluateTree(outcome.tree, index, CAPTURE, memo),
+    memo,
+    clusters: source.clusters,
+    objects: source.objects,
+    context: index.context,
+  };
+}
+
+function nodeDetails(view: View, name: string): NodeDetails {
+  const id = machineId(name);
+  const node = view.tree.nodes.get(id);
+  const status = view.statuses.get(id);
+
+  if (node?.form !== "object" || status === undefined) throw new Error(`No Machine ${name}`);
+  return nodeDetailsOf(view.tree, node, {
+    status,
+    conditions: view.memo.conditions(node.object, status.context, status.key),
+    context: view.objects,
+  });
+}
+
+// The name of the first Machine of the tree of a view that a case asks for.
+function machineWhere(view: View, wanted: (machine: KubeObjectData) => boolean): string {
+  for (const node of view.tree.nodes.values()) {
+    if (node.form === "object" && node.kind === "Machine" && wanted(node.object)) return node.name;
+  }
+  throw new Error("No such Machine in the tree");
+}
+
+// A Machine of a state, with its row and the shared sections as the tree computes them.
+function machineOf(view: View, name: string): { row: MachineRow; details: MachineDetails } {
+  const row = nodeDetails(view, name).machine?.row;
+
+  if (row === undefined) throw new Error(`No row of ${name}`);
+  return { row, details: machineDetailsOf(view.context, row, CAPTURE, view.objects.tree?.providers) };
+}
+
+// The reads of a page of Machines over the objects of a view: the Clusters given to the context, as the page of the
+// Machines gives them, and the kinds of P8 by `group/kind`, the KubeadmConfigs among them.
+function sourceOf(view: View, reads: ReadsState = view.objects.reads): MachineSource {
+  const objects: ContextObjects = { ...view.objects, reads, clusters: view.clusters };
+  const index = indexContext(objects);
+  const configs = view.objects.tree?.kubeadmConfigs;
+  const providers = new Map(view.objects.tree?.providers ?? []);
+
+  if (configs !== undefined) {
+    providers.set("bootstrap.cluster.x-k8s.io/KubeadmConfig", {
+      ...configs,
+      resolution: resolved("bootstrap.cluster.x-k8s.io/KubeadmConfig", "bootstrap-kubeadm"),
+    });
+  }
+  return {
+    reads,
+    definitions: undefined as unknown as MachineSource["definitions"],
+    clusters: () => view.clusters,
+    objects: () => objects,
+    index: () => index,
+    kinds: () => [],
+    machines: () => objects.machines,
+    providerObjects: () => providers,
+  };
+}
+
+function hostOf() {
+  return {
+    extension: EXTENSION,
+    openCluster: vi.fn<ViewHost["openCluster"]>(),
+    openTree: vi.fn<ViewHost["openTree"]>(),
+    openMachine: vi.fn<ViewHost["openMachine"]>(),
+    openMachines: vi.fn<ViewHost["openMachines"]>(),
+  } satisfies ViewHost;
+}
+
+const NO_MESSAGE_LINKS: MessageLinks = {
+  target: () => ({ form: "text" }),
+  openCluster: () => undefined,
+  openNode: () => undefined,
+};
+
+function linksOf() {
+  return {
+    openCluster: vi.fn<MachineLinks["openCluster"]>(),
+    openOwner: vi.fn<MachineLinks["openOwner"]>(),
+    messages: NO_MESSAGE_LINKS,
+    opens: { cluster: (namespace, name) => `cluster:${namespace}/${name}`, owner: (node) => `node:${node}` },
+  } satisfies MachineLinks;
+}
+
+// The shared sections rendered alone, with the section Place, as the page and the panel show them.
+function sections(row: MachineRow, details: MachineDetails, links: MachineLinks = linksOf()) {
+  return render(
+    <div data-testid="the-sections">
+      <MachineSections
+        details={details}
+        row={row}
+        host={hostOf()}
+        links={links}
+        place={true}
+        providers={{ lines: [], readOnce: undefined }}
+      />
+    </div>,
+  );
+}
+
+function sectionIds(root: HTMLElement = screen.getByTestId("the-sections")): (string | null)[] {
+  return [...root.querySelectorAll("[data-testid*='-section-']")].map((section) => section.getAttribute("data-testid"));
+}
+
+// The value of a row of the details, after its name.
+function valueOf(testId: string, root: HTMLElement = document.body): string {
+  return within(root).getByTestId(testId).querySelector(".value")?.textContent ?? "";
+}
+
+// The words of the shared sections, each section by its id, for the equality of P1.
+function wordsOf(root: HTMLElement, leftOut: readonly string[] = []): Record<string, string> {
+  return Object.fromEntries(
+    [...root.querySelectorAll<HTMLElement>("[data-testid*='-section-']")]
+      .filter((section) => !leftOut.includes(section.dataset.testid ?? ""))
+      .map((section) => [section.dataset.testid ?? "", section.textContent ?? ""]),
+  );
+}
+
+beforeEach(() => {
+  host.reset();
+  Common.logger.error.mockClear();
+  vi.setSystemTime(CAPTURE);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("the sections of the details of a Machine (SPEC-0008, The details, P1)", () => {
+  it("show a worker that runs: Status, Place, Node, Versions, Bootstrap, Infrastructure and Conditions, and leave out Certificates, Deletion, the gates and the taints, which have nothing to show", () => {
+    const view = stateView("healthy");
+    const { row, details } = machineOf(view, WORKER);
+
+    sections(row, details);
+
+    expect(sectionIds()).toEqual([
+      "capi-details-section-status",
+      "capi-machine-section-place",
+      "capi-machine-section-node",
+      "capi-machine-section-versions",
+      "capi-machine-section-bootstrap",
+      "capi-machine-section-infrastructure",
+      "capi-details-section-conditions",
+    ]);
+    expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
+    expect(valueOf("capi-details-rests-on")).toBe("Ready: True");
+    expect(valueOf("capi-machine-place-cluster")).toBe(HEALTHY);
+    expect(valueOf("capi-machine-place-owner")).toBe(`MachineSet ${MACHINE_SET}`);
+    expect(valueOf("capi-machine-place-role")).toBe("Worker");
+    expect(screen.queryByTestId("capi-machine-place-control-plane-name")).toBeNull();
+    expect(valueOf("capi-machine-node-name")).toBe(WORKER);
+    expect(valueOf("capi-machine-version-wanted")).toBe("v1.37.0");
+    expect(valueOf("capi-machine-version-reported")).toBe("v1.37.0");
+    expect(screen.queryByTestId("capi-machine-version-mark")).toBeNull();
+    expect(valueOf("capi-machine-bootstrap-flag")).toBe("Yes");
+    expect(valueOf("capi-machine-infrastructure-flag")).toBe("Yes");
+    expect(Common.logger.error).not.toHaveBeenCalled();
+  });
+
+  it("show a control plane Machine with its Certificates, the label of the name of its control plane with the words on the hash, and its readiness gates, those of its KubeadmControlPlane named as its, each in the weight of its condition", () => {
+    const view = stateView("healthy");
+    const { row, details } = machineOf(view, CONTROL_PLANE);
+
+    sections(row, details);
+
+    expect(sectionIds()).toEqual([
+      "capi-details-section-status",
+      "capi-machine-section-place",
+      "capi-machine-section-node",
+      "capi-machine-section-versions",
+      "capi-machine-section-certificates",
+      "capi-machine-section-bootstrap",
+      "capi-machine-section-infrastructure",
+      "capi-machine-section-gates",
+      "capi-details-section-conditions",
+    ]);
+    expect(valueOf("capi-machine-place-role")).toBe("Control plane");
+    expect(valueOf("capi-machine-place-control-plane-name")).toBe(
+      `cluster.x-k8s.io/control-plane-name=${details.place.controlPlaneName}${MACHINE_DETAIL_WORDS.controlPlaneNameNote}`,
+    );
+
+    const gates = screen.getAllByTestId("capi-machine-gate");
+
+    expect(gates.map((gate) => gate.querySelector("[data-drawer-item-name]")?.textContent)).toEqual(
+      details.readinessGates.map((gate) => gate.type),
+    );
+    expect(details.readinessGates.length).toBeGreaterThan(0);
+    for (const [place, gate] of details.readinessGates.entries()) {
+      const weight = within(gates[place]).getByTestId("capi-machine-gate-weight");
+
+      expect(weight.dataset.word, gate.type).toBe(gate.condition?.weight);
+      expect(gates[place].textContent, gate.type).toContain(`, polarity ${gate.polarity}`);
+      expect(gates[place].textContent?.endsWith(", of its KubeadmControlPlane"), gate.type).toBe(gate.ofKubeadm);
+    }
+    expect(details.readinessGates.some((gate) => gate.ofKubeadm)).toBe(true);
+    // The fixture holds a date far from the time of the capture, and its control plane sets no threshold: no tone.
+    expect(screen.getByTestId("capi-machine-certificates-left").dataset.tone).toBeUndefined();
+    expect(screen.queryByTestId("capi-machine-certificates-threshold")).toBeNull();
+  });
+
+  it("show the Deletion of a deleting Machine, its Status with no health, and leave the Place out where the caller shows its own", () => {
+    const view = stateView("deleting");
+    const { row, details } = machineOf(
+      view,
+      machineWhere(view, (machine) => machine.metadata?.deletionTimestamp !== undefined),
+    );
+
+    render(
+      <div data-testid="the-sections">
+        <MachineSections
+          details={details}
+          row={row}
+          host={hostOf()}
+          links={linksOf()}
+          place={false}
+          providers={{ lines: [], readOnce: undefined }}
+        />
+      </div>,
+    );
+
+    expect(sectionIds()).toContain("capi-machine-section-deletion");
+    expect(sectionIds()).not.toContain("capi-machine-section-place");
+    expect(screen.getByTestId("capi-details-health").textContent).toBe("N/A");
+    expect(screen.getByTestId("capi-details-summary").textContent).toContain("Ready: False");
+    // The seven stages in the order of the controller, each with its state as a word, the reason of Deleting beside
+    // the label of the stage that it names.
+    expect(
+      screen
+        .getAllByTestId("capi-machine-stage")
+        .map((stage) => stage.querySelector("[data-drawer-item-name]")?.textContent),
+    ).toEqual(["Pre-drain hooks", "Drain", "Volumes", "Pre-terminate hooks", "Infrastructure", "Bootstrap", "Node"]);
+    expect(screen.getAllByTestId("capi-machine-stage-state").map((state) => state.dataset.state)).toEqual(
+      details.deletion?.stages.map((stage) => stage.state),
+    );
+    expect(
+      screen.getAllByTestId("capi-machine-stage-state").find((state) => state.dataset.stage === "pre-terminate")
+        ?.textContent,
+    ).toBe("WaitingForPreTerminateHook, in progress");
+  });
+
+  it("keep every other section when one throws as it renders, the error page in its place alone", () => {
+    const view = stateView("healthy");
+    const { row, details } = machineOf(view, CONTROL_PLANE);
+    const versions = Object.defineProperty({ ...details.versions }, "wanted", {
+      get: () => {
+        throw new TypeError("the versions failed");
+      },
+    });
+
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    sections(row, { ...details, versions });
+
+    expect(screen.getByText("TypeError: the versions failed")).toBeDefined();
+    expect(sectionIds()).toEqual([
+      "capi-details-section-status",
+      "capi-machine-section-place",
+      "capi-machine-section-node",
+      "capi-machine-section-certificates",
+      "capi-machine-section-bootstrap",
+      "capi-machine-section-infrastructure",
+      "capi-machine-section-gates",
+      "capi-details-section-conditions",
+    ]);
+    expect(Common.logger.error).toHaveBeenCalledTimes(1);
+  });
+
+  it("say in the Place a Cluster that the view did not read as text, Not read with why, and one that its namespace does not hold with why alone, an owner not read with the answer of the cluster, and one still loading with the spinner", () => {
+    const view = stateView("healthy");
+    const { row, details } = machineOf(view, WORKER);
+    const place = (read: "held" | "not-found") => ({
+      row: { ...row, cluster: read },
+      details: {
+        ...details,
+        place: {
+          ...details.place,
+          cluster: {
+            ...details.place.cluster,
+            read,
+            ...(read === "held"
+              ? {
+                  messages: ["clusters.cluster.x-k8s.io is forbidden"],
+                  permission: "get, list and watch on clusters of cluster.x-k8s.io",
+                }
+              : {}),
+          },
+          owner:
+            read === "held"
+              ? ({
+                  state: "unread",
+                  kind: "MachineSet",
+                  name: MACHINE_SET,
+                  why: "Not read. Its kind could not be read in the namespace of the Cluster.",
+                  messages: ["machinesets.cluster.x-k8s.io is forbidden"],
+                  permission: "get, list and watch on machinesets of cluster.x-k8s.io",
+                } as const)
+              : ({ state: "pending", kind: "MachineSet", name: MACHINE_SET } as const),
+        },
+      },
+    });
+    const held = place("held");
+
+    sections(held.row, held.details);
+    expect(within(screen.getByTestId("capi-machine-place-cluster")).queryByRole("button")).toBeNull();
+    // Each says what it could not read with the message of the answer and, after a refusal, the permission ("The
+    // states that are not the happy one").
+    expect(valueOf("capi-machine-place-cluster")).toBe(
+      `${HEALTHY}Not read. The Clusters of this namespace could not be read, and are held back until a load of them ends well.` +
+        "clusters.cluster.x-k8s.io is forbidden" +
+        "Reading it takes get, list and watch on clusters of cluster.x-k8s.io, in that namespace or over the whole cluster.",
+    );
+    expect(valueOf("capi-machine-place-owner")).toBe(
+      `MachineSet ${MACHINE_SET}Not read. Its kind could not be read in the namespace of the Cluster.machinesets.cluster.x-k8s.io is forbidden` +
+        "Reading it takes get, list and watch on machinesets of cluster.x-k8s.io, in that namespace or over the whole cluster.",
+    );
+    expect(within(screen.getByTestId("capi-machine-place-owner")).queryByRole("button")).toBeNull();
+    cleanup();
+
+    const missing = place("not-found");
+
+    sections(missing.row, missing.details);
+    expect(valueOf("capi-machine-place-cluster")).toBe(
+      `${HEALTHY}No Cluster named ${HEALTHY} in the namespace ${HEALTHY}, which was read.`,
+    );
+    expect(screen.queryByTestId("capi-machine-permission")).toBeNull();
+    expect(within(screen.getByTestId("capi-machine-place-owner")).getByTestId("capi-details-spinner")).toBeDefined();
+    expect(valueOf("capi-machine-place-owner")).toBe(`MachineSet ${MACHINE_SET} `);
+  });
+
+  it("say of an infrastructure machine whose kind the user may not list why it is text, with the answer of the cluster and the permission", () => {
+    const view = stateView("healthy");
+    const { row, details } = machineOf(view, WORKER);
+
+    sections(row, {
+      ...details,
+      infrastructure: {
+        flag: {
+          label: MACHINE_DETAIL_WORDS.provisioned,
+          answer: { answer: "Yes", since: undefined },
+          tooltip: undefined,
+        },
+        reference: {
+          kind: "DevMachine",
+          name: WORKER,
+          group: "infrastructure.cluster.x-k8s.io",
+          selfLink: undefined,
+          read: {
+            state: "unread",
+            reason: "kind-not-read",
+            failures: [{ refused: true, message: "devmachines.infrastructure.cluster.x-k8s.io is forbidden" }],
+          },
+          permission: "get, list and watch on devmachines of infrastructure.cluster.x-k8s.io",
+        },
+      },
+    });
+
+    const section = within(screen.getByTestId("capi-machine-section-infrastructure"));
+
+    expect(section.queryByRole("link")).toBeNull();
+    expect(section.getByTestId("capi-machine-infrastructure-reference-unread").textContent).toBe(
+      `Not read. ${UNREAD_WORDS["kind-not-read"]}`,
+    );
+    expect(section.getByText("devmachines.infrastructure.cluster.x-k8s.io is forbidden")).toBeDefined();
+    expect(section.getByTestId("capi-machine-permission").textContent).toBe(
+      "Reading it takes get, list and watch on devmachines of infrastructure.cluster.x-k8s.io, in that namespace or over the whole cluster.",
+    );
+  });
+
+  it("show the taints as written, each with its value, its effect and its propagation, and the words on the feature gate", () => {
+    const view = stateView("healthy");
+    const { row, details } = machineOf(view, WORKER);
+
+    sections(row, {
+      ...details,
+      taints: [
+        { key: "dedicated", value: "gpu", effect: "NoSchedule", propagation: "Always" },
+        { key: "node.example/maintenance", value: undefined, effect: "NoExecute", propagation: undefined },
+      ],
+    });
+
+    expect(screen.getAllByTestId("capi-machine-taint").map((taint) => taint.textContent)).toEqual([
+      "dedicatedvalue gpu, effect NoSchedule, propagation Always",
+      "node.example/maintenanceeffect NoExecute",
+    ]);
+    expect(screen.getByTestId("capi-machine-taints-note").textContent).toBe(`${MACHINE_DETAIL_WORDS.taintsNote}.`);
+  });
+
+  it("say, with no Node yet, the reason and the message of NodeReady in the place of the name, and N/A with why for the version that no kubelet reports", () => {
+    const view = stateView("machine-without-node");
+    const { row, details } = machineOf(
+      view,
+      machineWhere(view, (machine) => (machine.status as { nodeRef?: unknown } | undefined)?.nodeRef === undefined),
+    );
+
+    sections(row, details);
+
+    expect(details.node.state).toBe("none");
+    expect(screen.queryByTestId("capi-machine-node-name")).toBeNull();
+    expect(valueOf("capi-machine-node-none")).toMatch(/^No Node: NodeReady is /);
+    // The stub of the host renders a tooltip after what it is the tooltip of.
+    expect(valueOf("capi-machine-version-reported")).toBe(`N/A${details.versions.reportedWhy}`);
+    expect(details.versions.reportedWhy).toBe("The Machine has no Node yet, so no kubelet reports a version.");
+    expect(screen.queryByTestId("capi-machine-reports")).toBeNull();
+  });
+});
+
+describe("the Node section (SPEC-0008, The details, 4; Keyboard and focus)", () => {
+  // A Machine of the fixtures whose Node reports itself.
+  function reporting(): { row: MachineRow; details: MachineDetails } {
+    const view = stateView("paused");
+
+    return machineOf(
+      view,
+      machineWhere(view, (machine) => (machine.status as { nodeInfo?: unknown } | undefined)?.nodeInfo !== undefined),
+    );
+  }
+
+  it("shows what the Node reports, one line each, and keeps the five other fields behind More, a disclosure button with its state that a press opens and closes", () => {
+    const { row, details } = reporting();
+
+    sections(row, details);
+
+    if (details.node.state !== "node") throw new Error("The Machine has no Node");
+
+    const reports = screen.getByTestId("capi-machine-reports");
+    const more = screen.getByTestId("capi-machine-more") as HTMLButtonElement;
+    const lines = () =>
+      within(reports)
+        .getAllByTestId("capi-machine-report")
+        .map((line) => line.textContent);
+
+    expect(reports.querySelector("[data-drawer-item-name]")?.textContent).toBe("Reports");
+    expect(lines()).toEqual(details.node.reports.map((line) => `${line.label}: ${line.text}`));
+    expect(details.node.reports).toHaveLength(5);
+    // A native button of type button, which Enter and Space press, with its state and what it shows.
+    expect(more.tagName).toBe("BUTTON");
+    expect(more.type).toBe("button");
+    expect(more.textContent).toBe("More");
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(document.getElementById(more.getAttribute("aria-controls") ?? "")).toBe(
+      screen.getByTestId("capi-machine-more-lines"),
+    );
+    expect(screen.getByTestId("capi-machine-more-lines").hidden).toBe(true);
+    // No handler of the keys takes the press from the button.
+    expect(fireEvent.keyDown(more, { key: "Enter" })).toBe(true);
+    expect(fireEvent.keyDown(more, { key: " " })).toBe(true);
+
+    fireEvent.click(more);
+
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByTestId("capi-machine-more-lines").hidden).toBe(false);
+    expect(lines().slice(5)).toEqual([
+      ...details.node.more.map((line) => `${line.label}: ${line.text}${line.deprecated === true ? "deprecated" : ""}`),
+    ]);
+    expect(details.node.more).toHaveLength(5);
+    expect(lines()[5]).toMatch(/^kube-proxy: .*deprecated$/);
+
+    fireEvent.click(more);
+
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(lines()).toHaveLength(5);
+  });
+
+  it("copies the provider ID to the clipboard from a button with its label", async () => {
+    const { row, details } = reporting();
+    const writeText = vi.fn(async (_text: string) => undefined);
+
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    sections(row, details);
+
+    const copy = screen.getByTestId("capi-machine-copy-provider-id") as HTMLButtonElement;
+
+    expect(copy.tagName).toBe("BUTTON");
+    expect(copy.type).toBe("button");
+    expect(copy.getAttribute("aria-label")).toBe("Copy the provider ID");
+    expect(copy.textContent).toBe("copy");
+    expect(details.node.providerID).toMatch(/^docker:/);
+
+    await act(async () => {
+      fireEvent.click(copy);
+    });
+
+    expect(writeText.mock.calls).toEqual([[details.node.providerID]]);
+    expect(copy.textContent).toBe("copied");
+  });
+
+  it("selects the provider ID, and throws nothing, where the frame has no clipboard or refuses it", async () => {
+    const { row, details } = reporting();
+
+    vi.stubGlobal("navigator", { ...navigator, clipboard: undefined });
+    sections(row, details);
+    window.getSelection()?.removeAllRanges();
+    fireEvent.click(screen.getByTestId("capi-machine-copy-provider-id"));
+
+    expect(window.getSelection()?.toString()).toBe(details.node.providerID);
+    expect(screen.getByTestId("capi-machine-copy-provider-id").textContent).toBe("copy");
+    cleanup();
+
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      clipboard: { writeText: vi.fn(async () => Promise.reject(new Error("denied"))) },
+    });
+    sections(row, details);
+    window.getSelection()?.removeAllRanges();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("capi-machine-copy-provider-id"));
+    });
+
+    expect(window.getSelection()?.toString()).toBe(details.node.providerID);
+    expect(Common.logger.error).not.toHaveBeenCalled();
+    expect(sectionIds()).toContain("capi-machine-section-node");
+  });
+
+  it("shows the mark Gone, in the tone of an error, before the name of a Node that was deleted, with the message of NodeHealthy", () => {
+    const view = stateView("healthy");
+    const { row, details } = machineOf(view, WORKER);
+
+    if (details.node.state !== "node") throw new Error("The Machine has no Node");
+    sections(row, {
+      ...details,
+      node: {
+        ...details.node,
+        gone: { lines: [{ text: "Node is deleted", bullet: false, children: [], subject: undefined }] },
+      },
+    });
+
+    const gone = screen.getByTestId("capi-machine-node-gone");
+
+    expect(gone.dataset.word).toBe("Gone");
+    expect(gone.dataset.tone).toBe("error");
+    expect(valueOf("capi-machine-node-name")).toBe(`Gone${WORKER}Node is deleted`);
+  });
+});
+
+describe("the time left of the certificates (SPEC-0008, The details, 6; P5)", () => {
+  const DAY = 86_400_000;
+  const at = (offset: number) => ({ state: "written", text: new Date(CAPTURE + offset).toISOString() }) as const;
+
+  function certificates(section: CertificatesSection) {
+    const view = stateView("healthy");
+    const { row, details } = machineOf(view, CONTROL_PLANE);
+
+    sections(row, { ...details, certificates: section });
+  }
+
+  it("says in how long they expire, as the host writes a duration, in the tone of a warning within the threshold of the control plane, which it names", () => {
+    certificates({ expiresAt: at(20 * DAY), tone: "warning", threshold: { state: "days", days: 30 }, why: undefined });
+
+    const left = screen.getByTestId("capi-machine-certificates-left");
+
+    expect(left.textContent).toBe(`in ${Common.Util.formatDuration(20 * DAY)}`);
+    expect(left.dataset.tone).toBe("warning");
+    expect(valueOf("capi-machine-certificates-threshold")).toBe("rolled 30 days before");
+    expect(valueOf("capi-machine-certificates-expiry")).toContain(new Date(CAPTURE + 20 * DAY).toISOString());
+  });
+
+  it("says for how long they have expired, in the tone of an error", () => {
+    certificates({ expiresAt: at(-2 * DAY), tone: "error", threshold: { state: "none" }, why: undefined });
+
+    const left = screen.getByTestId("capi-machine-certificates-left");
+
+    expect(left.textContent).toBe(`expired ${Common.Util.formatDuration(2 * DAY)} ago`);
+    expect(left.dataset.tone).toBe("error");
+    expect(screen.queryByTestId("capi-machine-certificates-threshold")).toBeNull();
+  });
+
+  it("has no tone before the date where its control plane sets no threshold, and says why in its tooltip", () => {
+    const why = "Its control plane sets no threshold: nothing rolls the Machine for its certificates.";
+
+    certificates({ expiresAt: at(300 * DAY), tone: undefined, threshold: { state: "none" }, why });
+
+    const left = screen.getByTestId("capi-machine-certificates-left");
+
+    expect(left.textContent).toBe(`in ${Common.Util.formatDuration(300 * DAY)}`);
+    expect(left.dataset.tone).toBeUndefined();
+    expect(screen.getByTestId("capi-machine-certificates-why-tooltip").textContent).toBe(why);
+  });
+
+  it("says N/A with why where the Machine reports no date", () => {
+    const why = "Not set yet: the control plane provider writes the expiry once the Machine has a Node.";
+
+    certificates({ expiresAt: undefined, tone: undefined, threshold: { state: "none" }, why });
+
+    const none = screen.getByTestId("capi-machine-certificates-none");
+
+    expect(none.textContent).toBe("N/A");
+    expect(screen.getByTestId("capi-machine-certificates-none-tooltip").textContent).toBe(why);
+    expect(screen.queryByTestId("capi-machine-certificates-left")).toBeNull();
+  });
+
+  it("follows the clock: the view of one Machine renders again on its tick, and the words move with it", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(CAPTURE);
+
+    const view = stateView("healthy");
+    const source = sourceOf(view);
+
+    render(<MachineView source={source} namespace={HEALTHY} name={CONTROL_PLANE} host={hostOf()} metadata={false} />);
+
+    const before = screen.getByTestId("capi-machine-certificates-left").textContent;
+
+    act(() => {
+      vi.advanceTimersByTime(4 * 3_600_000);
+    });
+
+    expect(before).toMatch(/^in \d+h$/);
+    expect(screen.getByTestId("capi-machine-certificates-left").textContent).toBe(
+      `in ${Number(before?.replace(/\D/g, "")) - 4}h`,
+    );
+  });
+
+  it("stops with a Machine that is not there any more: the time left stays as it was said when its tone was computed, and the view runs no clock", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(CAPTURE);
+
+    const view = stateView("healthy");
+    const source = sourceOf(view);
+    const without: MachineSource = {
+      ...source,
+      machines: () => ({
+        ...source.machines(),
+        items: source.machines().items.filter((item) => item.metadata.name !== CONTROL_PLANE),
+      }),
+    };
+    const open = (from: MachineSource) => (
+      <MachineView source={from} namespace={HEALTHY} name={CONTROL_PLANE} host={hostOf()} metadata={false} />
+    );
+    const { rerender } = render(open(source));
+    const before = screen.getByTestId("capi-machine-certificates-left").textContent;
+
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    rerender(open(without));
+    expect(screen.getByTestId("capi-details-gone")).toBeDefined();
+    // No tick and no timer of the view is left.
+    expect(vi.getTimerCount()).toBe(0);
+
+    act(() => {
+      vi.advanceTimersByTime(4 * 3_600_000);
+    });
+    // Whatever renders the view again, the words are those of the instant at which what it keeps was computed.
+    rerender(open(without));
+    expect(before).toMatch(/^in \d+h$/);
+    expect(screen.getByTestId("capi-machine-certificates-left").textContent).toBe(before);
+  });
+});
+
+describe("the stages of a deletion (SPEC-0008, The details, 7; P6)", () => {
+  const start = { state: "written", text: new Date(CAPTURE - 252_000).toISOString() } as const;
+  const stage = (id: StageView["id"], label: string, fields: Partial<StageView>): StageView => ({
+    id,
+    label,
+    reason: undefined,
+    state: "not-yet",
+    startedAt: undefined,
+    endedAt: undefined,
+    limit: undefined,
+    limitFrom: undefined,
+    why: undefined,
+    lines: [],
+    ...fields,
+  });
+  // A drain in progress, as the sketch of the spec writes it, with a wait for the hooks behind it that lasted.
+  const DELETION: DeletionSection = {
+    startedAt: { state: "written", text: new Date(CAPTURE - 300_000).toISOString() },
+    other: undefined,
+    stages: [
+      stage("pre-drain", "Pre-drain hooks", {
+        state: "done",
+        startedAt: { state: "written", text: new Date(CAPTURE - 300_000).toISOString() },
+        endedAt: start,
+      }),
+      stage("drain", "Drain", {
+        reason: "DrainingNode",
+        state: "in-progress",
+        startedAt: start,
+        limit: "none",
+        limitFrom: "stage",
+        lines: [
+          {
+            text: "Drain not completed yet (started at 2026-01-01T00:00:00Z):",
+            bullet: false,
+            children: [
+              {
+                text: "Pod default/web-0: cannot evict pod as it would violate the pod's disruption budget.",
+                bullet: true,
+                children: [],
+                subject: undefined,
+              },
+            ],
+            subject: undefined,
+          },
+        ],
+      }),
+      stage("volumes", "Volumes", { limit: { seconds: 600 }, limitFrom: "stage" }),
+      stage("pre-terminate", "Pre-terminate hooks", { state: "did-not-run" }),
+      stage("infrastructure", "Infrastructure", {}),
+      stage("bootstrap", "Bootstrap", { state: "skipped", why: "The Machine names no bootstrap object." }),
+      stage("node", "Node", { limit: { seconds: 10 }, limitFrom: "deletionTimestamp" }),
+    ],
+  };
+
+  function deleting(deletion: DeletionSection = DELETION) {
+    const view = stateView("healthy");
+    const { row, details } = machineOf(view, WORKER);
+
+    sections(row, { ...details, deletion });
+  }
+
+  const rows = () => screen.getAllByTestId("capi-machine-stage").map((row) => row.querySelector(".value")?.textContent);
+
+  it("words each stage: the reason beside the stage that it names, its state, since when and for how long, its limit or no limit, why, and the lines of the condition nested", () => {
+    deleting();
+
+    const begun = new Date(CAPTURE - 300_000).toISOString();
+
+    expect(valueOf("capi-machine-deletion-started")).toBe(`${begun}, ${begun}`);
+    expect(rows()).toEqual([
+      `done, started ${begun}, lasted ${Common.Util.formatDuration(48_000)}`,
+      `DrainingNode, in progress since ${start.text}, ${start.text}, no limit` +
+        "Drain not completed yet (started at 2026-01-01T00:00:00Z):" +
+        "* Pod default/web-0: cannot evict pod as it would violate the pod's disruption budget.",
+      `not yet, limit ${Common.Util.formatDuration(600_000)}`,
+      "did not run",
+      "not yet",
+      "skipped" + "The Machine names no bootstrap object.",
+      // The limit of the Node counts from the start of the deletion at v1.14.4, which its tooltip says: the stub of
+      // the host renders a tooltip after what it is the tooltip of.
+      `not yet, limit ${Common.Util.formatDuration(10_000)} from the start of the deletion${MACHINE_DETAIL_WORDS.nodeLimitNote}`,
+    ]);
+    expect(
+      within(screen.getAllByTestId("capi-machine-stage")[6]).getByTestId("capi-machine-stage-limit-tooltip")
+        .textContent,
+    ).toBe(MACHINE_DETAIL_WORDS.nodeLimitNote);
+    expect(screen.getAllByTestId("capi-machine-stage-limit-tooltip")).toHaveLength(1);
+    expect(screen.queryByTestId("capi-machine-deletion-other")).toBeNull();
+  });
+
+  it("reads a stage in progress as skipped by its limit at the instant at which it reaches it, with no tick of the view before", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(CAPTURE);
+
+    // The worker of deleting, as the controller writes a drain that started 50 seconds ago with a limit of a minute
+    // (core/reconcilers/machine/machine_controller.go:688-763).
+    const view = stateView("deleting", (objects) => {
+      for (const object of objects as unknown as Record<string, any>[]) {
+        if (object.kind !== "Machine" || object.metadata.deletionTimestamp === undefined) continue;
+        object.spec.deletion = { ...object.spec.deletion, nodeDrainTimeoutSeconds: 60 };
+        object.status.deletion = { nodeDrainStartTime: new Date(CAPTURE - 50_000).toISOString() };
+        for (const condition of object.status.conditions) {
+          if (condition.type === "Deleting") condition.reason = "DrainingNode";
+        }
+      }
+    });
+    const name = machineWhere(view, (machine) => machine.metadata?.deletionTimestamp !== undefined);
+    const drain = () =>
+      screen.getAllByTestId("capi-machine-stage-state").find((state) => state.dataset.stage === "drain");
+
+    render(
+      <MachineView
+        source={sourceOf(view)}
+        namespace={TREE_CLUSTERS.deleting}
+        name={name}
+        host={hostOf()}
+        metadata={false}
+      />,
+    );
+
+    expect(drain()?.dataset.state).toBe("in-progress");
+    expect(drain()?.textContent).toBe("DrainingNode, in progress");
+
+    // Nine seconds on, the limit has not passed; two more, it has: the view rendered again at that instant, well
+    // before its tick of half a minute.
+    act(() => {
+      vi.advanceTimersByTime(9_000);
+    });
+    expect(drain()?.dataset.state).toBe("in-progress");
+    act(() => {
+      vi.advanceTimersByTime(2_000);
+    });
+    expect(drain()?.dataset.state).toBe("skipped");
+    expect(
+      within(screen.getAllByTestId("capi-machine-stage")[1]).getByTestId("capi-machine-stage-why").textContent,
+    ).toBe("Past its limit: the controller moves on.");
+  });
+
+  it("reaches a limit that is more than a day ahead at its instant: the timer of the view is set once that time is within a day", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(CAPTURE);
+
+    const DAY = 86_400_000;
+    // A drain that started 50 seconds ago, with a limit of two days and a minute: it ends two days and ten seconds
+    // from now (core/reconcilers/machine/machine_controller.go:688-763).
+    const limit = CAPTURE + 2 * DAY + 10_000;
+    const view = stateView("deleting", (objects) => {
+      for (const object of objects as unknown as Record<string, any>[]) {
+        if (object.kind !== "Machine" || object.metadata.deletionTimestamp === undefined) continue;
+        object.spec.deletion = { ...object.spec.deletion, nodeDrainTimeoutSeconds: 2 * 86_400 + 60 };
+        object.status.deletion = { nodeDrainStartTime: new Date(CAPTURE - 50_000).toISOString() };
+        for (const condition of object.status.conditions) {
+          if (condition.type === "Deleting") condition.reason = "DrainingNode";
+        }
+      }
+    });
+    const name = machineWhere(view, (machine) => machine.metadata?.deletionTimestamp !== undefined);
+    const drain = () =>
+      screen.getAllByTestId("capi-machine-stage-state").find((state) => state.dataset.stage === "drain");
+
+    render(
+      <MachineView
+        source={sourceOf(view)}
+        namespace={TREE_CLUSTERS.deleting}
+        name={name}
+        host={hostOf()}
+        metadata={false}
+      />,
+    );
+    expect(drain()?.dataset.state).toBe("in-progress");
+
+    // An hour on, the times that the model names for this Machine have passed, and the limit is the one time to come
+    // of the view, the same at every render from here on.
+    act(() => {
+      vi.advanceTimersByTime(3_600_000);
+    });
+    expect(drain()?.dataset.state).toBe("in-progress");
+
+    // The clock of the system moves to forty seconds before the limit, as after two days; the timers keep their
+    // waits. The next tick of the view, thirty seconds on, finds the limit within a day and sets its timer.
+    vi.setSystemTime(limit - 40_000);
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(drain()?.dataset.state).toBe("in-progress");
+    act(() => {
+      vi.advanceTimersByTime(9_999);
+    });
+    expect(drain()?.dataset.state).toBe("in-progress");
+    // At the instant of the limit, twenty seconds before the next tick.
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(drain()?.dataset.state).toBe("skipped");
+  });
+
+  it("shows a reason of Deleting that names no stage as written, beside no stage, with the message of the condition", () => {
+    deleting({
+      ...DELETION,
+      other: {
+        reason: "InternalError",
+        lines: [{ text: "failed to get the Node", bullet: false, children: [], subject: undefined }],
+      },
+      stages: DELETION.stages.map((each) => ({ ...each, reason: undefined, lines: [] })),
+    });
+
+    expect(valueOf("capi-machine-deletion-other")).toBe("InternalErrorfailed to get the Node");
+    expect(screen.getAllByTestId("capi-machine-stage-state").map((state) => state.textContent)[1]).toBe("in progress");
+  });
+});
+
+describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1)", () => {
+  const settle = async () => {
+    for (let turn = 0; turn < 4; turn++) await act(async () => undefined);
+  };
+
+  // A worker, which a MachineSet owns, and a control plane Machine, which a KubeadmControlPlane owns and which has
+  // its Certificates and its readiness gates.
+  it.each([
+    ["a worker Machine", WORKER, `cluster.x-k8s.io/MachineSet/${MACHINE_SET}`, []],
+    [
+      "a control plane Machine",
+      CONTROL_PLANE,
+      `controlplane.cluster.x-k8s.io/KubeadmControlPlane/${HEALTHY}-d2lgq`,
+      ["capi-machine-section-certificates", "capi-machine-section-gates"],
+    ],
+  ])(
+    "show %s alike, sections 2 and 4 to 11, and open different targets: the details of the Cluster and the tree at the node of the owner from the page and the panel, nodes of the tree from the tree",
+    async (_which, machine, ownerNode, more) => {
+      const view = stateView("healthy");
+      const source = sourceOf(view);
+      const pageHost = hostOf();
+      const panelHost = hostOf();
+
+      // The details of the extension, over the list of the page: with the metadata.
+      const page = render(
+        <MachineView source={source} namespace={HEALTHY} name={machine} host={pageHost} metadata={true} />,
+      );
+      const pageRoot = page.getByTestId("capi-machine-details-view");
+      const ofPage = wordsOf(pageRoot, ["capi-details-section-metadata", "capi-machine-section-place"]);
+      const pageSections = sectionIds(pageRoot);
+      const cluster = within(page.getByTestId("capi-machine-place-cluster")).getByRole("button");
+      const owner = within(page.getByTestId("capi-machine-place-owner")).getByRole("button");
+      const pageReferences = ["bootstrap", "infrastructure"].map((id) =>
+        page.getByTestId(`capi-machine-${id}-reference`).querySelector("a")?.getAttribute("href"),
+      );
+
+      expect(cluster.getAttribute("data-capi-opens")).toBe(`cluster:${HEALTHY}/${HEALTHY}`);
+      expect(owner.getAttribute("data-capi-opens")).toBe(`node:${ownerNode}`);
+      fireEvent.click(cluster);
+      expect(pageHost.openCluster.mock.calls).toEqual([[HEALTHY, HEALTHY]]);
+      fireEvent.click(owner);
+      expect(pageHost.openTree.mock.calls).toEqual([[HEALTHY, HEALTHY, ownerNode]]);
+      // The bootstrap object and the infrastructure machine link to the details of the host ("The details", 8).
+      expect(pageReferences).toEqual([
+        `?kube-details=${encodeURIComponent(`/apis/test/KubeadmConfig/${HEALTHY}/${machine}`)}`,
+        `?kube-details=${encodeURIComponent(`/apis/test/DevMachine/${HEALTHY}/${machine}`)}`,
+      ]);
+      page.unmount();
+
+      // The panel in the details of the host: the same view, without the metadata, from the reads of the page that is
+      // mounted.
+      const withdraw = publishPageSource(source);
+      const object = source.machines().items.find((item) => item.metadata.name === machine) as unknown as Machine;
+      const panel = render(
+        <MachinePanel
+          object={object}
+          extension={EXTENSION}
+          openCluster={panelHost.openCluster}
+          openTree={panelHost.openTree}
+          openMachine={panelHost.openMachine}
+          openMachines={panelHost.openMachines}
+        />,
+      );
+
+      await settle();
+
+      const panelRoot = panel.getByTestId("capi-machine-details-view");
+      const ofPanel = wordsOf(panelRoot, ["capi-machine-section-place"]);
+
+      expect(sectionIds(panelRoot)).toEqual(pageSections.filter((id) => id !== "capi-details-section-metadata"));
+      expect(ofPanel).toEqual(ofPage);
+      expect(
+        within(panel.getByTestId("capi-machine-place-owner")).getByRole("button").getAttribute("data-capi-opens"),
+      ).toBe(`node:${ownerNode}`);
+      expect(panel.getByTestId("capi-machine-infrastructure-reference").querySelector("a")).not.toBeNull();
+      // No store of its own was built: the page reads the namespace.
+      expect(
+        host.builtStores.filter((store) => (store as { api?: { kind?: string } }).api?.kind === "Machine"),
+      ).toEqual(builtMachineStores);
+      panel.unmount();
+      withdraw();
+
+      // The details of the node of the Machine in the tree of its Cluster: the place is that of the node, and the links
+      // open nodes of the tree.
+      const openNode = vi.fn<(node: string) => void>();
+      const tree = render(
+        <ObjectDetails
+          details={nodeDetails(view, machine)}
+          host={hostOf()}
+          links={{ ...NO_MESSAGE_LINKS, openNode }}
+          openNode={openNode}
+          machine={{ index: view.context, objects: view.objects.tree?.providers }}
+        />,
+      );
+      const treeRoot = tree.getByTestId("capi-node-details");
+      const ofTree = wordsOf(treeRoot, ["capi-node-section-metadata", "capi-node-section-place"]);
+
+      expect(ofTree).toEqual(ofPage);
+      expect(Object.keys(ofTree)).toEqual([
+        "capi-details-section-status",
+        "capi-machine-section-node",
+        "capi-machine-section-versions",
+        ...more.slice(0, 1),
+        "capi-machine-section-bootstrap",
+        "capi-machine-section-infrastructure",
+        ...more.slice(1),
+        "capi-details-section-conditions",
+      ]);
+
+      const treeReferences = ["bootstrap", "infrastructure"].map((id) =>
+        within(tree.getByTestId(`capi-machine-${id}-reference`)).getByRole("button"),
+      );
+
+      expect(treeReferences.map((button) => button.getAttribute("data-capi-opens"))).toEqual([
+        `node:bootstrap.cluster.x-k8s.io/KubeadmConfig/${machine}`,
+        `node:infrastructure.cluster.x-k8s.io/DevMachine/${machine}`,
+      ]);
+      expect(treeRoot.querySelector("[data-testid^='capi-machine-section'] a")).toBeNull();
+      fireEvent.click(treeReferences[1]);
+      expect(openNode.mock.calls).toEqual([[`infrastructure.cluster.x-k8s.io/DevMachine/${machine}`]]);
+    },
+  );
+
+  // The stores of Machines that the extension built in this file before a case: a test file is one frame.
+  let builtMachineStores: unknown[] = [];
+
+  beforeEach(() => {
+    builtMachineStores = host.builtStores.filter(
+      (store) => (store as { api?: { kind?: string } }).api?.kind === "Machine",
+    );
+  });
+
+  it("read with stores of their own when no page is mounted, or when the page that is mounted does not read the namespace of the Machine, or is a page of Clusters", async () => {
+    const view = stateView("healthy");
+    const source = sourceOf(view, { ...view.objects.reads, filter: { namespaces: ["default"], selectedAll: false } });
+    const builtNow = () =>
+      host.builtStores.filter((store) => (store as { api?: { kind?: string } }).api?.kind === "Machine").length;
+    const before = builtNow();
+
+    // A page of Machines that reads another namespace.
+    const withdraw = publishPageSource(source);
+    const { unmount } = render(
+      <SourcedMachineView namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={false} />,
+    );
+
+    await settle();
+    // The view shows the spinner of the host until its own stores answer, and never the Machine of the page.
+    expect(screen.getByTestId("capi-details-loading")).toBeDefined();
+    expect(screen.queryByTestId("capi-machine-details-view")).toBeNull();
+    unmount();
+    withdraw();
+
+    // A page whose reads hold no Machines, as the page of the Clusters publishes them.
+    const { machines: _machines, providerObjects: _providers, ...ofClusters } = sourceOf(view);
+    const withdrawClusters = publishPageSource(ofClusters);
+
+    render(<SourcedMachineView namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={false} />);
+    await settle();
+    expect(screen.getByTestId("capi-details-loading")).toBeDefined();
+    withdrawClusters();
+    // No API of Machines is registered in this case, so neither view built a store: each started a read of its own,
+    // which waits for the host.
+    expect(builtNow()).toBe(before);
+  });
+});
+
+describe("the states of a view of one Machine (SPEC-0008, The states that are not the happy one)", () => {
+  it("says that its namespace, which was read, holds no such Machine, and keeps what it showed of a Machine that is not there any more, with a line that says so", () => {
+    const view = stateView("healthy");
+    const source = sourceOf(view);
+    const without: MachineSource = {
+      ...source,
+      machines: () => ({
+        ...source.machines(),
+        items: source.machines().items.filter((item) => item.metadata.name !== WORKER),
+      }),
+      // What the read forgets once its Machine is gone: the view must not compute from it again.
+      providerObjects: () => new Map(),
+    };
+    const { rerender } = render(
+      <MachineView source={source} namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={true} />,
+    );
+    const shown = wordsOf(screen.getByTestId("capi-machine-details-view"));
+
+    expect(screen.queryByTestId("capi-details-gone")).toBeNull();
+    rerender(<MachineView source={without} namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={true} />);
+
+    expect(screen.getByTestId("capi-details-gone").textContent).toBe(
+      "This Machine is not there any more: what it showed is kept until the details close.",
+    );
+    expect(wordsOf(screen.getByTestId("capi-machine-details-view"))).toEqual(shown);
+    expect(screen.getByTestId("capi-machine-infrastructure-reference").querySelector("a")).not.toBeNull();
+
+    // Another address: nothing is kept of the Machine that the view showed before.
+    rerender(<MachineView source={without} namespace={HEALTHY} name="no-such" host={hostOf()} metadata={true} />);
+    expect(screen.getByTestId("capi-details-not-found").textContent).toBe(
+      `No Machine ${HEALTHY}/no-such is in the namespace ${HEALTHY}, which was read.`,
+    );
+    expect(screen.queryByTestId("capi-machine-details-view")).toBeNull();
+  });
+
+  it("shows the spinner of the host while the Machines load, and says a namespace held back after a read that failed, with the answer of the cluster and the permission", () => {
+    const view = stateView("healthy");
+    const source = sourceOf(view);
+    const key = source.machines().key ?? "";
+    const none = { key, items: [] as MachineObject[] };
+    const pending: MachineSource = { ...source, machines: () => ({ key: undefined, items: [] }) };
+    const failure = { refused: true, message: 'machines.cluster.x-k8s.io is forbidden in the namespace "x"' };
+    const heldReads: ReadsState = {
+      ...source.reads,
+      kinds: {
+        ...source.reads.kinds,
+        [key]: { ...source.reads.kinds[key], loadHold: { namespaces: [HEALTHY], failures: [failure] } },
+      } as ReadsState["kinds"],
+    };
+    const held: MachineSource = { ...source, reads: heldReads, machines: () => none };
+    const { rerender } = render(
+      <MachineView source={pending} namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={true} />,
+    );
+
+    expect(screen.getByTestId("capi-details-loading")).toBeDefined();
+
+    rerender(<MachineView source={held} namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={true} />);
+
+    // A refusal is said as one, in the words of a view of one Cluster (SPEC-0004, P25; DESIGN.md, "Words").
+    const said = screen.getByTestId("capi-details-not-read");
+
+    expect(said.textContent).toBe(
+      `The namespace ${HEALTHY} cannot be read: you may not list its Machines.` +
+        failure.message +
+        "Reading them takes get, list and watch on machines of cluster.x-k8s.io, in that namespace or over the whole cluster.",
+    );
+    expect(said.getAttribute("role")).toBe("status");
+
+    // A refresh that failed is said as one, with its time, and with no permission for a failure that is no refusal.
+    const timeout = { refused: false, message: "the server was unable to return a response in the time allotted" };
+    const refreshReads: ReadsState = {
+      ...source.reads,
+      kinds: {
+        ...source.reads.kinds,
+        [key]: {
+          ...source.reads.kinds[key],
+          refreshHold: { namespaces: [HEALTHY], failures: [timeout], at: CAPTURE },
+        },
+      } as ReadsState["kinds"],
+    };
+
+    rerender(
+      <MachineView
+        source={{ ...source, reads: refreshReads, machines: () => none }}
+        namespace={HEALTHY}
+        name={WORKER}
+        host={hostOf()}
+        metadata={true}
+      />,
+    );
+
+    const again = screen.getByTestId("capi-details-not-read").textContent ?? "";
+
+    expect(again.startsWith(`The Machines of the namespace ${HEALTHY} could not be read again, at `)).toBe(true);
+    expect(again.endsWith(timeout.message)).toBe(true);
+    expect(again).not.toContain("Reading them takes");
+  });
+
+  it("holds nothing of one Machine for the next: the copy control offers the copy of a provider ID that was not copied, and offers it again a few seconds after a copy", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(CAPTURE);
+
+    const view = stateView("healthy");
+    const source = sourceOf(view);
+    const other = source
+      .machines()
+      .items.find((item) => item.metadata.name !== WORKER && item.metadata.name !== CONTROL_PLANE)?.metadata.name;
+    const writeText = vi.fn(async (_text: string) => undefined);
+    const copy = () => screen.getByTestId("capi-machine-copy-provider-id");
+    const open = (name: string) => (
+      <SourcedMachineView page={source} namespace={HEALTHY} name={name} host={hostOf()} metadata={false} />
+    );
+
+    if (other === undefined) throw new Error("No second worker in healthy");
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+
+    const { rerender } = render(open(WORKER));
+
+    await act(async () => {
+      fireEvent.click(copy());
+    });
+    expect(copy().textContent).toBe("copied");
+    fireEvent.click(screen.getByTestId("capi-machine-more"));
+    expect(screen.getByTestId("capi-machine-more").getAttribute("aria-expanded")).toBe("true");
+
+    // Another Machine in the same drawer, as a click on another row opens it: its provider ID was never copied, and
+    // its "More" was never opened.
+    rerender(open(other));
+    expect(screen.getByTestId("capi-machine-provider-id").textContent).not.toContain(WORKER);
+    expect(copy().textContent).toBe("copy");
+    expect(screen.getByTestId("capi-machine-more").getAttribute("aria-expanded")).toBe("false");
+
+    // The same Machine: "copied" is said of the press, for a few seconds.
+    await act(async () => {
+      fireEvent.click(copy());
+    });
+    expect(copy().textContent).toBe("copied");
+    act(() => {
+      vi.advanceTimersByTime(2_999);
+    });
+    expect(copy().textContent).toBe("copied");
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(copy().textContent).toBe("copy");
+    expect(writeText.mock.calls.length).toBe(2);
+  });
+
+  it("says in the tree of a bootstrap object that the tree holds no node for how the tree read it: a link to the details of the host, or text with why, and never a load that does not end", () => {
+    // The node of a Machine whose bootstrap object has no node in the tree, made up: the tree reads the KubeadmConfigs
+    // through a model, and not among its kinds of a provider (SPEC-0005, P6).
+    const node = (view: View) => {
+      const details = nodeDetails(view, WORKER);
+
+      if (details.machine === undefined) throw new Error("No Machine of the node");
+      return (
+        <ObjectDetails
+          details={{
+            ...details,
+            machine: { ...details.machine, references: { ...details.machine.references, bootstrap: undefined } },
+          }}
+          host={hostOf()}
+          links={NO_MESSAGE_LINKS}
+          openNode={() => undefined}
+          machine={{ index: view.context, objects: treeMachineKinds(view.objects.tree) }}
+        />
+      );
+    };
+    const bootstrap = () => within(screen.getByTestId("capi-machine-section-bootstrap"));
+
+    render(node(stateView("healthy")));
+    expect(bootstrap().queryByRole("button")).toBeNull();
+    expect(bootstrap().queryByTestId("capi-details-spinner")).toBeNull();
+    expect(bootstrap().getByTestId("capi-machine-bootstrap-reference").querySelector("a")?.textContent).toBe(WORKER);
+    cleanup();
+
+    // The KubeadmConfig gone from its namespace, which the tree read: text, with why.
+    render(
+      node(
+        stateView("healthy", (objects) => {
+          const gone = objects.findIndex(
+            (object) => object.kind === "KubeadmConfig" && object.metadata.name === WORKER,
+          );
+
+          objects.splice(gone, 1);
+        }),
+      ),
+    );
+    expect(bootstrap().queryByRole("button")).toBeNull();
+    expect(bootstrap().queryByRole("link")).toBeNull();
+    expect(bootstrap().queryByTestId("capi-details-spinner")).toBeNull();
+    expect(bootstrap().getByTestId("capi-machine-bootstrap-reference-unread").textContent).toBe(
+      UNREAD_WORDS["not-found"],
+    );
+  });
+
+  it("holds nothing of the node of one Machine for the next in the tree: More opened on one is closed on the other", () => {
+    const view = stateView("healthy");
+    const other = machineWhere(view, (machine) => machine.metadata?.name !== WORKER);
+    const node = (name: string) => (
+      <ObjectDetails
+        details={nodeDetails(view, name)}
+        host={hostOf()}
+        links={NO_MESSAGE_LINKS}
+        openNode={() => undefined}
+        machine={{ index: view.context, objects: treeMachineKinds(view.objects.tree) }}
+      />
+    );
+    const { rerender } = render(node(WORKER));
+
+    fireEvent.click(screen.getByTestId("capi-machine-more"));
+    expect(screen.getByTestId("capi-machine-more").getAttribute("aria-expanded")).toBe("true");
+    rerender(node(other));
+    expect(screen.getByTestId("capi-machine-more").getAttribute("aria-expanded")).toBe("false");
+  });
+});

@@ -1439,7 +1439,10 @@ reason and the permission it takes (R6.5).
   of the host and those of P31, at the versions A2 names, and one definition
   at a time by its name. Never a Secret, never a workload cluster, never
   `v1beta1`, and no field of the spec of a KubeadmControlPlane but
-  `spec.replicas` and `spec.version` (A3; SPEC-0003, "Safety").
+  `spec.replicas`, `spec.version` and, for the details of a Machine,
+  `spec.rollout.before.certificatesExpiryDays`, the days before the expiry of
+  the certificates of a Machine at which its control plane rolls it, which is
+  no field of R3.36 (A3; SPEC-0003, "Safety"; SPEC-0008, P5).
 - **What it writes.** Nothing: no create, no patch, no delete, and no request
   that creates an object, such as a review of access, which is a write even when
   only asked to look (kit, `docs/safety.md`, "Writing"). Its list and its
@@ -1490,7 +1493,9 @@ neither the DOM nor Node, as SPEC-0003 places the model (SPEC-0003, P35).
 - `src/renderer/api/context/context-models.test.ts`: each model of P1, its
   kind, version, scope and `apiBase`; each fits the input of its rule in
   SPEC-0003; the model of KubeadmControlPlane types no field of the spec but
-  `replicas` and `version` (A3, R3.36).
+  `replicas` and `version`, the reference to the template of its Machines
+  that the tree follows (SPEC-0005, P6) and
+  `rollout.before.certificatesExpiryDays` (SPEC-0008, P5) (A3, R3.36).
 - `src/renderer/reads/store-adapter.test.ts` (P19), with a double of a store of
   the host: the adapter has the members that the layout and the host use, and no
   other; it passes `api`, `isLoaded`, `failedLoading`, `contextItems`,
