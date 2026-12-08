@@ -1068,6 +1068,24 @@ Three, as the views of M1 came (ROADMAP.md, M1):
   `e2e/scripts/pre-review-checks.mts`). Both decided while implementing the
   follow-up of the review of the KubeadmConfigs, under the delegation for M2
   ("Notes and deviations").
+- SPEC-0007, P12, and its "Notes and deviations" on the frames before a
+  screenshot: a frame that shows and does not answer within the bound of its
+  read, a second, no longer fails a screenshot once the three seconds of
+  `settle` have passed. While every problem that the reads give is such a
+  frame, `settle` reads on until 20 seconds have passed since it began, a
+  problem of what the screenshot keeps in view not ending that wait, since
+  that frame may hold the element; once the frames answer, what still does
+  not hold, a tooltip open, a scroller not at its top, a focus that shows,
+  something that still moves or the element kept in view, has what is left of
+  the three seconds, or one second if less is left; and a frame that has not
+  answered when the 20 seconds have passed is the problem that it was, in the
+  same words, `the frame https://... did not answer within 1000 ms`, which the
+  walk takes as a failure of its environment and a session as a failure of
+  its case. The bound of one read stays a second, a frame whose element does
+  not show is still not read, and "What does not hold after three seconds" of
+  P12 holds for every other problem. A screenshot whose frames do not answer
+  now waits about 22 seconds at most, where it waited about four. Decided
+  while implementing, under the delegation for M2 ("Notes and deviations").
 
 ## Notes and deviations
 
@@ -2109,6 +2127,35 @@ the review of the milestone:
   change with them: `e2e/scripts/pre-review-report.mts`, for the titles of the
   two places, and `src/renderer/index.test.tsx`, whose cases pin the pending
   views and the entries of the sidebar. The notes of SPEC-0007 point here.
+- **A frame that does not answer before a screenshot.** Decided while
+  implementing under the delegation for M2. The run 48083852017 of the
+  workflow of the pass on this pull request ended its walk
+  `high-contrast-light` on the cluster of the definitions in the place
+  `machines`, which this pull request adds to the catalog, at the entry
+  `machines every-state`, the page of the Machines with the namespaces of
+  every state, 51 Machines of 25 namespaces, opened right after the entry of
+  one namespace: `settle` gave, after its three seconds, that the root frame,
+  `https://renderer.freelens.app:.../cluster/<id>`, did not answer within
+  1000 ms, and the same of the frame of the cluster, which the walk takes as
+  a failure of its environment, so the walk ended there. The screenshot
+  written right after, `machines-every-state.png`, shows the page whole: "51
+  items" in its header and every row of its window drawn. The walk
+  `high-contrast-dark` of the same run passed the same entry, 4.4 seconds from
+  the selection of the namespaces to the screenshot, against 4.8 in the walk
+  that failed, and the four walks on the demo cluster passed. What kept the
+  frames from answering is not established. `settle` now waits for such
+  frames up to 20 seconds, as "Changes to the approved specs" says of
+  SPEC-0007, P12; the cases of `test/pre-review-settle.test.ts` hold the wait,
+  and the case of a frame that never answers now expects its problem at 20
+  seconds and not at three.
+- **The frames that do not answer, a question for the review of M2.** What
+  keeps the frames from answering for more than three seconds after the page
+  of the Machines has drawn its rows, on a runner of CI, when the filter goes
+  from one namespace to those of every state, is to be measured in Freelens
+  dev with the CPU slowed, against the page of the Clusters under the same
+  change of the filter; and the review decides whether the session of the
+  large management cluster (SPEC-0006, P17) should measure the page of the
+  Machines as it measures the page of the Clusters.
 
 Each new or changed unit case of this part was seen failing once, under a
 mutation of the code that it tests, restored after. A check of a session

@@ -69,6 +69,22 @@ const TOOLTIPS = '[role="tooltip"], .Tooltip';
 // a frame that does not answer never takes the time of the others.
 const FRAME_READ_MS = 1000;
 
+// The time that `settle` gives what does not hold on a page whose frames answer (SPEC-0007, P12).
+const SETTLE_MS = 3000;
+
+// The longest wait of `settle` for the frames that show (SPEC-0007, P12, as SPEC-0008, "Changes to the approved specs",
+// gives it): while every problem that the reads give is a frame that did not answer within the bound of its read,
+// `settle` reads on until this bound has passed since it began, and not for the three seconds of the other problems. In
+// a walk on a runner of CI the root frame and the frame of the cluster did not answer within those three seconds on the
+// page of the Machines with the namespaces of every state, whose screenshot, taken right after, showed every row of its
+// window drawn, and the walk of the other theme of the same run read the same entry within them. A frame that still
+// does not answer once this bound has passed is the problem that it was before, in the same words.
+const SILENT_FRAME_MS = 20 * 1000;
+
+// What the other problems have at least once the frames answer after such a wait: what is left of the three seconds,
+// or this if less is left, so that a page that only now answers can still be read back.
+const ANSWERED_MS = 1000;
+
 // What one read of a frame finds: the scrollers not at their top, the tooltips open, what still moves, and the element
 // that still shows its focus; and the elements that the screenshot keeps in view that the frame holds, how many of them
 // show from their top to their bottom, and why the first of the others does not.
@@ -402,12 +418,13 @@ async function readFrame(frame: Frame, { keepScroll: keep }: KeptInView): Promis
 
 // What a frame still has to settle, read within the bound of one read of its own: nothing for a frame whose element
 // does not show, which is not read; and, for a frame that shows and does not answer within the bound, that it did not
-// answer, a problem of the screenshot said with the frame. With it, how many elements that the screenshot keeps in view
-// the frame holds, how many of them show from their top to their bottom, and why the first of the others does not.
+// answer, a problem of the screenshot said with the frame, and `silent`. With it, how many elements that the screenshot
+// keeps in view the frame holds, how many of them show from their top to their bottom, and why the first of the others
+// does not.
 async function frameProblems(
   frame: Frame,
   keep: KeptInView,
-): Promise<{ problems: string[]; kept: number; keptShown: number; keptHidden?: string }> {
+): Promise<{ problems: string[]; silent?: true; kept: number; keptShown: number; keptHidden?: string }> {
   let timer: NodeJS.Timeout | undefined;
   const found = await Promise.race([
     frameShows(frame).then((shows) => (shows ? readFrame(frame, keep) : NOTHING)),
@@ -417,7 +434,12 @@ async function frameProblems(
   ]).finally(() => clearTimeout(timer));
 
   if (found === undefined) {
-    return { problems: [`the frame ${frame.url()} did not answer within ${FRAME_READ_MS} ms`], kept: 0, keptShown: 0 };
+    return {
+      problems: [`the frame ${frame.url()} did not answer within ${FRAME_READ_MS} ms`],
+      silent: true,
+      kept: 0,
+      keptShown: 0,
+    };
   }
   return {
     problems: [
@@ -462,20 +484,28 @@ function keptProblems(
 // back as the scroll is: no chart whose canvas still changes, such as a ring of the overview that the host draws in its
 // opening animation, and no animation or transition of a finite length that runs. The frames are read side by side,
 // each within a bound of its own, and a frame whose element does not show is not read. It gives what still does not
-// hold after three seconds, a frame that shows and did not answer included, which the walk takes as a failure of its
-// environment, as it takes a screenshot of the large size that is not of that size (F3), and a session as a failure of
-// its case.
+// hold after three seconds, which the walk takes as a failure of its environment, as it takes a screenshot of the large
+// size that is not of that size (F3), and a session as a failure of its case; but while every problem that the reads
+// give is a frame that shows and did not answer, it reads on for up to 20 seconds (`SILENT_FRAME_MS`), a problem of
+// what the screenshot keeps in view not ending that wait, since such a frame may hold the element; once the frames
+// answer, what still does not hold has what is left of the three seconds, or one second if less is left; and a frame
+// that has not answered when the 20 seconds have passed is a problem said with the frame.
 export async function settle(window: Page, keep: KeptInView = {}): Promise<string[]> {
-  const deadline = Date.now() + 3000;
+  const began = Date.now();
+  let deadline = began + SETTLE_MS;
+  let silent = false;
   let problems: string[] = [];
 
   await window.mouse.move(1, 1);
   do {
     const reads = await Promise.all(window.frames().map((frame) => frameProblems(frame, keep)));
+    const waited = silent;
 
     problems = [...reads.flatMap((read) => read.problems), ...keptProblems(keep, reads)];
+    silent = reads.some((read) => read.silent) && reads.every((read) => read.silent || read.problems.length === 0);
+    if (waited && !silent) deadline = Math.max(deadline, Date.now() + ANSWERED_MS);
     if (problems.length > 0) await new Promise((done) => setTimeout(done, 100));
-  } while (problems.length > 0 && Date.now() < deadline);
+  } while (problems.length > 0 && Date.now() < (silent ? began + SILENT_FRAME_MS : deadline));
   return problems;
 }
 
