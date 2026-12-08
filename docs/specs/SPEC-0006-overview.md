@@ -25,6 +25,9 @@
   maintainer decided on 2026-11-29 and 2026-11-30 (P3, P10, P20); the rules
   decided under that delegation on 2026-11-30 and 2026-12-01, as "Notes and
   deviations" lists them; it is reviewed with the rest of M1 at its review
+- **Review of M1:** the maintainer approved M1 on 2026-12-08, by their word and
+  with no session in the application, and with it this spec as it was approved
+  under the delegation ([ROADMAP.md](../development/ROADMAP.md), M1)
 
 ## Goal
 

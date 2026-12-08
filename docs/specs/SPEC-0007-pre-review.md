@@ -22,6 +22,9 @@
   report kept as an artifact of CI for 30 days and brought to the review of
   M1 on a private page, as the maintainer decided on 2026-12-01 ("Notes and
   deviations"); it is reviewed with the rest of M1 at its review
+- **Review of M1:** the maintainer approved M1 on 2026-12-08, by their word and
+  with no session in the application, and with it this spec as it was approved
+  under the delegation ([ROADMAP.md](../development/ROADMAP.md), M1)
 
 ## Goal
 
