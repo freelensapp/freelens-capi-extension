@@ -254,8 +254,9 @@ describe("the models of the tree (SPEC-0005, P6)", () => {
     expect([none, files, template]).toEqual([[true, true], undefined, undefined]);
   });
 
-  it("type of the spec of a KubeadmControlPlane its replicas, its version and the template of its Machines alone (SPEC-0001, A3, R3.36)", () => {
-    const exactly: Same<keyof KubeadmControlPlane["spec"], "replicas" | "version" | "machineTemplate"> = true;
+  it("type of the spec of a KubeadmControlPlane its replicas, its version, the template of its Machines and its rollout alone (SPEC-0001, A3, R3.36; SPEC-0008, P5)", () => {
+    const exactly: Same<keyof KubeadmControlPlane["spec"], "replicas" | "version" | "machineTemplate" | "rollout"> =
+      true;
     const reference: Same<
       KubeadmControlPlane["spec"]["machineTemplate"]["spec"]["infrastructureRef"],
       ContractVersionedObjectReference
@@ -269,6 +270,55 @@ describe("the models of the tree (SPEC-0005, P6)", () => {
     const configuration: KubeadmControlPlane["spec"]["kubeadmConfigSpec"] = undefined;
 
     expect([exactly, reference, onlyTheReference, configuration]).toEqual([true, true, [true, true], undefined]);
+  });
+
+  // The case of SPEC-0008, "Tests", "Unit": the model of the KubeadmControlPlane types
+  // `spec.rollout.before.certificatesExpiryDays` and no other new field of its spec (P5), and the plain data of the
+  // status model, through which the details of a Machine read it, the same.
+  it("type of the rollout of a KubeadmControlPlane the days before the expiry of the certificates alone, a number that may be unset (SPEC-0008, P5)", () => {
+    type Rollout = NonNullable<KubeadmControlPlane["spec"]["rollout"]>;
+    type Before = NonNullable<Rollout["before"]>;
+    type PlainRollout = NonNullable<KubeadmControlPlaneObject["spec"]["rollout"]>;
+
+    const only: [
+      Same<keyof Rollout, "before">,
+      Same<keyof Before, "certificatesExpiryDays">,
+      Same<Before["certificatesExpiryDays"], number | undefined>,
+    ] = [true, true, true];
+    const plain: [
+      Same<keyof KubeadmControlPlaneObject["spec"], "replicas" | "version" | "rollout">,
+      Same<keyof PlainRollout, "before">,
+      Same<keyof NonNullable<PlainRollout["before"]>, "certificatesExpiryDays">,
+    ] = [true, true, true];
+    // A made-up spec with the field, at 30 days, read back as typed through the model and through the plain data.
+    const spec: KubeadmControlPlane["spec"] = {
+      version: "v1.37.0",
+      machineTemplate: {
+        spec: {
+          infrastructureRef: { apiGroup: "infrastructure.cluster.x-k8s.io", kind: "DevMachineTemplate", name: "cp" },
+        },
+      },
+      rollout: { before: { certificatesExpiryDays: 30 } },
+    };
+    const asPlainData: KubeadmControlPlaneObject["spec"] = spec;
+    const days: number | undefined = spec.rollout?.before?.certificatesExpiryDays;
+    // A control plane that sets none: the field, its parent and the rollout may each be left out.
+    const unset: KubeadmControlPlane["spec"]["rollout"][] = [undefined, {}, { before: {} }];
+
+    // @ts-expect-error: the time after which a control plane rolls its Machines is not typed
+    const after: Rollout["after"] = undefined;
+    // @ts-expect-error: nor is the strategy of its rollout
+    const strategy: Rollout["strategy"] = undefined;
+
+    expect([only, plain, days, asPlainData.rollout?.before?.certificatesExpiryDays, unset, after, strategy]).toEqual([
+      [true, true, true],
+      [true, true, true],
+      30,
+      30,
+      [undefined, {}, { before: {} }],
+      undefined,
+      undefined,
+    ]);
   });
 
   it("type the whole spec of a Machine as the template of a MachineDeployment, a MachineSet and a MachinePool (SPEC-0008, The model of a Machine)", () => {

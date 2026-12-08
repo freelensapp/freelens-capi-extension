@@ -72,7 +72,22 @@ export type KindFeeds =
   | "clusters"
   // The bootstrap objects and the infrastructure machines that the Machines of their page name (SPEC-0008, P8), which
   // the links of the details open and no model takes.
-  | "machine-objects";
+  | "machine-objects"
+  // The MachineSets, the MachineDeployments and the MachinePools as the owners of the Machines of their page, and of
+  // the Machine of a view of one (SPEC-0008, "What the view reads", P7): the section Place of the details of a Machine
+  // names its owner and links it, and the model of a Machine takes none of them (SPEC-0003, "What it takes and
+  // returns").
+  | "machine-owners"
+  // The MachineDeployments among the kinds of the page of the Machines and of a view of one Machine (SPEC-0008, "What
+  // the view reads"): no Machine is owned by one, whose owner is a MachineSet, a MachinePool, a Cluster or a control
+  // plane, so no section of the details of a Machine reads one and no model of a Machine takes one. The notice of them
+  // held back says nothing more than that.
+  | "machine-no-section"
+  // The control planes that the Clusters of those Machines name, a KubeadmControlPlane or the control plane of another
+  // provider (SPEC-0008, "What the view reads", P5, P6): the owner of a control plane Machine in the section Place, the
+  // threshold of the tone of the time left of its certificates, and whether the control plane is deleting or
+  // externally managed, which the section Deletion reads. No model of a Machine takes them.
+  | "machine-control-planes";
 
 interface RunningLoad {
   readonly id: number;
@@ -461,7 +476,17 @@ function refusalLine(descriptor: KindDescriptor, failures: readonly ReadFailure[
 const FEEDS_WORDS: Record<
   Exclude<
     KindFeeds,
-    "rows" | "infrastructure" | "nodes" | "bindings" | "tenant" | "deployments" | "inventory" | "machine-objects"
+    | "rows"
+    | "infrastructure"
+    | "nodes"
+    | "bindings"
+    | "tenant"
+    | "deployments"
+    | "inventory"
+    | "machine-objects"
+    | "machine-owners"
+    | "machine-no-section"
+    | "machine-control-planes"
   >,
   string
 > = {
@@ -480,7 +505,10 @@ const FEEDS_WORDS: Record<
 // the rows named by their noun, the Clusters or the Machines (SPEC-0008, "The states that are not the happy one"):
 // nothing more for the kind of the rows, whose notice says it, nothing for the kinds that the tree of a Cluster alone
 // reads, whose notices are those of the tree (`treeNotices`), and nothing for the objects of P8 of the Machines, whose
-// links the details show.
+// links the details show, and for the MachineDeployments of the Machines, which no section of their details reads.
+// The owners of the Machines and the control planes of their Clusters feed no model of a
+// Machine: their notice says which sections of the details of a Machine read them, Place for an owner, and Place, the
+// certificates and Deletion for a control plane (SPEC-0008, "The details", 3, 6, 7; P5, P6).
 function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
   switch (feeds) {
     case "rows":
@@ -489,11 +517,16 @@ function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
     case "deployments":
     case "inventory":
     case "machine-objects":
+    case "machine-no-section":
       return "";
     case "infrastructure":
       return `Until they can be read, the details of the ${noun} of those namespaces show their infrastructure cluster as text, with no health.`;
     case "tenant":
       return `Until they can be read, the details of the ${noun} of those namespaces whose control plane is a KamajiControlPlane show its tenant as text, with the reason.`;
+    case "machine-owners":
+      return `Until they can be read, the details of the ${noun} of those namespaces show an owner of this kind as not read, in the section Place.`;
+    case "machine-control-planes":
+      return `Until they can be read, the details of the ${noun} of those namespaces show a control plane that owns them as not read, in the section Place, give the time left of their certificates no tone before its date, and cannot tell, in the section Deletion, whether their control plane is deleting or externally managed.`;
     default:
       return `Until they can be read, the ${noun} of those namespaces are evaluated without them, which the status model notes: ${FEEDS_WORDS[feeds]}.`;
   }

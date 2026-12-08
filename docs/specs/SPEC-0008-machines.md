@@ -1081,10 +1081,6 @@ the milestone:
   not exist yet. The status model takes of a Machine its Cluster, the health
   checks of its namespace and the controllers (SPEC-0003, "What it takes and
   returns"), so no mark of the list waits for an owner.
-- **A Machine outside the namespaces of the filter.** Its details say that its
-  namespace is not selected in the namespace filter, so the page has not read
-  it, and read nothing for it, until the stores of P7 come with the second
-  pull request, which removes that state.
 - **The words of the Empty state.** "No Machines in the selected namespaces"
   is given to the layout of the host as its `noItems` only once the list is
   ready with no row and no notice stands in the place of the rows (SPEC-0004,
@@ -1138,10 +1134,401 @@ the milestone:
   Clusters does, and with the API of Machines otherwise, of which that store
   reads nothing but its `context` (SPEC-0004, P34).
 
+The second pull request: the details, the shared sections in the three places
+(P1), with the Node, the versions, the certificates (P5), the deletion (P6),
+the references, the gates and the taints, the stores of P7, the filter of P2
+with the rows of the details of a Cluster that open it, the field of P5 in the
+model of the KubeadmControlPlane and in SPEC-0004, "Safety", and DESIGN.md,
+"Words" and "An address for the details"; and, left to it by the first, the
+owners of a Machine and the control planes among the dependent stores of the
+page, the widths of the list, and the close of the three drawers in one
+module, with AGENTS.md, ARCHITECTURE.md and README.md, "Permissions", which
+gains what the page of the Machines and the details of a Machine read, with
+the field read of the spec of a KubeadmControlPlane. The state of a Machine
+outside the namespaces of the
+filter, which the first pull request said in words and read nothing for, is
+gone: the stores of P7 read such a Machine. Decided while implementing, and
+not by the maintainer, under the delegation for M2, each for the review of the
+milestone:
+
+- **Data, and the targets from the caller (P1).** The functions of
+  `src/common/views/machine-details.ts` return each section as data with the
+  identities of what it names, the namespace and the name of the Cluster, the
+  address of the node of the owner, the `selfLink` of an object of a provider,
+  and never a target; the component takes the targets from its caller. The
+  page and the panel open the details of the Cluster and the tree at the node
+  of the owner, and link the bootstrap object and the infrastructure machine
+  to the details of the host ("The details", 8; SPEC-0001, A6); the tree
+  selects its own nodes, for the Cluster and the owner and, where it holds
+  them, for those two objects, whose nodes carry the link to the details of
+  the host (SPEC-0005, P5; "Changes to the approved specs"). The Status
+  section is no part of that data: it is built from the status that the caller
+  computed for the Machine, the row of the page or the node of the tree, so
+  that the marks of the details are those of the row that opened them. The
+  time left of the certificates and the durations of the stages are instants
+  in the data, which the component writes as durations of the host, so that
+  every duration of the details is written in one place.
+- **The Node section.** A Machine with no Node keeps its addresses, its
+  failure domain and its provider ID where it has them, as a Machine
+  provisioned with no Node does (fact 5), and the reason and the message of
+  `NodeReady` stand in the place of the name alone. "Reports" is five lines for
+  six fields of `nodeInfo`, the operating system and the architecture on one,
+  and "More" five; a field that the Node does not report reads N/A, and the
+  row, with the button "More" that it holds, is left out with no `nodeInfo`.
+  The swap capacity reads in binary units, so that no cell holds a bare run of
+  digits (SPEC-0007, P10).
+- **The certificates (P5).** The tone of a warning holds strictly inside the
+  threshold, the time left less than the days of the field, which is how the
+  control plane compares the two (util/collections/machine_filters.go:243); at
+  the threshold to the instant there is none. A control plane Machine that no
+  control plane controls has no threshold, and so no tone before the date.
+  Where the time left has no tone before the date, its tooltip says why in one
+  of four sentences, two more than P5 words: that the control plane sets no
+  threshold, that the view could not read it, that it is of another provider,
+  for which the view knows no threshold, or that it is still loading.
+- **The stages of a deletion (P6).** Where P6 is silent:
+  - A stage that the project gives no start time, the infrastructure, the
+    bootstrap and, at `v1.14.4`, the Node, reads done once the reason of
+    `Deleting` has passed it, since the controller returns until the object of
+    each is deleted (core/reconcilers/machine/machine_controller.go:471-686);
+    in progress, it shows no start and no duration, since the project wrote
+    none (DESIGN.md, "Time and duration"; SPEC-0003, P34), and the limit of the
+    Node stage says that it counts from the start of the deletion. The
+    bootstrap stage did not run for a Machine that names no bootstrap object.
+  - A stage behind, with a start time, reads skipped by its limit when it
+    lasted its limit, told from the start of the stage after it, and done when
+    it ended before; its end is shown only where no stage without a start time
+    lies between the two.
+  - The cause that denies the deletion of the Node skips the stages of the Node
+    that have no start time and are not the stage of the reason, in the order
+    in which the controller tests the causes: the Cluster deleting, no Node,
+    the control plane deleting, no active control plane Machine, the last
+    lifted by `status.externalManagedControlPlane`. Where the view did not read
+    the Cluster, its control plane or its Machines, those stages say that the
+    view cannot tell whether the controller may delete the Node, and none
+    reads skipped by a cause.
+  - The drain and the volumes with no start time read skipped once the
+    pre-terminate wait has started, also when they lie behind it, and by an
+    infrastructure machine gone or deleting only before the deletion reaches
+    the infrastructure stage, where its deletion is the stage itself. The
+    volumes with a start time read skipped when the Machine reports its Node
+    unreachable, `NodeReady` `Unknown` with the reason `NodeReadyUnknown`,
+    since the controller starts that wait and ends it at once.
+  - With no reason of `Deleting` that names a stage, the stage whose start time
+    is the latest reads in progress, with the words that the stages are told
+    from their start times alone. A reason outside the seven that name a
+    stage, `InternalError`, `Deleting` and `DeletionCompleted` among them,
+    shows as written in a line of the section, beside no stage.
+  - The limit of the Node stage reads "no limit" for a Machine whose
+    `spec.deletion.nodeDeletionTimeoutSeconds` is not set, as for 0: the
+    controller keeps retrying the deletion of the Node for either
+    (core/reconcilers/machine/machine_controller.go:672), and the 10 seconds
+    of the field are what the webhook writes into the object
+    (core/webhooks/admission/machine.go:73-77), which then holds them, as
+    every Machine of the fixtures does. The view adds no limit that the object
+    does not hold.
+  - A Node stage that has not started has no start time at either release, so
+    its limit reads as counted from the start of the deletion, with the
+    tooltip of `v1.14.4`, also on a management cluster at `v1.15`, which
+    counts it from the start of the stage and writes that start only as the
+    stage starts. The view cannot tell the release before then: "both releases
+    read right" holds from the start of the stage on, and not for the state
+    not yet, a question for the review of M2.
+- **The gates, the owner and the references.** A gate is named as of its
+  KubeadmControlPlane only when the Machine is controlled by one and its type
+  is one of the six that such a control plane sets
+  (controlplane/kubeadm/pkg/desiredstate/desired_state.go:63-75). The owner is
+  the controller owner reference, else the Cluster that owns a stand-alone
+  Machine (fact 3), found by its name among the objects read in the namespace
+  of the Machine, never by a label. A Machine whose bootstrap data the user gave
+  names a data Secret and no bootstrap object: its Bootstrap section shows the
+  name of the Secret, as text, and the flag No with its tooltip, with no
+  object.
+- **What the details read of a bootstrap object and of an infrastructure
+  machine.** Their names and their presence, as P8 says: a reference carries
+  the kind, the name and the group of its object, how the view read it and,
+  when it did, its `selfLink`, in a shape of its own and not in the one that
+  the details of a Cluster and of a node share for a reference (SPEC-0004,
+  P18), which holds a status. The view evaluates no status of those objects,
+  which no section would show.
+- **The words that the sections add** to those of "Words": the note that the
+  label of the name of the control plane holds a hash of the name when the
+  name is longer than 63 characters; "data Secret" and "not read: this
+  extension never reads a Secret"; "from the start of the deletion" and the
+  note of what the limit of the Node stage counts from at `v1.14.4`; the note
+  of the taints; and the labels of the seven stages, all in
+  `src/common/views/words.ts` and in DESIGN.md, "Words". The component writes
+  a few more beside them, which DESIGN.md, "Words" lists too: "copy" and
+  "copied" on the button labelled "Copy the provider ID"; "since", "started"
+  and "lasted" of a stage; "polarity", "of its KubeadmControlPlane" and "not
+  written yet" of a gate; "value", "effect" and "propagation" of a taint; and
+  the labels of its rows.
+- **The read of one Machine (P7).** The read of a view of one Cluster
+  (SPEC-0004, P31) with a third set of kinds: it is named after the Machine,
+  finds its Cluster from `spec.clusterName` once the Machines of the namespace
+  are read, and only then reads the control plane that the Cluster names and
+  the bootstrap object and the infrastructure machine that this Machine alone
+  names, each at the version of its contract, the KubeadmConfig included,
+  through its definition as the page reads it (P8). It reads no ClusterClass,
+  no infrastructure cluster and no TenantControlPlane, which "What the view
+  reads" does not list. Of the owner, which P7 names in one word, it reads the
+  three kinds of that table, the MachineSets, the MachineDeployments and the
+  MachinePools, as the page does; no section of a Machine reads a
+  MachineDeployment, whose list and watch per namespace is a question for the
+  review of M2. Until then the notice of that kind held back says the
+  permission and names no section, where the notice of a MachineSet or of a
+  MachinePool names the section Place (`src/common/views/read-state.ts`). The
+  stores of what the Machine and its Cluster name count
+  among the first loads of the read, as those of the tree do. When the Machine
+  is deleted, the read stops and forgets the stores of the kinds that it named,
+  while the namespace stays read, which is how a view tells a Machine that is
+  not there any more from one not read; the details keep what they showed.
+- **The owners and the control planes of the page.** The three kinds that own
+  a Machine are dependent stores of the list, and so are the control planes
+  that the Clusters read name, through the control plane reference of each
+  Cluster and at the version of its contract, as the page of the Clusters
+  reads them (SPEC-0004, P3), with no store of the KubeadmControlPlanes apart:
+  their notice therefore names them as the objects of a kind of a provider.
+  No model of a Machine takes either, so a notice of one held back says which
+  sections of the details read it: Place for an owner; Place, the tone of the
+  time left of the certificates and what Deletion cannot tell for a control
+  plane (`src/common/views/read-state.ts`). The context of the page holds its
+  Machines too, beyond what the status model takes of a Machine, since the
+  Deletion section reads the control plane Machines of the Cluster that are
+  left (P6).
+- **The field of P5 in the model.** `spec.rollout.before` of the
+  KubeadmControlPlane is typed through two interfaces named after their Go
+  structs, with `certificatesExpiryDays` alone (AGENTS.md, "Adding an API",
+  step 1), and the plain-data type of the status model gains the same field,
+  optional, so that the pure functions read it with no model.
+- **The chip of the filter (P2).** A native button in the header of the list,
+  after the namespace filter of the host, with the words "Cluster <name>" and
+  the label "Remove the filter by Cluster <name>": Enter and Space remove it
+  as they press any button, with no key handler of the page. The header counts
+  the rows shown, and the filter changes no store of the layout. After the
+  removal, the focus that the chip held goes to the search of the layout, which
+  the page finds by its placeholder, since that input of the host has no role
+  of its own and the namespace filter holds an input too. The click on the chip
+  is not stopped, so that it reaches the window, where the `Drawer` of the host
+  closes on a click outside. A value of `cluster` that is not
+  `<namespace>/<name>` shows the chip with the value as written, no row, and
+  the words that the address names no Cluster. Under the filter the page
+  evaluates the Machines that it shows alone, and the details of a Machine
+  evaluate their own, whatever the filter shows.
+- **The Empty words with the filter.** "No Machines of <cluster> in
+  <namespace>" only when the page read that namespace. A namespace that the
+  namespace filter does not select says that it is not selected, so the page
+  has not read its Machines, and one held back after a read that failed says
+  that its Machines are held back until a load of them ends well (SPEC-0004,
+  P25): on these two the spec is silent, and the words of an empty Cluster
+  would be untrue of both.
+- **The rows of the details of a Cluster.** The link is the row "List" of the
+  Control plane and of the Workers, after their counters, since the counters
+  are the row "Machines" already: "1 Machine", "<n> Machines", or "Machines"
+  with no count while the Machines load or were not read. The count is of the
+  Machines of the Cluster that the view read, the control plane by its label
+  and every other as a worker. A Machine among the parts opens its details on
+  the page of the Machines from its name and keeps a button "tree" to its node
+  beside it; so does, but for that button, a Machine named in a message, which
+  "Changes to the approved specs" asks and no rule of "The details" places. In
+  the details of the root of the tree none of this shows: its Machines and the
+  names in its messages keep opening their nodes (P2; SPEC-0005, P5). Both
+  links open the same list, the Machines of the Cluster, since P2 filters by
+  Cluster alone: the link of a part counts the Machines of its part, fewer
+  than the list that it opens holds. Whether both should count the Machines of
+  the Cluster, or the page should take the role with the Cluster, is a
+  question for the review of M2.
+- **What those buttons say that they open.** The attribute `data-capi-opens`
+  of a button of the details (SPEC-0007, P10) gains two words beside
+  `cluster`, `node`, `tree` and `page`, which SPEC-0007 lists and "Changes to
+  the approved specs" does not: `machine:<namespace>/<name>`, the details of
+  that Machine on the page of the Machines, and `machines:<namespace>/<name>`,
+  that page with the filter by that Cluster. The walk of the pass, which
+  follows every reference of the details of a Cluster, judges them as it
+  judges `cluster`: for `machine`, the page of the Machines with its parameter
+  `details` at the address named and its details titled "Machine: <name>";
+  for `machines`, that page with its parameter `cluster` at the address named
+  and no details over its list (`e2e/scripts/pre-review-checks.mts`,
+  `integration/__tests__/pre-review-walk.ts`). The sentences of SPEC-0007 that
+  list the words are left as they are, for the review of M2, and its "Notes
+  and deviations" point here.
+- **The ways to the page from every view.** A view of one Cluster is given
+  the two ways, to the details of a Machine and to the Machines of a Cluster,
+  wherever it opens: the page of the Machines sets its own parameters, and the
+  page of the Clusters, the overview, the tree and the panel in the details of
+  the host navigate to it with one parameter and no empty value (SPEC-0006,
+  P2).
+- **The reads that the page publishes.** The page of the Machines publishes
+  its reads while it is mounted, with its Machines and the objects of P8, for a
+  view of one Machine. A view of one Cluster takes the reads of a mounted page
+  only when they are those of a list of Clusters, and otherwise reads through
+  stores of its own, since the context of the page of the Machines holds no
+  ClusterClass and no infrastructure cluster.
+- **The marks before the text of their cell.** Gone, Updating and Not up to
+  date stand before the text of the Node and of the Version cells, the text as
+  the note of the cell, beyond the letter of "The list": a cell of marks cuts
+  from the first part that does not fit, and a mark after a name of a Node of
+  forty characters was cut at every usable width.
+- **The widths of the list**, measured in Freelens 2.1.0 on the fixtures of
+  every state, at windows from 1016 to 1920 px wide. With columns of state
+  that never shrink, as SPEC-0004, P7 gives them, the ten columns scroll
+  sideways in any window narrower than about 1215 px, the Status and the Age
+  out of view. So on this list every column but the Age shrinks: the columns
+  of state less than those of the domain, the Activity by a half, the
+  Condition by a quarter and the Status as the name does, down to a minimum
+  that keeps the first word of their first mark, and nothing scrolls sideways
+  down to about 1010 px. The domain gives its room in an order of its own,
+  where SPEC-0004, P7 has the class and the version first and the name last:
+  the namespace first, then the Node, then the name, the Cluster and the role
+  together, and the version last, since a version says nothing once cut and
+  its column is the narrowest of the domain; the name is not the last to give,
+  since the Cluster and the Node repeat its start. Every cell stays one line,
+  cut with an ellipsis and whole in its tooltip. A departure from SPEC-0004,
+  P7 as applied to this list, for the review of M2
+  (`src/renderer/pages/machines-page.module.scss`; DESIGN.md, "The status model
+  in lists and details").
+- **The close of the three drawers.** The drawers of the Clusters, of the tree
+  and of the Machines share one module for how they close and when they give
+  the focus back, which the first pull request left to this one, since it
+  touches the Clusters for the rows of P2 anyway
+  (`src/renderer/details/drawer-focus.ts`); the rule of SPEC-0004, P15 does
+  not change, the cases of the close and of the focus of the three drawers
+  stay as they were, and the module has cases of its own beside them.
+- **The keys of the chip in the unit tests.** The unit environment runs no
+  default action of a key, so the cases of Enter and Space check that the keys
+  reach a native button of type `button`, with no default prevented and no
+  handler of the page that removes it, and then make the press that the
+  browser makes of them; the keys themselves are for the sessions of the third
+  pull request ("Tests", "In Freelens, on the definitions and the fixtures").
+- **The Status section of a Machine.** One section in the three places, the
+  Status of a node of the tree (`src/renderer/details/node-status.tsx`), so
+  that the tree loses nothing as the shared section takes the place of its
+  own: what the health rests on, the activities with their start, the stage of
+  a deletion and the form of a pause, the freshness, the condition `Ready`
+  with its message in the row "Summary", the issues, the notes with the lines
+  of the read of the providers (SPEC-0006, P20), the phase and the failure
+  fields. What the health rests on is said as the details of a Cluster say it,
+  the condition and its status, "Ready: True"; `Ready` shows also for a
+  deleting Machine, to which the model gives no health; and the phase carries
+  `status.lastUpdated`. The row "Ready" that the drawer of the first pull
+  request showed is that row "Summary" now, as every node of the tree has it.
+- **The row of a Machine in the tree.** Built from what the tree computed for
+  the node, its status and its conditions, with the root of the tree as its
+  Cluster, and not from the index of the tree as the page builds its rows: the
+  read of the tree gives the context no Clusters, so a row built that way
+  would have no Cluster, and marks other than those of its row in the tree.
+  The drawer of the tree gives the details of the node the index of its read
+  and the kinds of P8 that it read, its kinds of a provider and the
+  KubeadmConfigs, which the tree reads through a model and not among those
+  kinds (SPEC-0005, P6), so that a bootstrap object with no node in the tree
+  is a link to the details of the host, or text with why, and never a load
+  that does not end. The details of a node that is a Machine no longer show the facts that the tree gave a Machine, its version, its
+  provider ID, its Node and its objects, which the shared sections show
+  (`src/common/views/node-details.ts`).
+- **One way into the details.** The drawer of the page takes the reads of the
+  page and gives them to the view of one Machine, which takes them when the
+  page reads the namespace of the Machine and follows its Machines and its
+  Clusters, and reads through stores of its own otherwise (P7), as the drawer
+  of a Cluster does. That view says its states by the rule and in the words of
+  a view of one Cluster, with the kind of the view (SPEC-0004, P25; DESIGN.md,
+  "Words"): the spinner while the Machines load; a namespace that the user may
+  not list, as a refusal; one held back after a load or a refresh that failed,
+  a refresh with its time; each with the message of each answer and the
+  permission on `machines`; a Machine that its namespace does not hold; and a
+  Machine that is not there any more, of which it keeps the sections that it
+  showed, computed before, since the read lets go of the kinds that the
+  Machine named. The view is keyed by the address of its Machine, and the
+  sections of a node of the tree by the node, so that nothing that a view
+  holds of one Machine, "copied" or an open "More", passes to the Machine that
+  the same drawer shows next.
+- **What the sections show beyond the letter of "The details".** A name in a
+  message of a Machine is text on the page and in the panel, since the view
+  reads no object by a name that a message gives; in the tree it opens its
+  node, where the tree holds one, as in the details of any node.
+  Of the owners of the metadata, the one that the view read is the link to its
+  node, as in the section Place. "More" is a button inside the row "Reports",
+  whose lines are drawn only while it is open. The copy control writes the
+  provider ID to the clipboard and, where the frame has none or refuses it,
+  selects the text beside it; it reads "copied" for three seconds after a
+  copy. A stage says its limit while it runs, before it
+  starts, and once it was skipped; a stage behind says when it started and,
+  where the data hold its end, the start of the stage after it, for how long
+  it lasted; no state of a stage has a tone. A flag that reads Unknown says in
+  its tooltip that the Machine has no status yet. A Cluster that its
+  namespace, which was read, does not hold says so alone in the section Place,
+  with no "Not read." before it.
+- **What the sections say of a kind that the view could not read**, less in
+  two sections than "The states that are not the happy one" asks, which wants
+  it said in the section that needs it, with the message of the answer and the
+  permission. The sections Place, Bootstrap and Infrastructure say it whole: a
+  Cluster held back, an owner whose kind is held back, a MachineSet, a
+  MachinePool, the Cluster of a stand-alone Machine or a control plane, and a
+  bootstrap object or an infrastructure machine whose kind is held back, each
+  with the message of each answer and, after a refusal, the permission on its
+  resource, the plural of a kind of a provider from its definition; a
+  definition that was refused says the permission of its own in its words.
+  The sections Deletion and Certificates say only that the view cannot tell,
+  or could not read the control plane: the answer and the permission are in
+  the section Place of the same details and in the notice over the list. For
+  the review of M2.
+- **The clock of the details.** The view of one Machine renders again at the
+  time that the result of the model names, at the instant at which a stage in
+  progress reaches its limit, when it reads skipped, and on a tick of its own,
+  every half minute, so that the time left of the certificates follows the
+  time; the durations of the stages are those of the host, which follow it
+  themselves. The timer of a time to come is set only once that time is within
+  a day, which a tick finds, since a timer of the browser takes no longer
+  wait. A Machine that is not there any more runs no clock: the time left of
+  its certificates and the durations of its deletion and of its stage in
+  progress are said at the instant at which its tones and its states were
+  last computed, and stay; the durations of its Status section, which count
+  from an instant that the project wrote, keep following the time.
+- **What the unit cases rest on until P9.** The fixtures hold no drain in
+  progress, no Node gone, no taint, no `certificatesExpiryDays`, no externally
+  managed KubeadmControlPlane, no `nodeDeletionStartTime` and no unreachable
+  Node: the cases of those run on statuses made up for them, each citing the
+  line of the controller that it imitates, and are the only proof of those
+  sections until the fixture set of P9 comes with the third pull request. Of
+  the fixtures that are there: the worker of `provisioning` waits for the
+  control plane of its Cluster, so a Machine never provisioned is made up;
+  `machine-without-node` holds the Machine provisioned with no Node; the
+  Kamaji sets hold no control plane Machine, so the certificates against a
+  control plane of another provider use an owner reference made up for them;
+  and the fixtures hold ten of the eleven fields of `nodeInfo`, with an empty
+  kube-proxy version and no swap. The unit environment has no clipboard and
+  draws no layout, so the copy control is proven on a clipboard made for the
+  cases, and the widths by the measure alone; the sessions in Freelens come
+  with the third pull request ("Pull requests").
+- **The panel in the catalog of the pass of SPEC-0007.** The panel of the
+  Machines in the details of the host is listed as pending (`PENDING_VIEWS`),
+  with the page and its entry of the sidebar, until the third pull request
+  brings their entries and their sessions.
+- **The documents beside the spec.** README.md, "Permissions" lists what the
+  page of the Machines and the details of a Machine read, with the list of
+  `kubeadmconfigs` named for those views as for the tree, beyond the one
+  sentence on the fields of a KubeadmControlPlane. The sentence of SPEC-0004,
+  "Tests" on what the model of a KubeadmControlPlane types names the field of
+  P5 too, as its "Safety" does, beyond the one sentence that "Changes to the
+  approved specs" lists.
+
 Of the rules proposed above, the first pull request implements P3, P4 and P8
 (`src/common/views/machine-cells.ts`, `src/renderer/pages/machines-page-v1beta2.tsx`,
-`src/renderer/reads/page-stores.ts`) and P10 (`src/renderer/index.tsx`); P1,
-P2, P5, P6, P7 and P9 come with the next two.
+`src/renderer/reads/page-stores.ts`) and P10 (`src/renderer/index.tsx`). The
+second implements P1 (`src/common/views/machine-details.ts` and
+`src/renderer/details/machine-details.tsx`, which the drawer of the page, the
+panel that `src/renderer/index.tsx` registers and
+`src/renderer/details/object-details.tsx`, for a node that is a Machine,
+render, with the Status section of `src/common/views/node-details.ts` and
+`src/renderer/details/node-status.tsx`), P2 (`src/renderer/pages/machines-page-v1beta2.tsx`, with
+`src/common/views/cluster-details.ts` and
+`src/renderer/details/cluster-details-v1beta2.tsx` for the rows that open it),
+P5 and P6 (`src/common/views/machine-details.ts`, with the field of P5 in
+`src/renderer/api/context/context-models.ts` and `src/common/status/types.ts`),
+P7 (`src/renderer/reads/cluster-namespace-read.ts`), and, of P8, the links of
+the sections Bootstrap and Infrastructure, with the owners and the control
+planes of "What the view reads" among the dependent stores of the page
+(`src/renderer/reads/page-stores.ts`). P9 comes with the third, in two parts: its
+fixture set first, then the sessions in Freelens.
 
 The fixture set of P9, the first part of the third pull request:
 `integration/fixtures/machine-states/` with its README, its registration in the

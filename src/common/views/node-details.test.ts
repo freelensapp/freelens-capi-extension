@@ -8,7 +8,7 @@ import { annotationsOf } from "./annotations";
 import { messageLines } from "./cluster-details";
 import { buildTree, evaluateTree, indexTree } from "./cluster-tree";
 import { StatusMemo } from "./context";
-import { nodeDetailsOf, subjectNodes } from "./node-details";
+import { machineStatusSection, nodeDetailsOf, subjectNodes } from "./node-details";
 
 import type { TreeSourceOptions } from "../../../test/tree-sources";
 import type { KubeObjectData } from "../status/index";
@@ -153,11 +153,22 @@ describe("the sections of the details of a node (P17)", () => {
   const view = stateView("healthy");
 
   it("of an object read: its metadata, its place, its status, its facts and its conditions", () => {
+    const details = detailsOf(view, "cluster.x-k8s.io/MachineSet/freelens-capi-healthy-md-0-m9x7h-m5gtb");
+
+    expect(details.title).toBe("MachineSet: freelens-capi-healthy-md-0-m9x7h-m5gtb");
+    expect(sections(details)).toEqual(["metadata", "place", "status", "facts", "conditions"]);
+    expect(details.metadata?.namespace).toBe(HEALTHY);
+    // No node but that of a Machine carries what the shared sections of a Machine take (SPEC-0008, P1).
+    expect(details.machine).toBeUndefined();
+  });
+
+  it("of a Machine read: its metadata, its place, its status and its conditions, no fact of its kind, and what the sections that every view of a Machine shares take (SPEC-0008, P1)", () => {
     const details = detailsOf(view, machine(WORKER));
 
     expect(details.title).toBe(`Machine: ${WORKER}`);
-    expect(sections(details)).toEqual(["metadata", "place", "status", "facts", "conditions"]);
-    expect(details.metadata?.namespace).toBe(HEALTHY);
+    expect(sections(details)).toEqual(["metadata", "place", "status", "conditions"]);
+    expect(details.facts).toEqual([]);
+    expect(details.machine).toBeDefined();
   });
 
   it("of a template: no conditions, the words that its kind has no status, and the nodes that name it as links", () => {
@@ -379,6 +390,69 @@ describe("the metadata of a node (P5, P20)", () => {
     } as unknown as KubeObjectData;
 
     expect(annotationsOf(object)).toEqual({ shown: [{ key: "other", value: "shown" }], held: [LAST_APPLIED] });
+  });
+});
+
+// The Status section of a Machine (SPEC-0008, "The details", 2; P1), which the details of a Machine show alike in the
+// three places: from the row of the Machine, with what its health rests on, `Ready` with its message, and the phase
+// with the instant of `status.lastUpdated`.
+describe("the Status section of a Machine, from its row (SPEC-0008, The details, 2)", () => {
+  const rowOf = (view: View, id: string) => {
+    const row = detailsOf(view, id).machine?.row;
+
+    if (row === undefined) throw new Error(`No row of ${id}`);
+    return row;
+  };
+
+  it("says what the health rests on, the condition with its status, Ready as its summary, and the phase with its remark and the instant at which it last changed", () => {
+    const view = stateView("healthy");
+    const row = rowOf(view, machine(WORKER));
+    const lastUpdated = (row.machine.status as { lastUpdated?: string } | undefined)?.lastUpdated;
+    const section = machineStatusSection(row);
+
+    expect(section.pending).toBe(false);
+    expect(section.health.mark).toMatchObject({ word: "Healthy" });
+    expect(section.restsOn).toEqual({ text: "Ready: True", tooltip: [] });
+    expect(section.summary).toMatchObject({ type: "Ready", status: "True" });
+    expect(lastUpdated).toMatch(/^\d{4}-/);
+    expect(section.phase).toEqual({
+      written: "Running",
+      deprecated: false,
+      remark: "The project tells no software to decide on the phase of a Machine.",
+      since: { state: "written", text: lastUpdated },
+    });
+    // The section of the node of the Machine in the tree carries no such instant: the shared section takes its place.
+    expect(detailsOf(view, machine(WORKER)).status?.phase).not.toHaveProperty("since");
+  });
+
+  it("keeps Ready with its message for a deleting Machine, to which the model gives no health, with the stage of its deletion among its activities", () => {
+    const view = stateView("deleting");
+    const deleting = [...view.tree.nodes.values()].find(
+      (node) =>
+        node.form === "object" && node.kind === "Machine" && node.object.metadata?.deletionTimestamp !== undefined,
+    );
+    const section = machineStatusSection(rowOf(view, deleting?.id ?? ""));
+
+    expect(section.health.mark).toBeUndefined();
+    expect(section.health.none).toBe("deleting");
+    expect(section.restsOn.text).toBe("N/A");
+    expect(section.summary).toMatchObject({ type: "Ready", status: "False" });
+    expect(section.activities.map((activity) => [activity.name, activity.stage?.reason])).toContainEqual([
+      "Deleting",
+      "WaitingForPreTerminateHook",
+    ]);
+  });
+
+  it("says a condition that the Machine has not written yet, and gives no phase where the Machine reports none", () => {
+    const objects = setOf("healthy");
+
+    named(objects, "Machine", WORKER).status = {};
+
+    const section = machineStatusSection(rowOf(viewOf(objects, HEALTHY), machine(WORKER)));
+
+    expect(section.restsOn.text).toBe("Ready, not written yet");
+    expect(section.summary).toBeUndefined();
+    expect(section.phase).toBeUndefined();
   });
 });
 
@@ -723,27 +797,36 @@ describe("the facts of each kind (P17)", () => {
     });
   });
 
-  it("of a Machine: its version, its provider ID, its Node as text, and its infrastructure machine and bootstrap config as links", () => {
+  it("of a Machine: none of its kind, and for the shared sections its row, with what the tree computed for its node and its Cluster the root, and the nodes of the tree of its infrastructure machine and of its bootstrap config (SPEC-0008, P1)", () => {
     const details = detailsOf(view, machine(WORKER));
+    const node = view.tree.nodes.get(machine(WORKER));
+    const status = view.statuses.get(machine(WORKER));
 
-    expect(factOf(details, "Version")).toMatchObject({ text: "v1.37.0" });
-    expect(factOf(details, "Provider ID")).toMatchObject({ form: "text" });
-    expect(factOf(details, "Node")).toMatchObject({ form: "text", text: expect.stringMatching(/worker|md-0/) });
-    expect(factOf(details, "Objects")).toEqual({
-      name: "Objects",
-      form: "links",
-      links: [
-        {
-          node: `infrastructure.cluster.x-k8s.io/DevMachine/${WORKER}`,
-          text: `DevMachine ${WORKER}`,
-          field: "spec.infrastructureRef",
-        },
-        {
-          node: `bootstrap.cluster.x-k8s.io/KubeadmConfig/${WORKER}`,
-          text: `KubeadmConfig ${WORKER}`,
-          field: "spec.bootstrap.configRef",
-        },
-      ],
+    // Its version, its provider ID, its Node and the objects that it names are in the shared sections.
+    expect(details.facts).toEqual([]);
+    expect(node?.form).toBe("object");
+    expect(details.machine?.row.machine).toBe(node?.form === "object" ? node.object : undefined);
+    // The marks of its details are those of its row in the tree: the status that the tree evaluated, not another.
+    expect(details.machine?.row.status).toBe(status?.status);
+    expect(details.machine?.row.pending).toBe(false);
+    expect(details.machine?.row.cluster).toEqual({ object: view.tree.root.object });
+    expect(details.machine?.row.inputs).toEqual({ cluster: "given", healthChecks: "given", controllers: "not-read" });
+    expect(details.machine?.references).toEqual({
+      bootstrap: `bootstrap.cluster.x-k8s.io/KubeadmConfig/${WORKER}`,
+      infrastructure: `infrastructure.cluster.x-k8s.io/DevMachine/${WORKER}`,
+    });
+  });
+
+  it("of a Machine whose bootstrap data the user gave: no node of a bootstrap object, which it does not name", () => {
+    const objects = setOf("healthy");
+
+    named(objects, "Machine", WORKER).spec.bootstrap = { dataSecretName: "given-by-the-user" };
+
+    const given = viewOf(objects, HEALTHY);
+
+    expect(detailsOf(given, machine(WORKER)).machine?.references).toEqual({
+      bootstrap: undefined,
+      infrastructure: `infrastructure.cluster.x-k8s.io/DevMachine/${WORKER}`,
     });
   });
 

@@ -145,12 +145,15 @@ export interface ProviderKind extends ReadKind {
 }
 
 // The kinds of control plane that the Clusters name, by `group/kind`, each with its store at the version of its
-// contract when the host registered an API for it.
+// contract when the host registered an API for it. They feed the parts of the model of a Cluster on the lists of the
+// Clusters, and on the page of the Machines the sections of the details of a Machine that read a control plane, with no
+// model of a Machine (SPEC-0008, "What the view reads").
 export function controlPlaneKinds(
   references: readonly ContractReference[],
   definitions: DefinitionReads,
+  feeds: Extract<KindFeeds, "parts" | "machine-control-planes"> = "parts",
 ): Map<string, ProviderKind> {
-  return providerKinds(references, definitions, "parts");
+  return providerKinds(references, definitions, feeds);
 }
 
 // The kinds of infrastructure cluster that the Clusters name, which their details show (SPEC-0004, "What the view
@@ -300,22 +303,58 @@ export function referencesOf(
   return references;
 }
 
-// What the page of the Machines reads beside its rows (SPEC-0008, "The reads", P8; decided while implementing, under
-// the delegation for M2): the Clusters, as the context of the model of a Machine and for the link of the Cluster
-// column, the MachineHealthChecks, for the threshold of its tone, and the kinds of bootstrap object and of
-// infrastructure machine that the listed Machines name, each at the version of its contract; the owner kinds join with
-// the sections of the details that read them. The store of each once, in the order of the page (SPEC-0004, P19).
+// What the page of the Machines reads beside its rows (SPEC-0008, "What the view reads", "The reads", P8), the store of
+// each once, in the order of the page (SPEC-0004, P19):
+//
+// - the Clusters, as the context of the model of a Machine, for the link of the Cluster column, and for the control
+//   plane that each names;
+// - the MachineHealthChecks, for the threshold of the tone of a Machine;
+// - the owner kinds, the MachineSets, the MachineDeployments and the MachinePools, of which the section Place of the
+//   details names and links the owner of a Machine;
+// - the kinds of control plane that the Clusters read name, each at the version of its contract (SPEC-0004, P3), a
+//   KubeadmControlPlane among them, with no store of the page for its model: the owner of a control plane Machine, the
+//   threshold of its certificates (P5), and whether the control plane is deleting or externally managed, which the
+//   section Deletion reads (P6);
+// - the kinds of bootstrap object and of infrastructure machine that the listed Machines name, each at the version of
+//   its contract (P8).
+//
+// The owner kinds and the control planes feed no model of a Machine (SPEC-0003, "What it takes and returns"): the
+// notice of one that the page holds back says the sections that read it, by the value of `KindFeeds` that it takes
+// here.
 export interface MachinePageKinds {
+  // The kinds of a provider that the references of the Clusters and of the Machines name, by `group/kind`, sorted, for
+  // the GET of the definitions that the store of definitions does not give (SPEC-0004, P3).
   readonly referenceIds: readonly string[];
   readonly clusters: ReadKind;
   readonly healthChecks: ReadKind;
+  readonly owners: {
+    readonly machineSets: ReadKind;
+    readonly machineDeployments: ReadKind;
+    readonly machinePools: ReadKind;
+  };
+  readonly controlPlanes: ReadonlyMap<string, ProviderKind>;
   readonly objects: ReadonlyMap<string, ProviderKind>;
   readonly readKinds: readonly ReadKind[];
   readonly stores: readonly PageStore[];
 }
 
+// A kind of Cluster API that the page of the Machines reads through its model, with what it feeds there.
+function modelKind(model: ContextModel, noun: string, feeds: KindFeeds): ReadKind {
+  return descriptorOf(
+    storeOfModel(model),
+    model.kind,
+    noun,
+    feeds,
+    model.crd.apiVersions[0].split("/")[0],
+    model.crd.plural,
+  );
+}
+
+// The Clusters are those that the page read, in the namespaces that it has loaded: their control plane references
+// name the kinds of control plane.
 export function machinePageKinds(
   items: readonly KubeObjectData[],
+  clusterItems: readonly KubeObjectData[],
   machineStore: PageStore,
   definitions: DefinitionReads,
 ): MachinePageKinds {
@@ -328,26 +367,38 @@ export function machinePageKinds(
     }
   }
 
+  // The kinds of control plane that the Clusters read name (SPEC-0004, P3).
+  const controlPlaneReferences = referencesOf(clusterItems, "controlPlaneRef");
   const clusterStore = storeOfModel(Cluster);
   const clusters =
     clusterStore === undefined
       ? descriptorOf(undefined, Cluster.kind, "Clusters", "clusters", "cluster.x-k8s.io", Cluster.crd.plural)
       : clustersKind(clusterStore, "clusters");
-  const healthChecks = descriptorOf(
-    storeOfModel(MachineHealthCheck),
-    MachineHealthCheck.kind,
-    "MachineHealthChecks",
-    "health-checks",
-    MachineHealthCheck.crd.apiVersions[0].split("/")[0],
-    MachineHealthCheck.crd.plural,
-  );
+  const healthChecks = modelKind(MachineHealthCheck, "MachineHealthChecks", "health-checks");
+  const owners = {
+    machineSets: modelKind(MachineSet, "MachineSets", "machine-owners"),
+    // No Machine is owned by a MachineDeployment: the kind is in the table "What the view reads", and feeds no section.
+    machineDeployments: modelKind(MachineDeployment, "MachineDeployments", "machine-no-section"),
+    machinePools: modelKind(MachinePool, "MachinePools", "machine-owners"),
+  };
+  const controlPlanes = controlPlaneKinds([...controlPlaneReferences.values()], definitions, "machine-control-planes");
   const objects = machineObjectKinds([...references.values()], definitions);
-  const readKinds = [clusters, healthChecks, ...objects.values()];
-
-  return {
-    referenceIds: [...references.keys()].sort(),
+  const readKinds = [
     clusters,
     healthChecks,
+    owners.machineSets,
+    owners.machineDeployments,
+    owners.machinePools,
+    ...controlPlanes.values(),
+    ...objects.values(),
+  ];
+
+  return {
+    referenceIds: [...new Set([...controlPlaneReferences.keys(), ...references.keys()])].sort(),
+    clusters,
+    healthChecks,
+    owners,
+    controlPlanes,
     objects,
     readKinds,
     stores: uniqueStores([machinesKind(machineStore), ...readKinds]),

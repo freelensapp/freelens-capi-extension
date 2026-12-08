@@ -142,12 +142,28 @@ export interface KubeadmControlPlaneMachineTemplateSpec {
   infrastructureRef: ContractVersionedObjectReference;
 }
 
-// Of the spec, the replicas, the version and the reference to the template of its Machines alone, none of them a field
-// of R3.36 (SPEC-0001, A3; SPEC-0005, P6).
+// The rollout of a KubeadmControlPlane, of which the details of a Machine read one field: the days before the expiry of
+// the certificates of a Machine at which its control plane rolls it, whose minimum is 7 and which has no default, so
+// that a control plane that sets none rolls nothing for the certificates (SPEC-0008, fact 8, P5;
+// api/controlplane/kubeadm/v1beta2/kubeadm_control_plane_types.go:466-470, 569-573, 591-597). Every field of both
+// structs is optional in the definition; the others, the time after which it rolls and its strategy, are not typed.
+export interface KubeadmControlPlaneRolloutSpec {
+  before?: KubeadmControlPlaneRolloutBeforeSpec;
+}
+
+export interface KubeadmControlPlaneRolloutBeforeSpec {
+  certificatesExpiryDays?: number;
+}
+
+// Of the spec, the replicas, the version, the reference to the template of its Machines and the threshold of the
+// certificates of its rollout alone, none of them a field of R3.36 (SPEC-0001, A3; SPEC-0005, P6; SPEC-0008, P5).
 export class KubeadmControlPlane extends Renderer.K8sApi.LensExtensionKubeObject<
   Metadata,
   StatusOf<KubeadmControlPlaneObject>,
-  KubeadmControlPlaneObject["spec"] & { machineTemplate: KubeadmControlPlaneMachineTemplate }
+  KubeadmControlPlaneObject["spec"] & {
+    machineTemplate: KubeadmControlPlaneMachineTemplate;
+    rollout?: KubeadmControlPlaneRolloutSpec;
+  }
 > {
   declare kind: "KubeadmControlPlane";
   declare apiVersion: "controlplane.cluster.x-k8s.io/v1beta2";

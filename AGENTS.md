@@ -274,12 +274,17 @@ src/
   renderer/details/              # The details of a Cluster (SPEC-0004): the drawer that the page opens over its list,
                                  #   the view of one Cluster and the panel in the details of the host; the details of
                                  #   a node of the tree, in the drawer that its page opens over the tree (SPEC-0005);
-                                 #   and the details of a Machine, in the drawer that its page opens over its list
-                                 #   (SPEC-0008)
+                                 #   and the details of a Machine (SPEC-0008): its sections, one content
+                                 #   (machine-details.tsx) for the drawer that its page opens over its list, for the
+                                 #   panel in the details of the host and for the details of its node in the tree (P1),
+                                 #   with the Status section that a node of the tree and a Machine share
+                                 #   (node-status.tsx); and how the three drawers close and give the focus back, in one
+                                 #   module (drawer-focus.ts)
   renderer/reads/                # How a view reads the stores of the host: the adapter of each store, the reads of a
                                  #   mount, the stores of the page, the definitions, the context of the frame, and the
-                                 #   stores of its own that a view of one Cluster reads outside the page, with the
-                                 #   kinds of that view, the details or the tree, what a view reads of the host
+                                 #   stores of its own that a view of one Cluster, or of one Machine (SPEC-0008, P7),
+                                 #   reads outside the page, with the kinds of that view, the details or the tree, the
+                                 #   reads that a mounted page publishes for such a view, what a view reads of the host
                                  #   before it reads a TenantControlPlane of Kamaji (SPEC-0028, P15, P16), and the read
                                  #   of the providers, one for the frame, which every view holds, with the inventory of
                                  #   `clusterctl` while the overview holds it (SPEC-0006, P3, P20); the kinds of both
@@ -292,7 +297,8 @@ src/
                                  #   of each family of kinds, freshness, activity and tone, each with its unit test
   common/views/                  # The pure functions of the views: the context of the model, the state of the reads,
                                  #   the references, the availability of a kind, the cells of a list, the address, the
-                                 #   state and the sections of the details, and the tree of a Cluster, its rows, its
+                                 #   state and the sections of the details, those of a Machine in machine-details.ts
+                                 #   (SPEC-0008, P1, P5, P6), and the tree of a Cluster, its rows, its
                                  #   address, its cells, its keys, the details of its nodes, the annotations that they
                                  #   show, the selector of a ClusterResourceSet, the names of the variables, and the
                                  #   tenant of a KamajiControlPlane with its row (SPEC-0028, P14, P17), what the
@@ -343,7 +349,8 @@ The extension registers the page of the Clusters of SPEC-0004, with its
 sidebar entry, the panel of the Clusters in the details of the host, the page
 of the tree of a Cluster of SPEC-0005, with no entry of its own, the overview
 of SPEC-0006, the first child of the root entry, and the page of the Machines
-of SPEC-0008, its third child; each feature adds its files with its spec.
+of SPEC-0008, its third child, with the panel of the Machines in the details of
+the host; each feature adds its files with its spec.
 
 Build output goes to `dist/`: `main.js`, `renderer.js` and `renderer.css`, with
 source maps. `main` and `renderer` in `package.json` point at the two entries.
@@ -455,7 +462,27 @@ kind through the store of the host, as a dependent store of its list. The
 kinds of the view are a parameter of that read: the details and the panel pass
 those of SPEC-0004, and the tree of a Cluster its own, with the kinds of a
 provider that the references of what it read name and its ClusterClass in the
-namespace that the class reference of its Cluster names (SPEC-0005, P6).
+namespace that the class reference of its Cluster names (SPEC-0005, P6). The
+details of a Machine whose namespace the page of the Machines does not read
+pass a third set, `MACHINE_VIEW_KINDS` (SPEC-0008, P7): the read is then named
+after the Machine, finds its Cluster from `spec.clusterName` once the store of
+the Machines holds the Machine, and builds stores for the Machines, the
+Clusters, the MachineSets, the MachineDeployments, the MachinePools, the
+KubeadmControlPlanes and the MachineHealthChecks of the namespace, for the
+control plane of another provider that the Cluster names, and for the bootstrap
+object and the infrastructure machine that this Machine alone names, each a
+`ProviderObjectStore` at the version of its contract; it reads no
+ClusterClass, no infrastructure cluster and no TenantControlPlane, holds the
+read of the providers, and, when its Machine is deleted, stops and forgets the
+stores of the kinds that the Machine named, so a view keeps what it last
+showed instead of computing it again from the read. The page of the Machines
+reads the same kinds through the stores of the host, as dependent stores of its
+list (`machinePageKinds` of `src/renderer/reads/page-stores.ts`), and
+publishes its reads while it is mounted, as the page of the Clusters does; a
+view of one Cluster takes the reads of a mounted page only when they are those
+of a list of Clusters, and a view of one Machine only when they are those of a
+list of Machines that reads the namespace of the Machine and follows its
+Machines and its Clusters (`src/renderer/details/machine-details.tsx`).
 
 The read of the providers (SPEC-0006, P3, P20) is one object for the frame of a
 cluster, `ProvidersRead` of `src/renderer/reads/providers-read.ts`, which the
@@ -499,7 +526,8 @@ which the details of a Cluster open from their row Tree (SPEC-0005, P1, P3),
 the overview, with its parameters `details` and `show`, whose entry is the
 first child of the root entry, with the order 10, before that of the Clusters,
 with the order 20 (SPEC-0006, P1, P2), and the page of the Machines,
-`machines`, with its parameter `details`, whose entry is the third child,
+`machines`, with its parameters `cluster`, the Cluster whose Machines alone it
+lists, and `details` (SPEC-0008, P2), whose entry is the third child,
 "Machines", text only, with the order 30; each kind that M2 gives a page takes
 the next child, by tens (SPEC-0008, P10).
 The details panel and the menu
@@ -508,7 +536,8 @@ items of a kind are registered (`kubeObjectDetailItems`,
 `Renderer.K8sApi.menuItemFor`, which take `kind` and `crd.apiVersions` from the
 model class: the panel of the Clusters, `ClusterPanel`, at priority 250, so
 that it comes after the metadata of the host and before its custom resource
-section and its events (SPEC-0004, P16). The details of the extension are not a
+section and its events (SPEC-0004, P16), and the panel of the Machines at the
+same priority (SPEC-0008, "The details"). The details of the extension are not a
 registration: the page renders them over its list while its parameter
 `details`, which its registration declares in `params`, names a Cluster (P6,
 P15), as the page of the tree renders the details of a node over the tree
@@ -568,7 +597,12 @@ A new kind, or a new version of a kind, takes the same set of files as
      of three kinds carry it, and its whole `MachineStatus`, in its model. The
      specs of a KubeadmControlPlane
      and of a KubeadmConfig hold fields that SPEC-0001, A3 never reads: of a
-     KubeadmConfig and of its template no field of the spec is typed. No model
+     KubeadmConfig and of its template no field of the spec is typed, and of a
+     KubeadmControlPlane, beside what the status model and the tree read, one
+     field more, `spec.rollout.before.certificatesExpiryDays`, the threshold of
+     the certificates of its Machines, through `KubeadmControlPlaneRolloutSpec`
+     and `KubeadmControlPlaneRolloutBeforeSpec`, named as their Go structs and
+     typed with that field alone (SPEC-0008, P5; SPEC-0004, "Safety"). No model
      types a field that holds what a variable is set to, the model of a
      Cluster included: the variables of a topology and of its parts, and the
      variables and the patches of a ClusterClass, whose names one function of
@@ -730,6 +764,15 @@ details the `Drawer` of the host over its list.
   they name, an owner, a template or a name in a message, selects its node and opens its details in the same drawer
   (SPEC-0005, P5, P17). The page of the Machines renders the details of a Machine the same way, over its list, and
   gives the focus back to the name that opened them as the drawer of the Clusters does (SPEC-0008; SPEC-0004, P15).
+  The three drawers share how they close and when they give the focus back, `useDrawerClose` and `focusBackLater` of
+  `src/renderer/details/drawer-focus.ts`, so that a change of that rule is made once. The sections of a Machine are
+  one component, `MachineSections` of `src/renderer/details/machine-details.tsx`, over the pure functions of
+  `src/common/views/machine-details.ts`, which return data with the identities of what a section names and never the
+  target of a link: the caller gives the targets, the views of the extension from the drawer of the page and from the
+  panel in the details of the host, `MachinePanel`, and nodes of the tree from the details of a node that is a Machine,
+  where the metadata and the section Place stay those of the node (SPEC-0008, P1). Its Status section is the one of a
+  node of the tree, `src/renderer/details/node-status.tsx`, from the row of the Machine. The view of one Machine keeps
+  the sections that it last computed, and shows them for a Machine that is deleted while its details are open.
 - The host renders a cluster page with `params` only. A page gets the extension from the registration, which passes
   the `params` of the host on
   (`Page: (props: Common.Types.PageComponentProps) => <ClustersPage {...props} extension={this} />`), with the page

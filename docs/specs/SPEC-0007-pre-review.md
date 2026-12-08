@@ -3148,7 +3148,10 @@ that spec. Decided while implementing, each where the spec is silent:
   titles of the columns of a list.
 - `data-capi-opens` holds what a button opens and its target, split at the
   first colon: `cluster:<namespace>/<name>`, `node:<id>`,
-  `tree:<namespace>/<name>`, and `page` alone.
+  `tree:<namespace>/<name>`, and `page` alone. SPEC-0008 adds two words,
+  `machine:<namespace>/<name>` and `machines:<namespace>/<name>`, which its
+  "Notes and deviations" record with how the walk judges them; P10 lists the
+  four of this spec, for the review of M2.
 - `writesOfAnyGroup` leaves out a `POST` whose path is `/api/metrics`, on any
   host, its query ignored, and counts every other request that is not a GET.
 - The case of the theme of `theme-shots.ts` reads and logs the theme of each

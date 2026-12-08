@@ -26,7 +26,8 @@ import type { ClusterDetails } from "./cluster-details";
 // The pure functions of the details of a Cluster (SPEC-0004, "The details", P17, P18, P27): the words of the notes of
 // the model, the tone of a weight, the form of a pause, the objects of Cluster API that stay text, the names of a
 // subject whatever the number of its kind, the parts and their counters, and the reads that failed in the namespace of
-// the Cluster.
+// the Cluster; and what they say of the Machines for the page of their kind (SPEC-0008, P2, "Changes to the approved
+// specs"): the count of each link "n Machines", the rows that are Machines, and a Machine named in a message.
 
 type Fields = Record<string, any>;
 
@@ -188,7 +189,7 @@ describe("the marks and the words of the details", () => {
     });
   });
 
-  it("link a Cluster named in a subject to its details, an object of Cluster API of the Cluster to its node in the tree, and the object of a provider that the Cluster names, when the view read them", () => {
+  it("link a Cluster named in a subject to its details, an object of Cluster API of the Cluster to its node in the tree, a Machine among them told as one, and the object of a provider that the Cluster names, when the view read them", () => {
     const details = detailsOf(["healthy"]);
     const devCluster = details.infrastructure?.reference;
     const controlPlane = details.controlPlane?.reference?.name ?? "";
@@ -206,10 +207,14 @@ describe("the marks and the words of the details", () => {
     });
     expect(subjectTarget(details, "DevCluster", "not-this-one")).toEqual({ form: "text" });
     // The objects of Cluster API of the Cluster that the view read open the tree at their node (SPEC-0005, P5); a name
-    // that the view did not read stays text.
+    // that the view did not read stays text. A Machine is told as one, with its namespace and its name beside its node,
+    // for the view that opens it at its details on the page of the Machines (SPEC-0008, "Changes to the approved
+    // specs").
     expect(subjectTarget(details, "Machine", "a-machine")).toEqual({ form: "text" });
     expect(subjectTarget(details, "Machine", "freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg")).toEqual({
-      form: "tree",
+      form: "machine",
+      namespace: "freelens-capi-healthy",
+      name: "freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg",
       node: "cluster.x-k8s.io/Machine/freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg",
     });
     expect(subjectTarget(details, "MachineDeployment", "freelens-capi-healthy-md-0-m9x7h")).toEqual({
@@ -252,7 +257,7 @@ describe("the marks and the words of the details", () => {
     expect(subjectKindsOf("Machine")).toEqual(["Machine", "Machines"]);
   });
 
-  it("open the tree from each name of a subject whatever the number of its kind, as the messages of rolling-out write its Machines (SPEC-0005, P5)", () => {
+  it("tell a Machine from each name of a subject whatever the number of its kind, as the messages of rolling-out write its Machines, with its node for the tree (SPEC-0005, P5; SPEC-0008, Changes to the approved specs)", () => {
     const details = detailsOf(["rolling-out"]);
     const subjectOf = (type: string) =>
       details.conditions?.find((view) => view.condition.type === type)?.lines[0]?.subject;
@@ -268,7 +273,9 @@ describe("the marks and the words of the details", () => {
     for (const subject of [one, two]) {
       for (const name of subject?.names ?? []) {
         expect(subjectTarget(details, subject?.kind ?? "", name), `${subject?.kind} ${name}`).toEqual({
-          form: "tree",
+          form: "machine",
+          namespace: "freelens-capi-rolling-out",
+          name,
           node: `cluster.x-k8s.io/Machine/${name}`,
         });
       }
@@ -355,6 +362,79 @@ describe("the sections of the details", () => {
       ["stand-alone-True", 1, 1],
       ["stand-alone-False", 0, 1],
     ]);
+  });
+
+  it("say which rows of the parts are Machines, the stand-alone workers and the control plane Machines of a Cluster with no control plane reference, and no other part (SPEC-0008, Changes to the approved specs)", () => {
+    const [machine] = ofKind<KubeObject>(fixtureSet("healthy"), "Machine").filter(
+      (object) => object.metadata.labels?.["cluster.x-k8s.io/control-plane"] === undefined,
+    );
+    const standAlone = structuredClone(machine) as unknown as Fields;
+
+    standAlone.metadata.name = "stand-alone";
+    standAlone.metadata.labels = { "cluster.x-k8s.io/cluster-name": "freelens-capi-healthy" };
+    standAlone.metadata.ownerReferences = [
+      { apiVersion: "cluster.x-k8s.io/v1beta2", kind: "Cluster", name: "freelens-capi-healthy" },
+    ];
+
+    const objects = hostObjects([...fixtureSet("healthy"), standAlone as unknown as KubeObject]);
+    const cluster = objects.find((object) => object.kind === "Cluster") as unknown as Fields;
+
+    // A Cluster that names no control plane shows the control plane Machines of its own (SPEC-0001, R3.7).
+    delete cluster.spec.controlPlaneRef;
+
+    const index = indexContext(sourceOf(objects).objects());
+    const details = clusterDetailsOf(
+      clusterPartsOf(index, cluster as unknown as ClusterObject, CAPTURE, new StatusMemo()),
+      index,
+      [],
+    );
+    const own = details.controlPlane?.machines;
+
+    expect((details.workers?.rows ?? []).map((row) => [row.kind, row.machine])).toEqual([
+      ["MachineDeployment", false],
+      ["Machine", true],
+    ]);
+    expect(own?.state === "rows" ? own.rows.map((row) => [row.name, row.machine]) : own?.state).toEqual([
+      ["freelens-capi-healthy-d2lgq-zqlcx", true],
+    ]);
+  });
+
+  it("count the Machines of the control plane, by their label, and every other Machine of the Cluster as a worker, for the links to the page of the Machines with the filter by the Cluster (SPEC-0008, P2)", () => {
+    const healthy = detailsOf(["healthy"]);
+    const link = { namespace: "freelens-capi-healthy", cluster: "freelens-capi-healthy" };
+
+    expect(healthy.controlPlane?.machinesLink).toEqual({ ...link, count: 1 });
+    expect(healthy.workers?.machinesLink).toEqual({ ...link, count: 2 });
+
+    // The Machines of another Cluster of the views, read beside those of healthy, count for neither link.
+    const both = detailsOf(["healthy", "rolling-out"]);
+
+    expect(both.cluster.metadata?.name).toBe("freelens-capi-healthy");
+    expect(both.controlPlane?.machinesLink.count).toBe(1);
+    expect(both.workers?.machinesLink.count).toBe(2);
+
+    // A control plane that has no Machine of its own, as that of Kamaji, counts none.
+    const kamaji = detailsOf(["kamaji-healthy"]);
+    const machines = ofKind<KubeObject>(fixtureSet("kamaji-healthy"), "Machine");
+
+    expect(kamaji.controlPlane?.machinesLink.count).toBe(0);
+    expect(kamaji.workers?.machinesLink.count).toBe(machines.length);
+    expect(machines.length).toBeGreaterThan(0);
+  });
+
+  it("give the links no count while the Machines of the namespace load, and when the view did not read them (SPEC-0008, P2)", () => {
+    const link = { namespace: "freelens-capi-healthy", cluster: "freelens-capi-healthy", count: undefined };
+    const pending = detailsOf(["healthy"], undefined, { pending: ["machines"] });
+    const refused = detailsOf(["healthy"], undefined, {
+      failures: { machines: [{ refused: true, message: "forbidden" }] },
+    });
+    // A namespace that the namespace filter does not select is not read (SPEC-0004, P19).
+    const outside = detailsOf(["healthy"], undefined, { loaded: ["freelens-capi-healthy"], filter: [] });
+
+    for (const details of [pending, refused, outside]) {
+      expect(details.controlPlane?.machinesLink).toEqual(link);
+      expect(details.workers?.machinesLink).toEqual(link);
+    }
   });
 
   it("read Provisioned No while the field is unset on a Cluster with a status, and Unknown with none (P27)", () => {
@@ -630,6 +710,7 @@ describe("the row Tenant of the section Control plane (SPEC-0028, P12, P17)", ()
       "initialized",
       "initializedCondition",
       "endpoint",
+      "machinesLink",
     ]);
     expect(section).toMatchObject({
       unit: "replicas",
