@@ -14,7 +14,7 @@
 // many kinds or references name it.
 
 import { Renderer } from "@freelensapp/extensions";
-import { contractReferenceOf, machineReferencesOf, resolveReference } from "../../common/views/references";
+import { contractReferenceOf, machineObjectReferencesOf, resolveReference } from "../../common/views/references";
 import { isKamajiControlPlane, TENANT_GROUP, TENANT_KIND, TENANT_RESOURCE } from "../../common/views/tenant";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import {
@@ -316,7 +316,8 @@ export function referencesOf(
 //   threshold of its certificates (P5), and whether the control plane is deleting or externally managed, which the
 //   section Deletion reads (P6);
 // - the kinds of bootstrap object and of infrastructure machine that the listed Machines name, each at the version of
-//   its contract (P8).
+//   its contract (P8), but the KubeadmConfig, which the sections open in the tree with no read of it (decided by the
+//   maintainer on 2026-12-08).
 //
 // The owner kinds and the control planes feed no model of a Machine (SPEC-0003, "What it takes and returns"): the
 // notice of one that the page holds back says the sections that read it, by the value of `KindFeeds` that it takes
@@ -358,11 +359,12 @@ export function machinePageKinds(
   machineStore: PageStore,
   definitions: DefinitionReads,
 ): MachinePageKinds {
-  // The kinds that the references of the listed Machines name, each once, by `group/kind` (P8).
+  // The kinds that the references of the listed Machines name, each once, by `group/kind` (P8), the KubeadmConfig left
+  // out: the sections open it in the tree, and the page reads none (decided by the maintainer on 2026-12-08).
   const references = new Map<string, ContractReference>();
 
   for (const machine of items) {
-    for (const { reference } of machineReferencesOf(machine)) {
+    for (const { reference } of machineObjectReferencesOf(machine)) {
       references.set(`${reference.apiGroup}/${reference.kind}`, reference);
     }
   }

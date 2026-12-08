@@ -472,12 +472,17 @@ KubeadmControlPlanes and the MachineHealthChecks of the namespace, for the
 control plane of another provider that the Cluster names, and for the bootstrap
 object and the infrastructure machine that this Machine alone names, each a
 `ProviderObjectStore` at the version of its contract; it reads no
+KubeadmConfig, which the details open at its node in the tree (SPEC-0008,
+"Notes and deviations", decided by the maintainer on 2026-12-08), no
 ClusterClass, no infrastructure cluster and no TenantControlPlane, holds the
 read of the providers, and, when its Machine is deleted, stops and forgets the
 stores of the kinds that the Machine named, so a view keeps what it last
 showed instead of computing it again from the read. The page of the Machines
 reads the same kinds through the stores of the host, as dependent stores of its
-list (`machinePageKinds` of `src/renderer/reads/page-stores.ts`), and
+list (`machinePageKinds` of `src/renderer/reads/page-stores.ts`), no
+KubeadmConfig among them, which the cases of its reads prove and
+`src/renderer/read-only.test.ts` checks in the parts of its code that it names
+(SPEC-0008, "Safety"), and
 publishes its reads while it is mounted, as the page of the Clusters does; a
 view of one Cluster takes the reads of a mounted page only when they are those
 of a list of Clusters, and a view of one Machine only when they are those of a

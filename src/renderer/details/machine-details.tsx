@@ -18,8 +18,9 @@
 // Certificates, Deletion, Bootstrap, Infrastructure, Readiness gates, Taints and Conditions, each left out when it has
 // nothing to show and inside an error boundary of its own, keyed by the Machine. What differs is what the caller
 // gives: the targets of the links, `MachineLinks`. The page and the panel open the details of the Cluster, the tree of
-// the Cluster at the node of the owner, and the details of the host for the bootstrap object and the infrastructure
-// machine; the tree opens its nodes (SPEC-0005, P5).
+// the Cluster at the node of the owner and at the node of a KubeadmConfig, and the details of the host for the other
+// bootstrap objects and the infrastructure machine; the tree opens its nodes (SPEC-0005, P5). A KubeadmConfig never
+// opens the details of the host, from any view (decided by the maintainer on 2026-12-08).
 //
 // A view of one Machine takes its Machine and its context from the reads of the page of the Machines when that page
 // reads the namespace of the Machine and follows it, and otherwise reads them through stores of its own (P7; SPEC-0004,
@@ -76,6 +77,7 @@ import type {
   DeletionSection,
   GateView,
   MachineDetails,
+  MachineNodeReferenceView,
   MachineReferenceSection,
   MachineReferenceView,
   NodeSection,
@@ -120,6 +122,9 @@ export interface MachineLinks {
   readonly openCluster: (namespace: string, name: string) => void;
   // Opens the owner of the Machine: the tree of its Cluster at the node of the owner, or that node in the tree.
   readonly openOwner: (owner: Extract<OwnerRead, { state: "found" }>) => void;
+  // Opens a node of the tree of the Cluster of the Machine, a KubeadmConfig that it names: the page of the tree at the
+  // node, or that node in the tree (decided by the maintainer on 2026-12-08).
+  readonly openNode: (node: string) => void;
   // What the names in a message open.
   readonly messages: MessageLinks;
   // What each button says that it opens, for the walk of the pass (SPEC-0007, P10).
@@ -129,7 +134,8 @@ export interface MachineLinks {
   };
   // In the tree alone: the nodes of the bootstrap object and of the infrastructure machine, where the tree holds them,
   // and what opens a node. The links of the tree keep its rules, and open a node (SPEC-0005, P5; SPEC-0008, "Changes
-  // to the approved specs"); with none, both objects link to the details of the host ("The details", 8).
+  // to the approved specs"); with none, both objects link to the details of the host ("The details", 8), but a
+  // KubeadmConfig, which opens its node through `openNode` in every view.
   readonly nodes?: {
     readonly bootstrap: string | undefined;
     readonly infrastructure: string | undefined;
@@ -626,9 +632,57 @@ function DeletionView({ section, links }: { section: DeletionSection; links: Mac
 
 // Bootstrap and Infrastructure ("The details", 8; P8)
 
+// A KubeadmConfig that a Machine names: a button that opens its node in the tree of the Cluster of the Machine, from
+// every view, never the details of the host, with no read of it (decided by the maintainer on 2026-12-08; DESIGN.md,
+// "Navigation"). Decided while implementing, under the delegation for M2: text with why while the Cluster is not
+// known, in the words of the Cluster of the section Place, with the spinner while the Clusters load.
+function NodeReferenceValue({
+  reference,
+  openNode,
+  testId,
+}: {
+  reference: MachineNodeReferenceView;
+  openNode: (node: string) => void;
+  testId: string;
+}) {
+  const { kind, name, group, node, cluster } = reference;
+
+  if (cluster.state === "known") {
+    return (
+      <span data-testid={testId}>
+        {`${kind} `}
+        <TextButton onOpen={() => openNode(node)} opens={`node:${node}`}>
+          {name}
+        </TextButton>
+      </span>
+    );
+  }
+  return (
+    <>
+      <WithTooltip tooltip={group} expandable={false} data-testid={testId}>
+        {`${kind} ${name}`}
+      </WithTooltip>
+      {cluster.state === "pending" ? (
+        <>
+          {" "}
+          <Pending />
+        </>
+      ) : (
+        <>
+          <p className={styles.remark} data-testid={`${testId}-unread`}>
+            {cluster.why}
+          </p>
+          <Refusal messages={cluster.messages} permission={cluster.permission} />
+        </>
+      )}
+    </>
+  );
+}
+
 // The object of a reference of a Machine: in the tree, a button that opens its node, when the tree holds it; a link to
 // the details of the host, at the version of its contract, when the view read it; and otherwise its kind and its name
-// as text, with its group in its tooltip and why it opens nothing under it (SPEC-0004, P18; SPEC-0005, P5, P12).
+// as text, with its group in its tooltip and why it opens nothing under it (SPEC-0004, P18; SPEC-0005, P5, P12). A
+// KubeadmConfig opens its node in the tree from every view (`NodeReferenceValue`).
 function ReferenceValue({
   reference,
   node,
@@ -718,25 +772,35 @@ function ReferenceSectionView({
   id,
   section,
   node,
-  openNode,
+  links,
 }: {
   title: string;
   id: "bootstrap" | "infrastructure";
   section: MachineReferenceSection;
   node: string | undefined;
-  openNode: ((node: string) => void) | undefined;
+  links: MachineLinks;
 }) {
+  const { reference } = section;
+
   return (
     <div data-testid={`capi-machine-section-${id}`}>
       <DrawerTitle>{title}</DrawerTitle>
-      {section.reference === undefined ? null : (
+      {reference === undefined ? null : (
         <DrawerItem name="Object">
-          <ReferenceValue
-            reference={section.reference}
-            node={node}
-            openNode={openNode}
-            testId={`capi-machine-${id}-reference`}
-          />
+          {reference.form === "node" ? (
+            <NodeReferenceValue
+              reference={reference}
+              openNode={links.openNode}
+              testId={`capi-machine-${id}-reference`}
+            />
+          ) : (
+            <ReferenceValue
+              reference={reference}
+              node={node}
+              openNode={links.nodes?.open}
+              testId={`capi-machine-${id}-reference`}
+            />
+          )}
         </DrawerItem>
       )}
       {section.dataSecretName === undefined ? null : (
@@ -826,7 +890,6 @@ export interface MachineSectionsProps {
 // replaces when it changes.
 export function MachineSections({ details, row, host, links, place, providers }: MachineSectionsProps) {
   const resetKey = details.machine;
-  const openNode = links.nodes?.open;
 
   return (
     <>
@@ -866,7 +929,7 @@ export function MachineSections({ details, row, host, links, place, providers }:
             id="bootstrap"
             section={details.bootstrap}
             node={links.nodes?.bootstrap}
-            openNode={openNode}
+            links={links}
           />
         </Section>
       )}
@@ -877,7 +940,7 @@ export function MachineSections({ details, row, host, links, place, providers }:
             id="infrastructure"
             section={details.infrastructure}
             node={links.nodes?.infrastructure}
-            openNode={openNode}
+            links={links}
           />
         </Section>
       )}
@@ -994,6 +1057,7 @@ export const NodeMachineSections = observer(
     const machineLinks: MachineLinks = {
       openCluster: () => openNode(root),
       openOwner: (owner) => openNode(owner.node),
+      openNode,
       messages: links,
       opens: { cluster: () => `node:${root}`, owner: (node) => `node:${node}` },
       nodes: { ...machine.references, open: openNode },
@@ -1131,6 +1195,7 @@ export const MachineView = observer(({ source, namespace, name, host, metadata }
   const links: MachineLinks = {
     openCluster: host.openCluster,
     openOwner: (owner) => openNode(owner.node),
+    openNode,
     // A name in a message of a Machine is text: the view reads no object by the name that a message gives.
     messages: { target: () => ({ form: "text" }), openCluster: host.openCluster, openNode },
     opens: {

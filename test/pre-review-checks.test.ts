@@ -578,6 +578,79 @@ describe("what a reference opened (P10; F17)", () => {
     ]);
   });
 
+  it("hold on the node of a KubeadmConfig that a button of the details of a Machine named, in the tree of its Cluster, and fail on the details of the host, kept open or opened, and on another node (SPEC-0008, Notes and deviations)", () => {
+    // The button that the section Bootstrap of the details of a Machine draws for its KubeadmConfig, from the page of the
+    // Machines, from the panel in the details of the host and from the tree: what it opens is a node of the tree.
+    const node = "bootstrap.cluster.x-k8s.io/KubeadmConfig/freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg";
+    const button = {
+      tag: "button" as const,
+      text: "freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg",
+      opens: `node:${node}`,
+    };
+    const tree: Opened = {
+      page: "cluster-tree",
+      params: { cluster: "freelens-capi-healthy/freelens-capi-healthy", details: node },
+      title: "KubeadmConfig: freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg",
+      treeTitle: "Cluster Tree: freelens-capi-healthy, freelens-capi-healthy",
+      states: [],
+      activeRow: node,
+      notFound: 0,
+    };
+    const problem = (page: string, at: string) =>
+      `${WHERE}: the reference "${button.text}" opened ${page} at the node ${at}, not ${node}`;
+    const left = (at: string) =>
+      `${WHERE}: the reference "${button.text}" left the details of the host open at ${at} over the node ${node}`;
+
+    expect(opensOf(button.opens)).toEqual({ what: "node", target: node });
+    expect(openedProblems(WHERE, button, tree)).toEqual([]);
+    // The details of the host over the page of the Machines, which the decision leaves to no view of a KubeadmConfig.
+    expect(
+      openedProblems(WHERE, button, {
+        page: "machines",
+        params: {
+          details: "freelens-capi-healthy/freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg",
+          kubeDetails: `/apis/bootstrap.cluster.x-k8s.io/v1beta2/namespaces/freelens-capi-healthy/kubeadmconfigs/${button.text}`,
+        },
+        title: `Machine: ${button.text}`,
+        hostTitle: `KubeadmConfig: ${button.text}`,
+        states: [],
+        notFound: 0,
+      }),
+    ).toEqual([
+      problem("machines", "freelens-capi-healthy/freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg"),
+      left(`/apis/bootstrap.cluster.x-k8s.io/v1beta2/namespaces/freelens-capi-healthy/kubeadmconfigs/${button.text}`),
+    ]);
+    // The details of the host over the tree, which leave the node of the Machine selected.
+    const machineNode = "cluster.x-k8s.io/Machine/freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg";
+
+    expect(
+      openedProblems(WHERE, button, {
+        ...tree,
+        params: { ...tree.params, details: machineNode, kubeDetails: "/apis/x" },
+        activeRow: machineNode,
+        hostTitle: `KubeadmConfig: ${button.text}`,
+      }),
+    ).toEqual([problem("cluster-tree", machineNode), left("/apis/x")]);
+    // The right node, with the details of the host of the Machine kept open over it, as a button of the panel in those
+    // details would leave them.
+    const machineDetails = "/apis/cluster.x-k8s.io/v1beta2/namespaces/freelens-capi-healthy/machines/" + button.text;
+
+    expect(
+      openedProblems(WHERE, button, {
+        ...tree,
+        params: { ...tree.params, kubeDetails: machineDetails },
+        hostTitle: `Machine: ${button.text}`,
+      }),
+    ).toEqual([left(machineDetails)]);
+    // A tree that holds no such node, as that of another Cluster: the drawer says so.
+    expect(
+      openedProblems(WHERE, button, { ...tree, activeRow: undefined, states: ["capi-tree-details-absent"] }),
+    ).toEqual([
+      problem("cluster-tree", node),
+      `${WHERE}: the reference "${button.text}" opened the state capi-tree-details-absent`,
+    ]);
+  });
+
   it("hold on the details of the host of the object that a link named, and fail on those of an object that does not exist", () => {
     // The address of the details of the object in the host, which ends with its name.
     const address =

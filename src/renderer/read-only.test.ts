@@ -8,12 +8,15 @@
 // written for it, so that a pattern that matches nothing cannot pass for a clean tree. And the two cases of the "Safety"
 // of SPEC-0028: no module names the API of Secrets of the host or requests the plural `secrets`, and none reads or
 // declares one of the four names under `externalClusterReference` of a KamajiControlPlane, whose presence one function
-// of `tenant.ts` reads from its parent. The test reads the files with the modules of Node, which tests may import
-// (AGENTS.md, "Biome").
+// of `tenant.ts` reads from its parent. And the KubeadmConfigs of SPEC-0008 (decided by the maintainer on 2026-12-08):
+// the page of the Machines and the read of one Machine name no KubeadmConfig kind for a list, and take the references
+// of a Machine through the one function that leaves the KubeadmConfig out. The test reads the files with the modules of
+// Node, which tests may import (AGENTS.md, "Biome").
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { isKubeadmConfig, machineObjectReferencesOf, machineReferencesOf } from "../common/views/references";
 
 const SOURCES = join(process.cwd(), "src");
 const FOLDERS = [join(SOURCES, "renderer"), join(SOURCES, "common", "views")];
@@ -173,6 +176,83 @@ const DEPLOYMENT_MODULES = [
   join("renderer", "api", "context", "context-models.ts"),
 ];
 
+// The KubeadmConfigs (SPEC-0008, "Safety"; decided by the maintainer on 2026-12-08): the details of the host of a
+// KubeadmConfig hold its edit, its delete and its whole content, the join tokens among it, and the list of the kind
+// returns that content in clear (SPEC-0001, R3.36), so the tree of a Cluster is the one view that lists the kind
+// (SPEC-0005, P6), and every other view opens a KubeadmConfig at its node in that tree. This check, decided while
+// implementing under the delegation for M2, reads the code of the parts that it names, and no other: the module of the
+// page of the Machines, the view of one Machine, the kinds of the page (`machinePageKinds`, and `machineObjectKinds`
+// and `providerKinds`, by which it makes their stores) and those of the read of one Machine (`MACHINE_VIEW_KINDS`, and
+// the references by which it reads what its Machine names, `#machineProviders`). None of them names a KubeadmConfig
+// kind for a list, by its model, its store, its key among the kinds of a view or its plural, its definition by its name
+// among them, and none takes the references of a Machine through `machineReferencesOf` or `followedReferencesOf`,
+// which name the KubeadmConfig too: those that read what a Machine names take them through
+// `machineObjectReferencesOf`, which leaves it out. The reads themselves, whatever function they go through, are proved
+// by behaviour: the cases of the Machines in `reads/page-stores.test.ts`, of the read of one Machine in
+// `reads/cluster-namespace-read.test.tsx` and of the reads that the page publishes in
+// `pages/machines-page-v1beta2.test.tsx` give a Machine that names a KubeadmConfig and expect no store, list or watch of
+// the kind.
+const KUBEADM_CONFIG_LIST = /\bKubeadmConfig(?:Store)?\b|\bkubeadmConfigs\b|["'`]kubeadmconfigs(?:["'`]|\.)/;
+const EVERY_MACHINE_REFERENCE = /\b(?:machineReferencesOf|followedReferencesOf)\s*\(/;
+const OBJECT_REFERENCES = /\bmachineObjectReferencesOf\s*\(/;
+
+// A part of a module: the whole module, or the code from a line that opens it to the first line that closes it.
+interface ModulePart {
+  readonly module: string;
+  readonly from?: string;
+  readonly to?: string;
+  // Whether the part reads what a Machine names, and so takes its references.
+  readonly references: boolean;
+}
+
+const MACHINE_READS: readonly ModulePart[] = [
+  { module: join("renderer", "pages", "machines-page-v1beta2.tsx"), references: false },
+  { module: join("renderer", "details", "machine-details.tsx"), references: false },
+  {
+    module: join("renderer", "reads", "page-stores.ts"),
+    from: "export function machinePageKinds(",
+    to: "\n}\n",
+    references: true,
+  },
+  {
+    module: join("renderer", "reads", "page-stores.ts"),
+    from: "export function machineObjectKinds(",
+    to: "\n}\n",
+    references: false,
+  },
+  {
+    module: join("renderer", "reads", "page-stores.ts"),
+    from: "function providerKinds(",
+    to: "\n}\n",
+    references: false,
+  },
+  {
+    module: join("renderer", "reads", "cluster-namespace-read.ts"),
+    from: "export const MACHINE_VIEW_KINDS",
+    to: "\n};\n",
+    references: false,
+  },
+  {
+    module: join("renderer", "reads", "cluster-namespace-read.ts"),
+    from: "  #machineProviders(",
+    to: "\n  }\n",
+    references: true,
+  },
+];
+
+// The code of a part, its comments left out; undefined when the module has no such part.
+function partOf(modules: readonly Module[], part: ModulePart): string | undefined {
+  const source = modules.find((module) => module.name === part.module)?.source;
+
+  if (source === undefined) return undefined;
+  if (part.from === undefined || part.to === undefined) return codeOf(source);
+
+  const start = source.indexOf(part.from);
+  const end = start === -1 ? -1 : source.indexOf(part.to, start);
+
+  return end === -1 ? undefined : codeOf(source.slice(start, end + part.to.length));
+}
+
 function codeOf(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
 }
@@ -307,7 +387,88 @@ describe("the Deployments, read by the read of the providers alone (SPEC-0006, S
   });
 });
 
+describe("the KubeadmConfigs, listed by the tree alone (SPEC-0008, Safety; decided by the maintainer on 2026-12-08)", () => {
+  const modules = FOLDERS.flatMap(modulesOf);
+
+  it.each(
+    MACHINE_READS.map((part) => [`${part.module}${part.from === undefined ? "" : `, ${part.from.trim()}`}`, part]),
+  )("are named for a list nowhere in the page of the Machines or the read of one Machine: %s", (_name, part) => {
+    const code = partOf(modules, part as ModulePart);
+
+    expect(code).toBeDefined();
+    expect(code).not.toMatch(KUBEADM_CONFIG_LIST);
+    expect(code).not.toMatch(EVERY_MACHINE_REFERENCE);
+    if ((part as ModulePart).references) expect(code).toMatch(OBJECT_REFERENCES);
+  });
+
+  it("are left out of the references by which those reads find what a Machine names, which the tree keeps", () => {
+    const machine = {
+      apiVersion: "cluster.x-k8s.io/v1beta2",
+      kind: "Machine",
+      metadata: { name: "m", namespace: "n" },
+      spec: {
+        clusterName: "c",
+        bootstrap: { configRef: { apiGroup: "bootstrap.cluster.x-k8s.io", kind: "KubeadmConfig", name: "m" } },
+        infrastructureRef: { apiGroup: "infrastructure.cluster.x-k8s.io", kind: "DevMachine", name: "m" },
+      },
+    };
+    const kinds = (references: readonly { reference: { apiGroup: string; kind: string } }[]) =>
+      references.map(({ reference }) => `${reference.apiGroup}/${reference.kind}`);
+    // A Machine whose bootstrap object is of another provider: kept, as every reference but a KubeadmConfig.
+    const ofAnotherProvider = {
+      ...machine,
+      spec: {
+        ...machine.spec,
+        bootstrap: { configRef: { apiGroup: "bootstrap.dev.example", kind: "DevConfig", name: "m" } },
+      },
+    };
+
+    expect(kinds(machineObjectReferencesOf(machine))).toEqual(["infrastructure.cluster.x-k8s.io/DevMachine"]);
+    expect(kinds(machineObjectReferencesOf(ofAnotherProvider))).toEqual([
+      "infrastructure.cluster.x-k8s.io/DevMachine",
+      "bootstrap.dev.example/DevConfig",
+    ]);
+    expect(kinds(machineReferencesOf(machine))).toEqual([
+      "infrastructure.cluster.x-k8s.io/DevMachine",
+      "bootstrap.cluster.x-k8s.io/KubeadmConfig",
+    ]);
+    // A bootstrap object of another provider, and a kind of that name in another group, are read as before.
+    expect(isKubeadmConfig("bootstrap.cluster.x-k8s.io", "KubeadmConfig")).toBe(true);
+    expect(isKubeadmConfig("bootstrap.dev.example", "KubeadmConfig")).toBe(false);
+    expect(isKubeadmConfig("bootstrap.cluster.x-k8s.io", "KubeadmConfigTemplate")).toBe(false);
+  });
+});
+
 describe("the patterns of the check, each on a line written for it", () => {
+  it.each([
+    ['kubeadmConfigs: { ...CONTEXT_KINDS.kubeadmConfigs, feeds: "machine-objects" },'],
+    ['const configs = modelKind(KubeadmConfig, "KubeadmConfigs", "machine-objects");'],
+    ["const store = new KubeadmConfigStore(api);"],
+    ['const api = apiManager.getApiByKind("KubeadmConfig", "bootstrap.cluster.x-k8s.io/v1beta2");'],
+    ['const kind = descriptorOf(store, kind, noun, feeds, group, "kubeadmconfigs");'],
+    ['const definition = await crdApi.get({ name: "kubeadmconfigs.bootstrap.cluster.x-k8s.io" });'],
+  ])("finds a KubeadmConfig kind for a list in %s", (line) => {
+    expect(KUBEADM_CONFIG_LIST.test(line)).toBe(true);
+  });
+
+  it.each([
+    ["kubeadmConfigTemplates: { model: KubeadmConfigTemplate, Store: KubeadmConfigTemplateStore },"],
+    ['kubeadmControlPlanes: { ...CONTEXT_KINDS.kubeadmControlPlanes, feeds: "machine-control-planes" },'],
+    ["if (isKubeadmConfig(group, kind)) return nodeReferenceView(row, cluster, reference);"],
+  ])("finds none in %s", (line) => {
+    expect(KUBEADM_CONFIG_LIST.test(line)).toBe(false);
+  });
+
+  it("tells the references of a Machine that leave the KubeadmConfig out from those that do not", () => {
+    expect(EVERY_MACHINE_REFERENCE.test("for (const { reference } of machineReferencesOf(machine)) {")).toBe(true);
+    expect(EVERY_MACHINE_REFERENCE.test("for (const { reference } of machineObjectReferencesOf(machine)) {")).toBe(
+      false,
+    );
+    expect(OBJECT_REFERENCES.test("for (const { reference } of machineObjectReferencesOf(machine)) {")).toBe(true);
+    // The references that the tree follows name the KubeadmConfig of a Machine too.
+    expect(EVERY_MACHINE_REFERENCE.test("for (const { reference } of followedReferencesOf(machine)) {")).toBe(true);
+  });
+
   it.each([
     ["const secrets = Renderer.K8sApi.secretsApi;"],
     ["const store = apiManager.getStore(secretsApi);"],

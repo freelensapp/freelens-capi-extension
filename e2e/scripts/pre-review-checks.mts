@@ -519,10 +519,21 @@ export function openedProblems(where: string, reference: Reference, opened: Open
           : [
               `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details ?? "none"}, not the Cluster ${target}`,
             ];
+      // A node of the tree, by its address and the row that the tree makes active: that of an object of Cluster API
+      // that the details name, and the KubeadmConfig of a Machine, which every view opens there and never at the
+      // details of the host (SPEC-0008, "Notes and deviations"). A button of the panel in the details of the host
+      // leaves those details as it opens the tree: none is open over the node.
       case "node":
-        return opened.page === "cluster-tree" && opened.params.details === target && opened.activeRow === target
-          ? []
-          : [`${name} opened ${opened.page} at the node ${opened.params.details ?? "none"}, not ${target}`];
+        return [
+          ...(opened.page === "cluster-tree" && opened.params.details === target && opened.activeRow === target
+            ? []
+            : [`${name} opened ${opened.page} at the node ${opened.params.details ?? "none"}, not ${target}`]),
+          ...((opened.params.kubeDetails ?? "") !== "" || (opened.hostTitle ?? "") !== ""
+            ? [
+                `${name} left the details of the host open at ${opened.params.kubeDetails ?? "none"} over the node ${target}`,
+              ]
+            : []),
+        ];
       // The page of the tree of that Cluster, by its title (P10, "What opened").
       case "tree": {
         const [namespace, cluster] = target.split("/");

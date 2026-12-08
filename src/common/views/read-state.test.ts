@@ -907,17 +907,17 @@ describe("the notices of the page of the Machines (SPEC-0008, The states that ar
 
   it("say nothing more of the objects of P8 held back, and keep the words of the page of the Clusters unchanged", () => {
     const objects: KindDescriptor & { key: string } = {
-      key: "/apis/bootstrap.cluster.x-k8s.io/v1beta2/kubeadmconfigs",
-      kind: "KubeadmConfig",
-      noun: "KubeadmConfigs",
-      resource: "kubeadmconfigs",
-      group: "bootstrap.cluster.x-k8s.io",
+      key: "/apis/infrastructure.cluster.x-k8s.io/v1beta2/devmachines",
+      kind: "DevMachine",
+      noun: "DevMachine objects",
+      resource: "devmachines",
+      group: "infrastructure.cluster.x-k8s.io",
       feeds: "machine-objects",
     };
     const state = run([FILTER_AB, ...load(objects.key, 1, ["a", "b"], [REFUSED_A]), ...load(MACHINES, 2, ["a", "b"])]);
     const notices = listNotices(state, machineRows, [objects], 2);
 
-    expect(notices.overList[0].title).toBe("The KubeadmConfigs could not all be read");
+    expect(notices.overList[0].title).toBe("The DevMachine objects could not all be read");
     expect(notices.overList[0].lines).toHaveLength(1);
 
     const ofClusters = listNotices(

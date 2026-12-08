@@ -676,12 +676,18 @@ describe("the details of a Machine outside the namespaces of the filter (SPEC-00
     expect(within(view).getByTestId("capi-machine-place-cluster").textContent).toBe(`Cluster${PAUSED}`);
     expect(within(view).getByTestId("capi-machine-place-role").textContent).toBe("RoleWorker");
     expect(within(view).getByTestId("capi-machine-section-node")).toBeDefined();
-    // The bootstrap object and the infrastructure machine that it names, read by the view, link to the details of the
-    // host (SPEC-0004, P18).
+    // The infrastructure machine that it names, read by the view, links to the details of the host (SPEC-0004, P18);
+    // its KubeadmConfig, which the view does not read, is a button to its node in the tree of its Cluster (decided by
+    // the maintainer on 2026-12-08).
     expect(within(view).getByTestId("capi-machine-infrastructure-reference").querySelector("a")?.textContent).toBe(
       name,
     );
-    expect(within(view).getByTestId("capi-machine-bootstrap-reference").querySelector("a")).not.toBeNull();
+    expect(within(view).getByTestId("capi-machine-bootstrap-reference").querySelector("a")).toBeNull();
+    expect(
+      within(within(view).getByTestId("capi-machine-bootstrap-reference"))
+        .getByRole("button")
+        .getAttribute("data-capi-opens"),
+    ).toBe(`node:bootstrap.cluster.x-k8s.io/KubeadmConfig/${name}`);
 
     // Stores of its own, built for the view, each loaded on the namespace of the Machine alone and then subscribed.
     const own = host.builtStores.slice(built) as {
@@ -700,7 +706,6 @@ describe("the details of a Machine outside the namespaces of the filter (SPEC-00
       "KubeadmControlPlane",
       "MachineHealthCheck",
       "DevMachine",
-      "KubeadmConfig",
     ];
     const read = own.filter((store) => kinds.includes(store.api.kind) && store.loadAll.mock.calls.length > 0);
 
@@ -712,9 +717,13 @@ describe("the details of a Machine outside the namespaces of the filter (SPEC-00
       ).toEqual([[PAUSED]]);
       expect(store.subscribe, store.api.kind).toHaveBeenCalledTimes(1);
     }
-    expect(own.some((store) => ["ClusterClass", "DevCluster", "TenantControlPlane"].includes(store.api.kind))).toBe(
-      false,
-    );
+    // No ClusterClass, no infrastructure cluster, no TenantControlPlane, and no KubeadmConfig, whose definition the
+    // cluster holds and whose API the host registered.
+    expect(
+      own.some((store) =>
+        ["ClusterClass", "DevCluster", "TenantControlPlane", "KubeadmConfig"].includes(store.api.kind),
+      ),
+    ).toBe(false);
     // The page loads nothing for it: the stores of the layout are loaded on the namespaces of the filter alone.
     for (const store of Object.values(stores)) {
       for (const [options] of store?.loadAll.mock.calls ?? []) {
@@ -790,18 +799,91 @@ describe("the references of the details of the extension (SPEC-0008, The details
     fireEvent.click(link as HTMLElement);
     expect(title()).toBe(`Machine: ${ORDER[0]}`);
 
-    // The KubeadmConfig: the definitions of the cluster hold none for its kind, so the view reads none.
+    // The KubeadmConfig, which the page does not read: a button that opens the tree of the Cluster of the Machine at
+    // its node, never a link to the details of the host (decided by the maintainer on 2026-12-08).
     const bootstrap = screen.getByTestId("capi-machine-bootstrap-reference");
+    const config = within(bootstrap).getByRole("button");
 
     expect(bootstrap.textContent).toBe(`KubeadmConfig ${ORDER[0]}`);
     expect(bootstrap.querySelector("a")).toBeNull();
-    expect(screen.getByTestId("capi-machine-bootstrap-reference-unread").textContent).toMatch(/^Not read\. /);
+    expect(screen.queryByTestId("capi-machine-bootstrap-reference-unread")).toBeNull();
+    expect(config.getAttribute("data-capi-opens")).toBe(`node:bootstrap.cluster.x-k8s.io/KubeadmConfig/${ORDER[0]}`);
+    host.navigateExtension.mockClear();
+    fireEvent.click(config);
+    expect(host.navigateExtension.mock.calls).toEqual([
+      [
+        "cluster-tree",
+        { cluster: `${HEALTHY}/${HEALTHY}`, details: `bootstrap.cluster.x-k8s.io/KubeadmConfig/${ORDER[0]}` },
+      ],
+    ]);
     // The data Secret is named, and never read; the two flags of its initialization.
     expect(screen.getByTestId("capi-machine-data-secret").textContent).toMatch(
       /^Data Secret.+, not read: this extension never reads a Secret$/,
     );
     expect(screen.getByTestId("capi-machine-bootstrap-flag").textContent).toBe("Data Secret createdYes");
     expect(screen.getByTestId("capi-machine-infrastructure-flag").textContent).toBe("ProvisionedYes");
+  });
+
+  it("link the bootstrap object of another provider to the details of the host when the page read its kind through its definition, and say it as text with why when the cluster does not serve the kind", async () => {
+    const devConfigs = new FakeStore({
+      kind: "DevConfig",
+      apiVersionWithGroup: "bootstrap.dev.example/v1beta2",
+      apiBase: "/apis/bootstrap.dev.example/v1beta2/devconfigs",
+      isNamespaced: true,
+    });
+    const [namespace, name] = CONTROL_PLANE.split("/");
+    const withDevConfig = (stores: ReturnType<typeof serve>) => {
+      hold(stores, ["healthy"]);
+      stores.machines?.set(
+        ofKind<KubeObject>(fixtureSet("healthy"), "Machine").map((object) =>
+          hostObject({
+            ...(object as unknown as Record<string, unknown>),
+            ...(object.metadata.name === name
+              ? {
+                  spec: {
+                    ...(object as unknown as { spec: object }).spec,
+                    bootstrap: { configRef: { apiGroup: "bootstrap.dev.example", kind: "DevConfig", name } },
+                  },
+                }
+              : {}),
+          }),
+        ),
+      );
+    };
+    const DEV_CONFIGS = definition("devconfigs.bootstrap.dev.example", "bootstrap.dev.example", "DevConfig", {
+      "cluster.x-k8s.io/v1beta2": "v1beta2",
+    });
+
+    withDevConfig(serve(undefined, [...DEFINITIONS, DEV_CLUSTERS, ...DEV_DEFINITIONS, DEV_CONFIGS]));
+    host.registerApi(devConfigs.api, devConfigs);
+    devConfigs.set([
+      hostObject({ apiVersion: "bootstrap.dev.example/v1beta2", kind: "DevConfig", metadata: { name, namespace } }),
+    ]);
+    select([HEALTHY]);
+    render(pageOf(detailsParam(CONTROL_PLANE)));
+    await loadEvery([HEALTHY]);
+    await loadEvery([HEALTHY], ["KubeadmControlPlane", "DevMachine", "DevConfig"]);
+
+    const bootstrap = () => screen.getByTestId("capi-machine-bootstrap-reference");
+
+    expect(bootstrap().textContent).toBe(`DevConfig ${name}`);
+    expect(bootstrap().querySelector("a")?.getAttribute("href")).toBe(
+      `?kube-details=${encodeURIComponent(devConfigs.items[0]?.metadata?.selfLink ?? "")}`,
+    );
+    expect(within(bootstrap()).queryByRole("button")).toBeNull();
+    cleanup();
+
+    // The cluster serves no DevConfig: no definition, so the page reads no such kind, and the reference is text.
+    host.reset();
+    withDevConfig(serve(undefined, [...DEFINITIONS, DEV_CLUSTERS, ...DEV_DEFINITIONS]));
+    select([HEALTHY]);
+    render(pageOf(detailsParam(CONTROL_PLANE)));
+    await loadEvery([HEALTHY]);
+    await loadEvery([HEALTHY], ["KubeadmControlPlane", "DevMachine"]);
+
+    expect(bootstrap().textContent).toBe(`DevConfig ${name}`);
+    expect(bootstrap().querySelector("a")).toBeNull();
+    expect(screen.getByTestId("capi-machine-bootstrap-reference-unread").textContent).not.toBe("");
   });
 
   it("open the Cluster at its details and the owner at its node in the tree of its Cluster, and say an owner whose kind is held back as not read, with the answer of the cluster", async () => {
@@ -1122,10 +1204,20 @@ describe("the Empty state with the filter by Cluster (SPEC-0008, The states that
 
 describe("the reads that the page publishes (SPEC-0008, P7; SPEC-0004, P16)", () => {
   it("publishes its reads while it is mounted, with the Machines of the page, the owner kinds, the control planes that the Clusters name and the objects of P8, and withdraws them as it unmounts", async () => {
-    const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS, ...DEV_DEFINITIONS]);
+    // The cluster serves the KubeadmConfigs, with their definition and an API that the host registered, and the page
+    // reads none of them all the same (decided by the maintainer on 2026-12-08).
+    const kubeadmConfigs = definition(
+      "kubeadmconfigs.bootstrap.cluster.x-k8s.io",
+      "bootstrap.cluster.x-k8s.io",
+      "KubeadmConfig",
+      { "cluster.x-k8s.io/v1beta2": "v1beta2", "cluster.x-k8s.io/provider": "bootstrap-kubeadm" },
+    );
+    const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS, ...DEV_DEFINITIONS, kubeadmConfigs]);
     const devMachines = new FakeStore(TREE_APIS.devMachines);
+    const configs = new FakeStore(TREE_APIS.kubeadmConfigs);
 
     host.registerApi(TREE_APIS.devMachines, devMachines);
+    host.registerApi(TREE_APIS.kubeadmConfigs, configs);
     hold(stores, ["healthy", "machine-without-node"]);
     select([HEALTHY, WITHOUT_NODE]);
     expect(mountedPageSource()).toBeUndefined();
@@ -1157,18 +1249,15 @@ describe("the reads that the page publishes (SPEC-0008, P7; SPEC-0004, P16)", ()
         .sort(),
     ).toEqual([HEALTHY, WITHOUT_NODE]);
     // The kinds of P8 that the Machines name, by `group/kind`: the infrastructure machine, whose definition the store of
-    // definitions holds and whose API the host registered, with its objects under the key of their reads, and the
-    // bootstrap config, which this cluster does not serve, with none.
-    expect([...source.providerObjects().keys()].sort()).toEqual([
-      "bootstrap.cluster.x-k8s.io/KubeadmConfig",
-      "infrastructure.cluster.x-k8s.io/DevMachine",
-    ]);
+    // definitions holds and whose API the host registered, with its objects under the key of their reads, and no
+    // KubeadmConfig, which the page does not read (decided by the maintainer on 2026-12-08).
+    expect([...source.providerObjects().keys()].sort()).toEqual(["infrastructure.cluster.x-k8s.io/DevMachine"]);
     expect(source.providerObjects().get("infrastructure.cluster.x-k8s.io/DevMachine")?.resolution).toMatchObject({
       state: "resolved",
       apiVersion: "infrastructure.cluster.x-k8s.io/v1beta2",
     });
     expect(source.providerObjects().get("infrastructure.cluster.x-k8s.io/DevMachine")?.key).toBeDefined();
-    expect(source.providerObjects().get("bootstrap.cluster.x-k8s.io/KubeadmConfig")?.key).toBeUndefined();
+    expect(configs.loadAll).not.toHaveBeenCalled();
 
     const objects = source.objects();
     const index = source.index();

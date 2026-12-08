@@ -162,13 +162,15 @@ there:
 | The Machines, the rows of the page                                                                 | `cluster.x-k8s.io`         | `machines`                                                                             |
 | What the status and the place of a Machine rest on: its Cluster, its owner and its health checks   | `cluster.x-k8s.io`         | `clusters`, `machinesets`, `machinedeployments`, `machinepools`, `machinehealthchecks` |
 | The control plane that the Cluster of a Machine names, of any provider, the kubeadm one among them | the group of each provider | the plural of each kind                                                                |
-| The bootstrap object and the infrastructure machine that a Machine names, for the links to them    | the group of each provider | the plural of each kind, `kubeadmconfigs` of `bootstrap.cluster.x-k8s.io` among them   |
+| The bootstrap object and the infrastructure machine that a Machine names, for the links to them    | the group of each provider | the plural of each kind, but `kubeadmconfigs` of `bootstrap.cluster.x-k8s.io`          |
 
 The page reads the kinds of the last row that its rows name, and the details of
 a Machine those that this Machine names. Without the owners or the control
 planes, the list keeps every row, and the details of a Machine say in their
 section Place what they could not read, with the message of the cluster and
-the permission.
+the permission. Neither lists the KubeadmConfigs: the KubeadmConfig of a
+Machine is a button that opens its node in the tree of its Cluster, and the
+tree alone lists `kubeadmconfigs`, in the namespace of its Cluster.
 
 The details of a Cluster whose control plane is a KamajiControlPlane, and the
 details of the node of that control plane in the tree, link its tenant, the
@@ -209,8 +211,9 @@ that its objects name the same way, such as
 `devmachines.infrastructure.cluster.x-k8s.io` and
 `devmachinetemplates.infrastructure.cluster.x-k8s.io`; without it, the nodes of
 that kind say why. The page of the Machines and the details of a Machine read
-the definition of each kind that the Machines name the same way; without it,
-the bootstrap object or the infrastructure machine shows as text and says why.
+the definition of each kind that the Machines name the same way, the
+KubeadmConfig left out; without it, the bootstrap object or the infrastructure
+machine shows as text and says why.
 A read refused in some namespaces leaves out what it could not read and says
 so, with the message of the cluster and the permission it
 takes; in the tree, the nodes of a kind that cannot be read say so, under a
@@ -235,11 +238,12 @@ KamajiControlPlane it reads its replicas and its version, whether it has a
 machine template, and the reference to the template of its Machines under it,
 as the tree reads it of any control plane, and whether it names a cluster of
 its own for its tenant, never the fields under that reference, which name a
-Secret. The list of
-`kubeadmconfigs` that the tree, the page of the Machines and the details of a
-Machine read returns, in clear, the join tokens and the content of the files
-that the spec of each KubeadmConfig holds: the extension types none of those
-fields and shows none of them.
+Secret. The list of `kubeadmconfigs` that the tree reads returns, in clear, the
+join tokens and the content of the files that the spec of each KubeadmConfig
+holds: the extension types none of those fields and shows none of them, and
+the tree is the one view that lists the kind. Every view opens a KubeadmConfig
+at its node in the tree, never at the details of Freelens, which hold its edit,
+its delete and its whole content.
 
 ## Install
 

@@ -70,6 +70,8 @@ export const MACHINE_DETAIL_WORDS = {
   dataSecret: "data Secret",
   dataSecretNote: "not read: this extension never reads a Secret",
   fromDeletionStart: "from the start of the deletion",
+  // A KubeadmConfig whose Cluster the view does not know: the tree of that Cluster is the one view that opens it.
+  configNoTree: "It opens in the tree of its Cluster, which the view does not know.",
   nodeLimitNote:
     "At Cluster API v1.14.4 the limit of the deletion of the Node counts from the start of the deletion of the Machine, not from the start of this stage: it can have passed before the stage starts, and the controller then tries for one window of retries and moves on",
 } as const;

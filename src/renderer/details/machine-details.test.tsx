@@ -10,7 +10,7 @@ import { hostObjects } from "../../../test/view-sources";
 import { UNREAD_WORDS } from "../../common/views/cluster-details";
 import { buildTree, evaluateTree, indexTree } from "../../common/views/cluster-tree";
 import { indexContext, StatusMemo } from "../../common/views/context";
-import { machineDetailsOf, treeMachineKinds } from "../../common/views/machine-details";
+import { machineDetailsOf } from "../../common/views/machine-details";
 import { nodeDetailsOf } from "../../common/views/node-details";
 import { MACHINE_DETAIL_WORDS } from "../../common/views/words";
 import { publishPageSource } from "../reads/cluster-source";
@@ -119,7 +119,9 @@ function machineOf(view: View, name: string): { row: MachineRow; details: Machin
 }
 
 // The reads of a page of Machines over the objects of a view: the Clusters given to the context, as the page of the
-// Machines gives them, and the kinds of P8 by `group/kind`, the KubeadmConfigs among them.
+// Machines gives them, and the kinds of P8 by `group/kind`, with the KubeadmConfigs among them, which the page no longer
+// reads (decided by the maintainer on 2026-12-08), so that a case shows that a view given them links none to the
+// details of the host.
 function sourceOf(view: View, reads: ReadsState = view.objects.reads): MachineSource {
   const objects: ContextObjects = { ...view.objects, reads, clusters: view.clusters };
   const index = indexContext(objects);
@@ -164,6 +166,7 @@ function linksOf() {
   return {
     openCluster: vi.fn<MachineLinks["openCluster"]>(),
     openOwner: vi.fn<MachineLinks["openOwner"]>(),
+    openNode: vi.fn<MachineLinks["openNode"]>(),
     messages: NO_MESSAGE_LINKS,
     opens: { cluster: (namespace, name) => `cluster:${namespace}/${name}`, owner: (node) => `node:${node}` },
   } satisfies MachineLinks;
@@ -428,6 +431,7 @@ describe("the sections of the details of a Machine (SPEC-0008, The details, P1)"
           tooltip: undefined,
         },
         reference: {
+          form: "object",
           kind: "DevMachine",
           name: WORKER,
           group: "infrastructure.cluster.x-k8s.io",
@@ -960,12 +964,15 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
       ["capi-machine-section-certificates", "capi-machine-section-gates"],
     ],
   ])(
-    "show %s alike, sections 2 and 4 to 11, and open different targets: the details of the Cluster and the tree at the node of the owner from the page and the panel, nodes of the tree from the tree",
+    "show %s alike, sections 2 and 4 to 11, and open different targets: the details of the Cluster and the tree at the node of the owner and of the KubeadmConfig from the page and the panel, nodes of the tree from the tree",
     async (_which, machine, ownerNode, more) => {
       const view = stateView("healthy");
       const source = sourceOf(view);
       const pageHost = hostOf();
       const panelHost = hostOf();
+      // The node of the KubeadmConfig of the Machine, which every view opens, never the details of the host (decided by
+      // the maintainer on 2026-12-08).
+      const configNode = `bootstrap.cluster.x-k8s.io/KubeadmConfig/${machine}`;
 
       // The details of the extension, over the list of the page: with the metadata.
       const page = render(
@@ -979,6 +986,7 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
       const pageReferences = ["bootstrap", "infrastructure"].map((id) =>
         page.getByTestId(`capi-machine-${id}-reference`).querySelector("a")?.getAttribute("href"),
       );
+      const pageConfig = within(page.getByTestId("capi-machine-bootstrap-reference")).getByRole("button");
 
       expect(cluster.getAttribute("data-capi-opens")).toBe(`cluster:${HEALTHY}/${HEALTHY}`);
       expect(owner.getAttribute("data-capi-opens")).toBe(`node:${ownerNode}`);
@@ -986,10 +994,17 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
       expect(pageHost.openCluster.mock.calls).toEqual([[HEALTHY, HEALTHY]]);
       fireEvent.click(owner);
       expect(pageHost.openTree.mock.calls).toEqual([[HEALTHY, HEALTHY, ownerNode]]);
-      // The bootstrap object and the infrastructure machine link to the details of the host ("The details", 8).
+      // The infrastructure machine links to the details of the host ("The details", 8); the KubeadmConfig, which the
+      // source holds, is a button that opens the tree of the Cluster at its node, and no link.
       expect(pageReferences).toEqual([
-        `?kube-details=${encodeURIComponent(`/apis/test/KubeadmConfig/${HEALTHY}/${machine}`)}`,
+        undefined,
         `?kube-details=${encodeURIComponent(`/apis/test/DevMachine/${HEALTHY}/${machine}`)}`,
+      ]);
+      expect(pageConfig.getAttribute("data-capi-opens")).toBe(`node:${configNode}`);
+      fireEvent.click(pageConfig);
+      expect(pageHost.openTree.mock.calls).toEqual([
+        [HEALTHY, HEALTHY, ownerNode],
+        [HEALTHY, HEALTHY, configNode],
       ]);
       page.unmount();
 
@@ -1019,6 +1034,13 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
         within(panel.getByTestId("capi-machine-place-owner")).getByRole("button").getAttribute("data-capi-opens"),
       ).toBe(`node:${ownerNode}`);
       expect(panel.getByTestId("capi-machine-infrastructure-reference").querySelector("a")).not.toBeNull();
+      expect(panel.getByTestId("capi-machine-bootstrap-reference").querySelector("a")).toBeNull();
+
+      const panelConfig = within(panel.getByTestId("capi-machine-bootstrap-reference")).getByRole("button");
+
+      expect(panelConfig.getAttribute("data-capi-opens")).toBe(`node:${configNode}`);
+      fireEvent.click(panelConfig);
+      expect(panelHost.openTree.mock.calls).toEqual([[HEALTHY, HEALTHY, configNode]]);
       // No store of its own was built: the page reads the namespace.
       expect(
         host.builtStores.filter((store) => (store as { api?: { kind?: string } }).api?.kind === "Machine"),
@@ -1063,7 +1085,8 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
       ]);
       expect(treeRoot.querySelector("[data-testid^='capi-machine-section'] a")).toBeNull();
       fireEvent.click(treeReferences[1]);
-      expect(openNode.mock.calls).toEqual([[`infrastructure.cluster.x-k8s.io/DevMachine/${machine}`]]);
+      fireEvent.click(treeReferences[0]);
+      expect(openNode.mock.calls).toEqual([[`infrastructure.cluster.x-k8s.io/DevMachine/${machine}`], [configNode]]);
     },
   );
 
@@ -1258,10 +1281,14 @@ describe("the states of a view of one Machine (SPEC-0008, The states that are no
     expect(writeText.mock.calls.length).toBe(2);
   });
 
-  it("says in the tree of a bootstrap object that the tree holds no node for how the tree read it: a link to the details of the host, or text with why, and never a load that does not end", () => {
-    // The node of a Machine whose bootstrap object has no node in the tree, made up: the tree reads the KubeadmConfigs
-    // through a model, and not among its kinds of a provider (SPEC-0005, P6).
-    const node = (view: View) => {
+  // The rule, a node of the tree with no read of the KubeadmConfig and never the details of the host, is the decision of
+  // the maintainer of 2026-12-08; that it holds for a node that the tree does not hold, and whether the kinds of P8
+  // name the KubeadmConfigs or not, was decided while implementing, under the delegation for M2.
+  it("opens in the tree the node of a KubeadmConfig that the tree holds no node for, whether its kind was given or not, never a link to the details of the host, a load or text, and keeps the rule of the tree for an infrastructure machine with no node", () => {
+    // The node of a Machine whose bootstrap object and infrastructure machine have no node in the tree, made up as
+    // absent, with the KubeadmConfigs given among the kinds of P8 as a page would have given them before, or not
+    // given, as the drawer of the tree gives none.
+    const node = (view: View, objects: MachineSource["providerObjects"] | undefined) => {
       const details = nodeDetails(view, WORKER);
 
       if (details.machine === undefined) throw new Error("No Machine of the node");
@@ -1269,40 +1296,128 @@ describe("the states of a view of one Machine (SPEC-0008, The states that are no
         <ObjectDetails
           details={{
             ...details,
-            machine: { ...details.machine, references: { ...details.machine.references, bootstrap: undefined } },
+            machine: {
+              ...details.machine,
+              references: { ...details.machine.references, bootstrap: undefined, infrastructure: undefined },
+            },
           }}
           host={hostOf()}
           links={NO_MESSAGE_LINKS}
-          openNode={() => undefined}
-          machine={{ index: view.context, objects: treeMachineKinds(view.objects.tree) }}
+          openNode={openNode}
+          machine={{ index: view.context, objects: objects?.() ?? view.objects.tree?.providers }}
         />
       );
     };
+    const openNode = vi.fn<(node: string) => void>();
     const bootstrap = () => within(screen.getByTestId("capi-machine-section-bootstrap"));
+    const configNode = `bootstrap.cluster.x-k8s.io/KubeadmConfig/${WORKER}`;
+    const opensItsNode = () => {
+      expect(bootstrap().queryByRole("link")).toBeNull();
+      expect(bootstrap().queryByTestId("capi-details-spinner")).toBeNull();
+      expect(bootstrap().queryByTestId("capi-machine-bootstrap-reference-unread")).toBeNull();
+      expect(bootstrap().getByRole("button").getAttribute("data-capi-opens")).toBe(`node:${configNode}`);
+      fireEvent.click(bootstrap().getByRole("button"));
+    };
+    const infrastructure = () => within(screen.getByTestId("capi-machine-section-infrastructure"));
+    const healthy = stateView("healthy");
 
-    render(node(stateView("healthy")));
-    expect(bootstrap().queryByRole("button")).toBeNull();
-    expect(bootstrap().queryByTestId("capi-details-spinner")).toBeNull();
-    expect(bootstrap().getByTestId("capi-machine-bootstrap-reference").querySelector("a")?.textContent).toBe(WORKER);
+    render(node(healthy, sourceOf(healthy).providerObjects));
+    opensItsNode();
+    cleanup();
+    render(node(healthy, undefined));
+    opensItsNode();
+    // The DevMachine, with no node in the tree, links to the details of the host from the kinds that the tree read
+    // (SPEC-0008, "Notes and deviations").
+    expect(infrastructure().getByRole("link")).toBeDefined();
+    expect(infrastructure().queryByTestId("capi-details-spinner")).toBeNull();
     cleanup();
 
-    // The KubeadmConfig gone from its namespace, which the tree read: text, with why.
-    render(
-      node(
-        stateView("healthy", (objects) => {
-          const gone = objects.findIndex(
-            (object) => object.kind === "KubeadmConfig" && object.metadata.name === WORKER,
-          );
+    // The DevMachine gone from its namespace, which the tree read: text with why, and never a load that does not end.
+    const noMachine = stateView("healthy", (objects) => {
+      objects.splice(
+        objects.findIndex((object) => object.kind === "DevMachine" && object.metadata.name === WORKER),
+        1,
+      );
+    });
 
-          objects.splice(gone, 1);
-        }),
-      ),
-    );
-    expect(bootstrap().queryByRole("button")).toBeNull();
-    expect(bootstrap().queryByRole("link")).toBeNull();
-    expect(bootstrap().queryByTestId("capi-details-spinner")).toBeNull();
-    expect(bootstrap().getByTestId("capi-machine-bootstrap-reference-unread").textContent).toBe(
+    render(node(noMachine, undefined));
+    expect(infrastructure().queryByRole("link")).toBeNull();
+    expect(infrastructure().queryByTestId("capi-details-spinner")).toBeNull();
+    expect(infrastructure().getByTestId("capi-machine-infrastructure-reference-unread").textContent).toBe(
       UNREAD_WORDS["not-found"],
+    );
+    cleanup();
+
+    // The KubeadmConfig gone from its namespace, which the tree read: the node is made up as absent here too, and the
+    // section opens it all the same; the case of the shared sections opens a node that the tree holds.
+    const gone = stateView("healthy", (objects) => {
+      objects.splice(
+        objects.findIndex((object) => object.kind === "KubeadmConfig" && object.metadata.name === WORKER),
+        1,
+      );
+    });
+
+    render(node(gone, sourceOf(gone).providerObjects));
+    opensItsNode();
+    expect(openNode.mock.calls).toEqual([[configNode], [configNode], [configNode]]);
+  });
+
+  it("says a KubeadmConfig as text with why on the page while the Cluster of its Machine is not known, in the words of the section Place, and opens nothing", () => {
+    // The Clusters of the namespace held back after a refusal: the Cluster of the Machine is not known.
+    const view = stateView("healthy");
+    const key = view.clusters?.key ?? "";
+    const failure = { refused: true, message: "Cluster is forbidden" };
+    const held = sourceOf(view, {
+      ...view.objects.reads,
+      kinds: {
+        ...view.objects.reads.kinds,
+        [key]: { ...view.objects.reads.kinds[key], loadHold: { namespaces: [HEALTHY], failures: [failure] } },
+      } as ReadsState["kinds"],
+    });
+    const pageHost = hostOf();
+    const page = render(
+      <MachineView source={held} namespace={HEALTHY} name={WORKER} host={pageHost} metadata={true} />,
+    );
+    const reference = within(page.getByTestId("capi-machine-section-bootstrap"));
+
+    expect(reference.queryByRole("button")).toBeNull();
+    expect(reference.queryByRole("link")).toBeNull();
+    expect(page.getByTestId("capi-machine-bootstrap-reference").textContent).toBe(`KubeadmConfig ${WORKER}`);
+    expect(page.getByTestId("capi-machine-bootstrap-reference-unread").textContent).toBe(
+      `${MACHINE_DETAIL_WORDS.configNoTree} The Clusters of this namespace could not be read, and are held back until a load of them ends well.`,
+    );
+    expect(reference.getByText("Cluster is forbidden")).toBeDefined();
+    expect(reference.getByTestId("capi-machine-permission").textContent).toBe(
+      "Reading it takes get, list and watch on clusters of cluster.x-k8s.io, in that namespace or over the whole cluster.",
+    );
+    expect(pageHost.openTree).not.toHaveBeenCalled();
+  });
+
+  it("says a KubeadmConfig with the spinner while the Clusters load, with no button and no why, and opens its node once the Cluster is known", () => {
+    const view = stateView("healthy");
+    const { row, details } = machineOf(view, WORKER);
+    const reference = details.bootstrap?.reference;
+
+    if (reference?.form !== "node") throw new Error("No KubeadmConfig of the Machine");
+
+    const withCluster = (cluster: typeof reference.cluster) => ({
+      ...details,
+      bootstrap:
+        details.bootstrap === undefined ? undefined : { ...details.bootstrap, reference: { ...reference, cluster } },
+    });
+    const bootstrap = () => within(screen.getByTestId("capi-machine-section-bootstrap"));
+
+    sections(row, withCluster({ state: "pending" }));
+    expect(screen.getByTestId("capi-machine-bootstrap-reference").textContent).toBe(`KubeadmConfig ${WORKER}`);
+    expect(bootstrap().getByTestId("capi-details-spinner")).toBeDefined();
+    expect(bootstrap().queryByRole("button")).toBeNull();
+    expect(bootstrap().queryByTestId("capi-machine-bootstrap-reference-unread")).toBeNull();
+    cleanup();
+
+    sections(row, withCluster({ state: "known" }));
+    expect(bootstrap().queryByTestId("capi-details-spinner")).toBeNull();
+    expect(bootstrap().getByRole("button").getAttribute("data-capi-opens")).toBe(
+      `node:bootstrap.cluster.x-k8s.io/KubeadmConfig/${WORKER}`,
     );
   });
 
@@ -1315,7 +1430,7 @@ describe("the states of a view of one Machine (SPEC-0008, The states that are no
         host={hostOf()}
         links={NO_MESSAGE_LINKS}
         openNode={() => undefined}
-        machine={{ index: view.context, objects: treeMachineKinds(view.objects.tree) }}
+        machine={{ index: view.context, objects: view.objects.tree?.providers }}
       />
     );
     const { rerender } = render(node(WORKER));
