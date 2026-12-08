@@ -3,6 +3,7 @@
 // Cluster API Operator, which the read of the providers reads for every view (SPEC-0006, P20), and the kinds of a
 // provider that the references of the rows name, each store once.
 
+import { runInAction } from "mobx";
 import { beforeEach, describe, expect, it } from "vitest";
 import { fixtureSet, ofKind } from "../../../test/fixture-sets";
 import { host } from "../../../test/freelens-extensions";
@@ -13,11 +14,13 @@ import {
   definition,
   FakeStore,
   KAMAJI_CONTROL_PLANES,
+  OTHER_BOOTSTRAP_API,
+  OTHER_BOOTSTRAP_DEFINITION,
   serve,
   TREE_APIS,
 } from "../../../test/host-stores";
 import { DefinitionReads } from "./definitions";
-import { machinePageKinds, pageKinds } from "./page-stores";
+import { machinePageKinds, machinePoolPageKinds, machinePoolsKind, pageKinds } from "./page-stores";
 
 import type { KubeObjectData } from "../../common/status/index";
 import type { PageStore } from "./page-stores";
@@ -275,5 +278,157 @@ describe("the kinds of the list of the Machines", () => {
       "DevMachine",
     ]);
     expect(kinds.stores).toEqual([stores.machines, stores.clusters]);
+  });
+});
+
+describe("the kinds of the list of the MachinePools (SPEC-0010, What the view reads, The reads, P11)", () => {
+  const DEV_POOL = "infrastructure.cluster.x-k8s.io/DevMachinePool";
+  const KUBEADM_CONFIG = "bootstrap.cluster.x-k8s.io/KubeadmConfig";
+  const OTHER_CONFIG = "bootstrap.cluster.x-k8s.io/ExampleConfig";
+
+  // The definition of the KubeadmConfigs, with the labels of the release, so that the kind resolves and has a store:
+  // the page reads it all the same for no pool (P11; decided by the maintainer on 2026-12-08).
+  const KUBEADM_CONFIGS = definition(
+    "kubeadmconfigs.bootstrap.cluster.x-k8s.io",
+    "bootstrap.cluster.x-k8s.io",
+    "KubeadmConfig",
+    {
+      "cluster.x-k8s.io/v1beta1": "v1beta1",
+      "cluster.x-k8s.io/v1beta2": "v1beta2",
+      "cluster.x-k8s.io/provider": "bootstrap-kubeadm",
+    },
+  );
+
+  // The host of a cluster that serves the infrastructure pools of the development provider, the KubeadmConfigs and a
+  // bootstrap config of another provider too, with their definitions.
+  function servePools(definitions = [...DEFINITIONS, ...DEV_DEFINITIONS, KUBEADM_CONFIGS, OTHER_BOOTSTRAP_DEFINITION]) {
+    const provider = {
+      kubeadmConfigs: new FakeStore(TREE_APIS.kubeadmConfigs),
+      devMachinePools: new FakeStore(TREE_APIS.devMachinePools),
+      others: new FakeStore(OTHER_BOOTSTRAP_API),
+    };
+
+    host.reset();
+    stores = serve(undefined, definitions);
+    host.registerApi(TREE_APIS.kubeadmConfigs, provider.kubeadmConfigs);
+    host.registerApi(TREE_APIS.devMachinePools, provider.devMachinePools);
+    host.registerApi(OTHER_BOOTSTRAP_API, provider.others);
+    return provider;
+  }
+
+  function pools(): KubeObjectData[] {
+    return ["machine-pools", "machine-pool-without-machines"].flatMap((state) =>
+      ofKind<KubeObjectData>(fixtureSet(state), "MachinePool"),
+    );
+  }
+
+  it("are the Clusters, the Machines, the MachineHealthChecks and the infrastructure pools that the pools name, at the version of their contract, each store once, with what each feeds, and no kind and no store of the KubeadmConfig that each pool names", () => {
+    const provider = servePools();
+    const kinds = machinePoolPageKinds(pools(), stores.machinePools as unknown as PageStore, new DefinitionReads());
+
+    expect(kinds.readKinds.map((kind) => [kind.kind, kind.feeds])).toEqual([
+      ["Cluster", "pool-clusters"],
+      ["Machine", "pool-machines"],
+      ["MachineHealthCheck", "health-checks"],
+      ["DevMachinePool", "pool-objects"],
+    ]);
+    expect(kinds.clusters.store).toBe(stores.clusters);
+    expect(kinds.machines.store).toBe(stores.machines);
+    expect(kinds.healthChecks.store).toBe(stores.healthChecks);
+    expect(kinds.referenceIds).toEqual([DEV_POOL]);
+    expect([...kinds.objects.keys()]).toEqual([DEV_POOL]);
+    expect(kinds.objects.get(DEV_POOL)?.store).toBe(provider.devMachinePools);
+    expect(kinds.objects.get(DEV_POOL)?.resolution).toMatchObject({
+      state: "resolved",
+      apiVersion: "infrastructure.cluster.x-k8s.io/v1beta2",
+    });
+    // The two pools each name a KubeadmConfig, whose definition resolves and whose store the host has: no kind of the
+    // page all the same (P11).
+    expect(kinds.objects.has(KUBEADM_CONFIG)).toBe(false);
+    expect(kinds.stores).not.toContain(provider.kubeadmConfigs);
+    // Each store once, in the order of the page: the rows, then the kinds in the order in which the page names them.
+    expect(kinds.stores).toEqual([
+      stores.machinePools,
+      stores.clusters,
+      stores.machines,
+      stores.healthChecks,
+      provider.devMachinePools,
+    ]);
+    // No kind that no rule of the model of a pool reads, and no kind of the operator.
+    expect(kinds.stores).not.toContain(stores.machineSets);
+    expect(kinds.stores).not.toContain(stores.machineDeployments);
+    expect(kinds.stores).not.toContain(stores.kubeadmControlPlanes);
+    expect(kinds.stores).not.toContain(stores.clusterClasses);
+    expect(kinds.stores).not.toContain(stores.coreProviders);
+    expect(machinePoolsKind(stores.machinePools as unknown as PageStore)).toMatchObject({
+      kind: "MachinePool",
+      noun: "MachinePools",
+      feeds: "rows",
+      group: "cluster.x-k8s.io",
+      resource: "machinepools",
+    });
+  });
+
+  it("make no kind and no store of the bootstrap config of another provider that a pool names, whose definition resolves and whose store the host has, and ask for no definition of it (SPEC-0010, Pull requests, 1)", () => {
+    const provider = servePools();
+    const items = pools().map((pool, index) => {
+      if (index !== 0) return pool;
+
+      const copy = structuredClone(pool) as unknown as {
+        spec: { template: { spec: { bootstrap: { configRef: object } } } };
+      };
+
+      copy.spec.template.spec.bootstrap.configRef = {
+        apiGroup: "bootstrap.cluster.x-k8s.io",
+        kind: "ExampleConfig",
+        name: "example",
+      };
+      return copy as unknown as KubeObjectData;
+    });
+    const kinds = machinePoolPageKinds(items, stores.machinePools as unknown as PageStore, new DefinitionReads());
+
+    // No cell of the list reads a bootstrap config: the page lists and watches none, and its notices name none.
+    expect(kinds.referenceIds).toEqual([DEV_POOL]);
+    expect([...kinds.objects.keys()]).toEqual([DEV_POOL]);
+    expect(kinds.objects.has(OTHER_CONFIG)).toBe(false);
+    expect(kinds.readKinds.map((kind) => kind.kind)).toEqual([
+      "Cluster",
+      "Machine",
+      "MachineHealthCheck",
+      "DevMachinePool",
+    ]);
+    expect(kinds.stores).not.toContain(provider.others);
+    expect(kinds.stores).not.toContain(provider.kubeadmConfigs);
+  });
+
+  it("give a kind whose definition is pending, or names no version of the contract, no store, and keep its resolution", () => {
+    // The store of definitions has not answered yet: the kind is pending.
+    servePools();
+    runInAction(() => {
+      host.crdStore.isLoaded = false;
+      host.crdStore.items = [];
+    });
+
+    const pending = machinePoolPageKinds(pools(), stores.machinePools as unknown as PageStore, new DefinitionReads());
+
+    expect(pending.objects.get(DEV_POOL)?.store).toBeUndefined();
+    expect(pending.objects.get(DEV_POOL)?.resolution).toMatchObject({ state: "pending" });
+    expect(pending.stores).toEqual([stores.machinePools, stores.clusters, stores.machines, stores.healthChecks]);
+
+    // A definition with no contract label names no version that the extension knows.
+    servePools([
+      ...DEFINITIONS,
+      definition(
+        "devmachinepools.infrastructure.cluster.x-k8s.io",
+        "infrastructure.cluster.x-k8s.io",
+        "DevMachinePool",
+      ),
+    ]);
+
+    const unknown = machinePoolPageKinds(pools(), stores.machinePools as unknown as PageStore, new DefinitionReads());
+
+    expect(unknown.objects.get(DEV_POOL)?.store).toBeUndefined();
+    expect(unknown.objects.get(DEV_POOL)?.resolution).toMatchObject({ state: "unresolved" });
+    expect(unknown.referenceIds).toEqual([DEV_POOL]);
   });
 });

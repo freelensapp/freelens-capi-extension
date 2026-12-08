@@ -196,6 +196,17 @@ export const DEV_DEFINITIONS = [
   }),
 );
 
+// A bootstrap config of a provider other than kubeadm, which a MachinePool of a case names (SPEC-0010, "The reads"): a
+// kind made for the tests, with its API at the version of its contract and its definition with the contract label.
+export const OTHER_BOOTSTRAP_API = api("ExampleConfig", "bootstrap.cluster.x-k8s.io", "v1beta2", "exampleconfigs");
+
+export const OTHER_BOOTSTRAP_DEFINITION = definition(
+  "exampleconfigs.bootstrap.cluster.x-k8s.io",
+  "bootstrap.cluster.x-k8s.io",
+  "ExampleConfig",
+  { "cluster.x-k8s.io/v1beta2": "v1beta2" },
+);
+
 // The definition of the KamajiControlPlane on the first tier: the contract label of the release of the provider, and
 // the label of the provider that clusterctl gives its components, which the scripts give it there (SPEC-0028, K2, P8).
 export const KAMAJI_CONTROL_PLANES = definition(

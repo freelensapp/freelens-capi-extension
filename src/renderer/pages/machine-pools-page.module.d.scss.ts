@@ -1,0 +1,24 @@
+declare const classNames: {
+  readonly page: "page";
+  readonly notices: "notices";
+  readonly list: "list";
+  readonly name: "name";
+  readonly namespace: "namespace";
+  readonly cluster: "cluster";
+  readonly replicas: "replicas";
+  readonly nodes: "nodes";
+  readonly version: "version";
+  readonly activity: "activity";
+  readonly condition: "condition";
+  readonly status: "status";
+  readonly age: "age";
+  readonly state: "state";
+  readonly title: "title";
+  readonly gate: "gate";
+  readonly tooltip: "tooltip";
+  readonly nameButton: "nameButton";
+  readonly link: "link";
+  readonly chip: "chip";
+  readonly chipText: "chipText";
+};
+export = classNames;

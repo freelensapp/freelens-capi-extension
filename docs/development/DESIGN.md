@@ -112,7 +112,14 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   down to a window about 1010 px wide, and the domain gives its room in an
   order of its own, the namespace first, then the Node, then the name, the
   Cluster and the role together, and the version last, since a version says
-  nothing once cut (SPEC-0008, "Notes and deviations"). Each cell is one line:
+  nothing once cut (SPEC-0008, "Notes and deviations"). The list of the
+  MachinePools, of ten columns too, departs from both the same way, by a
+  measure of its own in the app, and nothing scrolls sideways from a window
+  1016 px wide up; its Replicas and its Nodes have the bases of their titles,
+  wider than their values need, and give their room first after the
+  namespace, their room coming from the Status, whose sentences are cut and
+  whole in their tooltip, from the name and from the Cluster (SPEC-0010,
+  "Notes and deviations", the widths of the list). Each cell is one line:
   the marks of a cell sit side by side,
   with its notes after them, each part a quarter of an em after the one before
   it, a spinner of a part that waits for its inputs among the notes, all at the
@@ -148,10 +155,21 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
     deviations", decided under the delegation for M1). For a kind whose summary
     is not a condition, such as a MachineSet, a MachinePool or a
     MachineHealthCheck (SPEC-0003, P9 to P11), the cell shows what the health
-    of the object rests on as the model returns it: for a MachineSet, and a
-    MachinePool with Machines or with none at 0 replicas,
-    `<available> of <replicas> Machines available`; for a MachinePool without
-    Machines and with replicas, the note of the model; for a
+    of the object rests on as the model returns it: for a MachineSet,
+    `<available> of <replicas> Machines available`; for a MachinePool with
+    Machines or with none at 0 replicas, in the list of the MachinePools,
+    `<available> of <replicas> <word> available`, in the word of its counters,
+    Machines where its infrastructure pool names a kind and replicas where it
+    names none or the view does not know it, so that a pool with Machines
+    whose field the view does not know reads replicas, and, while that read is
+    pending, the spinner of the host in the place of the word, between the two
+    numbers and "available" ("Words"; SPEC-0010, P4), and, in the tree,
+    Machines for every such pool, until the
+    second pull request of SPEC-0010 gives its node the same word; for a
+    MachinePool without Machines and with replicas, the note of the model, in
+    the list of the MachinePools in the sentence that the same field selects
+    ("Words"), and, for one whose Machines the view did not read, the reason,
+    "Not read, so not given to the status model: its Machines."; for a
     MachineHealthCheck, `<healthy> of <expected> targets healthy`; for an
     IPAddressClaim that writes no `Ready`, the name of the IPAddress of
     `status.addressRef`; for a ClusterResourceSet, the headline of
@@ -265,7 +283,10 @@ variable (SPEC-0006, P4, P16).
   could not read, as a control plane whose version it takes from that object
   (SPEC-0028, P11), an object that is deleting, to which the model gives no
   health, with the stage of its deletion in its details (SPEC-0005, "Notes and
-  deviations").
+  deviations"). A MachinePool that is deleting is the exception, since the
+  project writes no stage for a pool: in its list, the cells Condition and
+  Status read N/A with "No health: the MachinePool is deleting", and no word of
+  a stage (SPEC-0010, P17).
 - The role of an object of a provider is said in the words of the closed set of
   SPEC-0003, the eight of `ProviderRole`: infrastructure cluster, control plane,
   infrastructure machine, bootstrap config, infrastructure machine pool, IPAM
@@ -300,6 +321,84 @@ variable (SPEC-0006, P4, P16).
   or when the view could not read it, since replicas is the word of the
   contract and claims nothing of what a replica is. The count of each version
   of the control plane takes the same word (SPEC-0028, P10).
+- The counters of a MachinePool carry the word of what they count by the same
+  rule, from one field of its infrastructure pool,
+  `status.infrastructureMachineKind`, which the controller follows, and never
+  from the number of Machines that the view read: Machines where the field
+  names the kind of the Machines that the provider keeps, also at zero and
+  while the pool has no Machine; replicas where it names none, and where the
+  view does not know it, the infrastructure pool or its definition not read,
+  or the field of a type that is not text; and the spinner of the host in the
+  place of the word while that read is pending, never "Not read.", which is an
+  answer. The tooltip of the Replicas cell says, with the counters, what they
+  count: for Machines, that Ready, Available and Up to date count the Machines
+  of the pool whose `Ready`, `Available` and `UpToDate` is `True`, and that
+  Current is the count that its infrastructure pool reports; for replicas of a
+  pool whose provider keeps no Machines, that Ready and Available copy
+  Current, whatever the readiness of the Nodes, that Up to date copies
+  Desired, and that Current is the count that its infrastructure pool reports;
+  and, where the view does not know the field, "Not read." with why, or "The
+  field status.infrastructureMachineKind holds a value of the wrong type, read
+  as unknown.", and that the infrastructure pool tells what these counters
+  count, with nothing of what they copy. The count of each version reported
+  takes the same word (SPEC-0010, P4, P5, P6).
+- The note of the model that a MachinePool asked to run replicas has no
+  Machine is said, in the list of the MachinePools, by the same field, so that
+  it never says of the counters what the field denies: "This MachinePool has
+  no Machines: its counters count the instances of its provider, whatever the
+  readiness of their Nodes.", where its infrastructure pool names no kind;
+  "This MachinePool has no Machines yet: its provider keeps Machines for it,
+  as <Kind>, and has made none.", where it names one; "This MachinePool has no
+  Machines.", with "Not read." and why, or the words of the field of the wrong
+  type, where the view does not know it; and the spinner of the host in the
+  place of the sentence while the read is pending. The health stays the
+  Unknown of the model in each (SPEC-0010, P4; SPEC-0003, P10).
+- The column Nodes of the list of the MachinePools shows the number of the
+  references of `status.nodeRefs`, a number alone and never a fraction: 0 for
+  a pool with a status and no reference, and N/A, with "not written yet", for
+  a pool with no status; its tooltip names the first five Nodes and how many
+  more there are (SPEC-0010, P4). Its Version column shows the version wanted
+  alone while `status.versions` holds no other, and "wanted <a>, reported
+  <b>" when it does, the versions reported joined by commas in the order of
+  the status, never sorted again, with no mark of `UpToDate` (SPEC-0010, P5).
+  Its Activity column never reads Idle: it reads Unknown, alone or after the
+  activities that the model gives, with "A MachinePool writes neither
+  RollingOut nor Remediating, so whether it rolls out or remediates cannot be
+  read." in its tooltip, and Deleting alone for a pool that is deleting
+  (SPEC-0010, "The list"; SPEC-0003, "Activity").
+- Who sets the replicas of a MachinePool is said after the desired, in the
+  tooltip of its Replicas cell: "set outside Cluster API", when the pool
+  carries the annotation `cluster.x-k8s.io/replicas-managed-by` with any value
+  other than `false`, followed, after a colon, by the value as written when it
+  is not empty; "set by the topology of its Cluster", "not set by the
+  topology" or "no entry of the topology found", for a pool that a topology
+  owns, in the words that SPEC-0009, P8 gives every kind with replicas, "Not
+  read." with why when the view did not read the Cluster, and the spinner of
+  the host in that place while the Clusters still load; the two answers joined
+  by a comma, that
+  of the topology first, when both hold, as "set by the topology of its
+  Cluster, set outside Cluster API", "Not read." leaving its full stop before
+  the comma; and nothing otherwise. The bounds that
+  the annotations of the pool give to an autoscaler follow, as "Autoscaler
+  bounds: <min> to <max>", each value as written and N/A for the one that is
+  missing; the view does not read whether an autoscaler runs (SPEC-0010, P7).
+- For a MachinePool whose infrastructure pool names no kind, the tooltip of
+  the Replicas cell ends with the row "Ready Nodes: <n> of <m>", with the
+  label "deprecated": <n> is the deprecated count of its ready replicas,
+  `status.deprecated.v1beta1.readyReplicas`, read as 0 when the block leaves
+  it out, and <m> its `status.replicas`; each number reads N/A on its own,
+  with "not written yet" in the tooltip, <n> with no deprecated block and <m>
+  with no `status.replicas`.
+  The row says what the controller last counted, and never that the Nodes are
+  ready now; no other pool shows it (SPEC-0010, P16).
+- The search of the list of the MachinePools matches, beside the fields of
+  the host and the words that its columns show, the names of the Nodes of
+  `status.nodeRefs`, the provider IDs of `spec.providerIDList`, the words of
+  who sets the replicas and the row of the ready Nodes, so that "Scaling up"
+  or "Ready Nodes: 0" leaves the pools that read so; "Unknown" leaves the
+  pools of unknown health alone, since the Unknown that the Activity column
+  shows for every pool that is not deleting is no word of the search
+  (SPEC-0010, P13, "Notes and deviations").
 - A version is the one that the project gives the object. A Cluster with no
   version in its topology and none copied from its control plane shows the one
   that its control plane reports, its `status.versions`, else its
@@ -427,6 +526,18 @@ variable (SPEC-0006, P4, P16).
   is not `<namespace>/<name>`, that the address names no Cluster, with the
   value as written (SPEC-0008, "The states that are not the happy one", "Notes
   and deviations").
+- The list of the MachinePools with no row says "No MachinePools in the
+  selected namespaces", followed, with no filter by Cluster and no search, by
+  "MachinePools need the feature gate MachinePool of Cluster API, which is on
+  by default.", since no API exposes a feature gate and the page shows its
+  list whatever the gate; under the filter by Cluster it says "No MachinePools
+  of <cluster> in <namespace>", with no word of the gate, and, for a namespace
+  that the page did not read and for a value that names no Cluster, what the
+  list of the Machines says, with its own kind; for a search that matches no
+  row the words are those of the host. Its filter shows as the chip of the
+  list of the Machines, "Cluster <name>", a button labelled "Remove the filter
+  by Cluster <name>" (SPEC-0010, "The page and its sidebar entry", "The states
+  that are not the happy one"; SPEC-0009, P15).
 - A yes or no is phrased so that Yes is the healthy answer, as "Initialized:
   Yes", and reads Unknown, never No, when the project has not said
   (SPEC-0004, P27; kit, `docs/design.md`, "Status"). A field that the project
@@ -461,7 +572,9 @@ variable (SPEC-0006, P4, P16).
   since the host has an "Overview" of its own in the same sidebar and the
   project calls the cluster that the page shows the management cluster
   (SPEC-0006, P1). The details keep the kind, as the host writes it: "Cluster:
-  <name>".
+  <name>". A kind of two words has them apart in the title of its page, in
+  Title Case, "Machine Pools", and whole in its details, "MachinePool: <name>"
+  (SPEC-0010, P10).
 - A notice says what was looked for, what could not be read, the message of
   the answer as the cluster wrote it, and the permission it takes.
 
@@ -476,7 +589,10 @@ variable (SPEC-0006, P4, P16).
   Clusters", second, with 20, and the page of the Machines, "Machines", third,
   with 30; each kind that M2 gives a page takes the next child, by tens, in the
   order of the rows of its roadmap, so that a page added between two needs no
-  renumbering of the others (SPEC-0008, P10). Its target stays the page of the
+  renumbering of the others (SPEC-0008, P10). The page of the MachinePools,
+  "Machine Pools", has 60: the sixth child once the two pages of SPEC-0009 take
+  40 and 50, and the last child until then (SPEC-0010, P10). The target of the
+  root entry stays the page of the
   Clusters, which no user sees: a click on an entry with children only expands
   or collapses it, and it is active while one of its children is, whatever its
   target (SPEC-0006, P1).
@@ -492,12 +608,14 @@ variable (SPEC-0006, P4, P16).
   performance"; SPEC-0004, "Notes and deviations"). The search matches the
   fields that `getSearchFields()` of the host gives, which the page passes to
   the layout itself, and the words that the columns show (SPEC-0004, P14). The
-  id of a list is a qualified literal, as `clusterApiClustersTable` and
-  `clusterApiMachinesTable`, since the host keeps the sort of every list by its
+  id of a list is a qualified literal, as `clusterApiClustersTable`,
+  `clusterApiMachinesTable` and `clusterApiMachinePoolsTable`, since the host
+  keeps the sort of every list by its
   id in one place that every extension shares (SPEC-0004, P5). A list sorts at
   first by the column that its spec names, the Machines by their Cluster, whose
   order is the Cluster, the Role, then the name, so that the Machines of one
-  Cluster read together, its control plane first (SPEC-0008, P3); a sort that
+  Cluster read together, its control plane first (SPEC-0008, P3), and the
+  MachinePools by their Cluster, then the name (SPEC-0010, P13); a sort that
   the user changed stays, by the id of the list.
 - **The tree of a Cluster.** A page of its own, `cluster-tree`, with no entry
   in the sidebar, titled "Cluster Tree" with the name of the Cluster and its
@@ -561,8 +679,15 @@ variable (SPEC-0006, P4, P16).
   deviations"). A Machine opened by its address in a namespace that
   the page does not read, or reads without following it, is read through
   stores of its own, as a view of one Cluster is (SPEC-0008, P7; SPEC-0004,
-  P31). A value that names no object has a state of its own,
-  and reads nothing.
+  P31). The MachinePools have the page of their kind, `machine-pools`, and its
+  parameter `details`; its details are, until the second pull request of
+  SPEC-0010 gives them their sections (SPEC-0010, P1), the metadata of the
+  host, the owners as text and the Status section of the row, those of a pool
+  in a namespace that the page does not read say that its namespace is not
+  selected, and the references to a MachinePool from the other views keep
+  opening its node in the tree until that pull request moves them to the page
+  (SPEC-0010, P14, "Pull requests"). A value that names no object has a state
+  of its own, and reads nothing.
 - **The Machines of one Cluster.** The page of the Machines takes a second
   parameter, `cluster`, `<namespace>/<name>` of a Cluster, and then lists the
   Machines of that Cluster alone, counted in its header, under a chip after the
@@ -574,7 +699,12 @@ variable (SPEC-0006, P4, P16).
   an empty value. The details of a Cluster open the page with it from their row
   "List"; the tree does not, since it shows the Machines of its Cluster. The
   search of the list matches the Cluster column too, so the chip is the shape
-  of the address, not the only way (SPEC-0008, P2, P3).
+  of the address, not the only way (SPEC-0008, P2, P3). The page of the
+  MachinePools takes the same parameter by the same rules, for the
+  MachinePools of one Cluster, with the same chip; no view opens it with the
+  parameter yet, since the door of the details of a Cluster comes with the
+  second pull request of SPEC-0010 (SPEC-0010, "The page and its sidebar
+  entry").
 - **The overview.** A page of its own, `overview`, titled "Management Cluster",
   with two parameters: `details`, as a page of a kind has it, for the details of
   a Cluster over the overview, and `show`, what its list shows, one value of a

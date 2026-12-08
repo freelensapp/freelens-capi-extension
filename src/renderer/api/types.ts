@@ -61,7 +61,8 @@ export interface StatusUpgradePlanVersion {
   version: string;
 }
 
-// The labels and annotations that a topology gives the objects it makes (api/core/v1beta2/common_types.go:361-375).
+// The labels and annotations that a topology gives the objects it makes, and those that the template of the Machines
+// of a MachineSet, a MachineDeployment and a MachinePool gives its Machines (api/core/v1beta2/common_types.go:361-375).
 export interface ObjectMeta {
   labels?: Record<string, string>;
   annotations?: Record<string, string>;
@@ -153,8 +154,11 @@ export interface MachineAddress {
 }
 
 // The template of the Machines of a MachineDeployment, a MachineSet and a MachinePool
-// (api/core/v1beta2/machineset_types.go:260-270), of which the tree follows the spec.
+// (api/core/v1beta2/machineset_types.go:259-270), whole: its metadata, the labels and the annotations that its Machines
+// take, which the schema does not require, and its spec, the spec of a Machine, of which the tree follows the
+// references and the version (SPEC-0010, "The model of a MachinePool"; SPEC-0005, P6).
 export interface MachineTemplateSpec {
+  metadata?: ObjectMeta;
   spec: MachineSpec;
 }
 

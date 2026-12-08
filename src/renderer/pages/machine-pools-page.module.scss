@@ -1,0 +1,222 @@
+// The page of the MachinePools (SPEC-0010, "The page and its sidebar entry", "The list"). The view authors no color
+// (SPEC-0010, "The theme").
+
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+// The notices over the list, above the layout (SPEC-0004, P25, P34).
+.notices {
+  flex: 0 0 auto;
+  padding: 0.5em 1em 0;
+}
+
+.list {
+  flex: 1 1 auto;
+  min-height: 0;
+
+  // The columns (SPEC-0004, P7, applied to the MachinePools). The layout of the host copies the class of each head
+  // cell to the cells of its column. Two classes of the host and two of the page outweigh the rule of the host that
+  // gives every cell its flex.
+  //
+  // Every cell is one line (kit, `docs/design.md`, "Lists"): the rows of the host have one height, and a second line
+  // runs into the next row. What does not fit is cut with an ellipsis by the badge that holds it, and its tooltip
+  // carries it whole. So is a title of the head (see below), rather than kept whole by the minimum of its column.
+  //
+  // The numbers are in em of the font of the list, 14 px, and were measured in Freelens 2.1.0 on the fixtures of every
+  // state, in windows 1016, 1024, 1152, 1280, 1440 and 1920 px wide: nothing scrolls sideways from 1016 px up. A cell
+  // shows about one character for each 7.2 px of its width, after 8 px of padding on each side, and the badge of a
+  // mark adds about 14 px to its word. A row has for its ten columns the width of the table less 16 px for the
+  // scrollbar of the list, 16 px of its own padding and the 55 px of the menu cell of the host: 886 px, 63.3em, in a
+  // window 1280 px wide, and 630 px, 45em, in one 1024 px wide. The measure had three rows, which leave the list no
+  // scrollbar and each row 16 px more, 902 px and 646 px: the numbers hold with the scrollbar and without it.
+  //
+  // The list has ten columns, as that of the Machines, so every column but the Age shrinks here too, the columns of
+  // state less than those of the domain, down to a minimum that keeps the first word of their first mark (SPEC-0004,
+  // P7). The bases add up to 63.25em, what a row of a list that scrolls has at 1280 px, where each column is at its
+  // basis, and a little over in a list with no scrollbar;
+  // the minimums add up to 44.5em, 623 px, 7 px less than a row has at 1024 px.
+  //
+  // The Replicas and the Nodes have the bases of their titles: with its sort arrow, "Replicas" is whole from about
+  // 80 px and "Nodes" from about 59 px, where their values, such as `N/A/1` and `N/A`, need 51 px and 28 px. So they
+  // give their room first after the namespace, one and a half times as fast as the name, and are at their minimums at
+  // 1024 px, where the Condition keeps 91 px; otherwise the Condition falls to 84 px there and cuts "Unknown". Their
+  // room comes from the Status, whose sentences are cut at any width of the window and whole in their tooltip, from
+  // the name and from the Cluster.
+  :global(.Table) :global(.TableCell) {
+    white-space: nowrap;
+    overflow: hidden;
+
+    // 8.5em, 123 px at 1280 px, holds the first 16 characters of a name; a name of a pool, such as
+    // `freelens-capi-machine-pools-mp-0-s48vb`, is longer, and is cut, whole in its tooltip. At its minimum, 5em, 70 px
+    // at 1024 px, it shows 8. It takes three parts of the room of a wide window, 277 px at 1920 px.
+    &.name {
+      flex: 3 1 8.5em;
+      min-width: 5em;
+    }
+
+    // 4.5em, 64 px, holds 7 characters of a namespace, its title cut, as in the list of the Machines. It gives its room
+    // first, twice as fast as the name, down to 2.75em, 39 px at 1024 px, 3 characters: the namespace filter of the
+    // host says which namespaces the list reads.
+    &.namespace {
+      flex: 1 2 4.5em;
+      min-width: 2.75em;
+    }
+
+    // 9.5em, 136 px, holds 18 characters of the name of a Cluster, such as `freelens-capi-machine-pools`, which is cut,
+    // whole in its tooltip; at 1024 px, 76 px, over its minimum, 4.75em, it shows 9, its link cut with an ellipsis.
+    &.cluster {
+      flex: 2 1 9.5em;
+      min-width: 4.75em;
+    }
+
+    // 5.75em, 81 px, holds the title "Replicas" with its sort arrow, whole from about 80 px, and the values whole,
+    // which need far less: `N/A/1`, 51 px. It gives its room first after the namespace, one and a half times as fast
+    // as the name, down to 3.5em, 49 px at 1024 px, where its title is cut and one cell of three shows 4 characters.
+    &.replicas {
+      flex: 0.5 1.5 5.75em;
+      min-width: 3.5em;
+    }
+
+    // 4.25em, 60 px, holds the title "Nodes" with its sort arrow, whole from about 59 px, and the values whole, which
+    // need far less: `N/A`, 28 px. It shrinks as the Replicas do, down to 3em, 42 px at 1024 px, where its title is cut
+    // and the values are still whole.
+    &.nodes {
+      flex: 0.5 1.5 4.25em;
+      min-width: 3em;
+    }
+
+    // 5em, 71 px, holds a version such as `v1.37.0` whole, and so does its minimum, 4.75em, 67 px at 1024 px: it
+    // shrinks a quarter as fast as the name. "wanted v1.37.0, reported v1.36.4", about 33 characters, is cut, whole in
+    // the tooltip (SPEC-0010, P5).
+    &.version {
+      flex: 0.5 0.25 5em;
+      min-width: 4.75em;
+    }
+
+    // 7.25em, 103 px, holds the cells whole but one, which shows 13 characters; the tooltip carries the marks of each
+    // cell all. It shrinks half as fast as the name: at 1024 px, 81 px, over its minimum, 5.25em, every cell shows its
+    // first 6 characters, the start of the first word.
+    &.activity {
+      flex: 1 0.5 7.25em;
+      min-width: 5.25em;
+    }
+
+    // 7.25em, 103 px, holds the cells whole; it shrinks a quarter as fast as the name, down to 6em, and at 1024 px,
+    // 91 px, "Unknown" is still whole, one cell of three cut after 8 characters.
+    &.condition {
+      flex: 1 0.25 7.25em;
+      min-width: 6em;
+    }
+
+    // 6.75em, 98 px, holds the first 12 characters of what the health rests on, where two cells of three are cut,
+    // whole in their tooltip; at its minimum, 5em, 70 px at 1024 px, it shows 8. It takes three parts of the room of a
+    // wide window, as the name does, 252 px at 1920 px.
+    &.status {
+      flex: 3 1 6.75em;
+      min-width: 5em;
+    }
+
+    // 4.5em, 63 px, holds the compact age of the host, such as `7m18s`, whole at every width measured: the column
+    // neither grows nor shrinks, so that the age never needs its click to expand.
+    &.age {
+      flex: 0 0 4.5em;
+      min-width: 4.5em;
+    }
+  }
+}
+
+// The titles of the head are cut as the cells are, with an ellipsis, and not kept whole: a minimum that held each
+// title would keep the columns from giving their room in a narrow window (SPEC-0004, P7). Each title is in a badge of
+// the host whose tooltip carries it whole. The host puts the title of a head cell in a box of its own, `content`
+// (table-cell.tsx:110 of Freelens), an item of the flex cell that, with the minimum of a flex item, is never narrower
+// than its title, so that the cell cuts the title with no ellipsis. With no minimum the box takes the width of its
+// cell, and the badge, never wider than the box, cuts the title with its ellipsis.
+.list :global(.TableHead) :global(.TableCell) > :global(.content) {
+  min-width: 0;
+}
+
+// A state before the list, under the title of the page (SPEC-0004, P20).
+.state {
+  padding: 1em;
+}
+
+.title {
+  padding: 1em 1em 0;
+}
+
+// The sentence on the feature gate, after the words of the Empty state (SPEC-0010, "The page and its sidebar entry").
+.gate {
+  margin-top: 0.5em;
+}
+
+.tooltip {
+  white-space: pre-wrap;
+  text-align: left;
+}
+
+// The name of a row, a button that opens the details, so that the keyboard reaches them (SPEC-0004, P13): it reads as
+// the text of the cell, truncated, and shows the focus with an outline of its own (below). The link of the Cluster
+// column is the same button, which opens the details of the Cluster on its page (SPEC-0004, P6).
+.nameButton {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+// The focus of the name, which the reset of the host takes away from every element, and which the badge of the cell
+// would cut outside the box of the button: an outline in a token of the theme, drawn inside the box (kit,
+// `docs/design.md`, "Interaction and performance").
+.nameButton:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+// The link of the Cluster column, in the color of the links of the host (SPEC-0004, P6, P18).
+.link {
+  color: var(--primary);
+}
+
+// The chip of the filter by Cluster, in the header of the list, after the namespace filter of the host (SPEC-0008,
+// P2): a button in the border of the theme, its words cut with an ellipsis when the name of the Cluster is long, the
+// icon of the host that removes it after them.
+.chip {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 0.25em;
+  min-width: 0;
+  max-width: 24em;
+  padding: 0.25em 0.5em;
+  border: 1px solid var(--borderColor);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.chipText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// The focus of the chip, which the reset of the host takes away from every element: an outline in a token of the
+// theme, outside its border (SPEC-0010, "Keyboard and focus").
+.chip:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

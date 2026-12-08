@@ -16,13 +16,16 @@
 // which a model never types. The whole types of each come with the spec of its own view, in M2, which replaces them:
 // the Machine has its view and its model of its own, `../machine/machine-v1beta2.ts`, whole from the schema and listed
 // in `customResources` (SPEC-0008, "The model of a Machine"), and stays the first of the models of the context, since
-// the status model still reads the Machines as the context of a Cluster.
+// the status model still reads the Machines as the context of a Cluster; so has the MachinePool,
+// `../machine-pool/machine-pool-v1beta2.ts` (SPEC-0010, "The model of a MachinePool"), which stays among the models of
+// the context for the same reason, as a part of a Cluster.
 //
 // None of the models of this module is in `customResources`: they have no page, and there they would leave the Custom
 // Resources tree of the host with nothing in their place (AGENTS.md, "CRD KubeObject Pattern").
 
 import { Renderer } from "@freelensapp/extensions";
 import { Machine } from "../machine/machine-v1beta2";
+import { MachinePool } from "../machine-pool/machine-pool-v1beta2";
 
 import type {
   ClusterClassObject,
@@ -33,7 +36,6 @@ import type {
   KubeadmControlPlaneObject,
   MachineDeploymentObject,
   MachineHealthCheckObject,
-  MachinePoolObject,
   MachineSetObject,
   OperatorProviderObject,
 } from "../../../common/status/index";
@@ -54,10 +56,11 @@ type StatusOf<T extends { readonly status?: unknown }> = NonNullable<T["status"]
 // that SPEC-0001, A3 never reads (R3.35, R3.36).
 type NoFields = Readonly<Record<never, never>>;
 
-// The spec of a MachineSet, a MachineDeployment and a MachinePool: the fields of the status model, and the template of
-// their Machines, the whole spec of a Machine (SPEC-0008, "The model of a Machine"), of which the tree follows the
-// references and the version (SPEC-0005, P6; api/core/v1beta2/machineset_types.go:100;
-// api/core/v1beta2/machinedeployment_types.go:277; api/core/v1beta2/machinepool_types.go:82).
+// The spec of a MachineSet and of a MachineDeployment: the fields of the status model, and the template of their
+// Machines, its metadata and the whole spec of a Machine (SPEC-0008, "The model of a Machine"; SPEC-0010, "The model of
+// a MachinePool"), of which the tree follows the references and the version (SPEC-0005, P6;
+// api/core/v1beta2/machineset_types.go:100; api/core/v1beta2/machinedeployment_types.go:277). A MachinePool carries the
+// same template, in its own model.
 interface WithTemplate {
   template: MachineTemplateSpec;
 }
@@ -107,29 +110,6 @@ export class MachineDeployment extends Renderer.K8sApi.LensExtensionKubeObject<
 
 export class MachineDeploymentApi extends Renderer.K8sApi.KubeApi<MachineDeployment> {}
 export class MachineDeploymentStore extends Renderer.K8sApi.KubeObjectStore<MachineDeployment, MachineDeploymentApi> {}
-
-export class MachinePool extends Renderer.K8sApi.LensExtensionKubeObject<
-  Metadata,
-  StatusOf<MachinePoolObject>,
-  MachinePoolObject["spec"] & WithTemplate
-> {
-  declare kind: "MachinePool";
-  declare apiVersion: "cluster.x-k8s.io/v1beta2";
-
-  static readonly kind = "MachinePool";
-  static readonly namespaced = true;
-  static readonly apiBase = "/apis/cluster.x-k8s.io/v1beta2/machinepools";
-
-  static readonly crd: CRD = {
-    apiVersions: ["cluster.x-k8s.io/v1beta2"],
-    plural: "machinepools",
-    singular: "machinepool",
-    shortNames: ["mp"],
-  };
-}
-
-export class MachinePoolApi extends Renderer.K8sApi.KubeApi<MachinePool> {}
-export class MachinePoolStore extends Renderer.K8sApi.KubeObjectStore<MachinePool, MachinePoolApi> {}
 
 // The template of the Machines of a KubeadmControlPlane, of which the tree follows the reference to the template of its
 // infrastructure machines, the field of the contract of a control plane at v1beta2 (SPEC-0005, P6;
@@ -705,7 +685,7 @@ export class ClusterctlProvider
 }
 
 // The models of the context, in the order in which "What the view reads" of SPEC-0004 lists them, the Machine first,
-// from its own module (SPEC-0008).
+// from its own module (SPEC-0008), and the MachinePool from its own (SPEC-0010).
 export const CONTEXT_MODELS = [
   Machine,
   MachineSet,

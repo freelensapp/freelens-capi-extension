@@ -14,7 +14,8 @@
 // which the walk opens there alone (P7), and those of the page of the Machines of SPEC-0008, its details, the filter by
 // Cluster of its P2 and the panel of the Machines in the details of the host, which the pull request of its sessions
 // adds ("Changes to the approved specs"). A view that no entry opens yet is listed as pending, with the pull request
-// that brings it (`PENDING_VIEWS`), and none is: the page of the overview of SPEC-0006 came to `main` before this part,
+// that brings it (`PENDING_VIEWS`): the page of the MachinePools of SPEC-0010 and its entry of the sidebar, until the
+// pull request of their sessions. None of M1 is: the page of the overview of SPEC-0006 came to `main` before this part,
 // its entries on the cluster of the definitions with the pull request of its sessions, which landed after it, and its
 // entries on the demo cluster, the page and its entry of the sidebar, with the walk of the demo, joined with it (P17).
 //
@@ -1407,13 +1408,20 @@ export const EVERY_STATE_PLACES: readonly Place[] = ["clusters", "cluster-detail
 // The registrations that no entry opens yet, each with the pull request that brings its entries. The cases of the
 // registrations accept them with no entry, and fail on one of them that has an entry, or that is not registered; and
 // the list ends with the session of the walk of the demo, `PENDING_UNTIL`, whose file fails a unit case while a view of
-// M1 is pending. None is: the walk of the demo, joined with the sessions of the overview, opens the page of the
+// M1 is pending. None of M1 is: the walk of the demo, joined with the sessions of the overview, opens the page of the
 // overview and its entry of the sidebar on the demo cluster (P7, P17), and the pull request of the sessions of the
 // Machines opens the page of the Machines, its entry of the sidebar (SPEC-0008, P10) and the panel of the Machines in
-// the details of the host (SPEC-0008, "The details") on both clusters.
+// the details of the host (SPEC-0008, "The details") on both clusters. The page of the MachinePools and its entry of
+// the sidebar (SPEC-0010, P10) are pending until the third pull request of SPEC-0010, which brings their sessions and
+// their entries of the pass (SPEC-0010, "Pull requests", 1; "The pass of SPEC-0007").
 export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
 
-export const PENDING_VIEWS: Readonly<Record<string, string>> = {};
+const MACHINE_POOLS_PENDING = "the third pull request of SPEC-0010, the sessions of the page of the MachinePools";
+
+export const PENDING_VIEWS: Readonly<Record<string, string>> = {
+  "clusterPages machine-pools": MACHINE_POOLS_PENDING,
+  "clusterPageMenus machine-pools under cluster-api": MACHINE_POOLS_PENDING,
+};
 
 // The proof of a state that no walk opens: a test file and a case that it holds, by the words of its title, or a
 // session that an approved spec gives and that is not in the repository yet (P7).

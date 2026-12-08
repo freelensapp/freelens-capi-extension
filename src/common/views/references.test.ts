@@ -12,6 +12,7 @@ import {
   followedReferencesOf,
   isClusterApiKind,
   isTemplateKind,
+  machinePoolObjectReferencesOf,
   machineReferencesOf,
   objectReferenceOf,
   resolveReference,
@@ -588,5 +589,75 @@ describe("the objects of a Cluster that the reads of its tree follow (SPEC-0005,
     expect(
       followed(cluster, { ...sources([]), controlPlanes: { objects: [provider, other], contract: "v1beta1" } }),
     ).toEqual(["ExampleControlPlane example at v1beta1"]);
+  });
+});
+
+describe("the references of a MachinePool whose objects its page reads (SPEC-0010, P6, P11)", () => {
+  const WITH_POOLS = STATES.filter((state) => fixtureSet(state).some((object) => object.kind === "MachinePool"));
+  const [pool] = fixtureSet("machine-pools").filter((object) => object.kind === "MachinePool") as KubeObjectData[];
+  const template = (pool.spec as { template: { spec: Record<string, unknown> } }).template.spec;
+  const naming = (changes: Record<string, unknown>): KubeObjectData => ({
+    ...pool,
+    spec: { ...(pool.spec as Record<string, unknown>), template: { spec: { ...template, ...changes } } },
+  });
+
+  it("keeps the infrastructure pool of each pool of the fixtures, and leaves its KubeadmConfig out", () => {
+    expect(WITH_POOLS).toEqual(expect.arrayContaining(["machine-pools", "machine-pool-without-machines", "no-status"]));
+
+    for (const state of WITH_POOLS) {
+      for (const each of fixtureSet(state).filter((object) => object.kind === "MachinePool") as KubeObjectData[]) {
+        const references = machinePoolObjectReferencesOf(each);
+
+        // The pools of the fixtures name a KubeadmConfig, which the tree alone lists.
+        expect(templateReferencesOf(each).map(({ reference }) => reference.kind)).toContain("KubeadmConfig");
+        expect(
+          references.map(({ reference, field, role }) => [reference.apiGroup, reference.kind, field, role]),
+        ).toEqual([
+          [
+            "infrastructure.cluster.x-k8s.io",
+            "DevMachinePool",
+            "spec.template.spec.infrastructureRef",
+            "infrastructure-machine-pool",
+          ],
+        ]);
+        expect(references[0].from).toBe(each);
+      }
+    }
+  });
+
+  it("leaves out the bootstrap config of another provider too, which no cell of the list reads yet (SPEC-0010, Pull requests, 1)", () => {
+    const other = naming({
+      bootstrap: { configRef: { apiGroup: "bootstrap.example.io", kind: "OtherConfig", name: "config-0" } },
+    });
+
+    // The tree follows it, as the bootstrap config of the pool.
+    expect(templateReferencesOf(other).map(({ reference }) => reference.kind)).toContain("OtherConfig");
+    expect(machinePoolObjectReferencesOf(other).map(({ reference, field, role }) => [reference, field, role])).toEqual([
+      [
+        {
+          apiGroup: "infrastructure.cluster.x-k8s.io",
+          kind: "DevMachinePool",
+          name: "freelens-capi-machine-pools-mp-0-6cl2n",
+        },
+        "spec.template.spec.infrastructureRef",
+        "infrastructure-machine-pool",
+      ],
+    ]);
+  });
+
+  it("gives the infrastructure pool alone for a pool with no bootstrap reference, and none for one with no reference", () => {
+    expect(machinePoolObjectReferencesOf(naming({ bootstrap: { dataSecretName: "data" } }))).toHaveLength(1);
+    expect(machinePoolObjectReferencesOf(naming({ bootstrap: undefined, infrastructureRef: undefined }))).toEqual([]);
+    expect(machinePoolObjectReferencesOf({ ...pool, spec: undefined } as never)).toEqual([]);
+  });
+
+  it("reads each object by the field that names it, a kind whose name ends in Template included", () => {
+    const templated = naming({
+      infrastructureRef: { apiGroup: "infrastructure.example.io", kind: "PoolTemplate", name: "pool-0" },
+    });
+
+    expect(machinePoolObjectReferencesOf(templated).map(({ reference, role }) => [reference.kind, role])).toEqual([
+      ["PoolTemplate", "infrastructure-machine-pool"],
+    ]);
   });
 });

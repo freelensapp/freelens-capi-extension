@@ -69,6 +69,33 @@ else:
   names; no KubeadmConfig, no ClusterClass, no infrastructure cluster and no
   TenantControlPlane (SPEC-0008, P7;
   `src/renderer/reads/cluster-namespace-read.ts`);
+- for the page of the MachinePools, through the stores of the host as the
+  dependent stores of its list, in the namespaces of the filter, what the
+  status model reads of a pool, the Clusters, for its pause, the Cluster of a
+  row and the item of the topology of its Cluster that names the pool, which
+  says who sets its replicas (SPEC-0010, P7), the Machines that the pool
+  controls, which stand for its health and
+  give its activities, and the MachineHealthChecks, for the threshold of their
+  tone (SPEC-0010, "What the view reads"; SPEC-0003, P10); and the
+  infrastructure pools of a provider that its pools name, each kind at the
+  version that the contract label of its definition gives, with no bootstrap
+  config of a pool until the second pull request of SPEC-0010 shows one, and
+  never a KubeadmConfig, which the tree alone lists, but for a Cluster whose
+  own reference names a KubeadmConfig, which Cluster API never writes, whose
+  kind is then read as the control plane or the infrastructure cluster that
+  the Cluster names (SPEC-0010, P11).
+  Of an infrastructure pool the list reads one field,
+  `status.infrastructureMachineKind`, a field of the contract of an
+  infrastructure pool that the status model does not read of an object of a
+  provider, and that field alone, as the maintainer decided on 2026-12-08, to
+  tell whether the provider keeps Machines for the pool, which gives the
+  counters of the pool their word, Machines or replicas, and never a health
+  (SPEC-0010, P4, P6); the list of the kind returns each object whole, and the
+  extension types no field of it. The page holds the read of the providers as
+  the page of the Clusters does (SPEC-0006, P20); the sections of the details
+  of a MachinePool, with what they read of those objects, and the stores of
+  the details outside the namespaces of the filter, come with the second pull
+  request of SPEC-0010;
 - the objects of the providers that those kinds reference, at the version
   that the contract label of their definition gives;
 - the definitions of those kinds, from the store of definitions of the host,
