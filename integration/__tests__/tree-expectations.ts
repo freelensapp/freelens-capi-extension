@@ -35,6 +35,7 @@ export const TREE_CLUSTERS: Readonly<Record<string, string>> = {
   healthy: "freelens-capi-healthy",
   "machine-pool-without-machines": "freelens-capi-pool-without-machines",
   "machine-pools": "freelens-capi-machine-pools",
+  "machine-states": "freelens-capi-machine-states",
   "kamaji-deleting": "freelens-capi-kamaji-deleting",
   "kamaji-healthy": "freelens-capi-kamaji-healthy",
   "kamaji-not-ready": "freelens-capi-kamaji-not-ready",
@@ -109,6 +110,41 @@ Cluster freelens-capi-healthy
   Health checks
     MachineHealthCheck freelens-capi-healthy-d2lgq
     MachineHealthCheck freelens-capi-healthy-md-0-m9x7h
+`,
+  // The set of SPEC-0008, P9, written by hand from `healthy`: a second control plane Machine and a third worker, and no
+  // node of the health checks, which the topology of its Cluster turns off.
+  "machine-states": `
+Cluster freelens-capi-machine-states
+  DevCluster freelens-capi-machine-states-8fgcf (infrastructure cluster)
+  KubeadmControlPlane freelens-capi-machine-states-x7k2p
+    Machine freelens-capi-machine-states-x7k2p-s2dzf
+      DevMachine freelens-capi-machine-states-x7k2p-s2dzf (infrastructure machine)
+      KubeadmConfig freelens-capi-machine-states-x7k2p-s2dzf
+    Machine freelens-capi-machine-states-x7k2p-x5pdq
+      DevMachine freelens-capi-machine-states-x7k2p-x5pdq (infrastructure machine)
+      KubeadmConfig freelens-capi-machine-states-x7k2p-x5pdq
+    Templates
+      DevMachineTemplate freelens-capi-machine-states-rclml (template)
+  Workers
+    MachineDeployment freelens-capi-machine-states-md-0-h6t4w
+      MachineSet freelens-capi-machine-states-md-0-h6t4w-n8vkb
+        Machine freelens-capi-machine-states-md-0-h6t4w-n8vkb-9tqlz
+          DevMachine freelens-capi-machine-states-md-0-h6t4w-n8vkb-9tqlz (infrastructure machine)
+          KubeadmConfig freelens-capi-machine-states-md-0-h6t4w-n8vkb-9tqlz
+        Machine freelens-capi-machine-states-md-0-h6t4w-n8vkb-d7rjw
+          DevMachine freelens-capi-machine-states-md-0-h6t4w-n8vkb-d7rjw (infrastructure machine)
+          KubeadmConfig freelens-capi-machine-states-md-0-h6t4w-n8vkb-d7rjw
+        Machine freelens-capi-machine-states-md-0-h6t4w-n8vkb-g4mcx
+          DevMachine freelens-capi-machine-states-md-0-h6t4w-n8vkb-g4mcx (infrastructure machine)
+          KubeadmConfig freelens-capi-machine-states-md-0-h6t4w-n8vkb-g4mcx
+      Templates
+        DevMachineTemplate freelens-capi-machine-states-md-0-xp9c7 (template)
+        KubeadmConfigTemplate freelens-capi-machine-states-md-0-2wh2v
+  ClusterClass quick-start
+  Add-ons
+    ClusterResourceSet cni-kindnet
+      ConfigMap cni-kindnet [applied]
+    ClusterResourceSetBinding freelens-capi-machine-states
 `,
   // The Kamaji sets of SPEC-0028: the KamajiControlPlane a leaf, which names no template and makes no Machine, and no
   // node of the TenantControlPlane, an object of Kamaji that no field of the contract names (P13); the workers of a
@@ -743,6 +779,51 @@ export const EXPECTED_MARKS: Readonly<Record<string, readonly ExpectedMarks[]>> 
       "KubeadmConfigTemplate freelens-capi-healthy-md-0-2wh2v",
       "ClusterResourceSetBinding freelens-capi-healthy",
     ),
+  ],
+  // The set of SPEC-0008, P9, as the rules of SPEC-0003 read it. The certificates and the older kubelet touch no
+  // health: `UpToDate` is the rollout of the owner, never an issue of the Machine, so those three Machines are Healthy
+  // and Idle, and the KubeadmControlPlane Healthy while it rolls out and scales up. The Machine whose Node is gone is
+  // Unhealthy, and reads Provisioning too, as every Machine that is not available within its threshold does (SPEC-0003,
+  // D3), which on the cluster of the definitions, where the apply creates it, is the whole window of a session. With
+  // it and the draining Machine, which has no health, one worker of the two asked is available: the MachineSet, the
+  // MachineDeployment and the Cluster are Unhealthy.
+  "machine-states": [
+    {
+      text: "Cluster freelens-capi-machine-states",
+      health: "Unhealthy",
+      tones: IN_FLIGHT,
+      activities: ["Provisioning", "Rolling out", "Scaling up", "Scaling down"],
+    },
+    {
+      text: "KubeadmControlPlane freelens-capi-machine-states-x7k2p",
+      health: "Healthy",
+      tones: OK,
+      activities: ["Rolling out", "Scaling up"],
+    },
+    {
+      text: "MachineDeployment freelens-capi-machine-states-md-0-h6t4w",
+      health: "Unhealthy",
+      tones: IN_FLIGHT,
+      activities: ["Provisioning", "Rolling out", "Scaling down"],
+    },
+    {
+      text: "MachineSet freelens-capi-machine-states-md-0-h6t4w-n8vkb",
+      health: "Unhealthy",
+      tones: IN_FLIGHT,
+      activities: ["Provisioning", "Scaling down"],
+    },
+    ...healthyIdle(
+      "Machine freelens-capi-machine-states-x7k2p-s2dzf",
+      "Machine freelens-capi-machine-states-x7k2p-x5pdq",
+      "Machine freelens-capi-machine-states-md-0-h6t4w-n8vkb-9tqlz",
+    ),
+    {
+      text: "Machine freelens-capi-machine-states-md-0-h6t4w-n8vkb-g4mcx",
+      health: "Unhealthy",
+      tones: IN_FLIGHT,
+      activities: ["Provisioning"],
+    },
+    ...deleting("Machine freelens-capi-machine-states-md-0-h6t4w-n8vkb-d7rjw"),
   ],
   "machine-without-node": [
     {

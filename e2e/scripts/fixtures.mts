@@ -173,24 +173,41 @@ export const PROBE_TIME_WORDS = [
   "Last successful probe at ",
 ] as const;
 
-const PROBE_TIMES = new RegExp(
-  `(${PROBE_TIME_WORDS.join("|")})(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2}))`,
+// The words that core writes before the time at which the drain of the Node of a deleting Machine started, in the
+// message of its `Deleting` while Pods hold the drain, which its deprecated `DrainingSucceeded` and `Ready` repeat
+// (core/reconcilers/machine/drain/drain.go:474; core/reconcilers/machine/machine_controller.go:544, 939-942; SPEC-0008,
+// P9). That time is `status.deletion.nodeDrainStartTime` of the Machine, which a shift moves, so the one in the message
+// moves with it, matched by its own words alone.
+export const DRAIN_TIME_WORDS = ["Drain not completed yet (started at "] as const;
+
+// The words after which a time inside a text moves as the time of a field: those of the probes and those of the drain.
+const KNOWN_TIME_WORDS: readonly string[] = [...PROBE_TIME_WORDS, ...DRAIN_TIME_WORDS];
+
+// Words as a part of a pattern, the characters that a pattern reads as its own escaped, such as the bracket of the
+// words of the drain.
+function asPattern(words: string): string {
+  return words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+const KNOWN_TIMES = new RegExp(
+  `(${KNOWN_TIME_WORDS.map(asPattern).join("|")})(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2}))`,
   "g",
 );
 
-// A text with the time after each of PROBE_TIME_WORDS changed by `change`, when it is a time.
-function withProbeTimes(text: string, change: (time: string) => string): string {
-  return text.replace(PROBE_TIMES, (whole, words: string, time: string) =>
+// A text with the time after each of the words that a shift knows changed by `change`, when it is a time.
+function withKnownTimes(text: string, change: (time: string) => string): string {
+  return text.replace(KNOWN_TIMES, (whole, words: string, time: string) =>
     isTime(time) ? words + change(time) : whole,
   );
 }
 
 // A value with every time moved by a number of seconds: every string that is a time, wherever it is, keys
-// left as they are, and the time of the last probe that succeeded inside a message of core.
+// left as they are, and, inside a message of core, the time of the last probe that succeeded and the time at which a
+// drain started.
 export function shiftTimes<Value>(value: Value, seconds: number): Value {
   if (typeof value === "string") {
     return (
-      isTime(value) ? shiftTime(value, seconds) : withProbeTimes(value, (time) => shiftTime(time, seconds))
+      isTime(value) ? shiftTime(value, seconds) : withKnownTimes(value, (time) => shiftTime(time, seconds))
     ) as Value;
   }
   if (Array.isArray(value)) return value.map((item) => shiftTimes(item, seconds)) as Value;
@@ -201,10 +218,10 @@ export function shiftTimes<Value>(value: Value, seconds: number): Value {
 }
 
 // The paths of the strings that hold a time inside a text, which no shift reaches: every time but the one after the
-// words of PROBE_TIME_WORDS, which a shift moves.
+// words of PROBE_TIME_WORDS and of DRAIN_TIME_WORDS, which a shift moves.
 export function timesInsideText(value: unknown, path = ""): string[] {
   if (typeof value === "string") {
-    return !isTime(value) && TIME_INSIDE.test(withProbeTimes(value, () => "")) ? [path] : [];
+    return !isTime(value) && TIME_INSIDE.test(withKnownTimes(value, () => "")) ? [path] : [];
   }
   if (Array.isArray(value)) return value.flatMap((item, index) => timesInsideText(item, `${path}[${index}]`));
   if (isRecord(value)) return Object.entries(value).flatMap(([key, item]) => timesInsideText(item, `${path}.${key}`));

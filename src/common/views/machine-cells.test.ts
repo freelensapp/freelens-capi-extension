@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MACHINE_STATES } from "../../../integration/__tests__/machine-expectations";
 import { CAPTURE, fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
 import { providerDeployment, providersOf, READ_NO_DEPLOYMENT, source } from "../../../test/provider-sources";
 import { withCondition, withMetadata, withoutCondition, withSpec, withStatus } from "../../../test/status-objects";
@@ -24,10 +25,10 @@ import type { ContextIndex, MachineRow } from "./context";
 import type { ProvidersObjects } from "./providers";
 import type { ReadEvent } from "./read-state";
 
-// The cases of SPEC-0008, "Tests", "Unit", `machine-cells.test.ts`, the part of the first pull request: the cells of
-// the list (P3, P4, "The list") from the Machines of the fixtures of SPEC-0002 and what the status model gives them,
-// and from made-up statuses for what no fixture holds, the mark Gone, the differing versions and the marks of
-// `UpToDate` (the fixture set of P9 comes in the third pull request).
+// The cases of SPEC-0008, "Tests", "Unit", `machine-cells.test.ts`: the cells of the list (P3, P4, "The list") from the
+// Machines of the fixtures of SPEC-0002 and what the status model gives them, from made-up statuses for the mark Gone,
+// the differing versions and the marks of `UpToDate` on a Machine of `healthy`, and, last, from the fixture set of P9,
+// `machine-states`, which holds those states as the controllers write them.
 
 const KINDS = [
   "Cluster",
@@ -577,6 +578,225 @@ describe("the context of a Machine (machineRowOf)", () => {
     expect(memo.computed).toBe(3);
     machineRowOf(controllers, machine, CAPTURE, memo);
     expect(memo.computed).toBe(3);
+  });
+});
+
+describe("from the set of P9 (SPEC-0008, P9)", () => {
+  const { certificatesSoon, certificatesExpired, outdated, nodeGone, draining } = MACHINE_STATES.machines;
+  const P9 = MACHINE_STATES.state;
+  // Its five Machines, in the default order of the list: the control plane first, then by name.
+  const ORDER = [certificatesSoon, certificatesExpired, outdated, draining, nodeGone];
+  const GONE_MESSAGE = `Node ${nodeGone} has been deleted while the Machine still exists`;
+  const cellsOf = (name: string) => rowCells(rowOf(P9, name));
+
+  // The rows of the set in an order: sorted by what the callback of a column returns, as the host compares it.
+  function sortedBy(sort: (name: string) => number | string | readonly string[]): string[] {
+    return [...ORDER].reverse().sort((one, other) => {
+      const [x, y] = [sort(one), sort(other)].map((value) => (typeof value === "number" ? value : String(value)));
+
+      return x === y ? 0 : x < y ? -1 : 1;
+    });
+  }
+
+  it("each column of its five Machines: the Cluster a link, the Role, the Node, the Version with its mark, the Activity, the Condition and the Status", () => {
+    expect(
+      rowsOf([P9])
+        .map((row) => row.machine.metadata.name)
+        .sort(),
+    ).toEqual([...ORDER].sort());
+    expect(
+      ORDER.map((name) => {
+        const cells = cellsOf(name);
+
+        return [
+          `${cells.cluster.text}${cells.cluster.link ? " (link)" : ""}`,
+          cells.role.text,
+          `${cells.node.text}${cells.node.gone ? " Gone" : ""}`,
+          `${cells.version.text}${cells.version.mark === undefined ? "" : ` [${cells.version.mark.word}]`}`,
+          cells.activity.marks.map((mark) => mark.word).join(", "),
+          cells.health.mark?.word ?? "N/A",
+          cells.status.text,
+        ];
+      }),
+    ).toEqual([
+      ...[certificatesSoon, certificatesExpired].map((name) => [
+        `${MACHINE_STATES.cluster} (link)`,
+        "Control plane",
+        name,
+        "v1.37.0 [Not up to date]",
+        "Idle",
+        "Healthy",
+        "Ready",
+      ]),
+      [
+        `${MACHINE_STATES.cluster} (link)`,
+        "Worker",
+        outdated,
+        "wanted v1.37.0, reported v1.36.4 [Updating]",
+        "Idle",
+        "Healthy",
+        "Ready",
+      ],
+      [
+        `${MACHINE_STATES.cluster} (link)`,
+        "Worker",
+        draining,
+        "v1.37.0",
+        "Deleting",
+        "N/A",
+        "Deleting: Machine deletion in progress, stage: DrainingNode",
+      ],
+      [
+        `${MACHINE_STATES.cluster} (link)`,
+        "Worker",
+        `${nodeGone} Gone`,
+        "v1.37.0",
+        "Provisioning",
+        "Unhealthy",
+        `NodeHealthy: ${GONE_MESSAGE}`,
+      ],
+    ]);
+  });
+
+  it("the Node with the mark Gone and the message of NodeHealthy in its tooltip, the Machine still Running, and no mark on the other four", () => {
+    const row = rowOf(P9, nodeGone);
+
+    expect(nodeCell(row.machine, row.conditions)).toEqual({
+      text: nodeGone,
+      gone: true,
+      tooltip: ["Gone: NodeHealthy is False, NodeDeleted.", GONE_MESSAGE],
+      sort: nodeGone,
+    });
+    expect(fieldsOf(row.machine.status)?.phase).toBe("Running");
+    expect(row.status.health).toMatchObject({ health: "Unhealthy" });
+    for (const name of ORDER.filter((each) => each !== nodeGone)) {
+      expect(cellsOf(name).node, name).toEqual({ text: name, gone: false, tooltip: [], sort: name });
+    }
+  });
+
+  it("both versions, wanted v1.37.0 and reported v1.36.4, with the mark Updating in the tone of progress, the message of the controller in the tooltip", () => {
+    expect(cellsOf(outdated).version).toEqual({
+      text: "wanted v1.37.0, reported v1.36.4",
+      wanted: "v1.37.0",
+      reported: "v1.36.4",
+      mark: { word: "Updating", tone: "info" },
+      // The project writes each reason of `UpToDate` as an item of a list, and the cell shows its first line as written.
+      tooltip: [
+        "Wanted: v1.37.0",
+        "Reported: v1.36.4",
+        "Updating: * Node.status.nodeInfo.kubeletVersion v1.36.4, v1.37.0 required",
+      ],
+    });
+  });
+
+  it("the mark Not up to date of the control plane Machines, in the tone of a warning, with the first line of its message, the version shown once", () => {
+    for (const name of [certificatesSoon, certificatesExpired]) {
+      expect(cellsOf(name).version, name).toEqual({
+        text: "v1.37.0",
+        wanted: "v1.37.0",
+        reported: "v1.37.0",
+        mark: { word: "Not up to date", tone: "warning" },
+        tooltip: ["Wanted: v1.37.0", "Reported: v1.37.0", "Not up to date: * Certificates will expire soon"],
+      });
+    }
+    // The two workers whose UpToDate is True carry no mark.
+    for (const name of [draining, nodeGone]) expect(cellsOf(name).version.mark, name).toBeUndefined();
+  });
+
+  it("the Condition N/A of the draining Machine with the stage DrainingNode for its tooltip, its Activity Deleting, and its Status the headline of its Ready, which holds no time", () => {
+    const row = rowOf(P9, draining);
+    const cells = rowCells(row);
+
+    expect(cells.health).toMatchObject({ mark: undefined, none: "deleting", deletingStage: "DrainingNode", sort: 4 });
+    // Deleting since the start of its deletion, within its 15 minutes at the capture.
+    expect(cells.activity).toEqual({
+      marks: [{ word: "Deleting", tone: "terminated", since: { state: "written", text: "2025-12-31T23:59:48Z" } }],
+      sort: 0,
+    });
+    expect(fieldsOf(row.machine.metadata)?.deletionTimestamp).toBe("2025-12-31T23:59:48Z");
+    expect(cells.status).toEqual({
+      text: "Deleting: Machine deletion in progress, stage: DrainingNode",
+      lines: [{ indentation: 0, text: "* Deleting: Machine deletion in progress, stage: DrainingNode" }],
+      reported: true,
+    });
+    // No other Machine of the set is deleting, so none has a stage.
+    for (const name of ORDER.filter((each) => each !== draining)) {
+      expect(cellsOf(name).health.deletingStage, name).toBeUndefined();
+    }
+  });
+
+  it("the sort orders over its five rows: the Cluster column, the Role, the Node with none last, the Version, the Activity, the Condition and the Status", () => {
+    const sorts = (name: string) => cellsOf(name);
+
+    // The Cluster column: the triple of the Cluster, the Role and the name, the default order.
+    expect(sortedBy((name) => sorts(name).cluster.sort)).toEqual(ORDER);
+    expect(ORDER.map((name) => sorts(name).cluster.sort)).toEqual([
+      [MACHINE_STATES.cluster, "0", certificatesSoon],
+      [MACHINE_STATES.cluster, "0", certificatesExpired],
+      [MACHINE_STATES.cluster, "1", outdated],
+      [MACHINE_STATES.cluster, "1", draining],
+      [MACHINE_STATES.cluster, "1", nodeGone],
+    ]);
+    // The Role: the control plane first.
+    expect(ORDER.map((name) => sorts(name).role.sort)).toEqual([0, 0, 1, 1, 1]);
+    // The Node: by its name, the gone one where its name puts it, and a Machine with none after them all.
+    expect(sortedBy((name) => sorts(name).node.sort)).toEqual([
+      outdated,
+      draining,
+      nodeGone,
+      certificatesSoon,
+      certificatesExpired,
+    ]);
+    expect(
+      [...ORDER.map((name) => sorts(name).node.sort), rowCells(rowOf("machine-without-node", WITHOUT_NODE)).node.sort]
+        .sort()
+        .at(-1),
+    ).toBe("\uffff");
+    // The Version: the cell keeps the version wanted apart from the one reported, which differs on one row alone;
+    // the page sorts on the first (machines-page-v1beta2.test.tsx).
+    expect(ORDER.map((name) => sorts(name).version.wanted)).toEqual(ORDER.map(() => "v1.37.0"));
+    expect(ORDER.filter((name) => sorts(name).version.reported !== sorts(name).version.wanted)).toEqual([outdated]);
+    // The Activity: Deleting first, then Provisioning, the Idle ones last (SPEC-0004, P28).
+    expect(ORDER.map((name) => sorts(name).activity.sort)).toEqual([
+      ACTIVITY_ORDER.length + 1,
+      ACTIVITY_ORDER.length + 1,
+      ACTIVITY_ORDER.length + 1,
+      ACTIVITY_ORDER.indexOf("Deleting"),
+      ACTIVITY_ORDER.indexOf("Provisioning"),
+    ]);
+    expect(sortedBy((name) => sorts(name).activity.sort).slice(0, 2)).toEqual([draining, nodeGone]);
+    // The Condition: the worst first, Unhealthy, then the three Healthy, then the Machine with no health.
+    expect(ORDER.map((name) => sorts(name).health.sort)).toEqual([3, 3, 3, 4, 0]);
+    expect(sortedBy((name) => sorts(name).health.sort).at(0)).toBe(nodeGone);
+    expect(sortedBy((name) => sorts(name).health.sort).at(-1)).toBe(draining);
+    // The Status: by its text.
+    expect(sortedBy((name) => sorts(name).status.text).slice(0, 2)).toEqual([draining, nodeGone]);
+  });
+
+  it("the search words: Gone, Updating, Not up to date, the provider ID and the version reported, each on the rows that show it", () => {
+    const matching = (word: string) => ORDER.filter((name) => cellsOf(name).search.includes(word));
+
+    expect(matching("Gone")).toEqual([nodeGone]);
+    expect(matching("Updating")).toEqual([outdated]);
+    expect(matching("Not up to date")).toEqual([certificatesSoon, certificatesExpired]);
+    expect(matching("v1.36.4")).toEqual([outdated]);
+    expect(matching("v1.37.0")).toEqual(ORDER);
+    for (const name of ORDER) expect(matching(`docker:////${name}`), name).toEqual([name]);
+    // The words of the state columns, the filter by state of the list (P3).
+    expect(matching("Unhealthy")).toEqual([nodeGone]);
+    expect(matching("Deleting")).toEqual([draining]);
+    expect(matching("Provisioning")).toEqual([nodeGone]);
+    expect(matching("Healthy")).toEqual([certificatesSoon, certificatesExpired, outdated]);
+    expect(cellsOf(draining).search).toEqual([
+      MACHINE_STATES.cluster,
+      "Worker",
+      draining,
+      `docker:////${draining}`,
+      "v1.37.0",
+      "v1.37.0",
+      "Deleting",
+      "Deleting: Machine deletion in progress, stage: DrainingNode",
+    ]);
   });
 });
 

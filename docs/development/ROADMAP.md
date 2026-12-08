@@ -49,6 +49,14 @@ Exit of M1: on a management cluster, a user sees every Cluster live, its
 health with the reason, and the tree of each one, in a dark and in a light
 theme.
 
+Review of M1: the maintainer approved the milestone on 2026-12-08, by their
+word and with no session in the application. The specs approved under the
+delegation for M1, SPEC-0002 to SPEC-0007 and SPEC-0028, stand as they were
+approved, with the decisions that their "Notes and deviations" list. What the
+pass before the review left to a person was not walked together: those points
+stay proposals for later, none of them blocking, and M2 started on that
+approval.
+
 ### M2 - Every kind (read-only)
 
 | Feature                                                                                                                                                                                                                                                                   | Spec                                        | Status                     |

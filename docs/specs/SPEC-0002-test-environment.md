@@ -8,6 +8,9 @@
 - **Dependencies:** [SPEC-0001](SPEC-0001-reconnaissance.md)
 - **Approval:** Approved on 2026-11-22 under the maintainer's delegation for
   the work inside M1; it is reviewed with the rest of M1 at its review
+- **Review of M1:** the maintainer approved M1 on 2026-12-08, by their word and
+  with no session in the application, and with it this spec as it was approved
+  under the delegation ([ROADMAP.md](../development/ROADMAP.md), M1)
 
 ## Goal
 
@@ -567,3 +570,10 @@ fixtures, and the jobs of CI of the two tiers.
   node takes and one scaled to none, and one that carries none, for the
   availability of the controllers on every view; they are no fixture of a state
   (SPEC-0006, P21).
+- Amended by SPEC-0008, while implementing P9: a second set written by hand,
+  `machine-states`, which a capture of every state leaves out, as it leaves out
+  `machine-pool-without-machines` (`HAND_WRITTEN_STATES` of the scripts); and a
+  time inside a text accepted and moved with the times of the fields after the
+  words of the drain, `Drain not completed yet (started at`
+  (`DRAIN_TIME_WORDS`), as after the words of the probes, every other time
+  inside a text still refused (SPEC-0008, "Changes to the approved specs").

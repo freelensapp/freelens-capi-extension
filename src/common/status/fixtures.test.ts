@@ -173,6 +173,8 @@ const STATES = [
   "machine-pool-without-machines",
   "remediation",
   "no-status",
+  // The set of SPEC-0008, P9, written by hand.
+  "machine-states",
   // The Kamaji sets of SPEC-0028, captured from the provider (P1).
   "kamaji-provisioning",
   "kamaji-healthy",
@@ -1397,6 +1399,269 @@ describe("With MachinePools only, written by hand", () => {
       notes: ["machine-pools-unknown"],
     });
   });
+});
+
+describe("The states of a Machine, written by hand (SPEC-0008, P9)", () => {
+  const set = fixture("machine-states");
+  const cluster = only(set, "Cluster");
+  const controlPlane = only(set, "KubeadmControlPlane", CONTROL_PLANE);
+  const deployment = only(set, "MachineDeployment");
+  const machineSet = only(set, "MachineSet");
+  const controlPlaneMachines = set.controlledBy(controlPlane, "Machine");
+  const workers = set.machinesOf(deployment) ?? [];
+  const draining = workers.find((each) => each.metadata.deletionTimestamp !== undefined) as KubeObject;
+  const gone = workers.find((each) => conditionOf(each, "NodeHealthy")?.reason === "NodeDeleted") as KubeObject;
+  const outdated = workers.find((each) => conditionOf(each, "UpToDate")?.status === "False") as KubeObject;
+
+  function machinesHave() {
+    expectReachable(cluster);
+    expect(set.ofKind("MachineHealthCheck")).toEqual([]);
+    expect(controlPlaneMachines.map(name)).toHaveLength(2);
+    expect(workers.map(name)).toHaveLength(3);
+    expect(new Set([draining, gone, outdated].map(name)).size).toBe(3);
+    for (const machine of [...controlPlaneMachines, ...workers]) expectNoCondition(machine, "HealthCheckSucceeded");
+  }
+
+  // The control plane Machines, their certificates inside the threshold of 30 days of their control plane, one of them
+  // past its date, and the worker whose kubelet reports the version before: ready and available, not up to date.
+  function notUpToDateHave() {
+    machinesHave();
+    expect(path(controlPlane, "spec", "rollout", "before", "certificatesExpiryDays")).toBe(30);
+    expect(
+      controlPlaneMachines.map((machine) =>
+        Math.round((instantOf(path(machine, "status", "certificatesExpiryDate")) - CAPTURE) / (24 * 3600 * SECOND)),
+      ),
+    ).toEqual([20, -2]);
+    for (const machine of controlPlaneMachines) expectCondition(machine, "UpToDate", "False", "NotUpToDate");
+    expectCondition(outdated, "UpToDate", "False", "Updating");
+    expect(path(outdated, "spec", "version")).toBe("v1.37.0");
+    expect(path(outdated, "status", "nodeInfo", "kubeletVersion")).toBe("v1.36.4");
+    for (const machine of [...controlPlaneMachines, outdated]) {
+      expectCondition(machine, "Ready", "True");
+      expectCondition(machine, "Available", "True");
+      expectCondition(machine, "Updating", "False");
+      expect(hasNode(machine)).toBe(true);
+    }
+  }
+
+  // The worker whose Node is gone: still Running, with the Node that it had, older than the threshold of a Machine.
+  function goneHas() {
+    machinesHave();
+    expectCondition(gone, "NodeHealthy", "False", "NodeDeleted");
+    expectCondition(gone, "NodeReady", "False", "NodeDeleted");
+    expectCondition(gone, "Ready", "False");
+    expectCondition(gone, "Available", "False", "NotReady");
+    expect(path(gone, "status", "phase")).toBe("Running");
+    expect(hasNode(gone)).toBe(true);
+    expect(CAPTURE - created(gone)).toBeGreaterThan(MACHINE);
+  }
+
+  // The worker whose drain is in progress, the one that the scale down takes.
+  function drainingHas() {
+    machinesHave();
+    expect(Object.keys(draining.metadata.annotations ?? {})).toEqual(["cluster.x-k8s.io/delete-machine"]);
+    expectCondition(draining, "Deleting", "True", "DrainingNode");
+    expectCondition(draining, "Ready", "False");
+    expect(instantOf(path(draining, "status", "deletion", "nodeDrainStartTime"))).toBe(deleted(draining));
+    expect(String(conditionOf(draining, "Deleting")?.message).split("\n")).toHaveLength(3);
+    expect(CAPTURE - deleted(draining)).toBeLessThan(DELETION);
+  }
+
+  function ownersHave() {
+    goneHas();
+    drainingHas();
+    notUpToDateHave();
+    for (const owner of [machineSet, deployment]) {
+      expect(path(owner, "spec", "replicas")).toBe(2);
+      expect(path(owner, "status", "replicas")).toBe(3);
+      expect(path(owner, "status", "availableReplicas")).toBe(1);
+      expectCondition(owner, "ScalingDown", "True");
+      expectCondition(owner, "ScalingUp", "False");
+      expectCondition(owner, "MachinesReady", "False");
+      expectCondition(owner, "MachinesUpToDate", "False");
+      expectCondition(owner, "Remediating", "False");
+    }
+    expectCondition(deployment, "Available", "False", "NotAvailable");
+    expectCondition(deployment, "RollingOut", "True");
+  }
+
+  function controlPlaneHas() {
+    notUpToDateHave();
+    expect(path(controlPlane, "spec", "replicas")).toBe(3);
+    expect(path(controlPlane, "status", "replicas")).toBe(2);
+    expect(path(controlPlane, "status", "upToDateReplicas")).toBe(0);
+    expectCondition(controlPlane, "Available", "True");
+    expectCondition(controlPlane, "MachinesReady", "True");
+    expectCondition(controlPlane, "MachinesUpToDate", "False");
+    expectCondition(controlPlane, "RollingOut", "True");
+    expectCondition(controlPlane, "ScalingUp", "True");
+    expectCondition(controlPlane, "ScalingDown", "False");
+  }
+
+  function clusterHas() {
+    ownersHave();
+    controlPlaneHas();
+    expectCondition(cluster, "Available", "False", "NotAvailable");
+    expectCondition(cluster, "ControlPlaneAvailable", "True");
+    expectCondition(cluster, "WorkersAvailable", "False");
+    expectCondition(cluster, "ControlPlaneMachinesReady", "True");
+    expectCondition(cluster, "WorkerMachinesReady", "False");
+    for (const type of ["RollingOut", "ScalingUp", "ScalingDown"]) expectCondition(cluster, type, "True");
+    expectCondition(cluster, "Remediating", "False");
+  }
+
+  it("the Machines whose certificates are inside the threshold or expired, and the one whose kubelet is older: Healthy and Idle, UpToDate no issue of their health but the note of P4", () => {
+    notUpToDateHave();
+    for (const machine of [...controlPlaneMachines, outdated]) {
+      for (const now of [CAPTURE, PAST]) {
+        expect(read(set.statusOf(machine, now)), name(machine)).toEqual({
+          health: "Healthy",
+          issues: [],
+          tone: "health",
+          activities: ["Idle"],
+          marks: [],
+          // A Machine writes no RollingOut: what is pending on it is the note of P4, whoever rolls it out.
+          notes: ["machines-differ-from-spec"],
+        });
+      }
+    }
+  });
+
+  it("the Machine whose Node is gone, older than its threshold: Unhealthy from its Node, Idle, never Provisioning again", () => {
+    goneHas();
+    for (const now of [CAPTURE, PAST]) {
+      expect(read(set.statusOf(gone, now))).toEqual({
+        health: "Unhealthy",
+        issues: ["Available", "NodeHealthy", "NodeReady"],
+        tone: "health",
+        activities: ["Idle"],
+        marks: [],
+        notes: [],
+      });
+    }
+  });
+
+  // On the cluster of the definitions the apply creates its Cluster too, whose first 30 minutes, the floor of the
+  // threshold, hold its Provisioning for the window of a session; this case holds the Cluster past them, so that the
+  // 600 s of the Machine alone decide.
+  it("the same Machine created a minute before, in a Cluster past its first 30 minutes: Provisioning too, within its own 600 s (D3)", () => {
+    goneHas();
+    const applied = set.with(gone, {
+      ...gone,
+      metadata: { ...gone.metadata, creationTimestamp: CAPTURE_TIME },
+    });
+    const machine = applied.named("Machine", gone.metadata.name) as KubeObject;
+
+    expect(read(applied.statusOf(machine, CAPTURE + 60 * SECOND))).toEqual({
+      health: "Unhealthy",
+      issues: ["Available", "NodeHealthy", "NodeReady"],
+      tone: `progress by Provisioning until ${offset(CAPTURE + MACHINE)}`,
+      activities: [`Provisioning Progressing since ${offset(CAPTURE)}`],
+      marks: [],
+      notes: [],
+    });
+  });
+
+  for (const [label, now, tone] of [
+    ["at the capture", CAPTURE, "terminated"],
+    ["past 15 minutes of its deletion", PAST, "warning"],
+  ] as const) {
+    it(`the Machine whose drain is in progress, ${label}: no health, Deleting alone, at the stage DrainingNode, in the tone ${tone}`, () => {
+      drainingHas();
+      const status = set.statusOf(draining, now);
+
+      expect(read(status)).toEqual({
+        health: "none: deleting",
+        issues: [],
+        tone: "health",
+        activities: [`Deleting Progressing since ${offset(deleted(draining))}`],
+        marks: [],
+        notes: [],
+      });
+      expect(activitiesOf(status)[0]).toMatchObject({ tone, condition: { type: "Deleting", reason: "DrainingNode" } });
+    });
+  }
+
+  for (const [label, now] of [
+    ["at the capture", CAPTURE],
+    ["past the thresholds", PAST],
+  ] as const) {
+    it(`its KubeadmControlPlane, ${label}: Healthy, in the tone of its health, Rolling out and Scaling up from its conditions, ${now === CAPTURE ? "Rolling out in the tone of progress, Scaling up, from its first status, past its threshold" : "each in the tone of a warning"}`, () => {
+      controlPlaneHas();
+      const status = set.statusOf(controlPlane, now);
+
+      expect(read(status)).toEqual({
+        health: "Healthy",
+        issues: [],
+        // A Healthy object keeps the tone of its health, whatever it does (D2).
+        tone: "health",
+        activities: [
+          `Rolling out Progressing since ${offset(transition(controlPlane, "RollingOut"))}`,
+          `Scaling up Progressing since ${offset(transition(controlPlane, "ScalingUp"))}`,
+        ],
+        marks: [],
+        notes: [],
+      });
+      // Its Scaling up started with its first status, more than 600 s before the capture, in a Cluster that the
+      // fixtures of the unit cases hold past its first 30 minutes: a warning at the capture already.
+      expect(activitiesOf(status).map((activity) => activity.tone)).toEqual(
+        now === CAPTURE ? ["progress", "warning"] : ["warning", "warning"],
+      );
+    });
+
+    it(`its MachineSet, ${label}: Unhealthy, one Machine available of the two asked, Scaling down in the tone of ${now === CAPTURE ? "progress" : "a warning"}`, () => {
+      ownersHave();
+      expect(read(set.statusOf(machineSet, now))).toEqual({
+        health: "Unhealthy",
+        issues: ["MachinesReady"],
+        tone:
+          now === CAPTURE
+            ? `progress by Scaling down until ${offset(transition(machineSet, "ScalingDown") + DELETION)}`
+            : "warning by Scaling down",
+        activities: [`Scaling down Progressing since ${offset(transition(machineSet, "ScalingDown"))}`],
+        marks: [],
+        // A MachineSet writes no RollingOut: the older kubelet of its Machine is the note of P4.
+        notes: ["machines-differ-from-spec"],
+      });
+    });
+
+    it(`its MachineDeployment, ${label}: Unhealthy from Available, Rolling out through the older kubelet and Scaling down, in the tone of ${now === CAPTURE ? "progress" : "a warning"} of the scale down, the last to pass its threshold`, () => {
+      ownersHave();
+      expect(read(set.statusOf(deployment, now))).toEqual({
+        health: "Unhealthy",
+        issues: ["MachinesReady"],
+        tone:
+          now === CAPTURE
+            ? `progress by Scaling down until ${offset(transition(deployment, "ScalingDown") + DELETION)}`
+            : "warning by Scaling down",
+        activities: [
+          `Rolling out Progressing since ${offset(transition(deployment, "RollingOut"))}`,
+          `Scaling down Progressing since ${offset(transition(deployment, "ScalingDown"))}`,
+        ],
+        marks: [],
+        notes: [],
+      });
+    });
+
+    it(`its Cluster, ${label}: Unhealthy from its workers, Rolling out, Scaling up and Scaling down, in the tone of ${now === CAPTURE ? "progress" : "a warning"}`, () => {
+      clusterHas();
+      expect(read(set.statusOf(cluster, now))).toEqual({
+        health: "Unhealthy",
+        issues: ["WorkerMachinesReady"],
+        tone:
+          now === CAPTURE
+            ? `progress by Scaling down until ${offset(transition(cluster, "ScalingDown") + DELETION)}`
+            : "warning by Scaling down",
+        activities: [
+          `Rolling out Progressing since ${offset(transition(cluster, "RollingOut"))}`,
+          `Scaling up Progressing since ${offset(transition(cluster, "ScalingUp"))}`,
+          `Scaling down Progressing since ${offset(transition(cluster, "ScalingDown"))}`,
+        ],
+        marks: [],
+        notes: [],
+      });
+    });
+  }
 });
 
 describe("A remediation in progress", () => {

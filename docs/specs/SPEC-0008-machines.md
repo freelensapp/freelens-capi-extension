@@ -1044,6 +1044,13 @@ Three, as the views of M1 came (ROADMAP.md, M1):
 - SPEC-0007: the pass gains the page of the Machines, its details, the filter
   of P2 and the panel in the host, in a dark and in a light theme, on the set
   of P9 among the others, and the restricted session walks them.
+- SPEC-0002, "The fixtures" and "Tests", added while implementing P9 under the
+  delegation for M2: the set of P9 is a second set written by hand, which a
+  capture of every state leaves out (`HAND_WRITTEN_STATES`), where SPEC-0002
+  has one; and the sets hold one more time inside a text, after the words of
+  the drain, `Drain not completed yet (started at` (`DRAIN_TIME_WORDS`), which a
+  shift moves as it moves the times after the words of the probes. The Notes of
+  SPEC-0002 record it as amended by this spec.
 
 ## Notes and deviations
 
@@ -1567,8 +1574,137 @@ P5 and P6 (`src/common/views/machine-details.ts`, with the field of P5 in
 P7 (`src/renderer/reads/cluster-namespace-read.ts`), and, of P8, the links of
 the sections Bootstrap and Infrastructure, with the owners and the control
 planes of "What the view reads" among the dependent stores of the page
-(`src/renderer/reads/page-stores.ts`). P9 comes with the third, with the
-sessions in Freelens.
+(`src/renderer/reads/page-stores.ts`). P9 comes with the third, in two parts: its
+fixture set first, then the sessions in Freelens.
+
+The fixture set of P9, the first part of the third pull request:
+`integration/fixtures/machine-states/` with its README, its registration in the
+scripts (`e2e/scripts/states.mts`, `e2e/scripts/fixtures.mts`), its
+expectations where its Cluster appears (`tree-expectations.ts`,
+`overview-expectations.ts`, the row of `clusters.tests.ts`), what the list of
+the Machines shows of it (`integration/__tests__/machine-expectations.ts`), the
+unit cases that read it (`src/common/status/fixtures.test.ts`,
+`src/common/views/machine-cells.test.ts`, `test/machine-expectations.test.ts`,
+`test/environment.test.ts`) and TESTING.md, "The fixtures". Decided while
+implementing, and not by the maintainer, under the delegation for M2, each for
+the review of the milestone:
+
+- **The third pull request in two parts.** "Pull requests" lists three; the
+  third comes as two. The first part is the set of P9 alone: it adds a Cluster
+  to every session that reads every state, the overview, the Clusters, the tree
+  and the walk of the pass, whose numbers it moves, so it is reviewed and proven
+  on its own, and it needs nothing of the details of a Machine. The second part
+  is the sessions in Freelens, the walk on the real project, the pass of
+  SPEC-0007 with the new entries, TESTING.md and TRY-IT.md, and the roadmap row.
+- **Written by hand, the four states.** P9 leaves the set "captured or written
+  as the others". No state of it can be captured: the scripts reach no workload
+  cluster, where a Node is deleted and Pods hold a drain; kubeadm issues
+  certificates of a year, which a control plane with a threshold rolls as they
+  come inside it; and no Node of the scripts runs a kubelet older than the
+  `spec.version` of its Machine, which the controller reports, with `Updating`
+  not `True`, whether or not an update came before: a kubelet changed on the
+  Node, or one from an image that differs from `spec.version`. A capture of some states beside a hand for the
+  others would make one Cluster of two origins. The set is written as
+  `machine-pool-without-machines` is, from the set of `healthy`, each status
+  from the lines of the controllers at `v1.14.4` that write it, which its README
+  names for each condition and each counter. `HAND_WRITTEN_STATES` of the
+  scripts lists both sets, and a capture of every state leaves both out.
+- **What the owners report.** A status that the project could write, not the
+  Machines alone. The KubeadmControlPlane asks for three replicas and has two
+  Machines, since its webhook refuses an even number with stacked etcd; both
+  are inside its threshold, so it reports `RollingOut` and `ScalingUp`, and both
+  Machines carry `UpToDate` `False` `NotUpToDate`, the mark Not up to date of
+  P4, which no other set shows. The MachineDeployment asks for two replicas of
+  three, the draining Machine carrying `cluster.x-k8s.io/delete-machine` so
+  that the scale down takes it; the worker with the older kubelet makes it
+  report `RollingOut` too, since its controller counts every Machine whose
+  `UpToDate` is `False`, and with one worker available of two it is `Available`
+  `False`, and so is the Cluster, through `WorkersAvailable`. The set has no
+  MachineHealthCheck, which would remediate the worker whose Node is gone: the
+  topology of its Cluster turns the health checks of its class off, and no
+  Machine carries `HealthCheckSucceeded`. The threshold of the certificates is
+  in the KubeadmControlPlaneTemplate of the set too, from which the topology
+  writes the control plane.
+- **The times of the set.** Every time is an offset from the time of the set,
+  as in every set: the certificates 20 days after it and 2 days before it, which
+  the shift of the apply keeps relative with no window. The times of `healthy`
+  are moved ten minutes earlier, so that the four states begin after its
+  Cluster was healthy. The times of creation are not those of Machines whose
+  certificates are a year old, and the README says so: on the cluster of the
+  definitions the API server writes the creation of every object, and the start
+  of the deletion of the draining Machine, at the apply, so that
+  `nodeDrainStartTime`, 12 seconds before the time of the set, precedes the
+  deletion there. The message of the drain holds that time inside its text,
+  after "Drain not completed yet (started at": a shift moves it with the field,
+  through `DRAIN_TIME_WORDS` of `e2e/scripts/fixtures.mts`, as SPEC-0028, P6
+  moved the times of the probes, and every other time inside a text is still
+  refused.
+- **What the status model gives the set**, by the rules of SPEC-0003, which the
+  expectations write by hand and `src/common/status/fixtures.test.ts` proves:
+  the three Machines whose `UpToDate` is `False` Healthy and Idle, with the note
+  of SPEC-0003, P4; the KubeadmControlPlane Healthy, Rolling out and Scaling up;
+  the draining Machine with no health, Deleting; the Machine whose Node is gone
+  Unhealthy, from `NodeHealthy` and `NodeReady`; the MachineSet Unhealthy, one
+  Machine available of two, Scaling down; the MachineDeployment Unhealthy,
+  Rolling out and Scaling down; and the Cluster Unhealthy, Rolling out, Scaling
+  up and Scaling down. Seen while implementing, for the review of M2: the
+  Machine whose Node is gone reads Provisioning as well while it is within its
+  threshold, as every Machine that is not available does (SPEC-0003, D3), and
+  its owners and its Cluster through it: 600 s from its creation, or the first
+  30 minutes of its Cluster, the floor of the threshold, while they last. On the
+  cluster of the definitions the apply creates the Cluster too, and its first 30
+  minutes, not the 600 s of the Machine, make this last the whole window of a
+  session, and the expectations say so; on a real cluster such a Machine is
+  older than its threshold when its Node goes. The mark Gone of its Node does
+  not depend on it.
+- **The stories of the set, after the review of the set against the
+  controllers.** Decided while implementing, under the delegation for M2. The
+  worker with the older kubelet tells no update in place, which its `Ready`,
+  `Available`, `UpToDate` and the revision 1 of its owners would contradict: its
+  kubelet was changed on its Node out of band 50 seconds before the time of the
+  set, with `Updating` `False` since its creation, so that every other time of
+  the set stays. The `ScalingUp` of the KubeadmControlPlane is `True` from its
+  first status, since its `spec.replicas` is 3 from its creation, and its
+  deprecated `Resized` from the reconcile that first counted the second Machine,
+  since a deprecated condition takes a new time when its message changes. The
+  README lists what a real project would not hold together, and the set keeps
+  it so that the views show each state within its threshold at the time of the
+  set: the third control plane Machine, which the KubeadmControlPlane creates
+  in the reconcile that finds the two stable, left out; the rollout of the
+  control plane from 80 seconds before the time of the set, where a real
+  KubeadmControlPlane marks each Machine as soon as the Machine holds its date,
+  about 23:49:10 and 23:50:20, and would have rolled both out; the etcd member
+  of the Machine whose certificates expired 2 days before, healthy, which a real
+  member would not stay; and the times of creation, about a year later than
+  those of Machines that hold these certificates. Moving the rollout to the
+  dates, or
+  blocking the scale up on the unhealthy etcd member, would change what P9 and
+  the views show of the set; either is left to the review of M2.
+- **The first line of the message of `UpToDate`.** Seen while implementing: the
+  controllers write each reason of `UpToDate` as an item of a list, so that the
+  tooltip of the Version column, which shows the first line as written (P4),
+  reads "Not up to date: \* Certificates will expire soon" and "Updating: \*
+  Node.status.nodeInfo.kubeletVersion v1.36.4, v1.37.0 required". The unit cases
+  on the set pin the cells as the first pull request wrote them; whether the
+  mark of the list goes is left to the part that brings the details, which show
+  the same message nested.
+- **The expectations of the list alone.** `machine-expectations.ts` holds the
+  names of the set, the rows of the sets that the session opens and the default
+  order of the 51 Machines of the fixtures, each proven against the model and
+  the cells on the files, at the capture and within the 25 minutes after an
+  apply. What the details show of the set, the stages of the deletion, the tone
+  of the time left of the certificates and the sections, joins it with the unit
+  cases of the details, after the second pull request.
+
+The set passes the unit cases of the scripts on every set of the repository:
+written as the scripts write it, in its namespace, with every owner, nothing
+that a capture leaves out, no time inside a text but the one of the drain, and
+a generation that the first tier can give each object. The round trip on the
+cluster of the definitions, `pnpm e2e:fixtures:check machine-states`, where the
+API server applies the schema and the rules of each definition to every object
+and to its status, is the proof of its form, and the sessions of the overview,
+of the Clusters and of the tree on the new numbers the proof of its
+expectations; both run before the merge of this part.
 
 Decided by the maintainer on 2026-12-08, after the second pull request:
 
