@@ -600,16 +600,13 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
       "clusterPageMenus clusters under cluster-api",
     );
     expect(viewName({ field: "clusterPages", id: "clusters" })).toBe("clusterPages clusters");
-    // The three entries of the sidebar of M1 are opened on the demo cluster alone, each by an entry of the demo, and
-    // the page of the overview on both clusters, its entries on the demo cluster with the walk of the demo, joined with
-    // the sessions of the overview (SPEC-0007, P7, P17): of M1 no view is pending. The page of the Machines, its entry
-    // of the sidebar and the panel of the Machines are pending until the third pull request of SPEC-0008 brings their
-    // sessions, and the page of the MachinePools and its entry of the sidebar until the third of SPEC-0010 brings
-    // theirs.
+    // The four entries of the sidebar that have their entries are opened on the demo cluster alone, each by an entry of
+    // the demo, and the page of the overview on both clusters, its entries on the demo cluster with the walk of the
+    // demo, joined with the sessions of the overview (SPEC-0007, P7, P17), and the page of the Machines and the panel of
+    // the Machines on both clusters, with the pull request of their sessions (SPEC-0008): of those no view is pending.
+    // The page of the MachinePools and its entry of the sidebar are pending until the third pull request of SPEC-0010
+    // brings their sessions.
     expect(Object.keys(PENDING_VIEWS)).toEqual([
-      "clusterPages machines",
-      "clusterPageMenus machines under cluster-api",
-      "kubeObjectDetailItems Machine cluster.x-k8s.io/v1beta2",
       "clusterPages machine-pools",
       "clusterPageMenus machine-pools under cluster-api",
     ]);
@@ -620,11 +617,15 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
     expect(
       viewName({ field: "kubeObjectDetailItems", kind: "Machine", apiVersions: ["cluster.x-k8s.io/v1beta2"] }),
     ).toBe("kubeObjectDetailItems Machine cluster.x-k8s.io/v1beta2");
-    expect(viewName({ field: "clusterPages", id: "machines" }) in PENDING_VIEWS).toBe(true);
+    expect(CATALOG.some((entry) => viewName(entry.view) === "clusterPages machines")).toBe(true);
+    expect(
+      CATALOG.some((entry) => viewName(entry.view) === "kubeObjectDetailItems Machine cluster.x-k8s.io/v1beta2"),
+    ).toBe(true);
     expect(CATALOG.filter((entry) => entry.place === "sidebar").map((entry) => viewName(entry.view))).toEqual([
       "clusterPageMenus cluster-api",
       "clusterPageMenus clusters under cluster-api",
       "clusterPageMenus overview under cluster-api",
+      "clusterPageMenus machines under cluster-api",
     ]);
     expect(CATALOG.some((entry) => viewName(entry.view) in PENDING_VIEWS)).toBe(false);
     expect(CATALOG.some((entry) => viewName(entry.view) === "clusterPages overview")).toBe(true);
@@ -691,7 +692,7 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
   it("report an entry whose registration is gone, and a view still listed as pending that has an entry", () => {
     const fields = fieldsOf(extension());
 
-    // The panel of the Clusters gone, that of the Machines kept, which is pending and registered.
+    // The panel of the Clusters gone, that of the Machines kept, which has its entries.
     fields.kubeObjectDetailItems = fields.kubeObjectDetailItems.slice(1);
     expect(registrationProblems(fields)).toEqual([
       "An entry names the registration kubeObjectDetailItems Cluster cluster.x-k8s.io/v1beta2, which is not there",

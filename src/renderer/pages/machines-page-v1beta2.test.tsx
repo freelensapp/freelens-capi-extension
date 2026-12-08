@@ -3,6 +3,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { observable, runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { DEFAULT_ORDER, EXPECTED_MACHINES, MACHINE_STATES } from "../../../integration/__tests__/machine-expectations";
 import { CAPTURE, fixtureSet, ofKind } from "../../../test/fixture-sets";
 import { host, Renderer } from "../../../test/freelens-extensions";
 import {
@@ -23,6 +24,7 @@ import { COLUMNS, MachinePageSource, MachinesPage, TABLE_ID } from "./machines-p
 import type { Renderer as Extensions } from "@freelensapp/extensions";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
+import type { ExpectedMachine } from "../../../integration/__tests__/machine-expectations";
 import type { ApiName, HostObject } from "../../../test/host-stores";
 
 // The cases of SPEC-0008, "Tests", "Unit", `machines-page-v1beta2.test.tsx`, the part of the first pull request: the
@@ -37,7 +39,10 @@ import type { ApiName, HostObject } from "../../../test/host-stores";
 // address, through the stores of P7, and their end when the Machine is deleted, and the links of the sections Place,
 // Bootstrap and Infrastructure, to the details of the host when the object is in a store of P8 (SPEC-0004, P18). The
 // layout of the stub records its props and renders the parts where the host calls back into the page; the subscription
-// is the host's, which the stub does not run: the test drives the loads through the adapters, as the host would.
+// is the host's, which the stub does not run: the test drives the loads through the adapters, as the host would. And
+// the part of the third: the rows of the fixture set of P9, `machine-states`, in the default order, with the cells that
+// the session of the Machines expects of them, the filter of P2 on its Cluster, and the marks of the Node and of the
+// Version on its Machines.
 
 type LayoutProps = {
   store: Adapter;
@@ -1309,67 +1314,117 @@ describe("the reads that the page publishes (SPEC-0008, P7; SPEC-0004, P16)", ()
 });
 
 describe("the marks of the Node and of the Version (SPEC-0008, The list, P4; DESIGN.md, The status model in lists and details)", () => {
-  // A status that no fixture holds until the set of P9: a Node that was deleted, as the controller writes it
-  // (SPEC-0001, R2.44), and a kubelet that reports an older version while the owner of the Machine updates it (P4).
-  function changed(change: (machine: Record<string, any>) => void) {
-    return ofKind<KubeObject>(fixtureSet("healthy"), "Machine").map((object) => {
-      const copy = structuredClone(object) as unknown as Record<string, any>;
-
-      if (copy.metadata.name === ORDER[1]) change(copy);
-      return hostObject(copy);
-    });
-  }
-
-  async function rowOf(change: (machine: Record<string, any>) => void): Promise<HTMLElement> {
-    const stores = serve();
-
-    hold(stores, ["healthy"]);
-    stores.machines?.set(changed(change));
-    select([HEALTHY]);
-    render(pageOf());
-    await loadEvery([HEALTHY]);
+  // The set of P9 holds a Node that was deleted, as the controller writes it (SPEC-0001, R2.44), and a kubelet that
+  // reports an older version while the owner of the Machine updates it (P4).
+  async function rowOf(name: string): Promise<HTMLElement> {
+    await opened("", [MACHINE_STATES.state], [MACHINE_STATES.namespace]);
 
     const row = screen
       .getAllByTestId("host-row")
-      .find((each) => within(each).getByTestId("capi-machine-name").textContent === ORDER[1]);
+      .find((each) => within(each).getByTestId("capi-machine-name").textContent === name);
 
-    if (row === undefined) throw new Error("No row of the Machine");
+    if (row === undefined) throw new Error(`No row of ${name}`);
     return row;
   }
 
-  const condition = (machine: Record<string, any>, type: string, status: string, reason: string, message: string) => {
-    machine.status.conditions = [
-      ...machine.status.conditions.filter((each: { type: string }) => each.type !== type),
-      { type, status, reason, message, lastTransitionTime: "2025-12-31T23:59:00Z" },
-    ];
-  };
-
   it("put the mark Gone before the name of the Node, its note, so that a column that cuts the name keeps the mark in view", async () => {
-    const row = await rowOf((machine) => condition(machine, "NodeHealthy", "False", "NodeDeleted", "Node was deleted"));
+    const { nodeGone } = MACHINE_STATES.machines;
+    const row = await rowOf(nodeGone);
     const cell = within(row).getByTestId("capi-machine-node");
     const mark = within(cell).getByTestId("capi-machine-node-gone");
 
     expect(mark.textContent).toBe("Gone");
     expect(mark.getAttribute("data-tone")).toBe("error");
-    expect(cell.textContent).toBe(`Gone${ORDER[1]}`);
+    expect(cell.textContent).toBe(`Gone${nodeGone}`);
     expect(cell.firstElementChild).toBe(mark);
-    expect(mark.nextElementSibling?.textContent).toBe(ORDER[1]);
+    expect(mark.nextElementSibling?.textContent).toBe(nodeGone);
     // The name is a note of the cell, which stands apart from the mark before it.
     expect(mark.nextElementSibling?.className).not.toBe("");
   });
 
   it("put the mark of UpToDate before the two versions, its note", async () => {
-    const row = await rowOf((machine) => {
-      machine.status.nodeInfo = { ...machine.status.nodeInfo, kubeletVersion: "v1.36.4" };
-      condition(machine, "UpToDate", "False", "NotUpToDate", "* Version v1.36.4, v1.37.0 required");
-    });
+    const row = await rowOf(MACHINE_STATES.machines.outdated);
     const cell = within(row).getByTestId("capi-machine-version");
     const mark = within(cell).getByTestId("capi-machine-version-mark");
 
-    expect(mark.textContent).toBe("Not up to date");
+    expect(mark.textContent).toBe("Updating");
     expect(cell.firstElementChild).toBe(mark);
     expect(mark.nextElementSibling?.textContent).toBe("wanted v1.37.0, reported v1.36.4");
     expect(mark.nextElementSibling?.className).not.toBe("");
+  });
+});
+
+describe("the rows of the set of P9 (SPEC-0008, P2 to P4, P9)", () => {
+  const { namespace, cluster } = MACHINE_STATES;
+  const NAMESPACES = [HEALTHY, namespace];
+  const SET = EXPECTED_MACHINES[MACHINE_STATES.state].map((machine) => machine.name);
+
+  // A row as the expectations write what the list shows, read from its cells: an activity by its word, which its mark
+  // carries beside the time that it shows.
+  function readRow(row: HTMLElement): ExpectedMachine {
+    const node = within(row).getByTestId("capi-machine-node");
+    const gone = within(node).queryByTestId("capi-machine-node-gone");
+    const version = within(row).getByTestId("capi-machine-version");
+    const mark = within(version).queryByTestId("capi-machine-version-mark");
+
+    return {
+      name: within(row).getByTestId("capi-machine-name").textContent ?? "",
+      role: within(row).getByTestId("capi-machine-role").textContent as ExpectedMachine["role"],
+      node: { text: (node.textContent ?? "").slice(gone?.textContent?.length ?? 0), gone: gone !== null },
+      version: {
+        text: (version.textContent ?? "").slice(mark?.textContent?.length ?? 0),
+        ...(mark === null ? {} : { mark: mark.textContent as ExpectedMachine["version"]["mark"] }),
+      },
+      condition: within(row).getByTestId("capi-machine-health").textContent ?? "",
+      activities: within(row)
+        .queryAllByTestId("capi-machine-activity")
+        .map((activity) => activity.dataset.word ?? ""),
+    };
+  }
+
+  function listed(machine: ExpectedMachine): ExpectedMachine {
+    const { certificates: _certificates, stages: _stages, drainLines: _drainLines, ...row } = machine;
+
+    return row;
+  }
+
+  it("show the five Machines of the set after those of healthy in the default order, each with the cells that the session expects", async () => {
+    await opened("", ["machine-states", "healthy"], NAMESPACES);
+
+    const props = lastLayout();
+    const sorted = [...props.items].sort((a, b) => {
+      const [x, y] = [a, b].map((item) => props.sortingCallbacks.cluster(item) as string[]);
+
+      for (let index = 0; index < 3; index++) if (x[index] !== y[index]) return x[index] < y[index] ? -1 : 1;
+      return 0;
+    });
+    const rows = Object.fromEntries(
+      screen.getAllByTestId("host-row").map((row) => [within(row).getByTestId("capi-machine-name").textContent, row]),
+    );
+
+    expect(sorted.map((item) => `${item.getNs()}/${item.getName()}`)).toEqual(
+      DEFAULT_ORDER.filter((address) => NAMESPACES.includes(address.split("/")[0])),
+    );
+    expect(sorted.slice(3).map((item) => item.getName())).toEqual(SET);
+    expect(SET.map((name) => readRow(rows[name]))).toEqual(EXPECTED_MACHINES[MACHINE_STATES.state].map(listed));
+    for (const name of SET) {
+      expect(within(rows[name]).getByTestId("capi-machine-cluster-link").textContent, name).toBe(cluster);
+    }
+  });
+
+  it("filter by the Cluster of the set (P2): its five Machines alone under the chip, every row again once the chip is removed", async () => {
+    const { cluster: filter } = await opened("", ["machine-states", "healthy"], NAMESPACES, `${namespace}/${cluster}`);
+
+    expect(rowNames().sort()).toEqual([...SET].sort());
+    expect(screen.getByTestId("host-header").textContent).toContain("5 items");
+    expect(chip()?.textContent).toBe(`Cluster ${cluster}`);
+    expect(chip()?.getAttribute("aria-label")).toBe(`Remove the filter by Cluster ${cluster}`);
+
+    fireEvent.click(chip() as HTMLButtonElement);
+
+    expect(filter.clear).toHaveBeenCalledTimes(1);
+    expect(chip()).toBeNull();
+    expect(rowNames()).toHaveLength(SET.length + 3);
   });
 });
 

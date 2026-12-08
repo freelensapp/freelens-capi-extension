@@ -10,12 +10,13 @@
 // name does not match `*.tests.ts`, so Vitest does not collect it as a session.
 //
 // What an identity may read is said as an access: in `default` and in the namespaces of the fixtures, every kind that
-// the page of the Clusters and the tree of a Cluster read but those that the access refuses there, or every such kind
-// over the whole cluster; the definitions, listed, or read by their names alone; the kinds of the read of the
-// providers, which every view makes over the whole cluster (SPEC-0006, P3, P20), granted apart, over the whole cluster
-// or in some namespaces, and by default nowhere but what the start page of the host reads; and in every access, the
-// namespaces over the whole cluster, as the frame of a cluster lists them, and what the start page of the host reads in
-// `default`, so that no other read of the session is refused. Every role grants `get`, `list` and `watch` alone.
+// the page of the Clusters, the tree of a Cluster and the page of the Machines (SPEC-0008) read but those that the
+// access refuses there, or every such kind over the whole cluster; the definitions, listed, or read by their names
+// alone; the kinds of the read of the providers, which every view makes over the whole cluster (SPEC-0006, P3, P20),
+// granted apart, over the whole cluster or in some namespaces, and by default nowhere but what the start page of the
+// host reads; and in every access, the namespaces over the whole cluster, as the frame of a cluster lists them, and
+// what the start page of the host reads in `default`, so that no other read of the session is refused. Every role
+// grants `get`, `list` and `watch` alone.
 
 import { IDENTITY_NAMESPACE } from "../../e2e/scripts/commands.mts";
 import { printedObjects } from "../../e2e/scripts/fixtures.mts";
@@ -109,13 +110,18 @@ export const KAMAJI_CONTROL_PLANE: Kind = {
   plural: "kamajicontrolplanes",
 };
 
+// The infrastructure machine of every Machine of the fixtures, a DevMachine of the development provider, which the tree
+// and the page of the Machines read for the references of the Machines at the version of its contract label
+// (SPEC-0005, P6; SPEC-0008, P8).
+export const INFRASTRUCTURE_MACHINE: Kind = { group: DEVELOPMENT, version: "v1beta2", plural: "devmachines" };
+
 // The kinds of the providers of the fixtures that the tree reads, through the references of the objects of a Cluster,
 // at the version of their contract label: its infrastructure cluster, and the infrastructure machines, their templates
 // and the infrastructure machine pools of the development provider (SPEC-0005, P6), and the control plane of the
 // Kamaji Clusters (SPEC-0028, "Tests").
 export const PROVIDER_KINDS: readonly Kind[] = [
   INFRASTRUCTURE,
-  { group: DEVELOPMENT, version: "v1beta2", plural: "devmachines" },
+  INFRASTRUCTURE_MACHINE,
   { group: DEVELOPMENT, version: "v1beta2", plural: "devmachinetemplates" },
   { group: DEVELOPMENT, version: "v1beta2", plural: "devmachinepools" },
   KAMAJI_CONTROL_PLANE,
@@ -176,6 +182,24 @@ export const CLUSTERS_PAGE_DEFINITIONS: readonly string[] = [
   CONTROL_PLANE_DEFINITION,
   KAMAJI_CONTROL_PLANE_DEFINITION,
   INFRASTRUCTURE_DEFINITION,
+];
+
+// What the page of the Machines reads (SPEC-0008, "What the view reads", P8): the Machines, the Clusters, the owners of a
+// Machine, the control planes that the Clusters of the fixtures name, KubeadmControlPlanes and KamajiControlPlanes, at
+// the versions of their contracts, the MachineHealthChecks, and the DevMachines that the Machines of the fixtures name;
+// and, by their names, the definitions of those control planes and of the DevMachines. Never the ClusterClasses, nor
+// the KubeadmConfigs or their definition: the page and the details of a Machine open a KubeadmConfig at its node in the
+// tree of its Cluster with no read of it (decided by the maintainer on 2026-12-08), so the identity needs no grant on
+// them for this page. Its cases leave out the refusals of these alone, as those of the page of the Clusters do.
+export const MACHINES_PAGE_KINDS: readonly Kind[] = [
+  ...PAGE_KINDS.filter((kind) => kind.plural !== "clusterclasses"),
+  KAMAJI_CONTROL_PLANE,
+  INFRASTRUCTURE_MACHINE,
+];
+export const MACHINES_PAGE_DEFINITIONS: readonly string[] = [
+  CONTROL_PLANE_DEFINITION,
+  KAMAJI_CONTROL_PLANE_DEFINITION,
+  MACHINE_DEFINITION,
 ];
 
 // The path of the list of the definitions, which the host makes as the frame of a cluster starts.
@@ -248,6 +272,76 @@ function providersNamespaces(access: Access): string[] {
 export function allowsDefinitions(access: Access, name?: string): boolean {
   if (access.scope === "cluster" || access.definitions === "list") return true;
   return name !== undefined && access.definitions.includes(name);
+}
+
+// The namespace of `healthy`, whose Machines the cases of the page of the Machines read.
+const HEALTHY_NAMESPACE = statesOf(["healthy"])[0].namespace;
+
+// The owners of a Machine, its MachineSet or its MachinePool and its control plane, with the MachineDeployments, and
+// the MachineHealthChecks: the kinds of the page of the Machines that feed its rows through the model of a Machine
+// alone, or the section Place of its details (SPEC-0008, "What the view reads").
+export const MACHINE_OWNER_KINDS: readonly string[] = [
+  "machinesets",
+  "machinedeployments",
+  "machinepools",
+  "kubeadmcontrolplanes",
+  "machinehealthchecks",
+];
+
+function refusedInHealthy(plurals: readonly string[]): Refusal[] {
+  return plurals.map((plural) => ({ plural, namespace: HEALTHY_NAMESPACE }));
+}
+
+// The accesses of the cases of the page of the Machines (SPEC-0008, "Tests", the restricted identity), each refusing
+// in the namespace of `healthy` what its case names, with every other kind of the views read in `default` and in the
+// namespaces of the fixtures, and the read of the providers granted nowhere, as in every case that grants it nothing:
+// case 16, the Machines; case 17, the owners of a Machine and the MachineHealthChecks, then the Clusters too; case 18,
+// in the frame that may not list the definitions, the definitions read by their names but that of the DevMachines,
+// then every one of them, with the KubeadmConfigs refused in both, which the page never reads; case 19, nothing of the
+// views, the read of the providers refused as in every case.
+export const MACHINES_ACCESSES: Readonly<
+  Record<
+    | "machinesRefused"
+    | "ownersRefused"
+    | "ownersAndClustersRefused"
+    | "definitionRefused"
+    | "definitionGiven"
+    | "providersRefused",
+    Access
+  >
+> = {
+  machinesRefused: { scope: "namespaces", refused: refusedInHealthy(["machines"]), definitions: "list" },
+  ownersRefused: { scope: "namespaces", refused: refusedInHealthy(MACHINE_OWNER_KINDS), definitions: "list" },
+  ownersAndClustersRefused: {
+    scope: "namespaces",
+    refused: refusedInHealthy([...MACHINE_OWNER_KINDS, "clusters"]),
+    definitions: "list",
+  },
+  definitionRefused: {
+    scope: "namespaces",
+    refused: refusedInHealthy(["kubeadmconfigs"]),
+    definitions: NAMED_DEFINITIONS.filter((name) => name !== MACHINE_DEFINITION),
+  },
+  definitionGiven: {
+    scope: "namespaces",
+    refused: refusedInHealthy(["kubeadmconfigs"]),
+    definitions: [...NAMED_DEFINITIONS],
+  },
+  providersRefused: { scope: "namespaces", refused: [], definitions: "list" },
+};
+
+// An access of a case of the page of the Machines with nothing that the case counts on refused: no kind, the definitions
+// listed when it lists them and every one that a view reads by its name otherwise, so that a frame that may not list
+// them stays so, and the read of the providers granted in the namespace of `healthy`. With TEST_PLANT_MACHINES_GRANTED
+// each of those cases takes it in the place of its own, so that its first check, which waits for what a refusal shows,
+// fails with its words: the planted run of the checks of those cases.
+export function grantedWhole(access: Access): Access {
+  return {
+    scope: "namespaces",
+    refused: [],
+    definitions: access.scope === "namespaces" && access.definitions !== "list" ? [...NAMED_DEFINITIONS] : "list",
+    providers: { scope: "namespaces", namespaces: [HEALTHY_NAMESPACE] },
+  };
 }
 
 type Manifest = Record<string, unknown>;

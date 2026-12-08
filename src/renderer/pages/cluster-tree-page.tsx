@@ -1013,7 +1013,7 @@ const TreeContent = observer((props: TreeContentProps) => {
 
   // What the drawer shows of the node of the address, which the drawer computes inside its own error boundary (P17).
   const contentOf = () =>
-    drawerContent(outcome, index, address, namespace, page, (node) =>
+    drawerContent(outcome, index, address, namespace, page, notices, (node) =>
       nodeDetailsOf(found as ClusterTree, node, {
         status: statuses.get(node.id),
         conditions: conditionsOf(node),
@@ -1102,6 +1102,7 @@ function drawerContent(
   address: NodeAddress,
   namespace: string,
   page: TreePage,
+  notices: readonly Notice[],
   detailsOf: (node: Extract<TreeNode, { readonly form: "object" | "reference" }>) => NodeDetails,
 ): DrawerContent {
   if (address.state !== "node") return { state: "loading" };
@@ -1122,6 +1123,13 @@ function drawerContent(
   const read = addressKindRead(index, tree, address.group, address.kind, address.namespace ?? namespace);
 
   if (read.state === "pending") return { state: "loading" };
+  // A kind that the tree could not read there: the object is not read, never absent, also for one that was there and
+  // went with a refresh that failed, with the notice of its kind over the tree, the message of each answer and the
+  // permission, as the node of that kind carries it (P12, P19). One rule whatever opened the address: a node of the
+  // tree, or the page of the Machines and the panel, which open the tree at it.
+  if (read.state === "unread") {
+    return { state: "unread", unread: read.unread, notice: notices.find((each) => each.id === `kind:${address.kind}`) };
+  }
   return {
     state: "absent",
     gone: page.seen.has(address.id),

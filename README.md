@@ -171,7 +171,9 @@ planes, the list keeps every row, and the details of a Machine say in their
 section Place what they could not read, with the message of the cluster and
 the permission. Neither lists the KubeadmConfigs: the KubeadmConfig of a
 Machine is a button that opens its node in the tree of its Cluster, and the
-tree alone lists `kubeadmconfigs`, in the namespace of its Cluster.
+tree alone lists `kubeadmconfigs`, in the namespace of its Cluster, but for a
+Cluster whose own reference names a KubeadmConfig, which Cluster API never
+writes, whose kind is then read as the control plane that the Cluster names.
 
 The page of the MachinePools reads these, in the namespaces that the namespace
 filter selects, or over the whole cluster when it selects every namespace, each
@@ -201,7 +203,10 @@ the counters of a pool read in replicas, and their tooltip says that the
 infrastructure pool was not read. The page says each such read over its list,
 with the message of the cluster and the permission. It lists no bootstrap
 config of a pool, and never a KubeadmConfig: the tree alone lists
-`kubeadmconfigs`, in the namespace of its Cluster.
+`kubeadmconfigs`, in the namespace of its Cluster, but for a Cluster whose own
+reference names a KubeadmConfig, which Cluster API never writes, whose kind is
+then read as the control plane or the infrastructure cluster that the Cluster
+names.
 
 The details of a Cluster whose control plane is a KamajiControlPlane, and the
 details of the node of that control plane in the tree, link its tenant, the
@@ -275,9 +280,11 @@ its own for its tenant, never the fields under that reference, which name a
 Secret. The list of `kubeadmconfigs` that the tree reads returns, in clear, the
 join tokens and the content of the files that the spec of each KubeadmConfig
 holds: the extension types none of those fields and shows none of them, and
-the tree is the one view that lists the kind. Every view opens a KubeadmConfig
-at its node in the tree, never at the details of Freelens, which hold its edit,
-its delete and its whole content.
+the tree is the one view that lists the kind, but for a Cluster whose own
+reference names a KubeadmConfig, which Cluster API never writes, whose kind is
+then read as the control plane or the infrastructure cluster that the Cluster
+names. Every view opens a KubeadmConfig at its node in the tree, never at the
+details of Freelens, which hold its edit, its delete and its whole content.
 
 ## Install
 

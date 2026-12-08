@@ -4,11 +4,12 @@
  */
 
 // The refusals and the throttling that a session expects, and whether a response that Chromium reports as a failure is
-// one of them (SPEC-0004, P23, P29, "Notes and deviations"), and the requests of the modules of Freelens dev that
-// Chromium refuses for lack of resources (SPEC-0005, "Notes and deviations"), as pure data and functions, which their
-// unit test checks with no app. The error collector of the sessions, in `extension-helpers.ts`, leaves out of the errors
-// what a step expects, and counts every other. Its name does not match `*.tests.ts`, so Vitest does not collect it as a
-// session.
+// one of them (SPEC-0004, P23, P29, "Notes and deviations"), the requests of the modules of Freelens dev that
+// Chromium refuses for lack of resources (SPEC-0005, "Notes and deviations"), and the watches of the frame of a cluster
+// that Chromium aborts as the network of the machine changes under a session that expects it (SPEC-0008, "With the real
+// project"), as pure data and functions, which their unit test checks with no app. The error collector of the sessions,
+// in `extension-helpers.ts`, leaves out of the errors what a step expects, and counts every other. Its name does not
+// match `*.tests.ts`, so Vitest does not collect it as a session.
 
 // The prefix under which a frame of a cluster sends the requests of the API of the cluster, on its own origin
 // (freelens:packages/core/src/common/vars.ts:16).
@@ -133,6 +134,68 @@ export function isRefusedModuleLoad(text: string, url: string): boolean {
     insufficientResourcesPattern.test(text.trim()) &&
     URL.canParse(url) &&
     devServerModulePattern.test(new URL(url).pathname)
+  );
+}
+
+// Chromium aborts the requests that a renderer has in flight with `net::ERR_NETWORK_CHANGED`, which it logs as "Failed
+// to load resource", when a network interface of the machine that runs it comes or goes. The requests that the frame of
+// a cluster has in flight for minutes are its watches, which the client of the host connects again from the version
+// that each last read. The development provider of the real project makes each Machine a container of the machine
+// that runs the session, so the deletion of a Machine and the creation of its replacement each change the interfaces of
+// that machine, on a workstation as on a runner of CI.
+const networkChangedPattern = /^Failed to load resource: net::ERR_NETWORK_CHANGED$/;
+
+/**
+ * A change of the network that a session expects: the watches of the frame of one cluster that Chromium aborts from
+ * one instant, at which the session made the write that changes the network of the machine, until another, at which it
+ * read what that write leads to.
+ */
+export interface ExpectedNetworkChange {
+  /** The host of the frame of the cluster, `<id>.renderer.freelens.app` with its port. */
+  readonly frameHost: string;
+  /** The instant from which the session expects it, in milliseconds since the epoch. */
+  readonly from: number;
+  /** The instant until which the session expects it; none while it still waits for what its write leads to. */
+  readonly until?: number;
+}
+
+/** A request that Chromium reported as failed with no answer, as the error collector knows it when the message arrives. */
+export interface FailedRequest {
+  /** The text of the message, such as `Failed to load resource: net::ERR_NETWORK_CHANGED`. */
+  readonly text: string;
+  /** The address of the request, which is the location of the message. */
+  readonly url: string;
+  /** The methods of the requests that the renderer sent to that address, which Playwright reports as they start. */
+  readonly methods: readonly string[];
+  /** The instant at which Chromium logged the message, in milliseconds since the epoch. */
+  readonly at: number;
+}
+
+/**
+ * Whether a failed request is a watch that a change of the network aborted under one of the expectations: that error
+ * and no other, of requests that were all GETs, of the API of a cluster, under its prefix, with `watch=1` in the
+ * address, never a list or a get, whose failure a view shows, from the frame that an expectation names and never from
+ * the root window, logged from the instant of that expectation to its end, both included.
+ */
+export function isExpectedNetworkChange(expected: readonly ExpectedNetworkChange[], request: FailedRequest): boolean {
+  if (!networkChangedPattern.test(request.text.trim()) || !URL.canParse(request.url)) {
+    return false;
+  }
+  if (request.methods.length === 0 || request.methods.some((method) => method !== "GET")) {
+    return false;
+  }
+
+  const address = new URL(request.url);
+
+  if (!address.pathname.startsWith(`${API_KUBE_PREFIX}/`) || address.searchParams.get("watch") !== "1") {
+    return false;
+  }
+
+  return expected.some(
+    (change) =>
+      change.frameHost === address.host &&
+      change.from <= request.at &&
+      (change.until === undefined || request.at <= change.until),
   );
 }
 

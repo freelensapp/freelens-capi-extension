@@ -5,20 +5,25 @@
 
 import { describe, expect, it } from "vitest";
 import { CONTROLLERS_NAMESPACE } from "../integration/__tests__/controllers-deployments";
+import { EXPECTED_MACHINES } from "../integration/__tests__/machine-expectations";
 import {
   accessObjects,
   accessReviews,
   allows,
   allowsDefinitions,
+  allowsProviders,
   CLUSTERS_PAGE_DEFINITIONS,
   CLUSTERS_PAGE_KINDS,
   CONTROL_PLANE_DEFINITION,
+  DEFINITIONS_PATH,
   DEPLOYMENTS,
   extraObjects,
+  grantedWhole,
   IDENTITY,
   IDENTITY_USER,
   INFRASTRUCTURE,
   INFRASTRUCTURE_DEFINITION,
+  INFRASTRUCTURE_MACHINE,
   INVENTORY,
   identityObjects,
   KAMAJI_CONTROL_PLANE,
@@ -26,7 +31,11 @@ import {
   keyOf,
   kubeconfigOf,
   MACHINE_DEFINITION,
+  MACHINE_OWNER_KINDS,
   MACHINE_TEMPLATE_DEFINITION,
+  MACHINES_ACCESSES,
+  MACHINES_PAGE_DEFINITIONS,
+  MACHINES_PAGE_KINDS,
   NAMED_DEFINITIONS,
   NAMESPACES,
   OPERATOR_KINDS,
@@ -44,7 +53,16 @@ import {
   TREE_KINDS,
   wrongAnswers,
 } from "../integration/__tests__/restricted-access";
-import { followedObjectsOf, followedReferencesOf, isClusterApiKind } from "../src/common/views/references";
+import { noteWords } from "../src/common/views/cluster-details";
+import { indexContext, machineRowOf, StatusMemo } from "../src/common/views/context";
+import { rowCells } from "../src/common/views/machine-cells";
+import { NO_READS, reduceReads } from "../src/common/views/read-state";
+import {
+  followedObjectsOf,
+  followedReferencesOf,
+  isClusterApiKind,
+  machineObjectReferencesOf,
+} from "../src/common/views/references";
 import { Cluster } from "../src/renderer/api/cluster/cluster-v1beta2";
 import {
   ClusterctlProvider,
@@ -53,10 +71,12 @@ import {
   ProviderDeployment,
   TREE_MODELS,
 } from "../src/renderer/api/context/context-models";
-import { fixtureSet, STATES } from "./fixture-sets";
+import { CAPTURE, fixtureSet, STATES } from "./fixture-sets";
+import { READ_NO_DEPLOYMENT } from "./provider-sources";
 
 import type { Access, Kind } from "../integration/__tests__/restricted-access";
 import type { KubeObjectData } from "../src/common/status/index";
+import type { ReadEvent, ReadFailure } from "../src/common/views/read-state";
 
 const HEALTHY = "freelens-capi-healthy";
 const PAUSED = "freelens-capi-paused";
@@ -645,5 +665,217 @@ describe("the grants of cases 10, 11 and 14 of the restricted identity (SPEC-000
       context: { cluster: IDENTITY.namespacedContext, user: IDENTITY.namespacedContext, namespace: HEALTHY },
     });
     expect(second["current-context"]).toBe(IDENTITY.namespacedContext);
+  });
+});
+
+// The kinds of a provider that the page of the Machines reads over the fixtures, by `group/Kind`, as the page finds them
+// (SPEC-0008, "What the view reads", P8): the control planes that the Clusters name, and the objects that the Machines
+// name, through `machineObjectReferencesOf`, which leaves out the KubeadmConfig.
+function machinesPageProviderKinds(): string[] {
+  const kinds = new Set<string>();
+
+  for (const state of STATES) {
+    const objects = fixtureSet(state) as unknown as KubeObjectData[];
+
+    for (const cluster of objects.filter((object) => object.kind === "Cluster")) {
+      const reference = (cluster.spec as { controlPlaneRef?: { apiGroup?: string; kind?: string } } | undefined)
+        ?.controlPlaneRef;
+
+      if (reference?.apiGroup !== undefined && reference.kind !== undefined) {
+        kinds.add(`${reference.apiGroup}/${reference.kind}`);
+      }
+    }
+    for (const machine of objects.filter((object) => object.kind === "Machine")) {
+      for (const { reference } of machineObjectReferencesOf(machine))
+        kinds.add(`${reference.apiGroup}/${reference.kind}`);
+    }
+  }
+  return [...kinds].sort();
+}
+
+// The cases of the page of the Machines of the restricted identity (SPEC-0008, "Tests", "In Freelens, on the
+// definitions and the fixtures"): what that page reads, which its cases leave out the refusals of, and the accesses of
+// cases 16 to 19, with the one of their planted run.
+describe("the page of the Machines for the restricted identity (SPEC-0008)", () => {
+  const {
+    machinesRefused,
+    ownersRefused,
+    ownersAndClustersRefused,
+    definitionRefused,
+    definitionGiven,
+    providersRefused,
+  } = MACHINES_ACCESSES;
+  const inHealthy = (plural: string) =>
+    `/apis/${kind(plural).group}/${kind(plural).version}/namespaces/${HEALTHY}/${plural}`;
+
+  it("reads the kinds and the definitions that What the view reads lists, the KubeadmConfigs, the ClusterClasses and the Secrets not among them", () => {
+    // The Clusters and the kinds of the context of the model but the ClusterClasses, which the page does not read.
+    expect(MACHINES_PAGE_KINDS).toEqual([
+      ...[
+        Cluster,
+        ...CONTEXT_MODELS.filter(
+          (model) => !(OPERATOR_MODELS as readonly unknown[]).includes(model) && model.kind !== "ClusterClass",
+        ),
+      ].map(kindOfModel),
+      KAMAJI_CONTROL_PLANE,
+      INFRASTRUCTURE_MACHINE,
+    ]);
+    // The kinds of a provider of the fixtures that the page reads, each among its kinds at the version of its contract,
+    // and its definition among those that the page reads by their names: the KubeadmConfig is none of them.
+    expect(machinesPageProviderKinds()).toEqual([
+      "controlplane.cluster.x-k8s.io/KamajiControlPlane",
+      "controlplane.cluster.x-k8s.io/KubeadmControlPlane",
+      "infrastructure.cluster.x-k8s.io/DevMachine",
+    ]);
+    for (const provider of machinesPageProviderKinds()) {
+      const [group, name] = provider.split("/");
+      const plural = `${name.toLowerCase()}s`;
+
+      expect(
+        MACHINES_PAGE_KINDS.filter((each) => each.group === group && each.plural === plural),
+        provider,
+      ).toHaveLength(1);
+      expect(MACHINES_PAGE_DEFINITIONS, provider).toContain(`${plural}.${group}`);
+    }
+    expect(MACHINES_PAGE_DEFINITIONS).toEqual([
+      CONTROL_PLANE_DEFINITION,
+      KAMAJI_CONTROL_PLANE_DEFINITION,
+      MACHINE_DEFINITION,
+    ]);
+    expect(
+      MACHINES_PAGE_KINDS.filter((each) => ["kubeadmconfigs", "clusterclasses", "secrets"].includes(each.plural)),
+    ).toEqual([]);
+    expect(MACHINES_PAGE_DEFINITIONS.filter((name) => name.startsWith("kubeadmconfigs."))).toEqual([]);
+    // Every kind and definition of the page is one that the identity is granted, or refused, by an access.
+    for (const each of MACHINES_PAGE_KINDS) expect(READ_KINDS).toContainEqual(each);
+    for (const name of MACHINES_PAGE_DEFINITIONS) expect(NAMED_DEFINITIONS).toContain(name);
+  });
+
+  it("refuses with the accesses of cases 16 to 19 what each case says, in the namespace of healthy alone, and expects the refusals of the lists and of the definitions of the page alone", () => {
+    const owners = MACHINES_PAGE_KINDS.filter((each) => MACHINE_OWNER_KINDS.includes(each.plural)).map((each) =>
+      inHealthy(each.plural),
+    );
+
+    // Case 16: the Machines.
+    expect(refusedLists(machinesRefused, [HEALTHY, PAUSED], MACHINES_PAGE_KINDS)).toEqual([inHealthy("machines")]);
+    // Case 17: the owners of a Machine and the MachineHealthChecks, then the Clusters too.
+    expect(owners).toHaveLength(MACHINE_OWNER_KINDS.length);
+    expect(refusedLists(ownersRefused, [HEALTHY, PAUSED], MACHINES_PAGE_KINDS)).toEqual(owners);
+    expect(allows(ownersRefused, kind("clusters"), HEALTHY)).toBe(true);
+    expect(refusedLists(ownersAndClustersRefused, [HEALTHY, PAUSED], MACHINES_PAGE_KINDS)).toEqual([
+      inHealthy("clusters"),
+      ...owners,
+    ]);
+    // Case 18: the definition of the DevMachines refused by its name, then given, and the KubeadmConfigs refused in
+    // both, which the page never reads, so that no refusal of theirs is one that the case leaves out; the definitions of
+    // the references of the Clusters given, which the page of the Clusters reads in the same frame.
+    for (const access of [definitionRefused, definitionGiven]) {
+      expect(allows(access, kind("kubeadmconfigs"), HEALTHY)).toBe(false);
+      expect(refusedLists(access, [HEALTHY, PAUSED], MACHINES_PAGE_KINDS)).toEqual([]);
+      expect(refusedDefinitions(access, CLUSTERS_PAGE_DEFINITIONS)).toEqual([DEFINITIONS_PATH]);
+    }
+    expect(refusedDefinitions(definitionRefused, MACHINES_PAGE_DEFINITIONS)).toEqual([
+      DEFINITIONS_PATH,
+      `${DEFINITIONS_PATH}/${MACHINE_DEFINITION}`,
+    ]);
+    expect(refusedDefinitions(definitionGiven, MACHINES_PAGE_DEFINITIONS)).toEqual([DEFINITIONS_PATH]);
+    // Case 19: nothing of the views, and the read of the providers refused over the whole cluster and in healthy.
+    expect(refusedLists(providersRefused, NAMESPACES, READ_KINDS)).toEqual([]);
+    expect(allowsProviders(providersRefused, DEPLOYMENTS, undefined)).toBe(false);
+    expect(allowsProviders(providersRefused, DEPLOYMENTS, HEALTHY)).toBe(false);
+    // No access refuses anything outside the namespace of healthy, or grants a Secret or every resource.
+    for (const access of Object.values(MACHINES_ACCESSES)) {
+      expect(access.scope === "namespaces" ? access.refused.filter((each) => each.namespace !== HEALTHY) : []).toEqual(
+        [],
+      );
+
+      const named = objectsOfKind(accessObjects(access), "ClusterRole").flatMap((role) =>
+        ((role.rules ?? []) as { resources?: string[] }[]).flatMap((rule) => rule.resources ?? []),
+      );
+
+      expect(named.filter((resource) => resource === "secrets" || resource === "*")).toEqual([]);
+    }
+  });
+
+  it("grants under the planted run of cases 16 to 19 each access with nothing refused, a frame that may not list the definitions kept so, and the read of the providers in healthy", () => {
+    for (const [name, access] of Object.entries(MACHINES_ACCESSES)) {
+      const whole = grantedWhole(access);
+
+      expect(refusedLists(whole, NAMESPACES, READ_KINDS), name).toEqual([]);
+      expect(refusedDefinitions(whole), name).toEqual(allowsDefinitions(access) ? [] : [DEFINITIONS_PATH]);
+      expect(allowsProviders(whole, DEPLOYMENTS, HEALTHY), name).toBe(true);
+      expect(allowsProviders(whole, DEPLOYMENTS, undefined), name).toBe(false);
+    }
+  });
+});
+
+// What case 17 of the restricted session expects of the rows of the Machines of `healthy` (SPEC-0008, "Notes and
+// deviations"), from the model with no app: the model of a Machine takes no owner, and the MachineHealthChecks for the
+// threshold of a Machine that is not available alone, so the refusal of the owners and of the health checks leaves each
+// Machine of `healthy` the Condition that it has with every kind read, with no note of an input; the refusal of the
+// Clusters too adds the note of the Cluster, which the details show in their Status section, and still no Unknown.
+describe("the model of the Machines of healthy under the accesses of case 17 (SPEC-0008, The states that are not the happy one)", () => {
+  const objects = fixtureSet("healthy");
+  const namespace = objects[0].metadata.namespace ?? "";
+  const refused: ReadFailure = { refused: true, message: "forbidden" };
+  // The kinds of the list of the Machines, by the keys of their stores, with those that an access refuses.
+  const KEYS = ["Cluster", "Machine", "MachineSet", "MachineDeployment", "MachinePool", "MachineHealthCheck"];
+
+  // What the list shows of each Machine, with the notes of the model for an input that it was not given, in words,
+  // the kinds named refused in the namespace of the set: the objects of a refused kind never reach the page.
+  function rowsWith(refusedKinds: readonly string[]) {
+    const events: ReadEvent[] = [
+      { type: "filter-changed", namespaces: [namespace], selectedAll: false },
+      ...KEYS.flatMap((kind, id): ReadEvent[] => [
+        { type: "load-started", kind, id, namespaces: [namespace] },
+        ...(refusedKinds.includes(kind) ? [{ type: "load-failed", kind, id, failure: refused } as const] : []),
+        { type: "load-ended", kind, id, overWholeCluster: false, followed: true, at: CAPTURE },
+      ]),
+    ];
+    const items = (kind: string) =>
+      (refusedKinds.includes(kind) ? [] : objects.filter((object) => object.kind === kind)) as never[];
+    const index = indexContext({
+      reads: events.reduce(reduceReads, NO_READS),
+      clusters: { key: "Cluster", items: items("Cluster") },
+      machines: { key: "Machine", items: items("Machine") },
+      machineSets: { key: "MachineSet", items: items("MachineSet") },
+      machineDeployments: { key: "MachineDeployment", items: items("MachineDeployment") },
+      machinePools: { key: "MachinePool", items: items("MachinePool") },
+      healthChecks: { key: "MachineHealthCheck", items: items("MachineHealthCheck") },
+      clusterClasses: { key: "ClusterClass", items: [] },
+      providers: READ_NO_DEPLOYMENT,
+      controlPlanes: new Map(),
+    });
+    const memo = new StatusMemo();
+
+    return [...index.objects.machines.items]
+      .map((machine) => machineRowOf(index, machine, CAPTURE + 60 * 1000, memo))
+      .map((row) => ({
+        name: row.machine.metadata.name,
+        condition: rowCells(row).health.mark?.word ?? "N/A",
+        notes: (row.status?.notes ?? [])
+          .filter((note) => note.code === "input-not-given")
+          .map((note) => noteWords(note)),
+      }))
+      .sort((one, other) => one.name.localeCompare(other.name));
+  }
+
+  const expected = [...(EXPECTED_MACHINES.healthy ?? [])].sort((one, other) => one.name.localeCompare(other.name));
+
+  it("keeps the Condition of each Machine, with no note of an input, when the owners and the MachineHealthChecks are refused", () => {
+    expect(expected.length).toBeGreaterThan(0);
+    expect(rowsWith(["MachineSet", "MachineDeployment", "MachinePool", "MachineHealthCheck"])).toEqual(
+      expected.map((machine) => ({ name: machine.name, condition: machine.condition, notes: [] })),
+    );
+  });
+
+  it("keeps the Condition of each Machine and adds the note of the Cluster, once the Clusters are refused too", () => {
+    expect(rowsWith(["Cluster", "MachineSet", "MachineDeployment", "MachinePool", "MachineHealthCheck"])).toEqual(
+      expected.map((machine) => ({
+        name: machine.name,
+        condition: machine.condition,
+        notes: ["Not read, so not given to the status model: its Cluster."],
+      })),
+    );
   });
 });

@@ -4,7 +4,8 @@ import { BaseSequencer } from "vitest/node";
 import type { TestSpecification } from "vitest/node";
 
 // The sessions of the real tier, which run on the cluster of the real project, in its job of test-environment.yaml,
-// through vitest.integration-real-project.config.ts (docs/development/TESTING.md, "Continuous integration").
+// through vitest.integration-real-project.config.ts (docs/development/TESTING.md, "Continuous integration"), in the
+// order that Vitest gives them but for the session of the Machines, which runs last (`LAST_REAL_PROJECT_SESSION`).
 export const REAL_PROJECT_SESSIONS = [
   "integration/__tests__/clusters-real.tests.ts",
   "integration/__tests__/clusters-sveltos.tests.ts",
@@ -12,21 +13,48 @@ export const REAL_PROJECT_SESSIONS = [
   "integration/__tests__/overview-real.tests.ts",
   // The walk of the pass before a milestone review on the demo cluster (SPEC-0007, P1, P4).
   "integration/__tests__/pre-review-real.tests.ts",
+  // The Machines of the real project, with the deletion of a worker held by the hooks of the scripts (SPEC-0008, "With
+  // the real project").
+  "integration/__tests__/machines-real.tests.ts",
 ];
+
+// The session of the real tier that runs after the others: the one that deletes a worker of the real project, whose
+// MachineDeployment replaces it. With no results of an earlier run Vitest runs the larger files first, and that session
+// is the largest: first, a case of it that failed early would leave the deletion and the replacement, which change the
+// network of the machine and scale the Cluster up, under the five sessions after it.
+export const LAST_REAL_PROJECT_SESSION = "machines-real.tests.ts";
+
+// The sessions in the order given, with the one whose file has this name moved to the start or to the end.
+export function withSessionAt<File extends { readonly moduleId: string }>(
+  files: readonly File[],
+  name: string,
+  end: "first" | "last",
+): File[] {
+  const named = (file: File) => file.moduleId.endsWith(`/${name}`);
+  const others = files.filter((file) => !named(file));
+
+  return end === "first" ? [...files.filter(named), ...others] : [...others, ...files.filter(named)];
+}
 
 // The session of the large management cluster, which runs on the cluster of the definitions in a step of its own of the
 // integration workflow, after the step of the tests, through vitest.integration-large.config.ts (SPEC-0006, P17).
 export const LARGE_SESSIONS = ["integration/__tests__/overview-large.tests.ts"];
 
+// The session of the Machines (SPEC-0008, "Tests", "In Freelens, on the definitions and the fixtures"), which runs on
+// the cluster of the definitions in a step of its own of the integration workflow, after the step of the tests and an
+// apply of the fixtures of every state again, through vitest.integration-machines.config.ts: in the step of the tests
+// it would bring that step near its limit, which is also the window of the marks of the fixtures, and the Machine that
+// its case of P7 deletes and applies again harms no session after it there.
+export const MACHINES_SESSIONS = ["integration/__tests__/machines.tests.ts"];
+
 // The session of the overview reads the fixtures of every state as they are at the capture, which holds until the
 // deletions of `deleting` and `kamaji-deleting` pass their 15 minutes, about 14 minutes and 47 seconds after the apply:
 // it runs first, in the order that Vitest gives the others (SPEC-0006, "Notes and deviations", the fourth pull request).
+export const FIRST_SESSION = "overview.tests.ts";
+
 class OverviewFirst extends BaseSequencer {
   override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
-    const sorted = await super.sort(files);
-    const first = (file: TestSpecification) => file.moduleId.endsWith("/overview.tests.ts");
-
-    return [...sorted.filter(first), ...sorted.filter((file) => !first(file))];
+    return withSessionAt(await super.sort(files), FIRST_SESSION, "first");
   }
 }
 
@@ -38,7 +66,7 @@ export default defineConfig({
     name: "integration",
     environment: "node",
     include: ["integration/__tests__/**/*.tests.ts"],
-    exclude: [...REAL_PROJECT_SESSIONS, ...LARGE_SESSIONS],
+    exclude: [...REAL_PROJECT_SESSIONS, ...LARGE_SESSIONS, ...MACHINES_SESSIONS],
     // One app, one session at a time: each session installs the extension in
     // it, and the session of the fixtures opens its cluster.
     fileParallelism: false,

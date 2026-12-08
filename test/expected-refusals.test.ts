@@ -1,17 +1,25 @@
 // The refusals and the throttling that a session expects, with no app (SPEC-0004, P23, P29, "Notes and deviations"):
 // which 403 and which 429 that Chromium reports the error collector leaves out, and which refusals a step waited for
-// and never saw; and which refusals of a request for lack of resources are of a module of Freelens dev (SPEC-0005,
-// "Notes and deviations").
+// and never saw; which refusals of a request for lack of resources are of a module of Freelens dev (SPEC-0005,
+// "Notes and deviations"); and which watches that a change of the network aborts a session leaves out (SPEC-0008, "With
+// the real project").
 
 import { describe, expect, it } from "vitest";
 import {
+  isExpectedNetworkChange,
   isExpectedRefusal,
   isExpectedThrottling,
   isRefusedModuleLoad,
   refusalsNotSeen,
 } from "../integration/__tests__/expected-refusals";
 
-import type { ExpectedRefusal, ExpectedThrottling, FailedResponse } from "../integration/__tests__/expected-refusals";
+import type {
+  ExpectedNetworkChange,
+  ExpectedRefusal,
+  ExpectedThrottling,
+  FailedRequest,
+  FailedResponse,
+} from "../integration/__tests__/expected-refusals";
 
 const FRAME = "0123abcd.renderer.freelens.app:9081";
 const PAGE = "/extension/freelensapp--capi-extension/clusters";
@@ -204,5 +212,98 @@ describe("the requests of the modules of Freelens dev that Chromium refuses for 
       ),
     ).toBe(false);
     expect(isRefusedModuleLoad(refusal, "")).toBe(false);
+  });
+});
+
+// The session of the Machines on the real project deletes a Machine, which the development provider made a container of
+// the machine that runs the session, and waits for its replacement: a network interface of that machine goes, another
+// comes, and Chromium aborts the watches of the frame each time, as its first run on the real project met them.
+describe("the watches that a change of the network aborts under a session that expects it", () => {
+  const ABORTED = "Failed to load resource: net::ERR_NETWORK_CHANGED";
+  const api = (path: string) => `https://${FRAME}/api-kube${path}`;
+  const MACHINES = "/apis/cluster.x-k8s.io/v1beta2/namespaces/default/machines";
+  const WATCH = api(`${MACHINES}?watch=1&resourceVersion=2277&timeoutSeconds=600`);
+  // The instant of the deletion and that at which the replacement was Running and the Cluster as before, 48.8 s later.
+  const DELETED = 1_796_735_000_000;
+  const REPLACED = DELETED + 48_800;
+  const WAITING: ExpectedNetworkChange[] = [{ frameHost: FRAME, from: DELETED }];
+  const WINDOW: ExpectedNetworkChange[] = [{ frameHost: FRAME, from: DELETED, until: REPLACED }];
+
+  // A watch of the Machines of the namespace, from the frame of the cluster, aborted 10.7 s after the deletion.
+  function aborted(change: Partial<FailedRequest> = {}): FailedRequest {
+    return { text: ABORTED, url: WATCH, methods: ["GET"], at: DELETED + 10_700, ...change };
+  }
+
+  it("leaves out a watch of the frame that the change aborted in the window, both its instants included, of any kind that the frame follows, and while the session still waits", () => {
+    expect(isExpectedNetworkChange(WINDOW, aborted())).toBe(true);
+    expect(isExpectedNetworkChange(WINDOW, aborted({ at: DELETED }))).toBe(true);
+    expect(isExpectedNetworkChange(WINDOW, aborted({ at: REPLACED }))).toBe(true);
+    expect(isExpectedNetworkChange(WAITING, aborted({ at: REPLACED + 60_000 }))).toBe(true);
+    expect(isExpectedNetworkChange(WINDOW, aborted({ methods: ["GET", "GET"] }))).toBe(true);
+    for (const watch of [
+      "/api/v1/namespaces?watch=1&resourceVersion=2276&timeoutSeconds=600",
+      "/apis/apiextensions.k8s.io/v1/customresourcedefinitions?watch=1&resourceVersion=2276&timeoutSeconds=600",
+      "/apis/apps/v1/deployments?watch=1&resourceVersion=2276&labelSelector=cluster.x-k8s.io%2Fprovider&timeoutSeconds=600",
+      "/apis/infrastructure.cluster.x-k8s.io/v1beta2/namespaces/default/devmachines?watch=1&resourceVersion=2326&timeoutSeconds=600",
+    ]) {
+      expect(isExpectedNetworkChange(WINDOW, aborted({ url: api(watch) })), watch).toBe(true);
+    }
+  });
+
+  it("counts the same error of a request that is not a watch: a list, a get, and an address that names a watch in another way", () => {
+    expect(isExpectedNetworkChange(WINDOW, aborted({ url: api(MACHINES) }))).toBe(false);
+    expect(isExpectedNetworkChange(WINDOW, aborted({ url: api(`${MACHINES}?limit=500`) }))).toBe(false);
+    expect(
+      isExpectedNetworkChange(WINDOW, aborted({ url: api(`${MACHINES}/freelens-capi-md-md-0-abcde-fghij`) })),
+    ).toBe(false);
+    expect(isExpectedNetworkChange(WINDOW, aborted({ url: api(`${MACHINES}?watch=0&resourceVersion=2277`) }))).toBe(
+      false,
+    );
+    expect(isExpectedNetworkChange(WINDOW, aborted({ url: api(`${MACHINES}?watching=1`) }))).toBe(false);
+    expect(isExpectedNetworkChange(WINDOW, aborted({ url: api(`${MACHINES}/watch=1`) }))).toBe(false);
+  });
+
+  it("counts the same error of a watch of another frame, of the root window, and of an address outside the API of the cluster", () => {
+    const query = "?watch=1&resourceVersion=2277&timeoutSeconds=600";
+
+    expect(
+      isExpectedNetworkChange(
+        WINDOW,
+        aborted({ url: `https://ffff0000.renderer.freelens.app:9081/api-kube${MACHINES}${query}` }),
+      ),
+    ).toBe(false);
+    expect(
+      isExpectedNetworkChange(
+        WINDOW,
+        aborted({ url: `https://renderer.freelens.app:9081/api-kube${MACHINES}${query}` }),
+      ),
+    ).toBe(false);
+    expect(isExpectedNetworkChange(WINDOW, aborted({ url: `https://${FRAME}${MACHINES}${query}` }))).toBe(false);
+    expect(isExpectedNetworkChange(WINDOW, aborted({ url: `https://${FRAME}/@vite/client?watch=1` }))).toBe(false);
+  });
+
+  it("counts the same error of a watch of the frame before the deletion, after the window, and with no expectation", () => {
+    expect(isExpectedNetworkChange(WINDOW, aborted({ at: DELETED - 1 }))).toBe(false);
+    expect(isExpectedNetworkChange(WAITING, aborted({ at: DELETED - 1 }))).toBe(false);
+    expect(isExpectedNetworkChange(WINDOW, aborted({ at: REPLACED + 1 }))).toBe(false);
+    expect(isExpectedNetworkChange([], aborted())).toBe(false);
+  });
+
+  it("counts any other error of a watch of the frame in the window, a request that was not a GET alone, and a message with no address", () => {
+    for (const text of [
+      "Failed to load resource: net::ERR_INSUFFICIENT_RESOURCES",
+      "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+      "Failed to load resource: net::ERR_NETWORK_CHANGED_AGAIN",
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "TypeError: Failed to fetch, after net::ERR_NETWORK_CHANGED",
+      "",
+    ]) {
+      expect(isExpectedNetworkChange(WINDOW, aborted({ text })), text).toBe(false);
+    }
+    expect(isExpectedNetworkChange(WINDOW, aborted({ methods: ["PATCH"] }))).toBe(false);
+    expect(isExpectedNetworkChange(WINDOW, aborted({ methods: ["GET", "DELETE"] }))).toBe(false);
+    expect(isExpectedNetworkChange(WINDOW, aborted({ methods: [] }))).toBe(false);
+    expect(isExpectedNetworkChange(WINDOW, aborted({ url: "" }))).toBe(false);
+    expect(isExpectedNetworkChange(WINDOW, aborted({ url: "not an address" }))).toBe(false);
   });
 });

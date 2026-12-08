@@ -2861,3 +2861,26 @@ under the delegation for M2, each for the review of the milestone:
   describes neither the page of the Machines nor that of the MachinePools
   yet: the walk of each view is written with its third pull request, with
   TRY-IT.md ("Pull requests", 3).
+- **What `main` holds of the step of the tests since the third pull request
+  of SPEC-0008.** "In Freelens, on the definitions and the fixtures" and "The
+  pass of SPEC-0007" were written while the places of the walk shared 13
+  minutes of the step of the tests and every session ran in that step: they
+  give the session of this view a place in that step, in no set order, and the
+  third pull request the raise of the 13 minutes and of `timeout 1500`
+  together, when a place no longer fits its share. On `main` now the places of
+  the walk, eight with the two of the Machines, share 15 minutes of the 25 of
+  the step; the limit of the step is the window of the marks of the fixtures
+  and cannot grow; and the session of the Machines runs in a step of its own,
+  after a second `pnpm e2e:fixtures:up all`, as the restricted session runs in
+  another, so that the places keep their 15 minutes (TESTING.md, "The walk of
+  the pass before a milestone review", "Continuous integration"). The page of
+  the Machines is no longer pending in the catalog, since its entries came
+  with that pull request, so the two registrations of this page are the only
+  ones in `PENDING_VIEWS`, where "Unit" lists them beside those of the
+  Machines, the entry of the page of the Machines under the chip of a pool
+  comes with the third pull request of this spec, and the lines
+  of the catalog that "The pass of SPEC-0007" cites are now
+  `e2e/scripts/pre-review-catalog.mts:1408-1424`. The third pull request reads
+  its places and its session against what holds then. Recorded while
+  implementing, under the delegation for M2, as `main` was merged into the
+  first pull request; the sentences of "Tests" stay as approved.
