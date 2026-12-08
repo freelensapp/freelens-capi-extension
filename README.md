@@ -15,8 +15,8 @@ planes and providers, in [Freelens](https://freelens.app).
 
 It is in development and has no release yet. It reads, and writes nothing.
 
-In the sidebar of a cluster, the entry "Cluster API" has two children,
-"Management Cluster" and "Workload Clusters".
+In the sidebar of a cluster, the entry "Cluster API" has four children,
+"Management Cluster", "Workload Clusters", "Machines" and "Machine Pools".
 
 "Management Cluster" is the overview of the management cluster, live, on one
 page. Under the namespace filter of its header it counts the Clusters, their
@@ -69,10 +69,11 @@ says why, with the permission it takes.
 
 ### cluster.x-k8s.io
 
-| API Version | Kind      | Scope      | Description                                                               |
-| ----------- | --------- | ---------- | ------------------------------------------------------------------------- |
-| v1beta2     | `Cluster` | Namespaced | The workload clusters: a page with their list and details                 |
-| v1beta2     | `Machine` | Namespaced | The Machines of the workload clusters: a page with their list and details |
+| API Version | Kind          | Scope      | Description                                                                   |
+| ----------- | ------------- | ---------- | ----------------------------------------------------------------------------- |
+| v1beta2     | `Cluster`     | Namespaced | The workload clusters: a page with their list and details                     |
+| v1beta2     | `Machine`     | Namespaced | The Machines of the workload clusters: a page with their list and details     |
+| v1beta2     | `MachinePool` | Namespaced | The MachinePools of the workload clusters: a page with their list and details |
 
 The definitions are those of the release of Cluster API, which `clusterctl
 init` or the Cluster API Operator installs. To try the extension, the demo
@@ -103,8 +104,8 @@ the whole cluster:
 | The control plane and the infrastructure cluster that a Cluster names, of any provider          | the group of each provider      | the plural of each kind                                                                                  |
 
 Every view, the overview, the page of the Clusters, the details of a Cluster,
-the tree of a Cluster, the page of the Machines and the details of a Machine,
-also reads, over the whole cluster and whatever
+the tree of a Cluster, the page of the Machines, the details of a Machine and
+the page of the MachinePools, also reads, over the whole cluster and whatever
 namespaces the filter selects, what tells whether the controller of each
 provider runs: the Deployments that carry the label `cluster.x-k8s.io/provider`,
 of which it reads the label and the availability alone, and the objects of the
@@ -172,6 +173,36 @@ the permission. Neither lists the KubeadmConfigs: the KubeadmConfig of a
 Machine is a button that opens its node in the tree of its Cluster, and the
 tree alone lists `kubeadmconfigs`, in the namespace of its Cluster.
 
+The page of the MachinePools reads these, in the namespaces that the namespace
+filter selects, or over the whole cluster when it selects every namespace, each
+needing `get`, `list` and `watch` there:
+
+| Read                                                                                       | Group                      | Resources                                     |
+| ------------------------------------------------------------------------------------------ | -------------------------- | --------------------------------------------- |
+| The MachinePools, the rows of the page                                                     | `cluster.x-k8s.io`         | `machinepools`                                |
+| What the status of a MachinePool rests on: its Cluster, its Machines and its health checks | `cluster.x-k8s.io`         | `clusters`, `machines`, `machinehealthchecks` |
+| The infrastructure pool that a MachinePool names                                           | the group of each provider | the plural of each kind                       |
+
+The page reads the kinds of the last row that its pools name, and no other. Of
+the Cluster of a pool it also reads the item of its topology that names the
+pool, which says who sets the replicas of the pool. The
+list of the kind of an infrastructure pool returns each object whole: of it the
+page uses one field, `status.infrastructureMachineKind`, the field of the
+contract of an infrastructure pool that says whether the provider keeps
+Machines for the pool, so that the counters of a pool say what they count,
+Machines or replicas; beyond the namespace and the name by which it finds the
+object, it reads and shows no other field of it.
+Without the Machines, the list keeps every row, whose health and activity read
+Unknown, with the note that the Machines were not read; without the Clusters,
+the Cluster of a row is text, its pause is not read, and who sets its replicas
+reads "Not read." where the topology would tell; and without the kind of an
+infrastructure pool,
+the counters of a pool read in replicas, and their tooltip says that the
+infrastructure pool was not read. The page says each such read over its list,
+with the message of the cluster and the permission. It lists no bootstrap
+config of a pool, and never a KubeadmConfig: the tree alone lists
+`kubeadmconfigs`, in the namespace of its Cluster.
+
 The details of a Cluster whose control plane is a KamajiControlPlane, and the
 details of the node of that control plane in the tree, link its tenant, the
 TenantControlPlane that the Kamaji control plane provider makes for it: the
@@ -213,7 +244,10 @@ that its objects name the same way, such as
 that kind say why. The page of the Machines and the details of a Machine read
 the definition of each kind that the Machines name the same way, the
 KubeadmConfig left out; without it, the bootstrap object or the infrastructure
-machine shows as text and says why.
+machine shows as text and says why. The page of the MachinePools reads the
+definition of the kind of each infrastructure pool that its pools name the same
+way; without it, the counters of a pool read in replicas, and their tooltip
+says why.
 A read refused in some namespaces leaves out what it could not read and says
 so, with the message of the cluster and the permission it
 takes; in the tree, the nodes of a kind that cannot be read say so, under a

@@ -14,7 +14,12 @@
 // many kinds or references name it.
 
 import { Renderer } from "@freelensapp/extensions";
-import { contractReferenceOf, machineObjectReferencesOf, resolveReference } from "../../common/views/references";
+import {
+  contractReferenceOf,
+  machineObjectReferencesOf,
+  machinePoolObjectReferencesOf,
+  resolveReference,
+} from "../../common/views/references";
 import { isKamajiControlPlane, TENANT_GROUP, TENANT_KIND, TENANT_RESOURCE } from "../../common/views/tenant";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import {
@@ -22,10 +27,10 @@ import {
   KubeadmControlPlane,
   MachineDeployment,
   MachineHealthCheck,
-  MachinePool,
   MachineSet,
 } from "../api/context/context-models";
 import { Machine } from "../api/machine/machine-v1beta2";
+import { MachinePool } from "../api/machine-pool/machine-pool-v1beta2";
 import { tenantApi, tenantGate } from "./tenant-reads";
 
 import type { KubeObjectData } from "../../common/status/index";
@@ -101,6 +106,18 @@ export function machinesKind(store: AnyStore): ReadKind & { readonly store: AnyS
     feeds: "rows",
     group: "cluster.x-k8s.io",
     resource: Machine.crd.plural,
+  };
+}
+
+// The MachinePools as the rows of their page (SPEC-0010, "The list").
+export function machinePoolsKind(store: AnyStore): ReadKind & { readonly store: AnyStore } {
+  return {
+    store,
+    kind: MachinePool.kind,
+    noun: "MachinePools",
+    feeds: "rows",
+    group: "cluster.x-k8s.io",
+    resource: MachinePool.crd.plural,
   };
 }
 
@@ -404,5 +421,69 @@ export function machinePageKinds(
     objects,
     readKinds,
     stores: uniqueStores([machinesKind(machineStore), ...readKinds]),
+  };
+}
+
+// What the page of the MachinePools reads beside its rows (SPEC-0010, "What the view reads", "The reads"), the store of
+// each once, in the order of the page (SPEC-0004, P19):
+//
+// - the Clusters, as the context of the model of a pool, for its pause, for the link of the Cluster column and for the
+//   item of the topology that sets the replicas of the pool (SPEC-0010, P7);
+// - the Machines, of which the model of a pool takes those that the pool controls (SPEC-0003, P10);
+// - the MachineHealthChecks, for the threshold of the tone of those Machines;
+// - the kinds of a provider that the pools read name, each at the version of its contract (SPEC-0004, P3): the
+//   infrastructure pool of each, whose one field of SPEC-0010, P6 gives the word of the counters. No bootstrap config
+//   is among them until the second pull request of the spec shows one (SPEC-0010, "Pull requests", 1, 2), and never a
+//   KubeadmConfig, which the tree alone lists (SPEC-0010, P11; decided by the maintainer on 2026-12-08).
+//
+// It names no MachineSet, no MachineDeployment, no control plane and no ClusterClass, which no rule of the model of a
+// pool reads (SPEC-0003, "What it takes and returns").
+export interface MachinePoolPageKinds {
+  // The kinds of a provider that the references of the pools name, by `group/kind`, sorted, for the GET of the
+  // definitions that the store of definitions does not give (SPEC-0004, P3).
+  readonly referenceIds: readonly string[];
+  readonly clusters: ReadKind;
+  readonly machines: ReadKind;
+  readonly healthChecks: ReadKind;
+  readonly objects: ReadonlyMap<string, ProviderKind>;
+  readonly readKinds: readonly ReadKind[];
+  readonly stores: readonly PageStore[];
+}
+
+// The pools are those that the page read, in the namespaces that it has loaded, whatever a filter of the list shows of
+// them, so that a filter changes no store.
+export function machinePoolPageKinds(
+  items: readonly KubeObjectData[],
+  poolStore: PageStore,
+  definitions: DefinitionReads,
+): MachinePoolPageKinds {
+  // The kinds of infrastructure pool that the references of the pools name, each once, by `group/kind`; no bootstrap
+  // config, a KubeadmConfig or that of another provider (SPEC-0010, P11, "Pull requests", 1).
+  const references = new Map<string, ContractReference>();
+
+  for (const pool of items) {
+    for (const { reference } of machinePoolObjectReferencesOf(pool)) {
+      references.set(`${reference.apiGroup}/${reference.kind}`, reference);
+    }
+  }
+
+  const clusterStore = storeOfModel(Cluster);
+  const clusters =
+    clusterStore === undefined
+      ? descriptorOf(undefined, Cluster.kind, "Clusters", "pool-clusters", "cluster.x-k8s.io", Cluster.crd.plural)
+      : clustersKind(clusterStore, "pool-clusters");
+  const machines = modelKind(Machine, "Machines", "pool-machines");
+  const healthChecks = modelKind(MachineHealthCheck, "MachineHealthChecks", "health-checks");
+  const objects = providerKinds([...references.values()], definitions, "pool-objects");
+  const readKinds = [clusters, machines, healthChecks, ...objects.values()];
+
+  return {
+    referenceIds: [...references.keys()].sort(),
+    clusters,
+    machines,
+    healthChecks,
+    objects,
+    readKinds,
+    stores: uniqueStores([machinePoolsKind(poolStore), ...readKinds]),
   };
 }

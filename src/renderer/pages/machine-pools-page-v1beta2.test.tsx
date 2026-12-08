@@ -1,0 +1,1126 @@
+// @vitest-environment jsdom
+
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { observable, runInAction } from "mobx";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CAPTURE, fixtureSet, ofKind } from "../../../test/fixture-sets";
+import { host, Renderer } from "../../../test/freelens-extensions";
+import {
+  APIS,
+  DEFINITIONS,
+  DEV_CLUSTERS,
+  DEV_DEFINITIONS,
+  definition,
+  FakeStore,
+  hostObject,
+  OTHER_BOOTSTRAP_API,
+  OTHER_BOOTSTRAP_DEFINITION,
+  serve,
+  TREE_APIS,
+} from "../../../test/host-stores";
+import { heldProvidersRead } from "../reads/providers-read";
+import { COLUMNS, MachinePoolsPage, TABLE_ID } from "./machine-pools-page-v1beta2";
+
+import type { Renderer as Extensions } from "@freelensapp/extensions";
+
+import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
+import type { ApiName, HostObject } from "../../../test/host-stores";
+
+// The cases of SPEC-0010, "Tests", "Unit", `machine-pools-page-v1beta2.test.tsx`, the part of the first pull request:
+// the props that the layout of the host gets, the reads through the adapters of the page, the dependent stores with
+// the kinds of a provider that the pools name and no KubeadmConfig (P11), the rows of the fixtures in the default
+// order of P13, the four cases of SPEC-0004, P20 for the kind MachinePool, the states that are not the happy one, the
+// spinner in the place of what a read that is pending would say (P4, P6), the read of the providers, the minimal
+// details that the name opens with their focus (SPEC-0004, P6, P13, P15), and, brought to this pull request with the
+// parameter `cluster` (SPEC-0010, "Notes and deviations"), the filter by Cluster with its chip and its Empty words.
+// The layout of the stub records its props and renders the parts where the host calls back into the page; the
+// subscription is the host's, which the stub does not run: the test drives the loads through the adapters, as the host
+// would.
+
+type LayoutProps = {
+  store: Adapter;
+  dependentStores: Adapter[];
+  items: HostObject[];
+  isReady: boolean;
+  isSelectable: boolean;
+  hasDetailsView?: boolean;
+  onDetails?: (pool: HostObject) => void;
+  renderItemMenu: unknown;
+  addRemoveButtons: { onRemove?: unknown };
+  subscribeStores?: boolean;
+  tableId: string;
+  renderHeaderTitle: string;
+  searchFilters: ((pool: HostObject) => unknown[])[];
+  sortingCallbacks: Record<string, (pool: HostObject) => unknown>;
+  renderTableHeader: unknown[];
+  tableProps: { sortByDefault?: { sortBy?: string; orderBy?: string }; noItems?: unknown };
+  customizeHeader?: unknown;
+};
+
+interface Adapter {
+  api: { kind: string; apiBase: string };
+  loadAll(opts: unknown): Promise<unknown>;
+  subscribe(opts: unknown): () => void;
+}
+
+const layout = Renderer.Component.KubeObjectListLayout;
+
+const EXTENSION = new Renderer.LensExtension({
+  name: "@freelensapp/capi-extension",
+}) as unknown as Extensions.LensExtension;
+
+const POOLS = "freelens-capi-machine-pools";
+const WITHOUT = "freelens-capi-pool-without-machines";
+const NO_STATUS = "freelens-capi-no-status";
+// The pools of machine-pools and of machine-pool-without-machines, in the default order of P13: the Cluster, then the
+// name.
+const WITH_MACHINES = "freelens-capi-machine-pools-mp-0-s48vb";
+const WITHOUT_MACHINES = "freelens-capi-pool-without-machines-mp-0-s48vb";
+const ORDER = [WITH_MACHINES, WITHOUT_MACHINES];
+const FIRST = `${POOLS}/${WITH_MACHINES}`;
+const FILTER = `${POOLS}/${POOLS}`;
+const EVERY_DEFINITION = [
+  ...DEFINITIONS,
+  definition("machinepools.cluster.x-k8s.io", "cluster.x-k8s.io", "MachinePool"),
+  DEV_CLUSTERS,
+  ...DEV_DEFINITIONS,
+];
+
+// A parameter of the page as the host gives it, with its writes recorded: `details`, and `cluster`.
+function detailsParam(initial = "") {
+  const value = observable.box(initial);
+
+  return {
+    get: () => value.get(),
+    set: vi.fn((next: string) => runInAction(() => value.set(next))),
+    clear: vi.fn(() => runInAction(() => value.set(""))),
+  };
+}
+
+type Param = ReturnType<typeof detailsParam>;
+
+function pageOf(param = detailsParam(), cluster?: Param) {
+  return (
+    <MachinePoolsPage
+      params={{
+        details: param as unknown as Extensions.Navigation.PageParam<string>,
+        ...(cluster === undefined ? {} : { cluster: cluster as unknown as Extensions.Navigation.PageParam<string> }),
+      }}
+      extension={EXTENSION}
+    />
+  );
+}
+
+function lastLayout(): LayoutProps {
+  const calls = layout.mock.calls;
+
+  return calls[calls.length - 1][0] as unknown as LayoutProps;
+}
+
+function adaptersOf(props: LayoutProps): Adapter[] {
+  return [props.store, ...props.dependentStores];
+}
+
+async function loadEvery(namespaces: string[], onlyKinds?: string[]) {
+  const props = lastLayout();
+
+  await act(async () => {
+    await Promise.all(
+      adaptersOf(props)
+        .filter((adapter) => onlyKinds === undefined || onlyKinds.includes(adapter.api.kind))
+        .map((adapter) =>
+          adapter.loadAll({ namespaces, reqInit: { signal: new AbortController().signal }, onLoadFailure: vi.fn() }),
+        ),
+    );
+  });
+}
+
+function select(namespaces: string[]) {
+  runInAction(() => {
+    host.context.contextNamespaces = namespaces;
+    host.context.allNamespaces = [...new Set([...namespaces, "default"])];
+    host.context.hasSelectedAll = false;
+  });
+}
+
+type Stores = Partial<Record<ApiName, FakeStore>> & { devMachinePools: FakeStore };
+
+// The host of a cluster that serves Cluster API and the infrastructure pools of the development provider.
+function serving(definitions = EVERY_DEFINITION): Stores {
+  const stores = serve(undefined, definitions);
+  const devMachinePools = new FakeStore(TREE_APIS.devMachinePools);
+
+  host.registerApi(TREE_APIS.devMachinePools, devMachinePools);
+  return { ...stores, devMachinePools };
+}
+
+function objectsOf(states: string[], kind: string): HostObject[] {
+  return ofKind<KubeObject>(
+    states.flatMap((state) => fixtureSet(state)),
+    kind,
+  ).map((object) => hostObject(object as unknown as Record<string, unknown>));
+}
+
+// The objects of a state of the fixtures in the stores of the host, as it holds them.
+function hold(stores: Stores, states: string[]) {
+  const kinds: Record<string, ApiName> = {
+    Cluster: "clusters",
+    Machine: "machines",
+    MachineHealthCheck: "healthChecks",
+    MachinePool: "machinePools",
+  };
+
+  for (const [kind, name] of Object.entries(kinds)) stores[name]?.set(objectsOf(states, kind));
+  stores.devMachinePools.set(objectsOf(states, "DevMachinePool"));
+}
+
+const refusal = (resource: string, namespace: string) =>
+  new Error(`Failed to load /apis/cluster.x-k8s.io/v1beta2/${resource}`, {
+    cause: {
+      kind: "Status",
+      code: 403,
+      message: `${resource}.cluster.x-k8s.io is forbidden: cannot list resource "${resource}" in the namespace "${namespace}"`,
+    },
+  });
+
+// The page with the pools of machine-pools and of machine-pool-without-machines read, every store loaded, the store of
+// the infrastructure pools after the pools that name its kind; with a value of `cluster`, the page with the filter.
+async function opened(value = "", states = ["machine-pools", "machine-pool-without-machines"], filter?: string) {
+  const namespaces = states.map((state) =>
+    state === "machine-pools" ? POOLS : state === "no-status" ? NO_STATUS : WITHOUT,
+  );
+  const stores = serving();
+  const param = detailsParam(value);
+  const cluster = detailsParam(filter ?? "");
+
+  hold(stores, states);
+  select(namespaces);
+  render(pageOf(param, filter === undefined ? undefined : cluster));
+  await loadEvery(namespaces);
+  // The kinds of a provider join the stores of the layout once the pools are read: their first load.
+  await loadEvery(namespaces, ["DevMachinePool"]);
+  return { stores, param, cluster, namespaces };
+}
+
+function chip(): HTMLButtonElement | null {
+  return screen.queryByTestId("capi-machine-pools-cluster-chip") as HTMLButtonElement | null;
+}
+
+function rowNames(): string[] {
+  return screen
+    .queryAllByTestId("host-row")
+    .map((row) => within(row).getByTestId("capi-machine-pool-name").textContent ?? "");
+}
+
+function rowOf(name: string): HTMLElement {
+  const found = screen
+    .getAllByTestId("host-row")
+    .find((row) => within(row).getByTestId("capi-machine-pool-name").textContent === name);
+
+  if (found === undefined) throw new Error(`No row ${name}`);
+  return found;
+}
+
+function nameOf(address: string): HTMLButtonElement {
+  const found = [...document.querySelectorAll<HTMLButtonElement>("[data-capi-machine-pool]")].find(
+    (button) => button.dataset.capiMachinePool === address,
+  );
+
+  if (found === undefined) throw new Error(`No name ${address}`);
+  return found;
+}
+
+function title(): string | null {
+  return within(screen.getByTestId("capi-machine-pool-details")).getByTestId("host-drawer-title").textContent;
+}
+
+beforeEach(() => {
+  host.reset();
+  layout.mockClear();
+  vi.setSystemTime(CAPTURE);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe("the list layout of the page (SPEC-0010, The list; SPEC-0004, P5, P19)", () => {
+  it("gets no selection, no menu of the host but an empty cell of the menu in each row, no remove button, the details of the extension on a click, the id of its list and the Cluster column as its default sort (P13)", async () => {
+    await opened();
+
+    const props = lastLayout();
+    const [row] = screen.getAllByTestId("host-row");
+
+    expect(props.tableId).toBe(TABLE_ID);
+    expect(props.tableId).toBe("clusterApiMachinePoolsTable");
+    expect(props.renderHeaderTitle).toBe("Machine Pools");
+    expect(props.isSelectable).toBe(false);
+    expect(props.renderItemMenu).toBeTypeOf("function");
+    expect((props.renderItemMenu as (item: HostObject) => unknown)(props.items[0])).toBeNull();
+    expect(within(row).getByTestId("host-row-menu").childNodes).toHaveLength(0);
+    expect(Object.hasOwn(props.addRemoveButtons, "onRemove")).toBe(true);
+    expect(props.addRemoveButtons.onRemove).toBeUndefined();
+    expect(screen.queryByTestId("host-remove")).toBeNull();
+    expect(props.hasDetailsView).toBeUndefined();
+    expect(props.onDetails).toBeTypeOf("function");
+    expect(props.renderTableHeader).toBe(COLUMNS);
+    expect(props.tableProps.sortByDefault).toEqual({ sortBy: "cluster", orderBy: "asc" });
+  });
+
+  it("gets a title for each column in a flat badge of the host, the ten columns of the spec in their order (SPEC-0004, P7)", () => {
+    const titles = [
+      "Name",
+      "Namespace",
+      "Cluster",
+      "Replicas",
+      "Nodes",
+      "Version",
+      "Activity",
+      "Condition",
+      "Status",
+      "Age",
+    ];
+
+    expect(COLUMNS.map(({ id }) => id)).toEqual([
+      "name",
+      "namespace",
+      "cluster",
+      "replicas",
+      "nodes",
+      "version",
+      "activity",
+      "condition",
+      "status",
+      "age",
+    ]);
+    expect(COLUMNS.map(({ title }) => [title.type, title.props])).toEqual(
+      titles.map((title) => [
+        Renderer.Component.WithTooltip,
+        { expandable: false, "data-testid": "capi-machine-pools-head", children: title },
+      ]),
+    );
+  });
+
+  it("gets as its stores the adapters of the MachinePools, of the Clusters, of the Machines, of the MachineHealthChecks and of the infrastructure pools that the pools read name, each store once, no KubeadmConfig among them, and loads nothing itself (SPEC-0010, The reads, P11)", async () => {
+    // The definition of the KubeadmConfigs, with the labels of the release, so that the kind resolves and has a store:
+    // the page reads it all the same for no pool.
+    const stores = serving([
+      ...EVERY_DEFINITION,
+      definition("kubeadmconfigs.bootstrap.cluster.x-k8s.io", "bootstrap.cluster.x-k8s.io", "KubeadmConfig", {
+        "cluster.x-k8s.io/v1beta1": "v1beta1",
+        "cluster.x-k8s.io/v1beta2": "v1beta2",
+        "cluster.x-k8s.io/provider": "bootstrap-kubeadm",
+      }),
+    ]);
+    const kubeadmConfigs = new FakeStore(TREE_APIS.kubeadmConfigs);
+
+    host.registerApi(TREE_APIS.kubeadmConfigs, kubeadmConfigs);
+    hold(stores, ["machine-pools", "machine-pool-without-machines"]);
+    select([POOLS, WITHOUT]);
+    render(pageOf());
+    // The page loads and subscribes nothing itself: the layout does, through the host (SPEC-0004, P19).
+    for (const store of Object.values(stores)) {
+      expect(store?.loadAll).not.toHaveBeenCalled();
+      expect(store?.subscribe).not.toHaveBeenCalled();
+    }
+
+    // No kind of a provider before a pool is read: the pools name them.
+    expect(lastLayout().store.api.kind).toBe("MachinePool");
+    expect(lastLayout().dependentStores.map((adapter) => adapter.api.kind)).toEqual([
+      "Cluster",
+      "Machine",
+      "MachineHealthCheck",
+    ]);
+    await loadEvery([POOLS, WITHOUT], ["MachinePool"]);
+
+    const props = lastLayout();
+
+    // The two pools name one kind of infrastructure pool, one store, and each a KubeadmConfig, which the page lists
+    // nowhere (P11).
+    expect(props.dependentStores.map((adapter) => adapter.api.kind)).toEqual([
+      "Cluster",
+      "Machine",
+      "MachineHealthCheck",
+      "DevMachinePool",
+    ]);
+    expect(new Set(adaptersOf(props)).size).toBe(adaptersOf(props).length);
+    expect(props.subscribeStores).toBeUndefined();
+    await loadEvery([POOLS, WITHOUT]);
+    expect(kubeadmConfigs.loadAll).not.toHaveBeenCalled();
+    expect(kubeadmConfigs.subscribe).not.toHaveBeenCalled();
+    expect(adaptersOf(lastLayout()).map((adapter) => adapter.api.kind)).not.toContain("KubeadmConfig");
+    expect(adaptersOf(lastLayout()).map((adapter) => adapter.api.kind)).not.toContain("MachineSet");
+    expect(adaptersOf(lastLayout()).map((adapter) => adapter.api.kind)).not.toContain("MachineDeployment");
+    expect(adaptersOf(lastLayout()).map((adapter) => adapter.api.kind)).not.toContain("CoreProvider");
+  });
+
+  it("gets no store of a bootstrap config of another provider that a pool names, which no cell of the list reads yet, and never loads it (SPEC-0010, Pull requests, 1)", async () => {
+    const stores = serving([...EVERY_DEFINITION, OTHER_BOOTSTRAP_DEFINITION]);
+    const others = new FakeStore(OTHER_BOOTSTRAP_API);
+
+    host.registerApi(OTHER_BOOTSTRAP_API, others);
+    hold(stores, ["machine-pools"]);
+    stores.machinePools?.set(
+      ofKind<KubeObject>(fixtureSet("machine-pools"), "MachinePool").map((object) => {
+        const pool = structuredClone(object) as unknown as {
+          spec: { template: { spec: { bootstrap: { configRef: object } } } };
+        };
+
+        pool.spec.template.spec.bootstrap.configRef = {
+          apiGroup: "bootstrap.cluster.x-k8s.io",
+          kind: "ExampleConfig",
+          name: "example",
+        };
+        return hostObject(pool as unknown as Record<string, unknown>);
+      }),
+    );
+    select([POOLS]);
+    render(pageOf());
+    await loadEvery([POOLS], ["MachinePool"]);
+
+    expect(lastLayout().dependentStores.map((adapter) => adapter.api.kind)).toEqual([
+      "Cluster",
+      "Machine",
+      "MachineHealthCheck",
+      "DevMachinePool",
+    ]);
+    await loadEvery([POOLS]);
+    expect(others.loadAll).not.toHaveBeenCalled();
+    expect(others.subscribe).not.toHaveBeenCalled();
+  });
+
+  it("sends the GET of the definition of the kind of an infrastructure pool by its name, from an effect, when the store of definitions fails after the page mounted (SPEC-0004, P3)", async () => {
+    await opened("", ["machine-pools"]);
+    host.crdGet.mockResolvedValue(DEV_DEFINITIONS[2]);
+
+    expect(host.crdGet).not.toHaveBeenCalled();
+
+    await act(async () => {
+      runInAction(() => {
+        host.crdStore.items = [];
+        host.crdStore.failedLoading = true;
+      });
+    });
+
+    expect(host.crdGet.mock.calls).toEqual([["devmachinepools.infrastructure.cluster.x-k8s.io"]]);
+  });
+
+  it("searches the fields that getSearchFields() of the host gives, the words that the columns show, and the names of the Nodes and the provider IDs of the pool, each list as one text (P13)", async () => {
+    await opened();
+
+    const props = lastLayout();
+    const pool = props.items.find((item) => item.getName() === WITHOUT_MACHINES) as HostObject;
+    const words = props.searchFilters.flatMap((filter) => filter(pool));
+
+    expect(props.searchFilters).toHaveLength(3);
+    expect(words).toEqual(expect.arrayContaining(pool.getSearchFields()));
+    expect(words).toEqual(
+      expect.arrayContaining([
+        WITHOUT,
+        "v1.37.0",
+        "Unknown",
+        "set by the topology of its Cluster",
+        "Ready Nodes: 0 of 1",
+        "freelens-capi-pool-without-machines-worker-c6khcq",
+        "docker:////freelens-capi-pool-without-machines-worker-c6khcq",
+      ]),
+    );
+    // The same texts at the next call, joined once for a version of the pool.
+    expect(props.searchFilters[2](pool)[0]).toBe(lastLayout().searchFilters[2](pool)[0]);
+  });
+});
+
+describe("the rows of the list (SPEC-0010, The list, P4, P5, P13)", () => {
+  it("show the MachinePools of the namespaces loaded, sorted by the Cluster column in the pair Cluster, name", async () => {
+    await opened();
+
+    const props = lastLayout();
+    const sorted = [...props.items].sort((a, b) => {
+      const [x, y] = [a, b].map((item) => props.sortingCallbacks.cluster(item) as string[]);
+
+      for (let index = 0; index < 2; index++) if (x[index] !== y[index]) return x[index] < y[index] ? -1 : 1;
+      return 0;
+    });
+
+    expect(props.items).toHaveLength(2);
+    expect(sorted.map((item) => item.getName())).toEqual(ORDER);
+    expect(props.sortingCallbacks.cluster(sorted[0])).toEqual([POOLS, WITH_MACHINES]);
+    expect(props.sortingCallbacks.replicas(sorted[0])).toEqual([0, 1]);
+    expect(props.sortingCallbacks.nodes(sorted[0])).toBe(1);
+    expect(props.sortingCallbacks.status(sorted[0])).toBe("0 of 1 Machines available");
+    expect(props.sortingCallbacks.name(sorted[0])).toBe(WITH_MACHINES);
+    expect(props.sortingCallbacks.namespace(sorted[0])).toBe(POOLS);
+    expect(props.sortingCallbacks.version(sorted[0])).toBe(0);
+  });
+
+  it("show each cell on one line with its tooltip: the Cluster as a link, the Replicas with every counter in the word that the infrastructure pool gives them, the Nodes, the Version, the marks of the status model and what the health rests on (P4)", async () => {
+    await opened();
+
+    const row = rowOf(WITH_MACHINES);
+
+    expect(within(row).getByTestId("capi-machine-pool-cluster-link").textContent).toBe(POOLS);
+    expect(within(row).getByTestId("capi-machine-pool-replicas").textContent).toBe("0/1");
+    expect(within(row).getByTestId("capi-machine-pool-replicas-tooltip").textContent).toBe(
+      "Desired: 1 Machine, set by the topology of its ClusterCurrent: 1 MachineReady: 0 MachinesAvailable: 0 MachinesUp to date: 1 MachineReady, Available and Up to date count the Machines of the pool whose Ready, Available and UpToDate is True.Current is the count that its infrastructure pool reports.",
+    );
+    expect(within(row).getByTestId("capi-machine-pool-nodes").textContent).toBe("1");
+    expect(within(row).getByTestId("capi-machine-pool-nodes-tooltip").textContent).toBe(
+      "freelens-capi-machine-pools-worker-c6khcq",
+    );
+    expect(within(row).getByTestId("capi-machine-pool-version").textContent).toBe("v1.37.0");
+    expect(within(row).getByTestId("capi-machine-pool-version-tooltip").textContent).toBe(
+      "Wanted: v1.37.0\nReported: v1.37.0: 1 Machine",
+    );
+    expect(
+      within(row)
+        .getAllByTestId("capi-machine-pool-activity")
+        .map((mark) => mark.textContent),
+    ).toEqual([expect.stringMatching(/^Provisioning/), "Unknown"]);
+    expect(within(row).getByTestId("capi-machine-pool-activities-tooltip").textContent).toMatch(
+      /Unknown: A MachinePool writes neither RollingOut nor Remediating/,
+    );
+    expect(within(row).getByTestId("capi-machine-pool-health").textContent).toBe("Unhealthy");
+    expect(within(row).getByTestId("capi-machine-pool-status").textContent).toBe("0 of 1 Machines available");
+    expect(within(row).queryByTestId("capi-machine-pool-status-pending")).toBeNull();
+  });
+
+  it("word the counters of a pool whose infrastructure pool names no kind in replicas, with the row of the ready Nodes, and say the note of the model in the words of that case (P4, P16)", async () => {
+    await opened();
+
+    const row = rowOf(WITHOUT_MACHINES);
+    const tooltip = within(row).getByTestId("capi-machine-pool-replicas-tooltip").textContent ?? "";
+
+    expect(within(row).getByTestId("capi-machine-pool-replicas").textContent).toBe("1/1");
+    expect(tooltip).toMatch(/^Desired: 1 replica, set by the topology of its ClusterCurrent: 1 replica/);
+    expect(tooltip).toMatch(/Its provider keeps no Machines for the pool\./);
+    expect(tooltip).toMatch(/Ready Nodes: 0 of 1 \(deprecated\)/);
+    expect(within(row).getByTestId("capi-machine-pool-health").textContent).toBe("Unknown");
+    expect(within(row).getByTestId("capi-machine-pool-condition-tooltip").textContent).toBe(
+      "UnknownThis MachinePool has no Machines: its counters count the instances of its provider, whatever the readiness of their Nodes.",
+    );
+    expect(within(row).getByTestId("capi-machine-pool-status").textContent).toBe(
+      "This MachinePool has no Machines: its counters count the instances of its provider, whatever the readiness of their Nodes.",
+    );
+    expect(within(row).getByTestId("capi-machine-pool-status-tooltip").textContent).toMatch(
+      /Ready \(deprecated\): False, WaitingForReplicasReady$/,
+    );
+  });
+
+  it("say N/A with not written yet for a pool with no status, in its Nodes and its Status, and no cell empty", async () => {
+    await opened("", ["no-status"]);
+
+    const [row] = screen.getAllByTestId("host-row");
+
+    expect(within(row).getByTestId("capi-machine-pool-nodes").textContent).toBe("N/A");
+    expect(within(row).getByTestId("capi-machine-pool-nodes-tooltip").textContent).toBe("not written yet");
+    expect(within(row).getByTestId("capi-machine-pool-status").textContent).toBe("N/A");
+    expect(within(row).getByTestId("capi-machine-pool-status-tooltip").textContent).toBe("not written yet");
+    expect(within(row).getByTestId("capi-machine-pool-health").textContent).toBe("Unknown");
+    for (const cell of [...row.children].filter((child) => child.getAttribute("data-testid") !== "host-row-menu")) {
+      expect(cell.textContent === "" && cell.children.length === 0).toBe(false);
+    }
+  });
+
+  it("open the details of the Cluster on the page of the Clusters from the link of the Cluster column, and stop the click at it (SPEC-0004, P6)", async () => {
+    const { param } = await opened();
+
+    fireEvent.click(within(rowOf(WITH_MACHINES)).getByTestId("capi-machine-pool-cluster-link"));
+
+    expect(host.navigateExtension).toHaveBeenCalledTimes(1);
+    expect(host.navigateExtension).toHaveBeenCalledWith("clusters", { details: `${POOLS}/${POOLS}` });
+    expect(param.set).not.toHaveBeenCalled();
+  });
+});
+
+describe("what a read that is pending shows (SPEC-0010, The states that are not the happy one, Loading; P4, P6)", () => {
+  it("shows the spinner in the cells of state while the Machines of the namespace load, never Unknown, and keeps the cells of the domain", async () => {
+    const stores = serving();
+
+    hold(stores, ["machine-pools"]);
+    select([POOLS]);
+    render(pageOf());
+    await loadEvery([POOLS], ["MachinePool", "Cluster", "MachineHealthCheck"]);
+    await loadEvery([POOLS], ["DevMachinePool"]);
+
+    const [row] = screen.getAllByTestId("host-row");
+
+    expect(within(row).queryByTestId("capi-machine-pool-health")).toBeNull();
+    expect(within(row).queryByTestId("capi-machine-pool-activities")).toBeNull();
+    expect(within(row).queryByTestId("capi-machine-pool-status")).toBeNull();
+    expect(within(row).getAllByTestId("host-cell-spinner")).toHaveLength(3);
+    expect(row.textContent).not.toMatch(/Unknown/);
+    expect(within(row).getByTestId("capi-machine-pool-replicas").textContent).toBe("0/1");
+    expect(lastLayout().sortingCallbacks.condition(lastLayout().items[0])).toBe(Number.MAX_SAFE_INTEGER);
+
+    await loadEvery([POOLS], ["Machine"]);
+    expect(within(screen.getAllByTestId("host-row")[0]).getByTestId("capi-machine-pool-health").textContent).toBe(
+      "Unhealthy",
+    );
+  });
+
+  it("shows the spinner in the place of the word of the counters, of the line of what they count and of the word of the Status while the store of the infrastructure pools loads, never Not read. and never replicas", async () => {
+    const stores = serving();
+
+    hold(stores, ["machine-pools"]);
+    select([POOLS]);
+    // With the details of the pool open, for their row "Rests on".
+    render(pageOf(detailsParam(FIRST)));
+    await loadEvery([POOLS]);
+
+    const [row] = screen.getAllByTestId("host-row");
+    const tooltip = within(row).getByTestId("capi-machine-pool-replicas-tooltip");
+
+    expect(tooltip.textContent).toBe(
+      "Desired: 1, set by the topology of its ClusterCurrent: 1Ready: 0Available: 0Up to date: 1",
+    );
+    expect(within(tooltip).getAllByTestId("capi-machine-pool-word-pending")).toHaveLength(5);
+    expect(within(tooltip).getByTestId("capi-machine-pool-line-pending")).toBeDefined();
+    // The spinner stands where the word goes, between the two numbers and "available", in the cell and in its tooltip
+    // (SPEC-0010, "The list", Status; P4).
+    for (const id of ["capi-machine-pool-status-pending", "capi-machine-pool-status-tooltip-pending"]) {
+      const spinner = within(row).getByTestId(id);
+
+      expect(spinner.previousSibling?.textContent).toBe("0 of 1 ");
+      expect(spinner.nextSibling?.textContent).toBe(" available");
+    }
+    expect(within(row).getByTestId("capi-machine-pool-status").textContent).toBe("0 of 1  available");
+    expect(within(row).getByTestId("capi-machine-pool-version-word-pending")).toBeDefined();
+    expect(row.textContent).not.toMatch(/Not read|replica/);
+
+    // The row "Rests on" of the details has the spinner in the same place.
+    const restsOn = within(screen.getByTestId("capi-details-rests-on")).getByTestId("capi-details-spinner");
+
+    expect(restsOn.previousSibling?.textContent).toBe("0 of 1 ");
+    expect(restsOn.nextSibling?.textContent).toBe(" available");
+
+    await loadEvery([POOLS], ["DevMachinePool"]);
+
+    const read = screen.getAllByTestId("host-row")[0];
+
+    expect(within(read).getByTestId("capi-machine-pool-status").textContent).toBe("0 of 1 Machines available");
+    expect(within(read).queryByTestId("capi-machine-pool-word-pending")).toBeNull();
+  });
+
+  it("shows the spinner in the place of the sentence of the note of a pool with no Machines while its infrastructure pool loads, and the sentence once it is read", async () => {
+    const stores = serving();
+
+    hold(stores, ["machine-pool-without-machines"]);
+    select([WITHOUT]);
+    render(pageOf());
+    await loadEvery([WITHOUT]);
+
+    const [row] = screen.getAllByTestId("host-row");
+
+    expect(within(row).getByTestId("capi-machine-pool-status").textContent).toBe("");
+    expect(within(row).getByTestId("capi-machine-pool-status-pending")).toBeDefined();
+    expect(within(row).getByTestId("capi-machine-pool-note-pending")).toBeDefined();
+    expect(row.textContent).not.toMatch(/This MachinePool has no Machines|Not read/);
+
+    await loadEvery([WITHOUT], ["DevMachinePool"]);
+    expect(within(screen.getAllByTestId("host-row")[0]).getByTestId("capi-machine-pool-status").textContent).toMatch(
+      /^This MachinePool has no Machines: its counters count the instances of its provider/,
+    );
+  });
+});
+
+describe("the details of the extension (SPEC-0010, Pull requests, 1; SPEC-0004, P6, P13, P15)", () => {
+  it("make the name of a row a button, which opens the minimal details of its MachinePool, titled as the host writes the kind, with the metadata of the host, the owners as text and the Status section, and stops at it", async () => {
+    const { param } = await opened();
+    const name = nameOf(FIRST);
+
+    expect(name.tagName).toBe("BUTTON");
+    expect(name.type).toBe("button");
+    expect(screen.queryByTestId("capi-machine-pool-details")).toBeNull();
+
+    fireEvent.click(name);
+
+    expect(param.get()).toBe(FIRST);
+    expect(param.set).toHaveBeenCalledTimes(1);
+    expect(title()).toBe(`MachinePool: ${WITH_MACHINES}`);
+    expect(
+      [...screen.getByTestId("capi-machine-pool-details-view").querySelectorAll("[data-testid*='-section-']")].map(
+        (section) => section.getAttribute("data-testid"),
+      ),
+    ).toEqual(["capi-details-section-metadata", "capi-details-section-status"]);
+    expect(screen.getByTestId("capi-details-owners").textContent).toContain(`Cluster ${POOLS}`);
+    expect(screen.getByTestId("capi-details-health").textContent).toBe("Unhealthy");
+    expect(screen.getByTestId("capi-details-rests-on").textContent).toContain("0 of 1 Machines available");
+
+    fireEvent.click(screen.getByTestId("capi-machine-pool-details-close"));
+
+    expect(param.get()).toBe("");
+    expect(param.clear).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("capi-machine-pool-details")).toBeNull();
+  });
+
+  it("open the details on a click on a row, and say the note of a pool with no Machines in the words of the list", async () => {
+    const { param } = await opened();
+
+    fireEvent.click(rowOf(WITHOUT_MACHINES));
+
+    expect(param.get()).toBe(`${WITHOUT}/${WITHOUT_MACHINES}`);
+    expect(title()).toBe(`MachinePool: ${WITHOUT_MACHINES}`);
+    expect(screen.getByTestId("capi-details-notes").textContent).toContain(
+      "This MachinePool has no Machines: its counters count the instances of its provider, whatever the readiness of their Nodes.",
+    );
+  });
+
+  it("give the focus back to the name on the close icon and on Escape", async () => {
+    await opened();
+    nameOf(FIRST).focus();
+    fireEvent.click(nameOf(FIRST));
+
+    const close = screen.getByTestId("capi-machine-pool-details-close");
+
+    fireEvent.mouseDown(close);
+    close.focus();
+    fireEvent.click(close);
+    expect(screen.queryByTestId("capi-machine-pool-details")).toBeNull();
+    expect(document.activeElement).toBe(nameOf(FIRST));
+
+    fireEvent.click(nameOf(`${WITHOUT}/${WITHOUT_MACHINES}`));
+    nameOf(FIRST).focus();
+    fireEvent.keyDown(window, { code: "Escape", key: "Escape" });
+    expect(screen.queryByTestId("capi-machine-pool-details")).toBeNull();
+    expect(document.activeElement).toBe(nameOf(`${WITHOUT}/${WITHOUT_MACHINES}`));
+  });
+
+  it("say that the namespace of a pool outside the namespaces of the filter is not selected, that a value that is not <namespace>/<name> names no MachinePool, and that a pool not found in a namespace read is not there", async () => {
+    const { param } = await opened("freelens-capi-healthy/some-pool");
+
+    expect(title()).toBe("MachinePool: some-pool");
+    expect(screen.getByTestId("capi-details-outside").textContent).toBe(
+      "The namespace freelens-capi-healthy is not selected in the namespace filter, so the page has not read it.",
+    );
+
+    act(() => param.set("no-slash"));
+    expect(screen.getByTestId("capi-details-invalid").textContent).toBe(
+      'The address names no MachinePool: the value of details is "no-slash", which is not <namespace>/<name>.',
+    );
+
+    act(() => param.set(`${POOLS}/gone`));
+    expect(screen.getByTestId("capi-details-not-found").textContent).toBe(
+      `No MachinePool ${POOLS}/gone is in the namespace ${POOLS}, which was read.`,
+    );
+  });
+
+  it("keep what the details showed of a MachinePool that is not there any more, and say so", async () => {
+    const { stores } = await opened(FIRST);
+
+    expect(screen.getByTestId("capi-details-health").textContent).toBe("Unhealthy");
+    act(() => stores.machinePools?.set([]));
+
+    expect(screen.getByTestId("capi-details-gone").textContent).toMatch(/This MachinePool is not there any more/);
+    expect(screen.getByTestId("capi-details-health").textContent).toBe("Unhealthy");
+  });
+});
+
+describe("the filter by Cluster (SPEC-0008, P2; SPEC-0010, The page and its sidebar entry)", () => {
+  it("shows no chip without the parameter, and every MachinePool that the page read", async () => {
+    await opened();
+
+    expect(chip()).toBeNull();
+    expect(rowNames().sort()).toEqual([...ORDER].sort());
+  });
+
+  it("shows the MachinePools of the Cluster of the parameter alone, counted in the header, under a chip that names the Cluster, a button after the namespace filter of the host, with the stores of every pool that the page read", async () => {
+    await opened("", undefined, FILTER);
+
+    const button = chip() as HTMLButtonElement;
+    const header = screen.getByTestId("host-header");
+
+    expect(rowNames()).toEqual([WITH_MACHINES]);
+    expect(button.tagName).toBe("BUTTON");
+    expect(button.type).toBe("button");
+    expect(button.textContent).toContain(`Cluster ${POOLS}`);
+    expect(button.getAttribute("aria-label")).toBe(`Remove the filter by Cluster ${POOLS}`);
+    expect(
+      within(header).getByTestId("host-list-namespace-filter").compareDocumentPosition(button) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(lastLayout().items).toHaveLength(1);
+    expect(lastLayout().dependentStores.map((adapter) => adapter.api.kind)).toContain("DevMachinePool");
+  });
+
+  it("removes the chip on a click, which clears the parameter, once, and nothing else: every MachinePool is a row again, with the stores of the layout as they were", async () => {
+    const { cluster, param } = await opened("", undefined, FILTER);
+    const mounts = host.layoutMounts;
+    const adapters = adaptersOf(lastLayout());
+
+    fireEvent.click(chip() as HTMLButtonElement);
+
+    expect(cluster.clear).toHaveBeenCalledTimes(1);
+    expect(cluster.set).not.toHaveBeenCalled();
+    expect(param.set).not.toHaveBeenCalled();
+    expect(param.clear).not.toHaveBeenCalled();
+    expect(chip()).toBeNull();
+    expect(rowNames()).toHaveLength(2);
+    // The filter changes no store of the layout, so the layout mounts, and subscribes, nothing again (SPEC-0004, P19).
+    expect(host.layoutMounts).toBe(mounts);
+    adaptersOf(lastLayout()).forEach((adapter, index) => {
+      expect(adapter).toBe(adapters[index]);
+    });
+  });
+
+  // jsdom runs no default of a key, so the case checks that the keys reach the chip untouched, with no handler of the
+  // page that removes it a second time, and makes the press of the browser itself, as the case of the Machines does.
+  it.each([
+    ["Enter", { key: "Enter", code: "Enter" }],
+    ["Space", { key: " ", code: "Space" }],
+  ])(
+    "removes the chip on the press that %s makes of a button, and gives the focus that the chip held to the search of the layout",
+    async (_name, key) => {
+      const { cluster } = await opened("", undefined, FILTER);
+      const button = chip() as HTMLButtonElement;
+
+      button.focus();
+      expect(document.activeElement).toBe(button);
+      expect(button.tabIndex).toBe(0);
+      expect(fireEvent.keyDown(button, key)).toBe(true);
+      expect(fireEvent.keyUp(button, key)).toBe(true);
+      expect(cluster.clear).not.toHaveBeenCalled();
+
+      act(() => button.click());
+
+      expect(cluster.clear).toHaveBeenCalledTimes(1);
+      expect(chip()).toBeNull();
+      expect(document.activeElement).toBe(screen.getByTestId("host-search"));
+    },
+  );
+
+  it("says that a value that is not <namespace>/<name> names no Cluster, as written, under a chip that holds it, and shows no row", async () => {
+    await opened("", undefined, "no-slash");
+
+    expect(rowNames()).toEqual([]);
+    expect((chip() as HTMLButtonElement).textContent).toContain("Cluster no-slash");
+    expect(screen.getByTestId("capi-machine-pools-filter-invalid").textContent).toBe(
+      'The address names no Cluster: the value of cluster is "no-slash", which is not <namespace>/<name>.',
+    );
+  });
+
+  it("says that the Cluster has no MachinePools in its namespace, with no word of the feature gate, and that the page did not read a namespace that the filter does not select (SPEC-0009, P15)", async () => {
+    const { cluster } = await opened("", undefined, `${POOLS}/another`);
+
+    expect(screen.getByTestId("capi-machine-pools-empty").textContent).toBe(`No MachinePools of another in ${POOLS}`);
+    expect(screen.queryByTestId("capi-machine-pools-gate")).toBeNull();
+
+    act(() => cluster.set("freelens-capi-healthy/freelens-capi-healthy"));
+    expect(screen.getByTestId("capi-machine-pools-filter-outside").textContent).toBe(
+      "The namespace freelens-capi-healthy of the Cluster freelens-capi-healthy is not selected in the namespace filter, so the page has not read its MachinePools.",
+    );
+  });
+
+  it("says that the MachinePools of the namespace of the Cluster are held back after a read that failed there, under the notice of the read, and never that the Cluster has none", async () => {
+    const stores = serving();
+    const cluster = detailsParam(`${WITHOUT}/${WITHOUT}`);
+
+    hold(stores, ["machine-pools"]);
+    select([POOLS, WITHOUT]);
+    render(pageOf(detailsParam(), cluster));
+    stores.machinePools && (stores.machinePools.failures = [refusal("machinepools", WITHOUT)]);
+    await loadEvery([POOLS, WITHOUT]);
+
+    expect(rowNames()).toEqual([]);
+    expect(screen.getByTestId("capi-notice-list-partial").textContent).toMatch(
+      /The MachinePools could not all be read/,
+    );
+    expect(screen.queryByTestId("capi-machine-pools-empty")).toBeNull();
+    expect(screen.getByTestId("capi-machine-pools-filter-held").textContent).toBe(
+      `The MachinePools of the namespace ${WITHOUT} could not be read, and are held back until a load of them ends well.`,
+    );
+  });
+});
+
+describe("the states of the page (SPEC-0004, P20, P25, P26; SPEC-0010, The states that are not the happy one)", () => {
+  it("say, under the title alone, that the host is checking, that Cluster API is not installed, or that it serves MachinePools at an older version alone", () => {
+    const { unmount } = render(pageOf());
+
+    expect(screen.getByTestId("capi-machine-pools-checking").textContent).toBe(
+      "Checking whether this cluster serves Cluster API",
+    );
+    expect(screen.getByRole("heading").textContent).toBe("Machine Pools");
+    expect(screen.queryByTestId("host-layout")).toBeNull();
+    unmount();
+
+    runInAction(() => {
+      host.crdStore.isLoaded = true;
+    });
+    render(pageOf());
+    expect(screen.getByTestId("capi-machine-pools-not-installed").textContent).toBe(
+      "Cluster API is not installed in this cluster: it serves no MachinePool at cluster.x-k8s.io/v1beta2",
+    );
+    cleanup();
+
+    runInAction(() => {
+      host.crdStore.items = [definition("machinepools.cluster.x-k8s.io", "cluster.x-k8s.io", "MachinePool")];
+    });
+    host.registerApi({
+      ...APIS.machinePools,
+      apiVersionWithGroup: "cluster.x-k8s.io/v1beta1",
+      apiBase: "/apis/cluster.x-k8s.io/v1beta1/machinepools",
+    });
+    render(pageOf());
+    expect(screen.getByTestId("capi-machine-pools-older").textContent).toBe(
+      "This cluster serves MachinePools at v1beta1 alone, which this extension does not read: it reads cluster.x-k8s.io/v1beta2, which came with Cluster API v1.11",
+    );
+  });
+
+  it("follows when the host registers the API of MachinePools after the page rendered", () => {
+    runInAction(() => {
+      host.crdStore.items = EVERY_DEFINITION;
+      host.crdStore.isLoaded = true;
+    });
+    render(pageOf());
+    expect(screen.getByTestId("capi-machine-pools-checking")).toBeDefined();
+
+    act(() => {
+      serve();
+    });
+
+    expect(screen.getByTestId("host-layout")).toBeDefined();
+  });
+
+  it("say Empty with the words of the spec and the sentence on the feature gate once the list is ready with no row, the spinner of the host before, and give the host no words of its own to replace while a pool is a row", async () => {
+    const stores = serving();
+
+    select([POOLS]);
+    render(pageOf());
+    expect(screen.getByTestId("host-spinner")).toBeDefined();
+    expect(lastLayout().tableProps.noItems).toBeUndefined();
+
+    await loadEvery([POOLS]);
+
+    expect(screen.getByTestId("capi-machine-pools-empty").textContent).toBe(
+      "No MachinePools in the selected namespacesMachinePools need the feature gate MachinePool of Cluster API, which is on by default.",
+    );
+    expect(screen.getByTestId("capi-machine-pools-gate").textContent).toBe(
+      "MachinePools need the feature gate MachinePool of Cluster API, which is on by default.",
+    );
+    cleanup();
+
+    // With a pool as a row the page gives the host no words for an empty list: a search that matches no row shows the
+    // words of the host, with no word of the gate.
+    hold(stores, ["machine-pools"]);
+    render(pageOf());
+    await loadEvery([POOLS]);
+    expect(lastLayout().items).toHaveLength(1);
+    expect(lastLayout().tableProps.noItems).toBeUndefined();
+  });
+
+  it("say Restricted once in the place of the rows, with the permission on machinepools, and not counted in the header", async () => {
+    const stores = serving();
+
+    select([POOLS, WITHOUT]);
+    render(pageOf());
+    stores.machinePools &&
+      (stores.machinePools.failures = [refusal("machinepools", POOLS), refusal("machinepools", WITHOUT)]);
+    await loadEvery([POOLS, WITHOUT], ["MachinePool"]);
+
+    expect(screen.getAllByTestId("capi-notice-list-restricted")).toHaveLength(1);
+    expect(screen.getByTestId("capi-notice-list-restricted").textContent).toMatch(
+      /You may not list the MachinePools of the namespaces that the filter selects/,
+    );
+    expect(screen.getByTestId("capi-notice-list-restricted").textContent).toMatch(
+      /get, list and watch on machinepools of cluster.x-k8s.io/,
+    );
+    expect(within(screen.getByTestId("host-header")).getByTestId("capi-machine-pools-not-counted").textContent).toBe(
+      "not counted",
+    );
+  });
+
+  it("say Partial over the list when rows remain, and Failed in the place of the rows, with the error of the client of the host, when every namespace failed", async () => {
+    const stores = serving();
+
+    hold(stores, ["machine-pools"]);
+    select([POOLS, WITHOUT]);
+    render(pageOf());
+    stores.machinePools && (stores.machinePools.failures = [refusal("machinepools", WITHOUT)]);
+    await loadEvery([POOLS, WITHOUT]);
+
+    expect(screen.getByTestId("capi-notice-list-partial").textContent).toMatch(
+      /The MachinePools could not all be read/,
+    );
+    expect(screen.getAllByTestId("host-row")).toHaveLength(1);
+    cleanup();
+
+    const again = serving();
+
+    select([POOLS, WITHOUT]);
+    render(pageOf());
+    again.machinePools &&
+      (again.machinePools.failures = [refusal("machinepools", POOLS), new Error("Failed to load: timeout")]);
+    await loadEvery([POOLS, WITHOUT], ["MachinePool"]);
+
+    expect(screen.getByTestId("capi-notice-list-failed").textContent).toMatch(/The MachinePools could not be read/);
+    expect(screen.getByTestId("capi-notice-list-failed").textContent).toMatch(/timeout/);
+  });
+
+  it("leave out of a refresh that failed, the reload after a 410, what it could not read, and say when and why (SPEC-0004, P26)", async () => {
+    const { stores } = await opened("", ["machine-pools"]);
+
+    lastLayout().store.subscribe({ abortController: new AbortController(), onLoadFailure: vi.fn() });
+
+    const subscribed = stores.machinePools?.subscribe.mock.calls[0][0] as { onLoadFailure: (error: unknown) => void };
+
+    act(() => {
+      stores.machinePools?.set([]);
+      subscribed.onLoadFailure(new Error("Failed to load", { cause: new Error("socket hang up") }));
+    });
+
+    expect(screen.queryAllByTestId("host-row")).toHaveLength(0);
+    expect(screen.getByTestId("capi-notice-list-refresh").textContent).toMatch(
+      /The MachinePools could not be read again, at/,
+    );
+    expect(screen.getByTestId("capi-notice-list-refresh").textContent).toMatch(/socket hang up/);
+  });
+
+  it("say in the notice of the page what the rows leave out when the Clusters are refused, and keep the rows with the Cluster column as text and who sets the replicas as Not read.", async () => {
+    const stores = serving();
+
+    hold(stores, ["machine-pools"]);
+    select([POOLS]);
+    render(pageOf());
+    stores.clusters && (stores.clusters.failures = [refusal("clusters", POOLS)]);
+    await loadEvery([POOLS]);
+    await loadEvery([POOLS], ["DevMachinePool"]);
+
+    const [row] = screen.getAllByTestId("host-row");
+
+    expect(screen.getAllByTestId("host-row")).toHaveLength(1);
+    expect(screen.getByTestId("capi-notice-kind-Cluster").textContent).toMatch(
+      /the MachinePools of those namespaces are evaluated without them, which the status model notes: their pause is not read, the Cluster column is text, and who sets their replicas reads Not read where it needs the topology\./,
+    );
+    expect(screen.getByTestId("capi-notice-kind-Cluster").textContent).toMatch(
+      /get, list and watch on clusters of cluster.x-k8s.io/,
+    );
+    expect(within(row).queryByTestId("capi-machine-pool-cluster-link")).toBeNull();
+    expect(within(row).getByTestId("capi-machine-pool-cluster").textContent).toBe(POOLS);
+    expect(within(row).getByTestId("capi-machine-pool-replicas-tooltip").textContent).toMatch(
+      /^Desired: 1 Machine, Not read\./,
+    );
+  });
+
+  it("say in the notice of the page what the rows leave out when the Machines are refused, and keep the rows, their health Unknown with the note that the Machines were not read and their counters in the word that the infrastructure pool gives", async () => {
+    const stores = serving();
+
+    hold(stores, ["machine-pools"]);
+    select([POOLS]);
+    render(pageOf());
+    stores.machines && (stores.machines.failures = [refusal("machines", POOLS)]);
+    await loadEvery([POOLS]);
+    await loadEvery([POOLS], ["DevMachinePool"]);
+
+    const [row] = screen.getAllByTestId("host-row");
+
+    expect(screen.getByTestId("capi-notice-kind-Machine").textContent).toMatch(
+      /their Condition and their Activity read Unknown, with the note that their Machines were not read\./,
+    );
+    expect(within(row).getByTestId("capi-machine-pool-health").textContent).toBe("Unknown");
+    expect(within(row).getByTestId("capi-machine-pool-condition-tooltip").textContent).toMatch(
+      /Not read, so not given to the status model: its Machines\./,
+    );
+    expect(within(row).getByTestId("capi-machine-pool-replicas-tooltip").textContent).toMatch(/Current: 1 Machine/);
+  });
+
+  it("say in the notice of the page what the rows leave out when the infrastructure pools are refused, and keep the rows with their counters in replicas and Not read. with the answer of the cluster in their tooltip, the third case of P4", async () => {
+    const stores = serving();
+
+    hold(stores, ["machine-pools"]);
+    select([POOLS]);
+    render(pageOf());
+    await loadEvery([POOLS]);
+    stores.devMachinePools.failures = [
+      new Error("Failed to load /apis/infrastructure.cluster.x-k8s.io/v1beta2/devmachinepools", {
+        cause: { kind: "Status", code: 403, message: "devmachinepools.infrastructure.cluster.x-k8s.io is forbidden" },
+      }),
+    ];
+    await loadEvery([POOLS], ["DevMachinePool"]);
+
+    const [row] = screen.getAllByTestId("host-row");
+    const tooltip = within(row).getByTestId("capi-machine-pool-replicas-tooltip").textContent ?? "";
+
+    expect(screen.getByTestId("capi-notice-kind-DevMachinePool").textContent).toMatch(
+      /Until they can be read, the counters of the MachinePools of those namespaces whose infrastructure pool is of this kind read in replicas, with Not read in their tooltip\./,
+    );
+    expect(tooltip).toMatch(/Current: 1 replica/);
+    expect(tooltip).toMatch(
+      /Not read\. Its kind could not be read in the namespace of the Cluster\. devmachinepools.infrastructure.cluster.x-k8s.io is forbidden/,
+    );
+    expect(tooltip).toMatch(/The infrastructure pool tells what these counters count\./);
+    expect(tooltip).not.toMatch(/copy|Machines of the pool/);
+    expect(within(row).getByTestId("capi-machine-pool-status").textContent).toBe("0 of 1 replicas available");
+  });
+
+  it("word the counters in replicas, with Not read., that its definition could not be read and the answer of the cluster, for a pool whose infrastructure pool has its definition refused, with no row of the ready Nodes and no store of the kind (The states that are not the happy one, Restricted)", async () => {
+    const stores = serving();
+
+    hold(stores, ["machine-pools"]);
+    // The user may not list the definitions, and the GET of the definition of the kind, by its name, is refused too.
+    runInAction(() => {
+      host.crdStore.items = [];
+      host.crdStore.failedLoading = true;
+    });
+    host.crdGet.mockRejectedValue(
+      new Error("Failed to get the definition", {
+        cause: {
+          kind: "Status",
+          code: 403,
+          message: "customresourcedefinitions.apiextensions.k8s.io is forbidden: cannot get the definition",
+        },
+      }),
+    );
+    select([POOLS]);
+    render(pageOf());
+    await loadEvery([POOLS]);
+    for (let turn = 0; turn < 5; turn++) await act(async () => undefined);
+
+    const [row] = screen.getAllByTestId("host-row");
+    const tooltip = within(row).getByTestId("capi-machine-pool-replicas-tooltip").textContent ?? "";
+
+    expect(host.crdGet.mock.calls).toEqual([["devmachinepools.infrastructure.cluster.x-k8s.io"]]);
+    expect(tooltip).toMatch(/Current: 1 replica/);
+    expect(tooltip).toMatch(
+      /Not read\. Its definition could not be read: reading it takes get on customresourcedefinitions of apiextensions\.k8s\.io, for that definition\. customresourcedefinitions\.apiextensions\.k8s\.io is forbidden: cannot get the definition/,
+    );
+    expect(tooltip).toMatch(/The infrastructure pool tells what these counters count\./);
+    expect(tooltip).not.toMatch(/Ready Nodes|copy|Machines of the pool/);
+    expect(within(row).getByTestId("capi-machine-pool-status").textContent).toBe("0 of 1 replicas available");
+    // The kind has no store without its definition, so the page lists none of it and says no notice of its kind.
+    expect(lastLayout().dependentStores.map((adapter) => adapter.api.kind)).toEqual([
+      "Cluster",
+      "Machine",
+      "MachineHealthCheck",
+    ]);
+    expect(stores.devMachinePools.loadAll).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("capi-notice-kind-DevMachinePool")).toBeNull();
+  });
+
+  it("word the counters in replicas, with Not read. and why, for a pool whose infrastructure pool its namespace, which was read, does not hold", async () => {
+    const stores = serving();
+
+    hold(stores, ["machine-pools"]);
+    stores.devMachinePools.set([]);
+    select([POOLS]);
+    render(pageOf());
+    await loadEvery([POOLS]);
+    await loadEvery([POOLS], ["DevMachinePool"]);
+
+    expect(
+      within(screen.getAllByTestId("host-row")[0]).getByTestId("capi-machine-pool-replicas-tooltip").textContent,
+    ).toMatch(/Not read\. No such object is in the namespace of the Cluster\./);
+  });
+});
+
+describe("the read of the providers on the page (SPEC-0006, P20)", () => {
+  it("is held while the page is mounted and let go as it unmounts", async () => {
+    await opened("", ["machine-pools"]);
+    for (let turn = 0; turn < 5; turn++) await act(async () => undefined);
+
+    expect(heldProvidersRead()).toBeDefined();
+    expect(heldProvidersRead()?.holders).toBe(1);
+    cleanup();
+    await act(async () => undefined);
+    expect(heldProvidersRead()).toBeUndefined();
+  });
+});

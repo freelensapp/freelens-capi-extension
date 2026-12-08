@@ -533,13 +533,19 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
     ).toEqual(["The view clusterPageMenus gone is listed as pending and is not registered"]);
   });
 
-  it("list as pending the page of the Machines, its entry of the sidebar and the panel of the Machines alone, until the third pull request of SPEC-0008, the views of M1 opened by the session of the walk of the demo", () => {
+  it("list as pending the page of the Machines, its entry of the sidebar and the panel of the Machines, until the third pull request of SPEC-0008, then the page of the MachinePools and its entry of the sidebar, until the third pull request of SPEC-0010, and nothing else, the views of M1 opened by the session of the walk of the demo", () => {
     expect(readOf(PENDING_UNTIL)).toBeDefined();
     expect(Object.keys(PENDING_VIEWS)).toEqual([
       "clusterPages machines",
       "clusterPageMenus machines under cluster-api",
       "kubeObjectDetailItems Machine cluster.x-k8s.io/v1beta2",
+      "clusterPages machine-pools",
+      "clusterPageMenus machine-pools under cluster-api",
     ]);
+    expect(PENDING_VIEWS["clusterPages machine-pools"]).toMatch(/the third pull request of SPEC-0010/);
+    expect(PENDING_VIEWS["clusterPageMenus machine-pools under cluster-api"]).toMatch(
+      /the third pull request of SPEC-0010/,
+    );
   });
 });
 

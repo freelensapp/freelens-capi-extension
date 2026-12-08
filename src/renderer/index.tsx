@@ -8,6 +8,7 @@ import { detailsAddressOf } from "../common/views/details-address";
 import { treeParams } from "../common/views/tree-address";
 import { Cluster } from "./api/cluster/cluster-v1beta2";
 import { Machine } from "./api/machine/machine-v1beta2";
+import { MachinePool } from "./api/machine-pool/machine-pool-v1beta2";
 import {
   withDetailsErrorBoundary,
   withMenuItemErrorBoundary,
@@ -18,16 +19,18 @@ import { MachinePanel } from "./details/machine-details";
 import { ClusterApiIcon } from "./icons/cluster-api";
 import { ClusterTreePage } from "./pages/cluster-tree-page";
 import { ClustersPage } from "./pages/clusters-page-v1beta2";
+import { MachinePoolsPage } from "./pages/machine-pools-page-v1beta2";
 import { MachinesPage } from "./pages/machines-page-v1beta2";
 import { OVERVIEW_TITLE, OverviewPage } from "./pages/overview-page";
-import { CLUSTERS_PAGE, MACHINES_PAGE, OVERVIEW_PAGE, TREE_PAGE } from "./pages/page-ids";
+import { CLUSTERS_PAGE, MACHINE_POOLS_PAGE, MACHINES_PAGE, OVERVIEW_PAGE, TREE_PAGE } from "./pages/page-ids";
 
 import type { Common } from "@freelensapp/extensions";
 
 // The page of the Clusters, its id in the address of the page and the target of its sidebar entries; the page of the
-// tree of a Cluster (SPEC-0005, P1); the overview of the management cluster (SPEC-0006, P1); and the page of the
-// Machines (SPEC-0008, "The page and its sidebar entry").
-export { CLUSTERS_PAGE, MACHINES_PAGE, OVERVIEW_PAGE, TREE_PAGE };
+// tree of a Cluster (SPEC-0005, P1); the overview of the management cluster (SPEC-0006, P1); the page of the Machines
+// (SPEC-0008, "The page and its sidebar entry"); and the page of the MachinePools (SPEC-0010, "The page and its sidebar
+// entry").
+export { CLUSTERS_PAGE, MACHINE_POOLS_PAGE, MACHINES_PAGE, OVERVIEW_PAGE, TREE_PAGE };
 
 // The root entry of the sidebar of the extension (SPEC-0004, P4).
 export const ROOT_MENU = "cluster-api";
@@ -112,13 +115,27 @@ export default class CapiRenderer extends Renderer.LensExtension {
         Page: (props: Common.Types.PageComponentProps) => <MachinesPage {...props} extension={this} />,
       },
     },
+    // The page of the MachinePools, with the two parameters of the page of the Machines: `cluster`, the address of the
+    // Cluster whose MachinePools alone its list shows (SPEC-0008, P2), and `details`, the address of the MachinePool
+    // whose details are open over its list (SPEC-0010, "The page and its sidebar entry"; SPEC-0004, P6). It has no
+    // panel in the details of the host and no opener from another view yet: they come with the second pull request of
+    // the spec.
+    {
+      id: MACHINE_POOLS_PAGE,
+      params: { cluster: "", details: "" },
+      components: {
+        Page: (props: Common.Types.PageComponentProps) => <MachinePoolsPage {...props} extension={this} />,
+      },
+    },
   ).map((registration) => withPageErrorBoundary(this, registration));
 
   // The root entry, "Cluster API", with its icon and the page of the Clusters as its target, on every cluster, so
-  // that the page says why a cluster has none (SPEC-0004, P4); and its three children, text only: the overview,
-  // "Management Cluster", with the order 10, the page of the Clusters, "Workload Clusters", with the order 20, and the
-  // page of the Machines, "Machines", with the order 30, the numbers saying the order whatever the order of the
-  // registrations, by tens, so that a page that M2 adds between two renumbers none (SPEC-0006, P1; SPEC-0008, P10; H8).
+  // that the page says why a cluster has none (SPEC-0004, P4); and its four children, text only: the overview,
+  // "Management Cluster", with the order 10, the page of the Clusters, "Workload Clusters", with the order 20, the
+  // page of the Machines, "Machines", with the order 30, and the page of the MachinePools, "Machine Pools", with the
+  // order 60, which leaves 40 and 50 to the two pages of SPEC-0009 (SPEC-0010, P10), the numbers saying the order
+  // whatever the order of the registrations, by tens, so that a page that M2 adds between two renumbers none
+  // (SPEC-0006, P1; SPEC-0008, P10; H8).
   // The icon only passes its props and a fixed SVG to the `Icon` of the host, and is left with no boundary (AGENTS.md,
   // "Renderer Components").
   clusterPageMenus: Renderer.LensExtension["clusterPageMenus"] = [
@@ -154,13 +171,21 @@ export default class CapiRenderer extends Renderer.LensExtension {
       orderNumber: 30,
       components: {},
     },
+    {
+      id: MACHINE_POOLS_PAGE,
+      parentId: ROOT_MENU,
+      title: MachinePool.crd.title,
+      target: { pageId: MACHINE_POOLS_PAGE },
+      orderNumber: 60,
+      components: {},
+    },
   ];
 
-  // The models of Cluster and of Machine at v1beta2, the kinds that have a page, so that the Custom Resources tree of
-  // the host does not list them a second time next to their pages; their lists and details of the host stay reachable
-  // by their address (SPEC-0001, A7, R7.13; SPEC-0008, "The model of a Machine"). The models of the context of
-  // SPEC-0004, P1 have no page and stay out of it.
-  customResources = [Cluster, Machine];
+  // The models of Cluster, of Machine and of MachinePool at v1beta2, the kinds that have a page, so that the Custom
+  // Resources tree of the host does not list them a second time next to their pages; their lists and details of the
+  // host stay reachable by their address (SPEC-0001, A7, R7.13; SPEC-0008, "The model of a Machine"; SPEC-0010, "The
+  // model of a MachinePool"). The models of the context of SPEC-0004, P1 have no page and stay out of it.
+  customResources = [Cluster, Machine, MachinePool];
 
   kubeObjectMenuItems: Renderer.LensExtension["kubeObjectMenuItems"] = [].map((registration) =>
     withMenuItemErrorBoundary(this, registration),
