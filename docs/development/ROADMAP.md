@@ -64,8 +64,8 @@ approval.
 | Machines: list and details, with the Node, addresses, versions, certificate expiry, drain and deletion progress, in three pull requests: the model, the page and the list first, then the details, then the sessions in Freelens, each with the documents that it changes | [SPEC-0008](../specs/SPEC-0008-machines.md)                             | In PR, the third of three |
 | MachineDeployments and MachineSets: replicas, rollouts, the Machines of each                                                                                                                                                                                              | [SPEC-0009](../specs/SPEC-0009-machine-deployments-and-machine-sets.md) | Approved                  |
 | MachinePools: replicas and the Machines of each pool                                                                                                                                                                                                                      | [SPEC-0010](../specs/SPEC-0010-machine-pools.md)                        | Approved                  |
-| Control planes: KubeadmControlPlanes and their templates, with the members, the health of etcd and of the components, rollouts; any other control plane through the contract                                                                                              | SPEC-0011                                                               | Planned                   |
-| ClusterClasses and managed topologies: variables, patches, the Clusters of a class, versions and the upgrade plan                                                                                                                                                         | SPEC-0012                                                               | Planned                   |
+| Control planes: KubeadmControlPlanes and their templates, with the members, the health of etcd and of the components, rollouts; any other control plane through the contract                                                                                              | [SPEC-0011](../specs/SPEC-0011-control-planes.md)                       | Approved                  |
+| ClusterClasses and managed topologies: variables, patches, the Clusters of a class, versions and the upgrade plan                                                                                                                                                         | [SPEC-0012](../specs/SPEC-0012-cluster-classes.md)                      | Approved                  |
 | Health checks and drain rules: MachineHealthChecks with their targets and remediations, MachineDrainRules                                                                                                                                                                 | SPEC-0013                                                               | Planned                   |
 | Bootstrap and add-ons: KubeadmConfigs and their templates, never showing the secrets they hold; ClusterResourceSets and what each applied to which Cluster                                                                                                                | SPEC-0014                                                               | Planned                   |
 | IP addresses and runtime extensions: IPAddressClaims, IPAddresses, ExtensionConfigs                                                                                                                                                                                       | SPEC-0015                                                               | Planned                   |
@@ -140,6 +140,29 @@ official package and tried there.
   generic contract of Cluster API, and none of the fixtures holds one, so
   nothing proves it. The own view of a KamajiControlPlane, and a control
   plane in another cluster, stay with SPEC-0011. Approved by the maintainer.
+- 2026-12-08: moved out of M2, from the row of the control planes: the
+  fields of a KamajiControlPlane of its own, its datastore, its network, its
+  addons and its deployment, which the entry of 2026-11-26 left with
+  SPEC-0011. The view of a KamajiControlPlane is what the contract of Cluster
+  API gives of it, with the row Tenant of SPEC-0028 (SPEC-0011, P14). Why:
+  the row Tenant opens the TenantControlPlane in the details that the Kamaji
+  extension gives it, which show those fields, and this extension reads
+  nothing of the spec of a provider. A control plane whose tenant is in
+  another cluster stays what SPEC-0028, P17 says of it. Decided by the
+  maintainer.
+- 2026-12-08: moved out of M2, from the row of the ClusterClasses: of a
+  patch of a ClusterClass its description, and of a variable and of a patch
+  every member that can hold any JSON or free text: what a variable is set
+  to, the default, the example, the entries of an enum, the rules of
+  validation and the metadata blocks of a schema, the JSON patches, the text
+  of an `enabledIf` and the settings of an external patch. The view shows
+  the names of the variables and of the patches and, beside them, the
+  members that are a boolean, a word of a closed set or a name alone
+  (SPEC-0012, P1). Why: a text that a user writes and a member of any JSON
+  can hold a credential, as a patch of the fixtures writes the content of a
+  file, and the view cannot tell a harmless one. What SPEC-0024, the form
+  that creates a Cluster from a class, needs of the schemas stays the rule
+  of that spec. Decided by the maintainer.
 
 ## Release criteria for v1.0.0
 
