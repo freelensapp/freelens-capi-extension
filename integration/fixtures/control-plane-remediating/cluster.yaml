@@ -1,0 +1,227 @@
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Cluster
+metadata:
+  creationTimestamp: "2025-12-31T23:38:27Z"
+  finalizers:
+  - cluster.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-control-plane-remediating
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-control-plane-remediating
+  namespace: freelens-capi-control-plane-remediating
+spec:
+  clusterNetwork:
+    pods:
+      cidrBlocks:
+      - 192.168.0.0/16
+    serviceDomain: cluster.local
+    services:
+      cidrBlocks:
+      - 10.128.0.0/12
+  controlPlaneEndpoint:
+    host: 172.19.0.10
+    port: 6443
+  controlPlaneRef:
+    apiGroup: controlplane.cluster.x-k8s.io
+    kind: KubeadmControlPlane
+    name: freelens-capi-control-plane-remediating-r8m2q
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: DevCluster
+    name: freelens-capi-control-plane-remediating-t6h4n
+  topology:
+    classRef:
+      name: freelens-capi-control-plane-remediating
+    controlPlane:
+      replicas: 3
+    variables:
+    - name: imageRepository
+      value: ""
+    - name: etcdImageTag
+      value: ""
+    - name: coreDNSImageTag
+      value: ""
+    - name: podSecurityStandard
+      value:
+        audit: restricted
+        enabled: true
+        enforce: baseline
+        warn: restricted
+    version: v1.37.0
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:39:30Z"
+    message: |-
+      * ControlPlaneAvailable:
+        * 2 of 3 etcd members are healthy, at least 2 healthy member required for etcd quorum
+        * 2 of 3 Machines have healthy control plane components, at least 1 required
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:39:05Z"
+    message: ""
+    observedGeneration: 1
+    reason: ProbeSucceeded
+    status: "True"
+    type: RemoteConnectionProbe
+  - lastTransitionTime: "2025-12-31T23:38:31Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: InfrastructureReady
+  - lastTransitionTime: "2025-12-31T23:39:05Z"
+    message: ""
+    observedGeneration: 1
+    reason: Initialized
+    status: "True"
+    type: ControlPlaneInitialized
+  - lastTransitionTime: "2025-12-31T23:39:30Z"
+    message: |-
+      * 2 of 3 etcd members are healthy, at least 2 healthy member required for etcd quorum
+      * 2 of 3 Machines have healthy control plane components, at least 1 required
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: ControlPlaneAvailable
+  - lastTransitionTime: "2025-12-31T23:38:29Z"
+    message: ""
+    observedGeneration: 1
+    reason: NoWorkers
+    status: "True"
+    type: WorkersAvailable
+  - lastTransitionTime: "2025-12-31T23:38:27Z"
+    message: ""
+    observedGeneration: 1
+    reason: ReconcileSucceeded
+    status: "True"
+    type: TopologyReconciled
+  - lastTransitionTime: "2025-12-31T23:50:02Z"
+    message: |-
+      * KubeadmControlPlane freelens-capi-control-plane-remediating-r8m2q:
+        * Rolling out 2 not up-to-date replicas
+          * KubeadmControlPlane spec.rolloutAfter expired
+    observedGeneration: 1
+    reason: RollingOut
+    status: "True"
+    type: RollingOut
+  - lastTransitionTime: "2025-12-31T23:56:37Z"
+    message: |-
+      * Machine freelens-capi-control-plane-remediating-r8m2q-v5j8k: KubeadmControlPlane can't remediate this machine because the operation already failed in the latest 10m0s (RetryPeriodSeconds)
+    observedGeneration: 1
+    reason: Remediating
+    status: "True"
+    type: Remediating
+  - lastTransitionTime: "2025-12-31T23:38:31Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingDown
+    status: "False"
+    type: ScalingDown
+  - lastTransitionTime: "2025-12-31T23:51:02Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingUp
+    status: "False"
+    type: ScalingUp
+  - lastTransitionTime: "2025-12-31T23:51:03Z"
+    message: |-
+      * Machine freelens-capi-control-plane-remediating-r8m2q-v5j8k:
+        * HealthCheckSucceeded:
+          * Health check failed:
+              * Condition APIServerPodHealthy on Machine is reporting status False with reason Failed for more than 5m0s
+        * APIServerPodHealthy: CrashLoopBackOff
+        * EtcdMemberHealthy: Etcd reports alarms: NOSPACE
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: ControlPlaneMachinesReady
+  - lastTransitionTime: "2025-12-31T23:38:29Z"
+    message: ""
+    observedGeneration: 1
+    reason: NoReplicas
+    status: "True"
+    type: WorkerMachinesReady
+  - lastTransitionTime: "2025-12-31T23:50:01Z"
+    message: |-
+      * Machines freelens-capi-control-plane-remediating-r8m2q-c4w7d, freelens-capi-control-plane-remediating-r8m2q-f2n9s:
+        * KubeadmControlPlane spec.rolloutAfter expired
+    observedGeneration: 1
+    reason: NotUpToDate
+    status: "False"
+    type: ControlPlaneMachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:38:29Z"
+    message: ""
+    observedGeneration: 1
+    reason: NoReplicas
+    status: "True"
+    type: WorkerMachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:38:28Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:38:29Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  controlPlane:
+    availableReplicas: 2
+    desiredReplicas: 3
+    readyReplicas: 2
+    replicas: 3
+    upToDateReplicas: 1
+    versions:
+    - replicas: 3
+      version: v1.37.0
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:50:02Z"
+        message: Rolling 2 replicas with outdated spec (1 replicas up to date)
+        reason: RollingUpdateInProgress
+        severity: Warning
+        status: "False"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:39:05Z"
+        status: "True"
+        type: ControlPlaneInitialized
+      - lastTransitionTime: "2025-12-31T23:50:02Z"
+        message: Rolling 2 replicas with outdated spec (1 replicas up to date)
+        reason: RollingUpdateInProgress
+        severity: Warning
+        status: "False"
+        type: ControlPlaneReady
+      - lastTransitionTime: "2025-12-31T23:38:32Z"
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:38:27Z"
+        status: "True"
+        type: TopologyReconciled
+  failureDomains:
+  - controlPlane: true
+    name: fd1
+  - controlPlane: true
+    name: fd2
+  - controlPlane: true
+    name: fd3
+  - controlPlane: true
+    name: fd4
+  - controlPlane: true
+    name: fd5
+  - controlPlane: false
+    name: fd6
+  - controlPlane: false
+    name: fd7
+  - controlPlane: false
+    name: fd8
+  initialization:
+    controlPlaneInitialized: true
+    infrastructureProvisioned: true
+  observedGeneration: 1
+  phase: Provisioned
+  workers: {}

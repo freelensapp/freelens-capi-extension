@@ -274,25 +274,28 @@ says how the state was reached and a YAML file for each kind of its objects,
 which live in a namespace of their own, named as the workload cluster of the
 state, so that the fixtures of every state can be on the first tier at once.
 
-| State                           | Namespace                             | How the real project was brought into it                                                                                                              |
-| ------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `provisioning`                  | `freelens-capi-provisioning`          | A Cluster with a managed topology, its control plane held before kubeadm by a command that the scripts give its template                              |
-| `healthy`                       | `freelens-capi-healthy`               | A Cluster with a managed topology, two workers and kindnet, once every condition is at its normal value and every Machine is checked healthy          |
-| `machine-without-node`          | `freelens-capi-without-node`          | A MachineSet beside the topology, whose Node registers with a provider ID that is not the one of its Machine                                          |
-| `rolling-out`                   | `freelens-capi-rolling-out`           | `clusterctl alpha rollout restart` of the MachineDeployment, while a new Machine starts                                                               |
-| `scaling-up`                    | `freelens-capi-scaling-up`            | The topology asks for three control plane Machines and a second worker, while they start                                                              |
-| `scaling-up-held`               | `freelens-capi-scaling-up-held`       | The MachineDeployment scaled by its own replicas while the control plane upgrades, which the preflight checks of the MachineSet hold                  |
-| `scaling-down`                  | `freelens-capi-scaling-down`          | The topology asks for one worker of two, while a pre-drain hook of the scripts holds the deletion of the other                                        |
-| `paused`                        | `freelens-capi-paused`                | `spec.paused` of the Cluster                                                                                                                          |
-| `deleting`                      | `freelens-capi-deleting`              | The Cluster deleted, while a pre-terminate hook of the scripts holds a worker                                                                         |
-| `upgrading`                     | `freelens-capi-upgrading`             | The version of the topology moved from `workloadKubernetesUpgradeFrom` of the pins to `workloadKubernetesVersion`, while the control plane rolls out  |
-| `without-topology`              | `freelens-capi-without-topology`      | A Cluster that names its parts, written by the scripts from the schemas, once every condition is at its normal value                                  |
-| `machine-pools`                 | `freelens-capi-machine-pools`         | A Cluster whose only workers are a MachinePool, with no network add-on                                                                                |
-| `machine-pool-without-machines` | `freelens-capi-pool-without-machines` | Written by hand, from SPEC-0001 R2.66 to R2.69: a MachinePool whose provider keeps no Machines, which the development provider cannot show            |
-| `machine-states`                | `freelens-capi-machine-states`        | Written by hand, from the controllers of the release: five Machines of one Cluster in the states of SPEC-0008, P9, which no capture can hold          |
-| `remediation`                   | `freelens-capi-remediation`           | Both workers marked for remediation with `maxInFlight` 1: one remediated, its deletion held by a hook of the scripts, the other deferred              |
-| `no-status`                     | `freelens-capi-no-status`             | One or two objects of each kind but the Docker kinds, as a user writes them, in a server-side dry run of their creation, the claim naming its Cluster |
-| `rollout-states`                | `freelens-capi-rollout-states`        | Three MachineDeployments: `clusterctl alpha rollout restart` of one under `OnDelete`, one paused, then asked to roll out, one with percentages        |
+| State                           | Namespace                                   | How the real project was brought into it                                                                                                                |
+| ------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `provisioning`                  | `freelens-capi-provisioning`                | A Cluster with a managed topology, its control plane held before kubeadm by a command that the scripts give its template                                |
+| `healthy`                       | `freelens-capi-healthy`                     | A Cluster with a managed topology, two workers and kindnet, once every condition is at its normal value and every Machine is checked healthy            |
+| `machine-without-node`          | `freelens-capi-without-node`                | A MachineSet beside the topology, whose Node registers with a provider ID that is not the one of its Machine                                            |
+| `rolling-out`                   | `freelens-capi-rolling-out`                 | `clusterctl alpha rollout restart` of the MachineDeployment, while a new Machine starts                                                                 |
+| `scaling-up`                    | `freelens-capi-scaling-up`                  | The topology asks for three control plane Machines and a second worker, while they start                                                                |
+| `scaling-up-held`               | `freelens-capi-scaling-up-held`             | The MachineDeployment scaled by its own replicas while the control plane upgrades, which the preflight checks of the MachineSet hold                    |
+| `scaling-down`                  | `freelens-capi-scaling-down`                | The topology asks for one worker of two, while a pre-drain hook of the scripts holds the deletion of the other                                          |
+| `paused`                        | `freelens-capi-paused`                      | `spec.paused` of the Cluster                                                                                                                            |
+| `deleting`                      | `freelens-capi-deleting`                    | The Cluster deleted, while a pre-terminate hook of the scripts holds a worker                                                                           |
+| `upgrading`                     | `freelens-capi-upgrading`                   | The version of the topology moved from `workloadKubernetesUpgradeFrom` of the pins to `workloadKubernetesVersion`, while the control plane rolls out    |
+| `without-topology`              | `freelens-capi-without-topology`            | A Cluster that names its parts, written by the scripts from the schemas, once every condition is at its normal value                                    |
+| `machine-pools`                 | `freelens-capi-machine-pools`               | A Cluster whose only workers are a MachinePool, with no network add-on                                                                                  |
+| `machine-pool-without-machines` | `freelens-capi-pool-without-machines`       | Written by hand, from SPEC-0001 R2.66 to R2.69: a MachinePool whose provider keeps no Machines, which the development provider cannot show              |
+| `machine-states`                | `freelens-capi-machine-states`              | Written by hand, from the controllers of the release: five Machines of one Cluster in the states of SPEC-0008, P9, which no capture can hold            |
+| `control-plane-remediating`     | `freelens-capi-control-plane-remediating`   | Written by hand (SPEC-0011, P16): a control plane of three Machines that defers the remediation of its replacement within its retry period, mid rollout |
+| `control-plane-single`          | `freelens-capi-control-plane-single`        | Written by hand (SPEC-0011, P16): an initialized control plane of one Machine, marked by a health check, which the control plane cannot remediate       |
+| `control-plane-external-etcd`   | `freelens-capi-control-plane-external-etcd` | Written by hand (SPEC-0011, P16): an initialized control plane of one Machine that names an external etcd, with no gate of etcd on its Machine          |
+| `remediation`                   | `freelens-capi-remediation`                 | Both workers marked for remediation with `maxInFlight` 1: one remediated, its deletion held by a hook of the scripts, the other deferred                |
+| `no-status`                     | `freelens-capi-no-status`                   | One or two objects of each kind but the Docker kinds, as a user writes them, in a server-side dry run of their creation, the claim naming its Cluster   |
+| `rollout-states`                | `freelens-capi-rollout-states`              | Three MachineDeployments: `clusterctl alpha rollout restart` of one under `OnDelete`, one paused, then asked to roll out, one with percentages          |
 
 The nine states of a Cluster with a KamajiControlPlane are states of the
 fixtures as these are, captured from the provider on a cluster of their own
@@ -436,6 +439,37 @@ passes the schema and the rules of the definitions on the round trip, which
 proves its form, not that a controller would write it: a change to it is
 reviewed against those lines.
 
+`control-plane-remediating`, `control-plane-single` and
+`control-plane-external-etcd` are written by hand too (SPEC-0011, P16), each
+one Cluster in a namespace of its own, for the states of a control plane that
+the scripts cannot capture, since they reach no workload cluster. Each starts
+from the set of `healthy`, with the names of its namespace in place of those of
+`healthy` and of its class, every time ten minutes earlier, twenty for
+`control-plane-remediating`, its Cluster, its class with the templates of the
+class, its control plane with its Machines, and the MachineHealthCheck of the
+control plane, and none of the workers. `control-plane-remediating` holds a
+control plane of three Machines with `spec.rollout.after` ten minutes before
+the time of the set, a retry period of 600 seconds and a surge of 0: two
+members created before that instant, not up to date and healthy, and the
+replacement of a remediated Machine, created after it, whose etcd member and
+API server Pod are down, which a health check marked for its
+`APIServerPodHealthy` and whose remediation the control plane defers,
+`OwnerRemediated` `False` `RemediationDeferred`, its control plane `Available`
+with the two lines of a part down and its last remediation in
+`status.lastRemediation`. The time of that remediation is also inside the
+annotation `controlplane.cluster.x-k8s.io/remediation-for` of the replacement,
+after the words of `REMEDIATION_TIME_WORDS` of the scripts, which a shift moves
+as it moves the field. `control-plane-single` holds an initialized
+control plane whose one Machine a health check marked, for a condition of its
+Node that the class adds to the checks of the control plane, and which the
+control plane cannot remediate, `OwnerRemediated` `False` `CannotBeRemediated`;
+`control-plane-external-etcd` holds an initialized control plane whose kubeadm
+configuration names an external etcd, its Machine with the four gates of the
+components alone, and its `EtcdClusterHealthy` `Unknown` from before its
+initialization. The README of each names the lines of the sources of the
+release that write each condition and each counter, and what the times do not
+hold.
+
 ### On the first tier
 
 `pnpm e2e:fixtures:up <state>...`, or `all`, applies the sets to the cluster of
@@ -455,8 +489,12 @@ before the time at which the drain of a Node started, in the message of the
 `Deleting` of a Machine and in its deprecated conditions that repeat it,
 `DRAIN_TIME_WORDS` of `e2e/scripts/fixtures.mts`, so that the message of the
 draining Machine of `machine-states` keeps the time of its
-`status.deletion.nodeDrainStartTime`; every other time inside a text is still
-refused. The finalizers of the project hold a deleting object there,
+`status.deletion.nodeDrainStartTime`, and `"timestamp":"`, before the time of a
+remediation in the annotation `controlplane.cluster.x-k8s.io/remediation-for`
+of the Machine that replaced the remediated one, `REMEDIATION_TIME_WORDS`, so
+that the replacement of `control-plane-remediating` keeps the time of the
+`status.lastRemediation` of its control plane; every other time inside a text
+is still refused. The finalizers of the project hold a deleting object there,
 since no controller removes them, and so does the finalizer of the scripts,
 `test-environment.freelens.app/fixture`, which they add to it. Two times are the
 API server's: the creation of every object, at the moment of the run, and the
@@ -621,15 +659,16 @@ of the host on the fixtures of every state (SPEC-0008, "Tests", "In Freelens,
 on the definitions and the fixtures"; `AGENTS.md`, "Workflows", says what each
 of its cases checks). It expects what
 `integration/__tests__/machine-expectations.ts` writes by hand: the default
-order of the 57 Machines of the 24 sets that hold some, the rows of the sets
+order of the 62 Machines of the 27 sets that hold some, the rows of the sets
 whose Machines it opens, `healthy`, `machine-without-node`, `provisioning`,
-`deleting`, `machine-states` and `rollout-states`, and, of the details, the
-tone of the time left of the certificates, the state of each stage of a
-deletion and the lines of the Pods that hold a drain; the Cluster and the Role
-of every row it compares with the Machines that it reads back from the cluster
-through the scripts, every other cell of every row, 57 of 24 sets, the Status
-among them, with what the model and the cells give the objects read back, in
-one `kubectl get` of the kinds of the rows (`modelRows` of
+`deleting`, `machine-states`, `control-plane-remediating`,
+`control-plane-single`, `control-plane-external-etcd` and `rollout-states`, and,
+of the details, the tone of the time left of the certificates, the state of each
+stage of a deletion and the lines of the Pods that hold a drain; the Cluster and
+the Role of every row it compares with the Machines that it reads back from the
+cluster through the scripts, every other cell of every row, 62 of 27 sets, the
+Status among them, with what the model and the cells give the objects read back,
+in one `kubectl get` of the kinds of the rows (`modelRows` of
 `machines-checks.ts`), and the sections that the details of a Machine show with
 those that the file of the Machine gives it by the rules of SPEC-0008, "The
 details".
@@ -980,9 +1019,10 @@ outside the window. P12 lists those screenshots.
   its version. The places, eight with the two of the Machines, share 15 minutes
   of the 25 of the step, 13 while they were six, each a minute and a share by
   its number of entries, each limit more than one and a half times what the
-  place took in the last run measured, which had 95 entries, two fewer than the
-  97 of the walk since the set `rollout-states`, until a run with the 97 is
-  measured (SPEC-0009, "Notes and deviations"), 243 seconds for the eight
+  place took in the last run measured, which had 95 entries, eight fewer than
+  the 103 of the walk since the set `rollout-states` and the three sets of a
+  control plane, until a run with the 103 is measured (SPEC-0009, "Notes and
+  deviations"; SPEC-0011, "Notes and deviations"), 243 seconds for the eight
   together on a workstation; with them the other sessions of the step
   have 600 seconds, which is why the restricted session runs in a step of its
   own ("Continuous integration"): a place opens no entry once it

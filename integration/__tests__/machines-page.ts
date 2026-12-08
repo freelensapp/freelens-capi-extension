@@ -187,8 +187,8 @@ function drawnRows(page: Locator): Promise<ReadMachineRow[]> {
   );
 }
 
-// The element of the virtual list of the layout that scrolls.
-function scrollerOf(page: Locator): Locator {
+/** The element of the virtual list of the layout that scrolls, on the page of a list of the extension. */
+export function scrollerOf(page: Locator): Locator {
   return page.locator(".VirtualList .list, .VirtualList > div").first();
 }
 

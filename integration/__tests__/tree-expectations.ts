@@ -36,6 +36,9 @@ export const TREE_CLUSTERS: Readonly<Record<string, string>> = {
   "machine-pool-without-machines": "freelens-capi-pool-without-machines",
   "machine-pools": "freelens-capi-machine-pools",
   "machine-states": "freelens-capi-machine-states",
+  "control-plane-remediating": "freelens-capi-control-plane-remediating",
+  "control-plane-single": "freelens-capi-control-plane-single",
+  "control-plane-external-etcd": "freelens-capi-control-plane-external-etcd",
   "kamaji-deleting": "freelens-capi-kamaji-deleting",
   "kamaji-healthy": "freelens-capi-kamaji-healthy",
   "kamaji-not-ready": "freelens-capi-kamaji-not-ready",
@@ -146,6 +149,53 @@ Cluster freelens-capi-machine-states
     ClusterResourceSet cni-kindnet
       ConfigMap cni-kindnet [applied]
     ClusterResourceSetBinding freelens-capi-machine-states
+`,
+  // The sets of SPEC-0011, P16, written by hand from `healthy`: a control plane and its Machines, with no workers,
+  // the class of their own and the health check of the control plane.
+  "control-plane-remediating": `
+Cluster freelens-capi-control-plane-remediating
+  DevCluster freelens-capi-control-plane-remediating-t6h4n (infrastructure cluster)
+  KubeadmControlPlane freelens-capi-control-plane-remediating-r8m2q
+    Machine freelens-capi-control-plane-remediating-r8m2q-c4w7d
+      DevMachine freelens-capi-control-plane-remediating-r8m2q-c4w7d (infrastructure machine)
+      KubeadmConfig freelens-capi-control-plane-remediating-r8m2q-c4w7d
+    Machine freelens-capi-control-plane-remediating-r8m2q-f2n9s
+      DevMachine freelens-capi-control-plane-remediating-r8m2q-f2n9s (infrastructure machine)
+      KubeadmConfig freelens-capi-control-plane-remediating-r8m2q-f2n9s
+    Machine freelens-capi-control-plane-remediating-r8m2q-v5j8k
+      DevMachine freelens-capi-control-plane-remediating-r8m2q-v5j8k (infrastructure machine)
+      KubeadmConfig freelens-capi-control-plane-remediating-r8m2q-v5j8k
+    Templates
+      DevMachineTemplate freelens-capi-control-plane-remediating-b9k3x (template)
+  ClusterClass freelens-capi-control-plane-remediating
+  Health checks
+    MachineHealthCheck freelens-capi-control-plane-remediating-r8m2q
+`,
+  "control-plane-single": `
+Cluster freelens-capi-control-plane-single
+  DevCluster freelens-capi-control-plane-single-h5v8m (infrastructure cluster)
+  KubeadmControlPlane freelens-capi-control-plane-single-k4n7w
+    Machine freelens-capi-control-plane-single-k4n7w-p9r2t
+      DevMachine freelens-capi-control-plane-single-k4n7w-p9r2t (infrastructure machine)
+      KubeadmConfig freelens-capi-control-plane-single-k4n7w-p9r2t
+    Templates
+      DevMachineTemplate freelens-capi-control-plane-single-w3j6q (template)
+  ClusterClass freelens-capi-control-plane-single
+  Health checks
+    MachineHealthCheck freelens-capi-control-plane-single-k4n7w
+`,
+  "control-plane-external-etcd": `
+Cluster freelens-capi-control-plane-external-etcd
+  DevCluster freelens-capi-control-plane-external-etcd-m2x9k (infrastructure cluster)
+  KubeadmControlPlane freelens-capi-control-plane-external-etcd-v6d2s
+    Machine freelens-capi-control-plane-external-etcd-v6d2s-b8q4n
+      DevMachine freelens-capi-control-plane-external-etcd-v6d2s-b8q4n (infrastructure machine)
+      KubeadmConfig freelens-capi-control-plane-external-etcd-v6d2s-b8q4n
+    Templates
+      DevMachineTemplate freelens-capi-control-plane-external-etcd-t7c3f (template)
+  ClusterClass freelens-capi-control-plane-external-etcd
+  Health checks
+    MachineHealthCheck freelens-capi-control-plane-external-etcd-v6d2s
 `,
   // The Kamaji sets of SPEC-0028: the KamajiControlPlane a leaf, which names no template and makes no Machine, and no
   // node of the TenantControlPlane, an object of Kamaji that no field of the contract names (P13); the workers of a
@@ -733,6 +783,9 @@ export interface ExpectedMarks {
   readonly health: string;
   readonly tones: readonly string[];
   readonly activities: readonly string[];
+  // The words of its activities that are Blocked, each in the tone of a warning (SPEC-0003, P31): the Remediating of a
+  // Machine that its control plane cannot remediate, and of its owners (SPEC-0011, P16). Every other is Progressing.
+  readonly blocked?: readonly string[];
   readonly stale?: boolean;
   readonly note?: string;
 }
@@ -744,9 +797,9 @@ export const IN_FLIGHT: readonly string[] = ["info", "warning"];
 const OK: readonly string[] = ["ok"];
 const VAGUE: readonly string[] = ["vague"];
 
-// The tones of each activity of the fixtures, every one Progressing: Idle in the tone of progress, Unknown vague, Paused
+// The tones of each activity of the fixtures that is Progressing: Idle in the tone of progress, Unknown vague, Paused
 // and Rollout paused terminated, Deleting terminated within its threshold and a warning past it, and any other in
-// flight (SPEC-0003, P31).
+// flight; one that is Blocked is in the tone of a warning (SPEC-0003, P31).
 export function activityTones(word: string): readonly string[] {
   switch (word) {
     case "Idle":
@@ -876,6 +929,88 @@ export const EXPECTED_MARKS: Readonly<Record<string, readonly ExpectedMarks[]>> 
     },
     ...deleting("Machine freelens-capi-machine-states-md-0-h6t4w-n8vkb-d7rjw"),
   ],
+  // The sets of SPEC-0011, P16, as the rules of SPEC-0003 read them.
+  // `control-plane-remediating`: its two older members Healthy and Idle, their rollout no activity of a Machine; the
+  // replacement, marked by its health check, Unhealthy, Provisioning as every Machine that the apply creates and that is
+  // not available within its threshold (D3), and Remediating, Progressing while the control plane defers it within its
+  // retry period (`RemediationDeferred`); its control plane and its Cluster Degraded from the readiness of that Machine,
+  // Provisioning, Rolling out and Remediating; the health check Degraded, one of its three targets not healthy.
+  "control-plane-remediating": [
+    ...healthyIdle(
+      "DevCluster freelens-capi-control-plane-remediating-t6h4n (infrastructure cluster)",
+      "DevMachine freelens-capi-control-plane-remediating-r8m2q-c4w7d (infrastructure machine)",
+      "KubeadmConfig freelens-capi-control-plane-remediating-r8m2q-c4w7d",
+      "DevMachine freelens-capi-control-plane-remediating-r8m2q-f2n9s (infrastructure machine)",
+      "KubeadmConfig freelens-capi-control-plane-remediating-r8m2q-f2n9s",
+      "DevMachine freelens-capi-control-plane-remediating-r8m2q-v5j8k (infrastructure machine)",
+      "KubeadmConfig freelens-capi-control-plane-remediating-r8m2q-v5j8k",
+      "Machine freelens-capi-control-plane-remediating-r8m2q-c4w7d",
+      "Machine freelens-capi-control-plane-remediating-r8m2q-f2n9s",
+      "ClusterClass freelens-capi-control-plane-remediating",
+    ),
+    ...[
+      ["Cluster freelens-capi-control-plane-remediating", "Degraded"],
+      ["KubeadmControlPlane freelens-capi-control-plane-remediating-r8m2q", "Degraded"],
+    ].map(([text, health]) => ({
+      text,
+      health,
+      tones: IN_FLIGHT,
+      activities: ["Provisioning", "Rolling out", "Remediating"],
+    })),
+    {
+      text: "Machine freelens-capi-control-plane-remediating-r8m2q-v5j8k",
+      health: "Unhealthy",
+      tones: IN_FLIGHT,
+      activities: ["Provisioning", "Remediating"],
+    },
+    {
+      text: "MachineHealthCheck freelens-capi-control-plane-remediating-r8m2q",
+      health: "Degraded",
+      tones: ["warning"],
+      activities: ["Idle"],
+    },
+  ],
+  // `control-plane-single`: the one Machine of its control plane, marked by its health check, Unhealthy, Remediating
+  // Blocked by `CannotBeRemediated`, and Provisioning, as every Machine that the apply creates and that is not available
+  // within its threshold (D3); its control plane and its Cluster Degraded from the readiness of that Machine alone, with
+  // the same activities, and the health check Degraded, its one target not healthy.
+  "control-plane-single": [
+    ...healthyIdle(
+      "DevCluster freelens-capi-control-plane-single-h5v8m (infrastructure cluster)",
+      "DevMachine freelens-capi-control-plane-single-k4n7w-p9r2t (infrastructure machine)",
+      "KubeadmConfig freelens-capi-control-plane-single-k4n7w-p9r2t",
+      "ClusterClass freelens-capi-control-plane-single",
+    ),
+    ...[
+      ["Cluster freelens-capi-control-plane-single", "Degraded"],
+      ["KubeadmControlPlane freelens-capi-control-plane-single-k4n7w", "Degraded"],
+      ["Machine freelens-capi-control-plane-single-k4n7w-p9r2t", "Unhealthy"],
+    ].map(([text, health]) => ({
+      text,
+      health,
+      tones: IN_FLIGHT,
+      activities: ["Provisioning", "Remediating"],
+      blocked: ["Remediating"],
+    })),
+    {
+      text: "MachineHealthCheck freelens-capi-control-plane-single-k4n7w",
+      health: "Degraded",
+      tones: ["warning"],
+      activities: ["Idle"],
+    },
+  ],
+  // `control-plane-external-etcd`: every object Healthy and Idle, its control plane too, whose `EtcdClusterHealthy`
+  // `Unknown` from before its initialization changes nothing (SPEC-0003, "The rule of each kind").
+  "control-plane-external-etcd": healthyIdle(
+    "Cluster freelens-capi-control-plane-external-etcd",
+    "DevCluster freelens-capi-control-plane-external-etcd-m2x9k (infrastructure cluster)",
+    "KubeadmControlPlane freelens-capi-control-plane-external-etcd-v6d2s",
+    "Machine freelens-capi-control-plane-external-etcd-v6d2s-b8q4n",
+    "DevMachine freelens-capi-control-plane-external-etcd-v6d2s-b8q4n (infrastructure machine)",
+    "KubeadmConfig freelens-capi-control-plane-external-etcd-v6d2s-b8q4n",
+    "ClusterClass freelens-capi-control-plane-external-etcd",
+    "MachineHealthCheck freelens-capi-control-plane-external-etcd-v6d2s",
+  ),
   "machine-without-node": [
     {
       text: "Machine freelens-capi-without-node-without-node-h5zrd",

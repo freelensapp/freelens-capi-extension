@@ -1,0 +1,200 @@
+apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+kind: KubeadmControlPlane
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: KubeadmControlPlaneTemplate.controlplane.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: freelens-capi-control-plane-single-control-plane
+  creationTimestamp: "2025-12-31T23:48:27Z"
+  finalizers:
+  - kubeadm.controlplane.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-control-plane-single
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-control-plane-single-k4n7w
+  namespace: freelens-capi-control-plane-single
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Cluster
+    name: freelens-capi-control-plane-single
+spec:
+  kubeadmConfigSpec:
+    clusterConfiguration:
+      apiServer:
+        certSANs:
+        - localhost
+        - 127.0.0.1
+        - 0.0.0.0
+        - host.docker.internal
+        extraArgs:
+        - name: admission-control-config-file
+          value: /etc/kubernetes/kube-apiserver-admission-pss.yaml
+        extraVolumes:
+        - hostPath: /etc/kubernetes/kube-apiserver-admission-pss.yaml
+          mountPath: /etc/kubernetes/kube-apiserver-admission-pss.yaml
+          name: admission-pss
+          pathType: File
+          readOnly: true
+    files:
+    - path: /etc/kubernetes/kube-apiserver-admission-pss.yaml
+    initConfiguration:
+      nodeRegistration:
+        kubeletExtraArgs:
+        - name: eviction-hard
+          value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%
+    joinConfiguration:
+      nodeRegistration:
+        kubeletExtraArgs:
+        - name: eviction-hard
+          value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%
+  machineTemplate:
+    metadata:
+      labels:
+        cluster.x-k8s.io/cluster-name: freelens-capi-control-plane-single
+        topology.cluster.x-k8s.io/owned: ""
+    spec:
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: DevMachineTemplate
+        name: freelens-capi-control-plane-single-w3j6q
+  replicas: 1
+  rollout:
+    strategy:
+      rollingUpdate:
+        maxSurge: 1
+      type: RollingUpdate
+  version: v1.37.0
+status:
+  availableReplicas: 0
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:49:30Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:48:33Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: CertificatesAvailable
+  - lastTransitionTime: "2025-12-31T23:49:04Z"
+    message: ""
+    observedGeneration: 1
+    reason: Initialized
+    status: "True"
+    type: Initialized
+  - lastTransitionTime: "2025-12-31T23:49:08Z"
+    message: ""
+    observedGeneration: 1
+    reason: Healthy
+    status: "True"
+    type: EtcdClusterHealthy
+  - lastTransitionTime: "2025-12-31T23:49:30Z"
+    message: ""
+    observedGeneration: 1
+    reason: Healthy
+    status: "True"
+    type: ControlPlaneComponentsHealthy
+  - lastTransitionTime: "2025-12-31T23:48:31Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotRollingOut
+    status: "False"
+    type: RollingOut
+  - lastTransitionTime: "2025-12-31T23:59:30Z"
+    message: |-
+      * Machine freelens-capi-control-plane-single-k4n7w-p9r2t: KubeadmControlPlane can't remediate if current replicas are less or equal to 1
+    observedGeneration: 1
+    reason: Remediating
+    status: "True"
+    type: Remediating
+  - lastTransitionTime: "2025-12-31T23:48:31Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingDown
+    status: "False"
+    type: ScalingDown
+  - lastTransitionTime: "2025-12-31T23:48:34Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingUp
+    status: "False"
+    type: ScalingUp
+  - lastTransitionTime: "2025-12-31T23:59:30Z"
+    message: |-
+      * Machine freelens-capi-control-plane-single-k4n7w-p9r2t:
+        * HealthCheckSucceeded:
+          * Health check failed:
+              * Condition NetworkUnavailable on Node is reporting status True with reason NoRouteCreated for more than 5m0s
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: MachinesReady
+  - lastTransitionTime: "2025-12-31T23:48:31Z"
+    message: ""
+    observedGeneration: 1
+    reason: UpToDate
+    status: "True"
+    type: MachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:48:30Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:48:31Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:30Z"
+        message: Condition NetworkUnavailable on Node is reporting status True with reason NoRouteCreated for more than 5m0s
+        reason: UnhealthyNode @ Machine/freelens-capi-control-plane-single-k4n7w-p9r2t
+        severity: Warning
+        status: "False"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:49:04Z"
+        status: "True"
+        type: Available
+      - lastTransitionTime: "2025-12-31T23:48:33Z"
+        status: "True"
+        type: CertificatesAvailable
+      - lastTransitionTime: "2025-12-31T23:49:30Z"
+        status: "True"
+        type: ControlPlaneComponentsHealthy
+      - lastTransitionTime: "2025-12-31T23:49:08Z"
+        status: "True"
+        type: EtcdClusterHealthy
+      - lastTransitionTime: "2025-12-31T23:48:34Z"
+        status: "True"
+        type: MachinesCreated
+      - lastTransitionTime: "2025-12-31T23:59:30Z"
+        message: Condition NetworkUnavailable on Node is reporting status True with reason NoRouteCreated for more than 5m0s
+        reason: UnhealthyNode @ Machine/freelens-capi-control-plane-single-k4n7w-p9r2t
+        severity: Warning
+        status: "False"
+        type: MachinesReady
+      - lastTransitionTime: "2025-12-31T23:49:31Z"
+        status: "True"
+        type: Resized
+      readyReplicas: 1
+      unavailableReplicas: 0
+      updatedReplicas: 1
+  initialization:
+    controlPlaneInitialized: true
+  observedGeneration: 1
+  readyReplicas: 0
+  replicas: 1
+  selector: cluster.x-k8s.io/cluster-name=freelens-capi-control-plane-single,cluster.x-k8s.io/control-plane
+  upToDateReplicas: 1
+  version: v1.37.0
+  versions:
+  - replicas: 1
+    version: v1.37.0

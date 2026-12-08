@@ -103,6 +103,36 @@ export const EXPECTED_CHANGES: Readonly<Record<string, ChangeExpectation>> = {
       "freelens-capi-machine-states/freelens-capi-machine-states | Scaling down Progressing | since -11s | warning | N/A From its condition ScalingDown",
     ],
   },
+  // The set of SPEC-0011, P16, `control-plane-single`: its Cluster remediates through its control plane, Blocked, since
+  // the control plane cannot remediate its one Machine, in the tone of a warning at any time (SPEC-0003, P31), and
+  // provisions through its control plane while that Machine, not available, is within the first 30 minutes of its
+  // Cluster; past them, Remediating alone.
+  "control-plane-single": {
+    capture: [
+      "freelens-capi-control-plane-single/freelens-capi-control-plane-single | Remediating Blocked | since -30s | warning | N/A From its condition Remediating",
+      "freelens-capi-control-plane-single/freelens-capi-control-plane-single | Provisioning Progressing | since -687s | progress | KubeadmControlPlane freelens-capi-control-plane-single-k4n7w",
+    ],
+    past: [
+      "freelens-capi-control-plane-single/freelens-capi-control-plane-single | Remediating Blocked | since -30s | warning | N/A From its condition Remediating",
+    ],
+  },
+  // `control-plane-external-etcd`: Healthy and Idle, as `healthy`.
+  "control-plane-external-etcd": NONE,
+  // `control-plane-remediating`: its Cluster provisions through its control plane while the replacement, not available,
+  // is within the first 30 minutes of its Cluster, rolls out through it since the rollout after, and remediates through
+  // it while the control plane defers the remediation within its retry period, each Progressing, in the tone of progress
+  // within the threshold of each and of a warning past it.
+  "control-plane-remediating": {
+    capture: [
+      "freelens-capi-control-plane-remediating/freelens-capi-control-plane-remediating | Rolling out Progressing | since -598s | progress | N/A From its condition RollingOut",
+      "freelens-capi-control-plane-remediating/freelens-capi-control-plane-remediating | Provisioning Progressing | since -539s | progress | KubeadmControlPlane freelens-capi-control-plane-remediating-r8m2q",
+      "freelens-capi-control-plane-remediating/freelens-capi-control-plane-remediating | Remediating Progressing | since -203s | progress | N/A From its condition Remediating",
+    ],
+    past: [
+      "freelens-capi-control-plane-remediating/freelens-capi-control-plane-remediating | Rolling out Progressing | since -598s | warning | N/A From its condition RollingOut",
+      "freelens-capi-control-plane-remediating/freelens-capi-control-plane-remediating | Remediating Progressing | since -203s | warning | N/A From its condition Remediating",
+    ],
+  },
   "machine-without-node": NONE,
   "no-status": NONE,
   paused: {
@@ -267,6 +297,26 @@ export const EXPECTED_REASONS: Readonly<Record<string, readonly string[]>> = {
     "MachineDeployment | Unhealthy, in progress | Available False NotAvailable | 1 | 1",
     "MachineSet | Unhealthy, in progress | Machines available of the replicas | 1 | 1",
   ],
+  // The set of SPEC-0011, P16, `control-plane-single`: its Cluster and its control plane rest on the readiness of their
+  // one Machine, which rests on its `Ready`, the health check that marked it on that Machine, each in progress at the
+  // capture but the health check, which has no activity.
+  "control-plane-single": [
+    "MachineHealthCheck | Degraded | Machine with HealthCheckSucceeded False UnhealthyNode | 1 | 1",
+    "Cluster | Degraded, in progress | ControlPlaneMachinesReady False NotReady | 1 | 1",
+    "KubeadmControlPlane | Degraded, in progress | MachinesReady False NotReady | 1 | 1",
+    "Machine | Unhealthy, in progress | Ready False NotReady | 1 | 1",
+  ],
+  // `control-plane-external-etcd`: nothing to look at; the `Unknown` `EtcdClusterHealthy` of its control plane changes
+  // nothing (SPEC-0003, "The rule of each kind").
+  "control-plane-external-etcd": [],
+  // `control-plane-remediating`: its Cluster rests on the readiness of the replacement, its control plane on that and on
+  // its etcd and its components, the replacement on its `Ready`, and the health check on that Machine.
+  "control-plane-remediating": [
+    "MachineHealthCheck | Degraded | Machine with HealthCheckSucceeded False UnhealthyMachine | 1 | 1",
+    "Cluster | Degraded, in progress | ControlPlaneMachinesReady False NotReady | 1 | 1",
+    "KubeadmControlPlane | Degraded, in progress | EtcdClusterHealthy False NotHealthy | 1 | 1",
+    "Machine | Unhealthy, in progress | Ready False NotReady | 1 | 1",
+  ],
   "machine-without-node": [
     "MachineSet | Unhealthy, in progress | Machines available of the replicas | 1 | 1",
     "Machine | Unknown | Ready Unknown ReadyUnknown | 1 | 1",
@@ -342,6 +392,12 @@ export const EXPECTED_CLUSTER_PANELS: Readonly<Record<string, readonly string[]>
   healthy: ["Healthy 1"],
   // Unhealthy, in progress at the capture: one worker available of the two asked (SPEC-0008, P9).
   "machine-states": ["Unhealthy, in progress 1"],
+  // Degraded, in progress at the capture: the one Machine of its control plane not ready (SPEC-0011, P16).
+  "control-plane-single": ["Degraded, in progress 1"],
+  // Healthy (SPEC-0011, P16, `control-plane-external-etcd`).
+  "control-plane-external-etcd": ["Healthy 1"],
+  // Degraded, in progress at the capture: the replacement of its control plane not ready (SPEC-0011, P16).
+  "control-plane-remediating": ["Degraded, in progress 1"],
   // Healthy, with no mark: the MachineSet that has no Node is none of its parts (SPEC-0003, `machine-without-node`).
   "machine-without-node": ["Healthy 1"],
   // Healthy, with the mark Paused, a mark of freshness, so in the group of the stale Healthy (SPEC-0003, `paused`).
@@ -526,6 +582,35 @@ export const EXPECTED_PANELS: Readonly<Record<string, Readonly<Record<string, re
     Machine: ["Unhealthy, in progress 2"],
     ClusterClass: ["Healthy 1"],
   },
+  // The set of SPEC-0011, P16, `control-plane-single`: its Cluster and its control plane Degraded, its one Machine
+  // Unhealthy, each in progress at the capture, no workers, and its class Healthy.
+  "control-plane-single": {
+    Cluster: ["Degraded, in progress 1"],
+    ControlPlane: ["Degraded, in progress 1"],
+    MachineDeployment: [],
+    MachinePool: [],
+    Machine: ["Unhealthy, in progress 1"],
+    ClusterClass: ["Healthy 1"],
+  },
+  // `control-plane-external-etcd`: every part Healthy, its one Machine among them, and no workers.
+  "control-plane-external-etcd": {
+    Cluster: ["Healthy 1"],
+    ControlPlane: ["Healthy 1"],
+    MachineDeployment: [],
+    MachinePool: [],
+    Machine: ["Healthy 1"],
+    ClusterClass: ["Healthy 1"],
+  },
+  // `control-plane-remediating`: its Cluster and its control plane Degraded, in progress, its two older Machines Healthy
+  // and the replacement Unhealthy, in progress, no workers, and its class Healthy.
+  "control-plane-remediating": {
+    Cluster: ["Degraded, in progress 1"],
+    ControlPlane: ["Degraded, in progress 1"],
+    MachineDeployment: [],
+    MachinePool: [],
+    Machine: ["Healthy 2", "Unhealthy, in progress 1"],
+    ClusterClass: ["Healthy 1"],
+  },
   // The set of SPEC-0008, P9, its five Machines by their groups: the two of the control plane and the worker with the
   // older kubelet Healthy, the draining one with no health, and the one whose Node is gone Unhealthy, in progress.
   "machine-states": {
@@ -621,6 +706,9 @@ export const EXPECTED_LOOKS: Readonly<Record<string, readonly string[]>> = {
   "machine-pool-without-machines": ["freelens-capi-pool-without-machines/freelens-capi-pool-without-machines"],
   "machine-pools": ["freelens-capi-machine-pools/freelens-capi-machine-pools"],
   "machine-states": ["freelens-capi-machine-states/freelens-capi-machine-states"],
+  "control-plane-single": ["freelens-capi-control-plane-single/freelens-capi-control-plane-single"],
+  "control-plane-external-etcd": [],
+  "control-plane-remediating": ["freelens-capi-control-plane-remediating/freelens-capi-control-plane-remediating"],
   "machine-without-node": ["freelens-capi-without-node/freelens-capi-without-node"],
   "no-status": ["freelens-capi-no-status/freelens-capi-no-status"],
   paused: [],

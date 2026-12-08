@@ -180,8 +180,18 @@ export const PROBE_TIME_WORDS = [
 // moves with it, matched by its own words alone.
 export const DRAIN_TIME_WORDS = ["Drain not completed yet (started at "] as const;
 
-// The words after which a time inside a text moves as the time of a field: those of the probes and those of the drain.
-const KNOWN_TIME_WORDS: readonly string[] = [...PROBE_TIME_WORDS, ...DRAIN_TIME_WORDS];
+// The words that the control plane of the kubeadm providers writes before the time of a remediation, in the annotation
+// `controlplane.cluster.x-k8s.io/remediation-for` of the Machine that replaced the remediated one, a JSON text of the
+// name of that Machine, the time and the count of the retries
+// (controlplane/kubeadm/reconcilers/kubeadmcontrolplane/remediation.go:888-916;
+// controlplane/kubeadm/pkg/desiredstate/desired_state.go:112-117; SPEC-0011, P16). The control plane repeats that time
+// in its `status.lastRemediation.time`, which a shift moves, so the one in the annotation moves with it, matched by its
+// own words alone.
+export const REMEDIATION_TIME_WORDS = ['"timestamp":"'] as const;
+
+// The words after which a time inside a text moves as the time of a field: those of the probes, those of the drain and
+// those of a remediation.
+const KNOWN_TIME_WORDS: readonly string[] = [...PROBE_TIME_WORDS, ...DRAIN_TIME_WORDS, ...REMEDIATION_TIME_WORDS];
 
 // Words as a part of a pattern, the characters that a pattern reads as its own escaped, such as the bracket of the
 // words of the drain.
@@ -203,7 +213,7 @@ function withKnownTimes(text: string, change: (time: string) => string): string 
 
 // A value with every time moved by a number of seconds: every string that is a time, wherever it is, keys
 // left as they are, and, inside a message of core, the time of the last probe that succeeded and the time at which a
-// drain started.
+// drain started, and, inside the annotation of a remediation, its time.
 export function shiftTimes<Value>(value: Value, seconds: number): Value {
   if (typeof value === "string") {
     return (
@@ -218,7 +228,7 @@ export function shiftTimes<Value>(value: Value, seconds: number): Value {
 }
 
 // The paths of the strings that hold a time inside a text, which no shift reaches: every time but the one after the
-// words of PROBE_TIME_WORDS and of DRAIN_TIME_WORDS, which a shift moves.
+// words of PROBE_TIME_WORDS, of DRAIN_TIME_WORDS and of REMEDIATION_TIME_WORDS, which a shift moves.
 export function timesInsideText(value: unknown, path = ""): string[] {
   if (typeof value === "string") {
     return !isTime(value) && TIME_INSIDE.test(withKnownTimes(value, () => "")) ? [path] : [];
