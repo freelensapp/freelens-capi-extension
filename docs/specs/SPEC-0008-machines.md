@@ -1,6 +1,6 @@
 # SPEC-0008: Machines, list and details
 
-- **Status:** Approved
+- **Status:** Verified
 - **Milestone:** `M2` (see [ROADMAP.md](../development/ROADMAP.md))
 - **Reviewed project:** Cluster API `v1.14.4`, commit
   `4356c154f4a76b8939748ef7ebc2d0793ffe47e8`, and, for what the next minor
@@ -2143,22 +2143,84 @@ the review of the milestone:
   `high-contrast-dark` of the same run passed the same entry, 4.4 seconds from
   the selection of the namespaces to the screenshot, against 4.8 in the walk
   that failed, and the four walks on the demo cluster passed. What kept the
-  frames from answering is not established. `settle` now waits for such
+  frames from answering was measured after the fix, as the next note says.
+  `settle` now waits for such
   frames up to 20 seconds, as "Changes to the approved specs" says of
   SPEC-0007, P12; the cases of `test/pre-review-settle.test.ts` hold the wait,
   and the case of a frame that never answers now expects its problem at 20
   seconds and not at three.
-- **The frames that do not answer, a question for the review of M2.** What
-  keeps the frames from answering for more than three seconds after the page
-  of the Machines has drawn its rows, on a runner of CI, when the filter goes
-  from one namespace to those of every state, is to be measured in Freelens
-  dev with the CPU slowed, against the page of the Clusters under the same
-  change of the filter; and the review decides whether the session of the
-  large management cluster (SPEC-0006, P17) should measure the page of the
-  Machines as it measures the page of the Clusters.
+- **The frames that do not answer, measured.** Measured on 2026-12-08 on
+  `79f4dce`, in Freelens dev at v2.1.0 on a Linux machine, on the cluster of
+  the definitions with the fixtures of every state: a throwaway session
+  recorded the long tasks of the frame of the cluster and the gaps between two
+  animation frames for 25 seconds after the namespace filter went from one
+  namespace to the 25 of the fixtures, on the page of the Machines and on the
+  page of the Clusters, with the CPU slowed through the debugging protocol. At
+  the speed of the machine the frame was busy for 1.9 seconds on the page of
+  the Machines and for 1.4 on the page of the Clusters, its last long task
+  ending at 2.5 and at 2.2 seconds; four times slower, for 11.1 and for 9.2
+  seconds, with gaps of up to 1.9 and 1.5 seconds between two frames; six
+  times slower, for 22.2 and for 20.3 seconds, with gaps of up to 3.2 and 2.6.
+  The host sent 425 and 475 lists, one for each kind of the page in each
+  namespace, and worked through their answers in about 13 long tasks. So the
+  change of the filter is what keeps the frames busy, on both pages, the page
+  of the Machines for 10% to 35% longer; the place `machines` is the first of
+  the walk that photographs a list with rows right after the filter goes from
+  one namespace to those of every state; and the runner of the walk that
+  failed was about twice as slow as that machine, 4.4 and 4.8 seconds on the
+  entry against 2.5, so that the 20 seconds leave room. The measure shows no
+  defect of the page of the Machines. Left to the review of M2: whether the
+  session of the large management cluster (SPEC-0006, P17) should measure the
+  page of the Machines as it measures the page of the Clusters.
+- **The planted runs, and two that fail more cases than they plant for.** The
+  four planted runs of the check of Safety of the session of the Machines,
+  `TEST_PLANT_WRITE`, `TEST_PLANT_SECRET_READ`, `TEST_PLANT_V1BETA1_READ` and
+  `TEST_PLANT_KUBEADM_CONFIG_READ`, ran before the merge of this part, on
+  `727f061`, and each failed with its own words. The eleven that the reviews
+  of this part added ran after the merge, on `main` at `473fb1a`, on
+  2026-12-08, and each failed with its own words, in the cases that it plants
+  for: of the session of the Machines, `TEST_PLANT_MODEL_ROW`,
+  `TEST_PLANT_FILTER_CROSSED`, `TEST_PLANT_P7_MARK`,
+  `TEST_PLANT_DETAILS_FILE`, in the two cases of the details, and
+  `TEST_PLANT_LINK_TARGET`; of the cases of the restricted identity,
+  `TEST_PLANT_MACHINES_GRANTED`, in cases 16 to 19 and in no other,
+  `TEST_PLANT_KUBEADM_CONFIG_READ` and `TEST_PLANT_MACHINES_WALK`; of the
+  session on the real project, `TEST_PLANT_WRITE`,
+  `TEST_PLANT_NO_CLUSTER_FILTER` and `TEST_PLANT_FAILED_STAGE`. Two of them
+  fail more cases than they plant for: `TEST_PLANT_KUBEADM_CONFIG_READ` fails
+  case 18 with its words and the seven cases after it on the 403 of the
+  planted request, which stays among the errors of the session, and
+  `TEST_PLANT_MACHINES_WALK` fails cases 17 and 19 with their words and ten
+  cases more on the refusals of the owners of `healthy`, which the page that
+  its case opened with no filter went on sending after the case had failed.
+  So a case of the restricted session that fails before its end can fail the
+  cases after it too, and the first failure of a run is the one to read. Not
+  changed here: recorded, while closing under the delegation for M2, for the
+  pull request that next changes that session.
 
 Each new or changed unit case of this part was seen failing once, under a
 mutation of the code that it tests, restored after. A check of a session
-cannot be seen failing without Freelens: each has a planted run, named above,
-which runs before the merge of this part with the sessions themselves, the
-round trip of the fixtures and the walk in a dark and in a light theme.
+cannot be seen failing without Freelens: each has a planted run, named above.
+The four of the check of Safety ran before the merge of this part, with the
+sessions themselves, the round trip of the fixtures and the walk in a dark and
+in a light theme; the others ran after it ("The planted runs", above).
+
+- Verified on 2026-12-08: the pull requests of the spec, the model, the page
+  and the list (#65), the details of a Machine with the filter by Cluster and
+  the widths of the list as measured (#67), the fixture set `machine-states`
+  (#69), the KubeadmConfig that opens its node in the tree, by the decision of
+  the maintainer (#70), the object of a kind that the tree could not read
+  (#72), and the sessions in Freelens with the cases of the restricted
+  identity, the session on the real project and the entries of the pass
+  (#73), are merged, and every job of CI ran green on `main` after them, at
+  `37340c5`, the sessions in Freelens 2.1.0 included: the session of the
+  Machines on the fixtures of every state, the cases 16 to 19 of the
+  restricted identity, the walk with the entries of the Machines, and the
+  session of the Machines on the real project. The check of the themes, in the
+  freelens and the High Contrast themes of 2.1.0, dark and light, is the pass
+  before a milestone review, which ran in full on the last head of #73,
+  `79f4dce`, its eight walks and its report green (48094552004), with the
+  screenshots of #67. Each planted run failed where it should, the four of the
+  check of Safety on `727f061` and the eleven others on `main` at `473fb1a`.
+  The manual checks of "Tests", "At the review of M2", stay with that review.
+  The spec has no other manual check.
