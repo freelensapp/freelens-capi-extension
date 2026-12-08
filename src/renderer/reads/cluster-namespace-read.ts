@@ -104,12 +104,11 @@ import {
   MachineDeploymentStore,
   MachineHealthCheck,
   MachineHealthCheckStore,
-  MachinePool,
-  MachinePoolStore,
   MachineSet,
   MachineSetStore,
 } from "../api/context/context-models";
 import { Machine, MachineStore } from "../api/machine/machine-v1beta2";
+import { MachinePool, MachinePoolStore } from "../api/machine-pool/machine-pool-v1beta2";
 import { DefinitionReads } from "./definitions";
 import { storeKey } from "./page-reads";
 import { ProviderObjectStore } from "./provider-object-store";

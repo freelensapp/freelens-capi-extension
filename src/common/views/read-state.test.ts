@@ -1000,3 +1000,74 @@ describe("the notices of the page of the Machines (SPEC-0008, The states that ar
     ]);
   });
 });
+
+describe("the notices of the page of the MachinePools (SPEC-0010, The states that are not the happy one, Restricted)", () => {
+  const POOLS = "/apis/cluster.x-k8s.io/v1beta2/machinepools";
+  const poolRows: KindDescriptor & { key: string } = {
+    key: POOLS,
+    kind: "MachinePool",
+    noun: "MachinePools",
+    resource: "machinepools",
+    group: "cluster.x-k8s.io",
+    feeds: "rows",
+  };
+
+  it("say Restricted with the noun MachinePools and the permission on machinepools of cluster.x-k8s.io", () => {
+    const restricted = listNotices(
+      run([FILTER_AB, ...load(POOLS, 1, ["a", "b"], [REFUSED_A, REFUSED_B])]),
+      poolRows,
+      [],
+      0,
+    );
+
+    expect(restricted.inPlaceOfRows?.title).toBe(
+      "You may not list the MachinePools of the namespaces that the filter selects",
+    );
+    expect(restricted.inPlaceOfRows?.lines).toEqual([
+      "Listing them takes get, list and watch on machinepools of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+      "Select in the namespace filter the namespaces whose MachinePools you may read.",
+    ]);
+  });
+
+  it("say of the Clusters, of the Machines and of the infrastructure pools held back what the rows of the pools leave out, each with its permission", () => {
+    const poolClusters: KindDescriptor & { key: string } = { ...clusters, feeds: "pool-clusters" };
+    const poolMachines: KindDescriptor & { key: string } = { ...machines, feeds: "pool-machines" };
+    const infrastructure: KindDescriptor & { key: string } = {
+      key: "/apis/infrastructure.cluster.x-k8s.io/v1beta2/devmachinepools",
+      kind: "DevMachinePool",
+      noun: "DevMachinePool objects",
+      resource: "devmachinepools",
+      group: "infrastructure.cluster.x-k8s.io",
+      feeds: "pool-objects",
+    };
+    const state = run([
+      FILTER_AB,
+      ...load(poolClusters.key, 1, ["a", "b"], [REFUSED_A]),
+      ...load(poolMachines.key, 2, ["a", "b"], [REFUSED_A]),
+      ...load(infrastructure.key, 3, ["a", "b"], [REFUSED_A]),
+      ...load(POOLS, 4, ["a", "b"]),
+    ]);
+    const notices = listNotices(state, poolRows, [poolClusters, poolMachines, infrastructure], 2);
+
+    expect(notices.overList.map((notice) => notice.title)).toEqual([
+      "The Clusters could not all be read",
+      "The Machines could not all be read",
+      "The DevMachinePool objects could not all be read",
+    ]);
+    expect(notices.overList[0].lines).toEqual([
+      "Reading them takes get, list and watch on clusters of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+      "Until they can be read, the MachinePools of those namespaces are evaluated without them, which the status model notes: their pause is not read, the Cluster column is text, and who sets their replicas reads Not read where it needs the topology.",
+    ]);
+    expect(notices.overList[1].lines).toEqual([
+      "Reading them takes get, list and watch on machines of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+      "Until they can be read, the MachinePools of those namespaces are evaluated without them, which the status model notes: their Condition and their Activity read Unknown, with the note that their Machines were not read.",
+    ]);
+    expect(notices.overList[2].lines).toEqual([
+      "Reading them takes get, list and watch on devmachinepools of infrastructure.cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+      "Until they can be read, the counters of the MachinePools of those namespaces whose infrastructure pool is of this kind read in replicas, with Not read in their tooltip.",
+    ]);
+    // The rows are counted: a kind of the context held back takes no row.
+    expect(notices.notCounted).toBe(false);
+    expect(notices.inPlaceOfRows).toBeUndefined();
+  });
+});

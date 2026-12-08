@@ -15,7 +15,7 @@ import { MACHINE_WORDS } from "./words";
 
 import type { ConditionsResult, KubeObjectData, MachineObject, ObjectStatus, WeightedCondition } from "../status/index";
 import type { ActivityCell, HealthCell, Mark, StatusCell } from "./cluster-cells";
-import type { MachineRow } from "./context";
+import type { MachineClusterInput, MachineRow } from "./context";
 
 // The label of a control plane Machine, present with an empty value (SPEC-0008, fact 3; api/core/v1beta2/machine_types.go:31).
 const CONTROL_PLANE_LABEL = "cluster.x-k8s.io/control-plane";
@@ -58,8 +58,11 @@ export interface ClusterCell {
   readonly sort: readonly [string, string, string];
 }
 
-function clusterWords(row: MachineRow, name: string, namespace: string): string | undefined {
-  switch (row.cluster) {
+// Why the Cluster that an object names is text and no link (SPEC-0004, P18; SPEC-0008, "The list", Cluster), from how
+// the context gives that Cluster; undefined for a Cluster that the view read. The lists of the Machines and of the
+// MachinePools share it (SPEC-0010, "The list", Cluster).
+export function clusterLinkWords(cluster: MachineClusterInput, name: string, namespace: string): string | undefined {
+  switch (cluster) {
     case "pending":
       return "The Clusters of this namespace are still loading.";
     case "held":
@@ -86,7 +89,10 @@ export function clusterCell(row: MachineRow): ClusterCell {
   return {
     text: name === undefined || name === "" ? "N/A" : name,
     link,
-    tooltip: name === undefined || name === "" ? "spec.clusterName is not set" : clusterWords(row, name, namespace),
+    tooltip:
+      name === undefined || name === ""
+        ? "spec.clusterName is not set"
+        : clusterLinkWords(row.cluster, name, namespace),
     sort: [name ?? LAST, String(roleCell(machine).sort), nameOf(machine) ?? ""],
   };
 }

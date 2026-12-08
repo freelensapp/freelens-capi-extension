@@ -27,12 +27,15 @@
 // header, a button that a click, Enter or Space removes, which clears the parameter; the details of a Cluster set it,
 // as an address of the frame, so that Back gives the list of before. The page publishes its reads while it is mounted,
 // for the panel of a Machine in the details of the host (P7; SPEC-0004, P16).
+//
+// What stands around the list, the head of a column, the four cases before the list, the chip of the filter by Cluster
+// and the words of an empty filter, is in `kind-list.tsx`, which the page of the MachinePools takes too (SPEC-0010,
+// "Notes and deviations").
 
 import { Renderer } from "@freelensapp/extensions";
 import { computed } from "mobx";
 import { observer } from "mobx-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { availabilityOf, CLUSTER_GROUP } from "../../common/views/availability";
 import { versionRanks } from "../../common/views/cluster-cells";
 import { contextVersions, indexContext, machineRowOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf, parseDetailsAddress } from "../../common/views/details-address";
@@ -53,6 +56,15 @@ import { PageReads, storeKey, storesKey } from "../reads/page-reads";
 import { clustersKind, machinePageKinds, machinesKind, storeOfModel } from "../reads/page-stores";
 import { holdProvidersRead, providersObjects } from "../reads/providers-read";
 import { noticeKindsOf, objectsOf, PENDING_RANK, providerObjectsOf, replaceCount } from "./clusters-page-v1beta2";
+import {
+  ClusterChip,
+  head as columnHead,
+  FilterEmptyWords,
+  kindAvailability,
+  kindAvailabilityWords,
+  PageState,
+  SEARCH,
+} from "./kind-list";
 import styles from "./machines-page.module.scss";
 import { CLUSTERS_PAGE, TREE_PAGE } from "./page-ids";
 
@@ -74,7 +86,7 @@ import type { MachinePageKinds, PageStore } from "../reads/page-stores";
 import type { HostStore } from "../reads/store-adapter";
 
 const {
-  Component: { Icon, KubeObjectAge, KubeObjectListLayout, NamespaceSelectBadge, Spinner, WithTooltip },
+  Component: { KubeObjectAge, KubeObjectListLayout, NamespaceSelectBadge, Spinner, WithTooltip },
 } = Renderer;
 
 // The id of the list, under which the host keeps its sort, in one place that every extension shares (SPEC-0004, P5).
@@ -85,14 +97,9 @@ export const PAGE_TITLE = Machine.crd.title;
 // The definition of Machines, by its name (SPEC-0001, A2).
 const MACHINE_DEFINITION = "machines.cluster.x-k8s.io";
 
-// The title of a column, in a flat badge of the host that never expands, as the content of a cell is: a title that its
-// column does not hold is cut by the badge with an ellipsis, and the tooltip of the badge carries it whole.
+// The title of a column, as the lists of two kinds make it (`kind-list.tsx`).
 function head(title: string) {
-  return (
-    <WithTooltip expandable={false} data-testid="capi-machines-head">
-      {title}
-    </WithTooltip>
-  );
+  return columnHead(title, "capi-machines-head");
 }
 
 // The columns, in this order (SPEC-0008, "The list"; SPEC-0004, P7): those of the domain, then those of state.
@@ -109,62 +116,35 @@ export const COLUMNS = [
   { title: head("Age"), id: "age", sortBy: "age", className: styles.age },
 ];
 
-// The versions of the group of Cluster API at which the host registered an API of Machines, from its registry, which
-// sends no request (SPEC-0004, P20).
-function machineVersions(): string[] {
-  const versions: string[] = [];
-
-  Renderer.K8sApi.apiManager.getApi((api) => {
-    const apiVersion = api.apiVersionWithGroup ?? "";
-
-    if (api.kind === Machine.kind && apiVersion.startsWith(`${CLUSTER_GROUP}/`)) {
-      versions.push(apiVersion.slice(CLUSTER_GROUP.length + 1));
-    }
-    return false;
-  });
-  return versions;
-}
-
+// Whether the cluster serves Machines at v1beta2, in the four cases of SPEC-0004, P20 (`kind-list.tsx`).
 export function availability(): Availability {
-  const store = Renderer.K8sApi.crdStore;
-
-  return availabilityOf({
-    definitions: store.failedLoading ? "failed" : store.isLoaded ? "loaded" : "loading",
-    hasClusterDefinition: store.items.some((definition) => definition.getName() === MACHINE_DEFINITION),
-    clusterVersions: machineVersions(),
-  });
+  return kindAvailability(Machine.kind, MACHINE_DEFINITION);
 }
 
 // What a state before the list says (SPEC-0004, P20), for the kind Machine.
 export function availabilityWords(state: Exclude<Availability, { state: "list" }>): ReactNode {
-  switch (state.state) {
-    case "checking":
-      return "Checking whether this cluster serves Cluster API";
-    case "not-installed":
-      return (
-        <>
-          Cluster API is not installed in this cluster: it serves no Machine at <code>cluster.x-k8s.io/v1beta2</code>
-        </>
-      );
-    case "older":
-      return (
-        <>
-          This cluster serves Machines at {state.versions.join(", ")} alone, which this extension does not read: it
-          reads <code>cluster.x-k8s.io/v1beta2</code>, which came with Cluster API v1.11
-        </>
-      );
-  }
+  return kindAvailabilityWords(state, Machine.kind, "Machines");
 }
 
+// The class names of the stylesheet of the page that the parts of `kind-list.tsx` take.
+const CLASSES = {
+  page: styles.page,
+  title: styles.title,
+  state: styles.state,
+  chip: styles.chip,
+  chipText: styles.chipText,
+};
+
 // A state before the list, in the place of the layout, under the title of the page (SPEC-0004, P20).
-function PageState({ availability: state }: { availability: Exclude<Availability, { state: "list" }> }) {
+function NotListedState({ availability: state }: { availability: Exclude<Availability, { state: "list" }> }) {
   return (
-    <div className={styles.page} data-testid="capi-machines-page">
-      <h5 className={styles.title}>{PAGE_TITLE}</h5>
-      <div className={styles.state} role="status" data-testid={`capi-machines-${state.state}`}>
-        {availabilityWords(state)}
-      </div>
-    </div>
+    <PageState
+      availability={state}
+      title={PAGE_TITLE}
+      words={availabilityWords(state)}
+      testIdPrefix="capi-machines"
+      classes={CLASSES}
+    />
   );
 }
 
@@ -339,63 +319,6 @@ export class MachinePageSource implements ClusterSource {
   }
 }
 
-// The chip of the filter by Cluster, in the header of the list (P2): a button, which a click removes, and Enter and
-// Space as they press any button, with the Cluster in its words and what it does in its label. It tells the page
-// whether it held the focus, so that the page keeps the focus in the header when the chip leaves. Its click goes on to
-// the host as any click in the header does, so that details open over the list close on it as on a click outside them.
-function ClusterChip({ cluster, onRemove }: { cluster: string; onRemove: (focused: boolean) => void }) {
-  return (
-    <button
-      type="button"
-      className={styles.chip}
-      data-testid="capi-machines-cluster-chip"
-      aria-label={`Remove the filter by Cluster ${cluster}`}
-      onClick={(event) => onRemove(document.activeElement === event.currentTarget)}
-    >
-      <span className={styles.chipText}>{`Cluster ${cluster}`}</span>
-      <Icon small material="close" />
-    </button>
-  );
-}
-
-// What the list says in the place of its rows when it is ready with none (SPEC-0008, "The states that are not the
-// happy one", Empty): that the namespaces selected hold no Machine; with the filter of P2, that the Cluster has none
-// in its namespace, which the page read, or that the page did not read that namespace, since the namespace filter does
-// not select it or its read failed (SPEC-0004, P19, P25), the spinner while it loads; and, for a value of `cluster`
-// that names no Cluster, the value as written (decided while implementing, under the delegation for M2).
-function EmptyWords({ filter, read }: { filter: DetailsAddress; read: "pending" | "held" | "outside" | "read" }) {
-  if (filter.state === "invalid") {
-    return (
-      <div className={styles.state} role="status" data-testid="capi-machines-filter-invalid">
-        {`The address names no Cluster: the value of cluster is "${filter.value}", which is not <namespace>/<name>.`}
-      </div>
-    );
-  }
-  if (filter.state === "closed" || read === "read") {
-    return (
-      <div className={styles.state} role="status" data-testid="capi-machines-empty">
-        {filter.state === "closed"
-          ? "No Machines in the selected namespaces"
-          : `No Machines of ${filter.name} in ${filter.namespace}`}
-      </div>
-    );
-  }
-  if (read === "pending") {
-    return (
-      <div className={styles.state} data-testid="capi-machines-filter-pending">
-        <Spinner />
-      </div>
-    );
-  }
-  return (
-    <div className={styles.state} role="status" data-testid={`capi-machines-filter-${read}`}>
-      {read === "outside"
-        ? `The namespace ${filter.namespace} of the Cluster ${filter.name} is not selected in the namespace filter, so the page has not read its Machines.`
-        : `The Machines of the namespace ${filter.namespace} could not be read, and are held back until a load of them ends well.`}
-    </div>
-  );
-}
-
 // The Cluster of a Machine (SPEC-0008, "The list", Cluster): a link to its details on the page of the Clusters when
 // the view read it (SPEC-0004, P6), else text, with why in the tooltip (SPEC-0004, P18).
 function ClusterView({ cell, open }: { cell: MachineRowCells["cluster"]; open: () => void }) {
@@ -560,11 +483,6 @@ interface MachinesListProps {
   readonly extension: Renderer.LensExtension;
 }
 
-// The search of the layout of the host, in its header, by the placeholder that the layout gives it, "Search" and the
-// name of its resource (kube-object-list-layout.tsx:279 of Freelens): the input has no role of its own, and the
-// namespace filter beside it holds an input too.
-const SEARCH = 'input[placeholder^="Search"]';
-
 // The list of the Machines, from the store of the host for Machines at v1beta2.
 const MachinesList = observer(({ machineStore, details, cluster, extension }: MachinesListProps) => {
   const [model] = useState(() => new MachineListModel(machineStore));
@@ -653,7 +571,12 @@ const MachinesList = observer(({ machineStore, details, cluster, extension }: Ma
   };
   const chip =
     filter.state === "closed" ? undefined : (
-      <ClusterChip cluster={filter.state === "cluster" ? filter.name : filter.value} onRemove={removeFilter} />
+      <ClusterChip
+        cluster={filter.state === "cluster" ? filter.name : filter.value}
+        onRemove={removeFilter}
+        testId="capi-machines-cluster-chip"
+        classes={CLASSES}
+      />
     );
   // The name of a Machine in the list, which gets the focus back when its details close (SPEC-0004, P15).
   const focusName = (value: string) => {
@@ -785,7 +708,17 @@ const MachinesList = observer(({ machineStore, details, cluster, extension }: Ma
           ...(inPlaceOfRows !== undefined
             ? { noItems: <NoticeView notice={inPlaceOfRows} inPlaceOfRows /> }
             : ready && items.length === 0
-              ? { noItems: <EmptyWords filter={filter} read={filterRead} /> }
+              ? {
+                  noItems: (
+                    <FilterEmptyWords
+                      filter={filter}
+                      read={filterRead}
+                      noun="Machines"
+                      testIdPrefix="capi-machines"
+                      classes={CLASSES}
+                    />
+                  ),
+                }
               : {}),
         }}
         searchFilters={[
@@ -858,9 +791,9 @@ export const MachinesPage = observer(({ params, extension }: MachinesPageProps) 
   const details = params.details as DetailsParam | undefined;
   const cluster = params.cluster as ClusterParam | undefined;
 
-  if (state.state !== "list") return <PageState availability={state} />;
+  if (state.state !== "list") return <NotListedState availability={state} />;
   // The host registers the store of an API with the API: until then, it is still checking.
-  if (machineStore === undefined) return <PageState availability={{ state: "checking" }} />;
+  if (machineStore === undefined) return <NotListedState availability={{ state: "checking" }} />;
   return (
     <MachinesList
       key={storeKey(machineStore)}

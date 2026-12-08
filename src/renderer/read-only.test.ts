@@ -16,7 +16,13 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { isKubeadmConfig, machineObjectReferencesOf, machineReferencesOf } from "../common/views/references";
+import {
+  isKubeadmConfig,
+  machineObjectReferencesOf,
+  machinePoolObjectReferencesOf,
+  machineReferencesOf,
+  templateReferencesOf,
+} from "../common/views/references";
 
 const SOURCES = join(process.cwd(), "src");
 const FOLDERS = [join(SOURCES, "renderer"), join(SOURCES, "common", "views")];
@@ -240,6 +246,25 @@ const MACHINE_READS: readonly ModulePart[] = [
   },
 ];
 
+// The same rule for the page of the MachinePools (SPEC-0010, P11, "Safety"), from the pull request that brings its
+// stores of the kinds of a provider: the page, its drawer and the part of `page-stores.ts` that names its kinds name no
+// KubeadmConfig kind for a list, and take the references of a pool through `machinePoolObjectReferencesOf`, which
+// leaves the KubeadmConfig out, never through `templateReferencesOf` or `followedReferencesOf`, which the tree follows
+// and which name it. `providerKinds`, which makes their stores, is among the parts of the Machines above.
+const EVERY_POOL_REFERENCE = /\b(?:templateReferencesOf|followedReferencesOf)\s*\(/;
+const POOL_OBJECT_REFERENCES = /\bmachinePoolObjectReferencesOf\s*\(/;
+
+const MACHINE_POOL_READS: readonly ModulePart[] = [
+  { module: join("renderer", "pages", "machine-pools-page-v1beta2.tsx"), references: false },
+  { module: join("renderer", "details", "machine-pool-details-drawer.tsx"), references: false },
+  {
+    module: join("renderer", "reads", "page-stores.ts"),
+    from: "export function machinePoolPageKinds(",
+    to: "\n}\n",
+    references: true,
+  },
+];
+
 // The code of a part, its comments left out; undefined when the module has no such part.
 function partOf(modules: readonly Module[], part: ModulePart): string | undefined {
   const source = modules.find((module) => module.name === part.module)?.source;
@@ -401,6 +426,42 @@ describe("the KubeadmConfigs, listed by the tree alone (SPEC-0008, Safety; decid
     if ((part as ModulePart).references) expect(code).toMatch(OBJECT_REFERENCES);
   });
 
+  it.each(
+    MACHINE_POOL_READS.map((part) => [`${part.module}${part.from === undefined ? "" : `, ${part.from.trim()}`}`, part]),
+  )("are named for a list nowhere in the page of the MachinePools (SPEC-0010, P11): %s", (_name, part) => {
+    const code = partOf(modules, part as ModulePart);
+
+    expect(code).toBeDefined();
+    expect(code).not.toMatch(KUBEADM_CONFIG_LIST);
+    expect(code).not.toMatch(EVERY_POOL_REFERENCE);
+    if ((part as ModulePart).references) expect(code).toMatch(POOL_OBJECT_REFERENCES);
+  });
+
+  it("are left out of the references by which the page of the MachinePools finds what a pool names, which the tree keeps (SPEC-0010, P11)", () => {
+    const pool = {
+      apiVersion: "cluster.x-k8s.io/v1beta2",
+      kind: "MachinePool",
+      metadata: { name: "p", namespace: "n" },
+      spec: {
+        clusterName: "c",
+        template: {
+          spec: {
+            bootstrap: { configRef: { apiGroup: "bootstrap.cluster.x-k8s.io", kind: "KubeadmConfig", name: "p" } },
+            infrastructureRef: { apiGroup: "infrastructure.cluster.x-k8s.io", kind: "DevMachinePool", name: "p" },
+          },
+        },
+      },
+    };
+    const kinds = (references: readonly { reference: { apiGroup: string; kind: string } }[]) =>
+      references.map(({ reference }) => `${reference.apiGroup}/${reference.kind}`);
+
+    expect(kinds(machinePoolObjectReferencesOf(pool))).toEqual(["infrastructure.cluster.x-k8s.io/DevMachinePool"]);
+    expect(kinds(templateReferencesOf(pool))).toEqual([
+      "infrastructure.cluster.x-k8s.io/DevMachinePool",
+      "bootstrap.cluster.x-k8s.io/KubeadmConfig",
+    ]);
+  });
+
   it("are left out of the references by which those reads find what a Machine names, which the tree keeps", () => {
     const machine = {
       apiVersion: "cluster.x-k8s.io/v1beta2",
@@ -467,6 +528,13 @@ describe("the patterns of the check, each on a line written for it", () => {
     expect(OBJECT_REFERENCES.test("for (const { reference } of machineObjectReferencesOf(machine)) {")).toBe(true);
     // The references that the tree follows name the KubeadmConfig of a Machine too.
     expect(EVERY_MACHINE_REFERENCE.test("for (const { reference } of followedReferencesOf(machine)) {")).toBe(true);
+    // Those of a pool, the same way (SPEC-0010, P11).
+    expect(EVERY_POOL_REFERENCE.test("for (const { reference } of templateReferencesOf(pool)) {")).toBe(true);
+    expect(EVERY_POOL_REFERENCE.test("for (const { reference } of followedReferencesOf(pool)) {")).toBe(true);
+    expect(EVERY_POOL_REFERENCE.test("for (const { reference } of machinePoolObjectReferencesOf(pool)) {")).toBe(false);
+    expect(POOL_OBJECT_REFERENCES.test("for (const { reference } of machinePoolObjectReferencesOf(pool)) {")).toBe(
+      true,
+    );
   });
 
   it.each([

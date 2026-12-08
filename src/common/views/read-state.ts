@@ -87,7 +87,18 @@ export type KindFeeds =
   // provider (SPEC-0008, "What the view reads", P5, P6): the owner of a control plane Machine in the section Place, the
   // threshold of the tone of the time left of its certificates, and whether the control plane is deleting or
   // externally managed, which the section Deletion reads. No model of a Machine takes them.
-  | "machine-control-planes";
+  | "machine-control-planes"
+  // The Clusters as the context of the MachinePools of their page (SPEC-0010, "What the view reads"): the `cluster` of
+  // the model of a pool, its pause, the link of the Cluster column, and the item of the topology that sets the
+  // replicas of the pool (SPEC-0010, P7).
+  | "pool-clusters"
+  // The Machines as the context of the MachinePools of their page: those that a pool controls, which the model of the
+  // pool takes for its health and its activities (SPEC-0003, P10).
+  | "pool-machines"
+  // The infrastructure pools of a provider that the MachinePools of their page name (SPEC-0010, "The reads"): no
+  // model takes them, and the view reads of an infrastructure pool the one field that says what the counters of its
+  // pool count (SPEC-0010, P4, P6).
+  | "pool-objects";
 
 interface RunningLoad {
   readonly id: number;
@@ -487,6 +498,7 @@ const FEEDS_WORDS: Record<
     | "machine-owners"
     | "machine-no-section"
     | "machine-control-planes"
+    | "pool-objects"
   >,
   string
 > = {
@@ -499,6 +511,10 @@ const FEEDS_WORDS: Record<
   "health-checks": "the threshold of their Machines is the default of the project, 10 minutes",
   "cluster-class": "the availability gates of their ClusterClass are not read",
   controllers: "the availability of the controllers of their providers is not known",
+  // SPEC-0010, "The states that are not the happy one", Restricted: with the Clusters refused, and with the Machines.
+  "pool-clusters":
+    "their pause is not read, the Cluster column is text, and who sets their replicas reads Not read where it needs the topology",
+  "pool-machines": "their Condition and their Activity read Unknown, with the note that their Machines were not read",
 };
 
 // What a kind that cannot be read leaves out of a list and of the model, as its value of `KindFeeds` says (P25), for
@@ -508,7 +524,10 @@ const FEEDS_WORDS: Record<
 // links the details show, and for the MachineDeployments of the Machines, which no section of their details reads.
 // The owners of the Machines and the control planes of their Clusters feed no model of a
 // Machine: their notice says which sections of the details of a Machine read them, Place for an owner, and Place, the
-// certificates and Deletion for a control plane (SPEC-0008, "The details", 3, 6, 7; P5, P6).
+// certificates and Deletion for a control plane (SPEC-0008, "The details", 3, 6, 7; P5, P6). The objects of a provider
+// that the MachinePools name feed no model either: the notice of a kind of them says what the list shows of a pool
+// whose infrastructure pool is of that kind, its counters in replicas, the third case of SPEC-0010, P4 (SPEC-0010,
+// "The states that are not the happy one", Restricted).
 function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
   switch (feeds) {
     case "rows":
@@ -527,6 +546,8 @@ function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
       return `Until they can be read, the details of the ${noun} of those namespaces show an owner of this kind as not read, in the section Place.`;
     case "machine-control-planes":
       return `Until they can be read, the details of the ${noun} of those namespaces show a control plane that owns them as not read, in the section Place, give the time left of their certificates no tone before its date, and cannot tell, in the section Deletion, whether their control plane is deleting or externally managed.`;
+    case "pool-objects":
+      return `Until they can be read, the counters of the ${noun} of those namespaces whose infrastructure pool is of this kind read in replicas, with Not read in their tooltip.`;
     default:
       return `Until they can be read, the ${noun} of those namespaces are evaluated without them, which the status model notes: ${FEEDS_WORDS[feeds]}.`;
   }
