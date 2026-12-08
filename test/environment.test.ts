@@ -75,6 +75,7 @@ import {
   CAPTURE_TIME,
   cleanObject,
   creationLevels,
+  DRAIN_TIME_WORDS,
   FIXTURE_CHECKSUM,
   FIXTURE_FINALIZER,
   FIXTURE_RESOURCES,
@@ -150,7 +151,7 @@ import {
 import {
   FIXTURE_STATES,
   fixtureReadme,
-  HAND_WRITTEN_STATE,
+  HAND_WRITTEN_STATES,
   healthChecksPending,
   MINUTES_TO_HEALTHY,
   notHealthy,
@@ -1482,6 +1483,7 @@ describe("the command line", () => {
   it.each([
     [["capture", "constructor"], /constructor is not a state of the fixtures that the scripts capture/],
     [["capture", "machine-pool-without-machines"], /is not a state of the fixtures that the scripts capture/],
+    [["capture", "machine-states"], /is not a state of the fixtures that the scripts capture/],
     [["fixtures-up", "toString"], /toString is not a state of the fixtures: /],
     [["fixtures-down", "paused", "all"], /all is not a state of the fixtures/],
   ])("refuses %j", (argv, error) => {
@@ -2412,7 +2414,16 @@ describe("the states of the fixtures", () => {
     expect(new Set(FIXTURE_STATES.map((state) => state.name)).size).toBe(FIXTURE_STATES.length);
     expect(new Set(FIXTURE_STATES.map((state) => state.namespace)).size).toBe(FIXTURE_STATES.length);
     for (const state of FIXTURE_STATES) expect(state.namespace).toMatch(/^freelens-capi-[a-z-]+$/);
-    expect(FIXTURE_STATES.filter((state) => !state.capture).map((state) => state.name)).toEqual([HAND_WRITTEN_STATE]);
+  });
+
+  it("hold with no capture the sets written by hand alone, which a capture of every state leaves out", () => {
+    expect(HAND_WRITTEN_STATES).toEqual(["machine-pool-without-machines", "machine-states"]);
+    expect(FIXTURE_STATES.filter((state) => !state.capture).map((state) => state.name)).toEqual(HAND_WRITTEN_STATES);
+    for (const name of HAND_WRITTEN_STATES) {
+      expect(statesOf(["all"]).map((state) => state.name)).toContain(name);
+      expect(statesOf(["all"], true).map((state) => state.name)).not.toContain(name);
+      expect(() => statesOf([name], true)).toThrow(/is not a state of the fixtures that the scripts capture/);
+    }
   });
 
   it("tell a healthy workload cluster from one that is not", () => {
@@ -3704,6 +3715,131 @@ describe("the times of the probe of core inside its messages", () => {
         ".status.conditions[0].message",
       ]);
     }
+  });
+});
+
+describe("the time of the start of a drain inside the messages of core (SPEC-0008, P9)", () => {
+  const started = "2025-12-31T23:59:48Z";
+  const pods = [
+    "* Pod default/web-5b7c9d6f48-q2m7x: deletionTimestamp set, but still not removed from the Node",
+    "* Pod default/store-0: cannot evict pod as it would violate the pod's disruption budget. The disruption budget store needs 1 healthy pods and has 1 currently",
+  ];
+  const draining = (at: string) => [`${DRAIN_TIME_WORDS[0]}${at}):`, ...pods].join("\n");
+  const machine = (): KubeObject =>
+    fixtureObject("Machine", "workload-md-0-a", undefined, {
+      metadata: {
+        name: "workload-md-0-a",
+        generation: 2,
+        finalizers: ["machine.cluster.x-k8s.io"],
+        deletionTimestamp: started,
+      },
+      status: {
+        conditions: [
+          { type: "Deleting", status: "True", reason: "DrainingNode", message: draining(started) },
+          {
+            type: "Ready",
+            status: "False",
+            reason: "NotReady",
+            message: "* Deleting: Machine deletion in progress, stage: DrainingNode",
+          },
+        ],
+        deletion: { nodeDrainStartTime: started },
+        deprecated: {
+          v1beta1: {
+            conditions: [
+              { type: "Ready", status: "False", reason: "Draining", severity: "Info", message: draining(started) },
+              {
+                type: "DrainingSucceeded",
+                status: "False",
+                reason: "Draining",
+                severity: "Info",
+                message: draining(started),
+              },
+            ],
+          },
+        },
+        observedGeneration: 2,
+      },
+    });
+  const messages = (status: unknown) => {
+    const read = status as {
+      conditions: { message: string }[];
+      deprecated: { v1beta1: { conditions: { message: string }[] } };
+    };
+
+    return [...read.conditions, ...read.deprecated.v1beta1.conditions].map((item) => item.message);
+  };
+
+  it("moves with a shift as the time of the field that it repeats, in Deleting and in the deprecated conditions that repeat it", () => {
+    const moved = shiftTimes(machine(), 3600);
+
+    expect(moved.status?.deletion).toEqual({ nodeDrainStartTime: "2026-01-01T00:59:48Z" });
+    expect(messages(moved.status)).toEqual([
+      draining("2026-01-01T00:59:48Z"),
+      "* Deleting: Machine deletion in progress, stage: DrainingNode",
+      draining("2026-01-01T00:59:48Z"),
+      draining("2026-01-01T00:59:48Z"),
+    ]);
+    expect(shiftTimes(moved, -3600)).toEqual(machine());
+    expect(timesInsideText(machine())).toEqual([]);
+  });
+
+  it("leaves a time after any other words where it is, which is still a time inside a text", () => {
+    for (const [text, shifted] of [
+      [`Drain started at ${started}`],
+      [`Drain not completed yet (started ${started}):`],
+      [`Waiting for Node volumes to be detached (started at ${started})`],
+      // A date that does not exist is no time, after the words of the drain either.
+      [`${DRAIN_TIME_WORDS[0]}2026-02-30T00:00:00Z):`],
+      // The time after the words of the drain moves, and the one after other words stays.
+      [
+        `${draining(started)}\n* Pod default/job-1: waiting since ${started}`,
+        `${draining("2026-01-01T00:00:48Z")}\n* Pod default/job-1: waiting since ${started}`,
+      ],
+    ]) {
+      const object = { status: { conditions: [{ message: text }] } };
+
+      expect(timesInsideText(object), text).toEqual([".status.conditions[0].message"]);
+      expect(shiftTimes(object, 60).status.conditions[0].message, text).toBe(shifted ?? text);
+    }
+  });
+
+  it("gives the draining Machine of a set its apply: created with the finalizer of the scripts, deleted, its status with the start of its drain moved", () => {
+    const plan = applyPlan(machine(), 3600);
+
+    expect(plan.create.metadata).toEqual({
+      name: "workload-md-0-a",
+      namespace: "workload",
+      finalizers: ["machine.cluster.x-k8s.io", FIXTURE_FINALIZER],
+    });
+    // The deletion is the one change that its generation, 2, counts.
+    expect(plan).toMatchObject({ changes: [], deleting: true });
+    expect(plan.status?.deletion).toEqual({ nodeDrainStartTime: "2026-01-01T00:59:48Z" });
+    expect(messages(plan.status)[0]).toBe(draining("2026-01-01T00:59:48Z"));
+  });
+
+  it("is the one time inside a text of the set of the states of a Machine, on its draining Machine", () => {
+    const objects = readFixtureSet(join(root, FIXTURES_FOLDER, "machine-states"));
+    const holders = objects.filter((object) => JSON.stringify(object).includes(DRAIN_TIME_WORDS[0]));
+
+    expect(holders.map((object) => `${object.kind} ${object.metadata.name}`)).toEqual([
+      "Machine freelens-capi-machine-states-md-0-h6t4w-n8vkb-d7rjw",
+    ]);
+
+    const [draining] = holders;
+    const deletion = draining.status?.deletion as { nodeDrainStartTime: string };
+    const plan = applyPlan(draining, 86_400);
+
+    expect(draining.metadata.generation).toBe(2);
+    expect(JSON.stringify(draining.status).split(DRAIN_TIME_WORDS[0])).toHaveLength(4);
+    expect(
+      JSON.stringify(draining.status).split(`${DRAIN_TIME_WORDS[0]}${deletion.nodeDrainStartTime}):`),
+    ).toHaveLength(4);
+    expect(plan).toMatchObject({ changes: [], deleting: true });
+    expect(plan.create.metadata.finalizers).toEqual(["machine.cluster.x-k8s.io", FIXTURE_FINALIZER]);
+    expect(
+      JSON.stringify(plan.status).split(`${DRAIN_TIME_WORDS[0]}${shiftTime(deletion.nodeDrainStartTime, 86_400)}):`),
+    ).toHaveLength(4);
   });
 });
 

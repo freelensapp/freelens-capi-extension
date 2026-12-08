@@ -7,8 +7,10 @@
 // its workload cluster, and how the real project is brought into each one to capture it. A capture makes a
 // workload cluster of its own in its namespace, from a template of the release or from objects of the scripts,
 // brings it into its state by what a user or the project does, and takes the objects of the namespace once
-// they hold the state and stop changing; the command that runs it then deletes the cluster. One state is
-// written by hand, from SPEC-0001 R2.66 to R2.69, since the development provider cannot show it.
+// they hold the state and stop changing; the command that runs it then deletes the cluster. Two states are
+// written by hand: one from SPEC-0001 R2.66 to R2.69, since the development provider cannot show it, and one
+// from the lines of the controllers of the release, the states of a Machine of SPEC-0008, P9, which no moment
+// of the real project holds together.
 
 import { setTimeout as delay } from "node:timers/promises";
 import { ensure } from "./checks.mts";
@@ -84,7 +86,7 @@ export interface FixtureState {
   title: string;
   // How the state is reached, in Markdown, for the README of the set.
   how: string;
-  // Undefined for the set written by hand.
+  // Undefined for a set written by hand.
   capture?: (project: RealProject, namespace: string) => Promise<Captured>;
   // How its objects come from the real project: stored and reconciled, by default; from a workload cluster
   // made at `workloadKubernetesUpgradeFrom` of the pins and upgraded; or answered to a server-side dry run of
@@ -899,6 +901,12 @@ export const FIXTURE_STATES: readonly FixtureState[] = [
     how: "",
   },
   {
+    name: "machine-states",
+    namespace: "freelens-capi-machine-states",
+    title: "The states of a Machine that no other set holds, written by hand",
+    how: "",
+  },
+  {
     name: "remediation",
     namespace: "freelens-capi-remediation",
     title: "A remediation in progress",
@@ -977,7 +985,10 @@ export const FIXTURE_STATES: readonly FixtureState[] = [
   },
 ];
 
-export const HAND_WRITTEN_STATE = "machine-pool-without-machines";
+// The states whose sets are written by hand, which have no capture: the MachinePool whose provider keeps no Machines
+// (SPEC-0001, R2.66 to R2.69), and the states of a Machine that no capture of the real project can hold together
+// (SPEC-0008, P9).
+export const HAND_WRITTEN_STATES: readonly string[] = ["machine-pool-without-machines", "machine-states"];
 
 // A paragraph of Markdown in lines of at most 80 columns.
 export function paragraph(text: string): string {

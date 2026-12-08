@@ -85,6 +85,24 @@ export const EXPECTED_CHANGES: Readonly<Record<string, ChangeExpectation>> = {
     ],
     past: [],
   },
+  // The set of SPEC-0008, P9: the Cluster scales its control plane up from the first status of its control plane,
+  // rolls out, through its control plane and its MachineDeployment, and scales its workers down, each from its own
+  // condition, and provisions through its MachineDeployment while the Machine whose Node is gone, not available, is
+  // within its threshold, which the first 30 minutes of its Cluster hold; past the thresholds that Provisioning has
+  // ended, the Machine Unhealthy and no longer provisioning.
+  "machine-states": {
+    capture: [
+      "freelens-capi-machine-states/freelens-capi-machine-states | Scaling up Progressing | since -688s | progress | N/A From its condition ScalingUp",
+      "freelens-capi-machine-states/freelens-capi-machine-states | Provisioning Progressing | since -686s | progress | MachineDeployment freelens-capi-machine-states-md-0-h6t4w",
+      "freelens-capi-machine-states/freelens-capi-machine-states | Rolling out Progressing | since -79s | progress | N/A From its condition RollingOut",
+      "freelens-capi-machine-states/freelens-capi-machine-states | Scaling down Progressing | since -11s | progress | N/A From its condition ScalingDown",
+    ],
+    past: [
+      "freelens-capi-machine-states/freelens-capi-machine-states | Scaling up Progressing | since -688s | warning | N/A From its condition ScalingUp",
+      "freelens-capi-machine-states/freelens-capi-machine-states | Rolling out Progressing | since -79s | warning | N/A From its condition RollingOut",
+      "freelens-capi-machine-states/freelens-capi-machine-states | Scaling down Progressing | since -11s | warning | N/A From its condition ScalingDown",
+    ],
+  },
   "machine-without-node": NONE,
   "no-status": NONE,
   paused: {
@@ -237,6 +255,16 @@ export const EXPECTED_REASONS: Readonly<Record<string, readonly string[]>> = {
     "KubeadmControlPlane | Degraded, in progress | MachinesReady False NotReady | 1 | 1",
     "MachinePool | Unhealthy, in progress | Machines available of the replicas | 1 | 1",
   ],
+  // The set of SPEC-0008, P9: the Cluster and its MachineDeployment rest on their `Available`, the MachineSet on its
+  // replicas, one available of two, and the Machine whose Node is gone on its `Ready`, each in progress at the capture.
+  // The certificates and the older kubelet are no reason: `UpToDate` is no issue of a health, and the control plane and
+  // those three Machines are Healthy; neither is the draining Machine, deleting within its 15 minutes.
+  "machine-states": [
+    "Cluster | Unhealthy, in progress | Available False NotAvailable | 1 | 1",
+    "Machine | Unhealthy, in progress | Ready False NotReady | 1 | 1",
+    "MachineDeployment | Unhealthy, in progress | Available False NotAvailable | 1 | 1",
+    "MachineSet | Unhealthy, in progress | Machines available of the replicas | 1 | 1",
+  ],
   "machine-without-node": [
     "MachineSet | Unhealthy, in progress | Machines available of the replicas | 1 | 1",
     "Machine | Unknown | Ready Unknown ReadyUnknown | 1 | 1",
@@ -307,6 +335,8 @@ export const EXPECTED_REASONS: Readonly<Record<string, readonly string[]>> = {
 export const EXPECTED_CLUSTER_PANELS: Readonly<Record<string, readonly string[]>> = {
   deleting: ["With no health 1"],
   healthy: ["Healthy 1"],
+  // Unhealthy, in progress at the capture: one worker available of the two asked (SPEC-0008, P9).
+  "machine-states": ["Unhealthy, in progress 1"],
   // Healthy, with no mark: the MachineSet that has no Node is none of its parts (SPEC-0003, `machine-without-node`).
   "machine-without-node": ["Healthy 1"],
   // Healthy, with the mark Paused, a mark of freshness, so in the group of the stale Healthy (SPEC-0003, `paused`).
@@ -480,6 +510,16 @@ export const EXPECTED_PANELS: Readonly<Record<string, Readonly<Record<string, re
     Machine: ["Unhealthy, in progress 2"],
     ClusterClass: ["Healthy 1"],
   },
+  // The set of SPEC-0008, P9, its five Machines by their groups: the two of the control plane and the worker with the
+  // older kubelet Healthy, the draining one with no health, and the one whose Node is gone Unhealthy, in progress.
+  "machine-states": {
+    Cluster: ["Unhealthy, in progress 1"],
+    ControlPlane: ["Healthy 1"],
+    MachineDeployment: ["Unhealthy, in progress 1"],
+    MachinePool: [],
+    Machine: ["Healthy 3", "With no health 1", "Unhealthy, in progress 1"],
+    ClusterClass: ["Healthy 1"],
+  },
   // The Cluster within its 30 minutes, its control plane and its worker not available: both Machines Unhealthy in
   // progress, the control plane Machine with the mark Older generation, its `status.observedGeneration` 1 behind its
   // generation 2 (SPEC-0003, "Freshness").
@@ -564,6 +604,7 @@ export const EXPECTED_LOOKS: Readonly<Record<string, readonly string[]>> = {
   "kamaji-version-refused": ["freelens-capi-kamaji-version-refused/freelens-capi-kamaji-version-refused"],
   "machine-pool-without-machines": ["freelens-capi-pool-without-machines/freelens-capi-pool-without-machines"],
   "machine-pools": ["freelens-capi-machine-pools/freelens-capi-machine-pools"],
+  "machine-states": ["freelens-capi-machine-states/freelens-capi-machine-states"],
   "machine-without-node": ["freelens-capi-without-node/freelens-capi-without-node"],
   "no-status": ["freelens-capi-no-status/freelens-capi-no-status"],
   paused: [],

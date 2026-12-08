@@ -357,17 +357,20 @@ describe("eight rows, then the count", () => {
     const { rows, more } = changeRows(clusters);
 
     expect(CHANGE_ROWS_SHOWN).toBe(8);
+    // Every row in the tone of progress at the capture, so by its start, the oldest first: the Scaling up and the
+    // Provisioning of `machine-states`, whose control plane has scaled up since its first status and whose Machines
+    // are the oldest of the sets, and its Rolling out among the others.
     expect(rows.map((row) => `${row.cluster.name} ${row.activity}`)).toEqual([
+      "freelens-capi-machine-states Scaling up",
+      "freelens-capi-machine-states Provisioning",
       "freelens-capi-kamaji-not-ready Provisioning",
       "freelens-capi-kamaji-sleeping Provisioning",
+      "freelens-capi-machine-states Rolling out",
       "freelens-capi-machine-pools Provisioning",
       "freelens-capi-pool-without-machines Provisioning",
       "freelens-capi-remediation Provisioning",
-      "freelens-capi-provisioning Provisioning",
-      "freelens-capi-scaling-up Provisioning",
-      "freelens-capi-scaling-up Scaling up",
     ]);
-    expect(more).toBe(19);
+    expect(more).toBe(23);
   });
 
   it("counts none when the rows fit", () => {
