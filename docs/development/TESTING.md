@@ -275,6 +275,7 @@ state, so that the fixtures of every state can be on the first tier at once.
 | `without-topology`              | `freelens-capi-without-topology`      | A Cluster that names its parts, written by the scripts from the schemas, once every condition is at its normal value                                  |
 | `machine-pools`                 | `freelens-capi-machine-pools`         | A Cluster whose only workers are a MachinePool, with no network add-on                                                                                |
 | `machine-pool-without-machines` | `freelens-capi-pool-without-machines` | Written by hand, from SPEC-0001 R2.66 to R2.69: a MachinePool whose provider keeps no Machines, which the development provider cannot show            |
+| `machine-states`                | `freelens-capi-machine-states`        | Written by hand, from the controllers of the release: five Machines of one Cluster in the states of SPEC-0008, P9, which no capture can hold          |
 | `remediation`                   | `freelens-capi-remediation`           | Both workers marked for remediation with `maxInFlight` 1: one remediated, its deletion held by a hook of the scripts, the other deferred              |
 | `no-status`                     | `freelens-capi-no-status`             | One or two objects of each kind but the Docker kinds, as a user writes them, in a server-side dry run of their creation, the claim naming its Cluster |
 
@@ -300,7 +301,8 @@ the README of each set repeats:
   `2026-01-01T00:00:00Z`, `CAPTURE_TIME` of `e2e/scripts/fixtures.mts`: that is
   the moment of the capture, the `now` of a test that reads the files. Every
   string that is a time moves, in a status, a spec or an annotation; a capture
-  refuses an object with a time inside a text, which no shift would reach.
+  refuses an object with a time inside a text, which no shift would reach, but
+  after the words that a shift knows ("On the first tier").
 - Every generation is its distance from the generations that the status of its
   object observed: the lowest generation that the first tier can give the
   object, 1, or 2 for a deleting one, whose deletion the API server counts as a
@@ -374,6 +376,29 @@ MachinePool and its infrastructure pool the status that R2.66 to R2.69 say a
 provider that keeps no Machines leaves them. A new capture of `machine-pools`
 does not change it.
 
+`machine-states` is written by hand too (SPEC-0008, P9). It holds, in one
+Cluster of five Machines, four states of a Machine that the scripts cannot
+capture, since they reach no workload cluster and the real project never holds
+an expired certificate or a kubelet older than the version of its Machine: two
+control plane Machines
+whose certificates are 20 days ahead of the time of the set and 2 days behind
+it, under a KubeadmControlPlane that rolls a Machine 30 days before its
+certificates expire; a worker whose kubelet reports
+`workloadKubernetesUpgradeFrom` of the pins under the version wanted; a worker
+whose Node is gone; and a worker whose drain is in progress, held by two Pods.
+It starts from the set of `healthy`, in a namespace of its own and with names
+of its own, every time ten minutes earlier, with a second control plane Machine
+and a third worker, and no MachineHealthCheck, which would remediate the worker
+whose Node is gone. Each status is the one that the controllers of the release
+write for the state, its Machines and their owners, the KubeadmControlPlane,
+the MachineSet, the MachineDeployment and the Cluster: its README names, for
+each condition and each counter, the lines of the sources of the release that
+write it, and says which times of the set a real project would not hold
+together. A new capture of `healthy` does not change it. Like every set, it
+passes the schema and the rules of the definitions on the round trip, which
+proves its form, not that a controller would write it: a change to it is
+reviewed against those lines.
+
 ### On the first tier
 
 `pnpm e2e:fixtures:up <state>...`, or `all`, applies the sets to the cluster of
@@ -386,7 +411,15 @@ a KamajiControlPlane or `spec.dataStoreOverrides` of a TenantControlPlane, the
 kinds that need them (SPEC-0028, P8); then the status of each object, through
 the status subresource; then the
 deletion of each deleting object. Every time moves from `CAPTURE_TIME` to the
-moment of the run. The finalizers of the project hold a deleting object there,
+moment of the run. A time inside a text moves with them only after the words
+that a shift knows, each matched by its own words alone: those of the probes of
+core ("The captures of Kamaji"), and `Drain not completed yet (started at`,
+before the time at which the drain of a Node started, in the message of the
+`Deleting` of a Machine and in its deprecated conditions that repeat it,
+`DRAIN_TIME_WORDS` of `e2e/scripts/fixtures.mts`, so that the message of the
+draining Machine of `machine-states` keeps the time of its
+`status.deletion.nodeDrainStartTime`; every other time inside a text is still
+refused. The finalizers of the project hold a deleting object there,
 since no controller removes them, and so does the finalizer of the scripts,
 `test-environment.freelens.app/fixture`, which they add to it. Two times are the
 API server's: the creation of every object, at the moment of the run, and the
@@ -958,7 +991,8 @@ each with its unit test (SPEC-0007, P2, P13, P14, P16).
   a door could bring the header of the list into view (SPEC-0006, "In Freelens";
   the facts that no probe reached, 1 and 2). Its expectations are those of the
   capture, which hold until the deletions of `deleting` and `kamaji-deleting`
-  pass their 15 minutes, so it fails at its start when the fixtures were applied
+  pass their 15 minutes, and that of the draining Machine of `machine-states`,
+  which the scripts delete at the apply, so it fails at its start when the fixtures were applied
   more than 10 minutes before it, and the configuration of the integration tier
   runs it first. The session of the two extensions together,
   `integration/__tests__/clusters-kamaji.tests.ts`, installs the Kamaji

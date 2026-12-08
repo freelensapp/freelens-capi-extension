@@ -363,6 +363,24 @@ describe("the rows of the list (SPEC-0008, The list, P3, P4)", () => {
     expect(props.sortingCallbacks.status(noNode)).toMatch(/^NodeHealthy: Waiting for a Node/);
   });
 
+  it("sort the Version on the version wanted, not on the one that the kubelet reports (SPEC-0008, P9)", async () => {
+    const states = "freelens-capi-machine-states";
+    const upgrading = "freelens-capi-upgrading";
+
+    await opened("", ["machine-states", "upgrading"], [states, upgrading]);
+
+    const props = lastLayout();
+    const byName = Object.fromEntries(props.items.map((item) => [item.getName(), item] as const));
+    const version = (name: string) => props.sortingCallbacks.version(byName[name]);
+
+    // The worker whose kubelet reports v1.36.4 under v1.37.0 ranks with the Machines that want v1.37.0, after a
+    // Machine that wants v1.36.4.
+    expect(version(`${states}-md-0-h6t4w-n8vkb-9tqlz`)).toBe(version(`${states}-x7k2p-s2dzf`));
+    expect(version(`${upgrading}-52g8b-2xtlv`)).toBe(version(`${states}-x7k2p-s2dzf`));
+    expect(version(`${upgrading}-52g8b-xr8w4`)).toBe(0);
+    expect(version(`${states}-md-0-h6t4w-n8vkb-9tqlz`)).toBe(1);
+  });
+
   it("open the details of the Cluster on the page of the Clusters from the link of the Cluster column, and stop the click at it (SPEC-0004, P6)", async () => {
     const { param } = await opened();
     const [row] = screen.getAllByTestId("host-row");

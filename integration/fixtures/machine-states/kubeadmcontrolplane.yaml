@@ -1,0 +1,207 @@
+apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+kind: KubeadmControlPlane
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: KubeadmControlPlaneTemplate.controlplane.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: quick-start-control-plane
+  creationTimestamp: "2025-12-31T23:48:27Z"
+  finalizers:
+  - kubeadm.controlplane.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-machine-states
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-machine-states-x7k2p
+  namespace: freelens-capi-machine-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Cluster
+    name: freelens-capi-machine-states
+spec:
+  kubeadmConfigSpec:
+    clusterConfiguration:
+      apiServer:
+        certSANs:
+        - localhost
+        - 127.0.0.1
+        - 0.0.0.0
+        - host.docker.internal
+        extraArgs:
+        - name: admission-control-config-file
+          value: /etc/kubernetes/kube-apiserver-admission-pss.yaml
+        extraVolumes:
+        - hostPath: /etc/kubernetes/kube-apiserver-admission-pss.yaml
+          mountPath: /etc/kubernetes/kube-apiserver-admission-pss.yaml
+          name: admission-pss
+          pathType: File
+          readOnly: true
+    files:
+    - path: /etc/kubernetes/kube-apiserver-admission-pss.yaml
+    initConfiguration:
+      nodeRegistration:
+        kubeletExtraArgs:
+        - name: eviction-hard
+          value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%
+    joinConfiguration:
+      nodeRegistration:
+        kubeletExtraArgs:
+        - name: eviction-hard
+          value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%
+  machineTemplate:
+    metadata:
+      labels:
+        cluster.x-k8s.io/cluster-name: freelens-capi-machine-states
+        topology.cluster.x-k8s.io/owned: ""
+    spec:
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: DevMachineTemplate
+        name: freelens-capi-machine-states-rclml
+  replicas: 3
+  rollout:
+    before:
+      certificatesExpiryDays: 30
+    strategy:
+      rollingUpdate:
+        maxSurge: 1
+      type: RollingUpdate
+  version: v1.37.0
+status:
+  availableReplicas: 2
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:49:30Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:48:33Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: CertificatesAvailable
+  - lastTransitionTime: "2025-12-31T23:49:04Z"
+    message: ""
+    observedGeneration: 1
+    reason: Initialized
+    status: "True"
+    type: Initialized
+  - lastTransitionTime: "2025-12-31T23:50:18Z"
+    message: ""
+    observedGeneration: 1
+    reason: Healthy
+    status: "True"
+    type: EtcdClusterHealthy
+  - lastTransitionTime: "2025-12-31T23:50:40Z"
+    message: ""
+    observedGeneration: 1
+    reason: Healthy
+    status: "True"
+    type: ControlPlaneComponentsHealthy
+  - lastTransitionTime: "2025-12-31T23:58:40Z"
+    message: |-
+      Rolling out 2 not up-to-date replicas
+      * Certificates will expire soon
+    observedGeneration: 1
+    reason: RollingOut
+    status: "True"
+    type: RollingOut
+  - lastTransitionTime: "2025-12-31T23:48:31Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotRemediating
+    status: "False"
+    type: Remediating
+  - lastTransitionTime: "2025-12-31T23:48:31Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingDown
+    status: "False"
+    type: ScalingDown
+  - lastTransitionTime: "2025-12-31T23:48:31Z"
+    message: Scaling up from 2 to 3 replicas
+    observedGeneration: 1
+    reason: ScalingUp
+    status: "True"
+    type: ScalingUp
+  - lastTransitionTime: "2025-12-31T23:50:41Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: MachinesReady
+  - lastTransitionTime: "2025-12-31T23:58:40Z"
+    message: |-
+      * Machines freelens-capi-machine-states-x7k2p-s2dzf, freelens-capi-machine-states-x7k2p-x5pdq:
+        * Certificates will expire soon
+    observedGeneration: 1
+    reason: NotUpToDate
+    status: "False"
+    type: MachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:48:30Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:48:31Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:58:40Z"
+        message: Rolling 2 replicas with outdated spec (0 replicas up to date)
+        reason: RollingUpdateInProgress
+        severity: Warning
+        status: "False"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:49:04Z"
+        status: "True"
+        type: Available
+      - lastTransitionTime: "2025-12-31T23:48:33Z"
+        status: "True"
+        type: CertificatesAvailable
+      - lastTransitionTime: "2025-12-31T23:50:40Z"
+        status: "True"
+        type: ControlPlaneComponentsHealthy
+      - lastTransitionTime: "2025-12-31T23:50:18Z"
+        status: "True"
+        type: EtcdClusterHealthy
+      - lastTransitionTime: "2025-12-31T23:48:34Z"
+        status: "True"
+        type: MachinesCreated
+      - lastTransitionTime: "2025-12-31T23:49:48Z"
+        status: "True"
+        type: MachinesReady
+      - lastTransitionTime: "2025-12-31T23:58:40Z"
+        message: Rolling 2 replicas with outdated spec (0 replicas up to date)
+        reason: RollingUpdateInProgress
+        severity: Warning
+        status: "False"
+        type: MachinesSpecUpToDate
+      - lastTransitionTime: "2025-12-31T23:49:44Z"
+        message: Scaling up control plane to 3 replicas (actual 2)
+        reason: ScalingUp
+        severity: Warning
+        status: "False"
+        type: Resized
+      readyReplicas: 2
+      unavailableReplicas: 0
+      updatedReplicas: 0
+  initialization:
+    controlPlaneInitialized: true
+  observedGeneration: 1
+  readyReplicas: 2
+  replicas: 2
+  selector: cluster.x-k8s.io/cluster-name=freelens-capi-machine-states,cluster.x-k8s.io/control-plane
+  upToDateReplicas: 0
+  version: v1.37.0
+  versions:
+  - replicas: 2
+    version: v1.37.0

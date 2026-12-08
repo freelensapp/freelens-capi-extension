@@ -28,8 +28,8 @@ export function isKamajiState(state: SetState): state is KamajiState {
 }
 
 // The states of the command line, by their names, or every state that the command takes with `all`: every state whose
-// set is in the repository, or, for `capture`, the states that it captures, which leave out the set written by hand and
-// the states of the captures of Kamaji.
+// set is in the repository, or, for `capture`, the states that it captures, which leave out the sets written by hand
+// and the states of the captures of Kamaji.
 export function statesOf(names: readonly string[], captured = false): SetState[] {
   const states = captured ? FIXTURE_STATES.filter((state) => state.capture) : SET_STATES;
 

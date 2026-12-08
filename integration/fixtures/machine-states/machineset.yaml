@@ -1,0 +1,140 @@
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineSet
+metadata:
+  annotations:
+    cluster.x-k8s.io/disable-machine-create: "false"
+    machinedeployment.clusters.x-k8s.io/desired-replicas: "2"
+    machinedeployment.clusters.x-k8s.io/max-replicas: "3"
+    machinedeployment.clusters.x-k8s.io/revision: "1"
+  creationTimestamp: "2025-12-31T23:48:30Z"
+  finalizers:
+  - cluster.x-k8s.io/machineset
+  - machineset.topology.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-machine-states
+    cluster.x-k8s.io/deployment-name: freelens-capi-machine-states-md-0-h6t4w
+    machine-template-hash: 3931629719-n8vkb
+    topology.cluster.x-k8s.io/deployment-name: md-0
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-machine-states-md-0-h6t4w-n8vkb
+  namespace: freelens-capi-machine-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: MachineDeployment
+    name: freelens-capi-machine-states-md-0-h6t4w
+spec:
+  clusterName: freelens-capi-machine-states
+  replicas: 2
+  selector:
+    matchLabels:
+      cluster.x-k8s.io/cluster-name: freelens-capi-machine-states
+      machine-template-hash: 3931629719-n8vkb
+      topology.cluster.x-k8s.io/deployment-name: md-0
+      topology.cluster.x-k8s.io/owned: ""
+  template:
+    metadata:
+      labels:
+        cluster.x-k8s.io/cluster-name: freelens-capi-machine-states
+        machine-template-hash: 3931629719-n8vkb
+        topology.cluster.x-k8s.io/deployment-name: md-0
+        topology.cluster.x-k8s.io/owned: ""
+    spec:
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: KubeadmConfigTemplate
+          name: freelens-capi-machine-states-md-0-2wh2v
+      clusterName: freelens-capi-machine-states
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: DevMachineTemplate
+        name: freelens-capi-machine-states-md-0-xp9c7
+      version: v1.37.0
+status:
+  availableReplicas: 1
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:48:32Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotRemediating
+    status: "False"
+    type: Remediating
+  - lastTransitionTime: "2025-12-31T23:59:48Z"
+    message: Scaling down from 3 to 2 replicas
+    observedGeneration: 1
+    reason: ScalingDown
+    status: "True"
+    type: ScalingDown
+  - lastTransitionTime: "2025-12-31T23:48:35Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingUp
+    status: "False"
+    type: ScalingUp
+  - lastTransitionTime: "2025-12-31T23:59:31Z"
+    message: |-
+      * Machine freelens-capi-machine-states-md-0-h6t4w-n8vkb-d7rjw:
+        * Deleting: Machine deletion in progress, stage: DrainingNode
+      * Machine freelens-capi-machine-states-md-0-h6t4w-n8vkb-g4mcx:
+        * NodeHealthy: Node freelens-capi-machine-states-md-0-h6t4w-n8vkb-g4mcx has been deleted while the Machine still exists
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: MachinesReady
+  - lastTransitionTime: "2025-12-31T23:59:11Z"
+    message: |-
+      * Machine freelens-capi-machine-states-md-0-h6t4w-n8vkb-9tqlz:
+        * Node.status.nodeInfo.kubeletVersion v1.36.4, v1.37.0 required
+    observedGeneration: 1
+    reason: NotUpToDate
+    status: "False"
+    type: MachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:48:31Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:48:32Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      availableReplicas: 2
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:48Z"
+        message: Scaling down MachineSet to 2 replicas (actual 3)
+        reason: ScalingDown
+        severity: Warning
+        status: "False"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:48:35Z"
+        status: "True"
+        type: MachinesCreated
+      - lastTransitionTime: "2025-12-31T23:59:48Z"
+        message: 2 of 3 completed
+        reason: Draining @ Machine/freelens-capi-machine-states-md-0-h6t4w-n8vkb-d7rjw
+        severity: Info
+        status: "False"
+        type: MachinesReady
+      - lastTransitionTime: "2025-12-31T23:59:48Z"
+        message: Scaling down MachineSet to 2 replicas (actual 3)
+        reason: ScalingDown
+        severity: Warning
+        status: "False"
+        type: Resized
+      fullyLabeledReplicas: 3
+      readyReplicas: 2
+  observedGeneration: 1
+  readyReplicas: 1
+  replicas: 3
+  selector: cluster.x-k8s.io/cluster-name=freelens-capi-machine-states,machine-template-hash=3931629719-n8vkb,topology.cluster.x-k8s.io/deployment-name=md-0,topology.cluster.x-k8s.io/owned=
+  upToDateReplicas: 2
+  versions:
+  - replicas: 3
+    version: v1.37.0

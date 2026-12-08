@@ -113,7 +113,9 @@ const NARROW = { width: 1024, height: 900 };
 
 // The minutes after the apply of the fixtures within which the session starts: the expectations are those of the
 // capture, which hold until the deletions of `deleting` and `kamaji-deleting` pass their 15 minutes, about 14 minutes
-// and 47 seconds after the apply, after which their Clusters need a look; steps 2 to 5, which read them, are estimated
+// and 47 seconds after the apply, after which their Clusters need a look, and so does that of the draining Machine of
+// `machine-states`, deleted by the scripts at the apply, past which it leaves the group with no health for the one
+// past its threshold; steps 2 to 5, which read them, are estimated
 // to end within about four minutes of the start, an estimate until a run in which they pass measures them. The
 // integration tests run this session first (`vitest.integration.config.ts`).
 const WINDOW_MINUTES = 10;

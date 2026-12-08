@@ -1,0 +1,245 @@
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Cluster
+metadata:
+  creationTimestamp: "2025-12-31T23:48:27Z"
+  finalizers:
+  - cluster.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-machine-states
+    cni: kindnet
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-machine-states
+  namespace: freelens-capi-machine-states
+spec:
+  clusterNetwork:
+    pods:
+      cidrBlocks:
+      - 192.168.0.0/16
+    serviceDomain: cluster.local
+    services:
+      cidrBlocks:
+      - 10.128.0.0/12
+  controlPlaneEndpoint:
+    host: 172.19.0.10
+    port: 6443
+  controlPlaneRef:
+    apiGroup: controlplane.cluster.x-k8s.io
+    kind: KubeadmControlPlane
+    name: freelens-capi-machine-states-x7k2p
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: DevCluster
+    name: freelens-capi-machine-states-8fgcf
+  topology:
+    classRef:
+      name: quick-start
+    controlPlane:
+      healthCheck:
+        enabled: false
+      replicas: 3
+    variables:
+    - name: imageRepository
+      value: ""
+    - name: etcdImageTag
+      value: ""
+    - name: coreDNSImageTag
+      value: ""
+    - name: podSecurityStandard
+      value:
+        audit: restricted
+        enabled: true
+        enforce: baseline
+        warn: restricted
+    version: v1.37.0
+    workers:
+      machineDeployments:
+      - class: default-worker
+        healthCheck:
+          enabled: false
+        name: md-0
+        replicas: 2
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:59:33Z"
+    message: |-
+      * WorkersAvailable:
+        * MachineDeployment freelens-capi-machine-states-md-0-h6t4w: 1 available replicas, at least 2 required (spec.strategy.rollout.maxUnavailable is 0, spec.replicas is 2)
+    observedGeneration: 1
+    reason: NotAvailable
+    status: "False"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:49:05Z"
+    message: ""
+    observedGeneration: 1
+    reason: ProbeSucceeded
+    status: "True"
+    type: RemoteConnectionProbe
+  - lastTransitionTime: "2025-12-31T23:48:31Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: InfrastructureReady
+  - lastTransitionTime: "2025-12-31T23:49:05Z"
+    message: ""
+    observedGeneration: 1
+    reason: Initialized
+    status: "True"
+    type: ControlPlaneInitialized
+  - lastTransitionTime: "2025-12-31T23:49:30Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: ControlPlaneAvailable
+  - lastTransitionTime: "2025-12-31T23:59:33Z"
+    message: |-
+      * MachineDeployment freelens-capi-machine-states-md-0-h6t4w: 1 available replicas, at least 2 required (spec.strategy.rollout.maxUnavailable is 0, spec.replicas is 2)
+    observedGeneration: 1
+    reason: NotAvailable
+    status: "False"
+    type: WorkersAvailable
+  - lastTransitionTime: "2025-12-31T23:48:27Z"
+    message: ""
+    observedGeneration: 1
+    reason: ReconcileSucceeded
+    status: "True"
+    type: TopologyReconciled
+  - lastTransitionTime: "2025-12-31T23:58:41Z"
+    message: |-
+      * KubeadmControlPlane freelens-capi-machine-states-x7k2p:
+        * Rolling out 2 not up-to-date replicas
+          * Certificates will expire soon
+      * MachineDeployment freelens-capi-machine-states-md-0-h6t4w:
+        * Rolling out 1 not up-to-date replicas
+          * Node.status.nodeInfo.kubeletVersion v1.36.4, v1.37.0 required
+    observedGeneration: 1
+    reason: RollingOut
+    status: "True"
+    type: RollingOut
+  - lastTransitionTime: "2025-12-31T23:48:29Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotRemediating
+    status: "False"
+    type: Remediating
+  - lastTransitionTime: "2025-12-31T23:59:49Z"
+    message: "* MachineDeployment freelens-capi-machine-states-md-0-h6t4w: Scaling down from 3 to 2 replicas"
+    observedGeneration: 1
+    reason: ScalingDown
+    status: "True"
+    type: ScalingDown
+  - lastTransitionTime: "2025-12-31T23:48:32Z"
+    message: "* KubeadmControlPlane freelens-capi-machine-states-x7k2p: Scaling up from 2 to 3 replicas"
+    observedGeneration: 1
+    reason: ScalingUp
+    status: "True"
+    type: ScalingUp
+  - lastTransitionTime: "2025-12-31T23:50:42Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: ControlPlaneMachinesReady
+  - lastTransitionTime: "2025-12-31T23:59:32Z"
+    message: |-
+      * Machine freelens-capi-machine-states-md-0-h6t4w-n8vkb-d7rjw:
+        * Deleting: Machine deletion in progress, stage: DrainingNode
+      * Machine freelens-capi-machine-states-md-0-h6t4w-n8vkb-g4mcx:
+        * NodeHealthy: Node freelens-capi-machine-states-md-0-h6t4w-n8vkb-g4mcx has been deleted while the Machine still exists
+    observedGeneration: 1
+    reason: NotReady
+    status: "False"
+    type: WorkerMachinesReady
+  - lastTransitionTime: "2025-12-31T23:58:41Z"
+    message: |-
+      * Machines freelens-capi-machine-states-x7k2p-s2dzf, freelens-capi-machine-states-x7k2p-x5pdq:
+        * Certificates will expire soon
+    observedGeneration: 1
+    reason: NotUpToDate
+    status: "False"
+    type: ControlPlaneMachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:59:12Z"
+    message: |-
+      * Machine freelens-capi-machine-states-md-0-h6t4w-n8vkb-9tqlz:
+        * Node.status.nodeInfo.kubeletVersion v1.36.4, v1.37.0 required
+    observedGeneration: 1
+    reason: NotUpToDate
+    status: "False"
+    type: WorkerMachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:48:28Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:48:29Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  controlPlane:
+    availableReplicas: 2
+    desiredReplicas: 3
+    readyReplicas: 2
+    replicas: 2
+    upToDateReplicas: 0
+    versions:
+    - replicas: 2
+      version: v1.37.0
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:58:41Z"
+        message: Rolling 2 replicas with outdated spec (0 replicas up to date)
+        reason: RollingUpdateInProgress
+        severity: Warning
+        status: "False"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:49:05Z"
+        status: "True"
+        type: ControlPlaneInitialized
+      - lastTransitionTime: "2025-12-31T23:58:41Z"
+        message: Rolling 2 replicas with outdated spec (0 replicas up to date)
+        reason: RollingUpdateInProgress
+        severity: Warning
+        status: "False"
+        type: ControlPlaneReady
+      - lastTransitionTime: "2025-12-31T23:48:32Z"
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:48:27Z"
+        status: "True"
+        type: TopologyReconciled
+  failureDomains:
+  - controlPlane: true
+    name: fd1
+  - controlPlane: true
+    name: fd2
+  - controlPlane: true
+    name: fd3
+  - controlPlane: true
+    name: fd4
+  - controlPlane: true
+    name: fd5
+  - controlPlane: false
+    name: fd6
+  - controlPlane: false
+    name: fd7
+  - controlPlane: false
+    name: fd8
+  initialization:
+    controlPlaneInitialized: true
+    infrastructureProvisioned: true
+  observedGeneration: 1
+  phase: Provisioned
+  workers:
+    availableReplicas: 1
+    desiredReplicas: 2
+    readyReplicas: 1
+    replicas: 3
+    upToDateReplicas: 2
+    versions:
+    - replicas: 3
+      version: v1.37.0

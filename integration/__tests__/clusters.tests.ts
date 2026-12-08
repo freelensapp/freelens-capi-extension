@@ -244,6 +244,17 @@ const EXPECTED: ExpectedRow[] = [
     poolsUnknown: 0,
   },
   { state: "no-status", health: "Unknown", tones: ["vague"], activities: ["Unknown"], stale: false, poolsUnknown: 1 },
+  // The set of SPEC-0008, P9, by the rows of `src/common/status/fixtures.test.ts`: one worker available of the two
+  // asked, and the Provisioning of the Machine whose Node is gone, which holds within the 30 minutes of its Cluster from
+  // the apply.
+  {
+    state: "machine-states",
+    health: "Unhealthy",
+    tones: IN_FLIGHT,
+    activities: ["Provisioning", "Rolling out", "Scaling up", "Scaling down"],
+    stale: false,
+    poolsUnknown: 0,
+  },
   // The Kamaji sets of SPEC-0028, by the rows of `src/common/status/fixtures.test.ts` (P1, P9): the activity Unknown,
   // for a control plane that writes none of the conditions of its activities, but while the Cluster is deleting; the
   // Provisioning of the workers of `kamaji-sleeping` and `kamaji-not-ready`, which holds within the 30 minutes of their
