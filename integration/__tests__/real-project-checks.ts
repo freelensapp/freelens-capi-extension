@@ -8,8 +8,10 @@
 // which their unit test checks with no cluster: the row of a Cluster that `clusterctl describe cluster` prints, the
 // counters that the details of the extension show, the row that those counters give, summed as the project sums them
 // (SPEC-0001, R4.21, R4.22), the lists of the Clusters that the page of the Sveltos extension sends without a watch,
-// and the tree that the tool prints of a Cluster with every row of an object shown, against the tree of the extension.
-// Its name does not match `*.tests.ts`, so Vitest does not collect it as a session.
+// the tree that the tool prints of a Cluster with every row of an object shown, against the tree of the extension, and
+// the Machines that `kubectl get machines --output wide` prints, against the list and the details of the Machines, with
+// the time of the certificates of a control plane Machine (SPEC-0008, "With the real project",
+// `machines-real.tests.ts`). Its name does not match `*.tests.ts`, so Vitest does not collect it as a session.
 
 // The cells of the row of a Cluster in the table of `clusterctl describe cluster`: REPLICAS, the current of the
 // desired Machines, AVAILABLE, READY and UP TO DATE, and the STATUS and REASON of its `Available` (R4.21, R4.22).
@@ -453,4 +455,215 @@ export function upgradePlanRows(output: string): PlannedProvider[] {
     }
   }
   return rows;
+}
+
+// The Machines (SPEC-0008, "With the real project")
+
+// A row of the table that `kubectl get machines.v1beta2.cluster.x-k8s.io --output wide` prints in a namespace: a cell
+// for each printer column of the definition of Machine at `v1beta2`, those of a priority above 0 among them, which
+// `--output wide` adds (api/core/v1beta2/machine_types.go:801-814). A cell whose path finds nothing in the object is
+// undefined: kubectl prints it empty, or as `<none>` or `<nil>`, the words of its printer for a cell with no value.
+export interface WideMachine {
+  readonly name: string;
+  readonly cluster: string | undefined;
+  readonly nodeName: string | undefined;
+  readonly providerID: string | undefined;
+  readonly failureDomain: string | undefined;
+  readonly ready: string | undefined;
+  readonly available: string | undefined;
+  readonly upToDate: string | undefined;
+  readonly internalIP: string | undefined;
+  readonly externalIP: string | undefined;
+  readonly osImage: string | undefined;
+  readonly paused: string | undefined;
+  readonly phase: string | undefined;
+  readonly age: string | undefined;
+  readonly version: string | undefined;
+}
+
+// The title of each column of the table, as kubectl writes the name of a printer column, in capitals, by the field of
+// the row that holds its cell.
+const WIDE_COLUMNS: Readonly<Record<Exclude<keyof WideMachine, "name">, string>> = {
+  cluster: "CLUSTER",
+  nodeName: "NODE NAME",
+  providerID: "PROVIDER ID",
+  failureDomain: "FAILURE DOMAIN",
+  ready: "READY",
+  available: "AVAILABLE",
+  upToDate: "UP-TO-DATE",
+  internalIP: "INTERNAL-IP",
+  externalIP: "EXTERNAL-IP",
+  osImage: "OS-IMAGE",
+  paused: "PAUSED",
+  phase: "PHASE",
+  age: "AGE",
+  version: "VERSION",
+};
+
+// The Machines of the table that kubectl prints, each cell read by the column that the header names. kubectl aligns
+// its columns, at least three spaces apart, and a title or a cell may hold a single space, such as `NODE NAME` or the
+// OS image, so a column starts where its title starts in the header and ends where the next one starts, whatever the
+// widths; a cell that kubectl leaves empty has no mark in its place. A header that lacks a column of the definition at
+// `v1beta2`, as that of another version would, is refused with the header; no header, as for a namespace with no
+// Machine, whose words kubectl writes on its standard error, gives no Machine.
+export function wideMachines(output: string): WideMachine[] {
+  const lines = output.replaceAll(COLORS, "").split("\n");
+  const header = lines.findIndex((line) => /^NAME\s/.test(line));
+
+  if (header === -1) return [];
+
+  const titles = [...lines[header].matchAll(/\S+(?: \S+)*/g)].map((found) => ({
+    title: found[0],
+    start: found.index,
+  }));
+  const startOf = (title: string): number => {
+    const found = titles.findIndex((each) => each.title === title);
+
+    if (found === -1) throw new Error(`The table of kubectl has no column ${title}: ${lines[header]}`);
+    return found;
+  };
+  const columns = (Object.entries(WIDE_COLUMNS) as [Exclude<keyof WideMachine, "name">, string][]).map(
+    ([field, title]) => [field, startOf(title)] as const,
+  );
+  const name = startOf("NAME");
+  const cell = (line: string, column: number): string | undefined => {
+    const text = line.slice(titles[column].start, titles[column + 1]?.start).trim();
+
+    return text === "" || text === "<none>" || text === "<nil>" ? undefined : text;
+  };
+  const machines: WideMachine[] = [];
+
+  for (const line of lines.slice(header + 1)) {
+    const named = cell(line, name);
+
+    if (named === undefined) continue;
+    machines.push({
+      name: named,
+      ...(Object.fromEntries(columns.map(([field, column]) => [field, cell(line, column)])) as Omit<
+        WideMachine,
+        "name"
+      >),
+    });
+  }
+  return machines;
+}
+
+// A row of the list of the Machines, as the session reads it: the name, the Cluster, the Node, N/A with none, and the
+// Version, the version wanted, or "wanted <a>, reported <b>" when the kubelet reports another (SPEC-0008, P4).
+export interface ListedMachine {
+  readonly name: string;
+  readonly cluster: string;
+  readonly node: string;
+  readonly version: string;
+}
+
+// What the details of a Machine show of what kubectl prints of it: the addresses of the Node section, each
+// `<type> <address>`, in their order; its provider ID and its failure domain; the OS image of its line of "Reports";
+// and the phase of the Status section, each undefined where the details show none.
+export interface DetailedMachine {
+  readonly addresses: readonly string[];
+  readonly providerID: string | undefined;
+  readonly failureDomain: string | undefined;
+  readonly osImage: string | undefined;
+  readonly phase: string | undefined;
+}
+
+// The version wanted of a cell Version: the cell itself, or the first version of "wanted <a>, reported <b>".
+function wantedOf(version: string): string {
+  return /^wanted (\S+), reported /.exec(version)?.[1] ?? version;
+}
+
+// The first address of a type in the lines of the details, as the definition prints the first match of its path
+// (`.status.addresses[?(@.type=="InternalIP")].address`).
+function addressOf(addresses: readonly string[], type: string): string | undefined {
+  const line = addresses.find((each) => each.startsWith(`${type} `));
+
+  return line === undefined ? undefined : line.slice(type.length + 1).trim();
+}
+
+// What differs between the Machines that kubectl prints and those that the list shows, and, for each Machine whose
+// details the session read, those details (SPEC-0008, "With the real project"): a Machine on one side alone; its
+// Cluster, its Node, N/A in the list where kubectl prints none, and its version wanted, in the row; its InternalIP and
+// ExternalIP, the first address of each type in the Node section, its provider ID, its failure domain, its OS image and
+// its phase, in the details. Empty when they agree.
+export function machineDifferences(
+  wide: readonly WideMachine[],
+  rows: readonly ListedMachine[],
+  details: ReadonlyMap<string, DetailedMachine>,
+): string[] {
+  const differences: string[] = [];
+  const listed = new Map(rows.map((row) => [row.name, row]));
+  const printed = new Set(wide.map((machine) => machine.name));
+  const said = (value: string | undefined) => (value === undefined ? "nothing" : `"${value}"`);
+
+  for (const machine of wide) {
+    const row = listed.get(machine.name);
+
+    if (row === undefined) {
+      differences.push(
+        `kubectl prints the Machine ${machine.name} of ${machine.cluster ?? "no Cluster"}, which the list does not show`,
+      );
+      continue;
+    }
+
+    // Each value as the view and as kubectl give it, and where the view gives it.
+    const cells: [string, string | undefined, string | undefined, "list" | "details"][] = [
+      ["Cluster", row.cluster, machine.cluster, "list"],
+      ["Node", row.node, machine.nodeName ?? "N/A", "list"],
+      ["version", wantedOf(row.version), machine.version ?? "N/A", "list"],
+    ];
+    const shown = details.get(machine.name);
+
+    if (shown !== undefined) {
+      cells.push(
+        ["InternalIP", addressOf(shown.addresses, "InternalIP"), machine.internalIP, "details"],
+        ["ExternalIP", addressOf(shown.addresses, "ExternalIP"), machine.externalIP, "details"],
+        ["provider ID", shown.providerID, machine.providerID, "details"],
+        ["failure domain", shown.failureDomain, machine.failureDomain, "details"],
+        ["OS image", shown.osImage, machine.osImage, "details"],
+        ["phase", shown.phase, machine.phase, "details"],
+      );
+    }
+    for (const [cell, view, tool, where] of cells) {
+      if (view !== tool)
+        differences.push(`${machine.name}: ${cell} ${said(view)} in the ${where}, ${said(tool)} in kubectl`);
+    }
+  }
+  for (const row of rows) {
+    if (!printed.has(row.name))
+      differences.push(`the list shows the Machine ${row.name}, which kubectl does not print`);
+  }
+  return differences;
+}
+
+// The annotation that holds the time at which the certificates of a control plane Machine expire, which the
+// KubeadmControlPlane writes on the KubeadmConfig of each of its Machines that has a Node, and which the Machine
+// controller copies into `status.certificatesExpiryDate` (SPEC-0008, fact 8).
+export const CERTIFICATES_EXPIRY = "machine.cluster.x-k8s.io/certificates-expiry";
+
+// An instant of the date component of the host, an ISO 8601 time to the second with the offset of its time zone, or Z
+// (freelens: packages/utility-features/utilities/src/date.ts:97-114, at `v2.1.0`).
+const SHOWN_INSTANT = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})/;
+
+// What differs between the time of the annotation of the certificates and the value of the row Expiry of the
+// Certificates section, read from its text, the instant beside the time left: the same instant, in another time zone
+// or not, agrees, and so does N/A, the value with no date, when the KubeadmConfig has no annotation, which the control
+// plane writes only once the control plane is initialized and the Machine has a Node (fact 8). Undefined when they
+// agree.
+export function certificatesDifference(annotation: string | undefined, shown: string): string | undefined {
+  const instant = SHOWN_INSTANT.exec(shown)?.[0];
+
+  if (annotation === undefined || annotation.trim() === "") {
+    return shown.trim() === "N/A"
+      ? undefined
+      : `The row Expiry shows "${shown.trim()}", while the KubeadmConfig has no annotation ${CERTIFICATES_EXPIRY}`;
+  }
+
+  const written = Date.parse(annotation.trim());
+
+  if (Number.isNaN(written)) return `The annotation ${CERTIFICATES_EXPIRY} holds "${annotation}", which is not a time`;
+  if (instant === undefined) return `The row Expiry shows no instant: "${shown.trim()}"`;
+  return Date.parse(instant) === written
+    ? undefined
+    : `The row Expiry shows ${instant}, and the annotation ${CERTIFICATES_EXPIRY} ${annotation.trim()}`;
 }

@@ -15,14 +15,20 @@ import * as path from "node:path";
 import { promisify } from "node:util";
 import { chromium } from "playwright";
 import { PRINTER_FIELDS, printerFieldsOf } from "./definition-fields";
-import { API_KUBE_PREFIX, isExpectedRefusal, isExpectedThrottling, isRefusedModuleLoad } from "./expected-refusals";
+import {
+  API_KUBE_PREFIX,
+  isExpectedNetworkChange,
+  isExpectedRefusal,
+  isExpectedThrottling,
+  isRefusedModuleLoad,
+} from "./expected-refusals";
 import { CLUSTER_SIDEBAR, entryBeforeOpening, extensionName, extensionPageAddress } from "./extension-pages";
 import { untilHostAnswers } from "./frame-recovery";
 
 import type { Browser, ConsoleMessage, Frame, Locator, Page, Request } from "playwright";
 
 import type { PrinterVersion } from "./definition-fields";
-import type { ExpectedRefusal, ExpectedThrottling, FailedResponse } from "./expected-refusals";
+import type { ExpectedNetworkChange, ExpectedRefusal, ExpectedThrottling, FailedResponse } from "./expected-refusals";
 
 // The name of the extension and the address of a page of an extension, which the sessions import from here too.
 export { extensionName, extensionPageAddress };
@@ -167,6 +173,16 @@ export interface AppSession {
   expectThrottling(throttling: readonly ExpectedThrottling[]): () => void;
   /** The refusals and the throttling left out so far, each as its status and its address. */
   refusalsLeftOut(): string[];
+  /**
+   * Leaves out of the errors the watches of the frame of a cluster that Chromium aborts as the network of the machine
+   * changes, `net::ERR_NETWORK_CHANGED`, which the client of the host connects again, logged from now until the returned
+   * function is called (`isExpectedNetworkChange` of `expected-refusals.ts`): a session calls it at the write that
+   * changes the network, and the function once it has read what that write leads to. Each watch left out is kept, which
+   * `networkChangesLeftOut` gives.
+   */
+  expectNetworkChange(frameHost: string): () => void;
+  /** The watches left out so far for a change of the network, each as its address. */
+  networkChangesLeftOut(): string[];
   /** Stops collecting errors; returns every error logged until then. */
   stopCollecting(): Promise<string[]>;
   /** Stops collecting errors, unless stopped already, and closes the connection; returns every error collected. */
@@ -284,6 +300,11 @@ function collectErrors(window: Page) {
   const expectedRefusals = new Set<readonly ExpectedRefusal[]>();
   const expectedThrottling = new Set<readonly ExpectedThrottling[]>();
   const refusalsLeftOut: string[] = [];
+  // The changes of the network that a step of the session expects, each from the instant of its call to that of its
+  // end, which it keeps once it has ended: a message is decided by the instant at which Chromium logged it, on the clock
+  // of the machine, which runs the session too, and not by when it arrives. And the watches left out for them.
+  const expectedNetworkChanges: ExpectedNetworkChange[] = [];
+  const networkChangesLeftOut: string[] = [];
   // The methods of the requests that the renderer sent to each address of the API of a cluster: Playwright reports a
   // request before the answer to it, and so before the message of a refusal.
   const methodsByAddress = new Map<string, string[]>();
@@ -347,6 +368,21 @@ function collectErrors(window: Page) {
 
       if (url && failedResource && isExpected(failedResource[1], url)) {
         refusalsLeftOut.push(`${failedResource[1]} ${url}`);
+
+        return;
+      }
+
+      // A watch of the frame of a cluster that a change of the network aborted while a step expects one.
+      if (
+        url &&
+        isExpectedNetworkChange(expectedNetworkChanges, {
+          text,
+          url: sameAddress(url),
+          methods: methodsByAddress.get(sameAddress(url)) ?? [],
+          at: msg.timestamp(),
+        })
+      ) {
+        networkChangesLeftOut.push(url);
 
         return;
       }
@@ -521,6 +557,19 @@ function collectErrors(window: Page) {
       };
     },
     refusalsLeftOut: () => [...refusalsLeftOut],
+    expectNetworkChange: (frameHost: string) => {
+      const index = expectedNetworkChanges.push({ frameHost, from: Date.now() }) - 1;
+
+      return () => {
+        const change = expectedNetworkChanges[index];
+
+        // The first call ends it; it stays in the list with its end, for the messages that Chromium logged before.
+        if (change.until === undefined) {
+          expectedNetworkChanges[index] = { ...change, until: Date.now() };
+        }
+      };
+    },
+    networkChangesLeftOut: () => [...networkChangesLeftOut],
     // Waits until no description and no decision is pending, those that start
     // while it waits included.
     settle: async () => {
@@ -579,6 +628,8 @@ export async function connectApp(endpoint = cdpUrl): Promise<AppSession> {
       expectRefusals: collector.expectRefusals,
       expectThrottling: collector.expectThrottling,
       refusalsLeftOut: collector.refusalsLeftOut,
+      expectNetworkChange: collector.expectNetworkChange,
+      networkChangesLeftOut: collector.networkChangesLeftOut,
       stopCollecting,
       close: async () => {
         try {

@@ -302,6 +302,88 @@ and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
    in `no-status`, an IPAddressClaim of the Cluster and its address under Other
    objects.
 
+## Walk through the Machines
+
+The page of the Machines ([SPEC-0008](../specs/SPEC-0008-machines.md)) reads
+and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
+
+<!-- pre-review: sidebar demo -->
+<!-- pre-review: machines demo -->
+1. **The page.** In the sidebar of the cluster, "Cluster API", then
+   "Machines", the third of its entries. Select `default` in the namespace
+   filter: the page lists the control plane Machine and the two workers of
+   `freelens-capi-md`, and the control plane Machine and the Machine of the
+   MachinePool of `freelens-capi-mp`, by Cluster, then by role, then by name.
+   Look at:
+   - the Cluster, a link to its details on the page of the Clusters, and the
+     role, Control plane or Worker;
+   - the Node of each Machine, and the version of Kubernetes that it wants,
+     with the one that its kubelet reports when the two differ;
+   - the activities, the condition, the health that the Machine rests on, and
+     the status, the headline of the message of `Ready`, each whole in its
+     tooltip;
+   - the search, which finds a Machine by its name, its Cluster, its Node or a
+     word of its state, such as Healthy or Provisioning.
+<!-- pre-review: machine-details demo-md -->
+<!-- pre-review: machine-details demo-mp -->
+2. **The details.** A click on a row, or Enter on a name that Tab reaches,
+   opens the details of the extension, "Machine: `<name>`". Look at the status;
+   the place, its Cluster, a button to its details, its owner, a button to its
+   node in the tree of the Cluster, the KubeadmControlPlane of the control
+   plane Machine, the MachineSet of a worker of `freelens-capi-md` and the
+   MachinePool of the Machine of `freelens-capi-mp`; the Node, its addresses
+   and what it reports, "More" for the rest, and the copy of the provider ID;
+   the versions, wanted and reported; the certificates of the control plane
+   Machine, the time left before they expire and the threshold of its
+   KubeadmControlPlane; the bootstrap object, whose KubeadmConfig is a button
+   to its node in the tree of the Cluster, never the details of Freelens; the
+   infrastructure machine, whose DevMachine is a link to the details of
+   Freelens at the version of its contract, over those of the extension; the
+   readiness gates of the control plane Machine and the conditions. Escape,
+   the close icon, or a click outside closes them, with the focus back on the
+   name.
+<!-- pre-review: machines demo-md -->
+3. **The Machines of a Cluster.** In the details of `freelens-capi-md`, on the
+   page of the Clusters, the row List of the control plane and that of the
+   workers open the page of the Machines with the Machines of that Cluster
+   alone, and the chip "Cluster freelens-capi-md" in its header. A click on
+   the chip, or Enter or Space on it, removes the filter; Back brings it back.
+<!-- pre-review: host-details demo-md -->
+4. **The details of Freelens.** Freelens keeps its own list and details of the
+   Machines, which open from the definition `machines.cluster.x-k8s.io`, under
+   "Custom Resources", "Definitions", or from the command palette. In its
+   details of a Machine, the panel of the extension follows the metadata of
+   Freelens, before its own section of the resource and the events, with the
+   sections of the details of the extension.
+<!-- pre-review: none, kubectl -->
+5. **The same Machines from kubectl.** With the kubeconfig of the demo:
+
+   ```sh
+   state=~/.local/state/freelens-capi-extension
+   kubectl get machines.cluster.x-k8s.io --namespace default --output wide \
+     --kubeconfig "$state"/freelens-capi-management/kubeconfig
+   ```
+
+   Each Machine, its Cluster, its Node, its provider ID, its phase and its
+   version are those of the list and of the details.
+<!-- pre-review: machines every-state -->
+<!-- pre-review: machine-details machine-states -->
+6. **Every state.** On the cluster of the definitions, as in step 5 of the walk
+   of the Clusters, with the namespaces of the states selected: the Machines of
+   every state, and in `freelens-capi-machine-states` five Machines in states
+   that the demo does not reach: two control plane Machines whose certificates
+   expire inside the threshold of their KubeadmControlPlane or have expired,
+   Not up to date; a worker whose kubelet reports the version before the one
+   wanted, Updating; a worker whose Node is gone; and a worker whose drain is
+   in progress, held by two Pods, with the stages of its deletion.
+
+Two checks of the review have no step here, since each writes to a workload
+cluster of the demo, which no command of this walk does: the Node section of a
+Machine before and after its Node is deleted with `kubectl` in the workload
+cluster, and the deletion of a Machine with a Pod that a PodDisruptionBudget
+holds, with what the Deletion section says of it. The review makes them from
+SPEC-0008, "Manual verification", and records their result there.
+
 ## Walk through the Clusters of another control plane
 
 The demo runs no Kamaji. The Clusters whose control plane is a
