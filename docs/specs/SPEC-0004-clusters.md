@@ -16,6 +16,9 @@
 - **Approval:** Approved on 2026-11-26 under the maintainer's delegation for
   the work inside M1, after four independent reviews; P18 as the maintainer
   decided on 2026-11-25; it is reviewed with the rest of M1 at its review
+- **Review of M1:** the maintainer approved M1 on 2026-12-08, by their word and
+  with no session in the application, and with it this spec as it was approved
+  under the delegation ([ROADMAP.md](../development/ROADMAP.md), M1)
 
 ## Goal
 
