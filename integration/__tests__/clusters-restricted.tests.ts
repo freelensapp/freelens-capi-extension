@@ -124,7 +124,14 @@ import {
   selectNamespaces,
 } from "./extension-helpers";
 import { EXPECTED_MACHINES } from "./machine-expectations";
-import { MACHINES_PAGE, machineDetailsOf, machineDrawer, machineRows, openMachinesPage } from "./machines-page";
+import {
+  MACHINES_PAGE,
+  machineDetailsOf,
+  machineDrawer,
+  machineRows,
+  openMachinesPage,
+  scrollerOf,
+} from "./machines-page";
 import { EXPECTED_PANELS, parsedGroup } from "./overview-expectations";
 import { expandRootEntry } from "./pre-review-walk";
 import { kubeadmConfigRequests, requestLines, requestsWithin } from "./request-checks";
@@ -170,6 +177,7 @@ import {
   detailsOf,
   expandAll,
   openTree,
+  rendered,
   rowOf,
   settledRows,
   TREE_PAGE,
@@ -632,9 +640,37 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     return page;
   }
 
-  // The names of the Clusters that the list shows, sorted.
+  // The names of the Clusters that the list shows, sorted: every row, read by scrolling the virtual list of the host
+  // from its top to its end, since the list draws the rows of its window alone, which no longer holds the Clusters of
+  // every state since the sets of SPEC-0011 (29 of them, 28 drawn), and scrolled back to its top at the end.
   async function listedNames(page: Locator): Promise<string[]> {
-    return (await page.getByTestId("capi-cluster-name").allTextContents()).map((name) => name.trim()).sort();
+    const drawn = async () =>
+      (await page.getByTestId("capi-cluster-name").allTextContents()).map((name) => name.trim());
+    const scroller = scrollerOf(page);
+    const seen = new Set(await drawn());
+
+    if ((await scroller.count()) === 0) return [...seen].sort();
+    await scroller.evaluate((element) => {
+      element.scrollTop = 0;
+    });
+    for (;;) {
+      await rendered(scroller);
+      for (const name of await drawn()) seen.add(name);
+
+      const moved = await scroller.evaluate((element) => {
+        const before = element.scrollTop;
+
+        element.scrollTop = before + element.clientHeight / 2;
+        return element.scrollTop !== before;
+      });
+
+      if (!moved) break;
+    }
+    await scroller.evaluate((element) => {
+      element.scrollTop = 0;
+    });
+    await rendered(scroller);
+    return [...seen].sort();
   }
 
   // The words of the activities of the row of a Cluster.
