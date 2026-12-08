@@ -83,6 +83,14 @@ const MACHINE_KINDS: Readonly<Record<string, ProviderKind>> = {
     contract: "v1beta2",
     provider: "infrastructure-docker",
   },
+  // A bootstrap object of another provider, made up for the cases that a Machine names one: no fixture holds one.
+  DevConfig: {
+    group: "bootstrap.dev.example",
+    version: "v1beta2",
+    plural: "devconfigs",
+    contract: "v1beta2",
+    provider: "bootstrap-dev",
+  },
 };
 
 interface Setup {
@@ -1538,31 +1546,130 @@ describe("the Place section (SPEC-0008, The details 3; fact 3)", () => {
 });
 
 describe("Bootstrap and Infrastructure (SPEC-0008, The details 8; P8)", () => {
-  it("links each object to the details of the host when the view read it, whatever its kind", () => {
+  // The KubeadmConfig of the worker made the bootstrap object of another provider, a DevConfig, which the Machine names.
+  const devConfig = both(
+    changing("KubeadmConfig", WORKER, (config) => ({
+      ...config,
+      apiVersion: "bootstrap.dev.example/v1beta2",
+      kind: "DevConfig",
+    })),
+    changing("Machine", WORKER, (machine) =>
+      withSpec(machine, {
+        bootstrap: {
+          ...(machine as { spec?: { bootstrap?: object } }).spec?.bootstrap,
+          configRef: { apiGroup: "bootstrap.dev.example", kind: "DevConfig", name: WORKER },
+        },
+      }),
+    ),
+  );
+
+  it("opens a KubeadmConfig at its node in the tree of the Cluster of the Machine, with no read of it, and links the infrastructure machine to the details of the host when the view read it (decided by the maintainer on 2026-12-08)", () => {
     const { bootstrap, infrastructure } = detailsOf(["healthy"], WORKER);
 
-    expect(bootstrap?.reference).toMatchObject({
+    // The address of its node from the reference alone, and the Cluster whose tree holds it: no selfLink, no read.
+    expect(bootstrap?.reference).toEqual({
+      form: "node",
       kind: "KubeadmConfig",
       name: WORKER,
       group: "bootstrap.cluster.x-k8s.io",
-      selfLink: `/apis/bootstrap.cluster.x-k8s.io/v1beta2/namespaces/${HEALTHY}/kubeadmconfigs/${WORKER}`,
+      node: addressOf("bootstrap.cluster.x-k8s.io", "KubeadmConfig", WORKER),
+      cluster: { state: "known" },
     });
     expect(infrastructure?.reference).toMatchObject({
+      form: "object",
       kind: "DevMachine",
       name: WORKER,
       selfLink: `/apis/infrastructure.cluster.x-k8s.io/v1beta2/namespaces/${HEALTHY}/devmachines/${WORKER}`,
     });
     // The view reads the name and the presence of these objects alone (P8): a found one carries no status.
-    expect([bootstrap?.reference?.read, infrastructure?.reference?.read]).toEqual([
-      { state: "found" },
-      { state: "found" },
-    ]);
+    expect(infrastructure?.reference?.form === "object" ? infrastructure.reference.read : undefined).toEqual({
+      state: "found",
+    });
+    // Whatever the kinds that the caller gives: a KubeadmConfig among them, or none, it is the same node.
+    expect(detailsOf(["healthy"], WORKER, { noObjects: true }).bootstrap?.reference).toEqual(bootstrap?.reference);
+    expect(detailsOf(["healthy"], WORKER, { held: ["KubeadmConfig"] }).bootstrap?.reference).toEqual(
+      bootstrap?.reference,
+    );
+    expect(
+      detailsOf(["healthy"], WORKER, {
+        without: (object) => object.kind === "KubeadmConfig" && object.metadata.name === WORKER,
+      }).bootstrap?.reference,
+    ).toEqual(bootstrap?.reference);
+  });
+
+  it("says a KubeadmConfig as text with why while the Cluster of the Machine is not known, in the words of the Cluster of the section Place", () => {
+    const loading = detailsOf(["healthy"], WORKER, { pending: ["Cluster"] });
+
+    expect(loading.bootstrap?.reference).toMatchObject({ form: "node", cluster: { state: "pending" } });
+
+    const gone = detailsOf(["healthy"], WORKER, { without: (object) => object.kind === "Cluster" });
+
+    expect(gone.bootstrap?.reference).toMatchObject({
+      form: "node",
+      node: addressOf("bootstrap.cluster.x-k8s.io", "KubeadmConfig", WORKER),
+      cluster: {
+        state: "unknown",
+        why: `${MACHINE_DETAIL_WORDS.configNoTree} No Cluster named ${HEALTHY} in the namespace ${HEALTHY}, which was read.`,
+        messages: [],
+        permission: undefined,
+      },
+    });
+
+    // The Clusters refused: the message of each answer and the permission, as the section Place says them.
+    const held = detailsOf(["healthy"], WORKER, { held: ["Cluster"] });
+
+    expect(held.bootstrap?.reference).toMatchObject({
+      cluster: {
+        state: "unknown",
+        why: `${MACHINE_DETAIL_WORDS.configNoTree} The Clusters of this namespace could not be read, and are held back until a load of them ends well.`,
+        messages: held.place.cluster.messages,
+        permission: "get, list and watch on clusters of cluster.x-k8s.io",
+      },
+    });
+    expect(held.place.cluster.messages).toEqual(["Cluster is forbidden"]);
+
+    // No spec.clusterName: the schema requires it, so only an object stored before such a definition holds none.
+    const unnamed = detailsOf(["healthy"], WORKER, {
+      change: changing("Machine", WORKER, (machine) => withSpec(machine, { clusterName: "" })),
+    });
+
+    expect(unnamed.bootstrap?.reference).toMatchObject({
+      cluster: { state: "unknown", why: `${MACHINE_DETAIL_WORDS.configNoTree} spec.clusterName is not set.` },
+    });
+  });
+
+  it("links a bootstrap object of another provider to the details of the host when the view read it, and says it as text with why when not", () => {
+    const read = detailsOf(["healthy"], WORKER, { change: devConfig });
+
+    expect(read.bootstrap?.reference).toEqual({
+      form: "object",
+      kind: "DevConfig",
+      name: WORKER,
+      group: "bootstrap.dev.example",
+      selfLink: `/apis/bootstrap.dev.example/v1beta2/namespaces/${HEALTHY}/devconfigs/${WORKER}`,
+      read: { state: "found" },
+      permission: undefined,
+    });
+    expect(detailsOf(["healthy"], WORKER, { change: devConfig, noObjects: true }).bootstrap?.reference).toMatchObject({
+      form: "object",
+      selfLink: undefined,
+      read: { state: "pending" },
+    });
+    expect(
+      detailsOf(["healthy"], WORKER, {
+        change: devConfig,
+        without: (object) => object.kind === "KubeadmConfig" && object.metadata.name === WORKER,
+      }).bootstrap?.reference,
+    ).toMatchObject({ form: "object", selfLink: undefined, read: { state: "unread", reason: "not-found" } });
+    expect(
+      detailsOf(["healthy"], WORKER, { change: devConfig, refused: ["DevConfig"] }).bootstrap?.reference,
+    ).toMatchObject({ form: "object", selfLink: undefined, read: { state: "unread", reason: "definition-refused" } });
   });
 
   it("is text with why when the view did not read the object", () => {
     const notGiven = detailsOf(["healthy"], WORKER, { noObjects: true });
 
-    expect(notGiven.bootstrap?.reference).toMatchObject({ selfLink: undefined, read: { state: "pending" } });
+    expect(notGiven.infrastructure?.reference).toMatchObject({ selfLink: undefined, read: { state: "pending" } });
 
     const missing = detailsOf(["healthy"], WORKER, {
       without: (object) => object.kind === "DevMachine" && object.metadata.name === WORKER,
@@ -1572,7 +1679,6 @@ describe("Bootstrap and Infrastructure (SPEC-0008, The details 8; P8)", () => {
       selfLink: undefined,
       read: { state: "unread", reason: "not-found" },
     });
-    expect(missing.bootstrap?.reference?.selfLink).toBeDefined();
 
     const refused = detailsOf(["healthy"], WORKER, { refused: ["DevMachine"] });
 
@@ -1585,28 +1691,24 @@ describe("Bootstrap and Infrastructure (SPEC-0008, The details 8; P8)", () => {
       },
     });
 
-    const held = detailsOf(["healthy"], WORKER, { held: ["KubeadmConfig"] });
+    const held = detailsOf(["healthy"], WORKER, { held: ["DevMachine"] });
+    const permissionOf = (details: MachineDetails) =>
+      details.infrastructure?.reference?.form === "object" ? details.infrastructure.reference.permission : "none";
 
     // A kind refused in the namespace says the permission that its read takes, with the plural of its definition; a
-    // definition refused, whose words hold their own, an object that is gone and one that is found say none.
-    expect([
-      held.bootstrap?.reference?.permission,
-      refused.infrastructure?.reference?.permission,
-      missing.infrastructure?.reference?.permission,
-      missing.bootstrap?.reference?.permission,
-    ]).toEqual([
-      "get, list and watch on kubeadmconfigs of bootstrap.cluster.x-k8s.io",
-      undefined,
+    // definition refused, whose words hold their own, and an object that is gone say none.
+    expect([permissionOf(held), permissionOf(refused), permissionOf(missing)]).toEqual([
+      "get, list and watch on devmachines of infrastructure.cluster.x-k8s.io",
       undefined,
       undefined,
     ]);
-    expect(held.bootstrap?.reference).toMatchObject({
+    expect(held.infrastructure?.reference).toMatchObject({
       selfLink: undefined,
-      read: { state: "unread", reason: "kind-not-read", failures: [{ message: "KubeadmConfig is forbidden" }] },
+      read: { state: "unread", reason: "kind-not-read", failures: [{ message: "DevMachine is forbidden" }] },
     });
-    expect(detailsOf(["healthy"], WORKER, { pending: ["DevMachine"] }).infrastructure?.reference?.read.state).toBe(
-      "pending",
-    );
+    expect(detailsOf(["healthy"], WORKER, { pending: ["DevMachine"] }).infrastructure?.reference).toMatchObject({
+      read: { state: "pending" },
+    });
   });
 
   it("gives the name of the data Secret as text, with the words that it is never read", () => {

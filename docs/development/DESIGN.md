@@ -355,7 +355,11 @@ variable (SPEC-0006, P4, P16).
   reads No, with the tooltip that the flag is never written for it. The Secret
   of the bootstrap data is named as text, in a row "Data Secret", its name
   followed by "not read: this extension never reads a Secret" (SPEC-0008, "The
-  details", 8; SPEC-0001, A3).
+  details", 8; SPEC-0001, A3). A KubeadmConfig, the bootstrap object that opens
+  its node in the tree of the Cluster of its Machine, is text while the view
+  does not know that Cluster, with "It opens in the tree of its Cluster, which
+  the view does not know." and the words of the Cluster of the section Place
+  ("Navigation", "Between the objects of a Cluster").
 - The label `cluster.x-k8s.io/control-plane-name` of a control plane Machine
   shows as written in its details, in the row "Control plane name" of the
   section Place, with the note that it holds a hash of the name when the name
@@ -547,13 +551,14 @@ variable (SPEC-0006, P4, P16).
   the three places where they open, over the list of its page, in the panel in
   the details of the host and in the details of its node in the tree, which
   keeps its own metadata and its own section Place; the links differ alone.
-  From the first two, the Cluster opens its details and the owner the tree of
-  the Cluster at its node, the bootstrap object and the infrastructure machine
-  are links to the details of the host, and a name in a message is text; from
-  the third, each selects a node of the tree, those two objects where the tree
-  holds them, and otherwise a link to the details of the host, or text with
-  why for one that the tree did not read (SPEC-0008, P1,
-  "Notes and deviations"). A Machine opened by its address in a namespace that
+  From the first two, the Cluster opens its details and the owner and a
+  KubeadmConfig the tree of the Cluster at their node, a bootstrap object of
+  another provider and the infrastructure machine are links to the details of
+  the host, and a name in a message is text; from the third, each selects a
+  node of the tree, a KubeadmConfig always, the other two objects where the
+  tree holds them, and otherwise a link to the details of the host, or text
+  with why for one that the tree did not read (SPEC-0008, P1, "Notes and
+  deviations"). A Machine opened by its address in a namespace that
   the page does not read, or reads without following it, is read through
   stores of its own, as a view of one Cluster is (SPEC-0008, P7; SPEC-0004,
   P31). A value that names no object has a state of its own,
@@ -614,9 +619,21 @@ variable (SPEC-0006, P4, P16).
   its name: one of Cluster API, whose details of the host hold their menu
   (SPEC-0001, A7), and one of a provider whose kind the tree does not read, such
   as an IPAM pool, which has no version for a link (SPEC-0001, A2); the
-  namespace stays the namespace badge (SPEC-0004, P32). Inside the page of the
-  tree, a link to an object of the Cluster selects its node and opens its
-  details there. A name in a message opens something only when the view read its
+  namespace stays the namespace badge (SPEC-0004, P32). A KubeadmConfig, the
+  bootstrap object of a Machine or of a MachinePool, opens its node in the tree
+  of its Cluster from every view, and never the details of the host, until
+  SPEC-0014 gives the kind a page of its own, as the maintainer decided on
+  2026-12-08: those details hold its edit, its delete and its whole content,
+  the join tokens among it, and the list of the kind returns them in clear, so
+  the tree, which has listed the kind since M1, is the one view that lists it
+  (SPEC-0005, P5, P6; SPEC-0001, A7, R3.36). The link needs no read of the
+  KubeadmConfig: the reference gives its kind and its name, and the Machine its
+  namespace and its Cluster; while the view does not know that Cluster, it is
+  text with why, decided while implementing under the delegation for M2
+  (SPEC-0008, "Notes and deviations"). A bootstrap object of another provider and every
+  infrastructure object keep the rule above (SPEC-0008, P8; SPEC-0004, P18).
+  Inside the page of the tree, a link to an object of the Cluster selects its
+  node and opens its details there. A name in a message opens something only when the view read its
   target (SPEC-0004, P18). Nothing of the extension opens the details of the
   host, with their menu, for an object of Cluster API or for a Namespace
   (SPEC-0001, A7). A click on a link stops at the link, so that a row does not
@@ -636,8 +653,10 @@ variable (SPEC-0006, P4, P16).
 - The link opens the details of the host for the object at that version, when
   the object is in the store that the view read (SPEC-0001, A6): in the details
   of a Cluster, from its reference, and in the tree, from the details of the
-  node (SPEC-0005, P5). A version is never guessed, and never `v1`, which the
-  link helper of the host would assume (SPEC-0001, R7.19).
+  node (SPEC-0005, P5). A KubeadmConfig has no such link: every view opens it
+  at its node in the tree ("Navigation", "Between the objects of a Cluster").
+  A version is never guessed, and never `v1`, which the link helper of the host
+  would assume (SPEC-0001, R7.19).
 - A reference that cannot be resolved is text, `Kind name`, with its group in
   its tooltip, and the tooltip and the details say why: its definition cannot
   be read, with the permission it takes, `get` on that definition

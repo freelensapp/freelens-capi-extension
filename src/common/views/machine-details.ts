@@ -8,7 +8,8 @@
 // the view and of the objects of the providers that the view read (P8). One content wherever the details of a Machine
 // open, over the list of its page, in the panel in the details of the host and in the tree of its Cluster: the
 // functions return data with identities, a Cluster by its namespace and name, an owner by the address of its node, an
-// object of a provider by its `selfLink`, and never a target, which the caller gives the component (P1).
+// object of a provider by its `selfLink`, a KubeadmConfig by the address of its node with no read of it, and never a
+// target, which the caller gives the component (P1).
 //
 // - Place: the Cluster, the owner from the owner references, the role, and the label of the name of the control plane.
 // - Node: the Node as the Machine knows it (fact 4), or why it has none, in the words of `NodeReady` (fact 5).
@@ -16,8 +17,8 @@
 // - Certificates, on a control plane Machine alone: the expiry, and the tone from the threshold of its control plane
 //   alone (P5).
 // - Deletion, while `deletionTimestamp` is set: the seven stages in order, each in one of five states (P6).
-// - Bootstrap and Infrastructure: the object of each reference, the name of the data Secret as text, never read, and
-//   the two flags of `initialization`.
+// - Bootstrap and Infrastructure: the object of each reference, a KubeadmConfig as its node in the tree of the Cluster,
+//   the name of the data Secret as text, never read, and the two flags of `initialization`.
 // - Readiness gates, Taints and Conditions.
 //
 // No mark of state is derived here: the health, the activities and the weights of the conditions come from `statusOf`
@@ -31,17 +32,17 @@ import { parseTime } from "../parsers/time";
 import { conditionViews, messageLines, parsedTimeOf, UNREAD_WORDS } from "./cluster-details";
 import { holdsOf } from "./cluster-view";
 import { inputStateOf } from "./context";
-import { machineVersionCell, nodeCell, roleOf } from "./machine-cells";
+import { clusterCell, machineVersionCell, nodeCell, roleOf } from "./machine-cells";
 import { countOf, fieldsOf, labelOf, listOf, metadataOf, nameOf, namespaceOf, ownersOf, textOf } from "./objects";
 import { namespaceRead } from "./read-state";
-import { contractReferenceOf, targetReadOf } from "./references";
+import { contractReferenceOf, isKubeadmConfig, targetReadOf } from "./references";
 import { addressOf } from "./tree-address";
 import { MACHINE_DETAIL_WORDS, MACHINE_WORDS, STAGE_LABELS } from "./words";
 
 import type { ConditionsResult, KubeObjectData, MachineObject, WeightedCondition } from "../status/index";
 import type { Mark, Time, Tone } from "./cluster-cells";
 import type { Answer, ConditionView, MessageLineView } from "./cluster-details";
-import type { ContextIndex, MachineClusterInput, MachineRow, ProviderKindObjects, TreeKindObjects } from "./context";
+import type { ContextIndex, MachineClusterInput, MachineRow, ProviderKindObjects } from "./context";
 import type { Role } from "./machine-cells";
 import type { ReadFailure, ReadsState } from "./read-state";
 import type { ContractReference, ResolvedReference, TargetRead, UnreadReason } from "./references";
@@ -118,39 +119,6 @@ function lookup(
   );
 
   return { state: "missing", read: read.state === "found" ? { state: "pending" } : read };
-}
-
-// The kinds of P8 that the tree of a Cluster read, by `group/kind`, for the details of the node of a Machine: its
-// kinds of a provider, the infrastructure machines among them, and the KubeadmConfigs, which the tree reads through a
-// model at `v1beta2` and not among those kinds (SPEC-0005, P6), so that a bootstrap object that the tree holds no node
-// for says how the tree read it, never a load that does not end ("The details", 8). Undefined for a read that is not
-// one of a tree.
-const KUBEADM_CONFIG: ContractReference = { apiGroup: "bootstrap.cluster.x-k8s.io", kind: "KubeadmConfig", name: "" };
-
-export function treeMachineKinds(
-  tree: TreeKindObjects | undefined,
-): ReadonlyMap<string, ProviderKindObjects> | undefined {
-  if (tree === undefined) return undefined;
-
-  const { apiGroup, kind } = KUBEADM_CONFIG;
-
-  return new Map<string, ProviderKindObjects>([
-    ...tree.providers,
-    [
-      `${apiGroup}/${kind}`,
-      {
-        ...tree.kubeadmConfigs,
-        resolution: {
-          state: "resolved",
-          reference: KUBEADM_CONFIG,
-          apiVersion: `${apiGroup}/v1beta2`,
-          plural: "kubeadmconfigs",
-          contract: "v1beta2",
-          provider: undefined,
-        },
-      },
-    ],
-  ]);
 }
 
 // Place ("The details", 3)
@@ -657,8 +625,12 @@ function certificatesSection(
 
 // The object that a Machine names, its bootstrap object or its infrastructure machine: its kind, its name and its
 // group, how the view read it, and its `selfLink` when it did. The view reads the name and the presence of these
-// objects alone (P8): it evaluates no status of them, and the sections show the name, a link and nothing else.
+// objects alone (P8): it evaluates no status of them, and the sections show the name, a link and nothing else. A
+// KubeadmConfig is the other form, `MachineNodeReferenceView`, which no view of a Machine reads.
+export type MachineReference = MachineReferenceView | MachineNodeReferenceView;
+
 export interface MachineReferenceView {
+  readonly form: "object";
   readonly kind: string;
   readonly name: string;
   readonly group: string;
@@ -669,12 +641,35 @@ export interface MachineReferenceView {
   readonly permission: string | undefined;
 }
 
+// A KubeadmConfig that a Machine names: the address of its node in the tree of the Cluster of the Machine, from the
+// reference, with no read of the object (SPEC-0005, P2). Every view opens it at that node, never at the details of the
+// host (decided by the maintainer on 2026-12-08). Decided while implementing, under the delegation for M2: from the
+// page and the panel it opens the page of the tree at the node, from the tree the node in the same drawer; the tree is
+// that of the Cluster of the section Place, which the caller opens, so the data say only whether the view knows it;
+// while it does not, the reference is text, with why in the words of the Cluster of the section Place.
+export interface MachineNodeReferenceView {
+  readonly form: "node";
+  readonly kind: string;
+  readonly name: string;
+  readonly group: string;
+  readonly node: string;
+  readonly cluster:
+    | { readonly state: "known" }
+    | { readonly state: "pending" }
+    | {
+        readonly state: "unknown";
+        readonly why: string;
+        readonly messages: readonly string[];
+        readonly permission: string | undefined;
+      };
+}
+
 export interface MachineReferenceSection {
-  // The object that the reference names: `selfLink` is set when the view read it, whatever its kind, and the caller
-  // links it to the details of the host, or, in the tree, opens its node; text with why otherwise (SPEC-0004, P18;
-  // "The details", 8). Undefined for a Machine whose bootstrap data the user gave, which names a data Secret and no
-  // bootstrap object (fact 5).
-  readonly reference: MachineReferenceView | undefined;
+  // The object that the reference names: `selfLink` is set when the view read it, and the caller links it to the
+  // details of the host, or, in the tree, opens its node; text with why otherwise (SPEC-0004, P18; "The details", 8).
+  // A KubeadmConfig is the node of the tree that every view opens. Undefined for a Machine whose bootstrap data the
+  // user gave, which names a data Secret and no bootstrap object (fact 5).
+  readonly reference: MachineReference | undefined;
   // `spec.bootstrap.dataSecretName`, text: the view never reads the Secret (SPEC-0001, A3).
   readonly dataSecretName?: string;
   readonly flag: {
@@ -695,23 +690,57 @@ function flagOf(machine: MachineObject, field: "infrastructureProvisioned" | "bo
     : { answer: "No", reason: undefined };
 }
 
+// A KubeadmConfig that a Machine names, as the node of the tree of the Cluster of the Machine, with no read of it: the
+// Cluster known when the view read it, and otherwise how it is not, in the words of the Cluster of the section Place
+// and with what the cluster answered to the read of the Clusters (DESIGN.md, "Words"; SPEC-0004, P25).
+function nodeReferenceView(
+  row: MachineRow,
+  cluster: PlaceSection["cluster"],
+  reference: ContractReference,
+): MachineNodeReferenceView {
+  const { apiGroup: group, kind, name } = reference;
+  const cell = clusterCell(row);
+  const view = { form: "node" as const, kind, name, group, node: addressOf(group, kind, name) };
+
+  if (typeof cluster.read === "object") return { ...view, cluster: { state: "known" } };
+  if (cluster.read === "pending") return { ...view, cluster: { state: "pending" } };
+
+  // The words of the cell of the Cluster, a sentence of their own, ended as every why of the details is.
+  const words = cell.tooltip ?? "";
+
+  return {
+    ...view,
+    cluster: {
+      state: "unknown",
+      why: `${MACHINE_DETAIL_WORDS.configNoTree} ${words === "" || words.endsWith(".") ? words : `${words}.`}`.trim(),
+      messages: cluster.messages,
+      permission: cluster.permission,
+    },
+  };
+}
+
 // The reference of a Machine to its bootstrap object or its infrastructure machine, with how the view read its object
-// among the kinds of P8, in the namespace of the Machine.
+// among the kinds of P8, in the namespace of the Machine; a KubeadmConfig as the node of the tree that every view opens.
 function referenceView(
   index: ContextIndex,
   row: MachineRow,
+  cluster: PlaceSection["cluster"],
   kinds: ReadonlyMap<string, ProviderKindObjects> | undefined,
   value: unknown,
-): MachineReferenceView | undefined {
+): MachineReference | undefined {
   const reference = contractReferenceOf(value);
 
   if (reference === undefined) return undefined;
 
   const { apiGroup: group, kind, name } = reference;
+
+  if (isKubeadmConfig(group, kind)) return nodeReferenceView(row, cluster, reference);
+
   const found = lookup(index.objects.reads, kinds, reference, namespaceOf(row.machine) ?? "");
 
   return found.state === "missing"
     ? {
+        form: "object",
         kind,
         name,
         group,
@@ -720,6 +749,7 @@ function referenceView(
         permission: kindPermission(kinds, group, kind, found.read),
       }
     : {
+        form: "object",
         kind,
         name,
         group,
@@ -732,11 +762,12 @@ function referenceView(
 function bootstrapSection(
   index: ContextIndex,
   row: MachineRow,
+  cluster: PlaceSection["cluster"],
   kinds: ReadonlyMap<string, ProviderKindObjects> | undefined,
 ): MachineReferenceSection | undefined {
   const { machine } = row;
   const bootstrap = fieldsOf(fieldsOf(machine.spec)?.bootstrap);
-  const reference = referenceView(index, row, kinds, bootstrap?.configRef);
+  const reference = referenceView(index, row, cluster, kinds, bootstrap?.configRef);
   const dataSecretName = written(bootstrap?.dataSecretName);
 
   if (reference === undefined && dataSecretName === undefined) return undefined;
@@ -762,10 +793,11 @@ function bootstrapSection(
 function infrastructureSection(
   index: ContextIndex,
   row: MachineRow,
+  cluster: PlaceSection["cluster"],
   kinds: ReadonlyMap<string, ProviderKindObjects> | undefined,
 ): MachineReferenceSection | undefined {
   const { machine } = row;
-  const reference = referenceView(index, row, kinds, fieldsOf(machine.spec)?.infrastructureRef);
+  const reference = referenceView(index, row, cluster, kinds, fieldsOf(machine.spec)?.infrastructureRef);
 
   if (reference === undefined) return undefined;
   return {
@@ -1257,8 +1289,8 @@ export function machineDetailsOf(
     versions: versionsSection(row),
     certificates: certificatesSection(index, row, now, place.owner),
     deletion: deletionSection(index, row, now, objects),
-    bootstrap: bootstrapSection(index, row, objects),
-    infrastructure: infrastructureSection(index, row, objects),
+    bootstrap: bootstrapSection(index, row, place.cluster, objects),
+    infrastructure: infrastructureSection(index, row, place.cluster, objects),
     readinessGates: gatesOf(row),
     taints: taintsOf(machine),
     conditions: conditionViews(row.conditions),

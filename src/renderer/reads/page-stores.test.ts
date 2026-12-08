@@ -10,6 +10,7 @@ import {
   DEFINITIONS,
   DEV_CLUSTERS,
   DEV_DEFINITIONS,
+  definition,
   FakeStore,
   KAMAJI_CONTROL_PLANES,
   serve,
@@ -80,15 +81,29 @@ describe("the kinds of a list of the Clusters", () => {
 // The kinds that the page of the Machines reads beside its rows (SPEC-0008, "What the view reads", "The reads", P8;
 // SPEC-0004, P3, P19): the Clusters, the MachineHealthChecks, the three owner kinds, the kinds of control plane that the
 // Clusters read name, and the kinds of bootstrap object and of infrastructure machine that the listed Machines name,
-// each store once.
+// each store once, but the KubeadmConfig, which the details open in the tree with no read of it (decided by the
+// maintainer on 2026-12-08).
 describe("the kinds of the list of the Machines", () => {
   const KUBEADM = "controlplane.cluster.x-k8s.io/KubeadmControlPlane";
   const KAMAJI = "controlplane.cluster.x-k8s.io/KamajiControlPlane";
   const DEV_MACHINE = "infrastructure.cluster.x-k8s.io/DevMachine";
   const KUBEADM_CONFIG = "bootstrap.cluster.x-k8s.io/KubeadmConfig";
 
-  // The host of a cluster that serves the kinds of the development provider and the KamajiControlPlanes too, with their
-  // definitions; the definition of the KubeadmConfigs is not in its store of definitions.
+  // The definition of the KubeadmConfigs, with the labels of the release, so that the kind resolves and has a store:
+  // the page reads it all the same for no Machine (decided by the maintainer on 2026-12-08).
+  const KUBEADM_CONFIGS = definition(
+    "kubeadmconfigs.bootstrap.cluster.x-k8s.io",
+    "bootstrap.cluster.x-k8s.io",
+    "KubeadmConfig",
+    {
+      "cluster.x-k8s.io/v1beta1": "v1beta1",
+      "cluster.x-k8s.io/v1beta2": "v1beta2",
+      "cluster.x-k8s.io/provider": "bootstrap-kubeadm",
+    },
+  );
+
+  // The host of a cluster that serves the kinds of the development provider, the KamajiControlPlanes and the
+  // KubeadmConfigs too, with their definitions.
   function serveMachines() {
     const provider = {
       kubeadmConfigs: new FakeStore(TREE_APIS.kubeadmConfigs),
@@ -97,7 +112,13 @@ describe("the kinds of the list of the Machines", () => {
     };
 
     host.reset();
-    stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS, ...DEV_DEFINITIONS, KAMAJI_CONTROL_PLANES]);
+    stores = serve(undefined, [
+      ...DEFINITIONS,
+      DEV_CLUSTERS,
+      ...DEV_DEFINITIONS,
+      KAMAJI_CONTROL_PLANES,
+      KUBEADM_CONFIGS,
+    ]);
     host.registerApi(TREE_APIS.kubeadmConfigs, provider.kubeadmConfigs);
     host.registerApi(TREE_APIS.devMachines, provider.devMachines);
     host.registerApi(TREE_APIS.kamajiControlPlanes, provider.kamajiControlPlanes);
@@ -118,7 +139,8 @@ describe("the kinds of the list of the Machines", () => {
       new DefinitionReads(),
     );
 
-    expect(kinds.referenceIds).toEqual([KUBEADM_CONFIG, KAMAJI, KUBEADM, DEV_MACHINE]);
+    // No KubeadmConfig, whose definition the cluster holds: no definition read, no list and no watch of the kind.
+    expect(kinds.referenceIds).toEqual([KAMAJI, KUBEADM, DEV_MACHINE]);
     expect(kinds.readKinds.map((kind) => kind.kind)).toEqual([
       "Cluster",
       "MachineHealthCheck",
@@ -128,7 +150,6 @@ describe("the kinds of the list of the Machines", () => {
       "KubeadmControlPlane",
       "KamajiControlPlane",
       "DevMachine",
-      "KubeadmConfig",
     ]);
     expect(kinds.clusters.feeds).toBe("clusters");
     expect(kinds.clusters.store).toBe(stores.clusters);
@@ -160,11 +181,12 @@ describe("the kinds of the list of the Machines", () => {
       state: "resolved",
       apiVersion: "controlplane.cluster.x-k8s.io/v1alpha2",
     });
-    // The DevMachine resolves through the definition of the development provider; the KubeadmConfig has none in the
-    // store of definitions of the stub, so it has no store: the cluster serves no such kind (SPEC-0004, P3).
+    // The DevMachine resolves through the definition of the development provider; the KubeadmConfig is no kind of the
+    // page, though its definition resolves and the host has its store.
     expect(kinds.objects.get(DEV_MACHINE)?.store).toBe(provider.devMachines);
     expect(kinds.objects.get(DEV_MACHINE)?.feeds).toBe("machine-objects");
-    expect(kinds.objects.get(KUBEADM_CONFIG)?.store).toBeUndefined();
+    expect([...kinds.objects.keys()]).toEqual([DEV_MACHINE]);
+    expect(kinds.stores).not.toContain(provider.kubeadmConfigs);
     // Each store once, in the order of the page: the rows, then the kinds in the order in which the page names them.
     expect(kinds.stores).toEqual([
       stores.machines,
@@ -184,6 +206,46 @@ describe("the kinds of the list of the Machines", () => {
     expect(kinds.stores).not.toContain(stores.devClusters);
   });
 
+  it("read the bootstrap object of another provider that a Machine names, through its definition read by its name, as every kind of P8 but the KubeadmConfig", () => {
+    const DEV_CONFIG = "bootstrap.dev.example/DevConfig";
+
+    serveMachines();
+    stores = serve(undefined, [
+      ...DEFINITIONS,
+      DEV_CLUSTERS,
+      ...DEV_DEFINITIONS,
+      KAMAJI_CONTROL_PLANES,
+      KUBEADM_CONFIGS,
+      definition("devconfigs.bootstrap.dev.example", "bootstrap.dev.example", "DevConfig", {
+        "cluster.x-k8s.io/v1beta2": "v1beta2",
+      }),
+    ]);
+
+    const machines = ofSets("Machine", ["healthy"]).map((machine, index) =>
+      index === 0
+        ? {
+            ...machine,
+            spec: {
+              ...(machine.spec as object),
+              bootstrap: { configRef: { apiGroup: "bootstrap.dev.example", kind: "DevConfig", name: "m" } },
+            },
+          }
+        : machine,
+    );
+    const definitions = new DefinitionReads();
+    const kinds = machinePageKinds(machines, [], stores.machines as unknown as PageStore, definitions);
+
+    expect(kinds.referenceIds).toEqual([DEV_CONFIG, DEV_MACHINE]);
+    expect([...kinds.objects.keys()]).toEqual([DEV_MACHINE, DEV_CONFIG]);
+    expect(kinds.objects.get(DEV_CONFIG)?.feeds).toBe("machine-objects");
+    expect(kinds.objects.get(DEV_CONFIG)?.resolution).toMatchObject({
+      state: "resolved",
+      apiVersion: "bootstrap.dev.example/v1beta2",
+    });
+    expect(kinds.readKinds.map((kind) => kind.kind)).toContain("DevConfig");
+    expect(kinds.readKinds.map((kind) => kind.kind)).not.toContain("KubeadmConfig");
+  });
+
   it("read no kind of control plane while no Cluster is read, and none for an owner kind that the cluster does not serve", () => {
     // A cluster that serves the Machines and the Clusters alone.
     host.reset();
@@ -197,7 +259,8 @@ describe("the kinds of the list of the Machines", () => {
     );
 
     expect([...kinds.controlPlanes.keys()]).toEqual([]);
-    expect(kinds.referenceIds).toEqual([KUBEADM_CONFIG, DEV_MACHINE]);
+    expect(kinds.referenceIds).toEqual([DEV_MACHINE]);
+    expect(kinds.objects.has(KUBEADM_CONFIG)).toBe(false);
     expect(kinds.owners.machineSets.store).toBeUndefined();
     expect(kinds.owners.machineDeployments.store).toBeUndefined();
     expect(kinds.owners.machinePools.store).toBeUndefined();
@@ -210,7 +273,6 @@ describe("the kinds of the list of the Machines", () => {
       "MachineDeployment",
       "MachinePool",
       "DevMachine",
-      "KubeadmConfig",
     ]);
     expect(kinds.stores).toEqual([stores.machines, stores.clusters]);
   });

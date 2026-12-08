@@ -214,6 +214,22 @@ export function machineReferencesOf(machine: KubeObjectData): FollowedReference[
   ];
 }
 
+// The KubeadmConfig, the bootstrap object of Cluster API for a Machine or a MachinePool: every view opens it at its node
+// in the tree of its Cluster, and never at the details of the host, whose edit, delete and whole content, the join
+// tokens among it, the extension does not offer; the tree is the one view that lists the kind, until a spec gives it a
+// page of its own (SPEC-0008, "Notes and deviations", decided by the maintainer on 2026-12-08; SPEC-0005, P5, P6).
+export function isKubeadmConfig(group: string, kind: string): boolean {
+  return group === "bootstrap.cluster.x-k8s.io" && kind === "KubeadmConfig";
+}
+
+// The references of a Machine whose objects a view of Machines reads, the page of the Machines and the read of one
+// Machine, for the links of the sections Bootstrap and Infrastructure (SPEC-0008, P7, P8): every one but a
+// KubeadmConfig, which those sections open in the tree with no read of it. The tree reads its KubeadmConfigs through
+// its model, and finds them by `machineReferencesOf`.
+export function machineObjectReferencesOf(machine: KubeObjectData): FollowedReference[] {
+  return machineReferencesOf(machine).filter(({ reference }) => !isKubeadmConfig(reference.apiGroup, reference.kind));
+}
+
 // The template references of a MachineDeployment, a MachineSet or a MachinePool, in the spec of the template of their
 // Machines: a reference to a kind whose name ends in `Template` names a template; of a MachinePool, a reference to any
 // other kind names its infrastructure machine pool or its bootstrap config (SPEC-0005, P7). A MachineDeployment or a

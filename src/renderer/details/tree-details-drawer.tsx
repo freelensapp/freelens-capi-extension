@@ -30,7 +30,6 @@
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
-import { treeMachineKinds } from "../../common/views/machine-details";
 import { providersLines } from "../../common/views/providers";
 import { readOnceAt } from "../../common/views/read-state";
 import { ErrorBoundary } from "../components/error-boundary";
@@ -124,12 +123,13 @@ const DrawerBody = observer(({ address, contentOf, namespace, name, source, host
       const providers = providersObjects();
       // What the shared sections of a Machine take of the read of the tree (SPEC-0008, P1): the index of its context,
       // built again only when what it reads changes, and the kinds of P8 that the tree read, its kinds of a provider,
-      // the infrastructure machines among them, and the KubeadmConfigs of its model, whose items the sections read as
-      // they render (SPEC-0005, P6).
+      // the infrastructure machines among them, whose items the sections read as they render (SPEC-0005, P6). Not the
+      // KubeadmConfigs of its model: the section Bootstrap opens a KubeadmConfig at its node with no read of it
+      // (decided by the maintainer on 2026-12-08).
       const machine =
         content.details.machine === undefined
           ? undefined
-          : { index: source.index(), objects: treeMachineKinds(source.objects().tree) };
+          : { index: source.index(), objects: source.objects().tree?.providers };
 
       return (
         <ObjectDetails

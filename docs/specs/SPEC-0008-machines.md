@@ -377,7 +377,9 @@ of a Machine (SPEC-0001, R4.22 to R4.26):
 8. **The references as links**: the Cluster and the owner to the views of the
    extension, the bootstrap object and the infrastructure machine to the
    details of the host at the version of their contract, when the view read
-   them (SPEC-0001, A2, A6; SPEC-0004, P18; P8).
+   them (SPEC-0001, A2, A6; SPEC-0004, P18; P8), and a KubeadmConfig to its
+   node in the tree of its Cluster, with no read of it, as the maintainer
+   decided on 2026-12-08 ("Notes and deviations").
 9. **The readiness gates and the taints**, as the project sets them (fact 10).
 10. **The conditions with their weight** (SPEC-0003, H3), and **every refusal
     said as one** (kit, `docs/design.md`, "States that are not the happy one").
@@ -410,7 +412,7 @@ Node
 Versions
   Wanted          v1.37.0
   Reported        v1.37.0
-Bootstrap         KubeadmConfig freelens-capi-md-md-0-abcde-fghij   (the host)
+Bootstrap         KubeadmConfig freelens-capi-md-md-0-abcde-fghij   (the tree)
                   data Secret freelens-capi-md-md-0-abcde-fghij, not read
                   Data Secret created: Yes
 Infrastructure    DevMachine freelens-capi-md-md-0-abcde-fghij      (the host)
@@ -437,17 +439,17 @@ Deletion          started 10:14:02, 4m12s
 
 ### What the view reads
 
-| Kind                                                            | Version                                   | Where                                                                                              | For                                                                                                                                                                                              | Facts                     |
-| --------------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
-| Machine                                                         | `v1beta2`                                 | The namespaces of the filter (SPEC-0004, P19); the namespace of a Machine opened outside them (P7) | The rows and the details                                                                                                                                                                         | SPEC-0001, R2.38 to R2.55 |
-| Cluster                                                         | `v1beta2`                                 | The same                                                                                           | The Cluster of a Machine, its link, and whether it or its control plane is deleting, a cause of the skipped stages of a deletion (fact 9)                                                        | SPEC-0001, A13            |
-| MachineSet, MachineDeployment, MachinePool                      | `v1beta2`                                 | The same                                                                                           | The owner of a Machine, as the status model reads them (SPEC-0003, "What it takes and returns"), and its link to the tree                                                                        | fact 3                    |
-| KubeadmControlPlane                                             | `v1beta2`                                 | The same                                                                                           | The owner of a control plane Machine, whether it is deleting (fact 9), and the threshold of its certificates (P5)                                                                                | fact 3, fact 8, fact 9    |
-| A control plane of another provider                             | The version that its contract label gives | The same                                                                                           | The owner of a control plane Machine of another provider (SPEC-0028), whether it is deleting and whether it is externally managed, `status.externalManagedControlPlane` of the contract (fact 9) | SPEC-0001, A2             |
-| MachineHealthCheck                                              | `v1beta2`                                 | The same                                                                                           | The threshold of the tone of a Machine, as the status model reads it (SPEC-0003, D2)                                                                                                             | SPEC-0003, D2             |
-| The bootstrap objects and infrastructure machines               | The version that its contract label gives | The same                                                                                           | The targets of the links of the details, so that a link opens an object that is there (SPEC-0004, P18; P8)                                                                                       | SPEC-0001, A2, A6         |
-| The Deployments of the providers, and the kinds of the operator | `apps/v1`; `v1alpha2`                     | The whole cluster, then the namespaces of the filter (SPEC-0006, P3)                               | `controllers` of the status model, through the one read of the frame, which the page holds as the page of the Clusters does (SPEC-0006, P20; DESIGN.md, "The controllers of the providers")      | SPEC-0003, P24            |
-| CustomResourceDefinition                                        | `apiextensions.k8s.io/v1`                 | One by its name                                                                                    | The contract label of the kind of a bootstrap object, of an infrastructure machine and of a control plane of another provider (SPEC-0004, P3)                                                    | SPEC-0001, R1.16, A2      |
+| Kind                                                                      | Version                                   | Where                                                                                              | For                                                                                                                                                                                                | Facts                     |
+| ------------------------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Machine                                                                   | `v1beta2`                                 | The namespaces of the filter (SPEC-0004, P19); the namespace of a Machine opened outside them (P7) | The rows and the details                                                                                                                                                                           | SPEC-0001, R2.38 to R2.55 |
+| Cluster                                                                   | `v1beta2`                                 | The same                                                                                           | The Cluster of a Machine, its link, and whether it or its control plane is deleting, a cause of the skipped stages of a deletion (fact 9)                                                          | SPEC-0001, A13            |
+| MachineSet, MachineDeployment, MachinePool                                | `v1beta2`                                 | The same                                                                                           | The owner of a Machine, as the status model reads them (SPEC-0003, "What it takes and returns"), and its link to the tree                                                                          | fact 3                    |
+| KubeadmControlPlane                                                       | `v1beta2`                                 | The same                                                                                           | The owner of a control plane Machine, whether it is deleting (fact 9), and the threshold of its certificates (P5)                                                                                  | fact 3, fact 8, fact 9    |
+| A control plane of another provider                                       | The version that its contract label gives | The same                                                                                           | The owner of a control plane Machine of another provider (SPEC-0028), whether it is deleting and whether it is externally managed, `status.externalManagedControlPlane` of the contract (fact 9)   | SPEC-0001, A2             |
+| MachineHealthCheck                                                        | `v1beta2`                                 | The same                                                                                           | The threshold of the tone of a Machine, as the status model reads it (SPEC-0003, D2)                                                                                                               | SPEC-0003, D2             |
+| The bootstrap objects and infrastructure machines, but the KubeadmConfigs | The version that its contract label gives | The same                                                                                           | The targets of the links of the details, so that a link opens an object that is there (SPEC-0004, P18; P8); a KubeadmConfig opens its node in the tree with no read of it ("Notes and deviations") | SPEC-0001, A2, A6         |
+| The Deployments of the providers, and the kinds of the operator           | `apps/v1`; `v1alpha2`                     | The whole cluster, then the namespaces of the filter (SPEC-0006, P3)                               | `controllers` of the status model, through the one read of the frame, which the page holds as the page of the Clusters does (SPEC-0006, P20; DESIGN.md, "The controllers of the providers")        | SPEC-0003, P24            |
+| CustomResourceDefinition                                                  | `apiextensions.k8s.io/v1`                 | One by its name                                                                                    | The contract label of the kind of a bootstrap object, of an infrastructure machine and of a control plane of another provider (SPEC-0004, P3)                                                      | SPEC-0001, R1.16, A2      |
 
 Every kind is read through the stores of the host, watched, as SPEC-0004, P19
 says, and through no client of the extension's own (kit, `docs/safety.md`,
@@ -647,6 +649,10 @@ inside an error boundary of its own:
 8. **Bootstrap** and **Infrastructure**: the object of each reference, a link
    to the details of the host at the version of its contract when the view
    read it, and text with why otherwise (SPEC-0001, A6; SPEC-0004, P18; P8);
+   a KubeadmConfig, a button that opens its node in the tree of the Cluster of
+   the Machine, with no read of it, as the maintainer decided on 2026-12-08,
+   and text with why while the view does not know that Cluster, decided while
+   implementing under the delegation for M2 ("Notes and deviations");
    the name of the data Secret as text, with the words of the kit that the view
    does not read it; and the two flags of `initialization` as two rows,
    "Provisioned" and "Data Secret created", each Yes, No or Unknown (SPEC-0004,
@@ -743,17 +749,23 @@ through the definitions read by name (SPEC-0004, P3), as dependent stores of
 the layout, so that the links of the details open an object that is there and
 a reference to one that is not stays text with why (SPEC-0004, P18); the tree
 reads the same kinds for its Cluster (SPEC-0005, P6), and P7 reads them for
-one Machine. A page of hundreds of Machines names one or two kinds, a
-`KubeadmConfig` and the infrastructure machine of its provider, each a store
-with one list and one watch in the namespaces of the filter, which the tree
-already pays for one Cluster; the view reads nothing of these objects but
+one Machine. A page of hundreds of Machines names one or two kinds, the
+infrastructure machine of its provider and a bootstrap object of a provider
+(the proposal named the `KubeadmConfig`, which the decision below leaves out),
+each a store with one list and one watch in the namespaces of the filter, which
+the tree already pays for one Cluster; the view reads nothing of these objects but
 their names and their presence. This departs from nothing: it is how
 SPEC-0004, P3 and SPEC-0005, P6 read the kinds of the providers, extended to
-the two kinds that a Machine names.
+the two kinds that a Machine names. The maintainer decided on 2026-12-08 that
+the KubeadmConfig is none of these kinds: the page and P7 read no
+KubeadmConfig, and the details open it at its node in the tree ("Notes and
+deviations").
 
 The definition of the kind of a bootstrap object, of an infrastructure machine
 and of a control plane of another provider is read as SPEC-0004, P3 reads it,
-for the version of their stores and of their links.
+for the version of their stores and of their links; no definition of the
+KubeadmConfigs, which the page and P7 do not read (decided by the maintainer on
+2026-12-08).
 
 ### The states that are not the happy one
 
@@ -826,7 +838,11 @@ host and, for the objects of the providers, through stores built on the APIs
 that the host registers for their kinds (SPEC-0004, P3, P31), one definition
 by its name, and the read of the providers that every view holds (SPEC-0006,
 P20). It never reads a Secret, nothing in the workload cluster, and no
-`v1beta1`. It writes nothing: no action, no annotation, no patch, and it
+`v1beta1`; and no KubeadmConfig, whose list returns the join tokens and the
+content of the files of its spec in clear (SPEC-0001, R3.36), and which it
+opens at its node in the tree, never at the details of the host, which hold
+its edit, its delete and that content (decided by the maintainer on
+2026-12-08). It writes nothing: no action, no annotation, no patch, and it
 registers no menu item (SPEC-0001, A7). The tests prove it as those of
 SPEC-0004 do: the session on the definitions records every request of the
 frame while it walks the view, and asserts that none is a write and none names
@@ -836,6 +852,18 @@ the session; and the check of Safety of the repository,
 `src/renderer/read-only.test.ts`, which matches the secret-bearing names of
 SPEC-0001, R3.36 wherever the extension reads or declares them, keeps failing
 on any of them in the view of the Machines; the field of P5 is none of them.
+That check also reads the code of the parts of the page of the Machines and of
+the read of one Machine that it names, the module of the page, the view of one
+Machine, `machinePageKinds`, `machineObjectKinds`, `providerKinds`,
+`MACHINE_VIEW_KINDS` and the references of the read of one Machine, and fails
+when one of them names a KubeadmConfig kind for a list or takes the references
+of a Machine through a function that names the KubeadmConfig too; a check
+decided while implementing, under the delegation for M2. It reads no other code:
+the reads themselves are proved by behaviour, by the cases of
+`src/renderer/reads/page-stores.test.ts`,
+`src/renderer/reads/cluster-namespace-read.test.tsx` and
+`src/renderer/pages/machines-page-v1beta2.test.tsx` that give a Machine that
+names a KubeadmConfig and expect no store, list or watch of the kind.
 
 ## Tests
 
@@ -878,7 +906,9 @@ on any of them in the view of the Machines; the field of P5 is none of them.
   (SPEC-0004, P19, P25), holds the read of the providers, and gives the focus
   back (SPEC-0004, P13, P15); the links of the Bootstrap and Infrastructure
   sections to the details of the host when the object is in a store of P8, and
-  the text with why when it is not (SPEC-0004, P18); the details of a Machine
+  the text with why when it is not (SPEC-0004, P18), and the KubeadmConfig a
+  button to its node in the tree, with no store of KubeadmConfigs among those
+  of the page and of P7; the details of a Machine
   whose namespace the page does not read, by their address, through the stores
   of P7, and their end when the Machine is deleted.
 - `src/renderer/details/machine-details.test.tsx`: the sections from the
@@ -886,9 +916,13 @@ on any of them in the view of the Machines; the field of P5 is none of them.
   "More" of the Node section and the copy of the provider ID; the shared
   sections of P1 equal between the page, the panel and the tree for the same
   Machine, and the targets of the links different as P1 says.
-- `src/renderer/read-only.test.ts`, the check of Safety, unchanged: no name
-  of SPEC-0001, R3.36 appears in the view of the Machines; and the test of the
-  model of the KubeadmControlPlane types
+- `src/renderer/read-only.test.ts`, the check of Safety: no name of
+  SPEC-0001, R3.36 appears in the view of the Machines, and, after the
+  decision of the maintainer of 2026-12-08, the parts of the page of the
+  Machines and of the read of one Machine that "Safety" names name no
+  KubeadmConfig kind for a list, while the cases of the reads named there
+  prove that no such read lists the kind; and the test of the model of the
+  KubeadmControlPlane types
   `spec.rollout.before.certificatesExpiryDays` and no other new field of its
   spec.
 
@@ -902,9 +936,10 @@ default order; the details of a Machine of `healthy`, of `machine-without-node`,
 of `provisioning`, of `deleting` with its stages, of the set of P9 with its two
 versions, its Node gone, its certificates within the threshold and expired, and
 its drain in progress; the filter of P2 from the details of a Cluster and back,
-removed by the mouse and by the keyboard; the links of the Bootstrap and
-Infrastructure sections of a Machine of `healthy`, which open the details of
-the host of its KubeadmConfig and of its DevMachine (P8); the panel in the
+removed by the mouse and by the keyboard; the references of the Bootstrap and
+Infrastructure sections of a Machine of `healthy`, the KubeadmConfig, which
+opens the tree of its Cluster at its node, and the DevMachine, which opens the
+details of the host (P8; "Notes and deviations"); the panel in the
 details of the host; the same Machine from the tree, with the shared sections
 equal (P1); the details of a worker Machine of a namespace that the filter does
 not select, opened by their address from the details of its Cluster, through
@@ -915,8 +950,9 @@ identity, in cases of its own: the Machines refused in the namespace of
 `healthy`, the list said once with the permission; the owners and the health
 checks refused, each row with its Cluster as text, its Role, its Condition
 Unknown with the note, and the sections Place and Status that say what they
-could not read; the definitions refused, the bootstrap object and the
-infrastructure machine as text with why (SPEC-0004, S2); the read of the
+could not read; the definitions refused, the infrastructure machine as text
+with why (SPEC-0004, S2), and the KubeadmConfig still a button to its node,
+which needs no definition; the read of the
 providers refused, the mark Not known; and the requests of the frame, none a
 write, none a Secret, none `v1beta1`.
 
@@ -986,7 +1022,9 @@ Three, as the views of M1 came (ROADMAP.md, M1):
   which matches the names of SPEC-0001, R3.36, does not change.
 - SPEC-0004, P3, and SPEC-0005, P6: the kinds of the providers that a page
   reads as dependent stores include, for this page, the bootstrap objects and
-  the infrastructure machines that its Machines name (P8).
+  the infrastructure machines that its Machines name (P8), the KubeadmConfigs
+  left out, which the tree alone lists (decided by the maintainer on
+  2026-12-08).
 - SPEC-0004, "The details", 2, and P17, and SPEC-0005, P5: the row of the
   control plane and the rows of the workers of the details of a Cluster gain
   the link "n Machines" to this page with the filter of P2, beside the links to
@@ -1031,7 +1069,8 @@ Filled during implementation. The rules proposed here:
 - **P7**: the stores of the details of a Machine outside the namespaces of the
   filter.
 - **P8**: the bootstrap objects and the infrastructure machines as dependent
-  stores of the page.
+  stores of the page, but the KubeadmConfigs (decided by the maintainer on
+  2026-12-08, "Notes and deviations").
 - **P9**: the fixture set `machine-states`.
 - **P10**: the sidebar entry of the page, the third child of the root, and the
   order of the children that M2 adds.
@@ -1157,14 +1196,19 @@ milestone:
   address of the node of the owner, the `selfLink` of an object of a provider,
   and never a target; the component takes the targets from its caller. The
   page and the panel open the details of the Cluster and the tree at the node
-  of the owner, and link the bootstrap object and the infrastructure machine
-  to the details of the host ("The details", 8; SPEC-0001, A6); the tree
-  selects its own nodes, for the Cluster and the owner and, where it holds
-  them, for those two objects, whose nodes carry the link to the details of
-  the host (SPEC-0005, P5; "Changes to the approved specs"). The Status
+  of the owner, and link a bootstrap object of a provider and the
+  infrastructure machine to the details of the host ("The details", 8;
+  SPEC-0001, A6); the tree selects its own nodes, for the Cluster and the
+  owner and, where it holds them, for those two objects, whose nodes carry the
+  link to the details of the host, but that of a KubeadmConfig, which never
+  carried it (SPEC-0005, P5; "Changes to the approved specs"). The Status
   section is no part of that data: it is built from the status that the caller
   computed for the Machine, the row of the page or the node of the tree, so
-  that the marks of the details are those of the row that opened them. The
+  that the marks of the details are those of the row that opened them. Since
+  the decision of the maintainer of 2026-12-08, a KubeadmConfig is no object of
+  a provider here: its data are the address of its node and whether the view
+  knows the Cluster of the section Place, whose tree holds it, and the page and
+  the panel open the tree of that Cluster at that node. The
   time left of the certificates and the durations of the stages are instants
   in the data, which the component writes as durations of the host, so that
   every duration of the details is written in one place.
@@ -1268,8 +1312,9 @@ milestone:
   finds its Cluster from `spec.clusterName` once the Machines of the namespace
   are read, and only then reads the control plane that the Cluster names and
   the bootstrap object and the infrastructure machine that this Machine alone
-  names, each at the version of its contract, the KubeadmConfig included,
-  through its definition as the page reads it (P8). It reads no ClusterClass,
+  names, each at the version of its contract, through its definition as the
+  page reads it (P8), the KubeadmConfig included until the decision of the
+  maintainer of 2026-12-08, which leaves it out. It reads no ClusterClass,
   no infrastructure cluster and no TenantControlPlane, which "What the view
   reads" does not list. Of the owner, which P7 names in one word, it reads the
   three kinds of that table, the MachineSets, the MachineDeployments and the
@@ -1418,11 +1463,12 @@ milestone:
   read of the tree gives the context no Clusters, so a row built that way
   would have no Cluster, and marks other than those of its row in the tree.
   The drawer of the tree gives the details of the node the index of its read
-  and the kinds of P8 that it read, its kinds of a provider and the
-  KubeadmConfigs, which the tree reads through a model and not among those
-  kinds (SPEC-0005, P6), so that a bootstrap object with no node in the tree
-  is a link to the details of the host, or text with why, and never a load
-  that does not end. The details of a node that is a Machine no longer show the facts that the tree gave a Machine, its version, its
+  and the kinds of P8 that it read, its kinds of a provider, so that a
+  bootstrap object of a provider with no node in the tree is a link to the
+  details of the host, or text with why, and never a load that does not end.
+  It gave the KubeadmConfigs too, which the tree reads through a model and not
+  among those kinds (SPEC-0005, P6), until the decision of the maintainer of
+  2026-12-08: a KubeadmConfig opens its node, whatever the tree read of it. The details of a node that is a Machine no longer show the facts that the tree gave a Machine, its version, its
   provider ID, its Node and its objects, which the shared sections show
   (`src/common/views/node-details.ts`).
 - **One way into the details.** The drawer of the page takes the reads of the
@@ -1506,7 +1552,8 @@ milestone:
 - **The documents beside the spec.** README.md, "Permissions" lists what the
   page of the Machines and the details of a Machine read, with the list of
   `kubeadmconfigs` named for those views as for the tree, beyond the one
-  sentence on the fields of a KubeadmControlPlane. The sentence of SPEC-0004,
+  sentence on the fields of a KubeadmControlPlane; since the decision of the
+  maintainer of 2026-12-08 it names that list for the tree alone. The sentence of SPEC-0004,
   "Tests" on what the model of a KubeadmControlPlane types names the field of
   P5 too, as its "Safety" does, beyond the one sentence that "Changes to the
   approved specs" lists.
@@ -1658,3 +1705,66 @@ API server applies the schema and the rules of each definition to every object
 and to its status, is the proof of its form, and the sessions of the overview,
 of the Clusters and of the tree on the new numbers the proof of its
 expectations; both run before the merge of this part.
+
+Decided by the maintainer on 2026-12-08, after the second pull request:
+
+- **A KubeadmConfig opens its node in the tree of its Cluster.** The
+  KubeadmConfig, the bootstrap object of a Machine or of a MachinePool, opens
+  its node in the tree of its Cluster from every view, and never the details of
+  the host, until SPEC-0014 gives the kind a page of its own; with it, the page
+  of the Machines and the details of a Machine no longer list the
+  KubeadmConfigs, and the link is shown with no read of its target. The reason:
+  the details of the host of a KubeadmConfig hold its edit, its delete and its
+  whole content, the join tokens among it, and the list of the kind returns
+  those in clear; the tree is the one view that lists the kind, as it did since
+  M1 (SPEC-0005, P5, P6; SPEC-0001, A7, R3.36). A bootstrap object of another
+  provider and every infrastructure object keep the rule that they had: a link
+  to the details of the host when the view read its kind through its
+  definition, and text with why when it did not (P8; SPEC-0004, P18).
+
+The change after the second pull request that applies it. Decided while
+implementing, and not by the maintainer, under the delegation for M2, each for
+the review of the milestone:
+
+- **What it changes after the second pull request.** The section Bootstrap of a
+  Machine whose bootstrap reference names a KubeadmConfig, of
+  `bootstrap.cluster.x-k8s.io`, is a button with the words of its kind and its
+  name: from the page and the panel it opens the page of the tree of the
+  Cluster of the Machine at the node of the KubeadmConfig, as the owner does,
+  and from the tree that node in the same drawer, whether or not the tree holds
+  a node for it. The reference gives the kind and the name, the Machine its
+  namespace and its Cluster, so nothing of the KubeadmConfig is read. While the
+  view does not know the Cluster of the Machine, the reference is text, with
+  "It opens in the tree of its Cluster, which the view does not know." and the
+  words of the Cluster of the section Place, with the message of each answer
+  and the permission after a refusal, and the spinner while the Clusters load.
+  The page of the Machines (`machinePageKinds`) and the read of one Machine
+  (`MACHINE_VIEW_KINDS`) no longer take the kind among those of P8: no list, no
+  watch and no definition of it; they find the references of a Machine through
+  `machineObjectReferencesOf` of `src/common/views/references.ts`, which
+  leaves the KubeadmConfig out, while the tree keeps `machineReferencesOf` and
+  reads its KubeadmConfigs through its model, as before. The function that gave
+  the details of the node of a Machine the KubeadmConfigs of the tree,
+  `treeMachineKinds`, is gone, since nothing needs them now. The rows "Data
+  Secret" and "Data Secret created" do not change. The button says that it
+  opens `node:<group>/<Kind>/<name>`, a word of SPEC-0007, P10 that the walk of
+  the pass already judges, by the page of the tree, its parameter `details` and
+  the row that it makes active, so the walk gains unit cases and no word; its rule for a node now fails too
+  when the details of the host stay open over the node, as a button of the
+  panel in those details would leave them. The check of Safety,
+  `src/renderer/read-only.test.ts`, gains the rule that the parts that "Safety"
+  names, of the page of the Machines and of the read of one Machine, name no
+  KubeadmConfig kind for a list and take the references of a Machine through
+  `machineObjectReferencesOf` alone; the cases of the reads, a Machine that
+  names a KubeadmConfig and one that names a bootstrap object of another
+  provider, prove what they read. A reference that a Cluster names, its control
+  plane or its infrastructure cluster, is not filtered: Cluster API writes no
+  KubeadmConfig there, and a view given no kind for such a reference would wait
+  for it without end, so it stays a question for the review of the milestone. DESIGN.md, "Navigation"
+  and "Links to the objects of providers", README.md, "Permissions",
+  ARCHITECTURE.md, "What it reads", and the sentences of this spec that said
+  that the KubeadmConfig of a Machine is read or linked to the details of the
+  host say so. No sentence of SPEC-0004, SPEC-0005 or SPEC-0007 becomes
+  untrue: SPEC-0005, P5 has no view of the extension open the details of the
+  host for an object of Cluster API, which the KubeadmConfig is (SPEC-0001,
+  R1), and the details of a Machine now keep that rule too.

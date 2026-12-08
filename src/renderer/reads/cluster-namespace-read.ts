@@ -55,7 +55,8 @@
 // of its Cluster among them, the Clusters, the owner kinds, the KubeadmControlPlanes and the MachineHealthChecks; the
 // kind of control plane that its Cluster names, at the version of its contract; and the kinds of bootstrap object and
 // of infrastructure machine that its Machine names (P8), which it gives apart from the context of the model, since no
-// model takes them. It reads nothing else: no ClusterClass, no infrastructure cluster and no TenantControlPlane. The
+// model takes them, but a KubeadmConfig, which its details open in the tree with no read of it. It reads nothing else:
+// no KubeadmConfig, no ClusterClass, no infrastructure cluster and no TenantControlPlane. The
 // stores of the kinds that the Machine and its Cluster name start a step after those of the models, as those that the
 // references of the tree name do, and stop when the Machine is not there any more.
 //
@@ -77,7 +78,7 @@ import {
   contractReferenceOf,
   followedObjectsOf,
   followedReferencesOf,
-  machineReferencesOf,
+  machineObjectReferencesOf,
   resolveReference,
 } from "../../common/views/references";
 import { isKamajiControlPlane, TENANT_GROUP, TENANT_KIND, TENANT_RESOURCE } from "../../common/views/tenant";
@@ -275,7 +276,9 @@ export const TREE_VIEW_KINDS: ViewKinds = {
 // KubeadmControlPlanes, the owner of a control plane Machine, with the threshold of its certificates (P5) and what the
 // section Deletion reads of a control plane; and the MachineHealthChecks, for the threshold of the tone of the Machine;
 // each with what the view of a Machine takes from it, as the page of the Machines names it (`machinePageKinds`). It
-// reads no ClusterClass, which no section of a Machine reads. The name of such a view is that of its Machine.
+// reads no ClusterClass, which no section of a Machine reads, and no KubeadmConfig, which the section Bootstrap opens
+// in the tree with no read of it (decided by the maintainer on 2026-12-08). The name of such a view is that of its
+// Machine.
 export const MACHINE_VIEW_KINDS: ViewKinds = {
   models: {
     clusters: { ...CONTEXT_KINDS.clusters, feeds: "clusters" },
@@ -481,14 +484,15 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
   }
 
   // The kinds of bootstrap object and of infrastructure machine that the Machine of the view names, each once, by what
-  // `machineReferencesOf` says that a Machine names, the function by which the page of the Machines and the tree find
-  // them (SPEC-0008, P7, P8); none for a view of one Cluster, and none until the store of the Machines holds the
-  // Machine, or once it holds it no more.
+  // `machineObjectReferencesOf` says that a Machine names, the function by which the page of the Machines finds them
+  // (SPEC-0008, P7, P8): no KubeadmConfig, which the sections open in the tree with no read of it, so no store and no
+  // definition of the kind (decided by the maintainer on 2026-12-08); none for a view of one Cluster, and none until
+  // the store of the Machines holds the Machine, or once it holds it no more.
   #machineProviders(): ProviderRead[] {
     const machine = this.#machine();
     const seen = new Map<string, ProviderRead>();
 
-    for (const { reference } of machine === undefined ? [] : machineReferencesOf(machine)) {
+    for (const { reference } of machine === undefined ? [] : machineObjectReferencesOf(machine)) {
       const id = `${reference.apiGroup}/${reference.kind}`;
 
       if (!seen.has(id)) seen.set(id, this.#providerRead(reference, "machine-objects"));

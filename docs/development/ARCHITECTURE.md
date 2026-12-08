@@ -52,16 +52,21 @@ else:
   infrastructure machines that its Machines name, each kind at the version
   that the contract label of its definition gives, of which the details show
   the name and the link alone, so that a link to one opens an object that is
-  there (SPEC-0008, P8); the page holds the read of the providers as the page
-  of the Clusters does (SPEC-0006, P20);
+  there (SPEC-0008, P8), but the KubeadmConfigs: the details open the
+  KubeadmConfig of a Machine at its node in the tree of its Cluster, with no
+  read of it, and the tree is the one view that lists the kind (SPEC-0008,
+  "Notes and deviations", decided by the maintainer on 2026-12-08); the page
+  holds the read of the providers as the page of the Clusters does (SPEC-0006,
+  P20);
 - for the details of a Machine whose namespace the page does not read, the
   same in that namespace alone, through stores of the extension's own, which
   the host never holds: the Machines, the Clusters, the three kinds that own a
   Machine, the KubeadmControlPlanes and the MachineHealthChecks, the control
   plane of another provider that the Cluster of the Machine names, and the
   bootstrap object and the infrastructure machine that this Machine alone
-  names; no ClusterClass, no infrastructure cluster and no TenantControlPlane
-  (SPEC-0008, P7; `src/renderer/reads/cluster-namespace-read.ts`);
+  names; no KubeadmConfig, no ClusterClass, no infrastructure cluster and no
+  TenantControlPlane (SPEC-0008, P7;
+  `src/renderer/reads/cluster-namespace-read.ts`);
 - the objects of the providers that those kinds reference, at the version
   that the contract label of their definition gives;
 - the definitions of those kinds, from the store of definitions of the host,
