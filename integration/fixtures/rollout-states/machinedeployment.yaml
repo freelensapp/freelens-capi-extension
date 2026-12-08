@@ -1,0 +1,401 @@
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineDeployment
+metadata:
+  annotations:
+    machinedeployment.clusters.x-k8s.io/revision: "2"
+  creationTimestamp: "2025-12-31T23:58:11Z"
+  finalizers:
+  - cluster.x-k8s.io/machinedeployment
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-rollout-states
+  name: freelens-capi-rollout-states-on-delete
+  namespace: freelens-capi-rollout-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-rollout-states
+spec:
+  clusterName: freelens-capi-rollout-states
+  replicas: 2
+  rollout:
+    after: "2025-12-31T23:59:51Z"
+    strategy:
+      type: OnDelete
+  selector:
+    matchLabels:
+      cluster.x-k8s.io/cluster-name: freelens-capi-rollout-states
+      cluster.x-k8s.io/deployment-name: freelens-capi-rollout-states-on-delete
+  template:
+    metadata:
+      labels:
+        cluster.x-k8s.io/cluster-name: freelens-capi-rollout-states
+        cluster.x-k8s.io/deployment-name: freelens-capi-rollout-states-on-delete
+    spec:
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: KubeadmConfigTemplate
+          name: freelens-capi-rollout-states-on-delete
+      clusterName: freelens-capi-rollout-states
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: DevMachineTemplate
+        name: freelens-capi-rollout-states-on-delete
+      version: v1.37.0
+status:
+  availableReplicas: 2
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:59:47Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:59:53Z"
+    message: |-
+      Rolling out 2 not up-to-date replicas
+      * MachineDeployment spec.rolloutAfter expired
+    observedGeneration: 1
+    reason: RollingOut
+    status: "True"
+    type: RollingOut
+  - lastTransitionTime: "2025-12-31T23:58:13Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotRemediating
+    status: "False"
+    type: Remediating
+  - lastTransitionTime: "2025-12-31T23:58:13Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingDown
+    status: "False"
+    type: ScalingDown
+  - lastTransitionTime: "2025-12-31T23:58:33Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingUp
+    status: "False"
+    type: ScalingUp
+  - lastTransitionTime: "2025-12-31T23:59:46Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: MachinesReady
+  - lastTransitionTime: "2025-12-31T23:59:53Z"
+    message: |-
+      * Machines freelens-capi-rollout-states-on-delete-wrd8d-44cgs, freelens-capi-rollout-states-on-delete-wrd8d-dfvcj:
+        * MachineDeployment spec.rolloutAfter expired
+    observedGeneration: 1
+    reason: NotUpToDate
+    status: "False"
+    type: MachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:58:12Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:58:13Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      availableReplicas: 2
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:47Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:59:47Z"
+        status: "True"
+        type: Available
+      - lastTransitionTime: "2025-12-31T23:59:55Z"
+        status: "True"
+        type: MachineSetReady
+      readyReplicas: 2
+      unavailableReplicas: 0
+      updatedReplicas: 0
+  observedGeneration: 1
+  phase: Running
+  readyReplicas: 2
+  replicas: 2
+  selector: cluster.x-k8s.io/cluster-name=freelens-capi-rollout-states,cluster.x-k8s.io/deployment-name=freelens-capi-rollout-states-on-delete
+  upToDateReplicas: 0
+  versions:
+  - replicas: 2
+    version: v1.37.0
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineDeployment
+metadata:
+  annotations:
+    machinedeployment.clusters.x-k8s.io/revision: ""
+  creationTimestamp: "2025-12-31T23:58:11Z"
+  finalizers:
+  - cluster.x-k8s.io/machinedeployment
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-rollout-states
+  name: freelens-capi-rollout-states-paused
+  namespace: freelens-capi-rollout-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-rollout-states
+spec:
+  clusterName: freelens-capi-rollout-states
+  paused: true
+  replicas: 1
+  rollout:
+    after: "2025-12-31T23:59:52Z"
+    strategy:
+      rollingUpdate:
+        maxSurge: 1
+        maxUnavailable: 0
+      type: RollingUpdate
+  selector:
+    matchLabels:
+      cluster.x-k8s.io/cluster-name: freelens-capi-rollout-states
+      cluster.x-k8s.io/deployment-name: freelens-capi-rollout-states-paused
+  template:
+    metadata:
+      labels:
+        cluster.x-k8s.io/cluster-name: freelens-capi-rollout-states
+        cluster.x-k8s.io/deployment-name: freelens-capi-rollout-states-paused
+    spec:
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: KubeadmConfigTemplate
+          name: freelens-capi-rollout-states-paused
+      clusterName: freelens-capi-rollout-states
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: DevMachineTemplate
+        name: freelens-capi-rollout-states-paused
+      version: v1.37.0
+status:
+  availableReplicas: 1
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:59:48Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:59:54Z"
+    message: |-
+      Rolling out 1 not up-to-date replicas
+      * MachineDeployment spec.rolloutAfter expired
+    observedGeneration: 1
+    reason: RollingOut
+    status: "True"
+    type: RollingOut
+  - lastTransitionTime: "2025-12-31T23:58:13Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotRemediating
+    status: "False"
+    type: Remediating
+  - lastTransitionTime: "2025-12-31T23:58:13Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingDown
+    status: "False"
+    type: ScalingDown
+  - lastTransitionTime: "2025-12-31T23:58:33Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingUp
+    status: "False"
+    type: ScalingUp
+  - lastTransitionTime: "2025-12-31T23:59:47Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: MachinesReady
+  - lastTransitionTime: "2025-12-31T23:59:54Z"
+    message: |-
+      * Machine freelens-capi-rollout-states-paused-jvgt4-xsd57:
+        * MachineDeployment spec.rolloutAfter expired
+    observedGeneration: 1
+    reason: NotUpToDate
+    status: "False"
+    type: MachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:58:12Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:58:13Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      availableReplicas: 1
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:48Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:59:48Z"
+        status: "True"
+        type: Available
+      - lastTransitionTime: "2025-12-31T23:59:53Z"
+        message: MachineSet not found
+        reason: WaitingForMachineSet
+        severity: Info
+        status: "False"
+        type: MachineSetReady
+      readyReplicas: 1
+      unavailableReplicas: 0
+      updatedReplicas: 0
+  observedGeneration: 1
+  phase: Running
+  readyReplicas: 1
+  replicas: 1
+  selector: cluster.x-k8s.io/cluster-name=freelens-capi-rollout-states,cluster.x-k8s.io/deployment-name=freelens-capi-rollout-states-paused
+  upToDateReplicas: 0
+  versions:
+  - replicas: 1
+    version: v1.37.0
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineDeployment
+metadata:
+  annotations:
+    cluster.x-k8s.io/cluster-api-autoscaler-node-group-max-size: "5"
+    cluster.x-k8s.io/cluster-api-autoscaler-node-group-min-size: "1"
+    machinedeployment.clusters.x-k8s.io/revision: "1"
+  creationTimestamp: "2025-12-31T23:58:11Z"
+  finalizers:
+  - cluster.x-k8s.io/machinedeployment
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-rollout-states
+  name: freelens-capi-rollout-states-percentages
+  namespace: freelens-capi-rollout-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-rollout-states
+spec:
+  clusterName: freelens-capi-rollout-states
+  remediation:
+    maxInFlight: 20%
+  replicas: 2
+  rollout:
+    strategy:
+      rollingUpdate:
+        maxSurge: 25%
+        maxUnavailable: 25%
+      type: RollingUpdate
+  selector:
+    matchLabels:
+      cluster.x-k8s.io/cluster-name: freelens-capi-rollout-states
+      cluster.x-k8s.io/deployment-name: freelens-capi-rollout-states-percentages
+  template:
+    metadata:
+      labels:
+        cluster.x-k8s.io/cluster-name: freelens-capi-rollout-states
+        cluster.x-k8s.io/deployment-name: freelens-capi-rollout-states-percentages
+    spec:
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: KubeadmConfigTemplate
+          name: freelens-capi-rollout-states-percentages
+      clusterName: freelens-capi-rollout-states
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: DevMachineTemplate
+        name: freelens-capi-rollout-states-percentages
+      version: v1.37.0
+status:
+  availableReplicas: 2
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:59:43Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: Available
+  - lastTransitionTime: "2025-12-31T23:58:13Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotRollingOut
+    status: "False"
+    type: RollingOut
+  - lastTransitionTime: "2025-12-31T23:58:13Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotRemediating
+    status: "False"
+    type: Remediating
+  - lastTransitionTime: "2025-12-31T23:58:13Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingDown
+    status: "False"
+    type: ScalingDown
+  - lastTransitionTime: "2025-12-31T23:58:33Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingUp
+    status: "False"
+    type: ScalingUp
+  - lastTransitionTime: "2025-12-31T23:59:42Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: MachinesReady
+  - lastTransitionTime: "2025-12-31T23:58:13Z"
+    message: ""
+    observedGeneration: 1
+    reason: UpToDate
+    status: "True"
+    type: MachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:58:12Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:58:13Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      availableReplicas: 2
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:41Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:59:41Z"
+        status: "True"
+        type: Available
+      - lastTransitionTime: "2025-12-31T23:59:41Z"
+        status: "True"
+        type: MachineSetReady
+      readyReplicas: 2
+      unavailableReplicas: 0
+      updatedReplicas: 2
+  observedGeneration: 1
+  phase: Running
+  readyReplicas: 2
+  replicas: 2
+  selector: cluster.x-k8s.io/cluster-name=freelens-capi-rollout-states,cluster.x-k8s.io/deployment-name=freelens-capi-rollout-states-percentages
+  upToDateReplicas: 2
+  versions:
+  - replicas: 2
+    version: v1.37.0

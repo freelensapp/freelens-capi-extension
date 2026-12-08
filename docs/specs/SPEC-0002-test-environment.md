@@ -577,3 +577,10 @@ fixtures, and the jobs of CI of the two tiers.
   words of the drain, `Drain not completed yet (started at`
   (`DRAIN_TIME_WORDS`), as after the words of the probes, every other time
   inside a text still refused (SPEC-0008, "Changes to the approved specs").
+- Amended by SPEC-0009, while implementing P14: a captured set of its own,
+  `rollout-states`, in the namespace `freelens-capi-rollout-states`, the
+  Cluster of `without-topology` with three MachineDeployments, the rollouts of
+  two asked by `spec.rollout.after`, one under `OnDelete` and one whose
+  `spec.paused` a patch set, and the third at rest with percentages and the
+  bounds of the autoscaler, with its row in the table of the states of
+  TESTING.md, "The fixtures" (SPEC-0009, "Changes to the approved specs").

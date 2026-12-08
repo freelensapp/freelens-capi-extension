@@ -190,6 +190,8 @@ export const EXPECTED_CHANGES: Readonly<Record<string, ChangeExpectation>> = {
     ],
   },
   "without-topology": NONE,
+  // The set of SPEC-0009, P14: its Cluster Idle, its rollouts moving no Machine.
+  "rollout-states": NONE,
 };
 
 // The groups of "Why" (SPEC-0006, P8).
@@ -325,6 +327,9 @@ export const EXPECTED_REASONS: Readonly<Record<string, readonly string[]>> = {
     "Machine | Unhealthy, in progress | Ready False NotReady | 1 | 1",
   ],
   "without-topology": [],
+  // The set of SPEC-0009, P14: every object Healthy, the MachineDeployment whose rollouts are paused among them, since
+  // Rollout paused is an activity and no mark (SPEC-0003, "The fixtures of SPEC-0002 give these results").
+  "rollout-states": [],
 };
 
 // The groups of the numbers and what needs a look (SPEC-0006, P4, P5).
@@ -420,6 +425,17 @@ export const EXPECTED_PANELS: Readonly<Record<string, Readonly<Record<string, re
     MachineDeployment: ["Healthy 1"],
     MachinePool: [],
     Machine: ["Healthy 3"],
+    ClusterClass: [],
+  },
+  // The set of SPEC-0009, P14, as `without-topology` with its three MachineDeployments: every object Healthy with no
+  // mark, the paused rollouts of one of them an activity and no mark of freshness, and its six Machines, the one of the
+  // control plane and the five workers, Ready.
+  "rollout-states": {
+    Cluster: ["Healthy 1"],
+    ControlPlane: ["Healthy 1"],
+    MachineDeployment: ["Healthy 3"],
+    MachinePool: [],
+    Machine: ["Healthy 6"],
     ClusterClass: [],
   },
   healthy: {
@@ -611,6 +627,7 @@ export const EXPECTED_LOOKS: Readonly<Record<string, readonly string[]>> = {
   provisioning: ["freelens-capi-provisioning/freelens-capi-provisioning"],
   remediation: ["freelens-capi-remediation/freelens-capi-remediation"],
   "rolling-out": ["freelens-capi-rolling-out/freelens-capi-rolling-out"],
+  "rollout-states": [],
   "scaling-down": ["freelens-capi-scaling-down/freelens-capi-scaling-down"],
   "scaling-up": ["freelens-capi-scaling-up/freelens-capi-scaling-up"],
   "scaling-up-held": ["freelens-capi-scaling-up-held/freelens-capi-scaling-up-held"],
