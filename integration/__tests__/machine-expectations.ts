@@ -184,6 +184,20 @@ export const EXPECTED_MACHINES: Readonly<Record<string, readonly ExpectedMachine
       activities: ["Provisioning"],
     },
   ],
+  // The set of SPEC-0009, P14: the Machines of the MachineDeployment under `OnDelete` and of the one whose rollouts are
+  // paused, `UpToDate` `False` `NotUpToDate` since `spec.rollout.after` passed, carry the mark Not up to date at the
+  // version wanted, each Healthy and Idle, since `UpToDate` is no issue of a health (SPEC-0003, P4); the control plane
+  // Machine and those of the MachineDeployment of the percentages are up to date.
+  "rollout-states": [
+    healthy("freelens-capi-rollout-states-control-plane-87dw4", "Control plane"),
+    ...[
+      "freelens-capi-rollout-states-on-delete-wrd8d-44cgs",
+      "freelens-capi-rollout-states-on-delete-wrd8d-dfvcj",
+      "freelens-capi-rollout-states-paused-jvgt4-xsd57",
+    ].map((name) => ({ ...healthy(name, "Worker"), version: { text: KUBERNETES, mark: "Not up to date" as const } })),
+    healthy("freelens-capi-rollout-states-percentages-6zn7d-l6bqz", "Worker"),
+    healthy("freelens-capi-rollout-states-percentages-6zn7d-ps7t6", "Worker"),
+  ],
 };
 
 // The Status of each row of `EXPECTED_MACHINES`, by its state and the name of its Machine, written by hand: the headline
@@ -225,9 +239,18 @@ export const EXPECTED_STATUSES: Readonly<Record<string, Readonly<Record<string, 
     [MACHINE_STATES.machines.nodeGone]:
       `NodeHealthy: Node ${MACHINE_STATES.machines.nodeGone} has been deleted while the Machine still exists`,
   },
+  // Every Machine of the set of SPEC-0009, P14 `Ready`, the rollouts of two of its MachineDeployments replacing none.
+  "rollout-states": {
+    "freelens-capi-rollout-states-control-plane-87dw4": READY,
+    "freelens-capi-rollout-states-on-delete-wrd8d-44cgs": READY,
+    "freelens-capi-rollout-states-on-delete-wrd8d-dfvcj": READY,
+    "freelens-capi-rollout-states-paused-jvgt4-xsd57": READY,
+    "freelens-capi-rollout-states-percentages-6zn7d-l6bqz": READY,
+    "freelens-capi-rollout-states-percentages-6zn7d-ps7t6": READY,
+  },
 };
 
-// The Machines of every set that holds some, 51 of 23 sets, each `<namespace>/<name>`, in the default order of the
+// The Machines of every set that holds some, 57 of 24 sets, each `<namespace>/<name>`, in the default order of the
 // list (P3): by the Cluster that the Machine names, then the Role, the control plane first, then the name.
 export const DEFAULT_ORDER: readonly string[] = [
   "freelens-capi-deleting/freelens-capi-deleting-4kcdh-cgs69",
@@ -262,6 +285,12 @@ export const DEFAULT_ORDER: readonly string[] = [
   "freelens-capi-rolling-out/freelens-capi-rolling-out-md-0-t96dp-k525t-b5t8n",
   "freelens-capi-rolling-out/freelens-capi-rolling-out-md-0-t96dp-xkg62-kkdsc",
   "freelens-capi-rolling-out/freelens-capi-rolling-out-md-0-t96dp-xkg62-tfl6d",
+  "freelens-capi-rollout-states/freelens-capi-rollout-states-control-plane-87dw4",
+  "freelens-capi-rollout-states/freelens-capi-rollout-states-on-delete-wrd8d-44cgs",
+  "freelens-capi-rollout-states/freelens-capi-rollout-states-on-delete-wrd8d-dfvcj",
+  "freelens-capi-rollout-states/freelens-capi-rollout-states-paused-jvgt4-xsd57",
+  "freelens-capi-rollout-states/freelens-capi-rollout-states-percentages-6zn7d-l6bqz",
+  "freelens-capi-rollout-states/freelens-capi-rollout-states-percentages-6zn7d-ps7t6",
   "freelens-capi-scaling-down/freelens-capi-scaling-down-z8tnq-pk8s5",
   "freelens-capi-scaling-down/freelens-capi-scaling-down-md-0-97cl7-8p6v4-lt8mz",
   "freelens-capi-scaling-down/freelens-capi-scaling-down-md-0-97cl7-8p6v4-p7958",

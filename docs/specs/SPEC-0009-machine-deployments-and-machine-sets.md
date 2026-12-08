@@ -2347,6 +2347,144 @@ before its run on the real project:
   that record, is made again after an error, 2 seconds apart, three times at
   most; the patches and the restart are sent once, as in the other captures.
 
+Seen at the first run of the capture of P14 on the real project, on
+2026-12-08, which wrote 37 objects in 12 files in about two and a half minutes,
+and recorded with the files of the set (`integration/fixtures/rollout-states`):
+
+- The revision of the paused MachineDeployment, as the capture printed it:
+  `freelens-capi-rollout-states: MachineDeployment freelens-capi-rollout-states-paused carries machinedeployment.clusters.x-k8s.io/revision "": empty, the inference of fact 5 of SPEC-0009 holds`.
+  The file carries the annotation with an empty value, and its one MachineSet
+  the revision "1": the fourth case of the table of P4, the words of no current
+  MachineSet of P9 and "until the rollouts resume" of the Remediation stand as
+  written.
+- Fact 5, confirmed. "`spec.rollout.after`, once passed, asks for a MachineSet
+  created after it": the new MachineSet under `OnDelete` was created one second
+  after the instant of its MachineDeployment, the old one before it. "Under
+  `OnDelete` an old MachineSet creates no Machine, its annotation
+  `cluster.x-k8s.io/disable-machine-create` set to `true`": the old one carries
+  it `true` and the new one `false`. "The new MachineSet takes the highest
+  number among the others plus one", "an old one keeps its own" and "the
+  MachineDeployment carries the number of its new MachineSet": "2" on the new
+  one and on the MachineDeployment, "1" on the old one. The inference, "the
+  controller writes the annotation of the MachineDeployment empty, so that no
+  MachineSet that carries a revision is the current one then": the paused
+  MachineDeployment carries it empty beside a MachineSet at "1", and its
+  deprecated `v1beta1` condition `MachineSetReady` reads `False`
+  `WaitingForMachineSet`, "MachineSet not found"
+  (`machinedeployment.yaml:251-256` of the set), the controller finding no new
+  MachineSet: the sync of a paused MachineDeployment asks the planner for none
+  (core/reconcilers/machinedeployment/machinedeployment_sync.go:48;
+  core/reconcilers/machinedeployment/machinedeployment_rollout_planner.go:142-144),
+  and with none it writes those words
+  (core/reconcilers/machinedeployment/machinedeployment_sync.go:243-251).
+  `machinedeployment.clusters.x-k8s.io/max-replicas`, "`spec.replicas`
+  plus the surge as the controller resolved it, which is 0 under `OnDelete`":
+  "2" on both MachineSets under `OnDelete`, 2 and no surge; "2" on that of the
+  paused one, 1 and the default surge of 1; "3" on that of the percentages, 2
+  and 25% of 2 rounded up, as "the first rounded up" says. "Its annotations, the
+  two of the autoscaler among them" reach the MachineSet of the percentages
+  with no rollout.
+- Fact 5, refined: "With no such MachineSet it creates one, then scales the new
+  one up and the old ones down within the two numbers" is the rolling update;
+  under `OnDelete` the files show the new MachineSet created at `spec.replicas`
+  0 and the old one holding both Machines, none moved, as the clause on
+  `OnDelete` that follows says. What the set does not show: the deletion of the
+  old MachineSets at the end of a rollout, the deprecated
+  `machinedeployment.clusters.x-k8s.io/revision-history`, which no MachineSet of
+  the set carries, and the updates in place; of fact 5 also `maxUnavailable`
+  rounded down, the unavailable of 1 when both numbers resolve to 0 and the
+  bound by `spec.replicas`, since no field of the files carries the unavailable
+  as the controller resolved it, the surge alone showing, in `max-replicas`;
+  the Machine that `OnDelete` creates in the place of one that the user
+  deletes, and the oldest MachineSet first on a scale down, since no Machine of
+  the set is deleting and no scale is asked (`machine.yaml`); and of fact 8 a
+  remediation refused on an old MachineSet, since no Machine carries
+  `OwnerRemediated`. "Refuted" below speaks of the sentences that the files
+  show, and these stay unseen.
+- Fact 4, refined: "a MachineDeployment sums the counters and the versions of
+  its MachineSets" holds, 2 and 0 of its replicas and 0 and 0 of those up to
+  date under `OnDelete` (`machinedeployment.yaml:122-130`;
+  `machineset.yaml:113-117, 233-240` of the set), but "each counter is unset
+  while no MachineSet reports it" says nothing of a MachineSet that reports
+  with no Machine: the new MachineSet under `OnDelete` writes every counter, 0,
+  and no `status.versions` (`machineset.yaml:50-51, 113-117`), since the
+  controller computes no version from no Machine and the field is `omitempty`,
+  with one item at least
+  (core/reconcilers/machineset/machineset_controller_status.go:108;
+  internal/util/version/version.go:65-68;
+  api/core/v1beta2/machineset_types.go:335-341). Decided while implementing,
+  under the delegation for M2, for the rows Versions of the module of
+  SPEC-0010, P2: the row Reported of a MachineSet with no Machine whose status
+  is written says that no Machine reports a version, with why, and not "not
+  written yet", which would misstate it (SPEC-0010, "The details", 7, N/A
+  "with why in the tooltip"); and the cases of the rows Versions take this
+  MachineSet, `freelens-capi-rollout-states-on-delete-9tgkt`, as their case of
+  a status written with no versions, beside its counters at 0 in the rows
+  Replicas.
+- P14, confirmed: the counts, one Cluster, three MachineDeployments, four
+  MachineSets, two of the first and one of each other, and six Machines, the
+  one of the control plane and the five workers; each of the three Machines of
+  the two old MachineSets `UpToDate` `False` `NotUpToDate` with the one line
+  `* MachineDeployment spec.rolloutAfter expired`, "which `RollingOut` lists
+  after the line that counts the Machines": `Rolling out 2 not up-to-date
+  replicas` and `Rolling out 1 not up-to-date replicas`, each followed by that
+  line, which `MachinesUpToDate` nests under one line that names the Machines
+  that share it, `* Machines <a>, <b>:`, or `* Machine <a>:` for one
+  (`machinedeployment.yaml:87-89, 222-224`; `cluster.yaml:119-121`); "a
+  current one, created after that instant, with none, `RollingOut` `True` and no
+  rollout running"; the third with `maxSurge` and `maxUnavailable` `25%`, the
+  annotations 1 and 5, `spec.remediation.maxInFlight` `20%` and 2 replicas, at
+  rest, `RollingOut` `False` `NotRollingOut`. The inference "that the second
+  state shows `RollingOut` `True` on the real project, the Machines taking
+  `UpToDate` `False` while the rollouts are paused": confirmed, so no change of
+  a template brings the state and TESTING.md names none.
+- P14, refined: "the MachineDeployment still writes its status (fact 9)": it
+  does, its `RollingOut` turned `True` at 23:59:54, after the instant of
+  23:59:52 that the capture set once the pause was read back
+  (`machinedeployment.yaml:150, 153, 189-196`), and its condition `Paused`
+  reads `False` `NotPaused` while `spec.paused`
+  is true, since that condition says the pause of its reconcile and not that of
+  its rollouts; the model reads Rollout paused with no mark of freshness, and no
+  object above it reads that activity: the Cluster, whose `RollingOut` is `True`
+  through its parts, is Idle with the note that its Machines differ from the
+  spec, none of its parts rolling out (SPEC-0003, P4).
+- Refuted: no sentence of P14 or of fact 5.
+- On the cluster of the definitions the API server writes the time of the apply
+  as the creation of every object of the set, so its old and new MachineSets
+  are no longer ordered around `spec.rollout.after` there: the cases of the
+  model and the expectations of the sessions tell them apart by their
+  revisions, as P4 does, and never by their creation.
+
+Decided while implementing the files of P14, under the delegation for M2:
+
+- `PENDING_SETS` of `e2e/scripts/sets.mts` is empty and stays, the place of a
+  set whose capture comes before its files; its case holds that no pending
+  state has a folder and that every command takes `rollout-states`. `statesOf`
+  takes the list of the pending states as a parameter, `PENDING_SETS` by
+  default, so that a case of its own gives it `rollout-states` and sees the
+  refusal of a pending state, with how to capture it, and the capture take it,
+  while no set is pending (`test/environment.test.ts`).
+- The walk of SPEC-0007 opens the details and the tree of the Cluster of the
+  set, two entries more, 97 on the cluster of the definitions: the limits of
+  its places become 72, 181, 81, 202, 98, 77, 77 and 107 seconds, each still
+  more than one and a half times what its place took in the last run measured,
+  which had 95 entries, with the time of one entry more where the place gains
+  one, so the minutes that the places share and `timeout 1500` hold as they are
+  (`integration/__tests__/pre-review.tests.ts`). The limits rest on that run
+  with 95 entries until a run with the 97 is measured: the run of the
+  integration tests of this pull request reads the seconds of each place, which
+  this note and the comment of `PLACES_SECONDS` then record, and a place that
+  no longer fits its limit raises it together with the minutes that the places
+  share and `timeout 1500` (Tests, "In Freelens, on the definitions and the
+  fixtures"). Those minutes are 15 since SPEC-0008, `PLACES_SECONDS` of that
+  file, where Tests, "In Freelens, on the definitions and the fixtures", "Pull
+  requests" and "Changes to the approved specs" say 13.
+- The session of the Machines opens the rows of the set, its six Machines, the
+  three of the two old MachineSets with the mark Not up to date at the version
+  wanted (`EXPECTED_MACHINES` of `integration/__tests__/machine-expectations.ts`),
+  and the tree draws the new MachineSet under `OnDelete` before the old one, by
+  their names.
+
 For the review of M2, three points that this spec does not settle:
 
 - The pause of a MachineDeployment or of a MachineSet, and of the rollouts of a

@@ -1768,7 +1768,7 @@ logged by either process:
   allows, with the Status that `EXPECTED_STATUSES` writes for it, a table of
   its own, by state and name, each with its Cluster a link; every row of every
   set that holds
-  Machines, 51 of 23, its Node, its Version, the word of its Condition, its
+  Machines, 57 of 24, its Node, its Version, the word of its Condition, its
   activities and its Status, against what the model and the cells give its
   Machine on the objects that the session reads back through the scripts, in
   one `kubectl get` of the kinds of the rows, at either of the two moments

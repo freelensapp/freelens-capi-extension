@@ -175,6 +175,8 @@ const STATES = [
   "no-status",
   // The set of SPEC-0008, P9, written by hand.
   "machine-states",
+  // The set of SPEC-0009, P14, captured from the real project.
+  "rollout-states",
   // The Kamaji sets of SPEC-0028, captured from the provider (P1).
   "kamaji-provisioning",
   "kamaji-healthy",
@@ -1250,6 +1252,173 @@ describe("Without a managed topology", () => {
         notes: [],
       });
     }
+  });
+});
+
+describe("The states of a MachineDeployment that no other set holds (SPEC-0009, P14)", () => {
+  const set = fixture("rollout-states");
+  const cluster = only(set, "Cluster");
+  const REVISION = "machinedeployment.clusters.x-k8s.io/revision";
+  // The annotations that the controller writes on every MachineSet of a MachineDeployment, the one that holds the
+  // Machines of an old MachineSet under OnDelete, and the two of the autoscaler, which reach the MachineSets (fact 5).
+  const DESIRED = "machinedeployment.clusters.x-k8s.io/desired-replicas";
+  const MAX = "machinedeployment.clusters.x-k8s.io/max-replicas";
+  const DISABLE = "cluster.x-k8s.io/disable-machine-create";
+  const MIN_SIZE = "cluster.x-k8s.io/cluster-api-autoscaler-node-group-min-size";
+  const MAX_SIZE = "cluster.x-k8s.io/cluster-api-autoscaler-node-group-max-size";
+  const EXPIRED = "* MachineDeployment spec.rolloutAfter expired";
+  const deployment = (suffix: string) => {
+    const found = set.named("MachineDeployment", `${cluster.metadata.name}-${suffix}`);
+
+    expect(found, suffix).toBeDefined();
+    return found as KubeObject;
+  };
+  const onDelete = deployment("on-delete");
+  const paused = deployment("paused");
+  const percentages = deployment("percentages");
+  const revisionOf = (object: KubeObject) => object.metadata.annotations?.[REVISION];
+  // On the cluster of the definitions the API server writes the time of the apply as the creation of every object, so
+  // an old MachineSet is told from a new one by its revision, never by its creation (fact 5).
+  const [newSet] = set.controlledBy(onDelete, "MachineSet").filter((each) => revisionOf(each) === revisionOf(onDelete));
+  const [oldSet] = set.controlledBy(onDelete, "MachineSet").filter((each) => revisionOf(each) !== revisionOf(onDelete));
+  const [pausedSet] = set.controlledBy(paused, "MachineSet");
+  const [percentagesSet] = set.controlledBy(percentages, "MachineSet");
+  // The Machines whose MachineSet `spec.rollout.after` made old, and those of the MachineDeployment at rest.
+  const behind = [...set.controlledBy(oldSet, "Machine"), ...set.controlledBy(pausedSet, "Machine")];
+  const atRest = set.controlledBy(percentagesSet, "Machine");
+
+  function expectHealthy(object: KubeObject, activities: readonly string[], notes: readonly string[]): void {
+    for (const now of [CAPTURE, PAST]) {
+      expect(read(set.statusOf(object, now)), `${name(object)} at ${offset(now)}`).toEqual({
+        health: "Healthy",
+        issues: [],
+        tone: "health",
+        activities,
+        marks: [],
+        notes,
+      });
+    }
+  }
+
+  // The rollouts that `spec.rollout.after` asked of the first two, which no Machine follows: each Machine of their old
+  // MachineSets ready and available, `UpToDate` `False` with the one line of the passed instant
+  // (core/reconcilers/machine/machine_controller_status.go:699-713).
+  function rolloutsHave() {
+    expectReachable(cluster);
+    for (const [object, count] of [
+      [onDelete, 2],
+      [paused, 1],
+    ] as const) {
+      expect(path(object, "spec", "rollout", "after"), name(object)).toEqual(expect.any(String));
+      expectCondition(object, "RollingOut", "True", "RollingOut");
+      expectCondition(object, "Available", "True");
+      expectCondition(object, "MachinesReady", "True");
+      expectCondition(object, "MachinesUpToDate", "False");
+      // The line that counts the Machines, then that of the passed instant, the one that P2 keeps under Rollout paused
+      // (core/reconcilers/machinedeployment/machinedeployment_status.go:190-242).
+      expect(conditionOf(object, "RollingOut")?.message, name(object)).toBe(
+        `Rolling out ${count} not up-to-date replicas\n${EXPIRED}`,
+      );
+      // No Machine up to date, which the column Up to date of P2 shows alone.
+      expect(path(object, "status", "upToDateReplicas"), name(object)).toBe(0);
+    }
+    expect(behind.map(name)).toHaveLength(3);
+    for (const machine of behind) {
+      expectCondition(machine, "UpToDate", "False", "NotUpToDate");
+      expect(conditionOf(machine, "UpToDate")?.message, name(machine)).toBe(EXPIRED);
+      expectCondition(machine, "Ready", "True");
+      expectCondition(machine, "Available", "True");
+      expectNoActivityCondition(machine);
+      expect(machine.metadata.deletionTimestamp, `${name(machine)} is not deleting`).toBeUndefined();
+    }
+  }
+
+  it("the MachineDeployment under OnDelete: Healthy and Idle with the note that its Machines differ from the spec (P4), its new MachineSet the one of its revision, with no Machine", () => {
+    rolloutsHave();
+    expect(path(onDelete, "spec", "rollout", "strategy", "type")).toBe("OnDelete");
+    expect(set.controlledBy(onDelete, "MachineSet").map(name)).toHaveLength(2);
+    expect(revisionOf(onDelete)).toBe("2");
+    // The surge under OnDelete is 0, so `max-replicas` is `spec.replicas`; no `revision-history` (fact 5).
+    expect(newSet.metadata.annotations).toEqual({ [DISABLE]: "false", [DESIRED]: "2", [MAX]: "2", [REVISION]: "2" });
+    expect(oldSet.metadata.annotations).toEqual({ [DISABLE]: "true", [DESIRED]: "2", [MAX]: "2", [REVISION]: "1" });
+    expect(set.controlledBy(oldSet, "Machine").map(name)).toHaveLength(2);
+    expect(set.controlledBy(newSet, "Machine")).toEqual([]);
+    expect(path(newSet, "spec", "replicas")).toBe(0);
+    expectHealthy(onDelete, ["Idle"], ["machines-differ-from-spec"]);
+  });
+
+  it("the MachineDeployment whose rollouts are paused: Healthy, Rollout paused with no start, and no new MachineSet (P34)", () => {
+    rolloutsHave();
+    expect(path(paused, "spec", "paused")).toBe(true);
+    expect(path(paused, "spec", "rollout", "strategy", "type")).toBe("RollingUpdate");
+    // Created with no strategy, the webhook gave it the defaults (fact 5).
+    expect(path(paused, "spec", "rollout", "strategy", "rollingUpdate")).toEqual({ maxSurge: 1, maxUnavailable: 0 });
+    // The annotation of its revision empty, as the capture printed it (SPEC-0009, fact 5, "Notes and deviations").
+    expect(revisionOf(paused)).toBe("");
+    expect(set.controlledBy(paused, "MachineSet").map(name)).toEqual([name(pausedSet)]);
+    // `max-replicas` its one replica and the default surge of 1.
+    expect(pausedSet.metadata.annotations).toEqual({ [DISABLE]: "false", [DESIRED]: "1", [MAX]: "2", [REVISION]: "1" });
+    expectHealthy(paused, ["Rollout paused Progressing"], []);
+  });
+
+  it("the MachineSets that the passed instant made old, and their Machines: Healthy and Idle, with the note that their Machines differ from the spec (P4)", () => {
+    rolloutsHave();
+    for (const machineSet of [oldSet, pausedSet]) {
+      expectCondition(machineSet, "MachinesUpToDate", "False");
+      expectCondition(machineSet, "MachinesReady", "True");
+      expectNoActivityCondition(machineSet);
+    }
+    for (const object of [oldSet, pausedSet, ...behind]) expectHealthy(object, ["Idle"], ["machines-differ-from-spec"]);
+  });
+
+  it("the new MachineSet under OnDelete, with no Machine: Healthy and Idle, with no note", () => {
+    rolloutsHave();
+    // Every counter written, 0, and no versions, which the controller leaves out with no Machine, while the old
+    // MachineSet reports its two (SPEC-0009, "Notes and deviations", fact 4 refined).
+    for (const counter of ["replicas", "readyReplicas", "availableReplicas", "upToDateReplicas"]) {
+      expect(path(newSet, "status", counter), counter).toBe(0);
+    }
+    expect(path(newSet, "status")).not.toHaveProperty("versions");
+    expect(path(oldSet, "status", "versions")).toEqual([{ replicas: 2, version: "v1.37.0" }]);
+    expectNoActivityCondition(newSet);
+    expectHealthy(newSet, ["Idle"], []);
+  });
+
+  it("the MachineDeployment of the percentages, its MachineSet and its Machines: Healthy and Idle", () => {
+    expectReachable(cluster);
+    expect(path(percentages, "spec", "rollout", "strategy", "rollingUpdate")).toEqual({
+      maxSurge: "25%",
+      maxUnavailable: "25%",
+    });
+    expect(path(percentages, "spec", "remediation", "maxInFlight")).toBe("20%");
+    expectCondition(percentages, "RollingOut", "False", "NotRollingOut");
+    expect(path(percentages, "status", "upToDateReplicas")).toBe(2);
+    expect(percentages.metadata.annotations).toEqual({ [MIN_SIZE]: "1", [MAX_SIZE]: "5", [REVISION]: "1" });
+    // The annotations of the autoscaler reach its MachineSet with no rollout, and `max-replicas` is 2 and 25% of 2
+    // rounded up (fact 5).
+    expect(percentagesSet.metadata.annotations).toEqual({
+      [MIN_SIZE]: "1",
+      [MAX_SIZE]: "5",
+      [DISABLE]: "false",
+      [DESIRED]: "2",
+      [MAX]: "3",
+      [REVISION]: "1",
+    });
+    expect(atRest.map(name)).toHaveLength(2);
+    for (const object of [percentages, percentagesSet, ...atRest]) {
+      expectNoActivityCondition(object);
+      expectHealthy(object, ["Idle"], []);
+    }
+  });
+
+  it("its Cluster: Healthy and Idle, its RollingOut through parts none of which rolls out, with the note that its Machines differ from the spec (P4)", () => {
+    rolloutsHave();
+    expectCondition(cluster, "RollingOut", "True");
+    expectCondition(cluster, "Available", "True");
+    expectCondition(cluster, "WorkerMachinesReady", "True");
+    expectCondition(cluster, "WorkerMachinesUpToDate", "False");
+    expect(set.machinesOf(cluster)?.map(name)).toHaveLength(6);
+    expectHealthy(cluster, ["Idle"], ["machines-differ-from-spec"]);
   });
 });
 

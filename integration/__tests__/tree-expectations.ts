@@ -51,6 +51,7 @@ export const TREE_CLUSTERS: Readonly<Record<string, string>> = {
   provisioning: "freelens-capi-provisioning",
   remediation: "freelens-capi-remediation",
   "rolling-out": "freelens-capi-rolling-out",
+  "rollout-states": "freelens-capi-rollout-states",
   "scaling-down": "freelens-capi-scaling-down",
   "scaling-up": "freelens-capi-scaling-up",
   "scaling-up-held": "freelens-capi-scaling-up-held",
@@ -652,6 +653,54 @@ Cluster freelens-capi-without-topology
       ConfigMap cni-kindnet [applied]
     ClusterResourceSetBinding freelens-capi-without-topology
 `,
+  // The set of SPEC-0009, P14: three MachineDeployments, each with its templates, the first with its two MachineSets,
+  // the new one with no Machine, before the old one by the order of their names.
+  "rollout-states": `
+Cluster freelens-capi-rollout-states
+  DevCluster freelens-capi-rollout-states (infrastructure cluster)
+  KubeadmControlPlane freelens-capi-rollout-states-control-plane
+    Machine freelens-capi-rollout-states-control-plane-87dw4
+      DevMachine freelens-capi-rollout-states-control-plane-87dw4 (infrastructure machine)
+      KubeadmConfig freelens-capi-rollout-states-control-plane-87dw4
+    Templates
+      DevMachineTemplate freelens-capi-rollout-states-control-plane (template)
+  Workers
+    MachineDeployment freelens-capi-rollout-states-on-delete
+      MachineSet freelens-capi-rollout-states-on-delete-9tgkt
+      MachineSet freelens-capi-rollout-states-on-delete-wrd8d
+        Machine freelens-capi-rollout-states-on-delete-wrd8d-44cgs
+          DevMachine freelens-capi-rollout-states-on-delete-wrd8d-44cgs (infrastructure machine)
+          KubeadmConfig freelens-capi-rollout-states-on-delete-wrd8d-44cgs
+        Machine freelens-capi-rollout-states-on-delete-wrd8d-dfvcj
+          DevMachine freelens-capi-rollout-states-on-delete-wrd8d-dfvcj (infrastructure machine)
+          KubeadmConfig freelens-capi-rollout-states-on-delete-wrd8d-dfvcj
+      Templates
+        DevMachineTemplate freelens-capi-rollout-states-on-delete (template)
+        KubeadmConfigTemplate freelens-capi-rollout-states-on-delete
+    MachineDeployment freelens-capi-rollout-states-paused
+      MachineSet freelens-capi-rollout-states-paused-jvgt4
+        Machine freelens-capi-rollout-states-paused-jvgt4-xsd57
+          DevMachine freelens-capi-rollout-states-paused-jvgt4-xsd57 (infrastructure machine)
+          KubeadmConfig freelens-capi-rollout-states-paused-jvgt4-xsd57
+      Templates
+        DevMachineTemplate freelens-capi-rollout-states-paused (template)
+        KubeadmConfigTemplate freelens-capi-rollout-states-paused
+    MachineDeployment freelens-capi-rollout-states-percentages
+      MachineSet freelens-capi-rollout-states-percentages-6zn7d
+        Machine freelens-capi-rollout-states-percentages-6zn7d-l6bqz
+          DevMachine freelens-capi-rollout-states-percentages-6zn7d-l6bqz (infrastructure machine)
+          KubeadmConfig freelens-capi-rollout-states-percentages-6zn7d-l6bqz
+        Machine freelens-capi-rollout-states-percentages-6zn7d-ps7t6
+          DevMachine freelens-capi-rollout-states-percentages-6zn7d-ps7t6 (infrastructure machine)
+          KubeadmConfig freelens-capi-rollout-states-percentages-6zn7d-ps7t6
+      Templates
+        DevMachineTemplate freelens-capi-rollout-states-percentages (template)
+        KubeadmConfigTemplate freelens-capi-rollout-states-percentages
+  Add-ons
+    ClusterResourceSet cni-kindnet
+      ConfigMap cni-kindnet [applied]
+    ClusterResourceSetBinding freelens-capi-rollout-states
+`,
 };
 
 // A row of an outline: its depth under the Cluster and its text.
@@ -696,7 +745,8 @@ const OK: readonly string[] = ["ok"];
 const VAGUE: readonly string[] = ["vague"];
 
 // The tones of each activity of the fixtures, every one Progressing: Idle in the tone of progress, Unknown vague, Paused
-// terminated, Deleting terminated within its threshold and a warning past it, and any other in flight (SPEC-0003, P31).
+// and Rollout paused terminated, Deleting terminated within its threshold and a warning past it, and any other in
+// flight (SPEC-0003, P31).
 export function activityTones(word: string): readonly string[] {
   switch (word) {
     case "Idle":
@@ -704,6 +754,7 @@ export function activityTones(word: string): readonly string[] {
     case "Unknown":
       return VAGUE;
     case "Paused":
+    case "Rollout paused":
       return ["terminated"];
     case "Deleting":
       return ["terminated", "warning"];
@@ -911,6 +962,31 @@ export const EXPECTED_MARKS: Readonly<Record<string, readonly ExpectedMarks[]>> 
     activities: ["Provisioning", "Upgrading", "Rolling out", "Scaling down"],
   })),
   "without-topology": healthyIdle("Cluster freelens-capi-without-topology"),
+  // The set of SPEC-0009, P14, whose rollouts move no Machine: every object Healthy and Idle, but the MachineDeployment
+  // whose rollouts are paused, Rollout paused, which no object above it reads, and no word stale, since its pause is
+  // that of its rollouts and not of its reconcile.
+  "rollout-states": [
+    ...healthyIdle(
+      "Cluster freelens-capi-rollout-states",
+      "MachineDeployment freelens-capi-rollout-states-on-delete",
+      "MachineSet freelens-capi-rollout-states-on-delete-9tgkt",
+      "MachineSet freelens-capi-rollout-states-on-delete-wrd8d",
+      "Machine freelens-capi-rollout-states-on-delete-wrd8d-44cgs",
+      "Machine freelens-capi-rollout-states-on-delete-wrd8d-dfvcj",
+      "MachineSet freelens-capi-rollout-states-paused-jvgt4",
+      "Machine freelens-capi-rollout-states-paused-jvgt4-xsd57",
+      "MachineDeployment freelens-capi-rollout-states-percentages",
+      "MachineSet freelens-capi-rollout-states-percentages-6zn7d",
+      "Machine freelens-capi-rollout-states-percentages-6zn7d-l6bqz",
+      "Machine freelens-capi-rollout-states-percentages-6zn7d-ps7t6",
+    ),
+    {
+      text: "MachineDeployment freelens-capi-rollout-states-paused",
+      health: "Healthy",
+      tones: OK,
+      activities: ["Rollout paused"],
+    },
+  ],
   "machine-pools": [
     { text: "Cluster freelens-capi-machine-pools", health: "Degraded", tones: IN_FLIGHT, activities: ["Provisioning"] },
     {

@@ -2600,25 +2600,44 @@ describe("the states of the fixtures", () => {
     },
   );
 
-  it("leave a state whose set is not in the repository yet to the capture alone, and say how to capture it", () => {
-    const pending = "rollout-states";
-    const refusal = `${pending} has no set in the repository yet: pnpm e2e:fixtures:capture ${pending} captures it`;
+  it("leave no state pending whose set is in the repository, and take rollout-states as every set once its files are there", () => {
+    const state = "rollout-states";
 
-    expect(PENDING_SETS).toEqual([pending]);
+    // The pull request that brings the files of a set takes it out of the list, which this case holds to: the one of
+    // rollout-states took it out (SPEC-0009, P14, "Notes and deviations").
     for (const name of PENDING_SETS) {
-      // The pull request that brings the files of a set takes it out of the list, which this case holds to.
       expect(existsSync(join(root, FIXTURES_FOLDER, name)), name).toBe(false);
-      expect(SET_STATES.map((state) => state.name)).not.toContain(name);
-      expect(statesOf(["all"]).map((state) => state.name)).not.toContain(name);
-      expect(statesOf(["all"], true).map((state) => state.name)).toContain(name);
+      expect(SET_STATES.map((each) => each.name)).not.toContain(name);
     }
-    expect(statesOf([pending], true).map((state) => state.namespace)).toEqual(["freelens-capi-rollout-states"]);
-    expect(() => statesOf([pending])).toThrow(refusal);
-    expect(() => parseCommand(["fixtures-up", pending])).toThrow(refusal);
-    expect(() => parseCommand(["fixtures-check", pending])).toThrow(refusal);
-    expect(parseCommand(["capture", pending]).states.map((state) => state.name)).toEqual([pending]);
+    expect(PENDING_SETS).not.toContain(state);
+    expect(existsSync(join(root, FIXTURES_FOLDER, state, "README.md"))).toBe(true);
+    expect(SET_STATES.map((each) => each.name)).toContain(state);
+    expect(statesOf(["all"]).map((each) => each.name)).toContain(state);
+    expect(statesOf(["all"], true).map((each) => each.name)).toContain(state);
+    for (const command of ["fixtures-up", "fixtures-check", "capture"]) {
+      expect(
+        parseCommand([command, state]).states.map((each) => each.namespace),
+        command,
+      ).toEqual(["freelens-capi-rollout-states"]);
+    }
     // `down` deletes the containers of its workload cluster, as of every capture.
     expect(DOWN_WORKLOADS.map((workload) => workload.name)).toContain("freelens-capi-rollout-states");
+  });
+
+  it("refuse a state whose set is not in the repository yet, saying how to capture it, and leave it to the capture alone", () => {
+    // PENDING_SETS is empty since rollout-states left it, so the case gives statesOf a list of its own, as PENDING_SETS
+    // holds the next set whose capture comes before its files.
+    const pending = ["rollout-states"];
+    const refusal =
+      "rollout-states has no set in the repository yet: pnpm e2e:fixtures:capture rollout-states captures it";
+
+    expect(() => statesOf(pending, false, pending)).toThrow(refusal);
+    expect(statesOf(["all"], false, pending).map((each) => each.name)).not.toContain("rollout-states");
+    expect(statesOf(["all"], false, pending)).toHaveLength(SET_STATES.length - 1);
+    expect(statesOf(["all"], true, pending).map((each) => each.name)).toContain("rollout-states");
+    expect(statesOf(pending, true, pending).map((each) => each.namespace)).toEqual(["freelens-capi-rollout-states"]);
+    // With the list of the scripts, which no longer holds it, every command takes it.
+    expect(statesOf(pending).map((each) => each.namespace)).toEqual(["freelens-capi-rollout-states"]);
   });
 });
 
@@ -3077,6 +3096,19 @@ describe("the state rollout-states (SPEC-0009, P14)", () => {
         paused,
       ),
     ).toBe(`MachineDeployment ${paused} carries no annotation ${REVISION}`);
+  });
+
+  it("holds its state on the files of the set as the capture wrote them, with the revision that its log printed", () => {
+    // The creations of the files are those of the real project, before the apply moves them (SPEC-0009, "Notes and
+    // deviations"), so the rule of the capture reads them as the capture did.
+    const objects = readFixtureSet(join(root, FIXTURES_FOLDER, "rollout-states"));
+    const captured = rolloutStatesDeployments("freelens-capi-rollout-states");
+
+    expect(rolloutStatesPending(objects, "freelens-capi-rollout-states")).toBeUndefined();
+    expect(rolloutStatesMissed(objects, "freelens-capi-rollout-states")).toBeUndefined();
+    expect(pausedRevisionRecord(objects, captured.paused)).toBe(
+      `MachineDeployment freelens-capi-rollout-states-paused carries ${REVISION} "": empty, the inference of fact 5 of SPEC-0009 holds`,
+    );
   });
 
   it("brings the real project into the state in the order that the controllers allow, and captures it once it holds", async () => {

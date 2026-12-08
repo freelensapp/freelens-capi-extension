@@ -1,0 +1,79 @@
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachineTemplate
+metadata:
+  creationTimestamp: "2025-12-31T23:58:11Z"
+  name: freelens-capi-rollout-states-control-plane
+  namespace: freelens-capi-rollout-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-rollout-states
+spec:
+  template:
+    spec:
+      backend:
+        docker: {}
+status:
+  capacity:
+    cpu: "4"
+    memory: 8Gi
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachineTemplate
+metadata:
+  creationTimestamp: "2025-12-31T23:58:11Z"
+  name: freelens-capi-rollout-states-on-delete
+  namespace: freelens-capi-rollout-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-rollout-states
+spec:
+  template:
+    spec:
+      backend:
+        docker: {}
+status:
+  capacity:
+    cpu: "4"
+    memory: 8Gi
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachineTemplate
+metadata:
+  creationTimestamp: "2025-12-31T23:58:11Z"
+  name: freelens-capi-rollout-states-paused
+  namespace: freelens-capi-rollout-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-rollout-states
+spec:
+  template:
+    spec:
+      backend:
+        docker: {}
+status:
+  capacity:
+    cpu: "4"
+    memory: 8Gi
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachineTemplate
+metadata:
+  creationTimestamp: "2025-12-31T23:58:11Z"
+  name: freelens-capi-rollout-states-percentages
+  namespace: freelens-capi-rollout-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-rollout-states
+spec:
+  template:
+    spec:
+      backend:
+        docker: {}
+status:
+  capacity:
+    cpu: "4"
+    memory: 8Gi

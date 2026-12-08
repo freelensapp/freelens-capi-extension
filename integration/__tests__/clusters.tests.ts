@@ -255,6 +255,9 @@ const EXPECTED: ExpectedRow[] = [
     stale: false,
     poolsUnknown: 0,
   },
+  // The set of SPEC-0009, P14, by the rows of `src/common/status/fixtures.test.ts`: Healthy and Idle, its `RollingOut`
+  // through parts none of which rolls out, one under `OnDelete` and one whose rollouts are paused.
+  { state: "rollout-states", health: "Healthy", tones: ["ok"], activities: ["Idle"], stale: false, poolsUnknown: 0 },
   // The Kamaji sets of SPEC-0028, by the rows of `src/common/status/fixtures.test.ts` (P1, P9): the activity Unknown,
   // for a control plane that writes none of the conditions of its activities, but while the Cluster is deleting; the
   // Provisioning of the workers of `kamaji-sleeping` and `kamaji-not-ready`, which holds within the 30 minutes of their

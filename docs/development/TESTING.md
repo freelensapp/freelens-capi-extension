@@ -292,6 +292,7 @@ state, so that the fixtures of every state can be on the first tier at once.
 | `machine-states`                | `freelens-capi-machine-states`        | Written by hand, from the controllers of the release: five Machines of one Cluster in the states of SPEC-0008, P9, which no capture can hold          |
 | `remediation`                   | `freelens-capi-remediation`           | Both workers marked for remediation with `maxInFlight` 1: one remediated, its deletion held by a hook of the scripts, the other deferred              |
 | `no-status`                     | `freelens-capi-no-status`             | One or two objects of each kind but the Docker kinds, as a user writes them, in a server-side dry run of their creation, the claim naming its Cluster |
+| `rollout-states`                | `freelens-capi-rollout-states`        | Three MachineDeployments: `clusterctl alpha rollout restart` of one under `OnDelete`, one paused, then asked to roll out, one with percentages        |
 
 The nine states of a Cluster with a KamajiControlPlane are states of the
 fixtures as these are, captured from the provider on a cluster of their own
@@ -382,6 +383,28 @@ KubeadmControlPlaneTemplate of its ClusterClass. The Machine of
 `machine-without-node` never gets a Node: the bootstrap template of its
 MachineSet gives kubelet a provider ID of its own, and the development provider
 sets the provider ID of a Node only when it has none. Their sets show both.
+
+`rollout-states` (SPEC-0009, P14) starts from the Cluster of
+`without-topology`, with three MachineDeployments in the place of its one, and
+waits for it to be healthy, 20 minutes at most. Then it asks for the rollouts of
+two of them at an instant that follows the creation of each of their
+MachineSets: `clusterctl alpha rollout restart` of the one under `OnDelete`,
+and, for the one of 1 replica, a patch of `spec.paused` to `true`, read back,
+then a patch of `spec.rollout.after` to the present second, the field that the
+restart writes, since the tool refuses a paused MachineDeployment. No template
+changes. It takes the set once, read twice alike, the first has an old
+MachineSet that holds both Machines and carries
+`cluster.x-k8s.io/disable-machine-create` `true` and a new one with none, the
+second has no new MachineSet, both report `RollingOut` `True` and their
+Machines `UpToDate` `False` with the line
+`* MachineDeployment spec.rolloutAfter expired`, and the third is at rest, 5
+minutes at most, and it stops at once when that state can no longer be reached.
+It logs the annotation `machinedeployment.clusters.x-k8s.io/revision` of the
+paused MachineDeployment, empty or not, also when it fails, from a reading made
+before the workload cluster goes; its first run logged it empty (SPEC-0009,
+"Notes and deviations"). On the first tier every object of the set is created at
+the apply, so a view and an expectation tell the old MachineSet from the new one
+by their revisions, never by their creation.
 
 `machine-pool-without-machines` is written by hand. It starts from the set of
 `machine-pools`, in a namespace of its own and with the names of its own
@@ -598,17 +621,18 @@ of the host on the fixtures of every state (SPEC-0008, "Tests", "In Freelens,
 on the definitions and the fixtures"; `AGENTS.md`, "Workflows", says what each
 of its cases checks). It expects what
 `integration/__tests__/machine-expectations.ts` writes by hand: the default
-order of the 51 Machines of the 23 sets that hold some, the rows of the sets
+order of the 57 Machines of the 24 sets that hold some, the rows of the sets
 whose Machines it opens, `healthy`, `machine-without-node`, `provisioning`,
-`deleting` and `machine-states`, and, of the details, the tone of the time left
-of the certificates, the state of each stage of a deletion and the lines of the
-Pods that hold a drain; the Cluster and the Role of every row it compares with
-the Machines that it reads back from the cluster through the scripts, every
-other cell of every row, 51 of 23 sets, the Status among them, with what the
-model and the cells give the objects read back, in one `kubectl get` of the
-kinds of the rows (`modelRows` of `machines-checks.ts`), and the
-sections that the details of a Machine show with those that the file of the
-Machine gives it by the rules of SPEC-0008, "The details".
+`deleting`, `machine-states` and `rollout-states`, and, of the details, the
+tone of the time left of the certificates, the state of each stage of a
+deletion and the lines of the Pods that hold a drain; the Cluster and the Role
+of every row it compares with the Machines that it reads back from the cluster
+through the scripts, every other cell of every row, 57 of 24 sets, the Status
+among them, with what the model and the cells give the objects read back, in
+one `kubectl get` of the kinds of the rows (`modelRows` of
+`machines-checks.ts`), and the sections that the details of a Machine show with
+those that the file of the Machine gives it by the rules of SPEC-0008, "The
+details".
 
 It is no part of `pnpm test:integration`. It runs through
 `vitest.integration-machines.config.ts`, with `pnpm test:integration:machines`,
@@ -954,10 +978,12 @@ outside the window. P12 lists those screenshots.
   its end, and checks last that the frames sent no request but a GET, to any
   group, but `POST /api/metrics`, and that every object of the fixtures kept
   its version. The places, eight with the two of the Machines, share 15 minutes
-  of the 25 of the step, 13 while they were six, each a
-  minute and a share by its number of entries, each limit more than one and a
-  half times what the place took in a run with those entries, 243 seconds for
-  the eight together on a workstation; with them the other sessions of the step
+  of the 25 of the step, 13 while they were six, each a minute and a share by
+  its number of entries, each limit more than one and a half times what the
+  place took in the last run measured, which had 95 entries, two fewer than the
+  97 of the walk since the set `rollout-states`, until a run with the 97 is
+  measured (SPEC-0009, "Notes and deviations"), 243 seconds for the eight
+  together on a workstation; with them the other sessions of the step
   have 600 seconds, which is why the restricted session runs in a step of its
   own ("Continuous integration"): a place opens no entry once it
   is 30 seconds from its limit, names those that it did not open, and fails,
