@@ -11,7 +11,7 @@
   "clusterApi": {
     "datasource": "github-releases",
     "depName": "kubernetes-sigs/cluster-api",
-    "version": "v1.14.4",
+    "version": "v1.15.0",
     "commit": "4356c154f4a76b8939748ef7ebc2d0793ffe47e8",
     "workloadKubernetesVersion": "v1.37.0",
     "workloadKubernetesUpgradeFrom": "v1.36.4",
