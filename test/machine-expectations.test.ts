@@ -6,17 +6,27 @@
 // fixtures.
 
 import { describe, expect, it } from "vitest";
-import { DEFAULT_ORDER, EXPECTED_MACHINES, MACHINE_STATES } from "../integration/__tests__/machine-expectations";
+import {
+  DEFAULT_ORDER,
+  EXPECTED_MACHINES,
+  EXPECTED_STATUSES,
+  MACHINE_STATES,
+} from "../integration/__tests__/machine-expectations";
 import { indexContext, machineRowOf, StatusMemo } from "../src/common/views/context";
 import { rowCells } from "../src/common/views/machine-cells";
+import { machineDetailsOf } from "../src/common/views/machine-details";
 import { NO_READS, reduceReads } from "../src/common/views/read-state";
+import { MACHINE_DETAIL_WORDS, STAGE_STATE_WORDS } from "../src/common/views/words";
 import { CAPTURE, fixtureSet, ofKind, STATES } from "./fixture-sets";
 import { READ_NO_DEPLOYMENT } from "./provider-sources";
 
 import type { KubeObject } from "../e2e/scripts/fixtures.mts";
 import type { ExpectedMachine } from "../integration/__tests__/machine-expectations";
-import type { MachineRow } from "../src/common/views/context";
+import type { MessageLineView } from "../src/common/views/cluster-details";
+import type { ContextIndex, MachineRow, ProviderKindObjects } from "../src/common/views/context";
+import type { MachineDetails } from "../src/common/views/machine-details";
 import type { ReadEvent } from "../src/common/views/read-state";
+import type { ResolvedReference } from "../src/common/views/references";
 
 const MINUTE = 60 * 1000;
 
@@ -50,18 +60,45 @@ function applied(objects: readonly KubeObject[]): KubeObject[] {
   }));
 }
 
-// The rows of the Machines of objects, every kind of the page read in their namespaces, evaluated at a time.
-function rowsOf(objects: readonly KubeObject[], now: number): MachineRow[] {
+// The kinds of a provider that the page reads for the details of a Machine (SPEC-0008, "What the view reads"; P5, P8),
+// by `group/kind`, with the plural of each definition: the KubeadmControlPlane, whose threshold the certificates read,
+// and the DevMachine, the infrastructure machine of the sets. The page reads no KubeadmConfig, which the details open at
+// its node in the tree (SPEC-0008, "Notes and deviations").
+const PROVIDER_KINDS = {
+  KubeadmControlPlane: { group: "controlplane.cluster.x-k8s.io", plural: "kubeadmcontrolplanes" },
+  DevMachine: { group: "infrastructure.cluster.x-k8s.io", plural: "devmachines" },
+} as const;
+
+function providerKind(objects: readonly KubeObject[], kind: keyof typeof PROVIDER_KINDS): ProviderKindObjects {
+  const { group, plural } = PROVIDER_KINDS[kind];
+  const resolution: ResolvedReference = {
+    state: "resolved",
+    reference: { apiGroup: group, kind, name: "" },
+    apiVersion: `${group}/v1beta2`,
+    plural,
+    contract: "v1beta2",
+    provider: kind === "DevMachine" ? "infrastructure-docker" : "control-plane-kubeadm",
+  };
+
+  return { key: kind, items: objects.filter((object) => object.kind === kind) as never[], resolution };
+}
+
+// The index of the context of the page over objects, every kind of the page read in their namespaces, with the
+// control planes that the Clusters name when the details read them.
+function contextOf(objects: readonly KubeObject[], withControlPlanes: boolean): ContextIndex {
   const namespaces = [...new Set(objects.map((object) => object.metadata.namespace ?? ""))];
+  const kinds = withControlPlanes ? [...KINDS, ...Object.keys(PROVIDER_KINDS)] : KINDS;
   const events: ReadEvent[] = [
     { type: "filter-changed", namespaces, selectedAll: false },
-    ...KINDS.flatMap((kind, id): ReadEvent[] => [
+    ...kinds.flatMap((kind, id): ReadEvent[] => [
       { type: "load-started", kind, id, namespaces },
       { type: "load-ended", kind, id, overWholeCluster: false, followed: true, at: CAPTURE },
     ]),
   ];
   const items = (kind: string) => objects.filter((object) => object.kind === kind) as never[];
-  const index = indexContext({
+  const controlPlane = providerKind(objects, "KubeadmControlPlane");
+
+  return indexContext({
     reads: events.reduce(reduceReads, NO_READS),
     clusters: { key: "Cluster", items: items("Cluster") },
     machines: { key: "Machine", items: items("Machine") },
@@ -71,8 +108,15 @@ function rowsOf(objects: readonly KubeObject[], now: number): MachineRow[] {
     healthChecks: { key: "MachineHealthCheck", items: items("MachineHealthCheck") },
     clusterClasses: { key: "ClusterClass", items: items("ClusterClass") },
     providers: READ_NO_DEPLOYMENT,
-    controlPlanes: new Map(),
+    controlPlanes: withControlPlanes
+      ? new Map([[`${PROVIDER_KINDS.KubeadmControlPlane.group}/KubeadmControlPlane`, controlPlane]])
+      : new Map(),
   });
+}
+
+// The rows of the Machines of objects, every kind of the page read in their namespaces, evaluated at a time.
+function rowsOf(objects: readonly KubeObject[], now: number): MachineRow[] {
+  const index = contextOf(objects, false);
   const memo = new StatusMemo();
 
   return [...index.objects.machines.items].map((machine) => machineRowOf(index, machine, now, memo));
@@ -95,6 +139,13 @@ function written(row: MachineRow): ExpectedMachine {
     condition: cells.health.mark?.word ?? "N/A",
     activities: cells.activity.marks.map((activity) => activity.word),
   };
+}
+
+// What the list shows of an expected Machine, the fields of the details left out.
+function listed(machine: ExpectedMachine): ExpectedMachine {
+  const { certificates: _certificates, stages: _stages, drainLines: _drainLines, ...row } = machine;
+
+  return row;
 }
 
 // The order that the host gives the list from the Cluster column, a triple that it compares part by part (P3).
@@ -156,7 +207,7 @@ describe("the rows that the session of the Machines expects", () => {
     (state) => {
       const rows = rowsOf(fixtureSet(state), CAPTURE).sort(byClusterColumn);
 
-      expect(rows.map(written)).toEqual(EXPECTED_MACHINES[state]);
+      expect(rows.map(written)).toEqual(EXPECTED_MACHINES[state].map(listed));
     },
   );
 
@@ -167,8 +218,35 @@ describe("the rows that the session of the Machines expects", () => {
         const rows = rowsOf(applied(fixtureSet(state)), now).sort(byClusterColumn);
 
         expect(rows.map(written), `${(now - CAPTURE) / MINUTE} minutes after the apply`).toEqual(
-          EXPECTED_MACHINES[state],
+          EXPECTED_MACHINES[state].map(listed),
         );
+      }
+    },
+  );
+
+  it("have a Status written by hand for every Machine of every row, and for no other", () => {
+    expect(Object.keys(EXPECTED_STATUSES)).toEqual(Object.keys(EXPECTED_MACHINES));
+    for (const [state, machines] of Object.entries(EXPECTED_MACHINES)) {
+      expect(Object.keys(EXPECTED_STATUSES[state]), state).toEqual(machines.map((machine) => machine.name));
+    }
+  });
+
+  it.each(Object.keys(EXPECTED_MACHINES))(
+    "carry on %s the Status that the cells give each Machine, the headline of its Ready, at the capture and at any time of the window of a session",
+    (state) => {
+      const statuses = (objects: readonly KubeObject[], now: number) =>
+        Object.fromEntries(
+          rowsOf(objects, now)
+            .sort(byClusterColumn)
+            .map((row) => [row.machine.metadata.name, rowCells(row).status.text]),
+        );
+
+      expect(statuses(fixtureSet(state), CAPTURE)).toEqual(EXPECTED_STATUSES[state]);
+      for (const now of WINDOW) {
+        expect(
+          statuses(applied(fixtureSet(state)), now),
+          `${(now - CAPTURE) / MINUTE} minutes after the apply`,
+        ).toEqual(EXPECTED_STATUSES[state]);
       }
     },
   );
@@ -187,6 +265,155 @@ describe("the rows that the session of the Machines expects", () => {
       condition: "Unhealthy",
       activities: ["Idle"],
     });
+  });
+});
+
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+// The duration of the host, in the compact form in which `Common.Util.formatDuration` writes it at Freelens 2.1.0, for
+// the two ranges that a time left of the fixtures takes: from 2 to 8 days the days and the hours, the hours left out
+// at 0, with no space; from 8 days to 2 years the days alone.
+function hostDays(milliseconds: number): string {
+  const days = Math.floor(milliseconds / DAY);
+  const hours = Math.floor(milliseconds / HOUR) % 24;
+
+  if (days < 2 || days >= 700) throw new Error(`no time left of the fixtures lasts ${milliseconds} ms`);
+  return days < 8 && hours > 0 ? `${days}d${hours}h` : `${days}d`;
+}
+
+// The time left of the certificates as the page writes it at a time: "in <duration>", or "expired <duration> ago".
+function leftWords(details: MachineDetails, now: number): string {
+  const text = details.certificates?.expiresAt?.state === "written" ? details.certificates.expiresAt.text : "";
+  const left = Date.parse(text) - now;
+
+  return left > 0 ? `in ${hostDays(left)}` : `expired ${hostDays(-left)} ago`;
+}
+
+function linesIn(lines: readonly MessageLineView[]): MessageLineView[] {
+  return lines.flatMap((line) => [line, ...linesIn(line.children)]);
+}
+
+type DetailFields = Pick<ExpectedMachine, "certificates" | "stages" | "drainLines">;
+
+// What the details give a Machine, as the expectations write it: the certificates whose time left takes a tone, with
+// the time left at a time; the word of the state of each stage of a deletion; and the bullets of the message of a
+// drain in progress, the Pods that hold it.
+function detailFields(details: MachineDetails, now: number): DetailFields {
+  const { certificates, deletion } = details;
+  const threshold = certificates?.threshold.state === "days" ? certificates.threshold.days : undefined;
+  const drain = deletion?.stages.find((stage) => stage.id === "drain" && stage.state === "in-progress");
+  const drainLines = drain === undefined ? 0 : linesIn(drain.lines).filter((line) => line.bullet).length;
+
+  return {
+    ...(certificates?.tone === undefined
+      ? {}
+      : {
+          certificates: {
+            tone: certificates.tone as "warning" | "error",
+            left: leftWords(details, now),
+            threshold: threshold === undefined ? "" : MACHINE_DETAIL_WORDS.rolledBefore(threshold),
+          },
+        }),
+    ...(deletion === undefined
+      ? {}
+      : { stages: Object.fromEntries(deletion.stages.map((stage) => [stage.id, STAGE_STATE_WORDS[stage.state]])) }),
+    ...(drainLines === 0 ? {} : { drainLines }),
+  };
+}
+
+function expectedFields(machine: ExpectedMachine): DetailFields {
+  const { certificates, stages, drainLines } = machine;
+
+  return {
+    ...(certificates === undefined ? {} : { certificates }),
+    ...(stages === undefined ? {} : { stages }),
+    ...(drainLines === undefined ? {} : { drainLines }),
+  };
+}
+
+// The details of every Machine of a set that the expectations write, by its name, as the page gives them at a time:
+// every kind of the page read, its control planes and its infrastructure machines among them (P8).
+function detailsOf(objects: readonly KubeObject[], now: number): Map<string, MachineDetails> {
+  const index = contextOf(objects, true);
+  const memo = new StatusMemo();
+  const machines = new Map([[`${PROVIDER_KINDS.DevMachine.group}/DevMachine`, providerKind(objects, "DevMachine")]]);
+
+  return new Map(
+    [...index.objects.machines.items].map((machine) => [
+      machine.metadata.name,
+      machineDetailsOf(index, machineRowOf(index, machine, now, memo), now, machines),
+    ]),
+  );
+}
+
+describe("the details that the session of the Machines expects (P5, P6, P9)", () => {
+  it.each(Object.keys(EXPECTED_MACHINES))(
+    "are what the sections give every Machine of %s at the capture, the time left aside",
+    (state) => {
+      const details = detailsOf(fixtureSet(state), CAPTURE);
+
+      for (const machine of EXPECTED_MACHINES[state]) {
+        const read = details.get(machine.name);
+        const { certificates, ...expected } = expectedFields(machine);
+
+        expect(read, machine.name).toBeDefined();
+        if (read === undefined) continue;
+
+        const { certificates: readCertificates, ...fields } = detailFields(read, CAPTURE);
+        // The tone and the threshold, which the capture and the window share.
+        const toned = (written: DetailFields["certificates"]) =>
+          written === undefined ? undefined : { tone: written.tone, threshold: written.threshold };
+
+        expect(fields, machine.name).toEqual(expected);
+        expect(toned(readCertificates), machine.name).toEqual(toned(certificates));
+      }
+    },
+  );
+
+  it.each(Object.keys(EXPECTED_MACHINES))(
+    "hold on %s at any time of the window of a session, the time left as the page writes it",
+    (state) => {
+      for (const now of WINDOW) {
+        const details = detailsOf(applied(fixtureSet(state)), now);
+
+        for (const machine of EXPECTED_MACHINES[state]) {
+          const read = details.get(machine.name);
+
+          expect(
+            read && detailFields(read, now),
+            `${machine.name}, ${(now - CAPTURE) / MINUTE} minutes after the apply`,
+          ).toEqual(expectedFields(machine));
+        }
+      }
+    },
+  );
+
+  it("read the certificates of the set 20 days before their date and 2 days past it, against a threshold of 30 days", () => {
+    const { certificatesSoon, certificatesExpired } = MACHINE_STATES.machines;
+    const atCapture = detailsOf(fixtureSet(MACHINE_STATES.state), CAPTURE);
+    const inWindow = detailsOf(applied(fixtureSet(MACHINE_STATES.state)), CAPTURE + 25 * MINUTE);
+
+    for (const details of [atCapture, inWindow]) {
+      expect(details.get(certificatesSoon)?.certificates).toMatchObject({
+        tone: "warning",
+        threshold: { state: "days", days: 30 },
+        why: undefined,
+      });
+      expect(details.get(certificatesExpired)?.certificates).toMatchObject({
+        tone: "error",
+        threshold: { state: "days", days: 30 },
+        why: undefined,
+      });
+    }
+    // The page says the days at the capture as it does in the window, the date of the first a day nearer once a moment
+    // has passed.
+    expect(leftWords(atCapture.get(certificatesSoon) as MachineDetails, CAPTURE)).toBe("in 20d");
+    expect(leftWords(atCapture.get(certificatesExpired) as MachineDetails, CAPTURE)).toBe("expired 2d ago");
+    expect(leftWords(inWindow.get(certificatesSoon) as MachineDetails, CAPTURE + 25 * MINUTE)).toBe("in 19d");
+    expect(leftWords(inWindow.get(certificatesExpired) as MachineDetails, CAPTURE + 25 * MINUTE)).toBe(
+      "expired 2d ago",
+    );
   });
 });
 

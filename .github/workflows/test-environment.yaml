@@ -32,6 +32,8 @@ on:
       - integration/__tests__/expected-refusals.ts
       - integration/__tests__/extension-helpers.ts
       - integration/__tests__/extension-pages.ts
+      - integration/__tests__/machines-page.ts
+      - integration/__tests__/machines-real.tests.ts
       - integration/__tests__/overview-real.tests.ts
       - integration/__tests__/pre-review-real.tests.ts
       - integration/__tests__/pre-review-walk.ts
@@ -465,12 +467,17 @@ jobs:
           package-manager-cache: false
 
       # The sessions of the real tier in Freelens dev (SPEC-0004, "With the real project"; SPEC-0005, "With the real
-      # project"; SPEC-0006, "With the real project"): the view, the tree of a Cluster and the overview against
-      # clusterctl, the overview against `clusterctl upgrade plan` too, and S6 with the Sveltos extension, which open
-      # the cluster of the real project through the profile and reach it through the scripts, which check the target
-      # before every request. They write only to that cluster: a label on freelens-capi-md and the definitions of
-      # Sveltos, which they remove at their end. The sessions are deterministic, so a failure is not retried; they wait
-      # for the objects of the real project that its controllers still write, five minutes at most for each wait. A
+      # project"; SPEC-0006, "With the real project"; SPEC-0008, "With the real project"): the view, the tree of a
+      # Cluster and the overview against clusterctl, the overview against `clusterctl upgrade plan` too, the Machines
+      # against kubectl, and S6 with the Sveltos extension, which open the cluster of the real project through the
+      # profile and reach it through the scripts, which check the target before every request. They write only to that
+      # cluster: a label on freelens-capi-md and the definitions of Sveltos, which they remove at their end, and the two
+      # hooks of the scripts on a worker of freelens-capi-md, which the session of the Machines deletes and its
+      # MachineDeployment replaces, ten minutes at most: the configuration runs that session last, so that no other
+      # session of the tier runs over its deletion, and a case of it that failed still waits at its end until the
+      # Cluster reports what it reported before. The sessions are deterministic, so a failure is not retried;
+      # they wait for the objects of the real project that its controllers still write, five minutes at most for each
+      # wait. A
       # step that reaches its limit fails, as a case that reaches its own does, and loses the report of the sessions
       # after it, which a run of one file gives again.
       - name: Run the sessions of the real tier in Freelens dev

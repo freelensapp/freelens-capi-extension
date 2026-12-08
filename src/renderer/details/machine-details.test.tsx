@@ -2,6 +2,7 @@
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EXPECTED_MACHINES, MACHINE_STATES } from "../../../integration/__tests__/machine-expectations";
 import { TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations";
 import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
 import { Common, host, Renderer } from "../../../test/freelens-extensions";
@@ -38,10 +39,11 @@ import type { MachineLinks, MachineSource } from "./machine-details";
 // The cases of SPEC-0008, "Tests", "Unit", `machine-details.test.tsx`: the sections of the details of a Machine from
 // the fixtures, each left out when empty and inside its error boundary; the "More" of the Node section and the copy of
 // the provider ID; the time left of the certificates and the stages of a deletion as the component words them, from
-// made-up sections, since the fixtures hold no certificate near its date and no drain (the fixture set of P9 comes with
-// the third pull request); the shared sections of P1 equal between the page, the panel and the tree for the same
-// Machine, and the targets of their links different; and the states of a view of one Machine. What the sections hold
-// is the case of `machine-details.test.ts`; these cases render it.
+// the fixture set of P9, `machine-states`, which holds the certificates within the threshold and expired and a drain in
+// progress, and from made-up sections for the shapes that no fixture holds; the sections of the five Machines of that
+// set; the shared sections of P1 equal between the page, the panel and the tree for the same Machine, the draining one
+// of the set among them, and the targets of their links different; and the states of a view of one Machine. What the
+// sections hold is the case of `machine-details.test.ts`; these cases render it.
 
 const EXTENSION = new Renderer.LensExtension({
   name: "@freelensapp/capi-extension",
@@ -52,6 +54,18 @@ const WORKER = `${HEALTHY}-md-0-m9x7h-m5gtb-2xxxg`;
 const CONTROL_PLANE = `${HEALTHY}-d2lgq-zqlcx`;
 const MACHINE_SET = `${HEALTHY}-md-0-m9x7h-m5gtb`;
 const machineId = (name: string) => `cluster.x-k8s.io/Machine/${name}`;
+const DAY = 86_400_000;
+
+// The set of P9, its five Machines, and what the session of the Machines expects of each.
+const P9 = MACHINE_STATES.state;
+const { certificatesSoon, certificatesExpired, outdated, nodeGone, draining } = MACHINE_STATES.machines;
+
+function expectedOf(name: string) {
+  const machine = EXPECTED_MACHINES[P9].find((each) => each.name === name);
+
+  if (machine === undefined) throw new Error(`No expectation of ${name}`);
+  return machine;
+}
 
 interface View {
   readonly tree: ClusterTree;
@@ -603,29 +617,23 @@ describe("the Node section (SPEC-0008, The details, 4; Keyboard and focus)", () 
     expect(sectionIds()).toContain("capi-machine-section-node");
   });
 
-  it("shows the mark Gone, in the tone of an error, before the name of a Node that was deleted, with the message of NodeHealthy", () => {
-    const view = stateView("healthy");
-    const { row, details } = machineOf(view, WORKER);
+  it("shows the mark Gone, in the tone of an error, before the name of a Node that was deleted, with the message of NodeHealthy, from the set of P9", () => {
+    const view = stateView(P9);
+    const { row, details } = machineOf(view, nodeGone);
 
-    if (details.node.state !== "node") throw new Error("The Machine has no Node");
-    sections(row, {
-      ...details,
-      node: {
-        ...details.node,
-        gone: { lines: [{ text: "Node is deleted", bullet: false, children: [], subject: undefined }] },
-      },
-    });
+    sections(row, details);
 
     const gone = screen.getByTestId("capi-machine-node-gone");
 
     expect(gone.dataset.word).toBe("Gone");
     expect(gone.dataset.tone).toBe("error");
-    expect(valueOf("capi-machine-node-name")).toBe(`Gone${WORKER}Node is deleted`);
+    expect(valueOf("capi-machine-node-name")).toBe(
+      `Gone${nodeGone}Node ${nodeGone} has been deleted while the Machine still exists`,
+    );
   });
 });
 
 describe("the time left of the certificates (SPEC-0008, The details, 6; P5)", () => {
-  const DAY = 86_400_000;
   const at = (offset: number) => ({ state: "written", text: new Date(CAPTURE + offset).toISOString() }) as const;
 
   function certificates(section: CertificatesSection) {
@@ -635,18 +643,43 @@ describe("the time left of the certificates (SPEC-0008, The details, 6; P5)", ()
     sections(row, { ...details, certificates: section });
   }
 
-  it("says in how long they expire, as the host writes a duration, in the tone of a warning within the threshold of the control plane, which it names", () => {
-    certificates({ expiresAt: at(20 * DAY), tone: "warning", threshold: { state: "days", days: 30 }, why: undefined });
+  function ofTheSet(name: string) {
+    const view = stateView(P9);
+    const { row, details } = machineOf(view, name);
+
+    sections(row, details);
+  }
+
+  it("says in how long they expire, as the host writes a duration, in the tone of a warning within the threshold of the control plane, which it names, from the set of P9", () => {
+    ofTheSet(certificatesSoon);
 
     const left = screen.getByTestId("capi-machine-certificates-left");
 
     expect(left.textContent).toBe(`in ${Common.Util.formatDuration(20 * DAY)}`);
+    expect(left.dataset.tone).toBe(expectedOf(certificatesSoon).certificates?.tone);
     expect(left.dataset.tone).toBe("warning");
     expect(valueOf("capi-machine-certificates-threshold")).toBe("rolled 30 days before");
-    expect(valueOf("capi-machine-certificates-expiry")).toContain(new Date(CAPTURE + 20 * DAY).toISOString());
+    expect(valueOf("capi-machine-certificates-threshold")).toBe(expectedOf(certificatesSoon).certificates?.threshold);
+    expect(valueOf("capi-machine-certificates-expiry")).toContain("2026-01-21T00:00:00Z");
+    expect(screen.queryByTestId("capi-machine-certificates-why")).toBeNull();
   });
 
-  it("says for how long they have expired, in the tone of an error", () => {
+  it("says for how long they have expired, in the tone of an error, with the threshold of the control plane, from the set of P9", () => {
+    ofTheSet(certificatesExpired);
+
+    const left = screen.getByTestId("capi-machine-certificates-left");
+
+    expect(left.textContent).toBe(`expired ${Common.Util.formatDuration(2 * DAY)} ago`);
+    expect(left.dataset.tone).toBe(expectedOf(certificatesExpired).certificates?.tone);
+    expect(left.dataset.tone).toBe("error");
+    expect(valueOf("capi-machine-certificates-threshold")).toBe(
+      expectedOf(certificatesExpired).certificates?.threshold,
+    );
+    expect(valueOf("capi-machine-certificates-expiry")).toContain("2025-12-30T00:00:00Z");
+  });
+
+  it("says for how long they have expired, in the tone of an error, and no threshold where the control plane sets none", () => {
+    // Made up: no set holds certificates past their date under a control plane that sets no threshold.
     certificates({ expiresAt: at(-2 * DAY), tone: "error", threshold: { state: "none" }, why: undefined });
 
     const left = screen.getByTestId("capi-machine-certificates-left");
@@ -948,6 +981,117 @@ describe("the stages of a deletion (SPEC-0008, The details, 7; P6)", () => {
   });
 });
 
+describe("the sections of the five Machines of the set of P9 (SPEC-0008, P4 to P6, P9)", () => {
+  function ofTheSet(name: string): MachineDetails {
+    const view = stateView(P9);
+    const { row, details } = machineOf(view, name);
+
+    sections(row, details);
+    return details;
+  }
+
+  const CONTROL_PLANE_SECTIONS = [
+    "capi-details-section-status",
+    "capi-machine-section-place",
+    "capi-machine-section-node",
+    "capi-machine-section-versions",
+    "capi-machine-section-certificates",
+    "capi-machine-section-bootstrap",
+    "capi-machine-section-infrastructure",
+    "capi-machine-section-gates",
+    "capi-details-section-conditions",
+  ];
+  const WORKER_SECTIONS = [
+    "capi-details-section-status",
+    "capi-machine-section-place",
+    "capi-machine-section-node",
+    "capi-machine-section-versions",
+    "capi-machine-section-bootstrap",
+    "capi-machine-section-infrastructure",
+    "capi-details-section-conditions",
+  ];
+
+  it.each([
+    [certificatesSoon, CONTROL_PLANE_SECTIONS],
+    [certificatesExpired, CONTROL_PLANE_SECTIONS],
+    [outdated, WORKER_SECTIONS],
+    [nodeGone, WORKER_SECTIONS],
+    [draining, [...WORKER_SECTIONS.slice(0, 4), "capi-machine-section-deletion", ...WORKER_SECTIONS.slice(4)]],
+  ])("show %s with the sections that it has, each left out when it has nothing to show", (name, ids) => {
+    ofTheSet(name);
+
+    expect(sectionIds()).toEqual(ids);
+    expect(valueOf("capi-machine-place-cluster")).toBe(MACHINE_STATES.cluster);
+    expect(valueOf("capi-machine-place-role")).toBe(expectedOf(name).role);
+    expect(screen.queryByTestId("capi-details-section-error")).toBeNull();
+    expect(Common.logger.error).not.toHaveBeenCalled();
+  });
+
+  it("show the control plane Machines Not up to date, with the first line of UpToDate, and the time left of their certificates in the tone that the session expects", () => {
+    for (const [name, words] of [
+      [certificatesSoon, `in ${Common.Util.formatDuration(20 * DAY)}`],
+      [certificatesExpired, `expired ${Common.Util.formatDuration(2 * DAY)} ago`],
+    ]) {
+      ofTheSet(name);
+
+      const mark = screen.getByTestId("capi-machine-version-mark");
+      const left = screen.getByTestId("capi-machine-certificates-left");
+
+      expect(mark.dataset.word, name).toBe(expectedOf(name).version.mark);
+      expect(mark.dataset.tone, name).toBe("warning");
+      expect(valueOf("capi-machine-version-reported"), name).toBe(
+        "Not up to datev1.37.0* Certificates will expire soon",
+      );
+      expect(left.textContent, name).toBe(words);
+      expect(left.dataset.tone, name).toBe(expectedOf(name).certificates?.tone);
+      expect(valueOf("capi-machine-certificates-threshold"), name).toBe(expectedOf(name).certificates?.threshold);
+      cleanup();
+    }
+  });
+
+  it("show the worker whose kubelet reports v1.36.4 with both versions and the mark Updating, with the message of UpToDate", () => {
+    ofTheSet(outdated);
+
+    const mark = screen.getByTestId("capi-machine-version-mark");
+
+    expect(valueOf("capi-machine-version-wanted")).toBe("v1.37.0");
+    expect(valueOf("capi-machine-version-reported")).toBe(
+      "Updatingv1.36.4* Node.status.nodeInfo.kubeletVersion v1.36.4, v1.37.0 required",
+    );
+    expect([mark.dataset.word, mark.dataset.tone]).toEqual([expectedOf(outdated).version.mark, "info"]);
+    expect(valueOf("capi-machine-node-name")).toBe(outdated);
+  });
+
+  it("show the draining worker with its stages in the states that the session expects, the drain in progress since its start with no limit, and the Pods that hold it line by line", () => {
+    const details = ofTheSet(draining);
+    const states = screen.getAllByTestId("capi-machine-stage-state");
+    const drain = screen.getAllByTestId("capi-machine-stage")[1];
+    const start = "2025-12-31T23:59:48Z";
+    const expected = expectedOf(draining);
+
+    expect(Object.fromEntries(states.map((state) => [state.dataset.stage, state.textContent]))).toEqual({
+      ...expected.stages,
+      drain: `DrainingNode, ${expected.stages?.drain}`,
+    });
+    expect(states.map((state) => state.dataset.stage)).toEqual(Object.keys(expected.stages ?? {}));
+    expect(valueOf("capi-machine-deletion-started")).toBe(`${start}, ${start}`);
+    expect(drain.querySelector(".value")?.textContent).toBe(
+      `DrainingNode, in progress since ${start}, ${start}, no limit` +
+        `Drain not completed yet (started at ${start}):` +
+        "* Pod default/web-5b7c9d6f48-q2m7x: deletionTimestamp set, but still not removed from the Node" +
+        "* Pod default/store-0: cannot evict pod as it would violate the pod's disruption budget. The disruption budget store needs 1 healthy pods and has 1 currently",
+    );
+    // The Pods, each a bullet line of its own after the head of the message.
+    const lines = [...drain.querySelectorAll("li")].map((line) => line.textContent ?? "");
+
+    expect(lines.filter((line) => line.startsWith("* Pod "))).toHaveLength(expected.drainLines ?? 0);
+    expect(lines).toHaveLength(1 + (expected.drainLines ?? 0));
+    expect(details.deletion?.stages.map((stage) => stage.id)).toEqual(Object.keys(expected.stages ?? {}));
+    // The Status says no health of a deleting Machine.
+    expect(screen.getByTestId("capi-details-health").textContent).toBe("N/A");
+  });
+});
+
 describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1)", () => {
   const settle = async () => {
     for (let turn = 0; turn < 4; turn++) await act(async () => undefined);
@@ -956,17 +1100,27 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
   // A worker, which a MachineSet owns, and a control plane Machine, which a KubeadmControlPlane owns and which has
   // its Certificates and its readiness gates.
   it.each([
-    ["a worker Machine", WORKER, `cluster.x-k8s.io/MachineSet/${MACHINE_SET}`, []],
+    ["a worker Machine", "healthy", WORKER, `cluster.x-k8s.io/MachineSet/${MACHINE_SET}`, []],
     [
       "a control plane Machine",
+      "healthy",
       CONTROL_PLANE,
       `controlplane.cluster.x-k8s.io/KubeadmControlPlane/${HEALTHY}-d2lgq`,
       ["capi-machine-section-certificates", "capi-machine-section-gates"],
     ],
+    // The draining worker of the set of P9, with its Deletion (SPEC-0008, P9).
+    [
+      "the draining Machine of the set of P9",
+      P9,
+      draining,
+      `cluster.x-k8s.io/MachineSet/${MACHINE_STATES.machineSet}`,
+      ["capi-machine-section-deletion"],
+    ],
   ])(
     "show %s alike, sections 2 and 4 to 11, and open different targets: the details of the Cluster and the tree at the node of the owner and of the KubeadmConfig from the page and the panel, nodes of the tree from the tree",
-    async (_which, machine, ownerNode, more) => {
-      const view = stateView("healthy");
+    async (_which, state, machine, ownerNode, more) => {
+      const HEALTHY = TREE_CLUSTERS[state];
+      const view = stateView(state);
       const source = sourceOf(view);
       const pageHost = hostOf();
       const panelHost = hostOf();
