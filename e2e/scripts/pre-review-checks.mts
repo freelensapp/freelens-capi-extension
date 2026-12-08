@@ -537,6 +537,24 @@ export function openedProblems(where: string, reference: Reference, opened: Open
       }
       case "page":
         return opened.page === "clusters" ? [] : [`${name} opened ${opened.page}, not the page of the Clusters`];
+      // The details of that Machine over the list of the page of the Machines, by their title (SPEC-0008, "Changes to
+      // the approved specs").
+      case "machine":
+        return opened.page === "machines" &&
+          opened.params.details === target &&
+          opened.title === `Machine: ${target.split("/")[1]}`
+          ? []
+          : [
+              `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details ?? "none"}, not the Machine ${target}`,
+            ];
+      // The page of the Machines with the filter by that Cluster, by its parameter, and no details over its list, by
+      // theirs (SPEC-0008, P2).
+      case "machines":
+        return opened.page === "machines" && opened.params.cluster === target && (opened.params.details ?? "") === ""
+          ? []
+          : [
+              `${name} opened ${opened.page} with the filter ${opened.params.cluster ?? "none"} and the details ${opened.params.details || "none"}, not the Machines of the Cluster ${target}`,
+            ];
       default:
         return [`${name} says that it opens "${reference.opens}", which is nothing that a button of the details opens`];
     }

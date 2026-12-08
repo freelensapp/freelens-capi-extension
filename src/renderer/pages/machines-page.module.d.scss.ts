@@ -17,5 +17,7 @@ declare const classNames: {
   readonly tooltip: "tooltip";
   readonly nameButton: "nameButton";
   readonly link: "link";
+  readonly chip: "chip";
+  readonly chipText: "chipText";
 };
 export = classNames;

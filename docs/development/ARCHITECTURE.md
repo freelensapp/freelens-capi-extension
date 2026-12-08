@@ -40,14 +40,28 @@ else:
   (SPEC-0005, P6);
 - for the page of the Machines, through the stores of the host as the
   dependent stores of its list, in the namespaces of the filter, the Clusters
-  and the MachineHealthChecks that the status model reads of a Machine, and the
-  bootstrap objects and the infrastructure machines that its Machines name,
-  each kind at the version that the contract label of its definition gives, of
-  which the view reads the names and the presence alone, so that a link to one
-  opens an object that is there (SPEC-0008, P8); the page holds the read of the
-  providers as the page of the Clusters does (SPEC-0006, P20); the owners of a
-  Machine, and the stores of the details of a Machine outside the namespaces of
-  the filter, come with the next pull requests of SPEC-0008 (P7);
+  and the MachineHealthChecks that the status model reads of a Machine; the
+  kinds that own a Machine, the MachineSets, the MachineDeployments and the
+  MachinePools, and the control planes that the Clusters read name, a
+  KubeadmControlPlane or the control plane of another provider at the version
+  that the contract label of its definition gives, which no model of a Machine
+  takes and the details of a Machine read: for its owner, for the threshold of
+  its certificates, the one field `spec.rollout.before.certificatesExpiryDays`
+  of a KubeadmControlPlane, and for what the controller skips of its deletion
+  (SPEC-0008, "What the view reads", P5, P6); and the bootstrap objects and the
+  infrastructure machines that its Machines name, each kind at the version
+  that the contract label of its definition gives, of which the details show
+  the name and the link alone, so that a link to one opens an object that is
+  there (SPEC-0008, P8); the page holds the read of the providers as the page
+  of the Clusters does (SPEC-0006, P20);
+- for the details of a Machine whose namespace the page does not read, the
+  same in that namespace alone, through stores of the extension's own, which
+  the host never holds: the Machines, the Clusters, the three kinds that own a
+  Machine, the KubeadmControlPlanes and the MachineHealthChecks, the control
+  plane of another provider that the Cluster of the Machine names, and the
+  bootstrap object and the infrastructure machine that this Machine alone
+  names; no ClusterClass, no infrastructure cluster and no TenantControlPlane
+  (SPEC-0008, P7; `src/renderer/reads/cluster-namespace-read.ts`);
 - the objects of the providers that those kinds reference, at the version
   that the contract label of their definition gives;
 - the definitions of those kinds, from the store of definitions of the host,
@@ -119,6 +133,17 @@ kubeconfig actions, which hand it only to the user who asked.
   and its ClusterClass, as one read whose kinds are a parameter; it shows the
   tree once the first load of each has ended, and its refresh loads every store
   again, keeping what they hold until each answers (SPEC-0005, P6, P13, P23).
+  The details of a Machine follow the same rule for one Machine: the page of
+  the Machines publishes its reads while it is mounted, with its Machines and
+  the objects of the providers that they name, and a view of one Machine whose
+  namespace those reads do not cover, or cover with a list of the Machines or
+  of the Clusters that the host does not follow (SPEC-0004, P34), reads through
+  the same read with the kinds of SPEC-0008, P7, named after the Machine, which
+  finds its Cluster from `spec.clusterName` once the Machines of the namespace
+  are read, and only then reads what the Machine and its Cluster name. A view of one Cluster takes the
+  reads of a mounted page only when they are those of a list of Clusters, since
+  the context of the page of the Machines holds no ClusterClass and no
+  infrastructure cluster (SPEC-0008, P7, "Notes and deviations").
 - **Another extension.** The extension knows that another extension is there
   from `Common.App.getEnabledExtensions()` of the extension API, the names of
   the packages of the enabled extensions, which is observable: a view reads it

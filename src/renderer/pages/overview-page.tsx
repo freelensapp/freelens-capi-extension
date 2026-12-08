@@ -89,7 +89,7 @@ import {
   StatusView,
 } from "./clusters-page-v1beta2";
 import styles from "./overview-page.module.scss";
-import { TREE_PAGE } from "./page-ids";
+import { MACHINES_PAGE, TREE_PAGE } from "./page-ids";
 
 import type { ReactNode } from "react";
 
@@ -1312,7 +1312,20 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
   };
   const openTree = (namespace: string, name: string, node?: string) =>
     void extension.navigate(TREE_PAGE, treeParams(namespace, name, node));
-  const host: ViewHost = { extension, openCluster: (namespace, name) => openDetails(namespace, name), openTree };
+  // The page of the Machines, at the details of one Machine or with the filter by a Cluster, from the rows of the
+  // details that name the Machines (SPEC-0008, P2, "Changes to the approved specs"); neither passes a parameter with
+  // an empty value (P2).
+  const openMachine = (namespace: string, name: string) =>
+    void extension.navigate(MACHINES_PAGE, { details: detailsAddressOf(namespace, name) });
+  const openMachines = (namespace: string, cluster: string) =>
+    void extension.navigate(MACHINES_PAGE, { cluster: detailsAddressOf(namespace, cluster) });
+  const host: ViewHost = {
+    extension,
+    openCluster: (namespace, name) => openDetails(namespace, name),
+    openTree,
+    openMachine,
+    openMachines,
+  };
   // The name that opened the details gets the focus back as they close (P11; SPEC-0004, P15); details that a row of the
   // list opened, with no name pressed, give it to the name in that row, searched in the list before the rest of the
   // page, so never to the same Cluster in "What is changing", which stands above the list.

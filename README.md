@@ -102,8 +102,9 @@ the whole cluster:
 | The kubeadm control plane                                                                       | `controlplane.cluster.x-k8s.io` | `kubeadmcontrolplanes`                                                                                   |
 | The control plane and the infrastructure cluster that a Cluster names, of any provider          | the group of each provider      | the plural of each kind                                                                                  |
 
-Every view, the overview, the page of the Clusters, the details of a Cluster and
-the tree of a Cluster, also reads, over the whole cluster and whatever
+Every view, the overview, the page of the Clusters, the details of a Cluster,
+the tree of a Cluster, the page of the Machines and the details of a Machine,
+also reads, over the whole cluster and whatever
 namespaces the filter selects, what tells whether the controller of each
 provider runs: the Deployments that carry the label `cluster.x-k8s.io/provider`,
 of which it reads the label and the availability alone, and the objects of the
@@ -150,6 +151,25 @@ the namespace that the class reference of the Cluster names, each needing
 | The addresses that the objects of the Cluster claim                                                                                        | `ipam.cluster.x-k8s.io`      | `ipaddressclaims`, `ipaddresses`                    |
 | The objects of the providers that the objects of the Cluster name: infrastructure machines and machine pools, templates, bootstrap configs | the group of each provider   | the plural of each kind                             |
 
+The page of the Machines reads these, in the namespaces that the namespace
+filter selects, or over the whole cluster when it selects every namespace, and
+the details of a Machine read them in the namespace of the Machine alone,
+whatever namespaces the filter selects, each needing `get`, `list` and `watch`
+there:
+
+| Read                                                                                               | Group                      | Resources                                                                              |
+| -------------------------------------------------------------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------- |
+| The Machines, the rows of the page                                                                 | `cluster.x-k8s.io`         | `machines`                                                                             |
+| What the status and the place of a Machine rest on: its Cluster, its owner and its health checks   | `cluster.x-k8s.io`         | `clusters`, `machinesets`, `machinedeployments`, `machinepools`, `machinehealthchecks` |
+| The control plane that the Cluster of a Machine names, of any provider, the kubeadm one among them | the group of each provider | the plural of each kind                                                                |
+| The bootstrap object and the infrastructure machine that a Machine names, for the links to them    | the group of each provider | the plural of each kind, `kubeadmconfigs` of `bootstrap.cluster.x-k8s.io` among them   |
+
+The page reads the kinds of the last row that its rows name, and the details of
+a Machine those that this Machine names. Without the owners or the control
+planes, the list keeps every row, and the details of a Machine say in their
+section Place what they could not read, with the message of the cluster and
+the permission.
+
 The details of a Cluster whose control plane is a KamajiControlPlane, and the
 details of the node of that control plane in the tree, link its tenant, the
 TenantControlPlane that the Kamaji control plane provider makes for it: the
@@ -188,8 +208,11 @@ text and says why. The tree reads the definition of each kind of a provider
 that its objects name the same way, such as
 `devmachines.infrastructure.cluster.x-k8s.io` and
 `devmachinetemplates.infrastructure.cluster.x-k8s.io`; without it, the nodes of
-that kind say why. A read refused in some namespaces leaves out what it could
-not read and says so, with the message of the cluster and the permission it
+that kind say why. The page of the Machines and the details of a Machine read
+the definition of each kind that the Machines name the same way; without it,
+the bootstrap object or the infrastructure machine shows as text and says why.
+A read refused in some namespaces leaves out what it could not read and says
+so, with the message of the cluster and the permission it
 takes; in the tree, the nodes of a kind that cannot be read say so, under a
 node of their kind.
 
@@ -204,16 +227,19 @@ Deployment that carries no label of a provider, and keeps of a Deployment none
 of its fields but those above, its spec, the template of its Pods and its
 annotations included; it never reads a Cluster at a version other than
 `v1beta2`, reads no field of the spec of a KubeadmControlPlane but its
-replicas, its version and the reference to the template of its Machines, and
-no field of the spec of a KubeadmConfig or of its template. Of the spec of a
+replicas, its version, the reference to the template of its Machines and the
+number of days before the expiry of their certificates at which it rolls them,
+`spec.rollout.before.certificatesExpiryDays`, and no field of the spec of a
+KubeadmConfig or of its template. Of the spec of a
 KamajiControlPlane it reads its replicas and its version, whether it has a
 machine template, and the reference to the template of its Machines under it,
 as the tree reads it of any control plane, and whether it names a cluster of
 its own for its tenant, never the fields under that reference, which name a
 Secret. The list of
-`kubeadmconfigs` that the tree reads returns, in clear, the join tokens and the
-content of the files that the spec of each KubeadmConfig holds: the extension
-types none of those fields and shows none of them.
+`kubeadmconfigs` that the tree, the page of the Machines and the details of a
+Machine read returns, in clear, the join tokens and the content of the files
+that the spec of each KubeadmConfig holds: the extension types none of those
+fields and shows none of them.
 
 ## Install
 

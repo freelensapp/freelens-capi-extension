@@ -13,7 +13,8 @@
 // that computes what it shows, and its title comes from the address alone.
 //
 // The details of the root are those of a Cluster (SPEC-0004), from the read of the tree, with no row Tree; those of any
-// other node, read or not, are those of `object-details.tsx`. A value that names no node says so, as written; a node
+// other node, read or not, are those of `object-details.tsx`, which shows of the node of a Machine the sections that
+// every view of a Machine shares, with the read of the tree (SPEC-0008, P1). A value that names no node says so, as written; a node
 // that the tree does not hold says that no such object is in the tree of the Cluster, or that it is no longer, for one
 // that was there, or that the tree does not read its kind in the namespace that the address names, and shows the
 // spinner while its kind loads in the namespace where the tree reads it (P19, P23). The drawer stays open when the
@@ -24,17 +25,19 @@
 // once the row of the node is in view. A click outside closes the drawer from a listener on the window, after the press
 // of the click has given the focus to the control under it: the focus goes back to the tree then only while it is
 // still in the details or on the body of the page, so that a click on the search, or on any other control, keeps the
-// focus where it landed, as the details of a Cluster do (SPEC-0004, P15).
+// focus where it landed, as the details of a Cluster do (SPEC-0004, P15), by the rules of `drawer-focus.ts`, which the
+// three drawers of the extension share.
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
-import { useEffect, useRef } from "react";
+import { treeMachineKinds } from "../../common/views/machine-details";
 import { providersLines } from "../../common/views/providers";
 import { readOnceAt } from "../../common/views/read-state";
 import { ErrorBoundary } from "../components/error-boundary";
 import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
 import { ClusterView } from "./cluster-details-v1beta2";
+import { useDrawerClose } from "./drawer-focus";
 import { ObjectDetails } from "./object-details";
 
 import type { NodeDetails } from "../../common/views/node-details";
@@ -119,6 +122,14 @@ const DrawerBody = observer(({ address, contentOf, namespace, name, source, host
     case "node": {
       // The read of the providers of the frame, which the details of a node say after their notes (SPEC-0006, P20).
       const providers = providersObjects();
+      // What the shared sections of a Machine take of the read of the tree (SPEC-0008, P1): the index of its context,
+      // built again only when what it reads changes, and the kinds of P8 that the tree read, its kinds of a provider,
+      // the infrastructure machines among them, and the KubeadmConfigs of its model, whose items the sections read as
+      // they render (SPEC-0005, P6).
+      const machine =
+        content.details.machine === undefined
+          ? undefined
+          : { index: source.index(), objects: treeMachineKinds(source.objects().tree) };
 
       return (
         <ObjectDetails
@@ -127,6 +138,7 @@ const DrawerBody = observer(({ address, contentOf, namespace, name, source, host
           links={links}
           openNode={openNode}
           providers={{ lines: providersLines(providers), readOnce: readOnceAt(providers) }}
+          {...(machine === undefined ? {} : { machine })}
         />
       );
     }
@@ -137,38 +149,7 @@ export const TreeDetailsDrawer = observer((props: TreeDetailsDrawerProps) => {
   const { address, close, ...body } = props;
   const { host } = props;
   const open = address.state !== "closed";
-  // The target of the click that the window is dispatching, if any.
-  const click = useRef<EventTarget | null>(null);
-
-  useEffect(() => {
-    if (!open) return undefined;
-
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const record = (event: MouseEvent) => {
-      click.current = event.target;
-      clearTimeout(timer);
-      // Once every listener of the click has run.
-      timer = setTimeout(() => {
-        click.current = null;
-      });
-    };
-
-    window.addEventListener("click", record, true);
-    return () => {
-      window.removeEventListener("click", record, true);
-      clearTimeout(timer);
-      click.current = null;
-    };
-  }, [open]);
-
-  const onClose = () => {
-    const drawer = document.querySelector(`[data-testid="${DETAILS_TEST_ID}"]`);
-    const target = click.current;
-    const outside = target instanceof Node && !(drawer?.contains(target) ?? false);
-    const active = document.activeElement;
-
-    close(!outside || active === null || active === document.body || (drawer?.contains(active) ?? false));
-  };
+  const onClose = useDrawerClose(open, DETAILS_TEST_ID, ({ back }) => close(back));
 
   return (
     <Drawer

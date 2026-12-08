@@ -1,0 +1,1716 @@
+import { describe, expect, it } from "vitest";
+import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
+import { READ_NO_DEPLOYMENT } from "../../../test/provider-sources";
+import {
+  at,
+  withAddedCondition,
+  withCondition,
+  withMetadata,
+  withoutCondition,
+  withSpec,
+  withStatus,
+} from "../../../test/status-objects";
+import { UNREAD_WORDS } from "./cluster-details";
+import { indexContext, machineRowOf, StatusMemo } from "./context";
+import { DELETING_REASONS, machineDetailsOf } from "./machine-details";
+import { NO_READS, reduceReads } from "./read-state";
+import { addressOf } from "./tree-address";
+import { MACHINE_DETAIL_WORDS, MACHINE_WORDS, STAGE_LABELS, STAGE_STATE_WORDS } from "./words";
+
+import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
+import type { MachineObject } from "../status/index";
+import type { MessageLineView } from "./cluster-details";
+import type { ProviderKindObjects } from "./context";
+import type { MachineDetails, StageId, StageView } from "./machine-details";
+import type { ReadEvent } from "./read-state";
+import type { ResolvedReference } from "./references";
+
+// The cases of SPEC-0008, "Tests", "Unit", `machine-details.test.ts`: the shared sections of the details of a Machine
+// (P1; "The details", 3 to 11) from the Machines of the fixtures of SPEC-0002 and, where no fixture holds the case,
+// from made-up statuses, each written as the controller writes it, with the line of the sources that it imitates (the
+// fixture set of P9 comes with the third pull request).
+
+const CORE = "cluster.x-k8s.io";
+const CORE_KINDS = [
+  "Cluster",
+  "Machine",
+  "MachineSet",
+  "MachineDeployment",
+  "MachinePool",
+  "MachineHealthCheck",
+  "ClusterClass",
+];
+
+interface ProviderKind {
+  readonly group: string;
+  readonly version: string;
+  readonly plural: string;
+  readonly contract: "v1beta1" | "v1beta2";
+  readonly provider: string;
+}
+
+// The kinds of control plane that the Clusters of the fixtures name (SPEC-0004, P3).
+const CONTROL_PLANE_KINDS: Readonly<Record<string, ProviderKind>> = {
+  KubeadmControlPlane: {
+    group: "controlplane.cluster.x-k8s.io",
+    version: "v1beta2",
+    plural: "kubeadmcontrolplanes",
+    contract: "v1beta2",
+    provider: "control-plane-kubeadm",
+  },
+  KamajiControlPlane: {
+    group: "controlplane.cluster.x-k8s.io",
+    version: "v1alpha2",
+    plural: "kamajicontrolplanes",
+    contract: "v1beta1",
+    provider: "control-plane-kamaji",
+  },
+};
+
+// The kinds that the Machines of the fixtures name, their bootstrap objects and their infrastructure machines (P8).
+const MACHINE_KINDS: Readonly<Record<string, ProviderKind>> = {
+  KubeadmConfig: {
+    group: "bootstrap.cluster.x-k8s.io",
+    version: "v1beta2",
+    plural: "kubeadmconfigs",
+    contract: "v1beta2",
+    provider: "bootstrap-kubeadm",
+  },
+  DevMachine: {
+    group: "infrastructure.cluster.x-k8s.io",
+    version: "v1beta2",
+    plural: "devmachines",
+    contract: "v1beta2",
+    provider: "infrastructure-docker",
+  },
+};
+
+interface Setup {
+  readonly now?: number;
+  // The kinds whose load has not ended.
+  readonly pending?: readonly string[];
+  // The kinds refused in every namespace of their load, held back (SPEC-0004, P25).
+  readonly held?: readonly string[];
+  // The kinds of a provider whose definition was refused (SPEC-0004, S2).
+  readonly refused?: readonly string[];
+  // The kinds of control plane that no Cluster that the view read names.
+  readonly unnamed?: readonly string[];
+  // A caller that gives no kind of P8.
+  readonly noObjects?: boolean;
+  readonly change?: (object: KubeObject) => KubeObject;
+  // The objects that the cluster does not hold.
+  readonly without?: (object: KubeObject) => boolean;
+}
+
+function selfLinkOf(kind: ProviderKind, object: KubeObject): string {
+  return `/apis/${kind.group}/${kind.version}/namespaces/${object.metadata.namespace}/${kind.plural}/${object.metadata.name}`;
+}
+
+// The objects of the kinds of a provider, by `group/kind`, each kind with the resolution of its references and its
+// objects with the `selfLink` that the host gives them.
+function providerKinds(
+  kinds: Readonly<Record<string, ProviderKind>>,
+  objects: readonly KubeObject[],
+  setup: Setup,
+): Map<string, ProviderKindObjects> {
+  return new Map(
+    Object.entries(kinds)
+      .filter(([kind]) => !setup.unnamed?.includes(kind))
+      .map(([kind, described]) => {
+        const reference = { apiGroup: described.group, kind, name: "" };
+        const refused = setup.refused?.includes(kind) === true;
+        const resolution: ResolvedReference = refused
+          ? {
+              state: "unresolved",
+              reference,
+              reason: "definition-refused",
+              failure: { refused: true, message: "customresourcedefinitions is forbidden" },
+            }
+          : {
+              state: "resolved",
+              reference,
+              apiVersion: `${described.group}/${described.version}`,
+              plural: described.plural,
+              contract: described.contract,
+              provider: described.provider,
+            };
+        const items = objects
+          .filter((object) => object.kind === kind)
+          .map((object) => withMetadata(object, { selfLink: selfLinkOf(described, object) }));
+
+        return [`${described.group}/${kind}`, { key: refused ? undefined : kind, items: items as never[], resolution }];
+      }),
+  );
+}
+
+// The details of a Machine of fixture sets, by its name, with every kind read in the namespaces of the objects, as the
+// case changes it.
+function detailsOf(states: readonly string[], name: string, setup: Setup = {}): MachineDetails {
+  const objects = states
+    .flatMap((state) => fixtureSet(state))
+    .filter((object) => !(setup.without?.(object) ?? false))
+    .map(setup.change ?? ((object) => object));
+  const namespaces = [...new Set(objects.map((object) => object.metadata.namespace ?? ""))];
+  const events: ReadEvent[] = [{ type: "filter-changed", namespaces, selectedAll: false }];
+
+  [...CORE_KINDS, ...Object.keys(CONTROL_PLANE_KINDS), ...Object.keys(MACHINE_KINDS)].forEach((kind, id) => {
+    events.push({ type: "load-started", kind, id, namespaces });
+    if (setup.pending?.includes(kind)) return;
+    if (setup.held?.includes(kind)) {
+      for (const _ of namespaces) {
+        events.push({ type: "load-failed", kind, id, failure: { refused: true, message: `${kind} is forbidden` } });
+      }
+    }
+    events.push({ type: "load-ended", kind, id, overWholeCluster: false, followed: true, at: CAPTURE });
+  });
+
+  const items = (kind: string) => objects.filter((object) => object.kind === kind) as never[];
+  const index = indexContext({
+    reads: events.reduce(reduceReads, NO_READS),
+    clusters: { key: "Cluster", items: items("Cluster") },
+    machines: { key: "Machine", items: items("Machine") },
+    machineSets: { key: "MachineSet", items: items("MachineSet") },
+    machineDeployments: { key: "MachineDeployment", items: items("MachineDeployment") },
+    machinePools: { key: "MachinePool", items: items("MachinePool") },
+    healthChecks: { key: "MachineHealthCheck", items: items("MachineHealthCheck") },
+    clusterClasses: { key: "ClusterClass", items: items("ClusterClass") },
+    providers: READ_NO_DEPLOYMENT,
+    controlPlanes: providerKinds(CONTROL_PLANE_KINDS, objects, setup),
+  });
+  const machine = index.objects.machines.items.find((item) => item.metadata.name === name);
+
+  if (machine === undefined) throw new Error(`no Machine ${name} in ${states.join(", ")}`);
+
+  const now = setup.now ?? CAPTURE;
+
+  return machineDetailsOf(
+    index,
+    machineRowOf(index, machine, now, new StatusMemo()),
+    now,
+    setup.noObjects ? undefined : providerKinds(MACHINE_KINDS, objects, setup),
+  );
+}
+
+// A change of one object of a set, by its kind and its name.
+function changing(
+  kind: string,
+  name: string,
+  change: (object: KubeObject) => KubeObject,
+): (object: KubeObject) => KubeObject {
+  return (object) => (object.kind === kind && object.metadata.name === name ? change(object) : object);
+}
+
+function both(...changes: ((object: KubeObject) => KubeObject)[]): (object: KubeObject) => KubeObject {
+  return (object) => changes.reduce((changed, change) => change(changed), object);
+}
+
+// Every text of the lines of a message, nested or not.
+function texts(lines: readonly MessageLineView[]): string[] {
+  return lines.flatMap((line) => [line.text, ...texts(line.children)]);
+}
+
+// The set healthy: one control plane Machine of a KubeadmControlPlane, and two workers of a MachineSet.
+const HEALTHY = "freelens-capi-healthy";
+const CONTROL_PLANE = "freelens-capi-healthy-d2lgq-zqlcx";
+const KUBEADM_CONTROL_PLANE = "freelens-capi-healthy-d2lgq";
+const WORKER = "freelens-capi-healthy-md-0-m9x7h-m5gtb-2xxxg";
+const MACHINE_SET = "freelens-capi-healthy-md-0-m9x7h-m5gtb";
+
+describe("the words of the details of a Machine (SPEC-0008, Words)", () => {
+  it("label the seven stages in the order of the controller, and word their five states", () => {
+    expect(STAGE_LABELS).toEqual({
+      "pre-drain": "Pre-drain hooks",
+      drain: "Drain",
+      volumes: "Volumes",
+      "pre-terminate": "Pre-terminate hooks",
+      infrastructure: "Infrastructure",
+      bootstrap: "Bootstrap",
+      node: "Node",
+    });
+    expect(STAGE_STATE_WORDS).toEqual({
+      done: "done",
+      "in-progress": "in progress",
+      "not-yet": "not yet",
+      skipped: "skipped",
+      "did-not-run": "did not run",
+    });
+    expect(MACHINE_DETAIL_WORDS.rolledBefore(7)).toBe("rolled 7 days before");
+    expect([MACHINE_DETAIL_WORDS.reports, MACHINE_DETAIL_WORDS.more]).toEqual(["Reports", "More"]);
+    expect([MACHINE_DETAIL_WORDS.limit, MACHINE_DETAIL_WORDS.noLimit]).toEqual(["limit", "no limit"]);
+  });
+
+  it("map the reasons of Deleting to their stages, as the project writes them", () => {
+    // api/core/v1beta2/machine_types.go:379-406.
+    expect(DELETING_REASONS).toEqual({
+      WaitingForPreDrainHook: "pre-drain",
+      DrainingNode: "drain",
+      WaitingForVolumeDetach: "volumes",
+      WaitingForPreTerminateHook: "pre-terminate",
+      WaitingForInfrastructureDeletion: "infrastructure",
+      WaitingForBootstrapDeletion: "bootstrap",
+      DeletingNode: "node",
+    });
+  });
+});
+
+describe("the Node section (SPEC-0008, The details 4; facts 4 and 5)", () => {
+  // The worker of provisioning, whose phase is Pending: no provider ID, no address, no Node.
+  const PENDING_WORKER = "freelens-capi-provisioning-md-0-5cs96-hbvpm-c26hp";
+
+  it("before the Cluster is provisioned, says the reason and the message of NodeReady in the place of the name", () => {
+    // The worker of provisioning waits for the control plane of its Cluster (machine_controller_status.go:270-276).
+    const waiting = detailsOf(["provisioning"], PENDING_WORKER).node;
+
+    expect(waiting).toMatchObject({ state: "none", status: "Unknown", reason: "InspectionFailed" });
+    expect(waiting.state === "none" ? texts(waiting.lines) : []).toEqual([
+      "Waiting for Cluster control plane to be initialized",
+    ]);
+
+    // machine_controller_status.go:263-268: Unknown, InspectionFailed, with this message; no fixture at that instant.
+    const message = "Waiting for Cluster status.initialization.infrastructureProvisioned to be true";
+    const { node } = detailsOf(["provisioning"], PENDING_WORKER, {
+      change: changing("Machine", PENDING_WORKER, (machine) => withCondition(machine, "NodeReady", { message })),
+    });
+
+    expect(node).toMatchObject({ state: "none", status: "Unknown", reason: "InspectionFailed" });
+    expect(node.state === "none" ? texts(node.lines) : []).toEqual([message]);
+    expect(node.state === "none" ? node.tooltip : []).toEqual([
+      "No Node: NodeReady is Unknown, InspectionFailed.",
+      message,
+    ]);
+  });
+
+  it("never provisioned, holds no address, no failure domain and no provider ID", () => {
+    // machine_controller_status.go:409-412: the infrastructure machine has reported no provider ID yet.
+    const message = "Waiting for DevMachine to report spec.providerID";
+    const { node } = detailsOf(["provisioning"], PENDING_WORKER, {
+      change: changing("Machine", PENDING_WORKER, (machine) => withCondition(machine, "NodeReady", { message })),
+    });
+
+    expect(node).toMatchObject({
+      state: "none",
+      status: "Unknown",
+      reason: "InspectionFailed",
+      addresses: [],
+      failureDomain: undefined,
+      providerID: undefined,
+    });
+    expect(node.state === "none" ? texts(node.lines) : []).toEqual([message]);
+  });
+
+  it("provisioned without a Node, keeps what the infrastructure machine gave it beside the reason", () => {
+    const name = "freelens-capi-without-node-without-node-h5zrd";
+    const { node } = detailsOf(["machine-without-node"], name);
+
+    expect(node).toMatchObject({
+      state: "none",
+      reason: "InspectionFailed",
+      providerID: `docker:////${name}`,
+    });
+    expect(node.state === "none" ? texts(node.lines) : []).toEqual([
+      `Waiting for a Node with spec.providerID docker:////${name} to exist`,
+    ]);
+    expect(node.addresses.map((address) => address.type)).toEqual(["Hostname", "InternalIP", "ExternalIP"]);
+  });
+
+  it("with a Node, gives its name, the addresses by type in their order, the failure domain and the provider ID", () => {
+    const { node } = detailsOf(["healthy"], CONTROL_PLANE);
+
+    expect(node).toMatchObject({
+      state: "node",
+      name: CONTROL_PLANE,
+      gone: undefined,
+      failureDomain: "fd2",
+      providerID: `docker:////${CONTROL_PLANE}`,
+    });
+    expect(node.addresses).toEqual([
+      { type: "Hostname", address: CONTROL_PLANE },
+      { type: "InternalIP", address: "172.19.0.12" },
+      { type: "ExternalIP", address: "172.19.0.12" },
+    ]);
+  });
+
+  it("with the Node gone, carries the message of NodeHealthy, and keeps the fields as they come", () => {
+    // machine_controller_status.go:391-397: NodeHealthy False NodeDeleted on a Machine that still runs.
+    const message = `Node ${WORKER} has been deleted while the Machine still exists`;
+    const { node } = detailsOf(["healthy"], WORKER, {
+      change: changing("Machine", WORKER, (machine) =>
+        withCondition(machine, "NodeHealthy", { status: "False", reason: "NodeDeleted", message }),
+      ),
+    });
+
+    expect(node).toMatchObject({ state: "node", name: WORKER, providerID: `docker:////${WORKER}` });
+    expect(node.state === "node" ? texts(node.gone?.lines ?? []) : []).toEqual([message]);
+    expect(node.state === "node" ? node.reports.length : 0).toBe(5);
+  });
+
+  it("gives six fields of nodeInfo in the first lines and five behind More, the kube-proxy version deprecated", () => {
+    // The eleven fields of the schema (crd:531-589), made up: the fixtures leave the swap out.
+    const { node } = detailsOf(["healthy"], WORKER, {
+      change: changing("Machine", WORKER, (machine) =>
+        withStatus(machine, {
+          nodeInfo: {
+            architecture: "arm64",
+            bootID: "11111111-2222-4333-8444-555555555555",
+            containerRuntimeVersion: "containerd://2.3.4",
+            kernelVersion: "6.12.0-example",
+            kubeProxyVersion: "v1.37.0",
+            kubeletVersion: "v1.37.0",
+            machineID: "0123456789abcdef0123456789abcdef",
+            operatingSystem: "linux",
+            osImage: "Debian GNU/Linux 13 (trixie)",
+            swap: { capacity: 2147483648 },
+            systemUUID: "fedcba9876543210fedcba9876543210",
+          },
+        }),
+      ),
+    });
+
+    expect(node.state === "node" ? node.reports : []).toEqual([
+      { label: "Kubelet", text: "v1.37.0" },
+      { label: "Operating system", text: "linux arm64" },
+      { label: "OS image", text: "Debian GNU/Linux 13 (trixie)" },
+      { label: "Kernel", text: "6.12.0-example" },
+      { label: "Container runtime", text: "containerd://2.3.4" },
+    ]);
+    expect(node.state === "node" ? node.more : []).toEqual([
+      { label: "kube-proxy", text: "v1.37.0", deprecated: true },
+      { label: "Machine ID", text: "0123456789abcdef0123456789abcdef" },
+      { label: "System UUID", text: "fedcba9876543210fedcba9876543210" },
+      { label: "Boot ID", text: "11111111-2222-4333-8444-555555555555" },
+      { label: "Swap", text: "2 GiB" },
+    ]);
+  });
+
+  it("says N/A for a field that the Node does not report, and leaves both rows out with no nodeInfo", () => {
+    // The fixtures hold an empty kube-proxy version and no swap.
+    const fromFixture = detailsOf(["healthy"], WORKER).node;
+    const more = fromFixture.state === "node" ? fromFixture.more : [];
+
+    expect(more.find((line) => line.label === "kube-proxy")).toEqual({
+      label: "kube-proxy",
+      text: "N/A",
+      deprecated: true,
+    });
+    expect(more.find((line) => line.label === "Swap")?.text).toBe("N/A");
+
+    // Made up as a guard, which no status of the controller imitates: it writes nodeInfo in the pass that sets the
+    // nodeRef (core/reconcilers/machine/machine_controller_noderef.go:110-119), so a Machine of its own never holds
+    // a Node without it. The case keeps the view whole for an object that holds one.
+    const silent = detailsOf(["healthy"], WORKER, {
+      change: changing("Machine", WORKER, (machine) => withStatus(machine, { nodeInfo: undefined })),
+    }).node;
+
+    expect(silent).toMatchObject({ state: "node", name: WORKER, reports: [], more: [] });
+  });
+});
+
+describe("the Versions section (SPEC-0008, The details 5; P4)", () => {
+  // A copy of a Machine whose Node reports another kubelet version (fact 7); no fixture holds one.
+  const reporting = (kubeletVersion: string) => (machine: KubeObject) =>
+    withStatus(machine, { nodeInfo: { kubeletVersion } });
+
+  it("equal versions carry no mark and no line", () => {
+    expect(detailsOf(["healthy"], WORKER).versions).toEqual({
+      wanted: "v1.37.0",
+      reported: "v1.37.0",
+      mark: undefined,
+      lines: [],
+      reportedWhy: undefined,
+    });
+  });
+
+  it("differing versions with no UpToDate show both and no mark", () => {
+    const { versions } = detailsOf(["healthy"], WORKER, {
+      change: changing("Machine", WORKER, (machine) => withoutCondition(reporting("v1.36.4")(machine), "UpToDate")),
+    });
+
+    expect(versions).toMatchObject({ wanted: "v1.37.0", reported: "v1.36.4", mark: undefined, lines: [] });
+  });
+
+  it("Updating carries its mark in the tone of progress, with the message of UpToDate nested", () => {
+    // machine_controller_status.go:658-741: UpToDate False Updating while the kubelet version differs.
+    const message = "* Version v1.36.4, v1.37.0 required";
+    const { versions } = detailsOf(["healthy"], WORKER, {
+      change: changing("Machine", WORKER, (machine) =>
+        withCondition(reporting("v1.36.4")(machine), "UpToDate", { status: "False", reason: "Updating", message }),
+      ),
+    });
+
+    expect(versions.mark).toEqual({ word: MACHINE_WORDS.updating, tone: "info" });
+    expect(texts(versions.lines)).toEqual(["Version v1.36.4, v1.37.0 required"]);
+  });
+
+  it("Not up to date carries its mark in the tone of a warning, from a fixture", () => {
+    const { versions } = detailsOf(["rolling-out"], "freelens-capi-rolling-out-md-0-t96dp-xkg62-kkdsc");
+
+    expect(versions.mark).toEqual({ word: MACHINE_WORDS.notUpToDate, tone: "warning" });
+    expect(texts(versions.lines)).toEqual(["MachineDeployment spec.rolloutAfter expired"]);
+  });
+
+  it("with no Node, Reported reads N/A with why", () => {
+    const { versions } = detailsOf(["provisioning"], "freelens-capi-provisioning-md-0-5cs96-hbvpm-c26hp");
+
+    expect(versions).toMatchObject({
+      wanted: "v1.37.0",
+      reported: undefined,
+      reportedWhy: "The Machine has no Node yet, so no kubelet reports a version.",
+    });
+
+    // The same guard as in the case of the Node: a nodeRef with no nodeInfo, which the controller never writes
+    // (machine_controller_noderef.go:110-119).
+    const silent = detailsOf(["healthy"], WORKER, {
+      change: changing("Machine", WORKER, (machine) => withStatus(machine, { nodeInfo: undefined })),
+    }).versions;
+
+    expect(silent.reportedWhy).toBe("The Node has reported no kubelet version.");
+  });
+});
+
+describe("the Certificates section (SPEC-0008, The details 6; P5; fact 8)", () => {
+  const DAY = 86_400_000;
+  // The KubeadmControlPlane of healthy with a threshold, which no fixture sets
+  // (api/controlplane/kubeadm/v1beta2/kubeadm_control_plane_types.go:592-597).
+  const rolledBefore = (days: number) =>
+    changing("KubeadmControlPlane", KUBEADM_CONTROL_PLANE, (controlPlane) =>
+      withSpec(controlPlane, { rollout: { before: { certificatesExpiryDays: days } } }),
+    );
+  // The Machine of healthy with certificates that expire at an instant.
+  const expiring = (instant: number) =>
+    changing("Machine", CONTROL_PLANE, (machine) =>
+      withStatus(machine, { certificatesExpiryDate: new Date(instant).toISOString().replace(".000Z", "Z") }),
+    );
+
+  it("is on a control plane Machine alone", () => {
+    expect(detailsOf(["healthy"], WORKER).certificates).toBeUndefined();
+    expect(detailsOf(["healthy"], CONTROL_PLANE).certificates).toBeDefined();
+  });
+
+  it("within the threshold of its KubeadmControlPlane, takes the tone of a warning", () => {
+    const { certificates } = detailsOf(["healthy"], CONTROL_PLANE, {
+      change: both(rolledBefore(30), expiring(CAPTURE + 20 * DAY)),
+    });
+
+    expect(certificates).toEqual({
+      expiresAt: { state: "written", text: "2026-01-21T00:00:00Z" },
+      tone: "warning",
+      threshold: { state: "days", days: 30 },
+      why: undefined,
+    });
+  });
+
+  it("the threshold is the instant at which the control plane rolls the Machine, and not one instant before", () => {
+    // util/collections/machine_filters.go:243: the reconcile time plus the days is after the expiry.
+    const at30Days = detailsOf(["healthy"], CONTROL_PLANE, {
+      change: both(rolledBefore(30), expiring(CAPTURE + 30 * DAY)),
+    }).certificates;
+    const justInside = detailsOf(["healthy"], CONTROL_PLANE, {
+      change: both(rolledBefore(30), expiring(CAPTURE + 30 * DAY - 1000)),
+    }).certificates;
+
+    expect(at30Days?.tone).toBeUndefined();
+    expect(justInside?.tone).toBe("warning");
+  });
+
+  it("beyond the threshold, has no tone and says the threshold", () => {
+    // The date of the fixture, 2026-12-31, against the capture.
+    const { certificates } = detailsOf(["healthy"], CONTROL_PLANE, { change: rolledBefore(30) });
+
+    expect(certificates).toEqual({
+      expiresAt: { state: "written", text: "2026-12-31T23:58:48Z" },
+      tone: undefined,
+      threshold: { state: "days", days: 30 },
+      why: undefined,
+    });
+  });
+
+  it("with no threshold set, has no tone before the date, and says that the control plane sets none", () => {
+    const within = detailsOf(["healthy"], CONTROL_PLANE, { change: expiring(CAPTURE + 2 * DAY) }).certificates;
+
+    expect(within).toMatchObject({
+      tone: undefined,
+      threshold: { state: "none" },
+      why: "Its control plane sets no threshold: nothing rolls the Machine for its certificates.",
+    });
+  });
+
+  it("with a control plane of another provider, has no tone before the date, and names its kind", () => {
+    // A control plane Machine that a control plane of another kind controls, made up: the Kamaji sets hold no
+    // control plane Machine.
+    const { certificates } = detailsOf(["healthy"], CONTROL_PLANE, {
+      change: both(
+        expiring(CAPTURE + 2 * DAY),
+        changing("Machine", CONTROL_PLANE, (machine) =>
+          withMetadata(machine, {
+            ownerReferences: [
+              {
+                apiVersion: "controlplane.cluster.x-k8s.io/v1beta2",
+                kind: "ExampleControlPlane",
+                name: "example",
+                controller: true,
+              },
+            ],
+          }),
+        ),
+      ),
+    });
+
+    expect(certificates).toMatchObject({
+      tone: undefined,
+      threshold: { state: "other-provider", kind: "ExampleControlPlane" },
+      why: "Its control plane is a ExampleControlPlane, of another provider: the view knows no threshold for it.",
+    });
+  });
+
+  it("with a KubeadmControlPlane that the view could not read, has no tone before the date, and says so", () => {
+    const refused = detailsOf(["healthy"], CONTROL_PLANE, {
+      change: both(rolledBefore(30), expiring(CAPTURE + 2 * DAY)),
+      held: ["KubeadmControlPlane"],
+    }).certificates;
+
+    expect(refused).toMatchObject({
+      tone: undefined,
+      threshold: { state: "not-read", why: `Not read. ${UNREAD_WORDS["kind-not-read"]}` },
+    });
+    expect(refused?.why).toBe(
+      `The view could not read its control plane, so it knows no threshold. Not read. ${UNREAD_WORDS["kind-not-read"]}`,
+    );
+
+    const loading = detailsOf(["healthy"], CONTROL_PLANE, {
+      change: both(rolledBefore(30), expiring(CAPTURE + 2 * DAY)),
+      pending: ["KubeadmControlPlane"],
+    }).certificates;
+
+    expect(loading).toMatchObject({ tone: undefined, threshold: { state: "pending" } });
+  });
+
+  it("expired, takes the tone of an error, whoever the control plane is", () => {
+    const expired = detailsOf(["healthy"], CONTROL_PLANE, { change: expiring(CAPTURE - 2 * DAY) }).certificates;
+    const unread = detailsOf(["healthy"], CONTROL_PLANE, {
+      change: expiring(CAPTURE - 2 * DAY),
+      held: ["KubeadmControlPlane"],
+    }).certificates;
+    const now = detailsOf(["healthy"], CONTROL_PLANE, { change: expiring(CAPTURE) }).certificates;
+
+    expect(expired).toMatchObject({ tone: "error", threshold: { state: "none" }, why: undefined });
+    expect(unread).toMatchObject({ tone: "error", threshold: { state: "not-read" }, why: undefined });
+    expect(now?.tone).toBe("error");
+  });
+
+  it("not set on a control plane Machine, reads N/A with why", () => {
+    // The control plane Machine of provisioning has no Node and no date yet.
+    const provisioning = detailsOf(["provisioning"], "freelens-capi-provisioning-5cqww-6fcc7").certificates;
+
+    expect(provisioning).toMatchObject({
+      expiresAt: undefined,
+      tone: undefined,
+      why: "Not set yet: the control plane provider writes the expiry once the Machine has a Node.",
+    });
+
+    const withNode = detailsOf(["healthy"], CONTROL_PLANE, {
+      change: changing("Machine", CONTROL_PLANE, (machine) =>
+        withStatus(machine, { certificatesExpiryDate: undefined }),
+      ),
+    }).certificates;
+
+    expect(withNode?.why).toBe("Not set: the control plane provider of this Machine has written no expiry.");
+
+    const invalid = detailsOf(["healthy"], CONTROL_PLANE, {
+      change: changing("Machine", CONTROL_PLANE, (machine) =>
+        withStatus(machine, { certificatesExpiryDate: "2026-13-41T00:00:00Z" }),
+      ),
+    }).certificates;
+
+    expect(invalid).toMatchObject({
+      expiresAt: { state: "unavailable" },
+      tone: undefined,
+      why: "The project wrote a time that is not valid.",
+    });
+  });
+});
+
+// The deleting worker of scaling-down, which waits for its pre-drain hook, in a Cluster that is not deleting, with a
+// KubeadmControlPlane and one control plane Machine that is not deleting.
+const SCALING_DOWN_CONTROL_PLANE = "freelens-capi-scaling-down-z8tnq";
+const SCALING_DOWN_CONTROL_PLANE_MACHINE = "freelens-capi-scaling-down-z8tnq-pk8s5";
+const LEAVING = "freelens-capi-scaling-down-md-0-97cl7-8p6v4-lt8mz";
+
+interface Deletion {
+  // How long ago the deletion started, in seconds; ten minutes by default.
+  readonly since?: number;
+  // The reason of `Deleting`; null for a Machine that reports no such condition.
+  readonly reason: string | null;
+  readonly message?: string;
+  // The start times of `status.deletion`, each as seconds from the capture; none for a status with no such block.
+  readonly starts?: Readonly<Record<string, number>>;
+  readonly limits?: Readonly<Record<string, number>>;
+  readonly annotations?: Readonly<Record<string, string>>;
+}
+
+// The deleting worker of scaling-down with a made-up deletion, the capture being its `now`.
+function deletingWith(shape: Deletion): (object: KubeObject) => KubeObject {
+  return changing("Machine", LEAVING, (machine) => {
+    const timed = withMetadata(machine, {
+      deletionTimestamp: at(-(shape.since ?? 600)),
+      annotations: shape.annotations ?? {},
+    });
+    const limited = withSpec(timed, { deletion: shape.limits ?? { nodeDeletionTimeoutSeconds: 10 } });
+    const started = withStatus(limited, {
+      deletion:
+        shape.starts === undefined
+          ? undefined
+          : Object.fromEntries(Object.entries(shape.starts).map(([field, seconds]) => [field, at(seconds)])),
+    });
+
+    return shape.reason === null
+      ? withoutCondition(started, "Deleting")
+      : withCondition(started, "Deleting", { status: "True", reason: shape.reason, message: shape.message ?? "" });
+  });
+}
+
+function stagesOf(details: MachineDetails): Readonly<Record<StageId, StageView>> {
+  const stages = details.deletion?.stages ?? [];
+
+  return Object.fromEntries(stages.map((stage) => [stage.id, stage])) as Record<StageId, StageView>;
+}
+
+function statesOf(details: MachineDetails): string[] {
+  return (details.deletion?.stages ?? []).map((stage) => `${stage.id}: ${stage.state}`);
+}
+
+function leaving(shape: Deletion, setup: Setup = {}): MachineDetails {
+  const change = setup.change === undefined ? deletingWith(shape) : both(deletingWith(shape), setup.change);
+
+  return detailsOf(["scaling-down"], LEAVING, { ...setup, change });
+}
+
+const CLUSTER_DELETING = "Its Cluster is deleting, so the controller leaves the Node as it is.";
+const NO_NODE = "The Machine has no Node, so there is none to drain or to delete.";
+const PAST_LIMIT = "Past its limit: the controller moves on.";
+
+describe("the Deletion section, from the fixtures (SPEC-0008, The details 7; P6; fact 9)", () => {
+  it("is left out while the Machine is not deleting", () => {
+    expect(detailsOf(["healthy"], WORKER).deletion).toBeUndefined();
+  });
+
+  it("deleting: the Node stages skipped with their Cluster deleting, the pre-terminate wait in progress", () => {
+    const details = detailsOf(["deleting"], "freelens-capi-deleting-md-0-8dcql-vp49h-nwsqw");
+    const stages = stagesOf(details);
+
+    expect(details.deletion?.startedAt).toEqual({ state: "written", text: "2025-12-31T23:59:50Z" });
+    expect(statesOf(details)).toEqual([
+      "pre-drain: skipped",
+      "drain: skipped",
+      "volumes: skipped",
+      "pre-terminate: in-progress",
+      "infrastructure: not-yet",
+      "bootstrap: not-yet",
+      "node: skipped",
+    ]);
+    expect(["pre-drain", "drain", "volumes", "node"].map((id) => stages[id as StageId].why)).toEqual([
+      CLUSTER_DELETING,
+      CLUSTER_DELETING,
+      CLUSTER_DELETING,
+      CLUSTER_DELETING,
+    ]);
+    expect(stages["pre-terminate"]).toMatchObject({
+      label: "Pre-terminate hooks",
+      reason: "WaitingForPreTerminateHook",
+      startedAt: { state: "written", text: "2025-12-31T23:59:50Z" },
+      limit: undefined,
+      why: undefined,
+    });
+    expect(texts(stages["pre-terminate"].lines)).toEqual([
+      "Waiting for pre-terminate hooks to succeed (hooks: pre-terminate.delete.hook.machine.cluster.x-k8s.io/test-environment)",
+    ]);
+    // The lines and the reason go to the stage of the reason alone.
+    expect(details.deletion?.stages.filter((stage) => stage.reason !== undefined || stage.lines.length > 0)).toEqual([
+      stages["pre-terminate"],
+    ]);
+    expect(details.deletion?.other).toBeUndefined();
+  });
+
+  it("deleting, with its Cluster not read: no cause told, the Node not yet with its limit from the deletion", () => {
+    const details = detailsOf(["deleting"], "freelens-capi-deleting-md-0-8dcql-vp49h-nwsqw", { held: ["Cluster"] });
+    const stages = stagesOf(details);
+    const cannotTell =
+      "The view did not read the Cluster of the Machine, so it cannot tell whether the controller may delete the Node.";
+
+    expect(statesOf(details)).toEqual([
+      "pre-drain: did-not-run",
+      "drain: skipped",
+      "volumes: skipped",
+      "pre-terminate: in-progress",
+      "infrastructure: not-yet",
+      "bootstrap: not-yet",
+      "node: not-yet",
+    ]);
+    expect(stages["pre-drain"].why).toBe(cannotTell);
+    expect(stages.drain.why).toBe(
+      "The wait for the pre-terminate hooks has started, after which the controller does not go back to it.",
+    );
+    expect(stages.node).toMatchObject({
+      limit: { seconds: 10 },
+      limitFrom: "deletionTimestamp",
+      startedAt: undefined,
+      why: cannotTell,
+    });
+  });
+
+  it("scaling-down: the pre-drain wait in progress since its start, the rest not yet, with their limits", () => {
+    const details = detailsOf(["scaling-down"], LEAVING);
+    const stages = stagesOf(details);
+
+    expect(statesOf(details)).toEqual([
+      "pre-drain: in-progress",
+      "drain: not-yet",
+      "volumes: not-yet",
+      "pre-terminate: not-yet",
+      "infrastructure: not-yet",
+      "bootstrap: not-yet",
+      "node: not-yet",
+    ]);
+    expect(stages["pre-drain"]).toMatchObject({
+      reason: "WaitingForPreDrainHook",
+      startedAt: { state: "written", text: "2025-12-31T23:59:54Z" },
+      endedAt: undefined,
+    });
+    expect(details.deletion?.stages.map((stage) => stage.limit)).toEqual([
+      undefined,
+      "none",
+      "none",
+      undefined,
+      undefined,
+      undefined,
+      { seconds: 10 },
+    ]);
+    expect(details.deletion?.stages.map((stage) => stage.limitFrom)).toEqual([
+      undefined,
+      "stage",
+      "stage",
+      undefined,
+      undefined,
+      undefined,
+      "deletionTimestamp",
+    ]);
+    expect(details.deletion?.stages.every((stage) => stage.why === undefined)).toBe(true);
+  });
+
+  it("remediation: the deletion block of its deleting worker", () => {
+    const details = detailsOf(["remediation"], "freelens-capi-remediation-md-0-qrjs5-t4crs-4g8dq");
+
+    expect(details.deletion?.startedAt).toEqual({ state: "written", text: "2025-12-31T23:59:55Z" });
+    expect(statesOf(details).slice(0, 2)).toEqual(["pre-drain: in-progress", "drain: not-yet"]);
+    expect(stagesOf(details)["pre-drain"].startedAt).toEqual({ state: "written", text: "2025-12-31T23:59:56Z" });
+  });
+});
+
+describe("the Deletion section, from made-up statuses (SPEC-0008, P6; fact 9)", () => {
+  it("a drain in progress carries its start, no limit, and the Pods of the condition line by line", () => {
+    // machine_controller.go:543-544 and drain/drain.go:469-540: the message of a drain that is not completed.
+    const message = [
+      `Drain not completed yet (started at ${at(-250)}):`,
+      "* Pods default/web-0, default/web-1: deletionTimestamp set, but still not removed from the Node",
+      "* Pod default/db-0: cannot evict pod as it would violate the pod's disruption budget. The disruption budget db needs 1 healthy pods and has 1 currently",
+    ].join("\n");
+    const details = leaving({ since: 252, reason: "DrainingNode", message, starts: { nodeDrainStartTime: -250 } });
+    const stages = stagesOf(details);
+
+    expect(statesOf(details)).toEqual([
+      "pre-drain: did-not-run",
+      "drain: in-progress",
+      "volumes: not-yet",
+      "pre-terminate: not-yet",
+      "infrastructure: not-yet",
+      "bootstrap: not-yet",
+      "node: not-yet",
+    ]);
+    expect(stages.drain).toMatchObject({
+      reason: "DrainingNode",
+      startedAt: { state: "written", text: at(-250) },
+      limit: "none",
+      limitFrom: "stage",
+      why: undefined,
+    });
+    expect(texts(stages.drain.lines).filter((text) => text.includes("default/"))).toHaveLength(2);
+    // The hooks of a Machine that registers none did not run, with no cause to tell.
+    expect(stages["pre-drain"].why).toBeUndefined();
+  });
+
+  it("a stage with a start time is done once a later stage started, and ends where the next starts", () => {
+    const details = leaving({
+      reason: "WaitingForVolumeDetach",
+      message: `Waiting for Node volumes to be detached (started at ${at(-100)})`,
+      starts: {
+        waitForPreDrainHookStartTime: -500,
+        nodeDrainStartTime: -400,
+        waitForNodeVolumeDetachStartTime: -100,
+      },
+      limits: { nodeDrainTimeoutSeconds: 600, nodeVolumeDetachTimeoutSeconds: 300, nodeDeletionTimeoutSeconds: 0 },
+    });
+    const stages = stagesOf(details);
+
+    expect(statesOf(details).slice(0, 4)).toEqual([
+      "pre-drain: done",
+      "drain: done",
+      "volumes: in-progress",
+      "pre-terminate: not-yet",
+    ]);
+    expect(stages["pre-drain"]).toMatchObject({
+      startedAt: { state: "written", text: at(-500) },
+      endedAt: { state: "written", text: at(-400) },
+    });
+    expect(stages.drain).toMatchObject({
+      startedAt: { state: "written", text: at(-400) },
+      endedAt: { state: "written", text: at(-100) },
+      limit: { seconds: 600 },
+    });
+    // The limits from spec.deletion: seconds, and 0 for no limit of the deletion of the Node.
+    expect(stages.volumes.limit).toEqual({ seconds: 300 });
+    expect(stages.node.limit).toBe("none");
+  });
+
+  it("a stage past its limit reads skipped by its limit, never in progress", () => {
+    // machine_controller.go:730-746: the drain is no longer allowed once its seconds have elapsed since its start.
+    const shape = (start: number): Deletion => ({
+      reason: "DrainingNode",
+      starts: { nodeDrainStartTime: start },
+      limits: { nodeDrainTimeoutSeconds: 600 },
+    });
+
+    expect(stagesOf(leaving(shape(-599))).drain).toMatchObject({ state: "in-progress", why: undefined });
+    expect(stagesOf(leaving(shape(-600))).drain).toMatchObject({ state: "skipped", why: PAST_LIMIT });
+    expect(stagesOf(leaving(shape(-700))).drain).toMatchObject({
+      state: "skipped",
+      why: PAST_LIMIT,
+      reason: "DrainingNode",
+    });
+    // With no limit set, the same drain stays in progress.
+    expect(stagesOf(leaving({ reason: "DrainingNode", starts: { nodeDrainStartTime: -700 } })).drain.state).toBe(
+      "in-progress",
+    );
+  });
+
+  it("a stage behind that lasted to its limit reads skipped by its limit, and done when it ended before", () => {
+    const shape = (volumesStart: number): Deletion => ({
+      reason: "WaitingForVolumeDetach",
+      starts: { nodeDrainStartTime: -900, waitForNodeVolumeDetachStartTime: volumesStart },
+      limits: { nodeDrainTimeoutSeconds: 600 },
+    });
+
+    expect(stagesOf(leaving(shape(-300))).drain).toMatchObject({
+      state: "skipped",
+      why: PAST_LIMIT,
+      endedAt: { state: "written", text: at(-300) },
+    });
+    expect(stagesOf(leaving(shape(-301))).drain).toMatchObject({ state: "done", why: undefined });
+  });
+
+  it("the stages that the project gives no start time: in progress with no start, done once the reason passed them", () => {
+    // machine_controller.go:626-651: the reasons of the infrastructure and of the bootstrap stages.
+    const infrastructure = leaving({
+      reason: "WaitingForInfrastructureDeletion",
+      message: "Waiting for DevMachine to be deleted",
+      starts: { nodeDrainStartTime: -500, waitForNodeVolumeDetachStartTime: -450 },
+    });
+
+    expect(statesOf(infrastructure)).toEqual([
+      "pre-drain: did-not-run",
+      "drain: done",
+      "volumes: done",
+      "pre-terminate: did-not-run",
+      "infrastructure: in-progress",
+      "bootstrap: not-yet",
+      "node: not-yet",
+    ]);
+    expect(stagesOf(infrastructure).infrastructure).toMatchObject({
+      reason: "WaitingForInfrastructureDeletion",
+      startedAt: undefined,
+      limit: undefined,
+      limitFrom: undefined,
+    });
+    // The volumes ended at a time that no field holds: the next stage with a start time did not run.
+    expect(stagesOf(infrastructure).volumes.endedAt).toBeUndefined();
+    expect(stagesOf(infrastructure).drain.endedAt).toEqual({ state: "written", text: at(-450) });
+
+    const bootstrap = leaving({
+      reason: "WaitingForBootstrapDeletion",
+      message: "Waiting for KubeadmConfig to be deleted",
+    });
+
+    expect(statesOf(bootstrap).slice(3)).toEqual([
+      "pre-terminate: did-not-run",
+      "infrastructure: done",
+      "bootstrap: in-progress",
+      "node: not-yet",
+    ]);
+  });
+
+  it("the bootstrap stage did not run for a Machine that names no bootstrap object", () => {
+    const details = leaving(
+      { reason: "DeletingNode", limits: { nodeDeletionTimeoutSeconds: 0 } },
+      {
+        change: changing("Machine", LEAVING, (machine) =>
+          withSpec(machine, { bootstrap: { dataSecretName: "user-data" } }),
+        ),
+      },
+    );
+
+    expect(stagesOf(details).bootstrap).toMatchObject({
+      state: "did-not-run",
+      why: "The Machine names no bootstrap object.",
+    });
+    expect(stagesOf(details).infrastructure.state).toBe("done");
+  });
+
+  it("the Node stage counts its limit from the start of the deletion at v1.14.4", () => {
+    // machine_controller.go:660-677: DeletingNode while the seconds since the deletionTimestamp have not elapsed.
+    const shape = (seconds: number): Deletion => ({
+      since: 600,
+      reason: "DeletingNode",
+      message: "Error deleting Node, please check controller logs for errors",
+      limits: { nodeDeletionTimeoutSeconds: seconds },
+    });
+    const within = stagesOf(leaving(shape(3600))).node;
+
+    expect(within).toMatchObject({
+      state: "in-progress",
+      reason: "DeletingNode",
+      startedAt: undefined,
+      limit: { seconds: 3600 },
+      limitFrom: "deletionTimestamp",
+    });
+    expect(stagesOf(leaving(shape(600))).node).toMatchObject({ state: "skipped", why: PAST_LIMIT });
+    expect(stagesOf(leaving(shape(0))).node).toMatchObject({ state: "in-progress", limit: "none" });
+    // Unset, no limit: the controller keeps retrying for a field that is not set as for 0 (machine_controller.go:672),
+    // and the view adds none. An object that the webhook admitted holds the 10 seconds that it writes
+    // (core/webhooks/admission/machine.go:74-78), as every Machine of the fixtures does.
+    expect(
+      stagesOf(leaving({ reason: "WaitingForInfrastructureDeletion", limits: { nodeDrainTimeoutSeconds: 60 } })).node
+        .limit,
+    ).toBe("none");
+  });
+
+  it("the Node stage counts its limit from its own start time when the status has one, as v1.15 writes it", () => {
+    // cluster-api-v1.15.0-beta.1: machine_controller.go:663-664, 778-793.
+    const shape = (start: number): Deletion => ({
+      since: 600,
+      reason: "DeletingNode",
+      starts: { nodeDeletionStartTime: start },
+      limits: { nodeDeletionTimeoutSeconds: 10 },
+    });
+
+    expect(stagesOf(leaving(shape(-5))).node).toMatchObject({
+      state: "in-progress",
+      startedAt: { state: "written", text: at(-5) },
+      limit: { seconds: 10 },
+      limitFrom: "stage",
+    });
+    expect(stagesOf(leaving(shape(-30))).node).toMatchObject({ state: "skipped", why: PAST_LIMIT });
+  });
+
+  it("with no Node, the Node stages are skipped together, whatever the view read of the Cluster", () => {
+    const shape: Deletion = { reason: "WaitingForInfrastructureDeletion" };
+    const noNode = { change: changing("Machine", LEAVING, (machine) => withStatus(machine, { nodeRef: undefined })) };
+    const expected = [
+      "pre-drain: skipped",
+      "drain: skipped",
+      "volumes: skipped",
+      "pre-terminate: did-not-run",
+      "infrastructure: in-progress",
+      "bootstrap: not-yet",
+      "node: skipped",
+    ];
+    const details = leaving(shape, noNode);
+
+    expect(statesOf(details)).toEqual(expected);
+    expect(stagesOf(details).drain.why).toBe(NO_NODE);
+    expect(stagesOf(details).node.why).toBe(NO_NODE);
+    expect(statesOf(leaving(shape, { ...noNode, pending: ["Cluster"] }))).toEqual(expected);
+  });
+
+  it("with the control plane of its Cluster deleting, the Node stages are skipped together", () => {
+    const details = leaving(
+      { reason: "WaitingForPreTerminateHook", starts: { waitForPreTerminateHookStartTime: -10 } },
+      {
+        change: changing("KubeadmControlPlane", SCALING_DOWN_CONTROL_PLANE, (controlPlane) =>
+          withMetadata(controlPlane, { deletionTimestamp: at(-20) }),
+        ),
+      },
+    );
+    const why = "The control plane of its Cluster is deleting, so the controller leaves the Node as it is.";
+
+    expect(["pre-drain", "drain", "volumes", "node"].map((id) => stagesOf(details)[id as StageId])).toMatchObject([
+      { state: "skipped", why },
+      { state: "skipped", why },
+      { state: "skipped", why },
+      { state: "skipped", why },
+    ]);
+  });
+
+  it("with no active control plane Machine left, the Node stages are skipped, unless the control plane is externally managed", () => {
+    // util/collections/machine_filters.go:137-142: a Machine with a deletionTimestamp is not active.
+    const noneLeft = changing("Machine", SCALING_DOWN_CONTROL_PLANE_MACHINE, (machine) =>
+      withMetadata(machine, { deletionTimestamp: at(-30) }),
+    );
+    // util/util.go:104-110: `status.externalManagedControlPlane` of the contract, which the Kamaji sets hold on a
+    // KamajiControlPlane, made up here on the control plane of the set.
+    const external = changing("KubeadmControlPlane", SCALING_DOWN_CONTROL_PLANE, (controlPlane) =>
+      withStatus(controlPlane, { externalManagedControlPlane: true }),
+    );
+    const shape: Deletion = { reason: "WaitingForPreTerminateHook", starts: { waitForPreTerminateHookStartTime: -10 } };
+    const skipped = leaving(shape, { change: noneLeft });
+
+    expect(stagesOf(skipped)["pre-drain"]).toMatchObject({
+      state: "skipped",
+      why: "No control plane Machine of its Cluster is left that is not deleting, so the controller leaves the Node as it is.",
+    });
+    expect(stagesOf(skipped).node.state).toBe("skipped");
+
+    const lifted = leaving(shape, { change: both(noneLeft, external) });
+
+    expect(stagesOf(lifted)["pre-drain"]).toMatchObject({ state: "did-not-run", why: undefined });
+    expect(stagesOf(lifted).node).toMatchObject({ state: "not-yet", why: undefined });
+  });
+
+  it("a worker of a Cluster whose control plane is externally managed, as a Kamaji set holds it, keeps its Node stages", () => {
+    // The KamajiControlPlane of kamaji-healthy reports `status.externalManagedControlPlane`, and its Cluster has no
+    // control plane Machine; the deletion of its worker is made up.
+    const worker = "freelens-capi-kamaji-healthy-md-0-7gpjd-h8wss";
+    const deleting = changing("Machine", worker, (machine) =>
+      withCondition(withMetadata(machine, { deletionTimestamp: at(-60) }), "Deleting", {
+        status: "True",
+        reason: "WaitingForInfrastructureDeletion",
+        message: "Waiting for DevMachine to be deleted",
+      }),
+    );
+    const external = detailsOf(["kamaji-healthy"], worker, { change: deleting });
+
+    expect(statesOf(external)).toEqual([
+      "pre-drain: did-not-run",
+      "drain: did-not-run",
+      "volumes: did-not-run",
+      "pre-terminate: did-not-run",
+      "infrastructure: in-progress",
+      "bootstrap: not-yet",
+      "node: not-yet",
+    ]);
+    expect(stagesOf(external).node.why).toBeUndefined();
+
+    const managed = detailsOf(["kamaji-healthy"], worker, {
+      change: both(
+        deleting,
+        changing("KamajiControlPlane", "freelens-capi-kamaji-healthy", (controlPlane) =>
+          withStatus(controlPlane, { externalManagedControlPlane: undefined }),
+        ),
+      ),
+    });
+
+    expect(stagesOf(managed).node).toMatchObject({
+      state: "skipped",
+      why: "No control plane Machine of its Cluster is left that is not deleting, so the controller leaves the Node as it is.",
+    });
+  });
+
+  it("the pre-terminate wait is done once the deletion reached the infrastructure, with no end that a field holds", () => {
+    const details = leaving({
+      reason: "WaitingForInfrastructureDeletion",
+      starts: { waitForPreTerminateHookStartTime: -40 },
+    });
+
+    expect(stagesOf(details)["pre-terminate"]).toMatchObject({
+      state: "done",
+      startedAt: { state: "written", text: at(-40) },
+      endedAt: undefined,
+      why: undefined,
+    });
+  });
+
+  it("with the control plane not read, says that it cannot tell, and skips nothing by a cause", () => {
+    const details = leaving({ reason: "WaitingForInfrastructureDeletion" }, { held: ["KubeadmControlPlane"] });
+    const why =
+      "The view did not read the control plane of its Cluster, so it cannot tell whether the controller may delete the Node.";
+
+    expect(statesOf(details)).toEqual([
+      "pre-drain: did-not-run",
+      "drain: did-not-run",
+      "volumes: did-not-run",
+      "pre-terminate: did-not-run",
+      "infrastructure: in-progress",
+      "bootstrap: not-yet",
+      "node: not-yet",
+    ]);
+    expect(["pre-drain", "drain", "volumes", "node"].map((id) => stagesOf(details)[id as StageId].why)).toEqual([
+      why,
+      why,
+      why,
+      why,
+    ]);
+    expect(stagesOf(details)["pre-terminate"].why).toBeUndefined();
+  });
+
+  it("the annotations that exclude the drain and the wait for the volumes skip each", () => {
+    // api/core/v1beta2/machine_types.go:34, 37; machine_controller.go:689-691, 711-713.
+    const details = leaving({
+      reason: "WaitingForInfrastructureDeletion",
+      annotations: {
+        "machine.cluster.x-k8s.io/exclude-node-draining": "",
+        "machine.cluster.x-k8s.io/exclude-wait-for-node-volume-detach": "",
+      },
+    });
+
+    expect(stagesOf(details).drain).toMatchObject({
+      state: "skipped",
+      why: "The annotation machine.cluster.x-k8s.io/exclude-node-draining excludes it.",
+    });
+    expect(stagesOf(details).volumes).toMatchObject({
+      state: "skipped",
+      why: "The annotation machine.cluster.x-k8s.io/exclude-wait-for-node-volume-detach excludes it.",
+    });
+    expect(stagesOf(details)["pre-drain"].state).toBe("did-not-run");
+
+    const drainAlone = leaving({
+      reason: "WaitingForPreDrainHook",
+      starts: { waitForPreDrainHookStartTime: -5 },
+      annotations: { "machine.cluster.x-k8s.io/exclude-node-draining": "" },
+    });
+
+    expect(statesOf(drainAlone).slice(0, 3)).toEqual(["pre-drain: in-progress", "drain: skipped", "volumes: not-yet"]);
+  });
+
+  it("the drain and the volumes are skipped once the pre-terminate wait started", () => {
+    // machine_controller.go:693-695, 715-717.
+    const details = leaving({
+      reason: "WaitingForPreTerminateHook",
+      starts: { waitForPreTerminateHookStartTime: -10 },
+    });
+    const why = "The wait for the pre-terminate hooks has started, after which the controller does not go back to it.";
+
+    expect(statesOf(details).slice(0, 4)).toEqual([
+      "pre-drain: did-not-run",
+      "drain: skipped",
+      "volumes: skipped",
+      "pre-terminate: in-progress",
+    ]);
+    expect([stagesOf(details).drain.why, stagesOf(details).volumes.why]).toEqual([why, why]);
+  });
+
+  it("the drain and the volumes are skipped when the infrastructure machine is gone or deleting", () => {
+    // machine_controller.go:697-699, 719-721.
+    const shape: Deletion = { reason: "WaitingForPreDrainHook", starts: { waitForPreDrainHookStartTime: -5 } };
+    const gone = leaving(shape, {
+      without: (object) => object.kind === "DevMachine" && object.metadata.name === LEAVING,
+    });
+    const deleting = leaving(shape, {
+      change: changing("DevMachine", LEAVING, (machine) => withMetadata(machine, { deletionTimestamp: at(-3) })),
+    });
+
+    expect(stagesOf(gone).drain).toMatchObject({
+      state: "skipped",
+      why: "The infrastructure machine is gone, so the controller does not wait for the Node.",
+    });
+    expect(stagesOf(gone).volumes.state).toBe("skipped");
+    expect(stagesOf(deleting).drain).toMatchObject({
+      state: "skipped",
+      why: "The infrastructure machine is deleting, so the controller does not wait for the Node.",
+    });
+    // A caller that read no infrastructure machine tells nothing of it.
+    expect(statesOf(leaving(shape, { noObjects: true })).slice(1, 3)).toEqual(["drain: not-yet", "volumes: not-yet"]);
+    // Once the deletion reaches the infrastructure stage, its deletion is the stage itself.
+    expect(
+      stagesOf(
+        leaving(
+          { reason: "WaitingForInfrastructureDeletion" },
+          {
+            change: changing("DevMachine", LEAVING, (machine) => withMetadata(machine, { deletionTimestamp: at(-3) })),
+          },
+        ),
+      ).drain.state,
+    ).toBe("did-not-run");
+  });
+
+  it("the wait for the volumes is skipped when the Node is unreachable", () => {
+    // machine_controller.go:984-990, and machine_controller_status.go:337-340 for what the Machine reports of it.
+    const shape: Deletion = {
+      reason: "WaitingForInfrastructureDeletion",
+      starts: { nodeDrainStartTime: -100, waitForNodeVolumeDetachStartTime: -50 },
+    };
+    const unreachable = leaving(shape, {
+      change: changing("Machine", LEAVING, (machine) =>
+        withCondition(machine, "NodeReady", {
+          status: "Unknown",
+          reason: "NodeReadyUnknown",
+          message: "* Node.Ready: Kubelet stopped posting node status.",
+        }),
+      ),
+    });
+
+    expect(stagesOf(unreachable).volumes).toMatchObject({
+      state: "skipped",
+      startedAt: { state: "written", text: at(-50) },
+      why: "The Machine reports its Node unreachable, NodeReady Unknown with the reason NodeReadyUnknown: the controller does not wait for the volumes of such a Node.",
+    });
+    expect(stagesOf(unreachable).drain.state).toBe("done");
+    expect(stagesOf(leaving(shape)).volumes.state).toBe("done");
+  });
+
+  it("a status with no deletion block shows the start of the deletion, and every stage not yet", () => {
+    const details = leaving({ since: 3, reason: null });
+
+    expect(details.deletion?.startedAt).toEqual({ state: "written", text: at(-3) });
+    expect(new Set(statesOf(details).map((state) => state.split(": ")[1]))).toEqual(new Set(["not-yet"]));
+    expect(details.deletion?.other).toBeUndefined();
+  });
+
+  it("a reason of Deleting outside the map shows as written beside no stage", () => {
+    // machine_controller.go:491-493: InternalError, with this message.
+    const details = leaving({ reason: "InternalError", message: "Please check controller logs for errors" });
+
+    expect(details.deletion?.other?.reason).toBe("InternalError");
+    expect(texts(details.deletion?.other?.lines ?? [])).toEqual(["Please check controller logs for errors"]);
+    expect(details.deletion?.stages.some((stage) => stage.reason !== undefined)).toBe(false);
+
+    // machine_controller.go:681-682: the reason of a deletion that is completed, with every stage behind.
+    const completed = leaving({ reason: "DeletionCompleted", message: "Deletion completed" });
+
+    expect(completed.deletion?.other?.reason).toBe("DeletionCompleted");
+    expect(statesOf(completed)).toEqual([
+      "pre-drain: did-not-run",
+      "drain: did-not-run",
+      "volumes: did-not-run",
+      "pre-terminate: did-not-run",
+      "infrastructure: done",
+      "bootstrap: done",
+      "node: done",
+    ]);
+  });
+
+  it("with no reason read, tells the stages from their start times alone, and says so", () => {
+    const details = leaving({
+      reason: null,
+      starts: { waitForPreDrainHookStartTime: -500, nodeDrainStartTime: -400 },
+    });
+
+    expect(statesOf(details).slice(0, 3)).toEqual(["pre-drain: done", "drain: in-progress", "volumes: not-yet"]);
+    expect(stagesOf(details).drain).toMatchObject({
+      reason: undefined,
+      lines: [],
+      why: "The Machine reports no stage in its condition Deleting: the stages are told from their start times alone.",
+    });
+  });
+});
+
+describe("the readiness gates and the taints (SPEC-0008, The details 9 and 10; fact 10)", () => {
+  it("names the six gates of a KubeadmControlPlane with managed etcd as its, each against its condition", () => {
+    const { readinessGates } = detailsOf(["healthy"], CONTROL_PLANE);
+
+    expect(readinessGates.map((gate) => gate.type)).toEqual([
+      "NodeKubeadmLabelsAndTaintsSet",
+      "APIServerPodHealthy",
+      "ControllerManagerPodHealthy",
+      "SchedulerPodHealthy",
+      "EtcdPodHealthy",
+      "EtcdMemberHealthy",
+    ]);
+    expect(readinessGates.every((gate) => gate.ofKubeadm && gate.polarity === "Positive")).toBe(true);
+    expect(
+      readinessGates.map((gate) => [gate.condition?.type, gate.condition?.status, gate.condition?.weight]),
+    ).toEqual(readinessGates.map((gate) => [gate.type, "True", "Ok"]));
+  });
+
+  it("names the four gates of a KubeadmControlPlane with external etcd as its", () => {
+    // desired_state.go:63-69: the four that every control plane Machine carries; the fixtures hold managed etcd.
+    const four = [
+      "NodeKubeadmLabelsAndTaintsSet",
+      "APIServerPodHealthy",
+      "ControllerManagerPodHealthy",
+      "SchedulerPodHealthy",
+    ];
+    const { readinessGates } = detailsOf(["healthy"], CONTROL_PLANE, {
+      change: changing("Machine", CONTROL_PLANE, (machine) =>
+        withSpec(machine, { readinessGates: four.map((conditionType) => ({ conditionType })) }),
+      ),
+    });
+
+    expect(readinessGates.map((gate) => [gate.type, gate.ofKubeadm])).toEqual(four.map((type) => [type, true]));
+  });
+
+  it("reads a gate of polarity Negative against its condition, in the weight of the model, and claims no gate of a worker", () => {
+    // api/core/v1beta2/machine_types.go:535-551: a gate with its polarity; the condition is of a third party.
+    const { readinessGates } = detailsOf(["healthy"], WORKER, {
+      change: changing("Machine", WORKER, (machine) =>
+        withAddedCondition(
+          withSpec(machine, {
+            readinessGates: [
+              { conditionType: "example.com/Draining", polarity: "Negative" },
+              { conditionType: "APIServerPodHealthy" },
+              { conditionType: "example.com/NotThere" },
+            ],
+          }),
+          {
+            type: "example.com/Draining",
+            status: "True",
+            reason: "Draining",
+            message: "",
+            lastTransitionTime: at(-60),
+            observedGeneration: 1,
+          },
+        ),
+      ),
+    });
+
+    expect(readinessGates.map((gate) => [gate.type, gate.polarity, gate.ofKubeadm])).toEqual([
+      ["example.com/Draining", "Negative", false],
+      ["APIServerPodHealthy", "Positive", false],
+      ["example.com/NotThere", "Positive", false],
+    ]);
+    // The weight is the model's: a condition of negative polarity that is True weighs Activity (SPEC-0003, H3).
+    expect(readinessGates[0].condition).toMatchObject({ status: "True", polarity: "negative", weight: "Activity" });
+    expect(readinessGates[2].condition).toBeUndefined();
+  });
+
+  it("a Machine with no gate and no taint has none", () => {
+    const details = detailsOf(["healthy"], WORKER);
+
+    expect(details.readinessGates).toEqual([]);
+    expect(details.taints).toEqual([]);
+  });
+
+  it("gives each taint its key, value, effect and propagation as written", () => {
+    // api/core/v1beta2/common_types.go:436-489; no fixture holds a taint.
+    const { taints } = detailsOf(["healthy"], WORKER, {
+      change: changing("Machine", WORKER, (machine) =>
+        withSpec(machine, {
+          taints: [
+            { key: "example.com/dedicated", value: "batch", effect: "NoSchedule", propagation: "Always" },
+            { key: "example.com/warming", effect: "NoExecute", propagation: "OnInitialization" },
+          ],
+        }),
+      ),
+    });
+
+    expect(taints).toEqual([
+      { key: "example.com/dedicated", value: "batch", effect: "NoSchedule", propagation: "Always" },
+      { key: "example.com/warming", value: undefined, effect: "NoExecute", propagation: "OnInitialization" },
+    ]);
+    expect(MACHINE_DETAIL_WORDS.taintsNote).toContain("MachineTaintPropagation");
+  });
+});
+
+describe("the Place section (SPEC-0008, The details 3; fact 3)", () => {
+  it("names the Cluster of the Machine with how the view read it, and its role", () => {
+    const { place } = detailsOf(["healthy"], WORKER);
+
+    expect(place.cluster).toMatchObject({ namespace: HEALTHY, name: HEALTHY });
+    expect(typeof place.cluster.read === "object" ? place.cluster.read.object.metadata.name : undefined).toBe(HEALTHY);
+    expect(place.role).toBe(MACHINE_WORDS.worker);
+    expect(detailsOf(["healthy"], WORKER, { held: ["Cluster"] }).place.cluster.read).toBe("held");
+  });
+
+  it("finds the owner by the controller owner reference: a MachineSet, a KubeadmControlPlane, a MachinePool", () => {
+    expect(detailsOf(["healthy"], WORKER).place.owner).toEqual({
+      state: "found",
+      kind: "MachineSet",
+      group: CORE,
+      name: MACHINE_SET,
+      node: addressOf(CORE, "MachineSet", MACHINE_SET),
+    });
+    expect(detailsOf(["healthy"], CONTROL_PLANE).place.owner).toEqual({
+      state: "found",
+      kind: "KubeadmControlPlane",
+      group: "controlplane.cluster.x-k8s.io",
+      name: KUBEADM_CONTROL_PLANE,
+      node: `controlplane.cluster.x-k8s.io/KubeadmControlPlane/${KUBEADM_CONTROL_PLANE}`,
+    });
+    expect(detailsOf(["machine-pools"], "worker-c6khcq").place.owner).toMatchObject({
+      state: "found",
+      kind: "MachinePool",
+      name: "freelens-capi-machine-pools-mp-0-s48vb",
+    });
+  });
+
+  it("an owner that the view could not read says so, with the message of the answer", () => {
+    expect(detailsOf(["healthy"], WORKER, { held: ["MachineSet"] }).place.owner).toEqual({
+      state: "unread",
+      kind: "MachineSet",
+      name: MACHINE_SET,
+      why: `Not read. ${UNREAD_WORDS["kind-not-read"]}`,
+      messages: ["MachineSet is forbidden"],
+      permission: "get, list and watch on machinesets of cluster.x-k8s.io",
+    });
+    expect(detailsOf(["healthy"], CONTROL_PLANE, { held: ["KubeadmControlPlane"] }).place.owner).toMatchObject({
+      state: "unread",
+      kind: "KubeadmControlPlane",
+      why: `Not read. ${UNREAD_WORDS["kind-not-read"]}`,
+      messages: ["KubeadmControlPlane is forbidden"],
+      // The plural of a control plane kind comes from the definition that its reference resolved to.
+      permission: "get, list and watch on kubeadmcontrolplanes of controlplane.cluster.x-k8s.io",
+    });
+    expect(detailsOf(["healthy"], CONTROL_PLANE, { refused: ["KubeadmControlPlane"] }).place.owner).toMatchObject({
+      state: "unread",
+      why: `Not read. ${UNREAD_WORDS["definition-refused"]}`,
+      messages: ["customresourcedefinitions is forbidden"],
+      // The words of a refused definition hold the permission of their own: none is said of the kind.
+      permission: undefined,
+    });
+  });
+
+  it("says the permission that a read takes only after a refusal, and carries the answers that hold the Clusters back", () => {
+    const held = detailsOf(["healthy"], WORKER, { held: ["Cluster"] }).place.cluster;
+
+    expect(held).toMatchObject({
+      read: "held",
+      messages: ["Cluster is forbidden"],
+      permission: "get, list and watch on clusters of cluster.x-k8s.io",
+    });
+    // Read, the Cluster carries no answer and no permission, and neither does an owner that its namespace does not
+    // hold.
+    expect(detailsOf(["healthy"], WORKER).place.cluster).toMatchObject({ messages: [], permission: undefined });
+    expect(
+      detailsOf(["healthy"], WORKER, { without: (object) => object.kind === "MachineSet" }).place.owner,
+    ).toMatchObject({ state: "unread", messages: [], permission: undefined });
+  });
+
+  it("an owner still loading is pending, one that is not there is not found, and a kind that no Cluster names is said", () => {
+    expect(detailsOf(["healthy"], WORKER, { pending: ["MachineSet"] }).place.owner).toEqual({
+      state: "pending",
+      kind: "MachineSet",
+      name: MACHINE_SET,
+    });
+    expect(
+      detailsOf(["healthy"], WORKER, { without: (object) => object.kind === "MachineSet" }).place.owner,
+    ).toMatchObject({ state: "unread", why: UNREAD_WORDS["not-found"], messages: [] });
+    expect(detailsOf(["healthy"], CONTROL_PLANE, { unnamed: ["KubeadmControlPlane"] }).place.owner).toMatchObject({
+      state: "unread",
+      why: "Not read. The view reads the control plane that a Cluster names, and no Cluster that it read names this kind.",
+    });
+    expect(
+      detailsOf(["healthy"], CONTROL_PLANE, { unnamed: ["KubeadmControlPlane"], pending: ["Cluster"] }).place.owner,
+    ).toMatchObject({ state: "pending" });
+  });
+
+  it("a stand-alone Machine is owned by its Cluster, and a Machine with no owner has none", () => {
+    // machine_controller.go:450-460: an owner reference to the Cluster, with no controller.
+    const standAlone = changing("Machine", WORKER, (machine) =>
+      withMetadata(machine, {
+        ownerReferences: [{ apiVersion: "cluster.x-k8s.io/v1beta2", kind: "Cluster", name: HEALTHY }],
+      }),
+    );
+
+    expect(detailsOf(["healthy"], WORKER, { change: standAlone }).place.owner).toEqual({
+      state: "found",
+      kind: "Cluster",
+      group: CORE,
+      name: HEALTHY,
+      node: addressOf(CORE, "Cluster", HEALTHY),
+    });
+    expect(detailsOf(["healthy"], WORKER, { change: standAlone, held: ["Cluster"] }).place.owner).toMatchObject({
+      state: "unread",
+      kind: "Cluster",
+    });
+    expect(
+      detailsOf(["healthy"], WORKER, {
+        change: changing("Machine", WORKER, (machine) => withMetadata(machine, { ownerReferences: [] })),
+      }).place.owner,
+    ).toEqual({ state: "none" });
+  });
+
+  it("shows the label of the name of the control plane as written, a hash included, on a control plane Machine alone", () => {
+    expect(detailsOf(["healthy"], CONTROL_PLANE).place).toMatchObject({
+      role: MACHINE_WORDS.controlPlane,
+      controlPlaneName: KUBEADM_CONTROL_PLANE,
+    });
+
+    // api/core/v1beta2/machine_types.go:49-52: a hash when the name is longer than 63 characters.
+    const hashed = changing("Machine", CONTROL_PLANE, (machine) =>
+      withMetadata(machine, {
+        labels: { ...(machine.metadata.labels ?? {}), "cluster.x-k8s.io/control-plane-name": "hash-1a2b3c4d" },
+      }),
+    );
+
+    expect(detailsOf(["healthy"], CONTROL_PLANE, { change: hashed }).place.controlPlaneName).toBe("hash-1a2b3c4d");
+    expect(detailsOf(["healthy"], CONTROL_PLANE, { change: hashed }).place.owner).toMatchObject({
+      state: "found",
+      name: KUBEADM_CONTROL_PLANE,
+    });
+    expect(detailsOf(["healthy"], WORKER).place.controlPlaneName).toBeUndefined();
+  });
+});
+
+describe("Bootstrap and Infrastructure (SPEC-0008, The details 8; P8)", () => {
+  it("links each object to the details of the host when the view read it, whatever its kind", () => {
+    const { bootstrap, infrastructure } = detailsOf(["healthy"], WORKER);
+
+    expect(bootstrap?.reference).toMatchObject({
+      kind: "KubeadmConfig",
+      name: WORKER,
+      group: "bootstrap.cluster.x-k8s.io",
+      selfLink: `/apis/bootstrap.cluster.x-k8s.io/v1beta2/namespaces/${HEALTHY}/kubeadmconfigs/${WORKER}`,
+    });
+    expect(infrastructure?.reference).toMatchObject({
+      kind: "DevMachine",
+      name: WORKER,
+      selfLink: `/apis/infrastructure.cluster.x-k8s.io/v1beta2/namespaces/${HEALTHY}/devmachines/${WORKER}`,
+    });
+    // The view reads the name and the presence of these objects alone (P8): a found one carries no status.
+    expect([bootstrap?.reference?.read, infrastructure?.reference?.read]).toEqual([
+      { state: "found" },
+      { state: "found" },
+    ]);
+  });
+
+  it("is text with why when the view did not read the object", () => {
+    const notGiven = detailsOf(["healthy"], WORKER, { noObjects: true });
+
+    expect(notGiven.bootstrap?.reference).toMatchObject({ selfLink: undefined, read: { state: "pending" } });
+
+    const missing = detailsOf(["healthy"], WORKER, {
+      without: (object) => object.kind === "DevMachine" && object.metadata.name === WORKER,
+    });
+
+    expect(missing.infrastructure?.reference).toMatchObject({
+      selfLink: undefined,
+      read: { state: "unread", reason: "not-found" },
+    });
+    expect(missing.bootstrap?.reference?.selfLink).toBeDefined();
+
+    const refused = detailsOf(["healthy"], WORKER, { refused: ["DevMachine"] });
+
+    expect(refused.infrastructure?.reference).toMatchObject({
+      selfLink: undefined,
+      read: {
+        state: "unread",
+        reason: "definition-refused",
+        failures: [{ refused: true, message: "customresourcedefinitions is forbidden" }],
+      },
+    });
+
+    const held = detailsOf(["healthy"], WORKER, { held: ["KubeadmConfig"] });
+
+    // A kind refused in the namespace says the permission that its read takes, with the plural of its definition; a
+    // definition refused, whose words hold their own, an object that is gone and one that is found say none.
+    expect([
+      held.bootstrap?.reference?.permission,
+      refused.infrastructure?.reference?.permission,
+      missing.infrastructure?.reference?.permission,
+      missing.bootstrap?.reference?.permission,
+    ]).toEqual([
+      "get, list and watch on kubeadmconfigs of bootstrap.cluster.x-k8s.io",
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(held.bootstrap?.reference).toMatchObject({
+      selfLink: undefined,
+      read: { state: "unread", reason: "kind-not-read", failures: [{ message: "KubeadmConfig is forbidden" }] },
+    });
+    expect(detailsOf(["healthy"], WORKER, { pending: ["DevMachine"] }).infrastructure?.reference?.read.state).toBe(
+      "pending",
+    );
+  });
+
+  it("gives the name of the data Secret as text, with the words that it is never read", () => {
+    const { bootstrap, infrastructure } = detailsOf(["healthy"], WORKER);
+
+    expect(bootstrap?.dataSecretName).toBe(WORKER);
+    expect(infrastructure).not.toHaveProperty("dataSecretName");
+    expect(MACHINE_DETAIL_WORDS.dataSecretNote).toBe("not read: this extension never reads a Secret");
+  });
+
+  it("reads the two flags of initialization as Yes, No and Unknown", () => {
+    const yes = detailsOf(["healthy"], WORKER);
+
+    expect(yes.bootstrap?.flag).toEqual({
+      label: "Data Secret created",
+      answer: { answer: "Yes", since: undefined },
+      tooltip: undefined,
+    });
+    expect(yes.infrastructure?.flag).toEqual({
+      label: "Provisioned",
+      answer: { answer: "Yes", since: undefined },
+      tooltip: undefined,
+    });
+
+    // A Machine that has a status and no flag yet reads No, and one with no status Unknown (SPEC-0004, P27).
+    const no = detailsOf(["healthy"], WORKER, {
+      change: changing("Machine", WORKER, (machine) => withStatus(machine, { initialization: undefined })),
+    });
+
+    expect([no.bootstrap?.flag.answer, no.infrastructure?.flag.answer]).toEqual([
+      { answer: "No", reason: undefined },
+      { answer: "No", reason: undefined },
+    ]);
+    expect(no.bootstrap?.flag.tooltip).toBeUndefined();
+
+    const unknown = detailsOf(["healthy"], WORKER, {
+      change: changing("Machine", WORKER, (machine) => {
+        const { status: _, ...rest } = machine as KubeObject & { status?: unknown };
+
+        return rest as KubeObject;
+      }),
+    });
+
+    expect([unknown.bootstrap?.flag.answer, unknown.infrastructure?.flag.answer]).toEqual([
+      { answer: "Unknown", reason: undefined, written: false },
+      { answer: "Unknown", reason: undefined, written: false },
+    ]);
+  });
+
+  it("a Machine whose bootstrap data the user gave names no object, and its flag reads No with why", () => {
+    // machine_controller_phases.go:153-156: with a user dataSecretName the flag is never written.
+    const { bootstrap } = detailsOf(["healthy"], WORKER, {
+      change: changing("Machine", WORKER, (machine) =>
+        withStatus(withSpec(machine, { bootstrap: { dataSecretName: "user-data" } }), {
+          initialization: { infrastructureProvisioned: true },
+        }),
+      ),
+    });
+
+    expect(bootstrap).toEqual({
+      reference: undefined,
+      dataSecretName: "user-data",
+      flag: {
+        label: "Data Secret created",
+        answer: { answer: "No", reason: undefined },
+        tooltip:
+          "The flag is never written for a Machine whose bootstrap data the user gave: it names a data Secret and no bootstrap object.",
+      },
+    });
+  });
+});
+
+describe("the details of a Machine (SPEC-0008, P1)", () => {
+  it("carry the Machine, whether its inputs still load, and its conditions with their weight", () => {
+    const details = detailsOf(["healthy"], WORKER);
+    const machine: MachineObject = details.machine;
+
+    expect(machine.metadata.name).toBe(WORKER);
+    expect(details.pending).toBe(false);
+    expect(details.conditions?.map((view) => view.condition.type)).toEqual(
+      (machine.status?.conditions ?? []).map((condition) => condition.type),
+    );
+    expect(details.conditions?.find((view) => view.condition.type === "Ready")?.condition.weight).toBe("Ok");
+    expect(detailsOf(["healthy"], WORKER, { pending: ["MachineHealthCheck"] }).pending).toBe(true);
+  });
+
+  it("build the same sections whoever the caller is, from the row and the kinds alone", () => {
+    const one = detailsOf(["healthy"], CONTROL_PLANE);
+    const other = detailsOf(["healthy"], CONTROL_PLANE);
+
+    expect(other).toEqual(one);
+    expect(Object.keys(one).sort()).toEqual([
+      "bootstrap",
+      "certificates",
+      "conditions",
+      "deletion",
+      "infrastructure",
+      "machine",
+      "node",
+      "pending",
+      "place",
+      "readinessGates",
+      "taints",
+      "versions",
+    ]);
+  });
+});

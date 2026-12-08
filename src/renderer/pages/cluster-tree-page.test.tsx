@@ -1752,6 +1752,8 @@ describe("the reads of the page (P6, P23)", () => {
         extension={EXTENSION}
         openCluster={vi.fn()}
         openTree={vi.fn()}
+        openMachine={vi.fn()}
+        openMachines={vi.fn()}
       />,
     );
     await settle();

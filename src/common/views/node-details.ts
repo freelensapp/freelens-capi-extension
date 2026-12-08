@@ -17,7 +17,10 @@
 //    and the source of its tone; the activities; the marks of freshness; the condition that sums it up, its message
 //    nested; the issues; the notes of the model; the phase; the deprecated failure fields. For a node that cannot be
 //    read, why, with the message of each answer (P12).
-// 4. Its facts, those of its kind.
+// 4. Its facts, those of its kind. A Machine has none here: the sections of the details of a Machine that are the
+//    Machine's, its Status among them, are one content wherever its details open, the pure functions of
+//    `machine-details.ts` (SPEC-0008, P1), and the details of its node give them the row of the Machine, with what
+//    the tree computed for it, and the nodes of the tree of the two objects that it names.
 // 5. Conditions: each with its weight, its type, its status and its reason as written, the instant of its last
 //    transition, a mark of an older generation, and its message, nested.
 //
@@ -25,6 +28,7 @@
 // nor the definitions of their kinds (P8, P17). The names of the variables of a ClusterClass and of its patches come
 // from `variableNamesOf`, never their values (P20).
 
+import { parseTime } from "../parsers/time";
 import { annotationsOf } from "./annotations";
 import { activityCell, countIn, healthCell, reportedVersionsOf } from "./cluster-cells";
 import {
@@ -37,7 +41,8 @@ import {
   UNREAD_WORDS,
 } from "./cluster-details";
 import { pausedByAnnotation, unreadWords } from "./cluster-tree";
-import { countOf, fieldsOf, listOf, metadataOf, namespaceOf, ownersOf, textOf } from "./objects";
+import { countOf, fieldsOf, listOf, metadataOf, nameOf, namespaceOf, ownersOf, textOf } from "./objects";
+import { readOnceAt } from "./read-state";
 import { contractReferenceOf, isClusterApiKind, objectReferenceOf } from "./references";
 import { isKamajiControlPlane, tenantRowOf } from "./tenant";
 import { addressOf } from "./tree-address";
@@ -53,12 +58,19 @@ import { VIRTUAL_NAMES } from "./tree-rows";
 import { variableNamesOf } from "./variable-names";
 import { ROLE_WORDS } from "./words";
 
-import type { ClusterObject, ConditionsResult, Issue, KubeObjectData, ObjectStatus } from "../status/index";
+import type {
+  ClusterObject,
+  ConditionsResult,
+  Issue,
+  KubeObjectData,
+  MachineObject,
+  ObjectStatus,
+} from "../status/index";
 import type { ShownAnnotations } from "./annotations";
 import type { ActivityCell, CountedUnit, HealthCell, Mark, Time } from "./cluster-cells";
 import type { Answer, ConditionView, Counter, MessageLineView, ToneSource } from "./cluster-details";
 import type { ClusterTree, NodeStatus, ObjectNode, Placement, ReferenceNode, TreeNode } from "./cluster-tree";
-import type { ContextObjects } from "./context";
+import type { ContextObjects, MachineRow } from "./context";
 import type { TenantRow } from "./tenant";
 import type { WordsCell } from "./tree-cells";
 import type { TreeRow } from "./tree-rows";
@@ -143,7 +155,14 @@ export interface NodeStatusSection {
   // The phase as the project writes it, with the remark that the project tells no software to decide on it, where
   // the type of the phase says so (P17).
   readonly phase:
-    | { readonly written: string; readonly deprecated: boolean; readonly remark: string | undefined }
+    | {
+        readonly written: string;
+        readonly deprecated: boolean;
+        readonly remark: string | undefined;
+        // The instant at which the phase of a Machine last changed, `status.lastUpdated` (SPEC-0008, "The details", 2;
+        // SPEC-0001, R2.40).
+        readonly since?: Time;
+      }
     | undefined;
   readonly failure: { readonly reason: string | undefined; readonly message: string | undefined } | undefined;
 }
@@ -194,6 +213,23 @@ export interface NodeDetails {
   readonly loading: boolean;
   readonly facts: readonly Fact[];
   readonly conditions: readonly ConditionView[] | undefined;
+  // For the node of a Machine that the tree read and evaluated: what the shared sections of its details take
+  // (SPEC-0008, P1), in the place of its status, its facts and its conditions.
+  readonly machine?: MachineOfNode;
+}
+
+// The Machine of a node of the tree, for the sections of its details that every view of a Machine shares (SPEC-0008,
+// P1; SPEC-0005, P17).
+export interface MachineOfNode {
+  // The row of the Machine, as the page of the Machines builds one, with what the tree computed for its node: the
+  // status and the conditions of the model, with its Cluster, the root of the tree, the MachineHealthChecks of its
+  // namespace and the controllers (SPEC-0003, "What it takes and returns"). The marks of its details are those of its
+  // row in the tree.
+  readonly row: MachineRow;
+  // The nodes of the tree of the bootstrap object and of the infrastructure machine that the Machine names, where the
+  // tree holds them: the links of its details keep the rules of the tree, and open a node (SPEC-0005, P5; SPEC-0008,
+  // "Changes to the approved specs").
+  readonly references: { readonly bootstrap: string | undefined; readonly infrastructure: string | undefined };
 }
 
 // Metadata (P5, P20)
@@ -291,19 +327,27 @@ function placeView(tree: ClusterTree, node: ObjectNode | ReferenceNode): PlaceVi
 
 // Status (P17)
 
-function pauseOf(node: ObjectNode, cluster: ClusterObject): NodePause {
-  const own = pausedByAnnotation(node.object);
-  const clusterPaused = fieldsOf(cluster.spec)?.paused === true;
+// The object whose status a section shows: a node of the tree, or the Machine of a row.
+interface Subject {
+  readonly group: string;
+  readonly kind: string;
+  readonly name: string;
+  readonly object: KubeObjectData;
+}
+
+function pauseOf(subject: Subject, cluster: ClusterObject | undefined): NodePause {
+  const own = pausedByAnnotation(subject.object);
+  const clusterPaused = fieldsOf(cluster?.spec)?.paused === true;
 
   if (own && clusterPaused) return "both";
   return own ? "own" : "cluster";
 }
 
 function activitiesOf(
-  node: ObjectNode,
+  node: Subject,
   status: ObjectStatus,
   cell: ActivityCell,
-  cluster: ClusterObject,
+  cluster: ClusterObject | undefined,
 ): NodeActivity[] {
   const { activities } = status;
 
@@ -338,10 +382,15 @@ const PHASE_REMARKS: Readonly<Record<string, string>> = {
   MachinePool: "The project tells no software to decide on the phase of a MachinePool.",
 };
 
-function statusSection(tree: ClusterTree, node: ObjectNode, status: NodeStatus, restsOn: WordsCell): NodeStatusSection {
+function statusSection(
+  node: Subject,
+  cluster: ClusterObject | undefined,
+  status: Pick<NodeStatus, "status" | "pending">,
+  restsOn: WordsCell,
+): NodeStatusSection {
   const result = status.status;
   const cell = activityCell(result);
-  const activities = activitiesOf(node, result, cell, tree.root.object as ClusterObject);
+  const activities = activitiesOf(node, result, cell, cluster);
   const { health } = result;
   const basis = health.health === "none" ? undefined : health.restsOn;
   const summary = basis?.form === "condition" || basis?.form === "bindings" ? basis.condition : undefined;
@@ -372,6 +421,87 @@ function statusSection(tree: ClusterTree, node: ObjectNode, status: NodeStatus, 
         ? undefined
         : { written: result.phase.written, deprecated: result.phase.deprecated, remark: PHASE_REMARKS[node.kind] },
     failure: failure?.code === "deprecated-failure" ? { reason: failure.reason, message: failure.message } : undefined,
+  };
+}
+
+// The Status section of a Machine, from its row (SPEC-0008, "The details", 2; P1): the section of a node of the tree,
+// which the details of a Machine show alike over the list of its page, in the panel in the details of the host and in
+// the tree of its Cluster. What its health rests on is the condition that the model names, with its status, as the
+// details of a Cluster say it; `Ready` stands with its message also for a deleting Machine, to which the model gives
+// no health; and the phase carries `status.lastUpdated`, the instant at which it last changed (SPEC-0001, R2.40).
+export function machineStatusSection(row: MachineRow): NodeStatusSection {
+  const { machine, status, conditions } = row;
+  const { health } = status;
+  const basis = health.health !== "none" && health.restsOn.form === "condition" ? health.restsOn : undefined;
+  const restsOn =
+    basis === undefined
+      ? "N/A"
+      : basis.condition === undefined
+        ? `${basis.type}, not written yet`
+        : `${basis.type}: ${basis.condition.status ?? "N/A"}`;
+  const section = statusSection(
+    { group: CORE, kind: "Machine", name: nameOf(machine) ?? "", object: machine },
+    typeof row.cluster === "object" ? row.cluster.object : undefined,
+    { status, pending: row.pending },
+    { text: restsOn, tooltip: [] },
+  );
+  const ready =
+    conditions.state === "read" ? conditions.conditions.find((condition) => condition.type === "Ready") : undefined;
+  const since = parsedTimeOf(parseTime(fieldsOf(machine.status)?.lastUpdated));
+
+  return {
+    ...section,
+    summary:
+      section.summary ??
+      (ready === undefined
+        ? undefined
+        : {
+            type: ready.type,
+            status: ready.status,
+            reason: ready.reason,
+            since: parsedTimeOf(ready.lastTransitionTime),
+            lines: messageLines(ready.parsedMessage),
+          }),
+    phase: section.phase === undefined ? undefined : { ...section.phase, ...(since === undefined ? {} : { since }) },
+  };
+}
+
+// The Machine of a node, with what the tree computed for it (SPEC-0008, P1): its row, and the nodes of the tree of the
+// objects that it names.
+function machineOfNode(
+  tree: ClusterTree,
+  node: ObjectNode,
+  status: NodeStatus,
+  conditions: ConditionsResult,
+  controllersReadOnce: number | undefined,
+): MachineOfNode {
+  const machine = node.object as MachineObject;
+  const spec = fieldsOf(machine.spec);
+  const held = (value: unknown): string | undefined => {
+    const reference = contractReferenceOf(value);
+    const id = reference === undefined ? undefined : addressOf(reference.apiGroup, reference.kind, reference.name);
+
+    return id !== undefined && tree.nodes.has(id) ? id : undefined;
+  };
+
+  return {
+    row: {
+      machine,
+      status: status.status,
+      conditions,
+      pending: status.pending,
+      cluster: { object: tree.root.object as ClusterObject },
+      inputs: {
+        cluster: "given",
+        healthChecks: status.context.healthChecks === undefined ? "not-read" : "given",
+        controllers: status.context.controllers === undefined ? "not-read" : "given",
+      },
+      controllersReadOnce,
+    },
+    references: {
+      bootstrap: held(fieldsOf(spec?.bootstrap)?.configRef),
+      infrastructure: held(spec?.infrastructureRef),
+    },
   };
 }
 
@@ -539,14 +669,8 @@ function factsOf(
 
     if (templates.length > 0) facts.push({ name: "Templates", form: "links", links: templates });
   }
-  if (isCore && node.kind === "Machine") {
-    facts.push(...text("Version", textOf(spec?.version)), ...text("Provider ID", textOf(spec?.providerID)));
-    facts.push(...text("Node", textOf(fieldsOf(fieldsOf(object.status)?.nodeRef)?.name)));
-
-    const parts = namedLinks(tree, node, ["spec.infrastructureRef", "spec.bootstrap.configRef"]);
-
-    if (parts.length > 0) facts.push({ name: "Objects", form: "links", links: parts });
-  }
+  // A Machine has no fact of its kind here: its version, its provider ID, its Node and the objects that it names are
+  // in the sections that every view of a Machine shares (SPEC-0008, P1), which take the place of its facts.
   if (node.role !== undefined) {
     facts.push(...readyFact(node));
     if (node.role === "infrastructure-machine") facts.push(...text("Provider ID", textOf(spec?.providerID)));
@@ -706,7 +830,9 @@ export interface NodeDetailsInputs {
   readonly conditions: ConditionsResult | undefined;
   // What the tree read beside its nodes, for the row Tenant of the node of a KamajiControlPlane: the state of its reads
   // and the TenantControlPlanes of Kamaji, none when it reads none (SPEC-0028, P13, P16).
-  readonly context?: Pick<ContextObjects, "reads" | "tenants">;
+  // And what the read of the providers holds, for the time of a read of it that the host does not follow, which the
+  // row of a Machine carries (SPEC-0006, P20).
+  readonly context?: Pick<ContextObjects, "reads" | "tenants" | "providers">;
 }
 
 // The details of a node of an object, read or not, other than the root of the tree.
@@ -746,11 +872,19 @@ export function nodeDetailsOf(
     title,
     metadata: metadataView(tree, node),
     place,
-    status: inputs.status === undefined ? undefined : statusSection(tree, node, inputs.status, restsOn),
+    status:
+      inputs.status === undefined
+        ? undefined
+        : statusSection(node, tree.root.object as ClusterObject, inputs.status, restsOn),
     unread: undefined,
     loading: inputs.status === undefined,
     facts: factsOf(tree, node, inputs.status?.status, inputs.context),
     conditions: inputs.conditions === undefined ? undefined : conditionViews(inputs.conditions),
+    ...(node.group === CORE && node.kind === "Machine" && inputs.status !== undefined && inputs.conditions !== undefined
+      ? {
+          machine: machineOfNode(tree, node, inputs.status, inputs.conditions, readOnceAt(inputs.context?.providers)),
+        }
+      : {}),
   };
 }
 

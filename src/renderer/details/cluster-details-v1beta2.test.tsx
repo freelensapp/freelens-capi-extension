@@ -41,7 +41,10 @@ import type { ClusterSource } from "../reads/cluster-source";
 // fixtures of SPEC-0002, section by section, the references between the objects of a Cluster (P18), the metadata of
 // the host (P32), the states of the reads (P25), and the panel in the details of the host (P16, P31). A value that the
 // fixtures do not hold, such as a failure field or a pending hook, is written into a copy of a fixture, at this layer
-// only.
+// only. And the cases of SPEC-0008 for these details (P2, "Changes to the approved specs"): the link "n Machines" of
+// the control plane and of the workers, which opens the page of the Machines with the filter by the Cluster, the row
+// and the name in a message of a Machine, which open its details on that page, each beside or in the place of the
+// links to the tree as the spec says, and the tree, which keeps its nodes.
 
 const EXTENSION = new Renderer.LensExtension({ name: "@freelensapp/capi-extension" }) as unknown as Sdk.LensExtension;
 
@@ -64,14 +67,18 @@ function viewOf(
   metadata = true,
   openCluster = vi.fn(),
   openTree = vi.fn(),
+  openMachine = vi.fn(),
+  openMachines = vi.fn(),
+  inTree = false,
 ) {
   return render(
     <ClusterView
       source={source}
       namespace={cluster.getNs() ?? ""}
       name={cluster.getName()}
-      host={{ extension: EXTENSION, openCluster, openTree }}
+      host={{ extension: EXTENSION, openCluster, openTree, openMachine, openMachines }}
       metadata={metadata}
+      inTree={inTree}
     />,
   );
 }
@@ -776,14 +783,16 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
     expect(host.showDetails).not.toHaveBeenCalled();
   }
 
-  it("show the KubeadmControlPlane, the parts of the workers and the ClusterClass as buttons that open the tree at their node", () => {
+  it("show the KubeadmControlPlane, the parts of the workers and the ClusterClass as buttons that open the tree at their node, and a stand-alone worker Machine as a button that opens its details on the page of the Machines, with a button to its node beside it (SPEC-0008, Changes to the approved specs)", () => {
     const openCluster = vi.fn();
     const openTree = vi.fn();
+    const openMachine = vi.fn();
+    const openMachines = vi.fn();
     const cluster = "freelens-capi-without-node";
     // The parts: a MachineDeployment, a MachineSet and a stand-alone worker Machine that the Cluster owns.
     const objects = variantOf("machine-without-node", () => undefined, [standAloneMachine()]);
 
-    viewOf(sourceOf(objects), clusterOf(objects), true, openCluster, openTree);
+    viewOf(sourceOf(objects), clusterOf(objects), true, openCluster, openTree, openMachine, openMachines);
 
     expectTreeButton(
       screen.getByTestId("capi-details-control-plane-reference"),
@@ -806,7 +815,37 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
       "cluster.x-k8s.io/MachineDeployment/freelens-capi-without-node-md-0-glbqj",
     );
     expectTreeButton(set, openTree, cluster, "cluster.x-k8s.io/MachineSet/freelens-capi-without-node-without-node");
-    expectTreeButton(machine, openTree, cluster, "cluster.x-k8s.io/Machine/freelens-capi-without-node-stand-alone");
+    expect(openMachine).not.toHaveBeenCalled();
+
+    // The name of the Machine opens its details on the page of the Machines, and nothing of the tree.
+    const name = within(machine).getByRole("button");
+
+    openTree.mockClear();
+    expect(name.getAttribute("data-capi-opens")).toBe(`machine:${cluster}/freelens-capi-without-node-stand-alone`);
+    expect(machine.closest("a")).toBeNull();
+    fireEvent.click(name);
+    expect(openMachine.mock.calls).toEqual([[cluster, "freelens-capi-without-node-stand-alone"]]);
+    expect(openTree).not.toHaveBeenCalled();
+
+    // Beside it, one button keeps its node of the tree, with a label that says which node; the other parts have none.
+    const trees = screen.getAllByTestId("capi-details-part-tree");
+
+    expect(trees).toHaveLength(1);
+    expect(trees[0].tagName).toBe("BUTTON");
+    expect(trees[0].textContent).toBe("tree");
+    expect(trees[0].getAttribute("aria-label")).toBe("The node of freelens-capi-without-node-stand-alone in the tree");
+    expect(trees[0].getAttribute("data-capi-opens")).toBe(
+      "node:cluster.x-k8s.io/Machine/freelens-capi-without-node-stand-alone",
+    );
+    expect(machine.parentElement?.contains(trees[0])).toBe(true);
+    fireEvent.click(trees[0]);
+    expect(openTree).toHaveBeenLastCalledWith(
+      cluster,
+      cluster,
+      "cluster.x-k8s.io/Machine/freelens-capi-without-node-stand-alone",
+    );
+    expect(openMachine).toHaveBeenCalledTimes(1);
+
     expectTreeButton(
       screen.getByTestId("capi-details-class"),
       openTree,
@@ -814,6 +853,130 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
       "cluster.x-k8s.io/ClusterClass/quick-start",
     );
     expect(openCluster).not.toHaveBeenCalled();
+    expect(openMachines).not.toHaveBeenCalled();
+    expect(host.navigate).not.toHaveBeenCalled();
+    expect(host.showDetails).not.toHaveBeenCalled();
+  });
+
+  it("show the link n Machines of the control plane and of the workers, after their counters, each a button that opens the page of the Machines with the filter by the Cluster, beside the links to the tree that stay (SPEC-0008, P2)", () => {
+    const openTree = vi.fn();
+    const openMachine = vi.fn();
+    const openMachines = vi.fn();
+    const cluster = "freelens-capi-healthy";
+    const objects = objectsOfStates(["healthy"]);
+
+    viewOf(sourceOf(objects), clusterOf(objects), true, vi.fn(), openTree, openMachine, openMachines);
+
+    const controlPlane = screen.getByTestId("capi-details-control-plane-machines-link");
+    const workers = screen.getByTestId("capi-details-workers-machines-link");
+
+    // One control plane Machine and two workers, as the fixtures of healthy hold them.
+    expect(controlPlane.textContent).toBe("1 Machine");
+    expect(workers.textContent).toBe("2 Machines");
+    for (const [link, section] of [
+      [controlPlane, "capi-details-section-control-plane"],
+      [workers, "capi-details-section-workers"],
+    ] as const) {
+      const names = [...screen.getByTestId(section).querySelectorAll("[data-drawer-item-name]")].map(
+        (name) => name.textContent,
+      );
+
+      expect(link.tagName).toBe("BUTTON");
+      expect(link.closest("a")).toBeNull();
+      expect(link.getAttribute("data-capi-opens")).toBe(`machines:${cluster}/${cluster}`);
+      expect(screen.getByTestId(section).contains(link)).toBe(true);
+      // Its row, List, stands after the counters of the section, the row Machines.
+      expect(names.indexOf("List")).toBe(names.indexOf("Machines") + 1);
+      expect(names.indexOf("Machines")).toBeGreaterThan(-1);
+      openMachines.mockClear();
+      fireEvent.click(link);
+      expect(openMachines.mock.calls).toEqual([[cluster, cluster]]);
+    }
+    expect(openMachine).not.toHaveBeenCalled();
+    expect(openTree).not.toHaveBeenCalled();
+    expect(host.navigate).not.toHaveBeenCalled();
+    // The links to the tree stay: the object of the control plane and the parts of the workers.
+    expectTreeButton(
+      screen.getByTestId("capi-details-control-plane-reference"),
+      openTree,
+      cluster,
+      "controlplane.cluster.x-k8s.io/KubeadmControlPlane/freelens-capi-healthy-d2lgq",
+    );
+    expectTreeButton(
+      screen.getAllByTestId("capi-details-part-name")[0],
+      openTree,
+      cluster,
+      "cluster.x-k8s.io/MachineDeployment/freelens-capi-healthy-md-0-m9x7h",
+    );
+  });
+
+  it("show the link as Machines, with no count, while the Machines of the namespace load and when the view did not read them (SPEC-0008, P2)", () => {
+    const objects = objectsOfStates(["healthy"]);
+
+    for (const options of [
+      { pending: ["machines"] },
+      { failures: { machines: [{ refused: true, message: "forbidden" }] } },
+    ] satisfies SourceOptions[]) {
+      const openMachines = vi.fn();
+      const { unmount } = viewOf(
+        sourceOf(objects, options),
+        clusterOf(objects),
+        true,
+        vi.fn(),
+        vi.fn(),
+        vi.fn(),
+        openMachines,
+      );
+
+      for (const testId of ["capi-details-control-plane-machines-link", "capi-details-workers-machines-link"]) {
+        expect(screen.getByTestId(testId).textContent).toBe("Machines");
+        expect(screen.getByTestId(testId).getAttribute("data-capi-opens")).toBe(
+          "machines:freelens-capi-healthy/freelens-capi-healthy",
+        );
+      }
+      fireEvent.click(screen.getByTestId("capi-details-workers-machines-link"));
+      expect(openMachines.mock.calls).toEqual([["freelens-capi-healthy", "freelens-capi-healthy"]]);
+      unmount();
+    }
+  });
+
+  it("keep the nodes of the tree in the details of its root: no link to the page of the Machines, and a Machine among the parts or in a message opens its node (SPEC-0008, P2; SPEC-0005, P5)", () => {
+    const openTree = vi.fn();
+    const openMachine = vi.fn();
+    const openMachines = vi.fn();
+    const cluster = "freelens-capi-without-node";
+    const objects = variantOf(
+      "machine-without-node",
+      (changed) => {
+        changed.status.conditions.push({
+          type: "ExampleGate",
+          status: "False",
+          reason: "Waiting",
+          message: "* Machine freelens-capi-without-node-stand-alone: waiting",
+          lastTransitionTime: "2025-12-31T23:59:00Z",
+        });
+      },
+      [standAloneMachine()],
+    );
+
+    viewOf(sourceOf(objects), clusterOf(objects), true, vi.fn(), openTree, openMachine, openMachines, true);
+
+    expect(screen.queryByTestId("capi-details-control-plane-machines-link")).toBeNull();
+    expect(screen.queryByTestId("capi-details-workers-machines-link")).toBeNull();
+    expect(screen.queryByTestId("capi-details-part-tree")).toBeNull();
+    expect(document.querySelector('[data-capi-opens^="machine"]')).toBeNull();
+
+    const machine = screen.getAllByTestId("capi-details-part-name")[2];
+    const line = screen
+      .getAllByTestId("capi-details-line")
+      .find((element) => element.textContent === "* Machine freelens-capi-without-node-stand-alone: waiting");
+
+    expect(line).toBeDefined();
+    for (const element of [machine, line as HTMLElement]) {
+      expectTreeButton(element, openTree, cluster, "cluster.x-k8s.io/Machine/freelens-capi-without-node-stand-alone");
+    }
+    expect(openMachine).not.toHaveBeenCalled();
+    expect(openMachines).not.toHaveBeenCalled();
   });
 
   it("open the ClusterClass that the Cluster names in another namespace at its node, by that namespace and its name", () => {
@@ -834,13 +997,14 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
     );
   });
 
-  it("show a MachinePool among the parts and a Machine named in a message as buttons that open the tree at their node", () => {
+  it("show a MachinePool among the parts as a button that opens the tree at its node, and a Machine named in a message as a button that opens its details on the page of the Machines (SPEC-0008, Changes to the approved specs)", () => {
     const openCluster = vi.fn();
     const openTree = vi.fn();
+    const openMachine = vi.fn();
     const cluster = "freelens-capi-machine-pools";
     const objects = objectsOfStates(["machine-pools"]);
 
-    viewOf(sourceOf(objects), clusterOf(objects), true, openCluster, openTree);
+    viewOf(sourceOf(objects), clusterOf(objects), true, openCluster, openTree, openMachine);
 
     const [pool] = screen.getAllByTestId("capi-details-part-name");
 
@@ -852,8 +1016,20 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
     const machine = /^\* Machine (\S+):/.exec(line?.textContent ?? "")?.[1] ?? "";
 
     expect(line).toBeDefined();
-    expectTreeButton(line as HTMLElement, openTree, cluster, `cluster.x-k8s.io/Machine/${machine}`);
+    expect(machine).not.toBe("");
+
+    const name = within(line as HTMLElement).getByRole("button");
+
+    openTree.mockClear();
+    expect(within(line as HTMLElement).queryByRole("link")).toBeNull();
+    expect(name.textContent).toBe(machine);
+    expect(name.getAttribute("data-capi-opens")).toBe(`machine:${cluster}/${machine}`);
+    fireEvent.click(name);
+    expect(openMachine.mock.calls).toEqual([[cluster, machine]]);
+    expect(openTree).not.toHaveBeenCalled();
     expect(openCluster).not.toHaveBeenCalled();
+    expect(host.navigate).not.toHaveBeenCalled();
+    expect(host.showDetails).not.toHaveBeenCalled();
   });
 
   it("open the page of the tree from the row Tree, before the Status, in the details and in the panel", () => {
@@ -892,8 +1068,10 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
     ]) {
       const openCluster = vi.fn();
       const openTree = vi.fn();
+      const openMachine = vi.fn();
+      const openMachines = vi.fn();
       const cluster = clusterOf(objects);
-      const { unmount } = viewOf(sourceOf(objects), cluster, true, openCluster, openTree);
+      const { unmount } = viewOf(sourceOf(objects), cluster, true, openCluster, openTree, openMachine, openMachines);
       const buttons = [...document.querySelectorAll<HTMLButtonElement>(`button.${styles.textButton}`)];
 
       expect(buttons.length, state).toBeGreaterThan(1);
@@ -905,11 +1083,23 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
         forms.add(what);
         openCluster.mockClear();
         openTree.mockClear();
+        openMachine.mockClear();
+        openMachines.mockClear();
         fireEvent.click(button);
+        // One way alone is taken, the one that the attribute names.
+        expect(
+          [openCluster, openTree, openMachine, openMachines].reduce((calls, open) => calls + open.mock.calls.length, 0),
+          `${state}: ${opens}`,
+        ).toBe(1);
         if (what === "tree") {
           expect(openTree, `${state}: ${opens}`).toHaveBeenCalledWith(...target.split("/"));
         } else if (what === "node") {
           expect(openTree, `${state}: ${opens}`).toHaveBeenCalledWith(cluster.getNs(), cluster.getName(), target);
+        } else if (what === "machine") {
+          expect(openMachine, `${state}: ${opens}`).toHaveBeenCalledWith(...target.split("/"));
+        } else if (what === "machines") {
+          expect(target, `${state}: ${opens}`).toBe(`${cluster.getNs()}/${cluster.getName()}`);
+          expect(openMachines, `${state}: ${opens}`).toHaveBeenCalledWith(...target.split("/"));
         } else {
           expect(what, `${state}: ${button.textContent}`).toBe("cluster");
           expect(openCluster, `${state}: ${opens}`).toHaveBeenCalledWith(...target.split("/"));
@@ -920,8 +1110,9 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
       );
       unmount();
     }
-    // Each form that the details give a button was read, the name of a Cluster in a message among them.
-    expect([...forms].sort()).toEqual(["cluster", "node", "tree"]);
+    // Each form that the details give a button was read, the name of a Cluster in a message among them, and those of
+    // the page of the Machines: the link of a part and a Machine named in a message (SPEC-0008, P2).
+    expect([...forms].sort()).toEqual(["cluster", "machine", "machines", "node", "tree"]);
   });
 
   it("leave the row Tree out of the details of the root of the tree, which the tree is under (SPEC-0005, P3)", () => {
@@ -933,7 +1124,13 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
         source={sourceOf(objects)}
         namespace={cluster.getNs() ?? ""}
         name={cluster.getName()}
-        host={{ extension: EXTENSION, openCluster: vi.fn(), openTree: vi.fn() }}
+        host={{
+          extension: EXTENSION,
+          openCluster: vi.fn(),
+          openTree: vi.fn(),
+          openMachine: vi.fn(),
+          openMachines: vi.fn(),
+        }}
         metadata={true}
         inTree
       />,
@@ -1343,7 +1540,13 @@ describe("an error in the details", () => {
           source={sourceOf(objects)}
           namespace="freelens-capi-healthy"
           name="freelens-capi-healthy"
-          host={{ extension: EXTENSION, openCluster: vi.fn(), openTree: vi.fn() }}
+          host={{
+            extension: EXTENSION,
+            openCluster: vi.fn(),
+            openTree: vi.fn(),
+            openMachine: vi.fn(),
+            openMachines: vi.fn(),
+          }}
           metadata={true}
         />
         <p>the list</p>
@@ -1399,7 +1602,13 @@ describe("the states of a view of one Cluster (P25)", () => {
         source={sourceOf(objects)}
         namespace="freelens-capi-healthy"
         name="gone"
-        host={{ extension: EXTENSION, openCluster: vi.fn(), openTree: vi.fn() }}
+        host={{
+          extension: EXTENSION,
+          openCluster: vi.fn(),
+          openTree: vi.fn(),
+          openMachine: vi.fn(),
+          openMachines: vi.fn(),
+        }}
         metadata={true}
       />,
     );
@@ -1478,6 +1687,8 @@ describe("the panel in the details of the host (P16, P31)", () => {
         extension={EXTENSION}
         openCluster={vi.fn()}
         openTree={vi.fn()}
+        openMachine={vi.fn()}
+        openMachines={vi.fn()}
       />,
     );
   }
@@ -1507,6 +1718,31 @@ describe("the panel in the details of the host (P16, P31)", () => {
         "conditions",
       ]);
       expect(host.builtStores.length).toBe(built);
+    } finally {
+      unpublish();
+    }
+  });
+
+  it("reads with stores of its own when the page that is mounted published the reads of a list of Machines, which hold no context of a Cluster (SPEC-0008, P7)", async () => {
+    serve();
+
+    const objects = objectsOfStates(["healthy"]);
+    const built = host.builtStores.length;
+    const page = sourceOf(objects);
+    // The reads of the page of the Machines: those of every source, and the Machines that it gives beside them. The
+    // page reads the namespace of the Cluster, so a list of Clusters would give the panel its reads.
+    const unpublish = publishPageSource(
+      Object.assign(Object.create(page) as ClusterSource, { machines: () => ({ key: undefined, items: [] }) }),
+    );
+
+    serveOwn(objects);
+
+    try {
+      panel(clusterOf(objects));
+      await act(async () => undefined);
+
+      expect(host.builtStores.length).toBeGreaterThan(built);
+      expect(screen.getByTestId("capi-details-section-status")).toBeDefined();
     } finally {
       unpublish();
     }
@@ -1645,6 +1881,8 @@ describe("the panel in the details of the host, with the read of the providers (
         extension={EXTENSION}
         openCluster={vi.fn()}
         openTree={vi.fn()}
+        openMachine={vi.fn()}
+        openMachines={vi.fn()}
       />,
     );
 
@@ -1731,6 +1969,7 @@ describe("the row Tenant of a KamajiControlPlane (SPEC-0028, P17)", () => {
       "Activities",
       "Tenant",
       "Replicas",
+      "List",
       "Versions",
       "Initialized",
       "Endpoint",
@@ -1866,6 +2105,8 @@ describe("the row Tenant of a KamajiControlPlane (SPEC-0028, P17)", () => {
         extension={EXTENSION}
         openCluster={vi.fn()}
         openTree={vi.fn()}
+        openMachine={vi.fn()}
+        openMachines={vi.fn()}
       />,
     );
     for (let turn = 0; turn < 4; turn++) await act(async () => undefined);
@@ -1902,6 +2143,8 @@ describe("the row Tenant of a KamajiControlPlane (SPEC-0028, P17)", () => {
         extension={EXTENSION}
         openCluster={vi.fn()}
         openTree={vi.fn()}
+        openMachine={vi.fn()}
+        openMachines={vi.fn()}
       />,
     );
     await settle();

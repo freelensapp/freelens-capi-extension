@@ -22,6 +22,7 @@ import { treeSourceOf } from "../../../test/tree-sources";
 import { hostObjects, objectsOfStates } from "../../../test/view-sources";
 import { buildTree, evaluateTree, indexTree } from "../../common/views/cluster-tree";
 import { StatusMemo } from "../../common/views/context";
+import { machineDetailsOf } from "../../common/views/machine-details";
 import { nodeDetailsOf } from "../../common/views/node-details";
 import { tenantWords } from "../../common/views/tenant";
 import { ClusterTreePage } from "../pages/cluster-tree-page";
@@ -35,7 +36,7 @@ import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { TreeSourceOptions } from "../../../test/tree-sources";
 import type { KubeObjectData } from "../../common/status/index";
 import type { ClusterTree, NodeStatus, ObjectNode, ReferenceNode } from "../../common/views/cluster-tree";
-import type { ContextObjects } from "../../common/views/context";
+import type { ContextIndex, ContextObjects } from "../../common/views/context";
 import type { Fact, NodeDetails } from "../../common/views/node-details";
 import type { MessageLinks, ViewHost } from "./cluster-details-v1beta2";
 
@@ -62,6 +63,8 @@ interface View {
   readonly memo: StatusMemo;
   // What the tree read, which the details of a node take for the row Tenant (SPEC-0028, P13, P16).
   readonly objects: ContextObjects;
+  // The index of the context of the tree, which the shared sections of a Machine take (SPEC-0008, P1).
+  readonly context: ContextIndex;
 }
 
 // The tree of the Cluster of a state, from its objects as the stores of the host hold them, with the change of the case
@@ -93,6 +96,7 @@ function stateView(
     statuses: evaluateTree(outcome.tree, index, CAPTURE, memo),
     memo,
     objects: source.objects,
+    context: index.context,
   };
 }
 
@@ -115,11 +119,27 @@ interface Rendered {
   readonly unmount: () => void;
 }
 
-function rendered(details: NodeDetails): Rendered {
+// The details of a node rendered; with the view of its tree, as the drawer of the tree gives them the read of the tree,
+// for the sections that every view of a Machine shares (SPEC-0008, P1).
+function rendered(details: NodeDetails, view?: View): Rendered {
   const openNode = vi.fn<(node: string) => void>();
-  const viewHost: ViewHost = { extension: EXTENSION, openCluster: vi.fn(), openTree: vi.fn() };
+  const viewHost: ViewHost = {
+    extension: EXTENSION,
+    openCluster: vi.fn(),
+    openTree: vi.fn(),
+    openMachine: vi.fn(),
+    openMachines: vi.fn(),
+  };
   const links: MessageLinks = { target: () => ({ form: "text" }), openCluster: vi.fn(), openNode };
-  const { unmount } = render(<ObjectDetails details={details} host={viewHost} links={links} openNode={openNode} />);
+  const { unmount } = render(
+    <ObjectDetails
+      details={details}
+      host={viewHost}
+      links={links}
+      openNode={openNode}
+      {...(view === undefined ? {} : { machine: { index: view.context, objects: view.objects.tree?.providers } })}
+    />,
+  );
 
   return { openNode, unmount };
 }
@@ -181,24 +201,50 @@ describe("the details of a node (P17)", () => {
     (state) => {
       const view = stateView(state);
       let count = 0;
+      let machines = 0;
 
       for (const node of view.tree.nodes.values()) {
         if (node.form !== "object" && node.form !== "reference") continue;
 
         const details = detailsOf(view, node.id);
-        const { unmount } = rendered(details);
+        const { unmount } = rendered(details, view);
         const where = `${state} ${node.id}`;
         const sections = [...screen.getByTestId("capi-node-details").children].map((section) =>
           section.getAttribute("data-testid"),
         );
+        // The node of a Machine shows, after its metadata and its place, the sections that every view of a Machine
+        // shares, each left out when it has nothing to show, and no section Place of the Machine (SPEC-0008, P1).
+        const shared =
+          details.machine === undefined
+            ? undefined
+            : machineDetailsOf(view.context, details.machine.row, CAPTURE, view.objects.tree?.providers);
 
         expect(sections, where).toEqual([
           ...(details.metadata === undefined ? [] : ["capi-node-section-metadata"]),
           "capi-node-section-place",
-          ...(details.status === undefined && node.form === "object" ? [null] : ["capi-node-section-status"]),
-          ...(details.facts.length === 0 ? [] : ["capi-node-section-facts"]),
+          ...(shared === undefined
+            ? [
+                ...(details.status === undefined && node.form === "object" ? [null] : ["capi-node-section-status"]),
+                ...(details.facts.length === 0 ? [] : ["capi-node-section-facts"]),
+              ]
+            : [
+                "capi-details-section-status",
+                "capi-machine-section-node",
+                "capi-machine-section-versions",
+                ...(shared.certificates === undefined ? [] : ["capi-machine-section-certificates"]),
+                ...(shared.deletion === undefined ? [] : ["capi-machine-section-deletion"]),
+                ...(shared.bootstrap === undefined ? [] : ["capi-machine-section-bootstrap"]),
+                ...(shared.infrastructure === undefined ? [] : ["capi-machine-section-infrastructure"]),
+                ...(shared.readinessGates.length === 0 ? [] : ["capi-machine-section-gates"]),
+                ...(shared.taints.length === 0 ? [] : ["capi-machine-section-taints"]),
+              ]),
           ...((details.conditions?.length ?? 0) === 0 ? [] : ["capi-details-section-conditions"]),
         ]);
+        if (node.form === "object" && node.group === "cluster.x-k8s.io" && node.kind === "Machine") {
+          expect(details.status === undefined || shared !== undefined, where).toBe(true);
+          expect(details.facts, where).toEqual([]);
+          if (shared !== undefined) machines++;
+        }
         expect(valueOf("capi-node-place").toLowerCase(), where).toMatch(
           new RegExp(`^${details.place.role.toLowerCase()}`),
         );
@@ -232,6 +278,10 @@ describe("the details of a node (P17)", () => {
       }
 
       expect(count).toBeGreaterThan(0);
+      // Every state of the fixtures but those whose Cluster has no Machine shows the shared sections of one.
+      expect(machines > 0, state).toBe(
+        [...view.tree.nodes.values()].some((node) => node.form === "object" && node.kind === "Machine"),
+      );
       expect(Common.logger.error).not.toHaveBeenCalled();
     },
   );
@@ -277,9 +327,9 @@ describe("the details of a node (P17)", () => {
     expect(rowNamed("Health").querySelector(".value")?.textContent).toBe("N/ANo health: its kind has no status");
   });
 
-  it("make the object above a node, an owner that the tree holds and the nodes of a fact buttons that open their nodes", () => {
+  it("make the object above a node, an owner that the tree holds and the objects that a Machine names buttons that open their nodes, in the shared sections of the Machine (SPEC-0008, P1; SPEC-0005, P5)", () => {
     const view = stateView("healthy");
-    const { openNode } = rendered(detailsOf(view, MACHINE));
+    const { openNode } = rendered(detailsOf(view, MACHINE), view);
     const machineSet = `cluster.x-k8s.io/MachineSet/${HEALTHY}-md-0-m9x7h-m5gtb`;
 
     expect(valueOf("capi-node-place")).toBe(`Machine of MachineSet ${HEALTHY}-md-0-m9x7h-m5gtb, by its controller`);
@@ -296,16 +346,52 @@ describe("the details of a node (P17)", () => {
     fireEvent.click(within(owner).getByRole("button"));
     expect(openNode).toHaveBeenLastCalledWith(machineSet);
 
-    const objects = within(rowNamed("Objects")).getAllByRole("button");
-
-    expect(objects.map((button) => button.textContent)).toEqual([`DevMachine ${WORKER}`, `KubeadmConfig ${WORKER}`]);
-    expect(objects[0].getAttribute("data-capi-opens")).toBe(
-      `node:infrastructure.cluster.x-k8s.io/DevMachine/${WORKER}`,
-    );
     expect(within(owner).getByRole("button").getAttribute("data-capi-opens")).toBe(`node:${machineSet}`);
-    fireEvent.click(objects[0]);
+
+    // The infrastructure machine and the bootstrap config of the Machine, in the sections that every view of a Machine
+    // shares: in the tree the links keep the rules of the tree, a button that opens the node of each, never a link to
+    // the details of the host (SPEC-0008, "Changes to the approved specs"; SPEC-0005, P5).
+    const references = ["infrastructure", "bootstrap"].map((id) => screen.getByTestId(`capi-machine-${id}-reference`));
+    const buttons = references.map((reference) => within(reference).getByRole("button"));
+
+    expect(references.map((reference) => reference.textContent)).toEqual([
+      `DevMachine ${WORKER}`,
+      `KubeadmConfig ${WORKER}`,
+    ]);
+    expect(buttons.map((button) => button.getAttribute("data-capi-opens"))).toEqual([
+      `node:infrastructure.cluster.x-k8s.io/DevMachine/${WORKER}`,
+      `node:bootstrap.cluster.x-k8s.io/KubeadmConfig/${WORKER}`,
+    ]);
+    expect(references.flatMap((reference) => [...reference.querySelectorAll("a")])).toEqual([]);
+    fireEvent.click(buttons[0]);
     expect(openNode).toHaveBeenLastCalledWith(`infrastructure.cluster.x-k8s.io/DevMachine/${WORKER}`);
+    fireEvent.click(buttons[1]);
+    expect(openNode).toHaveBeenLastCalledWith(`bootstrap.cluster.x-k8s.io/KubeadmConfig/${WORKER}`);
     expect(host.navigate).not.toHaveBeenCalled();
+    // The place is that of the node: the shared sections bring no section Place of the Machine, and the facts of the
+    // kind are gone, their content in the sections Node and Versions (SPEC-0005, P17).
+    expect(screen.queryByTestId("capi-machine-section-place")).toBeNull();
+    expect(screen.queryByTestId("capi-node-section-facts")).toBeNull();
+    expect(screen.queryByTestId("capi-node-section-status")).toBeNull();
+    expect(valueOf("capi-machine-version-wanted")).toBe("v1.37.0");
+    expect(valueOf("capi-machine-node-name")).toBe(WORKER);
+  });
+
+  it("show the node of a Machine with no context of the tree as any node, its status and its conditions, and a node of another kind as before, whatever the context", () => {
+    const view = stateView("healthy");
+
+    // Without the read of the tree, which the drawer of the tree gives, the node of a Machine keeps the sections of a
+    // node.
+    rendered(detailsOf(view, MACHINE));
+    expect(screen.getByTestId("capi-node-section-status")).toBeDefined();
+    expect(screen.queryByTestId("capi-machine-section-node")).toBeNull();
+    cleanup();
+
+    rendered(detailsOf(view, `cluster.x-k8s.io/MachineSet/${HEALTHY}-md-0-m9x7h-m5gtb`), view);
+    expect(screen.getByTestId("capi-node-section-status")).toBeDefined();
+    expect(screen.getByTestId("capi-node-section-facts")).toBeDefined();
+    expect(screen.queryByTestId("capi-machine-section-node")).toBeNull();
+    expect(screen.queryByTestId("capi-details-section-status")).toBeNull();
   });
 
   it("show a target that the tree does not hold as text, with why in its tooltip, and no button", () => {
@@ -393,12 +479,14 @@ describe("the details of a node (P17)", () => {
       }
     });
 
-    rendered(detailsOf(paused, MACHINE));
+    // Of a Machine, in the Status that every view of a Machine shares, which holds what the status of its node held
+    // (SPEC-0008, "The details", 2), and the phase with the instant at which it last changed.
+    rendered(detailsOf(paused, MACHINE), paused);
     expect(screen.getByTestId("capi-details-pause").textContent).toBe(
       "Paused by its own annotation cluster.x-k8s.io/paused",
     );
-    expect(valueOf("capi-details-phase")).toBe(
-      "RunningThe project tells no software to decide on the phase of a Machine.",
+    expect(valueOf("capi-details-phase")).toMatch(
+      /^Running since \d{4}-.+The project tells no software to decide on the phase of a Machine\.$/,
     );
     cleanup();
 
@@ -423,15 +511,17 @@ describe("the details of a node (P17)", () => {
       if (metadata !== undefined) Renderer.Component.KubeObjectMeta.mockImplementation(metadata);
     });
 
-    rendered(detailsOf(stateView("healthy"), MACHINE));
+    const healthy = stateView("healthy");
+
+    rendered(detailsOf(healthy, MACHINE), healthy);
 
     const details = screen.getByTestId("capi-node-details");
 
     expect(within(details).getByText("TypeError: the metadata failed")).toBeDefined();
     expect(within(details).queryByTestId("capi-node-section-metadata")).toBeNull();
     expect(within(details).getByTestId("capi-node-section-place")).toBeDefined();
-    expect(within(details).getByTestId("capi-node-section-status")).toBeDefined();
-    expect(within(details).getByTestId("capi-node-section-facts")).toBeDefined();
+    expect(within(details).getByTestId("capi-details-section-status")).toBeDefined();
+    expect(within(details).getByTestId("capi-machine-section-node")).toBeDefined();
     cleanup();
 
     // In the page, the tree stays.
@@ -464,6 +554,69 @@ describe("the details of a node (P17)", () => {
 
     expect(within(screen.getByTestId("capi-tree-details")).getByText("TypeError: the metadata failed")).toBeDefined();
     expect(within(screen.getByTestId("capi-tree")).getAllByRole("row").length).toBeGreaterThan(5);
+  });
+});
+
+// The details of the node of a Machine in the page of the tree, from the read of the tree on the stub of the host
+// (SPEC-0008, P1; SPEC-0005, P17): the drawer of the tree gives the shared sections the index of that read and the
+// kinds of a provider that it read.
+describe("the shared sections of a Machine in the page of the tree (SPEC-0008, P1)", () => {
+  const CONTROL_PLANE_MACHINE = `${HEALTHY}-d2lgq-zqlcx`;
+
+  it("show a control plane Machine of the tree with its Status, its Certificates against the KubeadmControlPlane that the tree read, and its objects as buttons that select their nodes", async () => {
+    const value = (initial: string) => {
+      const box = observable.box(initial);
+
+      return { get: () => box.get(), set: (next: string) => runInAction(() => box.set(next)), clear: vi.fn() };
+    };
+    const details = value(`cluster.x-k8s.io/Machine/${CONTROL_PLANE_MACHINE}`);
+
+    serve(undefined, [...DEFINITIONS, DEV_CLUSTERS, ...DEV_DEFINITIONS]);
+    for (const api of Object.values(TREE_APIS)) host.registerApi(api);
+    for (const api of [...Object.values(APIS), ...Object.values(TREE_APIS)]) {
+      host.cluster.set(api.apiBase, {
+        items: objectsOfStates(["healthy"]).filter((object) => object.kind === api.kind),
+        failures: [],
+      });
+    }
+    render(
+      <ClusterTreePage
+        params={
+          { cluster: value(`${HEALTHY}/${HEALTHY}`), details } as unknown as Record<
+            string,
+            Extensions.Navigation.PageParam<string>
+          >
+        }
+        extension={EXTENSION}
+      />,
+    );
+    for (let turn = 0; turn < 6; turn++) await act(async () => undefined);
+
+    const drawer = within(screen.getByTestId("capi-tree-details"));
+
+    // The place of the node, then the sections of the Machine, with no section Place of the Machine and no facts.
+    expect(drawer.getByTestId("capi-node-section-place")).toBeDefined();
+    expect(drawer.getByTestId("capi-details-section-status")).toBeDefined();
+    expect(drawer.getByTestId("capi-details-health").textContent).toBe("Healthy");
+    expect(drawer.queryByTestId("capi-machine-section-place")).toBeNull();
+    expect(drawer.queryByTestId("capi-node-section-facts")).toBeNull();
+    expect(drawer.queryByTestId("capi-node-section-status")).toBeNull();
+    // The Certificates read the control plane of the tree: found, with no threshold set, and never "not read".
+    expect(drawer.getByTestId("capi-machine-section-certificates")).toBeDefined();
+    expect(drawer.getByTestId("capi-machine-certificates-why-tooltip").textContent).toBe(
+      "Its control plane sets no threshold: nothing rolls the Machine for its certificates.",
+    );
+    expect(drawer.getAllByTestId("capi-machine-gate").length).toBeGreaterThan(0);
+
+    // The infrastructure machine opens its node, in the same drawer, with no navigation away (SPEC-0005, P5).
+    const infrastructure = within(drawer.getByTestId("capi-machine-infrastructure-reference")).getByRole("button");
+
+    expect(infrastructure.getAttribute("data-capi-opens")).toBe(
+      `node:infrastructure.cluster.x-k8s.io/DevMachine/${CONTROL_PLANE_MACHINE}`,
+    );
+    fireEvent.click(infrastructure);
+    expect(details.get()).toBe(`infrastructure.cluster.x-k8s.io/DevMachine/${CONTROL_PLANE_MACHINE}`);
+    expect(host.navigate).not.toHaveBeenCalled();
   });
 });
 

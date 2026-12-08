@@ -1315,7 +1315,9 @@ export async function followReferences(
     await control.click();
     // What a reference opens, each by what shows it: the details of the host, for a link, with their title or the
     // words of a load that failed; the details of a Cluster by their title; a node by the row that the tree makes
-    // active; the tree by its rows; and the page of the Clusters. A wait that ends with nothing is judged as it is.
+    // active; the tree by its rows; the details of a Machine by their title (SPEC-0008, "Changes to the approved
+    // specs"); and the page of the Clusters, or that of the Machines with its filter (SPEC-0008, P2), by the address.
+    // A wait that ends with nothing is judged as it is.
     await until(`the reference "${reference.text}" to open what it names`, async () => {
       const shown = await readOpened(target.frame, 0);
       const moved = (await target.frame.evaluate(() => window.location.href)) !== address;
@@ -1327,6 +1329,8 @@ export async function followReferences(
           return (shown.hostTitle ?? "") !== "" || /Resource loading has failed/.test(shown.hostText ?? "");
         case "cluster":
           return moved && shown.title.startsWith("Cluster: ");
+        case "machine":
+          return moved && shown.title.startsWith("Machine: ");
         case "node":
           return moved && shown.activeRow !== undefined;
         case "tree":
