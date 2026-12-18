@@ -162,12 +162,7 @@ export interface ViewHost {
 // of the Cluster (SPEC-0008, P2), or the page of the Clusters. It changes nothing that the view shows; the walk of the
 // pass reads it to tell a reference from any other control, and to know what the reference should open.
 export type Opens =
-  | `cluster:${string}`
-  | `node:${string}`
-  | `tree:${string}`
-  | `machine:${string}`
-  | `machines:${string}`
-  | "page";
+  `cluster:${string}` | `node:${string}` | `tree:${string}` | `machine:${string}` | `machines:${string}` | "page";
 
 // A button of the details that opens something of the extension: underlined, as the links of the details are, and a
 // click on it stops at it, so that what holds it does not handle it as well. A button whose words say too little alone
