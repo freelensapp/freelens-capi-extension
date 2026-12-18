@@ -938,10 +938,7 @@ export function clusterRowOf(index: ContextIndex, cluster: ClusterObject, now: n
 // read, so that the tooltip of the cell says which (decided while implementing, under the delegation for M2). A
 // Cluster given is the object itself, never the state "given".
 export type MachineClusterInput =
-  | { readonly object: ClusterObject }
-  | Exclude<InputState, "given">
-  | "not-served"
-  | "not-found";
+  { readonly object: ClusterObject } | Exclude<InputState, "given"> | "not-served" | "not-found";
 
 // A Machine of the list with what the model computes for it (SPEC-0008, "The list"; SPEC-0003, "What it takes and
 // returns": a Machine takes its Cluster, the MachineHealthChecks of its namespace and the controllers).
