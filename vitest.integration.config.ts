@@ -36,15 +36,16 @@ export function withSessionAt<File extends { readonly moduleId: string }>(
   return end === "first" ? [...files.filter(named), ...others] : [...others, ...files.filter(named)];
 }
 
-// The session of the large management cluster, which runs on the cluster of the definitions in a step of its own of the
-// integration workflow, after the step of the tests, through vitest.integration-large.config.ts (SPEC-0006, P17).
+// The session of the large management cluster, which runs on the cluster of the definitions in a step of its own of
+// the full scope of the integration workflow, after the step of the tests, through vitest.integration-large.config.ts
+// (SPEC-0006, P17).
 export const LARGE_SESSIONS = ["integration/__tests__/overview-large.tests.ts"];
 
 // The session of the Machines (SPEC-0008, "Tests", "In Freelens, on the definitions and the fixtures"), which runs on
-// the cluster of the definitions in a step of its own of the integration workflow, after the step of the tests and an
-// apply of the fixtures of every state again, through vitest.integration-machines.config.ts: in the step of the tests
-// it would bring that step near its limit, which is also the window of the marks of the fixtures, and the Machine that
-// its case of P7 deletes and applies again harms no session after it there.
+// the cluster of the definitions in a step of its own of the integration workflow, after the step of the tests, and in
+// the full scope after an apply of the fixtures of every state again too, through vitest.integration-machines.config.ts:
+// in the step of the tests of the full scope it would bring that step near its limit, which is also the window of the
+// marks of the fixtures, and the Machine that its case of P7 deletes and applies again harms no session after it there.
 export const MACHINES_SESSIONS = ["integration/__tests__/machines.tests.ts"];
 
 // The session of the overview reads the fixtures of every state as they are at the capture, which holds until the

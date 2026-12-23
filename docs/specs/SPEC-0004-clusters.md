@@ -1937,7 +1937,8 @@ the Sveltos extension and the definitions of Sveltos of P29:
 
 **P33.** Proposed: the workflows of CI change with the sessions of this view, in
 its pull request, and with them AGENTS.md, "Workflows", and TESTING.md,
-"Continuous integration":
+"Continuous integration" (when each runs is as amended on 2026-12-23, "Notes and
+deviations"):
 
 - `integration-tests.yaml` applies the fixtures of every state, `pnpm
   e2e:fixtures:up all`, in place of those of `healthy` alone. Each state lives
@@ -3138,3 +3139,15 @@ No question is open.
   request from a fork, whose branch is not in the repository, the way of the
   kit stays, a branch made for it and deleted after (SPEC-0007, P4). The views
   and the sessions of this spec change nothing.
+- Amended on 2026-12-23 (SPEC-0002, "Notes and deviations", which keeps the
+  decision of the maintainer apart from what was decided while implementing it),
+  for P33 and for the paths of its third part: the sessions of the real tier run in
+  the job of the real project at night on `main` and when it is started by hand,
+  no longer on a push or on a pull request, so the job has no concurrency group;
+  the paths of the workflow, which stay as they are, start its job of the
+  fixtures alone on a pull request, so one that changes the view runs these
+  sessions only once merged, at night, unless the workflow is started by hand on
+  its branch. The restricted session of P23 runs in the full scope of the
+  integration workflow alone, at night and by hand, and the session of the
+  Clusters in both scopes, within the same 25 minutes of the apply of the
+  fixtures. The views and the sessions of this spec change nothing.

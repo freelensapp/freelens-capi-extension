@@ -6272,21 +6272,7 @@ describe("the names of the errors of the environment of the scripts", () => {
 // walks that its first job reads from the inputs of a dispatch, run as the shell of a runner runs that step, the jobs
 // that walk them and the steps that they leave out, what each job uploads and for how long, and the last job.
 const PRE_REVIEW_WORKFLOW = ".github/workflows/pre-review.yaml";
-// What starts it on a pull request: the workflow and the command, its entry, what it decides, its report, its reporter
-// and what it runs that a case can call (P1, P4).
-const PRE_REVIEW_PATHS = [
-  ".github/workflows/pre-review.yaml",
-  "e2e/scripts/pre-review.mts",
-  "e2e/scripts/pre-review-command.mts",
-  "e2e/scripts/pre-review-report.mts",
-  "e2e/scripts/pre-review-reporter.mts",
-  "e2e/scripts/pre-review-run.mts",
-];
 const FULL_PASS_THEMES = "freelens:dark freelens:light high-contrast:dark high-contrast:light";
-// The group of a run: one for each pull request, whose new push cancels the run that still runs for it, and one for each
-// dispatched run, which no other run cancels (P4).
-const PRE_REVIEW_GROUP =
-  "${{ github.event_name == 'pull_request' && format('pre-review-pr-{0}', github.event.pull_request.number) || format('pre-review-run-{0}', github.run_id) }}";
 
 // The items of a sequence under a key, `- item` on lines of their own, unquoted.
 function sequenceOf(key: WorkflowKey | undefined): string[] {
@@ -6311,7 +6297,7 @@ function scriptOf(step: Map<string, WorkflowKey> | undefined): string {
 }
 
 // The env of a step as the workflow writes it, each expression `${{ ... }}` of a value given its value in the run, and
-// one that the run does not give empty, as a runner gives an input that a pull request does not have.
+// one that the run does not give empty, as a runner gives an input left empty.
 function stepEnvOf(
   step: Map<string, WorkflowKey> | undefined,
   expressions: Readonly<Record<string, string>>,
@@ -6325,8 +6311,8 @@ function stepEnvOf(
 }
 
 // The walks that the first job reads, its step run by bash as a runner runs it (`bash -e -o pipefail`), with the inputs
-// of a dispatch, or none, as on a pull request, given to the step through its own env, as the workflow writes it; its
-// outputs as it writes them to GITHUB_OUTPUT.
+// of a dispatch, or none, as when they are left empty, given to the step through its own env, as the workflow writes
+// it; its outputs as it writes them to GITHUB_OUTPUT.
 function preReviewWalks(
   text: string,
   inputs: { themes?: string; clusters?: string; walkOnly?: boolean } = {},
@@ -6496,21 +6482,11 @@ function preReviewWorkflowProblems(text: string): string[] {
   const problems: string[] = [];
   const on = workflowKeys(top.get("on")?.block ?? []);
 
-  // When it runs: dispatched, and on a pull request of its own paths; never on a push, a tag or a schedule (P4).
+  // When it runs: dispatched, and never on a pull request, a push, a tag or a schedule (P4, "Notes and deviations").
   for (const trigger of on.keys()) {
-    if (trigger !== "pull_request" && trigger !== "workflow_dispatch") problems.push(`it starts on ${trigger}`);
+    if (trigger !== "workflow_dispatch") problems.push(`it starts on ${trigger}`);
   }
-  for (const trigger of ["pull_request", "workflow_dispatch"]) {
-    if (!on.has(trigger)) problems.push(`it does not start on ${trigger}`);
-  }
-
-  const pullRequest = workflowKeys(on.get("pull_request")?.block ?? []);
-  const paths = sequenceOf(pullRequest.get("paths"));
-
-  if (pullRequest.has("tags") || pullRequest.has("tags-ignore")) problems.push("its pull requests name tags");
-  if (paths.join(" ") !== PRE_REVIEW_PATHS.join(" ")) {
-    problems.push(`its pull requests are those that change ${paths.join(", ") || "anything"}`);
-  }
+  if (!on.has("workflow_dispatch")) problems.push("it does not start on workflow_dispatch");
 
   const inputs = workflowKeys(workflowKeys(on.get("workflow_dispatch")?.block ?? []).get("inputs")?.block ?? []);
   const input = (name: string) => workflowKeys(inputs.get(name)?.block ?? []);
@@ -6533,11 +6509,8 @@ function preReviewWorkflowProblems(text: string): string[] {
 
   if (permissions.join(" ") !== "contents: read") problems.push(`its permissions are ${permissions.join(" ")}`);
 
-  const concurrency = workflowKeys(top.get("concurrency")?.block ?? []);
-
-  if (concurrency.get("group")?.value !== PRE_REVIEW_GROUP || concurrency.get("cancel-in-progress")?.value !== "true") {
-    problems.push(`its runs are in the group ${concurrency.get("group")?.value ?? "of no concurrency"}`);
-  }
+  // Each run was asked by someone, so none cancels another.
+  if (top.has("concurrency")) problems.push("its runs are in a group");
 
   // The release of Freelens of the matrix of the integration tests (P17).
   const integration = readFileSync(join(root, ".github/workflows/integration-tests.yaml"), "utf8");
@@ -6700,11 +6673,11 @@ function preReviewWorkflowProblems(text: string): string[] {
     }
   }
 
-  // The walks of the full pass, as a pull request asks them: eight, in seven jobs, `--sizes all` for the first of each
-  // cluster alone, by the default of the first form on the cluster of the definitions (P4, P12).
+  // The walks of the full pass, as a run with no input asks them: eight, in seven jobs, `--sizes all` for the first of
+  // each cluster alone, by the default of the first form on the cluster of the definitions (P4, P12).
   const full = preReviewWalks(text);
 
-  if (full.status !== 0) problems.push(`the walks of a pull request are not read: ${full.stdout.trim()}`);
+  if (full.status !== 0) problems.push(`the walks of the full pass are not read: ${full.stdout.trim()}`);
   else if (
     walksOfRun(full.outputs).join("; ") !==
     [
@@ -6717,12 +6690,12 @@ function preReviewWorkflowProblems(text: string): string[] {
       "demo high-contrast:light base",
     ].join("; ")
   ) {
-    problems.push(`a pull request walks ${walksOfRun(full.outputs).join("; ")}`);
+    problems.push(`the full pass walks ${walksOfRun(full.outputs).join("; ")}`);
   } else if (
     full.outputs.asked !==
     "--theme freelens:dark --theme freelens:light --theme high-contrast:dark --theme high-contrast:light --cluster definitions --cluster demo"
   ) {
-    problems.push(`a pull request asks the third form for ${full.outputs.asked}`);
+    problems.push(`the full pass asks the third form for ${full.outputs.asked}`);
   }
 
   // Each job of the walks runs only when the run asks a walk of it: its `if:`, read as a comparison of an output of the
@@ -6751,7 +6724,7 @@ function preReviewWorkflowProblems(text: string): string[] {
   }
   for (const job of ["first-form", "walk-definitions", "walk-demo"]) {
     if (full.status === 0 && !runsWith(job, full.outputs))
-      problems.push(`the job ${job} does not run on a pull request`);
+      problems.push(`the job ${job} does not run in the full pass`);
   }
   return problems;
 }
@@ -6759,7 +6732,7 @@ function preReviewWorkflowProblems(text: string): string[] {
 describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", () => {
   const workflow = readFileSync(join(root, PRE_REVIEW_WORKFLOW), "utf8");
 
-  it("runs dispatched and on a pull request of its own paths, walks the full pass in seven jobs, the walks of freelens on the cluster of the definitions in the one of the first form, and keeps its report 30 days", () => {
+  it("runs only when it is dispatched, walks the full pass in seven jobs, the walks of freelens on the cluster of the definitions in the one of the first form, and keeps its report 30 days", () => {
     expect(preReviewWorkflowProblems(workflow)).toEqual([]);
   });
 
@@ -6983,7 +6956,7 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
     [
       "a push",
       (text: string) =>
-        text.replace("on:\n  pull_request:", "on:\n  push:\n    branches:\n      - main\n  pull_request:"),
+        text.replace("on:\n  workflow_dispatch:", "on:\n  push:\n    branches:\n      - main\n  workflow_dispatch:"),
       /it starts on push/,
     ],
     [
@@ -6998,9 +6971,13 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
       /it starts on workflow_call; it does not start on workflow_dispatch/,
     ],
     [
-      "a pull request of any path",
-      (text: string) => text.replace("      - e2e/scripts/pre-review-reporter.mts\n", "      - e2e/**\n"),
-      /its pull requests are those that change .*e2e\/\*\*/,
+      "a pull request of its own path",
+      (text: string) =>
+        text.replace(
+          "on:\n  workflow_dispatch:",
+          "on:\n  pull_request:\n    paths:\n      - .github/workflows/pre-review.yaml\n  workflow_dispatch:",
+        ),
+      /it starts on pull_request/,
     ],
     [
       "a dispatch that walks less by default",
@@ -7056,8 +7033,8 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
     ],
     [
       "one group for every run",
-      (text: string) => text.replace(`  group: ${PRE_REVIEW_GROUP}`, "  group: pre-review"),
-      /its runs are in the group pre-review/,
+      (text: string) => text.replace("\nenv:\n", "\nconcurrency:\n  group: pre-review\n\nenv:\n"),
+      /its runs are in a group/,
     ],
     [
       "a job of the first form with no condition",
@@ -7197,7 +7174,7 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
     [
       "the sizes in every walk of a cluster",
       (text: string) => text.replace('elif [ "${theme}" = "${ordered[0]}" ]; then', "elif true; then"),
-      /a pull request walks .*definitions high-contrast:dark all; definitions high-contrast:light all/,
+      /the full pass walks .*definitions high-contrast:dark all; definitions high-contrast:light all/,
     ],
     [
       "the walks of freelens in jobs of a walk",
@@ -7206,17 +7183,134 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
           'if [ "${theme%%:*}" = freelens ]; then\n                first=',
           'if [ "${theme%%:*}" = none ]; then\n                first=',
         ),
-      /a pull request walks definitions freelens:dark all; definitions freelens:light base/,
+      /the full pass walks definitions freelens:dark all; definitions freelens:light base/,
     ],
     [
       "a third form asked for no cluster",
       (text: string) => text.replace('then asked="${asked} --cluster demo"; fi', "then :; fi"),
-      /a pull request asks the third form for .* --cluster definitions$/,
+      /the full pass asks the third form for .* --cluster definitions$/,
     ],
   ])("is refused with %s", (_case, change, error) => {
     const changed = change(workflow);
 
     expect(changed).not.toBe(workflow);
     expect(preReviewWorkflowProblems(changed).join("; ")).toMatch(error);
+  });
+});
+
+// The seconds from the apply of the fixtures in which their rows and their marks hold (SPEC-0004, "Notes and
+// deviations"), which the sessions of the Clusters and of the Machines read.
+const FIXTURE_WINDOW_SECONDS = 25 * 60;
+
+// The problems of the short scope of the integration tests, read as a file (SPEC-0002, "Notes and deviations"): the
+// steps that leave it alone in the full scope, the walk that its step of the tests leaves out, and its limits, which
+// must end its last session inside the window of the fixtures and its job after them.
+function shortScopeProblems(text: string): string[] {
+  const lines = text.split("\n");
+  const jobs = workflowKeys(lines.slice(lines.indexOf("jobs:") + 1));
+  const job = jobs.get("test-integration")?.block ?? [];
+  const steps = new Map(workflowSteps(job).map((step) => [step.get("name")?.value, step]));
+  const problems: string[] = [];
+  const full = "needs.night.outputs.scope == 'full'";
+
+  for (const name of [
+    "Apply the fixtures of every state again",
+    "Run the restricted session",
+    "Run the session of the large management cluster",
+  ]) {
+    if (steps.get(name)?.get("if")?.value !== `\${{ !cancelled() && ${full} }}`) {
+      problems.push(`the short scope runs the step ${name}`);
+    }
+  }
+  if (
+    !scriptOf(steps.get("Run integration tests")).includes(
+      "${{ needs.night.outputs.scope == 'short' && '--exclude integration/__tests__/pre-review.tests.ts' || '' }}",
+    )
+  ) {
+    problems.push("the short scope runs the walk of the pass");
+  }
+
+  // The seconds of a step in the short scope, from the limit that its command starts with.
+  const limitOf = (name: string): number => {
+    const script = scriptOf(steps.get(name));
+    const limit =
+      /^timeout \$\{\{ needs\.night\.outputs\.scope == 'short' && (\d+) \|\| \d+ \}\} /.exec(script) ??
+      /^timeout \$\{\{ needs\.night\.outputs\.scope == 'full' && \d+ \|\| (\d+) \}\} /.exec(script);
+
+    return limit === null ? Number.POSITIVE_INFINITY : Number(limit[1]);
+  };
+  const seconds = [
+    "Apply the fixtures of every state",
+    "Run integration tests",
+    "Run the session of the Machines",
+  ].reduce((sum, name) => sum + limitOf(name), 0);
+  const minutes = /^ {4}timeout-minutes: \$\{\{ needs\.night\.outputs\.scope == 'full' && 120 \|\| (\d+) \}\}$/m.exec(
+    job.join("\n"),
+  );
+
+  if (!(seconds + 60 <= FIXTURE_WINDOW_SECONDS)) {
+    problems.push(`the short scope may read the fixtures ${seconds} seconds after the start of their apply`);
+  }
+  if (minutes === null || Number(minutes[1]) * 60 < seconds) problems.push("the job of the short scope ends too early");
+  return problems;
+}
+
+describe("the workflows of the long suites", () => {
+  const workflowOf = (name: string) => readFileSync(join(root, ".github/workflows", name), "utf8");
+  const integration = workflowOf("integration-tests.yaml");
+
+  it("keep the last session of the short scope inside the window of the fixtures, with no walk, no restricted session and no large management cluster", () => {
+    expect(shortScopeProblems(integration)).toEqual([]);
+  });
+
+  it.each([
+    [
+      "a longer step of the tests",
+      (text: string) => text.replace("'full' && 1500 || 840 }}", "'full' && 1500 || 960 }}"),
+      /may read the fixtures 1560 seconds after/,
+    ],
+    [
+      "an apply with no limit",
+      (text: string) =>
+        text.replace(
+          "run: timeout ${{ needs.night.outputs.scope == 'short' && 180 || 0 }} pnpm e2e:fixtures:up all",
+          "run: pnpm e2e:fixtures:up all",
+        ),
+      /may read the fixtures Infinity seconds after/,
+    ],
+    [
+      "a shorter job",
+      (text: string) => text.replace("'full' && 120 || 30 }}", "'full' && 120 || 20 }}"),
+      /the job of the short scope ends too early/,
+    ],
+    [
+      "the walk",
+      (text: string) => text.replace("--exclude integration/__tests__/pre-review.tests.ts", ""),
+      /the short scope runs the walk/,
+    ],
+    [
+      "the restricted session",
+      (text: string) =>
+        text.replace(
+          "- name: Run the restricted session\n        if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}",
+          "- name: Run the restricted session\n        if: ${{ !cancelled() }}",
+        ),
+      /the short scope runs the step Run the restricted session/,
+    ],
+  ])("are refused with %s in the short scope", (_case, change, error) => {
+    const changed = change(integration);
+
+    expect(changed).not.toBe(integration);
+    expect(shortScopeProblems(changed).join("; ")).toMatch(error);
+  });
+
+  it("run the real project at night and by hand alone, never on a push or on a pull request", () => {
+    const text = workflowOf("test-environment.yaml");
+    const lines = text.split("\n");
+    const jobs = workflowKeys(lines.slice(lines.indexOf("jobs:") + 1));
+
+    expect(workflowKeys(jobs.get("real-project")?.block ?? []).get("if")?.value).toBe(
+      "${{ needs.night.outputs.run == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}",
+    );
   });
 });

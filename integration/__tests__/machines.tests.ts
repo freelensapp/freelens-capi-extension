@@ -4,20 +4,21 @@
  */
 
 // The session of the Machines (SPEC-0008, "Tests", "In Freelens, on the definitions and the fixtures"), on the cluster
-// of the definitions of Cluster API with the fixtures of every state, each state in its namespace, which its step of
-// the integration workflow applies again just before it with `pnpm e2e:fixtures:up all`: the rows of every set that
-// holds Machines, in the default order, those of the sets whose Machines it opens against `machine-expectations.ts`,
-// written by hand, and every row against what the model and the cells give its Machine on the objects read back through
-// the scripts (`modelRows` of `machines-checks.ts`), whose Status carries times that the apply moved; the tooltips of
-// the cells that cut or mark; the details of a Machine of `healthy`, `machine-without-node`, `provisioning` and
+// of the definitions of Cluster API with the fixtures of every state, each state in its namespace, which the
+// integration workflow applies with `pnpm e2e:fixtures:up all` less than 25 minutes before its end, again just before
+// it in the full scope and once, before the step of the tests, in the short one: the rows of every set that holds
+// Machines, in the default order, those of the sets whose Machines it opens against `machine-expectations.ts`, written
+// by hand, and every row against what the model and the cells give its Machine on the objects read back through the
+// scripts (`modelRows` of `machines-checks.ts`), whose Status carries times that the apply moved; the tooltips of the
+// cells that cut or mark; the details of a Machine of `healthy`, `machine-without-node`, `provisioning` and
 // `deleting`, and of the five Machines of the set of P9, `machine-states`; the filter of P2 from the details of a
-// Cluster and back, removed by the mouse and by the keyboard, and told from a filter by namespace by two addresses that
-// cross a namespace with the Cluster of another; the Infrastructure link to the details of the host and the Bootstrap
-// button to the tree; the panel in the details of the host; the same Machine from the tree with the shared sections
-// equal (P1); the details of a worker Machine of a namespace that the filter does not select, opened from the button of
-// the details of its Cluster, through the stores of P7, with the control plane of its Cluster read, and what they show
-// once the Machine is deleted; the focus and the keys of the page; and, last, the check of "Safety". The cases of the
-// restricted identity are in `clusters-restricted.tests.ts`.
+// Cluster and back, removed by the mouse and by the keyboard, and told from a filter by namespace by two addresses
+// that cross a namespace with the Cluster of another; the Infrastructure link to the details of the host and the
+// Bootstrap button to the tree; the panel in the details of the host; the same Machine from the tree with the shared
+// sections equal (P1); the details of a worker Machine of a namespace that the filter does not select, opened from the
+// button of the details of its Cluster, through the stores of P7, with the control plane of its Cluster read, and what
+// they show once the Machine is deleted; the focus and the keys of the page; and, last, the check of "Safety". The
+// cases of the restricted identity are in `clusters-restricted.tests.ts`.
 //
 // It reaches the cluster through the scripts alone, with `openDefinitions`, which check the target before every
 // request, and writes once: the case of P7 removes the finalizers of the worker of `deleting`, so that the API server

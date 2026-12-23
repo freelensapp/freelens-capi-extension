@@ -1369,19 +1369,30 @@ problem does not show.
 
 ### Workflows
 
-| Workflow                 | Runs                                                                                                                                                                        |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `type-check.yaml`        | `pnpm type:check`                                                                                                                                                           |
-| `check.yaml`             | `pnpm build`, `pnpm lint:check`, `pnpm knip:check`                                                                                                                          |
-| `unit-tests.yaml`        | `pnpm test:unit`                                                                                                                                                            |
-| `trunk-check.yaml`       | `trunk check --all`                                                                                                                                                         |
-| `integration-tests.yaml` | the integration tests in `integration/`, against Freelens dev                                                                                                               |
-| `mise-lock-check.yaml`   | on a change to `mise.lock`: no checksum changed for an unchanged tool version                                                                                               |
-| `e2e-pins-check.yaml`    | on a change to the pins or the scripts of the test environment: `pnpm e2e:pins:check`                                                                                       |
-| `kamaji-capture.yaml`    | when it is dispatched alone, on a branch made for it: the captures of the Kamaji states, uploaded as an artifact of the folders of their sets alone (SPEC-0028, P7)         |
-| `test-environment.yaml`  | the fixtures and the real project of the test environment, with the tests of the real tier and, in Freelens dev on each release, its sessions (docs/development/TESTING.md) |
-| `pre-review.yaml`        | when it is dispatched, and on a pull request of its own paths: the pass before a milestone review in full, its report and screenshots an artifact of 30 days (SPEC-0007)    |
-| `cleanup-cache.yaml`     | on a closed pull request: deletes the caches of its merge ref                                                                                                               |
+| Workflow                 | Runs                                                                                                                                                                       |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type-check.yaml`        | `pnpm type:check`                                                                                                                                                          |
+| `check.yaml`             | `pnpm build`, `pnpm lint:check`, `pnpm knip:check`                                                                                                                         |
+| `unit-tests.yaml`        | `pnpm test:unit`                                                                                                                                                           |
+| `trunk-check.yaml`       | `trunk check --all`                                                                                                                                                        |
+| `integration-tests.yaml` | the integration tests in `integration/`, against Freelens dev: the short scope on a pull request and on a push to `main`, the full one at night and by hand                |
+| `mise-lock-check.yaml`   | on a change to `mise.lock`: no checksum changed for an unchanged tool version                                                                                              |
+| `e2e-pins-check.yaml`    | on a change to the pins or the scripts of the test environment: `pnpm e2e:pins:check`                                                                                      |
+| `kamaji-capture.yaml`    | when it is dispatched alone, on a branch made for it: the captures of the Kamaji states, uploaded as an artifact of the folders of their sets alone (SPEC-0028, P7)        |
+| `test-environment.yaml`  | the fixtures of the test environment; at night and by hand alone, its real project too, with the tests of the real tier and, in Freelens dev on each release, its sessions |
+| `pre-review.yaml`        | only when it is dispatched: the pass before a milestone review in full, its report and screenshots an artifact of 30 days (SPEC-0007)                                      |
+| `cleanup-cache.yaml`     | on a closed pull request: deletes the caches of its merge ref                                                                                                              |
+
+The suites that need the real project and the long sessions stay off the pull
+requests, because the repositories of the organization share the hosted runners.
+They run at night on `main`, and they are started by hand on a branch before a
+release, before the merge of an update of Cluster API or of a component of the
+test environment, and before the merge of a change to what only they prove:
+`gh workflow run integration-tests.yaml --ref <branch>` and
+`gh workflow run test-environment.yaml --ref <branch>`.
+docs/development/TESTING.md, "What runs when", has the table, the hours, how to
+run the same suites on a workstation, and the ten minutes that the short scope
+stays within; a new session that does not fit them goes to the full scope.
 
 The type check has a workflow of its own, on pull requests and on pushes to
 `main`, as in Freelens. It runs every program, tests, tooling and environment
@@ -1397,10 +1408,11 @@ every other a job of the second form against Freelens dev that its job starts
 with the theme of the walk in the profile, and a last job that writes the report
 of the folders of the walks with the third form, given the walks that the run
 asked (docs/development/TESTING.md, "Continuous integration"; SPEC-0007, P4). It
-runs when it is dispatched, with the themes, the clusters and whether to leave
-out the sessions of the views as inputs, the full pass by default, and on a pull
-request that changes it or the command; dispatched on the branch of a pull
-request that touches a view, it is the check of the themes of that pull request.
+runs only when it is dispatched, with the themes, the clusters and whether to
+leave out the sessions of the views as inputs, the full pass by default;
+dispatched on the branch of a pull request that touches a view, it is the check
+of the themes of that pull request, and on the branch of one that changes it or
+the command, the trial of that change.
 
 The integration tests are a pattern for other extensions to copy, not part of
 the extension API contract; an extension may leave them out. They run in this
@@ -1414,10 +1426,12 @@ it is not in `package.json`. `playwright` is a devDependency at the version of
 Freelens's catalog. The workflow builds the extension, checks out Freelens at
 each release tag of its matrix (`v2.1.0`), starts `pnpm dev` there in the background under `xvfb-run`, with its output in
 a file and a fresh profile in `FREELENS_INTEGRATION_TESTING_DIR`, waits until
-the CDP endpoint answers, and runs `pnpm test:integration` here. The job
+the CDP endpoint answers, and runs `pnpm test:integration` here, without the
+walk of the pass before a milestone review in the short scope. The job
 `integration tests` waits for every job of the matrix and fails when one of
-them did not succeed; the branch rules require it rather than the jobs of the
-matrix, whose names change with the matrix. The kind cluster of the sessions is
+them did not succeed, unless the night had no reason to run; the branch rules
+require it rather than the jobs of the matrix, whose names change with the
+matrix. The kind cluster of the sessions is
 the cluster of the definitions of the test environment, which the workflow
 creates with `pnpm e2e:cluster:up:definitions`, and to which it applies the
 fixtures of every state with `pnpm e2e:fixtures:up all`, each state in a
@@ -1805,8 +1819,8 @@ logged by either process:
   (SPEC-0006, P17), which `pnpm test:integration` leaves out and
   `pnpm test:integration:large` runs, through
   `vitest.integration-large.config.ts`, in a step of its own of the workflow
-  after the step of the tests: it makes through the scripts, in
-  `freelens-capi-overview-large`, 200 Clusters and 2,200 Machines of
+  after the step of the tests, in the full scope alone: it makes through the
+  scripts, in `freelens-capi-overview-large`, 200 Clusters and 2,200 Machines of
   `large-management-cluster.ts`, records the time, the CPU and the long tasks
   of the overview and of the page of the Clusters on them through CDP, checks
   the numbers, a list of 200 that draws far fewer rows, and a status written on
@@ -1816,7 +1830,7 @@ logged by either process:
   Freelens, on the definitions and the fixtures"), at 1280 by 900 CSS pixels,
   which `pnpm test:integration` leaves out and `pnpm test:integration:machines`
   runs, through `vitest.integration-machines.config.ts`, in a step of its own
-  of the workflow, after the step of the tests and a second
+  of the workflow, after the step of the tests and, in the full scope, a second
   `pnpm e2e:fixtures:up all`, since its rows hold for 25 minutes after the
   apply, as those of the sessions of the Clusters and of the tree: it fails at
   its start, saying so, when the fixtures are older, and when the profile holds
@@ -1961,7 +1975,8 @@ logged by either process:
   branch inside the case that it plants for, so that a run with neither
   registers no planted case (SPEC-0007, P8).
 - `pre-review.tests.ts` is the walk of the pass before a milestone review on the
-  cluster of the definitions (SPEC-0007, P5 to P11), with the namespaces of the
+  cluster of the definitions (SPEC-0007, P5 to P11), which the workflow runs in
+  its full scope alone, with the namespaces of the
   fixtures of every state: it reads the theme of both frames, which it checks
   when `TEST_THEME` and `TEST_THEME_VARIANT` name one, then, in a case for each
   place of its catalog, `e2e/scripts/pre-review-catalog.mts`, each with a limit,
@@ -2183,14 +2198,17 @@ kubeconfig of the scripts for that cluster alone:
   held at its first hook, and the case logs the wait of its end.
 
 The tests are deterministic, so nothing retries them: the config sets no
-`retry`, and the workflow runs the step once, under `timeout 1500`, the session
-of the Machines in a step of its own under `timeout 900`, the restricted
-session in another under `timeout 900`, which the step of the tests leaves out
-with `--exclude` and its file, so that the places of the walk keep their 15
-minutes within that step, the session of the
-large management cluster in another under `timeout 2100`, and
-the job of the real project its sessions under `timeout 2400`, limits set from
-the durations of the runs (docs/development/TESTING.md, "Continuous
+`retry`, and the workflow runs each step once. In the full scope the step of the
+tests has `timeout 1500`, the session of the Machines, in a step of its own,
+`timeout 900`, the restricted session, in another, `timeout 900`, and the
+session of the large management cluster, in another, `timeout 2100`; the step of
+the tests leaves the restricted session out with `--exclude` and its file, so
+that the places of the walk keep their 15 minutes within that step. In the short
+scope the apply of the fixtures has `timeout 180`, the step of the tests,
+without the walk, `timeout 840`, and the session of the Machines `timeout 420`,
+so that it ends inside the 25 minutes of the one apply. The job of the real
+project runs its sessions under `timeout 2400`. These limits are set from the
+durations of the runs (docs/development/TESTING.md, "Continuous
 integration"): a step that reaches its limit fails, as a case that reaches its
 own does, and loses the report of the sessions after it, which a run of one file
 gives again. A retry repeats the same failure, and every view of a session waits
@@ -2427,8 +2445,8 @@ minutes after it, which the unit cases of their expectations read as such
 the Clusters of the fixtures were created longer ago, and a local run applies
 them again first, `pnpm e2e:fixtures:up all`. The session of the Machines,
 `pnpm test:integration:machines`, needs the same, holds for the same 25
-minutes, and a local run applies the fixtures again before it, as its step of
-the workflow does. The session of the tree writes to
+minutes, and a local run applies the fixtures again before it, as the full scope
+of the workflow does. The session of the tree writes to
 `healthy` and undoes it, and makes and deletes the large Cluster in
 `freelens-capi-tree-large`, through the scripts; the session of the Machines
 deletes the worker Machine of `deleting` and applies that set again, through
@@ -2609,7 +2627,8 @@ Code in `src/common/` is shared between both processes.
 1. **Use semantic search** to find examples and patterns in the codebase
 2. **Follow existing patterns** — grep for similar implementations before creating new ones
 3. **Test changes** before committing
-4. **Run validation before committing:** `pnpm lint:fix && pnpm type:check && pnpm test:unit`
+4. **Run validation before committing:** `pnpm lint:fix && pnpm type:check && pnpm test:unit`; before a release and
+   before the merge of an update of Cluster API or of the test environment, start the long suites by hand ("Workflows")
 5. **For TypeScript/TSX, JS, JSON, CSS, SCSS, HTML, YAML and Markdown files:** run `pnpm biome:fix` (or `biome check` directly if `biome` is installed locally)
 6. **For other formats:** run `pnpm trunk:fix` (or `trunk check` directly if `trunk` is installed locally)
 7. **Full build** when in doubt about cached state: `pnpm clean:all && pnpm install && pnpm build`
