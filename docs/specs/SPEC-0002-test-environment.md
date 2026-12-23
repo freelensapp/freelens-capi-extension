@@ -589,14 +589,13 @@ fixtures, and the jobs of CI of the two tiers.
   specs say of when a suite runs. The hosted runners are shared by every
   repository of the organization, twenty jobs at a time, and the long suites
   started on every push to `main` and on pull requests, those of the bots
-  included, and held a large share of them for 20 to 40 minutes a run. So:
+  included, and held them for 15 to 40 minutes a run. So:
   - on a pull request and on a push to `main` only short tests run: the unit
     tests, and a short test in Freelens on a kind cluster with the definitions
-    and the fixtures, or with nothing of the project, about ten minutes at most;
+    and the fixtures, about ten minutes at most;
   - the suites that need the real project, and the long sessions, run at night
     on `main` and when someone starts them by hand: before a release, and on the
-    branch of an update of Cluster API, of its operator or of a component of the
-    test environment, before it is merged;
+    branch of an update of Cluster API before it is merged;
   - the pass before a milestone review runs in its workflow only when it is
     started by hand (SPEC-0007, P4).
 - Decided while implementing on 2026-12-23, and not by the maintainer, to apply
@@ -621,6 +620,10 @@ fixtures, and the jobs of CI of the two tiers.
   - the nights start at 06:47 and at 07:17 UTC. A first job lets a night run when
     the last commit of `main` is less than thirty hours old, and on Monday
     whatever its age, for what changes outside the repository;
+  - the long suites are due by hand as well on the branch of an update of the
+    operator of Cluster API or of a component of the test environment, and
+    before the merge of a change to what only they prove (TESTING.md, "What runs
+    when");
   - this departs from the kit (`docs/testing.md`, "What runs when"), which runs
     on a pull request the suites that the changed files reach, and every suite on
     `main`: a fault that only the long suites find shows the morning after the
