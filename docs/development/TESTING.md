@@ -646,23 +646,22 @@ deviations"): there a step of its own, after an apply of its own, gives the
 session a window of its own, and the Machine that its case of P7 deletes harms
 no session after it. In the short scope the session reads the one apply, whose
 window the limits of the steps keep it inside ("The scopes of the integration
-tests"). It fails at its start, saying
-so, when the Clusters of the fixtures were created more than 25 minutes before
-it, and when the profile holds the Kamaji extension: a local run applies the
-fixtures again first.
+tests"). It fails at its start, saying so, when the Clusters of the fixtures were
+created more than 25 minutes before it, and when the profile holds the Kamaji
+extension: a local run applies the fixtures again first.
 
 Its step has `timeout 900` in the full scope and `timeout 420` in the short one.
 The first was set from an estimate, three and a half minutes for its cases,
-which the comment of the step says; in CI the step took 39 to 65 seconds. The
-first run recorded, on a workstation, took 100 seconds: ten cases passed, the
-case of P7 in 12 seconds, the apply of the set of `deleting` with the command of
-the scripts among them, and one failed after 61, at a wait of 60 seconds for the
-details of the host to close on Escape, which the session has closed by their
-close icon since; the next run passed whole, eleven cases in 41 seconds, before
-the session gained the rows of every set against the model and the second
-Machine of its case of P7. Its check of "Safety"
-read 5,277 requests of the renderer, 8 windows of the page of the Machines and
-the versions of 521 objects of the fixtures.
+which the comment of the step says; in five runs of December 2026 the step took
+36 to 65 seconds in CI. The first run recorded, on a workstation, took 100
+seconds: ten cases passed, the case of P7 in 12 seconds, the apply of the set of
+`deleting` with the command of the scripts among them, and one failed after 61,
+at a wait of 60 seconds for the details of the host to close on Escape, which
+the session has closed by their close icon since; the next run passed whole,
+eleven cases in 41 seconds, before the session gained the rows of every set
+against the model and the second Machine of its case of P7. Its check of
+"Safety" read 5,277 requests of the renderer, 8 windows of the page of the
+Machines and the versions of 521 objects of the fixtures.
 
 Each of its checks of "Safety" has a planted run, a case of its own that a
 variable sets, before the check: `TEST_PLANT_WRITE`, a label that the frame
@@ -1170,26 +1169,62 @@ gh workflow run test-environment.yaml --ref <branch>
 gh workflow run pre-review.yaml --ref <branch>
 ```
 
-The same suites run on a workstation, against Freelens dev started as
-`AGENTS.md` says ("Workflows"):
+The same suites run on a workstation. First the clusters, the build and the
+folder of the restricted session, outside every repository:
 
 ```sh
-# The sessions of the full scope, on the cluster of the definitions.
 pnpm e2e:cluster:up:definitions
 pnpm e2e:cluster:up:bare
+pnpm e2e:cluster:up
 pnpm build
+mkdir -p -m 700 ~/freelens-capi-restricted
+```
+
+Then the profile of Freelens dev lists that folder and the kubeconfig of each of
+the three clusters in Kubeconfig Syncs (`AGENTS.md`, "Checking the Extension in
+Freelens Dev"). The scripts keep each kubeconfig in their state folder, as
+`freelens-capi-definitions/kubeconfig`, and the same under `freelens-capi-bare`
+and `freelens-capi-management` ("Safety"). Start Freelens dev again after the
+folder is made, with `pnpm dev` in its checkout and its output in a file, which
+the sessions read for the errors of the main process.
+
+The sessions take the rest from variables, those that the workflows set. Without
+them they look for a kind cluster named `kind`. A session that does not find
+what it needs skips with a warning, and the run still ends green: it proves
+nothing. With `CI` set it fails instead.
+
+```sh
+state="${XDG_STATE_HOME:-$HOME/.local/state}/freelens-capi-extension"
+export CI=true
+# The file that holds the output of `pnpm dev`.
+export FREELENS_MAIN_LOG=<file>
+
+# The sessions of the full scope, on the cluster of the definitions.
+export KUBECONFIG="$state/freelens-capi-definitions/kubeconfig"
+export TEST_KIND_CLUSTER_NAME=freelens-capi-definitions
+export TEST_FIXTURE_STATE=healthy,kamaji-healthy
+export TEST_RESTRICTED_KUBECONFIG_FOLDER="$HOME/freelens-capi-restricted"
 pnpm e2e:fixtures:up all
 pnpm test:integration
 pnpm e2e:fixtures:up all
 pnpm test:integration:machines
 pnpm test:integration:large
+
 # The real tier, on the real project.
-pnpm e2e:cluster:up
+export KUBECONFIG="$state/freelens-capi-management/kubeconfig"
+export TEST_KIND_CLUSTER_NAME=freelens-capi-management
 pnpm test:real-project
 pnpm test:integration:real-project
-# The pass before a milestone review, which starts Freelens dev itself.
+```
+
+Here `pnpm test:integration` runs the restricted session with the others, where
+the workflow gives it a step of its own. The pass before a milestone review
+starts Freelens dev itself and sets the variables of its sessions, so quit
+Freelens dev first and run it in a new shell. The last command deletes the
+clusters of the scripts:
+
+```sh
 pnpm pre-review
-# The end: the clusters of the scripts are deleted.
 pnpm e2e:cluster:down
 ```
 
@@ -1340,9 +1375,9 @@ keeps the limits that the next section gives, and 120 minutes for its job.
   took 311 seconds of a step of 890 on a workstation, with its cases 16 to 19,
   72 of them, and reads the sets of `healthy` and of `paused`, which hold no
   mark of the window. Its limit is more than one and a half times those 311
-  seconds, and the 351 to 477 that the step took in CI. After it, another step
-  runs the session of the large management cluster
-  ("The large management cluster of the session of the overview") under
+  seconds, and the 326 to 477 that the step took in five runs in CI, in
+  December 2026. After it, another step runs the session of the large management
+  cluster ("The large management cluster of the session of the overview") under
   `timeout 2100`, the 25 minutes of the hooks of the session, which apply and
   remove its 3,607 objects, with the start of the app and the session, which its
   first run measured at 50.2 s for the apply and 19 s for the steps; it runs
