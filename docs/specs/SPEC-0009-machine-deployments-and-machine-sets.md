@@ -2508,7 +2508,8 @@ For the review of M2, three points that this spec does not settle:
   "Navigation"). SPEC-0008, P10 stands until that review, or until the spec
   that passes the handful proposes the groups.
 
-Amended by the decision of 2026-12-23 (SPEC-0002, "Notes and deviations"): the
+Amended on 2026-12-23 (SPEC-0002, "Notes and deviations", which keeps the
+decision of the maintainer apart from what was decided while implementing it): the
 walk, the restricted session and the sessions of the real tier run at night on
 `main` and when they are started by hand, no longer on a pull request. So a
 pull request of this spec that reads the time of a place of the walk or of a

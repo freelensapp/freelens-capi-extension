@@ -1,16 +1,16 @@
 name: Test environment
 
-# The two tiers of the test environment (docs/development/TESTING.md): the fixtures on the definitions alone,
-# read back as their files, and the real project, brought up, checked, brought up again, tried by the tests of
-# the real tier and by the sessions of the real tier in Freelens dev, on each release of Freelens of the integration
-# tests, and taken down. The fixtures run on every push to main and on a pull request that changes a path below. The
-# real project, about a quarter of an hour, runs at night on main, when an image that a pinned manifest names by its tag
-# may have moved too, and when the workflow is started by hand, never on a push or on a pull request: the repositories of
-# the organization share the hosted runners, twenty jobs at a time (docs/development/TESTING.md, "What runs when";
-# SPEC-0004, P33, "Notes and deviations"). The paths were chosen for both jobs: the sources, src/main, src/common and
-# src/renderer, the build and the sessions of the real tier are what the real project runs, so a pull request that
-# starts this workflow through them is one whose branch may need the real project, started by hand. Nothing of the
-# private state of the scripts, a kubeconfig above all, leaves the runner.
+# The two tiers of the test environment (docs/development/TESTING.md): the fixtures on the definitions alone, read back
+# as their files, and the real project, brought up, checked, brought up again, tried by the tests of the real tier and
+# by the sessions of the real tier in Freelens dev, on each release of Freelens of the integration tests, and taken
+# down. The fixtures run on every push to main, on a pull request that changes a path below, at night and when the
+# workflow is started by hand. The real project, about a quarter of an hour, runs at night on main, when an image that a
+# pinned manifest names by its tag may have moved too, and when the workflow is started by hand, never on a push or on a
+# pull request: the repositories of the organization share the hosted runners, twenty jobs at a time
+# (docs/development/TESTING.md, "What runs when"; SPEC-0004, P33, "Notes and deviations"). The paths were chosen for
+# both jobs: the sources, src/main, src/common and src/renderer, the build and the sessions of the real tier are what
+# the real project runs, so a pull request that starts this workflow through them is one whose branch may need the real
+# project, started by hand. Nothing of the private state of the scripts, a kubeconfig above all, leaves the runner.
 
 on:
   push:

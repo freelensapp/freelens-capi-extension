@@ -1019,8 +1019,8 @@ on what `system` resolves to on its machine (F2).
   the files of the pass, on `main` and every night
   (.github/workflows/test-environment.yaml:14-53); as amended on 2026-12-23, both
   at night on `main` and by hand alone ("Notes and deviations"). This is the
-  pass as "one more suite of the views, taken by the same rule" (kit, `docs/review.md`, "The
-  pre-review pass"). There the walk shares the application, the profile and the
+  pass as "one more suite of the views, taken by the same rule" (kit,
+  `docs/review.md`, "The pre-review pass"). There the walk shares the application, the profile and the
   step with the other sessions, in the order that Vitest picks (R15), so two
   things differ from the walk under the command: the resize of a column does not
   run (P10), and a group of entries that would be opened past the window of the
@@ -5023,10 +5023,12 @@ control plane in both trees, the same in two runs and in two themes; and the pla
 - Amended by the decision of the maintainer of 2026-12-23 (SPEC-0002, "Notes and deviations"), for P4: the workflow of
   the pass, `pre-review.yaml`, runs only when it is started by hand, no longer on a pull request that changes it or the
   command. Its seven jobs held the hosted runners, which the repositories of the organization share, for about 40
-  minutes. What the reason "On a pull request that changes it" asked for holds by hand: the file is on the default
-  branch now, so a run dispatched on the branch of such a change tries it before the merge. The run has no pull request
-  to read a full pass from, and an input left empty is the full pass, as before. Its concurrency group, which only a
-  pull request used, is gone, and the unit case of the workflow refuses every start but a dispatch.
+  minutes.
+- Decided while implementing on 2026-12-23, and not by the maintainer, for the same workflow: what the reason "On a pull
+  request that changes it" asked for holds by hand, since the file is on the default branch now, so a run dispatched on
+  the branch of such a change tries it before the merge. The run has no pull request to read a full pass from, and an
+  input left empty is the full pass, as before. Its concurrency group, which only a pull request used, is gone, and the
+  unit case of the workflow refuses every start but a dispatch.
 - Decided while implementing on 2026-12-23, and not by the maintainer: the walk as a suite,
   `pre-review.tests.ts`, runs in the full scope of the integration workflow alone, at night on `main` and by hand, and
   `pre-review-real.tests.ts` with the job of the real project, at night and by hand. So "the suite of a pull request" in

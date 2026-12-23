@@ -5006,8 +5006,9 @@ of the themes with the table of "Why" as it is now.
   the planted write of the session of the overview failed where it should, in
   the run of the branch of those screenshots. The spec has no other manual
   check.
-- Amended by the decision of 2026-12-23 (SPEC-0002, "Notes and deviations"), for
-  P17 and P19: the session of the large management cluster keeps its step of its
+- Amended on 2026-12-23 (SPEC-0002, "Notes and deviations", which keeps the
+  decision of the maintainer apart from what was decided while implementing it),
+  for P17 and P19: the session of the large management cluster keeps its step of its
   own, in the full scope of the integration workflow alone, at night and by hand;
   so do the cases of the overview with a restricted identity; the session of the
   overview and that of the controllers run in both scopes; and

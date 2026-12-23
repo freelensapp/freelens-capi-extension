@@ -421,13 +421,13 @@ jobs:
       # Machines, whose rows hold for the same 25 minutes (SPEC-0008, "Notes
       # and deviations"), must end inside them too. The limits of its three
       # steps make it so, counted from the start of this one, before any set is
-      # applied: 180 s here, where the apply took 52 to 71 s in CI, 840 for the
-      # step of the tests and 420 for the session of the Machines are 1440 of
-      # the 1500 s, and leave 60 for what runs between the steps. The session
-      # of the overview, first in the step of the tests, then starts within its
-      # 10 minutes as well. In the full scope this step has no limit of its
-      # own, `timeout 0`, and the fixtures are applied again before the session
-      # of the Machines.
+      # applied: 180 s here, where the apply took 47 to 71 s in five runs of
+      # December 2026, 840 for the step of the tests and 420 for the session of
+      # the Machines are 1440 of the 1500 s, and leave 60 for what runs between
+      # the steps. The session of the overview, first in the step of the tests,
+      # then starts within its 10 minutes as well. In the full scope this step
+      # has no limit of its own, `timeout 0`, and the fixtures are applied again
+      # before the session of the Machines.
       - name: Apply the fixtures of every state
         run: timeout ${{ needs.night.outputs.scope == 'short' && 180 || 0 }} pnpm e2e:fixtures:up all
 
@@ -494,15 +494,17 @@ jobs:
       # step of the tests may take them all: it measured 931 s of its 1500,
       # which is also the window of the marks of the fixtures, before this
       # session came. So the full scope applies the fixtures of every state
-      # again first, about 69 s on a workstation and 194 to 221 in CI. The short
-      # scope does not: its step of the tests ends early enough by its limit
-      # (above). The session deletes the worker Machine of `deleting` through
-      # the scripts and applies that set again at its end.
+      # again first, about 69 s on a workstation and 188 to 221 in five runs of
+      # December 2026. The short scope does not: its step of the tests ends
+      # early enough by its limit (above). The session deletes the worker
+      # Machine of `deleting` through the scripts and applies that set again at
+      # its end.
       #
       # Its limit in the full scope, 900 s, was set from an estimate of 3.5
       # minutes for its cases; on a workstation a run took 100 s, with one wait
-      # of 60 s that failed, and the next 41 s, all green; in CI the step took
-      # 39 to 65 s. In the short scope it has 420, its share of the window.
+      # of 60 s that failed, and the next 41 s, all green; in those five runs
+      # the step took 36 to 65 s. In the short scope it has 420, its share of
+      # the window.
       - name: Apply the fixtures of every state again
         if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
         run: pnpm e2e:fixtures:up all
@@ -524,8 +526,8 @@ jobs:
       # sets of healthy and of paused, which hold no mark of the window, and
       # makes and deletes its identity, its namespace and its kubeconfig file.
       # Its limit, 900 s, is more than one and a half times the 311 s of its
-      # cases on a workstation, 72 of them cases 16 to 19, and the 351 to 477 s
-      # of the step in CI.
+      # cases on a workstation, 72 of them cases 16 to 19, and the 326 to 477 s
+      # of the step in five runs of December 2026.
       - name: Run the restricted session
         if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
         run: timeout 900 pnpm --color=always test:integration integration/__tests__/clusters-restricted.tests.ts --reporter=verbose --reporter=github-actions --includeTaskLocation
@@ -537,17 +539,18 @@ jobs:
 
       # The session of the large management cluster (SPEC-0006, P17), in the
       # full scope alone, in a step of its own after the tests, also when they
-      # failed, as long as the run goes on: it makes 200 Clusters and 2,200 Machines through the scripts,
-      # in a namespace of its own, which it deletes at its end, and reads the
-      # namespace of its set alone, so the window of the marks of the fixtures
-      # does not bind it. The first run applied its 3,607 objects in 50.2 s,
-      # ran the session in 19 s, and did not end the removal: a run of kubectl
-      # for each of the 3,200 objects that hold a finalizer took more than 13
-      # minutes. The scripts now remove them in one run, at most 15 minutes,
-      # and delete the namespace in at most 6, which the limit of 25 minutes of
-      # the hooks of the session covers; the step adds the start of the app
-      # and the session, 35 minutes in all, until a run measures the removal
-      # (SPEC-0006, "Notes and deviations").
+      # failed, as long as the run goes on: it makes 200 Clusters and 2,200
+      # Machines through the scripts, in a namespace of its own, which it
+      # deletes at its end, and reads the namespace of its set alone, so the
+      # window of the marks of the fixtures does not bind it. The first run
+      # applied its 3,607 objects in 50.2 s, ran the session in 19 s, and did
+      # not end the removal: a run of kubectl for each of the 3,200 objects
+      # that hold a finalizer took more than 13 minutes. The scripts now remove
+      # them in one run, at most 15 minutes, and delete the namespace in at
+      # most 6, which the limit of 25 minutes of the hooks of the session
+      # covers; the step adds the start of the app and the session, 35 minutes
+      # in all, until a run measures the removal (SPEC-0006, "Notes and
+      # deviations").
       - name: Run the session of the large management cluster
         if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
         run: timeout 2100 pnpm --color=always test:integration:large --reporter=verbose --reporter=github-actions --includeTaskLocation

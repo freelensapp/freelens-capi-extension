@@ -4063,8 +4063,9 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
   request names; for a pull request from a fork, whose branch is not in the
   repository, the way of the kit stays, a branch made for it and deleted after
   (SPEC-0007, P4). The views and the sessions of this spec change nothing.
-- Amended by the decision of 2026-12-23 (SPEC-0002, "Notes and deviations"): the
-  session of the tree on the fixtures and the large Cluster of P22 run in both
+- Amended on 2026-12-23 (SPEC-0002, "Notes and deviations", which keeps the
+  decision of the maintainer apart from what was decided while implementing it):
+  the session of the tree on the fixtures and the large Cluster of P22 run in both
   scopes of the integration workflow, the cases of the tree with a restricted
   identity in the full scope alone, and `cluster-tree-real.tests.ts` in the job
   of the real project at night and by hand, no longer on a pull request that

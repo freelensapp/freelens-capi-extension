@@ -3139,8 +3139,9 @@ No question is open.
   request from a fork, whose branch is not in the repository, the way of the
   kit stays, a branch made for it and deleted after (SPEC-0007, P4). The views
   and the sessions of this spec change nothing.
-- Amended by the decision of 2026-12-23 (SPEC-0002, "Notes and deviations"), for
-  P33 and for the paths of its third part: the sessions of the real tier run in
+- Amended on 2026-12-23 (SPEC-0002, "Notes and deviations", which keeps the
+  decision of the maintainer apart from what was decided while implementing it),
+  for P33 and for the paths of its third part: the sessions of the real tier run in
   the job of the real project at night on `main` and when it is started by hand,
   no longer on a push or on a pull request, so the job has no concurrency group;
   the paths of the workflow, which stay as they are, start its job of the

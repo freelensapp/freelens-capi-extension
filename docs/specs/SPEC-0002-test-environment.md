@@ -588,8 +588,8 @@ fixtures, and the jobs of CI of the two tiers.
 - Decided by the maintainer on 2026-12-23, amending "CI" above and what later
   specs say of when a suite runs. The hosted runners are shared by every
   repository of the organization, twenty jobs at a time, and the long suites
-  started on every push and on every pull request, those of the bots included,
-  and held a large share of them for 20 to 40 minutes a run. So:
+  started on every push to `main` and on pull requests, those of the bots
+  included, and held a large share of them for 20 to 40 minutes a run. So:
   - on a pull request and on a push to `main` only short tests run: the unit
     tests, and a short test in Freelens on a kind cluster with the definitions
     and the fixtures, or with nothing of the project, about ten minutes at most;
