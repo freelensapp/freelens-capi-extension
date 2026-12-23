@@ -2902,3 +2902,13 @@ under the delegation for M2, each for the review of the milestone:
   its places and its session against what holds then. Recorded while
   implementing, under the delegation for M2, as `main` was merged into the
   first pull request; the sentences of "Tests" stay as approved.
+
+Amended by the decision of 2026-12-23 (SPEC-0002, "Notes and deviations"), as
+SPEC-0009 is: a pull request of this spec that reads the time of the walk, of
+the restricted session or of the step of the tests with the walk reads it in a
+run of the full scope of `integration-tests.yaml` started by hand on its
+branch, and what it runs on the real project in a run of
+`test-environment.yaml` started the same way. A new session goes to the short
+scope only if that scope stays within about ten minutes with it, and inside the
+window of its one apply; else it goes to the full scope (TESTING.md, "What runs
+when"). The other sentences of this spec stay as approved.

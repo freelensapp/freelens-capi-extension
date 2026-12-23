@@ -108,7 +108,8 @@ the pre-review pass, which has a spec of its own at the end of M1.
 - **CI.** The integration workflow of the template applies the definitions
   and the fixtures to its kind cluster. A job with the real project runs when
   the scripts of the environment, the pins or the toolchain change, on
-  `main`, and every night.
+  `main`, and every night; as amended on 2026-12-23, at night and by hand
+  alone ("Notes and deviations").
 - **Safety.** The scripts write only to the kind cluster they created and to
   the containers of its workload clusters. They refuse a context whose API
   server is not local. Downloads are checked against their pinned digests
@@ -584,3 +585,44 @@ fixtures, and the jobs of CI of the two tiers.
   `spec.paused` a patch set, and the third at rest with percentages and the
   bounds of the autoscaler, with its row in the table of the states of
   TESTING.md, "The fixtures" (SPEC-0009, "Changes to the approved specs").
+- Decided by the maintainer on 2026-12-23, amending "CI" above and what later
+  specs say of when a suite runs. The hosted runners are shared by every
+  repository of the organization, twenty jobs at a time, and the long suites
+  started on every push and on every pull request, those of the bots included,
+  and held a large share of them for 20 to 40 minutes a run. So:
+  - on a pull request and on a push to `main` only short tests run: the unit
+    tests, and a short test in Freelens on a kind cluster with the definitions
+    and the fixtures, or with nothing of the project, about ten minutes at most;
+  - the suites that need the real project, and the long sessions, run at night
+    on `main` and when someone starts them by hand: before a release, and on the
+    branch of an update of Cluster API, of its operator or of a component of the
+    test environment, before it is merged;
+  - the pass before a milestone review runs in its workflow only when it is
+    started by hand (SPEC-0007, P4).
+- Decided while implementing on 2026-12-23, and not by the maintainer, to apply
+  the decision above:
+  - `integration-tests.yaml` keeps one file and one required check, "integration
+    tests", with two scopes. The short scope, on a pull request and on a push to
+    `main`, is every session of `pnpm test:integration` but the walk of the pass
+    and the restricted session, then the session of the Machines. The full
+    scope, at night and by hand unless the input `scope` asks for the short one,
+    is every session, in the order and under the limits that it had. The walk,
+    the second apply of the fixtures, the restricted session and the session of
+    the large management cluster are what the short scope leaves out, since they
+    took 19.3 of the 30.6 minutes of a run: 5.6, 3.6, 7.8 and 2.3;
+  - the short scope applies the fixtures once, so its last session reads them
+    inside the 25 minutes that their rows hold by the limits of its steps: 180,
+    840 and 420 seconds, 1440 of 1500 from the start of the apply. A unit case
+    holds the sum (`test/environment.test.ts`);
+  - `test-environment.yaml` keeps its job of the fixtures on a push to `main` and
+    on the pull requests that its paths select, and runs its job of the real
+    project at night and by hand alone, so its concurrency group, which only a
+    pull request used, is gone;
+  - the nights start at 06:47 and at 07:17 UTC. A first job lets a night run when
+    the last commit of `main` is less than thirty hours old, and on Monday
+    whatever its age, for what changes outside the repository;
+  - this departs from the kit (`docs/testing.md`, "What runs when"), which runs
+    on a pull request the suites that the changed files reach, and every suite on
+    `main`: a fault that only the long suites find shows the morning after the
+    merge, unless they were started by hand on the branch. TESTING.md, "What runs
+    when", says when that is due, and how to run them on a workstation.

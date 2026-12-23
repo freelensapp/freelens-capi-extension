@@ -606,12 +606,12 @@ deletion of the namespace with a minute more for each of the rest, until a run
 measures the removal. It selects that namespace alone, so it reads no fixture,
 and the window of their marks does not bind it. It runs through
 `vitest.integration-large.config.ts`, with `pnpm test:integration:large`, in a
-step of its own of the integration workflow, after the step of the tests;
-`pnpm test:integration` leaves it out. It records the time, the CPU of the
-renderer and the long tasks of the frame, through CDP, from a navigation to the
-overview to the end of the first pass of its evaluation, and the same for the
-page of the Clusters on the same namespace, for the notes of SPEC-0006 (the
-facts that no probe reached, 3).
+step of its own of the integration workflow, after the step of the tests, in its
+full scope alone ("What runs when"); `pnpm test:integration` leaves it out. It
+records the time, the CPU of the renderer and the long tasks of the frame,
+through CDP, from a navigation to the overview to the end of the first pass of
+its evaluation, and the same for the page of the Clusters on the same namespace,
+for the notes of SPEC-0006 (the facts that no probe reached, 3).
 
 ### The session of the Machines
 
@@ -637,27 +637,30 @@ details".
 It is no part of `pnpm test:integration`. It runs through
 `vitest.integration-machines.config.ts`, with `pnpm test:integration:machines`,
 in a step of its own of the integration workflow, after the step of the tests
-and a second `pnpm e2e:fixtures:up all` ("Continuous integration"). The rows of
-its first case hold for 25 minutes after the apply of the fixtures, as the
-marks of the sessions of the Clusters and of the tree do, and the step of the
-tests, whose limit is that window, took 931 of its 1500 seconds before this
-session came (SPEC-0007, "Notes and deviations"): a step of its own, after an
-apply of its own, gives the session a window of its own, and the Machine that
-its case of P7 deletes harms no session after it. It fails at its start, saying
+and, in the full scope, a second `pnpm e2e:fixtures:up all` ("Continuous
+integration"). The rows of its first case hold for 25 minutes after the apply of
+the fixtures, as the marks of the sessions of the Clusters and of the tree do,
+and the step of the tests of the full scope, whose limit is that window, took
+931 of its 1500 seconds before this session came (SPEC-0007, "Notes and
+deviations"): there a step of its own, after an apply of its own, gives the
+session a window of its own, and the Machine that its case of P7 deletes harms
+no session after it. In the short scope the session reads the one apply, whose
+window the limits of the steps keep it inside ("The scopes of the integration
+tests"). It fails at its start, saying
 so, when the Clusters of the fixtures were created more than 25 minutes before
 it, and when the profile holds the Kamaji extension: a local run applies the
 fixtures again first.
 
-Its step has `timeout 900`. The limit is set from an estimate, three and a half
-minutes for its cases, which the comment of the step says, until a run in CI
-measures the step. The one run recorded so far, on a workstation, took 100
-seconds: ten cases passed, the case of P7 in 12 seconds, the apply of the set
-of `deleting` with the command of the scripts among them, and one failed after
-61, at a wait of 60 seconds for the details of the host to close on Escape,
-which the session has closed by their close icon since; the next run passed
-whole, eleven cases in 41 seconds, before the session gained the rows of every
-set against the model and the second Machine of its case of P7. Its check of
-"Safety"
+Its step has `timeout 900` in the full scope and `timeout 420` in the short one.
+The first was set from an estimate, three and a half minutes for its cases,
+which the comment of the step says; in CI the step took 39 to 65 seconds. The
+first run recorded, on a workstation, took 100 seconds: ten cases passed, the
+case of P7 in 12 seconds, the apply of the set of `deleting` with the command of
+the scripts among them, and one failed after 61, at a wait of 60 seconds for the
+details of the host to close on Escape, which the session has closed by their
+close icon since; the next run passed whole, eleven cases in 41 seconds, before
+the session gained the rows of every set against the model and the second
+Machine of its case of P7. Its check of "Safety"
 read 5,277 requests of the renderer, 8 windows of the page of the Machines and
 the versions of 521 objects of the fixtures.
 
@@ -988,10 +991,11 @@ outside the window. P12 lists those screenshots.
   own ("Continuous integration"): a place opens no entry once it
   is 30 seconds from its limit, names those that it did not open, and fails,
   and one place at a time drives the frame.
-  In the suite of a pull request it runs in the theme of the profile, at 1280 by
-  900, the window 1024 px wide for the rule of the tooltips of an entry and
-  given back after, and takes no screenshot and no resize of a column, which
-  run under the command alone.
+  In the integration workflow, whose full scope alone runs it ("What runs
+  when"), it runs in the theme of the profile, at 1280 by 900, the window 1024
+  px wide for the rule of the tooltips of an entry and given back after, and
+  takes no screenshot and no resize of a column, which run under the command
+  alone.
 - **The plants**, in `integration/__tests__/pre-review-plants.tests.ts`, each a
   case set by a variable `TEST_PLANT_<NAME>`: `BORDER`, `EMPTY_CELL`,
   `RAW_DIGITS`, `TWO_LINES`, `PARTS_TOGETHER`, `NO_TOOLTIP`, `OVERFLOW`,
@@ -1128,7 +1132,99 @@ each with its unit test (SPEC-0007, P2, P13, P14, P16).
 
 ## Continuous integration
 
-- `integration-tests.yaml`, on every pull request and push to `main`: the kind
+### What runs when
+
+The repositories of the organization share the hosted runners, twenty jobs at a
+time, and the long suites take 15 to 40 minutes a run. So a pull request and a
+push to `main` run the short tests alone, and the long suites run at night on
+`main` and when someone starts them by hand (SPEC-0002, "Notes and deviations").
+
+| Workflow                 | On a pull request and on a push to `main`                                        | At night, UTC                          | Started by hand                                |
+| ------------------------ | -------------------------------------------------------------------------------- | -------------------------------------- | ---------------------------------------------- |
+| `integration-tests.yaml` | The short scope                                                                  | The full scope, 06:47                  | The full scope, or the short one with an input |
+| `test-environment.yaml`  | The job of the fixtures, on a pull request only when it changes one of its paths | Both jobs, the real project too, 07:17 | Both jobs, the real project too                |
+| `pre-review.yaml`        | Nothing                                                                          | Nothing                                | The full pass, or the part that its inputs ask |
+
+At night a first job, "reason to run", decides whether the rest runs: it does
+when the last commit of `main` is less than thirty hours old, and on Monday
+whatever its age, for what changes outside the repository, such as an image that
+a manifest names by its tag. A run started by hand always runs.
+
+The long suites are due by hand, on the branch in question, before it is merged
+or released:
+
+- before a release;
+- on the branch of an update of Cluster API or of a component of the test
+  environment: its operator, cert-manager, kind, the Kubernetes of the clusters
+  and what else the pins hold, those of Renovate included;
+- before the merge of a change to what only they prove: the walk, the restricted
+  session, the session of the large management cluster, the tests and the
+  sessions of the real tier, and the views where these read them.
+
+```sh
+# The full scope of the integration tests; `-f scope=short` asks for the short one.
+gh workflow run integration-tests.yaml --ref <branch>
+# The fixtures and the real project.
+gh workflow run test-environment.yaml --ref <branch>
+# The pass before a milestone review, in full; its inputs ask for a part.
+gh workflow run pre-review.yaml --ref <branch>
+```
+
+The same suites run on a workstation, against Freelens dev started as
+`AGENTS.md` says ("Workflows"):
+
+```sh
+# The sessions of the full scope, on the cluster of the definitions.
+pnpm e2e:cluster:up:definitions
+pnpm e2e:cluster:up:bare
+pnpm build
+pnpm e2e:fixtures:up all
+pnpm test:integration
+pnpm e2e:fixtures:up all
+pnpm test:integration:machines
+pnpm test:integration:large
+# The real tier, on the real project.
+pnpm e2e:cluster:up
+pnpm test:real-project
+pnpm test:integration:real-project
+# The pass before a milestone review, which starts Freelens dev itself.
+pnpm pre-review
+# The end: the clusters of the scripts are deleted.
+pnpm e2e:cluster:down
+```
+
+### The scopes of the integration tests
+
+The short scope runs the sessions of `pnpm test:integration` but the walk of the
+pass before a milestone review and the restricted session, then the session of
+the Machines, on one apply of the fixtures. The full scope adds the walk, a
+second apply before the session of the Machines, the restricted session and the
+session of the large management cluster. In a run of 30.6 minutes these took
+19.3: the walk 5.6, the second apply 3.6, the restricted session 7.8 and the
+large management cluster 2.3. That leaves about 11 minutes to the short scope,
+and about 8 in the runs whose every step was faster, an estimate until a run
+measures it.
+
+The short scope stays within about ten minutes on the hosted runner. A new
+session, or new cases of one, that would take it past that go to the full scope,
+and the pull request that brings them says so. What runs in the full scope alone
+is proved on a branch only by a run started by hand, before a release and on the
+branch of an update of Cluster API or of the test environment above all.
+
+The marks and the rows of the fixtures hold for 25 minutes after their apply,
+1500 seconds, and the short scope applies them once, so the limits of its steps
+keep its last session inside that window: 180 seconds for the apply, 840 for the
+step of the tests and 420 for the session of the Machines add up to 1440,
+counted from the start of the apply, and leave 60 for what runs between the
+steps. The overview, first in the step of the tests, starts within its 10
+minutes too. The job has 30 minutes, those 24 and six for the steps before them.
+A unit test reads these limits in the workflow (`test/environment.test.ts`): a
+longer step needs the time from another, or the second apply. The full scope
+keeps the limits that the next section gives, and 120 minutes for its job.
+
+### The workflows
+
+- `integration-tests.yaml`, in the scope that "What runs when" gives: the kind
   cluster of its sessions is the cluster of the definitions, which the workflow
   creates with `pnpm e2e:cluster:up:definitions` before it starts Freelens dev
   with a profile that syncs three entries, the kubeconfig of the scripts, which
@@ -1216,42 +1312,43 @@ each with its unit test (SPEC-0007, P2, P13, P14, P16).
   also when a step failed, after which the list of the enabled extensions of
   Freelens 2.1.0 is without it, so that no session after it sees it (SPEC-0028,
   P18). The walk of the pass before a milestone review,
-  `integration/__tests__/pre-review.tests.ts`, opens every entry of its catalog
-  on that cluster in the theme of the profile, with no screenshot and no resize,
-  and checks last that the frames sent no write, to any group, and that every
-  object of the fixtures kept its version ("The walk of the pass before a
-  milestone review"); the first run of its pull request measured it at about two
-  minutes, in a step of the tests of 774 seconds, which needs no other limit
-  (SPEC-0007, F7). The sessions of the Clusters and of the tree, and case 3 of
-  the restricted session, install no Kamaji extension, and read the row Tenant
-  as the text of an extension that is not enabled ("Safety"). After the step of
-  the tests, the workflow applies the fixtures of every state again,
-  `pnpm e2e:fixtures:up all`, and a step of its own runs the session of the
-  Machines, `pnpm test:integration:machines`, under `timeout 900` ("The session
-  of the Machines"), both also when the step of the tests failed, unless the run
-  was cancelled; that limit is set from an estimate, until a run measures the
-  step. After it, a step of its own runs the restricted session,
+  `integration/__tests__/pre-review.tests.ts`, in the full scope alone, opens
+  every entry of its catalog on that cluster in the theme of the profile, with
+  no screenshot and no resize, and checks last that the frames sent no write, to
+  any group, and that every object of the fixtures kept its version ("The walk
+  of the pass before a milestone review"); the first run of its pull request
+  measured it at about two minutes, in a step of the tests of 774 seconds, which
+  needed no other limit (SPEC-0007, F7). The sessions of the Clusters and of the
+  tree, and case 3 of the restricted session, install no Kamaji extension, and
+  read the row Tenant as the text of an extension that is not enabled
+  ("Safety"). After the step of the tests, the full scope applies the fixtures
+  of every state again, `pnpm e2e:fixtures:up all`, and in both scopes a step of
+  its own runs the session of the Machines, `pnpm test:integration:machines`,
+  under `timeout 900` in the full scope and `timeout 420` in the short one ("The
+  session of the Machines"), both steps also when the step of the tests failed,
+  unless the run was cancelled. The short scope ends there. In the full scope a
+  step of its own then runs the restricted session,
   `pnpm test:integration integration/__tests__/clusters-restricted.tests.ts`,
   under `timeout 900`, also when a step before it failed: the step of the tests
-  leaves that session out, with `--exclude` and its file, while the
-  configuration still holds it, so that `pnpm test:integration` whole and the
-  command of the pass run it as before. The limit of the step of the tests is
-  the window of the marks and cannot grow; the step took 931 seconds in CI
-  before the sessions of the Machines, 206 of them the places of the walk, and
-  the walk may take the 900 that its places share, so the other sessions must
-  end within 600: the restricted session, the longest of them, took 311 seconds
-  of a step of 890 on a workstation, with its cases 16 to 19, 72 of them, and
-  reads the sets of `healthy` and of `paused`, which hold no mark of the
-  window. Its limit is more than one and a half times those 311 seconds, until
-  a run in CI measures the step. After it, another step runs the session of the
-  large management cluster
+  leaves that session out in both scopes, with `--exclude` and its file, while
+  the configuration still holds it, so that `pnpm test:integration` whole and
+  the command of the pass run it as before. The limit of the step of the tests
+  of the full scope is the window of the marks and cannot grow; the step took
+  931 seconds in CI before the sessions of the Machines, 206 of them the places
+  of the walk, and the walk may take the 900 that its places share, so the other
+  sessions must end within 600: the restricted session, the longest of them,
+  took 311 seconds of a step of 890 on a workstation, with its cases 16 to 19,
+  72 of them, and reads the sets of `healthy` and of `paused`, which hold no
+  mark of the window. Its limit is more than one and a half times those 311
+  seconds, and the 351 to 477 that the step took in CI. After it, another step
+  runs the session of the large management cluster
   ("The large management cluster of the session of the overview") under
   `timeout 2100`, the 25 minutes of the hooks of the session, which apply and
   remove its 3,607 objects, with the start of the app and the session, which its
   first run measured at 50.2 s for the apply and 19 s for the steps; it runs
   also when the step of the tests failed, unless the run was cancelled. The job
-  has 120 minutes, room for the four steps, whose limits add up to 90, and its
-  step of the tests 25 minutes,
+  of the full scope has 120 minutes, room for the four steps, whose limits add
+  up to 90, and its step of the tests 25 minutes,
   the window of the marks of the fixtures, limits set from the durations of the
   runs: in CI the job took 5 minutes, and its step of the tests 3.3, with a case
   that waited its 60 seconds, before the session of the tree; with it, the first
@@ -1267,13 +1364,17 @@ each with its unit test (SPEC-0007, P2, P13, P14, P16).
   that address is the list of the host for a custom resource, with no details
   panel open, and the key is a column that the list repeats, as the host makes
   its columns from the definition; any other repeated key counts (`AGENTS.md`).
-  The session of the template installs the extension, as before.
-- `pre-review.yaml`, when it is dispatched, and on a pull request that changes
-  it or the command of the pass, `e2e/scripts/pre-review.mts` and its modules of
-  the command, of the report, of the reporter and of what it runs; never on a
-  push, a tag or a schedule (SPEC-0007, P4). A dispatch names the themes, the
-  clusters and whether to leave out the sessions of the views beside the walks,
-  the full pass by default, which a pull request walks. Its first job reads them, refuses a
+  The session of the template installs the extension, as before. The last job of
+  the workflow, "integration tests", is the check that the branch rules require:
+  it passes when every job of the matrix succeeded, and when the night had no
+  reason to run, and fails when the first job or a job of the matrix failed or
+  was cancelled.
+- `pre-review.yaml`, only when it is dispatched; never on a pull request, a
+  push, a tag or a schedule (SPEC-0007, P4, "Notes and deviations"). A dispatch
+  names the themes, the clusters and whether to leave out the sessions of the
+  views beside the walks, the full pass by default. A change to it or to the
+  command of the pass, `e2e/scripts/pre-review.mts` and its modules, is tried by
+  a run dispatched on its branch. Its first job reads them, refuses a
   theme that is not `<name>:<variant>` and a cluster that is not `definitions`
   or `demo`, and orders the themes as the command does; the first walk that the
   run asks of each cluster takes the small and the large sizes, every other the
@@ -1305,21 +1406,21 @@ each with its unit test (SPEC-0007, P2, P13, P14, P16).
   cluster of the definitions and 45 on the demo cluster, above the 25 and the
   40 minutes of the sessions of its walk, and the step of the first form 110,
   above the 107 that the limits of its two themes add up to, so that the command
-  reaches its own limit first and closes its records. A new push to a pull
-  request cancels the run that still runs for it.
-- `test-environment.yaml`, when the scripts, the pins, the fixtures, the
-  toolchain, the main process and the shared modules, `src/main/` and
-  `src/common/`, which the tests and the sessions of the real tier load, the
-  view, `src/renderer/`, and the build that makes the extension that the
-  sessions install, `vite.config.mjs` and `build/`, the unit tests of the
-  sources left out, the tests of the real tier, or the sessions of the real
-  tier and what they import change, on every push to `main` and every night
-  (SPEC-0004, P33, "Notes and deviations"; kit, `docs/testing.md`, "What runs
-  when"). The paths start
-  both of its jobs, the fixtures too. Its job of the fixtures runs
-  `pnpm e2e:fixtures:check` on the cluster of the definitions. Its job of the
-  real project is a matrix of the releases of Freelens of the integration
-  tests, `v2.1.0` alone, each job with a real project of its own: it
+  reaches its own limit first and closes its records.
+- `test-environment.yaml`: its job of the fixtures on every push to `main`, on a
+  pull request that changes one of its paths, at night and by hand, and its job
+  of the real project at night and by hand alone (SPEC-0004, P33, "Notes and
+  deviations"). The paths were chosen for both jobs: the scripts, the pins, the
+  fixtures, the toolchain, the main process and the shared modules, `src/main/`
+  and `src/common/`, which the tests and the sessions of the real tier load, the
+  view, `src/renderer/`, the build that makes the extension that the sessions
+  install, `vite.config.mjs` and `build/`, the unit tests of the sources left
+  out, the tests of the real tier, and the sessions of the real tier and what
+  they import. A pull request that changes one of them is one whose branch may
+  need the real project, started by hand ("What runs when"). Its job of the
+  fixtures runs `pnpm e2e:fixtures:check` on the cluster of the definitions. Its
+  job of the real project is a matrix of the releases of Freelens of the
+  integration tests, `v2.1.0` alone, each job with a real project of its own: it
   runs `pnpm e2e:cluster:up`, checks that `freelens-capi-md` reports
   `Available` `True`, runs `pnpm e2e:cluster:up` again, which resumes, then the
   tests of the real tier, `pnpm test:real-project`, within a quarter of an hour
@@ -1337,10 +1438,7 @@ each with its unit test (SPEC-0007, P2, P13, P14, P16).
   does, and loses the report of the sessions after it, which a run of one file
   gives again. A step of the tests cut by its limit leaves their
   workload clusters to `pnpm e2e:cluster:down`, which deletes them with the
-  others. A new push to a pull request cancels the jobs of the real project
-  that still run for it, each release in a group of its own, so that the jobs
-  of a run do not cancel each other; the runs of `main` and of the night are
-  never cancelled. The job of the real project saves the cache of pnpm, which
+  others. The job of the real project saves the cache of pnpm, which
   the job of the fixtures restores under the same key, and the caches that the
   steps taken from `integration-tests.yaml` keep name the runner of this job.
 - `e2e-pins-check.yaml`, on every change to the pins or to the scripts:
@@ -1443,7 +1541,8 @@ the workflow. A pull request of Renovate that changes the version of a release
 leaves the digests of the old release, and the workflow `e2e-pins-check.yaml`,
 which runs `pnpm e2e:pins:check` on every change to the pins or to the
 scripts, fails until the new ones are recorded in the same pull request. The
-digests come from the records of GitHub, the commit from the tag:
+long suites are started by hand on its branch before the merge ("What runs
+when"). The digests come from the records of GitHub, the commit from the tag:
 
 ```sh
 # The digest of every asset of a release, as the pins write it.
