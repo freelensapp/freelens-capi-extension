@@ -3,13 +3,14 @@ name: Test environment
 # The two tiers of the test environment (docs/development/TESTING.md): the fixtures on the definitions alone,
 # read back as their files, and the real project, brought up, checked, brought up again, tried by the tests of
 # the real tier and by the sessions of the real tier in Freelens dev, on each release of Freelens of the integration
-# tests, and taken down. They run when what they run changes, on main, and every night, when an image that a pinned
-# manifest names by its tag may have moved. What they run includes the main process and the shared modules,
-# src/main and src/common, which the tests and the sessions of the real tier load, the view, src/renderer, and the
-# build that makes the extension that the sessions install, vite.config.mjs and build, the unit tests of the sources
-# left out, and the sessions of the real tier and what they import (SPEC-0004, P33, "Notes and deviations"). The paths
-# start both jobs of the workflow, the fixtures too. Nothing of the private state of the scripts, a kubeconfig above
-# all, leaves the runner.
+# tests, and taken down. The fixtures run on every push to main and on a pull request that changes a path below. The
+# real project, about a quarter of an hour, runs at night on main, when an image that a pinned manifest names by its tag
+# may have moved too, and when the workflow is started by hand, never on a push or on a pull request: the repositories of
+# the organization share the hosted runners, twenty jobs at a time (docs/development/TESTING.md, "What runs when";
+# SPEC-0004, P33, "Notes and deviations"). The paths were chosen for both jobs: the sources, src/main, src/common and
+# src/renderer, the build and the sessions of the real tier are what the real project runs, so a pull request that
+# starts this workflow through them is one whose branch may need the real project, started by hand. Nothing of the
+# private state of the scripts, a kubeconfig above all, leaves the runner.
 
 on:
   push:
@@ -60,15 +61,50 @@ on:
       - vitest.integration-real-project.config.ts
       - vitest.real-project.config.ts
   schedule:
-    - cron: 17 3 * * *
+    - cron: 17 7 * * *
   workflow_dispatch: {}
 
 permissions:
   contents: read
 
 jobs:
+  # A run of the night has something to prove when main moved since the night
+  # before: its last commit is less than thirty hours old, which leaves room
+  # for a run that starts late. With no such commit it runs once a week, on
+  # Monday, for what changes outside the repository. A run started by hand
+  # always runs, and so does the run of a push or of a pull request.
+  night:
+    name: reason to run
+
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 5
+
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Decide
+        id: decide
+        run: |
+          run=true
+          if [ "${GITHUB_EVENT_NAME}" = schedule ]; then
+            age=$(( $(date +%s) - $(git log -1 --format=%ct) ))
+            day=$(date -u +%u)
+            if [ "${age}" -ge 108000 ] && [ "${day}" != 1 ]; then
+              run=false
+            fi
+            echo "The last commit of main is ${age} seconds old and the day of the week is ${day}: run=${run}"
+          fi
+          echo "run=${run}" >> "${GITHUB_OUTPUT}"
+
   fixtures:
     name: test environment fixtures
+
+    needs: night
+    if: ${{ needs.night.outputs.run == 'true' }}
 
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -90,8 +126,8 @@ jobs:
         shell: bash
         run: echo "pnpm_cache_dir=$(pnpm store path)" >> ${GITHUB_ENV}
 
-      # The job of the real project saves this cache, under the same key: restored alone here, so that the two jobs,
-      # which run side by side, do not both save it.
+      # The job of the real project saves this cache, under the same key, at night and in a run started by hand: restored
+      # alone here, so that the two jobs, which run side by side there, do not both save it.
       - name: Use pnpm cache
         uses: actions/cache/restore@v6
         with:
@@ -144,6 +180,10 @@ jobs:
   real-project:
     name: "test environment real project with Freelens ${{ matrix.freelens_version }}"
 
+    # At night and in a run started by hand alone.
+    needs: night
+    if: ${{ needs.night.outputs.run == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+
     # One job for each release of Freelens of the integration tests (integration-tests.yaml), each with the real
     # project of its own, its tests of the real tier, and Freelens dev at its release, built as the integration tests
     # build it, for the sessions of the real tier (SPEC-0004, P33).
@@ -159,13 +199,6 @@ jobs:
     # and 22 when its sessions waited their polls of 10 minutes.
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-
-    # A new push to a pull request cancels the jobs of the real project that still run for it, each release in a group
-    # of its own, so that the jobs of a run do not cancel each other. The runs of main and of the night each have
-    # groups of their own, and none is cancelled.
-    concurrency:
-      group: ${{ github.event_name == 'pull_request' && format('test-environment-real-project-pr-{0}-{1}', github.event.pull_request.number, matrix.freelens_version) || format('test-environment-real-project-run-{0}-{1}', github.run_id, matrix.freelens_version) }}
-      cancel-in-progress: true
 
     env:
       DO_NOT_TRACK: "1"

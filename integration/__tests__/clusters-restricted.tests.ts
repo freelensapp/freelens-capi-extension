@@ -5,8 +5,9 @@
 
 // The restricted session of the Clusters (SPEC-0004, "Tests", "In Freelens, on the definitions and the fixtures",
 // `clusters-restricted.tests.ts`; P23), on the cluster of the definitions with the fixtures of every state, which the
-// integration workflow applies (P33). It opens the page of the Clusters as a second identity, which it makes on that
-// cluster, and changes what that identity may read from one step to the next:
+// integration workflow applies (P33) and whose full scope alone runs this session. It opens the page of the Clusters
+// as a second identity, which it makes on that cluster, and changes what that identity may read from one step to the
+// next:
 //
 // 1. the Clusters refused in the namespace of `paused` alone: Partial, with the mark of the host for the failure of its
 //    load; over the whole cluster: Restricted; in the namespace of `healthy`: its Clusters; refused in both:

@@ -1,5 +1,16 @@
 name: Integration tests
 
+# Two scopes in one file (docs/development/TESTING.md, "What runs when";
+# SPEC-0002, "Notes and deviations"). The short scope runs on every pull
+# request and on every push to main: the sessions of `pnpm test:integration`
+# but the walk of the pass before a milestone review and the restricted
+# session, then the session of the Machines, about ten minutes. The full scope
+# runs at night on main and when the workflow is started by hand: the walk, the
+# restricted session and the session of the large management cluster too, about
+# half an hour. It stays off the pull requests because the repositories of the
+# organization share the hosted runners, twenty jobs at a time. A run started
+# by hand takes the full scope unless its input asks for the short one.
+
 on:
   push:
     branches:
@@ -7,7 +18,17 @@ on:
   pull_request:
     branches:
       - "**"
-  workflow_dispatch: {}
+  schedule:
+    - cron: 47 6 * * *
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: The sessions to run, every one (full) or those of a pull request (short)
+        type: choice
+        options:
+          - full
+          - short
+        default: full
 
 permissions:
   contents: read
@@ -16,8 +37,47 @@ env:
   kind_version: 0.33.0 # datasource=github-releases depName=kubernetes-sigs/kind
 
 jobs:
+  # A run of the night has something to prove when main moved since the night
+  # before: its last commit is less than thirty hours old, which leaves room
+  # for a run that starts late. With no such commit it runs once a week, on
+  # Monday, for what changes outside the repository. A run started by hand
+  # always runs, and so does the run of a push or of a pull request.
+  night:
+    name: reason to run
+
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 5
+
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+      # The scope of the run, which the job of the tests reads: full at night,
+      # what the input asks when the run was started by hand, short on a push
+      # and on a pull request, which have no input.
+      scope: ${{ github.event_name == 'schedule' && 'full' || inputs.scope || 'short' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Decide
+        id: decide
+        run: |
+          run=true
+          if [ "${GITHUB_EVENT_NAME}" = schedule ]; then
+            age=$(( $(date +%s) - $(git log -1 --format=%ct) ))
+            day=$(date -u +%u)
+            if [ "${age}" -ge 108000 ] && [ "${day}" != 1 ]; then
+              run=false
+            fi
+            echo "The last commit of main is ${age} seconds old and the day of the week is ${day}: run=${run}"
+          fi
+          echo "run=${run}" >> "${GITHUB_OUTPUT}"
+
   test-integration:
     name: "integration tests with Freelens ${{ matrix.freelens_version }}"
+
+    needs: night
+    if: ${{ needs.night.outputs.run == 'true' }}
 
     strategy:
       fail-fast: false
@@ -30,14 +90,23 @@ jobs:
     # the job took 10 minutes in CI, its step of the tests 7.8, before the
     # sessions of the overview; the first run with them took 37 minutes, its
     # step of the tests 17.7, with 20 cases failing, many on their view
-    # timeouts; the step of the large management cluster adds its own limit
-    # of 35 minutes (SPEC-0006, P17), and the steps of the session of the
-    # Machines and of the restricted session 15 each (SPEC-0008): with the 25
-    # of the step of the tests, 90 minutes of limits, which the job makes
-    # room for beside its setup, the start of Freelens dev and the two applies
-    # of the fixtures.
+    # timeouts. In the full scope the step of the large management cluster adds
+    # its own limit of 35 minutes (SPEC-0006, P17), and the steps of the
+    # session of the Machines and of the restricted session 15 each
+    # (SPEC-0008): with the 25 of the step of the tests, 90 minutes of limits,
+    # which the 120 of the job make room for beside its setup, the start of
+    # Freelens dev and the two applies of the fixtures.
+    #
+    # The short scope has 30 minutes: its apply of the fixtures, its step of
+    # the tests and its session of the Machines have limits that add up to 24
+    # (below), and the steps before them took about two and a half in CI. A run
+    # of every session took 30.6 minutes in December 2026, 19.3 of them in what
+    # the short scope leaves out, the walk 5.6, the second apply 3.6, the
+    # restricted session 7.8 and the large management cluster 2.3: about 11 are
+    # left, and about 8 in the runs whose every step was faster, until a run
+    # measures the scope.
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 120
+    timeout-minutes: ${{ needs.night.outputs.scope == 'full' && 120 || 30 }}
 
     env:
       DO_NOT_TRACK: "1"
@@ -347,8 +416,20 @@ jobs:
       # session of the list of Clusters checks the marks that they give within
       # 25 minutes of it (SPEC-0004, "Notes and deviations"), so the fixtures
       # are applied last, once Freelens dev answers.
+      #
+      # The short scope applies them once, so its last session, that of the
+      # Machines, whose rows hold for the same 25 minutes (SPEC-0008, "Notes
+      # and deviations"), must end inside them too. The limits of its three
+      # steps make it so, counted from the start of this one, before any set is
+      # applied: 180 s here, where the apply took 52 to 71 s in CI, 840 for the
+      # step of the tests and 420 for the session of the Machines are 1440 of
+      # the 1500 s, and leave 60 for what runs between the steps. The session
+      # of the overview, first in the step of the tests, then starts within its
+      # 10 minutes as well. In the full scope this step has no limit of its
+      # own, `timeout 0`, and the fixtures are applied again before the session
+      # of the Machines.
       - name: Apply the fixtures of every state
-        run: pnpm e2e:fixtures:up all
+        run: timeout ${{ needs.night.outputs.scope == 'short' && 180 || 0 }} pnpm e2e:fixtures:up all
 
       # The tests run their sessions against the one app: the install test;
       # the session of the fixtures, which opens the kind cluster named by
@@ -356,8 +437,8 @@ jobs:
       # TEST_FIXTURE_STATE names among those that the steps above applied,
       # `healthy` and a Kamaji set (SPEC-0028, "Tests"), and reads it through
       # the kubeconfig of the profile; and the sessions of the views, which read
-      # the fixtures of every state, the restricted one as a second identity
-      # whose kubeconfig it writes in TEST_RESTRICTED_KUBECONFIG_FOLDER, and
+      # the fixtures of every state: the session of the Clusters; the walk of
+      # the pass before a milestone review (SPEC-0007), in the full scope alone;
       # the session of the tree of a Cluster, which also makes the large
       # Cluster of SPEC-0005, P22 in a namespace of its own, through the
       # scripts, and deletes it at its end; the session of the controllers,
@@ -384,17 +465,22 @@ jobs:
       # the report of the sessions after it, which a run of one file gives
       # again (SPEC-0004, "Notes and deviations").
       #
-      # The restricted session is left out of this step, by the flag of Vitest,
-      # and runs in a step of its own below (SPEC-0008, "Notes and
-      # deviations"): the limit of this step is the window of the marks of the
-      # fixtures and cannot grow, the step took 931 s of it before the sessions
-      # of the Machines came, 206 of them the places of the walk, and the walk
-      # may take the 900 s that its places share, so the other sessions must
-      # end within 600: the restricted session is the longest of them, 311 s on
-      # a workstation in a step of 890, and reads no mark that the window
-      # holds.
+      # The restricted session is left out of this step in both scopes, by the
+      # flag of Vitest, and runs in a step of its own below, in the full scope
+      # alone (SPEC-0008, "Notes and deviations"): in that scope the limit of
+      # this step, 1500 s, is the window of the marks of the fixtures and cannot
+      # grow, the step took 931 s of it before the sessions of the Machines
+      # came, 206 of them the places of the walk, and the walk may take the
+      # 900 s that its places share, so the other sessions must end within 600:
+      # the restricted session is the longest of them, 311 s on a workstation in
+      # a step of 890, and reads no mark that the window holds.
+      #
+      # The short scope leaves the walk out as well, by the same flag. The step
+      # took 739 s in a run of December 2026, 335 of them the walk: the 404 left
+      # are less than half of its limit there, 840 s, the share of the window
+      # that the apply and the session of the Machines leave it (above).
       - name: Run integration tests
-        run: timeout 1500 pnpm --color=always test:integration --exclude integration/__tests__/clusters-restricted.tests.ts --reporter=verbose --reporter=github-actions --includeTaskLocation
+        run: timeout ${{ needs.night.outputs.scope == 'full' && 1500 || 840 }} pnpm --color=always test:integration --exclude integration/__tests__/clusters-restricted.tests.ts ${{ needs.night.outputs.scope == 'short' && '--exclude integration/__tests__/pre-review.tests.ts' || '' }} --reporter=verbose --reporter=github-actions --includeTaskLocation
         env:
           FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
           TEST_KIND_CLUSTER_NAME: freelens-capi-definitions
@@ -403,38 +489,45 @@ jobs:
 
       # The session of the Machines (SPEC-0008, "Tests", "In Freelens, on the
       # definitions and the fixtures"), in a step of its own after the tests,
-      # also when they failed, as long as the run goes on: the step of the
-      # tests measured 931 s of its 1500, which is also the window of the marks
-      # of the fixtures, and the session reads the rows of every state within
-      # 25 minutes of their apply, so the fixtures of every state are applied
-      # again first, about 69 s. The session deletes the worker Machine of
-      # `deleting` through the scripts and applies that set again at its end.
-      # Its limit, 900 s, was set from an estimate of 3.5 minutes for its
-      # cases; on a workstation a run took 100 s, with one wait of 60 s that
-      # failed, and the next 41 s, all green. A run in CI lowers the limit.
+      # also when they failed, as long as the run goes on. It reads the rows of
+      # every state within 25 minutes of their apply, and in the full scope the
+      # step of the tests may take them all: it measured 931 s of its 1500,
+      # which is also the window of the marks of the fixtures, before this
+      # session came. So the full scope applies the fixtures of every state
+      # again first, about 69 s on a workstation and 194 to 221 in CI. The short
+      # scope does not: its step of the tests ends early enough by its limit
+      # (above). The session deletes the worker Machine of `deleting` through
+      # the scripts and applies that set again at its end.
+      #
+      # Its limit in the full scope, 900 s, was set from an estimate of 3.5
+      # minutes for its cases; on a workstation a run took 100 s, with one wait
+      # of 60 s that failed, and the next 41 s, all green; in CI the step took
+      # 39 to 65 s. In the short scope it has 420, its share of the window.
       - name: Apply the fixtures of every state again
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
         run: pnpm e2e:fixtures:up all
 
       - name: Run the session of the Machines
         if: ${{ !cancelled() }}
-        run: timeout 900 pnpm --color=always test:integration:machines --reporter=verbose --reporter=github-actions --includeTaskLocation
+        run: timeout ${{ needs.night.outputs.scope == 'full' && 900 || 420 }} pnpm --color=always test:integration:machines --reporter=verbose --reporter=github-actions --includeTaskLocation
         env:
           FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
           TEST_KIND_CLUSTER_NAME: freelens-capi-definitions
           KUBECONFIG: ${{ runner.temp }}/freelens-capi-definitions.kubeconfig
 
       # The restricted session (SPEC-0004, P23; SPEC-0008, cases 16 to 19), in
-      # a step of its own after the session of the Machines, also when a step
-      # before it failed, as long as the run goes on, through the configuration
-      # of the step of the tests, which that step leaves it out of. It reads
-      # the sets of healthy and of paused, which hold no mark of the window,
-      # and makes and deletes its identity, its namespace and its kubeconfig
-      # file. Its limit, 900 s, is more than one and a half times the 311 s of
-      # its cases on a workstation, 72 of them cases 16 to 19, until a run in
-      # CI measures the step.
+      # the full scope alone, in a step of its own after the session of the
+      # Machines, also when a step before it failed, as long as the run goes on,
+      # through the configuration of the step of the tests, which that step
+      # leaves it out of. It opens the views as a second identity, whose
+      # kubeconfig it writes in TEST_RESTRICTED_KUBECONFIG_FOLDER, reads the
+      # sets of healthy and of paused, which hold no mark of the window, and
+      # makes and deletes its identity, its namespace and its kubeconfig file.
+      # Its limit, 900 s, is more than one and a half times the 311 s of its
+      # cases on a workstation, 72 of them cases 16 to 19, and the 351 to 477 s
+      # of the step in CI.
       - name: Run the restricted session
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
         run: timeout 900 pnpm --color=always test:integration integration/__tests__/clusters-restricted.tests.ts --reporter=verbose --reporter=github-actions --includeTaskLocation
         env:
           FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
@@ -442,9 +535,9 @@ jobs:
           TEST_RESTRICTED_KUBECONFIG_FOLDER: ${{ runner.temp }}/freelens-capi-restricted
           KUBECONFIG: ${{ runner.temp }}/freelens-capi-definitions.kubeconfig
 
-      # The session of the large management cluster (SPEC-0006, P17), in a step
-      # of its own after the tests, also when they failed, as long as the run
-      # goes on: it makes 200 Clusters and 2,200 Machines through the scripts,
+      # The session of the large management cluster (SPEC-0006, P17), in the
+      # full scope alone, in a step of its own after the tests, also when they
+      # failed, as long as the run goes on: it makes 200 Clusters and 2,200 Machines through the scripts,
       # in a namespace of its own, which it deletes at its end, and reads the
       # namespace of its set alone, so the window of the marks of the fixtures
       # does not bind it. The first run applied its 3,607 objects in 50.2 s,
@@ -456,7 +549,7 @@ jobs:
       # and the session, 35 minutes in all, until a run measures the removal
       # (SPEC-0006, "Notes and deviations").
       - name: Run the session of the large management cluster
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}
         run: timeout 2100 pnpm --color=always test:integration:large --reporter=verbose --reporter=github-actions --includeTaskLocation
         env:
           FREELENS_MAIN_LOG: ${{ runner.temp }}/freelens-dev.log
@@ -467,10 +560,16 @@ jobs:
         if: always()
         run: cat "${{ runner.temp }}/freelens-dev.log" || true
 
+  # The check that the branch rules require, on every pull request. It passes
+  # when every job of the matrix succeeded, and when the night decided that it
+  # had no reason to run, which leaves the matrix skipped. It fails when the
+  # gate or a job of the matrix failed or was cancelled.
   integration-tests:
     name: integration tests
 
-    needs: test-integration
+    needs:
+      - night
+      - test-integration
     if: always()
 
     runs-on: ubuntu-26.04-arm
@@ -478,6 +577,14 @@ jobs:
 
     steps:
       - name: Check the result of the matrix
-        run: test "${RESULT}" = success
+        run: |
+          test "${NIGHT}" = success
+          if [ "${RUN}" = false ]; then
+            test "${RESULT}" = skipped
+          else
+            test "${RESULT}" = success
+          fi
         env:
+          NIGHT: ${{ needs.night.result }}
+          RUN: ${{ needs.night.outputs.run }}
           RESULT: ${{ needs.test-integration.result }}
