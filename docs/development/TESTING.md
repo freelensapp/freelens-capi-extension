@@ -1144,10 +1144,52 @@ push to `main` run the short tests alone, and the long suites run at night on
 | `test-environment.yaml`  | The job of the fixtures, on a pull request only when it changes one of its paths | Both jobs, the real project too, 07:17 | Both jobs, the real project too                |
 | `pre-review.yaml`        | Nothing                                                                          | Nothing                                | The full pass, or the part that its inputs ask |
 
-At night a first job, "reason to run", decides whether the rest runs: it does
-when the last commit of `main` is less than thirty hours old, and on Monday
-whatever its age, for what changes outside the repository, such as an image that
-a manifest names by its tag. A run started by hand always runs.
+The hours of the table are those of the entries of the schedules, two in each
+workflow at the same hour and minute, one for Monday and one for the other days.
+GitHub starts a scheduled run later than its entry, by hours on some days, so
+the hour of an entry is when a run is due and not when it starts. In a run of
+the schedule a first job, "reason to run", decides whether the rest of the
+workflow runs, and it reads no clock:
+
+- a run that the entry of Monday started always runs the rest, for what changes
+  outside the repository, such as an image that a manifest names by its tag;
+- a run that the entry of the other days started skips the rest only when the
+  run of the schedule of the same workflow just before it on the same commit,
+  the one with the highest id below its own, has ended in success, which the
+  job asks the Actions API of GitHub. In every other case the rest runs: with
+  no such run, with one that failed, was cancelled, timed out or ended in any
+  other way, with one that is still going or waiting, and when the request to
+  the API fails.
+
+So a commit of `main` is tried by the first run of the schedule that sees it,
+whenever that run starts. After a run of the schedule that did not succeed, the
+next one runs the rest again, and so on until one succeeds or `main` moves. This
+holds after a run of the entry of Monday too: when it fails on a commit that had
+passed, the run of the next day tries again. While the last run of the schedule
+on a commit has ended in success, the runs of the entry of the other days skip
+the rest, each short and green, and the entry of Monday still runs it. A run
+that skipped the rest ends in success: it skipped because the run just before it
+had ended in success. So, as long as nobody starts an old run again, a row of
+successes starts with a run that ran the rest. The run just before a run may be
+still going, or waiting for a runner: it has not succeeded, so the run that
+starts in the meantime runs the rest. The list that the job asks can lack a run
+created in the last few seconds: a run may then not see one created a few
+seconds before it, and reads the one before that. Only the runs before a run are
+read, the ones with an id below its id, so a run that is started again does not
+read the runs that came after it. The job reads the runs as they are when it
+asks: a run that was started again counts as still going while its new try runs,
+and with the result of that try once it has ended. Start again the last run of
+the schedule, not an older one: a run reads only the run just before it. A run
+that skipped the rest and is started again decides again and, with the run just
+before it unchanged, skips again: to run the rest, start the workflow by hand.
+Only runs of the schedule are read. A run of a push or of a pull request is not
+counted, and a run started by hand, which always runs the rest, is not counted
+either way: a commit that passed by hand alone is still tried by the next run of
+the schedule, and after a run of the schedule that failed, a run by hand that
+passes does not stop the next run of the schedule from trying again. Unit cases
+run the script of the first job, taken from each workflow, with a `gh` of their
+own, and read the entries, the permission of the job and the variables of its
+step in the workflow (`test/environment.test.ts`).
 
 The long suites are due by hand, on the branch in question, before it is merged
 or released:
@@ -1401,9 +1443,12 @@ keeps the limits that the next section gives, and 120 minutes for its job.
   its columns from the definition; any other repeated key counts (`AGENTS.md`).
   The session of the template installs the extension, as before. The last job of
   the workflow, "integration tests", is the check that the branch rules require:
-  it passes when every job of the matrix succeeded, and when the night had no
-  reason to run, and fails when the first job or a job of the matrix failed or
-  was cancelled.
+  it passes when every job of the matrix succeeded, and when the first job
+  skipped the matrix in a run of the schedule, the run of the schedule just
+  before it on the same commit having ended in success ("What runs when"), and
+  fails when the first job or a job of the matrix failed or was cancelled. Unit
+  cases run its script and read its step, its needs and its condition
+  (`test/environment.test.ts`).
 - `pre-review.yaml`, only when it is dispatched; never on a pull request, a
   push, a tag or a schedule (SPEC-0007, P4, "Notes and deviations"). A dispatch
   names the themes, the clusters and whether to leave out the sessions of the

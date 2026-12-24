@@ -61,18 +61,29 @@ on:
       - vitest.integration-real-project.config.ts
       - vitest.real-project.config.ts
   schedule:
-    - cron: 17 7 * * *
+    - cron: 17 7 * * 0,2-6
+    - cron: 17 7 * * 1
   workflow_dispatch: {}
 
 permissions:
   contents: read
 
 jobs:
-  # A run of the night has something to prove when main moved since the night
-  # before: its last commit is less than thirty hours old, which leaves room
-  # for a run that starts late. With no such commit it runs once a week, on
-  # Monday, for what changes outside the repository. A run started by hand
-  # always runs, and so does the run of a push or of a pull request.
+  # The gate: for a run of the schedule it decides whether the jobs whose
+  # condition reads its answer run. The schedule has two entries. A run that
+  # the entry of Monday started always runs them, for what changes outside the
+  # repository. A run that the other entry started skips them only when the
+  # run of the schedule of this workflow just before it on the same commit,
+  # the one with the highest id below its own, has ended in success. So a run
+  # that did not succeed is followed by one that tries again, and a run that
+  # is still going or waiting has not succeeded. The gate asks the Actions API
+  # what was tried and reads no clock, because GitHub starts a scheduled run
+  # later than its entry, by hours on some days. It reads only the runs before
+  # this one, `.id <` its id, so a run started again does not read the runs
+  # that came after it. A run that skipped the jobs ends in success: it
+  # skipped them because the run just before it had ended in success. When the
+  # request to the API fails, the jobs run. The gate holds back no run started
+  # by hand, and no run of a push or of a pull request.
   night:
     name: reason to run
 
@@ -82,23 +93,35 @@ jobs:
     outputs:
       run: ${{ steps.decide.outputs.run }}
 
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+    # What the gate needs, to read the runs. It replaces the permissions of the
+    # workflow for this job, which checks nothing out.
+    permissions:
+      actions: read
 
+    steps:
       - name: Decide
         id: decide
         run: |
           run=true
           if [ "${GITHUB_EVENT_NAME}" = schedule ]; then
-            age=$(( $(date +%s) - $(git log -1 --format=%ct) ))
-            day=$(date -u +%u)
-            if [ "${age}" -ge 108000 ] && [ "${day}" != 1 ]; then
-              run=false
+            if [ "${SCHEDULE##* }" = 1 ]; then
+              echo "The entry of Monday started the run: run=${run}"
+            else
+              file="${GITHUB_WORKFLOW_REF%@*}"
+              if last=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${file##*/}/runs?event=schedule&head_sha=${GITHUB_SHA}&per_page=100" --jq "[.workflow_runs[] | select(.id < ${GITHUB_RUN_ID})] | max_by(.id) | .conclusion // .status // \"none\""); then
+                if [ "${last}" = success ]; then
+                  run=false
+                fi
+                echo "The last earlier run of the schedule on ${GITHUB_SHA}: ${last}: run=${run}"
+              else
+                echo "The earlier runs of the schedule could not be read: run=${run}"
+              fi
             fi
-            echo "The last commit of main is ${age} seconds old and the day of the week is ${day}: run=${run}"
           fi
           echo "run=${run}" >> "${GITHUB_OUTPUT}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCHEDULE: ${{ github.event.schedule }}
 
   fixtures:
     name: test environment fixtures

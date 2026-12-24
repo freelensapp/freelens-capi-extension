@@ -5033,9 +5033,10 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   `pre-review.tests.ts`, runs in the full scope of the integration workflow alone, at night on `main` and by hand, and
   `pre-review-real.tests.ts` with the job of the real project, at night and by hand. So "the suite of a pull request" in
   P4, P6, P10 and the notes above is the suite of the full scope since then, with the same rules, and the reason "Not on
-  a schedule" holds for the pass in full: its checks run as suites every night in which `main` moved, and no longer on
-  every pull request. A pull request that changes a view, the catalog, the readers or the checks has the full scope
-  started by hand on its branch before the merge (TESTING.md, "What runs when").
+  a schedule" holds for the pass in full: its checks run as suites on the schedule, on every commit of `main` that a run
+  of the schedule sees (SPEC-0002, "Notes and deviations"), and no longer on every pull request. A pull request that
+  changes a view, the catalog, the readers or the checks has the full scope started by hand on its branch before the
+  merge (TESTING.md, "What runs when").
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

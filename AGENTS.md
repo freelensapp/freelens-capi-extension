@@ -1429,9 +1429,11 @@ a file and a fresh profile in `FREELENS_INTEGRATION_TESTING_DIR`, waits until
 the CDP endpoint answers, and runs `pnpm test:integration` here, without the
 walk of the pass before a milestone review in the short scope. The job
 `integration tests` waits for every job of the matrix and fails when one of
-them did not succeed, unless the night had no reason to run; the branch rules
-require it rather than the jobs of the matrix, whose names change with the
-matrix. The kind cluster of the sessions is
+them did not succeed, unless the first job skipped them in a run of the
+schedule, the run of the schedule just before it on the same commit having
+ended in success (docs/development/TESTING.md, "What runs when"); the branch
+rules require it rather than the jobs of the matrix, whose names change with
+the matrix. The kind cluster of the sessions is
 the cluster of the definitions of the test environment, which the workflow
 creates with `pnpm e2e:cluster:up:definitions`, and to which it applies the
 fixtures of every state with `pnpm e2e:fixtures:up all`, each state in a
