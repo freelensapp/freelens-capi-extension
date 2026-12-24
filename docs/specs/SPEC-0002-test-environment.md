@@ -617,15 +617,48 @@ fixtures, and the jobs of CI of the two tiers.
     on the pull requests that its paths select, and runs its job of the real
     project at night and by hand alone, so its concurrency group, which only a
     pull request used, is gone;
-  - the nights start at 06:47 and at 07:17 UTC. A first job lets a night run when
-    the last commit of `main` is less than thirty hours old, and on Monday
-    whatever its age, for what changes outside the repository;
+  - the entries of the schedules are at 06:47 and at 07:17 UTC, two in each
+    workflow, one for Monday and one for the other days. GitHub starts a
+    scheduled run later than its entry, by hours on some days, so the hour of an
+    entry is when a run is due and not when it starts, and a first job, which
+    decides for a run of the schedule whether the rest of the workflow runs,
+    reads no clock. A run that the entry of Monday started always runs the rest,
+    for what changes outside the repository. A run that the other entry started
+    skips the rest only when the run of the schedule of the same workflow just
+    before it on the same commit, the one with the highest id below its own, has
+    ended in success, which the job asks the Actions API of GitHub. In every
+    other case the rest runs: with no such run, with one that failed, was
+    cancelled, timed out or ended in any other way, with one that is still going
+    or waiting, and when the request to the API fails. So a commit of `main` is
+    tried by the first run of the schedule that sees it, whenever that run
+    starts. After a run of the schedule that did not succeed, the next one runs
+    the rest again, and so on until one succeeds or `main` moves, also after a
+    run of the entry of Monday that failed on a commit that had passed. While
+    the last run of the schedule on a commit has ended in success, the runs of
+    the other entry skip the rest, each short and green, and the entry of Monday
+    still runs it. A run that skipped the rest ends in success, and it skipped
+    because the run just before it had ended in success. So, as long as nobody
+    starts an old run again, a row of successes starts with a run that ran the
+    rest. A run that is still going, or waiting for a runner, has not succeeded,
+    so a run that starts in the meantime runs the rest. The list that the job
+    asks can lack a run created in the last few seconds: a run may then not see
+    one created a few seconds before it, and reads the one before that. When the
+    request does not return within the limit of the job, 5 minutes, the job is
+    stopped: the rest does not run in that run, which does not end in success,
+    so the next run of the schedule tries again. Only the runs before a run are
+    read, so one that is started again does not read the runs that came after
+    it. Only runs of the schedule are read, so a run started by hand, which
+    always runs the rest, is not counted either way (TESTING.md, "What runs
+    when"). Start again the last run of the schedule, not an older one: a run
+    reads only the run just before it. Unit cases run the script of the first
+    job with a `gh` of their own (`test/environment.test.ts`);
   - the long suites are due by hand as well on the branch of an update of the
     operator of Cluster API or of a component of the test environment, and
     before the merge of a change to what only they prove (TESTING.md, "What runs
     when");
   - this departs from the kit (`docs/testing.md`, "What runs when"), which runs
     on a pull request the suites that the changed files reach, and every suite on
-    `main`: a fault that only the long suites find shows the morning after the
-    merge, unless they were started by hand on the branch. TESTING.md, "What runs
-    when", says when that is due, and how to run them on a workstation.
+    `main`: a fault that only the long suites find shows with the first run of
+    the schedule after the merge, unless they were started by hand on the
+    branch. TESTING.md, "What runs when", says when that is due, and how to run
+    them on a workstation.

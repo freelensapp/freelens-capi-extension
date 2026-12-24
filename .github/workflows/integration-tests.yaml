@@ -19,7 +19,8 @@ on:
     branches:
       - "**"
   schedule:
-    - cron: 47 6 * * *
+    - cron: 47 6 * * 0,2-6
+    - cron: 47 6 * * 1
   workflow_dispatch:
     inputs:
       scope:
@@ -37,11 +38,21 @@ env:
   kind_version: 0.33.0 # datasource=github-releases depName=kubernetes-sigs/kind
 
 jobs:
-  # A run of the night has something to prove when main moved since the night
-  # before: its last commit is less than thirty hours old, which leaves room
-  # for a run that starts late. With no such commit it runs once a week, on
-  # Monday, for what changes outside the repository. A run started by hand
-  # always runs, and so does the run of a push or of a pull request.
+  # The gate: for a run of the schedule it decides whether the jobs whose
+  # condition reads its answer run. The schedule has two entries. A run that
+  # the entry of Monday started always runs them, for what changes outside the
+  # repository. A run that the other entry started skips them only when the
+  # run of the schedule of this workflow just before it on the same commit,
+  # the one with the highest id below its own, has ended in success. So a run
+  # that did not succeed is followed by one that tries again, and a run that
+  # is still going or waiting has not succeeded. The gate asks the Actions API
+  # what was tried and reads no clock, because GitHub starts a scheduled run
+  # later than its entry, by hours on some days. It reads only the runs before
+  # this one, `.id <` its id, so a run started again does not read the runs
+  # that came after it. A run that skipped the jobs ends in success: it
+  # skipped them because the run just before it had ended in success. When the
+  # request to the API fails, the jobs run. The gate holds back no run started
+  # by hand, and no run of a push or of a pull request.
   night:
     name: reason to run
 
@@ -55,23 +66,35 @@ jobs:
       # and on a pull request, which have no input.
       scope: ${{ github.event_name == 'schedule' && 'full' || inputs.scope || 'short' }}
 
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+    # What the gate needs, to read the runs. It replaces the permissions of the
+    # workflow for this job, which checks nothing out.
+    permissions:
+      actions: read
 
+    steps:
       - name: Decide
         id: decide
         run: |
           run=true
           if [ "${GITHUB_EVENT_NAME}" = schedule ]; then
-            age=$(( $(date +%s) - $(git log -1 --format=%ct) ))
-            day=$(date -u +%u)
-            if [ "${age}" -ge 108000 ] && [ "${day}" != 1 ]; then
-              run=false
+            if [ "${SCHEDULE##* }" = 1 ]; then
+              echo "The entry of Monday started the run: run=${run}"
+            else
+              file="${GITHUB_WORKFLOW_REF%@*}"
+              if last=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${file##*/}/runs?event=schedule&head_sha=${GITHUB_SHA}&per_page=100" --jq "[.workflow_runs[] | select(.id < ${GITHUB_RUN_ID})] | max_by(.id) | .conclusion // .status // \"none\""); then
+                if [ "${last}" = success ]; then
+                  run=false
+                fi
+                echo "The last earlier run of the schedule on ${GITHUB_SHA}: ${last}: run=${run}"
+              else
+                echo "The earlier runs of the schedule could not be read: run=${run}"
+              fi
             fi
-            echo "The last commit of main is ${age} seconds old and the day of the week is ${day}: run=${run}"
           fi
           echo "run=${run}" >> "${GITHUB_OUTPUT}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCHEDULE: ${{ github.event.schedule }}
 
   test-integration:
     name: "integration tests with Freelens ${{ matrix.freelens_version }}"
@@ -564,9 +587,10 @@ jobs:
         run: cat "${{ runner.temp }}/freelens-dev.log" || true
 
   # The check that the branch rules require, on every pull request. It passes
-  # when every job of the matrix succeeded, and when the night decided that it
-  # had no reason to run, which leaves the matrix skipped. It fails when the
-  # gate or a job of the matrix failed or was cancelled.
+  # when every job of the matrix succeeded, and when the gate skipped the
+  # matrix in a run of the schedule, the run of the schedule just before it on
+  # the same commit having ended in success. It fails when the gate or a job of
+  # the matrix failed or was cancelled.
   integration-tests:
     name: integration tests
 
