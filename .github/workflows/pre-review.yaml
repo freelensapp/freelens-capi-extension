@@ -37,7 +37,7 @@ permissions:
 
 env:
   # The release of Freelens of the pass, the one of the matrix of the integration tests, by its tag (P17).
-  freelens_version: v2.1.0
+  freelens_version: v2.2.0
 
 jobs:
   walks:

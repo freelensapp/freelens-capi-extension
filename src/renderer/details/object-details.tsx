@@ -17,6 +17,7 @@
 // place stay those of the node (SPEC-0008, P1; SPEC-0005, P17).
 
 import { Renderer } from "@freelensapp/extensions";
+import { versionOf } from "../../common/views/objects";
 import styles from "./cluster-details.module.scss";
 import {
   AnnotationsRow,
@@ -34,7 +35,7 @@ import { NodeMachineSections } from "./machine-details";
 import { NodeStatusView } from "./node-status";
 
 import type { Fact, NodeDetails } from "../../common/views/node-details";
-import type { MessageLinks, ViewHost } from "./cluster-details-v1beta2";
+import type { MessageLinks } from "./cluster-details-v1beta2";
 import type { TreeMachineContext } from "./machine-details";
 import type { ProvidersOfNode } from "./node-status";
 
@@ -233,35 +234,38 @@ export interface ObjectDetailsProps {
   // What the shared sections of a Machine take of the read of the tree (SPEC-0008, P1): given by the drawer of the
   // tree, which has that read. With none, the node of a Machine shows its status and its conditions as any node.
   readonly machine?: TreeMachineContext;
-  readonly host: ViewHost;
   // What the names in a message open.
   readonly links: MessageLinks;
   // Selects a node of the tree and opens its details, in the same page (P5).
   readonly openNode: (node: string) => void;
 }
 
-// The sections of the details of a node, each inside an error boundary of its own, keyed by the object of the node,
-// which a watch replaces when it changes.
+// The key of the boundaries of the sections of a node: the version of its object, which a watch changes with it, or,
+// for a node that is not read, its identity with what the tree says of its read, which its details show.
+function keyOf({ node, unread }: NodeDetails): string {
+  return node.form === "object" ? versionOf(node.object) : `${node.id} ${unread?.words ?? "pending"}`;
+}
+
+// The sections of the details of a node, each inside an error boundary of its own.
 export function ObjectDetails({
   details,
-  host,
   links,
   openNode,
   machine,
   providers = { lines: [], readOnce: undefined },
 }: ObjectDetailsProps) {
-  const resetKey = details.node.form === "object" ? details.node.object : details.node;
+  const resetKey = keyOf(details);
   // The node of a Machine that the tree read and evaluated, with the context of the tree for its shared sections.
   const ofMachine = details.machine !== undefined && machine !== undefined ? details.machine : undefined;
 
   return (
     <div className={styles.details} data-testid="capi-node-details">
       {details.metadata === undefined ? null : (
-        <Section host={host} resetKey={resetKey}>
+        <Section resetKey={resetKey}>
           <MetadataSection details={details} openNode={openNode} />
         </Section>
       )}
-      <Section host={host} resetKey={resetKey}>
+      <Section resetKey={resetKey}>
         <PlaceSection details={details} openNode={openNode} />
       </Section>
       {ofMachine !== undefined && machine !== undefined ? (
@@ -272,14 +276,13 @@ export function ObjectDetails({
           key={details.node.id}
           machine={ofMachine}
           context={machine}
-          host={host}
           links={links}
           openNode={openNode}
           providers={providers}
         />
       ) : (
         <>
-          <Section host={host} resetKey={resetKey}>
+          <Section resetKey={resetKey}>
             {details.status === undefined ? (
               details.node.form === "object" ? (
                 <Pending />
@@ -291,12 +294,12 @@ export function ObjectDetails({
             )}
           </Section>
           {details.facts.length === 0 ? null : (
-            <Section host={host} resetKey={resetKey}>
+            <Section resetKey={resetKey}>
               <FactsSection details={details} openNode={openNode} />
             </Section>
           )}
           {details.conditions === undefined || details.conditions.length === 0 ? null : (
-            <Section host={host} resetKey={resetKey}>
+            <Section resetKey={resetKey}>
               <ConditionsView conditions={details.conditions} links={links} />
             </Section>
           )}

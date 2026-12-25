@@ -124,8 +124,7 @@ function providerKindOf(definition: KubeObjectData): ProviderKind | undefined {
 // The definitions as the overview reads them: those of the store of definitions of the host, or the reason why they
 // could not be listed, a refusal of `list` on `customresourcedefinitions` among them (P10, P15).
 export type ProviderDefinitions =
-  | { readonly state: "read"; readonly items: readonly KubeObjectData[] }
-  | { readonly state: "not-listed" };
+  { readonly state: "read"; readonly items: readonly KubeObjectData[] } | { readonly state: "not-listed" };
 
 // The version of a provider: that of its `Provider`, else the one that its object of the operator installed, followed
 // by the activity Upgrading while the model gives it (SPEC-0003, P14); while the object of the operator is

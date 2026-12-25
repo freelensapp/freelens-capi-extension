@@ -3151,3 +3151,59 @@ No question is open.
   integration workflow alone, at night and by hand, and the session of the
   Clusters in both scopes, within the same 25 minutes of the apply of the
   fixtures. The views and the sessions of this spec change nothing.
+- Decided while implementing the move to Freelens 2.2 on 2026-12-25, under the
+  delegation for M2. The citations of the host in this entry are at `v2.2.0`;
+  those of the rest of the spec stay at `v2.1.0`:
+  - for P25 and P26, the end of a refresh that failed is read from `loadErrors`,
+    a public member of the store. The reload of a watch, after a 410 or after a
+    500 of the API server that repeats from the same resource version, no longer
+    goes through `loadAll`, so it sets no `isLoading`. When it fails, the store
+    reports the failure once, keeps it in `loadErrors` and tries again until a
+    read succeeds, which takes it out
+    (freelens:kube-object.store.ts:739-758, 788-847, 888-921). So the adapter
+    says that a refresh recovered once the failure that its subscription
+    reported is in that list no longer, and a run of `isLoading` says nothing;
+  - such a reload replaces the objects only when it succeeds
+    (kube-object.store.ts:749-756, 813-818), where at `v2.1.0` it emptied the
+    kind or the namespace of its watch: the rows stay in the list, under the
+    notice that they could not be read again. A kind of the context is held back
+    as before, given to no Cluster of those namespaces, until a read of it ends
+    with no failure (P25). A load that fails still empties what it could not
+    read (:299-370);
+  - so a Cluster in its store, which the note above on a view of one Cluster
+    takes as the proof that its namespace was read, can be one that a later
+    reload could not read again: the details and the panel show it as it was last
+    read, and their row Freshness says that the Clusters could not be read again,
+    when and why, until a read of them ends with no failure (P25, P26). A load of
+    the Clusters that failed stays left out there, being that of another
+    namespace;
+  - for P19, the layout draws its mark for the failures of the loads from
+    `loadErrors` of the stores that it subscribes
+    (kube-object-list-layout.tsx:110-136, 203-205, 279), so the adapter hands
+    that member on too: without it the mark would never show;
+  - for P16 and P31, the details of the host now follow their object by a watch
+    of that one object, open as long as they are
+    (current-kube-object-in-details.injectable.ts:45-87;
+    kube-object.store.ts:664-724), and keep one that was deleted, with a notice
+    (current-kube-object-in-details.injectable.ts:117-123): the limit above, a
+    Cluster shown as first read, is gone, and the session of the Clusters
+    expects its annotation in the metadata of the host too. The panel keeps the
+    stores of P31, since it also reads the Machines, the control plane and the
+    providers of its Cluster. The limit of those stores stays: the API of the
+    host keeps one resource version for each namespace
+    (freelens:packages/utility-features/kube-api/src/kube-api.ts:613-614,
+    1182-1187);
+  - for P15 and "A render error", the boundaries of the details and of their
+    sections are the one of the host, and what stands in the place of what threw
+    is its error view (SPEC-0001, "Notes and deviations"). The key of a section
+    is the version of its Cluster, a string, since that boundary takes no
+    object;
+  - for P23, the details of the host now list the events of their object alone
+    too, by a field selector on its `uid`, beside those of each namespace of the
+    filter, which the store of the events reads
+    (freelens:packages/core/src/renderer/components/events/kube-event-details.tsx:103-171).
+    An identity that may not list events is refused on both, and the restricted
+    session waits for every one of those refusals;
+  - for P29 and P33, the sessions run on 2.2.0 alone and find an extension by
+    its card on the Extensions page (SPEC-0002 and SPEC-0028, "Notes and
+    deviations").

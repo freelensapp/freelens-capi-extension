@@ -90,6 +90,7 @@ type LayoutProps = {
 interface Adapter {
   api: { kind: string; apiBase: string };
   loadAll(opts: unknown): Promise<unknown>;
+  subscribe(opts: unknown): () => void;
 }
 
 const layout = Renderer.Component.KubeObjectListLayout;
@@ -380,6 +381,33 @@ describe("the states of the reads of the Clusters (P15)", () => {
       'Not counted: machines.cluster.x-k8s.io is forbidden: cannot list resource "machines" in the namespace "freelens-capi-rolling-out" Reading them takes list and watch on machines of cluster.x-k8s.io.',
     );
     expect(screen.queryByTestId("capi-overview-panel-Machine-title")).toBeNull();
+  });
+
+  it("gives in a panel whose kind could not be read again the reason that its notice gives, and counts the kind once the reload works (P4; SPEC-0004, P25)", async () => {
+    const stores = serve(undefined, [...DEFINITIONS, DEV_CLUSTERS]);
+    const state = () => screen.queryByTestId("capi-overview-panel-Machine-state")?.textContent;
+
+    hold(stores, ["healthy"]);
+    select(["freelens-capi-healthy"]);
+    render(pageOf());
+    await loadEvery(["freelens-capi-healthy"]);
+    await loadEvery(["freelens-capi-healthy"], ["DevCluster"]);
+    await runSlices();
+    expect(state()).toBeUndefined();
+
+    lastLayout()
+      .dependentStores.find((adapter) => adapter.api.kind === "Machine")
+      ?.subscribe({ abortController: new AbortController(), onLoadFailure: vi.fn() });
+    act(() => stores.machines?.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })));
+    await runSlices();
+
+    expect(screen.getByTestId("capi-notice-kind-Machine").textContent).toMatch(/^The Machines could not be read again/);
+    expect(state()).toBe("Not counted: Failed to load: socket hang up");
+
+    act(() => stores.machines?.recoverReload());
+    await runSlices();
+    expect(state()).toBeUndefined();
+    expect(screen.queryByTestId("capi-notice-kind-Machine")).toBeNull();
   });
 
   it("titles a panel read in part so, its kind refused in a namespace that a later load added and read in the first", async () => {
@@ -1164,7 +1192,7 @@ describe("the refusals of the read of the providers, whatever the order in which
 });
 
 describe("an error in one part (P15)", () => {
-  it("shows the error page in that part alone, the others drawn", async () => {
+  it("shows the error view of the host in that part alone, the others drawn", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     Common.logger.error.mockClear();
     const original = pieChart.getMockImplementation();

@@ -379,8 +379,10 @@ describe.skipIf(definitions === undefined)("the Clusters with the Kamaji extensi
     if (session) {
       const app = session;
 
-      // An uninstall leaves the list of the enabled extensions without the Kamaji extension on Freelens 2.1.0, whether
-      // it was disabled first or not (SPEC-0028, H5), so no session after this one sees it.
+      // An uninstall leaves the list of the enabled extensions without the Kamaji extension, whether it was disabled
+      // first or not, as the probe of the host saw on Freelens 2.1.0 (SPEC-0028, H5) and as the loader of 2.2.0 writes
+      // it (freelens:packages/core/src/extensions/extension-loader/extension-loader.ts:428-446), so no session after
+      // this one sees it.
       await attempt(() => uninstallExtensionNamed(app, KAMAJI), undefined);
       await attempt(() => disconnectKindCluster(app), undefined);
       await attempt(() => app.close(), undefined);
@@ -573,8 +575,10 @@ describe.skipIf(definitions === undefined)("the Clusters with the Kamaji extensi
       const hostDetails = await tenantDetails(DETAILS);
       const label = hostDetails.locator(`[title="${LABEL}=${value}"]`);
 
-      // The details of the host follow their object while a subscription covers its namespace: here the store of
-      // TenantControlPlanes of the page of the Clusters, which watches the namespace that the filter selects.
+      // The details of the host follow their object by a watch of their own, by its name
+      // (freelens:packages/core/src/renderer/components/kube-object-details/current-kube-object-in-details.injectable.ts:45-87),
+      // beside that of the store of the TenantControlPlanes of the page of the Clusters, which watches the namespace that
+      // the filter selects.
       expect(await label.count()).toBe(0);
       setLabel(value);
       await label.first().waitFor(followTimeout);

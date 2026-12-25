@@ -24,7 +24,6 @@ import { nodeDetailsOf } from "../../common/views/node-details";
 import { COLUMN_TITLES, TREE_COLUMNS } from "../../common/views/tree-cells";
 import { rowDomId } from "../../common/views/tree-keys";
 import { ROW_HEIGHT } from "../../common/views/tree-rows";
-import { ErrorBoundary } from "../components/error-boundary";
 import { ClusterPanel } from "../details/cluster-details-v1beta2";
 import { mountedPageSource } from "../reads/cluster-source";
 import styles from "./cluster-tree.module.scss";
@@ -87,11 +86,15 @@ interface OwnStore {
   readonly api: { readonly kind: string; readonly apiBase: string };
   readonly items: HostObject[] & { push(item: HostObject): void; replace(items: HostObject[]): void };
   readonly loadAll: ReturnType<typeof vi.fn>;
+  // The reload of a watch of the store, which fails, and which works when the store tries it again.
+  failReload(error: Error): void;
+  recoverReload(): void;
 }
 
 type Writable = Record<string, any>;
 
 const table = Renderer.Component.Table;
+const { ErrorBoundary } = Renderer.Component;
 
 function tableProps(): TableProps[] {
   return table.mock.calls.map(([props]) => props as unknown as TableProps);
@@ -419,7 +422,7 @@ describe("the states of the tree (P13, P19)", () => {
     expect(screen.queryByTestId("capi-tree")).toBeNull();
   });
 
-  it("shows the error page of the template in the place of the tree when it throws, the header kept", async () => {
+  it("shows the error view of the host in the place of the tree when it throws, the header kept", async () => {
     const implementation = table.getMockImplementation();
 
     vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -461,7 +464,7 @@ describe("the states of the tree (P13, P19)", () => {
     expect(screen.queryByTestId("capi-tree-details")).toBeNull();
   });
 
-  it("shows the error page in the place of the tree when what the tree computes throws, the header kept", async () => {
+  it("shows the error view of the host in the place of the tree when what the tree computes throws, the header kept", async () => {
     const treeOf = vi.spyOn(TreeBuilds.prototype, "treeOf").mockImplementation(() => {
       throw new TypeError("the tree failed");
     });
@@ -469,8 +472,9 @@ describe("the states of the tree (P13, P19)", () => {
     onTestFinished(() => treeOf.mockRestore());
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     serveTree(objectsOfStates(["healthy"]));
-    // The page as its registration renders it, inside the error boundary of a page.
-    render(<ErrorBoundary extension={EXTENSION}>{pageOf(paramsOf(ADDRESS, MACHINE))}</ErrorBoundary>);
+    // The page inside a boundary around the whole of it, as the host puts one around a page: that of the tree, inside,
+    // catches first.
+    render(<ErrorBoundary>{pageOf(paramsOf(ADDRESS, MACHINE))}</ErrorBoundary>);
     await settle();
 
     expect(treeOf).toHaveBeenCalled();
@@ -483,7 +487,7 @@ describe("the states of the tree (P13, P19)", () => {
     expect(screen.queryByTestId("capi-tree")).toBeNull();
   });
 
-  it("draws the tree again on the refresh of the header once its error page shows, the refresh enabled", async () => {
+  it("draws the tree again on the refresh of the header once the error view of the host shows in its place, the refresh enabled", async () => {
     let fail = true;
     const real = TreeBuilds.prototype.treeOf;
     const treeOf = vi.spyOn(TreeBuilds.prototype, "treeOf").mockImplementation(function (
@@ -514,7 +518,7 @@ describe("the states of the tree (P13, P19)", () => {
     expect(rowIds()[0]).toBe(ROOT);
   });
 
-  it("shows the error page in the drawer alone when the details of a node throw, the tree and the header kept", async () => {
+  it("shows the error view of the host in the drawer alone when the details of a node throw, the tree and the header kept", async () => {
     const details = vi.mocked(nodeDetailsOf);
     const real = details.getMockImplementation() as typeof nodeDetailsOf;
 
@@ -527,7 +531,7 @@ describe("the states of the tree (P13, P19)", () => {
     });
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     serveTree(objectsOfStates(["healthy"]));
-    render(<ErrorBoundary extension={EXTENSION}>{pageOf(paramsOf(ADDRESS, MACHINE))}</ErrorBoundary>);
+    render(<ErrorBoundary>{pageOf(paramsOf(ADDRESS, MACHINE))}</ErrorBoundary>);
     await settle();
 
     const drawer = screen.getByTestId("capi-tree-details");
@@ -537,7 +541,6 @@ describe("the states of the tree (P13, P19)", () => {
     expect(rowIds()).toContain(MACHINE);
     expect(within(tree()).getAllByRole("row").length).toBeGreaterThan(5);
     expect(screen.getByTestId("capi-tree-title")).toBeDefined();
-    expect(Common.logger.error).toHaveBeenCalledTimes(1);
 
     // The details of another node show, the boundary of the drawer being keyed by the node.
     fireEvent.click(rowOf(DEV_CLUSTER));
@@ -651,6 +654,28 @@ describe("the states of the tree (P13, P19)", () => {
     expect(state.textContent).not.toMatch(/You may not list/);
     expect(screen.queryByTestId("capi-tree-restricted")).toBeNull();
     expect(screen.queryByTestId("capi-tree")).toBeNull();
+    // The page says it once, in the place of the tree, with no notice above.
+    expect(screen.queryByTestId("capi-notice-kind-Cluster")).toBeNull();
+  });
+
+  it("keeps the tree when the reload of the watch of the Clusters fails, and says above it when and why, until the reload works", async () => {
+    const { built } = await opened();
+    const clusters = ownStore("Cluster", built);
+    const rows = rowIds();
+
+    act(() => clusters.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })));
+
+    const notice = screen.getByTestId("capi-notice-kind-Cluster");
+
+    expect(notice.textContent).toMatch(/^The Clusters could not be read again, at /);
+    expect(notice.textContent).toContain("Failed to load: socket hang up");
+    expect(notice.textContent).toContain("The tree shows its Cluster as it was last read.");
+    expect(screen.queryByTestId("capi-tree-not-read-again")).toBeNull();
+    expect(rowIds()).toEqual(rows);
+
+    act(() => clusters.recoverReload());
+    expect(screen.queryByTestId("capi-notice-kind-Cluster")).toBeNull();
+    expect(rowIds()).toEqual(rows);
   });
 });
 
@@ -1853,7 +1878,6 @@ describe("the reads of the page (P6, P23)", () => {
     render(
       <ClusterPanel
         object={cluster as unknown as Cluster}
-        extension={EXTENSION}
         openCluster={vi.fn()}
         openTree={vi.fn()}
         openMachine={vi.fn()}

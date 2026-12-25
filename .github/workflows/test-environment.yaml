@@ -215,7 +215,7 @@ jobs:
       matrix:
         include:
           # The Freelens releases the extension supports, by their tags, as in integration-tests.yaml.
-          - freelens_version: v2.1.0
+          - freelens_version: v2.2.0
 
     # The two hours of P33, from the durations of the runs (SPEC-0004, "Notes and deviations"): the job took 8 to 10
     # minutes in CI with sessions that settled at once, the real project up in 2.5 and the tests of the real tier in 4.5,

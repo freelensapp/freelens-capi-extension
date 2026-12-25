@@ -801,6 +801,25 @@ function treeAddressOf(cluster: string | undefined, details: string | undefined)
   return treeAddress(namespace, name, details);
 }
 
+// The error views that the frame shows, each in words, with the first line of the stack of its error (P9). The host draws
+// one in the place of a page or of a panel of an extension that throws while React renders it, and in the place of the
+// children of a boundary that a view draws itself; it alone gives an element the class `ErrorBoundary`
+// (freelens:guard-extension-components.injectable.tsx:59-84;
+// freelens:packages/ui-components/error-boundary/src/error-boundary.tsx:88-121). The error is logged once, when it is
+// caught, while the view stays until its key changes or the page leaves, so that an entry can show one whose error came
+// before it opened.
+async function errorViews(frame: Frame): Promise<string[]> {
+  const errors = await frame
+    .locator(".ErrorBoundary")
+    .evaluateAll((views) =>
+      views.map((view) =>
+        (view.querySelector("code:last-of-type")?.lastChild?.textContent ?? "").trim().split("\n")[0].trim(),
+      ),
+    );
+
+  return errors.map((error) => `an error view of the host in the place of a part: ${error}`);
+}
+
 // Opens an entry (P5): the namespaces of the filter, the address of its page with its parameters, the page of the tree
 // on a new mount, and the steps after it; and gives the subtree that its readers read.
 export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locator> {
@@ -967,13 +986,12 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
   }
 
   const root = rootOf(frame, entry);
-
-  await root.waitFor({ state: "visible", timeout: 60 * 1000 });
-  // The parts of the entry, each at least once, before any check reads the page: every wait is for the expected
-  // content, never for a time.
   let missing: string[] = [];
 
   try {
+    await root.waitFor({ state: "visible", timeout: 60 * 1000 });
+    // The parts of the entry, each at least once, before any check reads the page: every wait is for the expected
+    // content, never for a time.
     await until(`the parts of ${entry.place} ${entry.state}`, async () => {
       missing = (await readParts(root, entry.parts))
         .filter((part) => ("count" in part ? part.count === 0 : part.titles.length === 0))
@@ -981,8 +999,15 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
       return missing.length === 0;
     });
   } catch (error) {
-    // The parts that the entry did not find, so that a run names them.
-    throw new Error(`${error instanceof Error ? error.message : String(error)}, missing ${missing.join(", ")}`);
+    // The parts that the entry did not find, and the error views in the place of the page or of a part of it, so that a
+    // run names them.
+    throw new Error(
+      [
+        (error instanceof Error ? error.message : String(error)).trim(),
+        ...(missing.length > 0 ? [`missing ${missing.join(", ")}`] : []),
+        ...(await errorViews(frame).catch(() => [])),
+      ].join(", "),
+    );
   }
   await slid(frame);
   return root;
@@ -1122,10 +1147,10 @@ export async function checkEntry(
   read.requests = options.responses(options.since).length;
   push("requests", failedRequestProblems(where, options.responses(options.since), entry.expects));
   read.errors = 1;
-  push(
-    "errors",
-    (await target.session.errors()).slice(options.errorsBefore).map((error) => `${where}: an error: ${error}`),
-  );
+  push("errors", [
+    ...(await target.session.errors()).slice(options.errorsBefore).map((error) => `${where}: an error: ${error}`),
+    ...(await errorViews(target.frame)).map((view) => `${where}: ${view}`),
+  ]);
 
   if (has("nested-links")) {
     const controls = await readControlsOnceDrawn(root);
@@ -1843,7 +1868,7 @@ export async function checkKeyboard(
 // and which a new profile does not keep, while its storage of the sidebar, one for each cluster, keeps it for the rest
 // of the walk (P12): the link of the root entry is clicked only while its first child is not drawn, and a click on an
 // entry with children toggles it and opens no page, since the host prevents the navigation of its link
-// (`sidebar-item.tsx` of Freelens 2.1.0, `onClick`). The restricted session expands it the same way in the frame of the
+// (`sidebar-item.tsx` of Freelens 2.2.0, `onClick`). The restricted session expands it the same way in the frame of the
 // cluster of its identity, whose storage is its own.
 export async function expandRootEntry(frame: Frame): Promise<void> {
   const root = entryBeforeOpening(extensionPageAddress("")) ?? "";

@@ -1,13 +1,16 @@
-import { observable, runInAction } from "mobx";
+import { reaction } from "mobx";
 import { describe, expect, it, vi } from "vitest";
+import { APIS, FakeStore } from "../../../test/host-stores";
 import { StoreAdapter } from "./store-adapter";
 
 import type { Renderer } from "@freelensapp/extensions";
 
 import type { HostStore, ReadsListener } from "./store-adapter";
 
-// The cases of SPEC-0004, "Tests", "Unit", `store-adapter.test.ts` (P19), with a double of a store of the host. The
-// subscription itself is the host's, which the stub of the SDK does not run; the session in Freelens checks it.
+// The cases of SPEC-0004, "Tests", "Unit", `store-adapter.test.ts` (P19), with a double of a store of the host, and
+// those of the reload of a watch (P25) with the store of the tests, whose `loadErrors` follow a reload that fails and
+// works as those of the host do (`test/host-stores.ts`). The subscription itself is the host's, which the stub of the
+// SDK does not run; the session in Freelens checks it.
 
 type HostObject = Renderer.K8sApi.KubeObject;
 
@@ -21,7 +24,6 @@ const TWO = { getId: () => "uid-two" } as unknown as HostObject;
 // A store of the host with a Cluster selected, as the list of the host of the Clusters leaves it.
 function hostStore() {
   const selected = new Set(["uid-one"]);
-  const state = observable({ isLoading: false });
   const store = {
     api: {
       isNamespaced: true,
@@ -31,9 +33,8 @@ function hostStore() {
     },
     isLoaded: true,
     failedLoading: false,
-    get isLoading() {
-      return state.isLoading;
-    },
+    isLoading: false,
+    loadErrors: [new Error("Failed to load")],
     contextItems: [ONE, TWO],
     getByPath: vi.fn((path: string) => (path === "/one" ? ONE : undefined)),
     loadAll: vi.fn(async (_opts?: Renderer.K8sApi.KubeObjectStoreLoadAllParams) => [ONE, TWO]),
@@ -51,11 +52,6 @@ function hostStore() {
     toggleSelectionAll: vi.fn(),
     removeItems: vi.fn(async () => undefined),
     removeSelectedItems: vi.fn(async () => undefined),
-    setLoading(loading: boolean) {
-      runInAction(() => {
-        state.isLoading = loading;
-      });
-    },
   };
 
   return store;
@@ -74,13 +70,13 @@ function listener() {
     loadEnded: vi.fn<ReadsListener["loadEnded"]>(),
     loadAborted: vi.fn<ReadsListener["loadAborted"]>(),
     refreshFailed: vi.fn<ReadsListener["refreshFailed"]>(),
-    reloadStarted: vi.fn<ReadsListener["reloadStarted"]>(),
-    reloadEnded: vi.fn<ReadsListener["reloadEnded"]>(),
+    refreshRecovered: vi.fn<ReadsListener["refreshRecovered"]>(),
   } satisfies ReadsListener;
 }
 
-// The remove button of the layout of the host, from the selection of its store among the rows, and the props of the
-// page spread over its own (freelens:packages/core/src/renderer/components/item-object-list/content.tsx:555, 583-595).
+// The remove button of the layout of the host on a list whose rows are selectable, which the lists of the extension are
+// not, from the selection of its store among the rows, and the props of the page spread over its own
+// (freelens:packages/core/src/renderer/components/item-object-list/content.tsx:560, 588-602 at v2.2.0).
 function removeButtonShown(
   store: { removeItems?: unknown; removeSelectedItems?: unknown; pickOnlySelected(items: Item[]): Item[] },
   rows: Item[],
@@ -118,6 +114,7 @@ describe("the adapter of a store of the host (P19)", () => {
         "isSelected",
         "isSelectedAll",
         "loadAll",
+        "loadErrors",
         "pickOnlySelected",
         "removeItems",
         "selectedItems",
@@ -134,6 +131,7 @@ describe("the adapter of a store of the host (P19)", () => {
     expect(adapter.api).toBe(store.api);
     expect(adapter.isLoaded).toBe(true);
     expect(adapter.failedLoading).toBe(false);
+    expect(adapter.loadErrors).toBe(store.loadErrors);
     expect(adapter.contextItems).toBe(store.contextItems);
     expect(adapter.getByPath("/one")).toBe(ONE);
     expect(store.getByPath).toHaveBeenCalledWith("/one");
@@ -237,20 +235,151 @@ describe("the adapter of a store of the host (P19)", () => {
     expect(reads.refreshFailed).toHaveBeenCalledWith(adapter, failure);
     expect(layout).toHaveBeenCalledWith(failure);
   });
+});
 
-  it("tells the page each run of isLoading while the store is subscribed, and none after", () => {
-    const store = hostStore();
-    const reads = listener();
-    const { adapter } = adapterOf(store, reads);
-    const stop = adapter.subscribe({ abortController: new AbortController(), onLoadFailure: vi.fn() });
+// A store of the tests that the adapter subscribes, as the layout does, with what it tells the page.
+function subscribed(opts: Renderer.K8sApi.KubeObjectStoreSubscribeParams = { abortController: new AbortController() }) {
+  const store = new FakeStore(APIS.machines);
+  const reads = listener();
+  const adapter = new StoreAdapter(store as unknown as HostStore<HostObject>, reads, () => 0);
 
-    store.setLoading(true);
-    store.setLoading(false);
+  return { store, reads, adapter, stop: adapter.subscribe(opts) };
+}
+
+const GONE = new Error("Failed to load", { cause: new Error("the server is shutting down") });
+const TIMED_OUT = new Error("Failed to load", { cause: new Error("request timed out") });
+
+describe("the reload of a watch, which the store tries again until it works (P25)", () => {
+  it("gives the layout the errors of the store, observed", () => {
+    const { store, adapter } = subscribed();
+    const seen: (readonly Error[])[] = [];
+    const stop = reaction(
+      () => adapter.loadErrors,
+      (errors) => seen.push(errors),
+    );
+
+    store.failReload(GONE);
+    store.recoverReload();
     stop();
-    store.setLoading(true);
 
-    expect(reads.reloadStarted).toHaveBeenCalledTimes(1);
-    expect(reads.reloadEnded).toHaveBeenCalledTimes(1);
-    expect(store.subscribe.mock.results[0].value).toHaveBeenCalledTimes(1);
+    expect(seen).toEqual([[GONE], []]);
+  });
+
+  it("tells the page that it failed, then once that it worked, with no run of isLoading", () => {
+    const { store, reads, adapter } = subscribed();
+    const runs = vi.fn();
+    const stop = reaction(() => store.isLoading, runs);
+
+    store.failReload(GONE);
+    expect(reads.refreshFailed.mock.calls).toEqual([[adapter, GONE]]);
+
+    // The tries that fail after it.
+    store.failReloadAgain(GONE);
+    expect(reads.refreshFailed).toHaveBeenCalledTimes(1);
+    expect(reads.refreshRecovered).not.toHaveBeenCalled();
+
+    store.recoverReload();
+    expect(reads.refreshRecovered.mock.calls).toEqual([[adapter]]);
+
+    // A later failure is one of its own.
+    store.failReload(TIMED_OUT);
+    store.recoverReload();
+    expect(reads.refreshFailed.mock.calls).toEqual([
+      [adapter, GONE],
+      [adapter, TIMED_OUT],
+    ]);
+    expect(reads.refreshRecovered).toHaveBeenCalledTimes(2);
+    expect(runs).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it("tells that it worked once no namespace of the subscription is left with an error", () => {
+    const { store, reads } = subscribed();
+
+    store.failReload(GONE);
+    store.failReload(TIMED_OUT);
+    store.recoverReload();
+    expect(store.loadErrors).toEqual([GONE]);
+    expect(reads.refreshRecovered).not.toHaveBeenCalled();
+
+    store.failReloadAgain(GONE);
+    store.recoverReload();
+    expect(reads.refreshRecovered).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["the disposer", ({ stop }: ReturnType<typeof subscribed>) => stop(), new AbortController()],
+    [
+      "the controller of the caller",
+      (_: unknown, controller: AbortController) => controller.abort(),
+      new AbortController(),
+    ],
+    [
+      "the abort of the store, with no controller of the caller",
+      ({ store }: ReturnType<typeof subscribed>) =>
+        (store.subscribe.mock.lastCall?.[0] as { abortController: AbortController }).abortController.abort(),
+      undefined,
+    ],
+  ])("tells nothing when the subscription ends by %s, which takes the error out too", (_name, end, controller) => {
+    const used = subscribed(controller === undefined ? {} : { abortController: controller });
+
+    used.store.failReload(GONE);
+    end(used, controller as AbortController);
+
+    expect(used.store.loadErrors).toEqual([]);
+    expect(used.reads.refreshRecovered).not.toHaveBeenCalled();
+  });
+
+  it("tells nothing while a load runs, which takes the error out as it starts, and the failure again when it is back", async () => {
+    const { store, reads, adapter } = subscribed();
+
+    store.failReload(GONE);
+    store.holdLoads = true;
+
+    const load = store.loadAll({ namespaces: ["a"] });
+
+    expect(store.loadErrors).toEqual([]);
+    expect(reads.refreshRecovered).not.toHaveBeenCalled();
+
+    store.finishLoads();
+    await load;
+    expect(reads.refreshRecovered).toHaveBeenCalledTimes(1);
+
+    store.failReloadAgain(GONE);
+    expect(reads.refreshFailed.mock.calls).toEqual([
+      [adapter, GONE],
+      [adapter, GONE],
+    ]);
+    store.recoverReload();
+    expect(reads.refreshRecovered).toHaveBeenCalledTimes(2);
+  });
+
+  it("tells nothing more of an error that is back before the load that took it out ends", async () => {
+    const { store, reads } = subscribed();
+
+    store.failReload(GONE);
+    store.holdLoads = true;
+
+    const load = store.loadAll({ namespaces: ["a"] });
+
+    store.failReloadAgain(GONE);
+    store.finishLoads();
+    await load;
+
+    expect(reads.refreshFailed).toHaveBeenCalledTimes(1);
+    expect(reads.refreshRecovered).not.toHaveBeenCalled();
+  });
+
+  it("never takes an error of a load for one of the subscription", async () => {
+    const { store, reads } = subscribed();
+
+    store.failures = [GONE];
+    await store.loadAll({ namespaces: ["a"], onLoadFailure: () => undefined });
+    expect(store.loadErrors).toEqual([GONE]);
+
+    await store.loadAll({ namespaces: ["a"], onLoadFailure: () => undefined });
+    expect(store.loadErrors).toEqual([]);
+    expect(reads.refreshFailed).not.toHaveBeenCalled();
+    expect(reads.refreshRecovered).not.toHaveBeenCalled();
   });
 });

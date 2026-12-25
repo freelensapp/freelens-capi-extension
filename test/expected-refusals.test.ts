@@ -1,8 +1,8 @@
 // The refusals and the throttling that a session expects, with no app (SPEC-0004, P23, P29, "Notes and deviations"):
 // which 403 and which 429 that Chromium reports the error collector leaves out, and which refusals a step waited for
-// and never saw; which refusals of a request for lack of resources are of a module of Freelens dev (SPEC-0005,
-// "Notes and deviations"); and which watches that a change of the network aborts a session leaves out (SPEC-0008, "With
-// the real project").
+// and never saw, those of the lists of the events that the details of the host send among them; which refusals of a
+// request for lack of resources are of a module of Freelens dev (SPEC-0005, "Notes and deviations"); and which watches
+// that a change of the network aborts a session leaves out (SPEC-0008, "With the real project").
 
 import { describe, expect, it } from "vitest";
 import {
@@ -11,6 +11,7 @@ import {
   isExpectedThrottling,
   isRefusedModuleLoad,
   refusalsNotSeen,
+  selectedListsNotRefused,
 } from "../integration/__tests__/expected-refusals";
 
 import type {
@@ -88,6 +89,46 @@ describe("the refusals that a session expects", () => {
     expect(refusalsNotSeen([LIST, DEFINITIONS], leftOut)).toEqual([DEFINITIONS]);
     expect(refusalsNotSeen([LIST], leftOut)).toEqual([]);
     expect(refusalsNotSeen([LIST], [])).toEqual([LIST]);
+  });
+});
+
+// The details of the host list the events of their object at one path twice, those of its namespace and, by a field
+// selector, those of the object alone, which React.StrictMode sends twice in Freelens dev: a step that waits for one of
+// the three refusals alone would leave the page with the others on their way.
+describe("the refusals of the lists of the events that the details of the host send", () => {
+  const EVENTS = "/api/v1/namespaces/freelens-capi-healthy/events";
+  const url = (query: string) => `https://${FRAME}/api-kube${EVENTS}${query}`;
+  const ofNamespace = url("?limit=500");
+  const ofObject = url("?fieldSelector=involvedObject.uid%3D0a1b2c&limit=500");
+  const ofAnother = url("?fieldSelector=involvedObject.uid%3Dffff00&limit=500");
+  const own = { path: EVENTS, fieldSelector: true } as const;
+
+  it("waits for the list of the namespace and for the one by a field selector apart, at one path", () => {
+    expect(refusalsNotSeen([EVENTS, own], [`403 ${ofNamespace}`])).toEqual([own]);
+    expect(refusalsNotSeen([EVENTS, own], [`403 ${ofObject}`])).toEqual([EVENTS]);
+    expect(refusalsNotSeen([EVENTS, own], [`403 ${ofObject}`, `403 ${ofNamespace}`])).toEqual([]);
+  });
+
+  it("waits for as many refusals as the lists by a field selector that the frame sent at one address", () => {
+    const sent = [ofNamespace, ofObject, ofNamespace, ofObject];
+
+    expect(selectedListsNotRefused(EVENTS, sent, [`403 ${ofNamespace}`])).toEqual([ofObject, ofObject]);
+    expect(selectedListsNotRefused(EVENTS, sent, [`403 ${ofNamespace}`, `403 ${ofObject}`])).toEqual([ofObject]);
+    expect(selectedListsNotRefused(EVENTS, sent, [`403 ${ofObject}`, `403 ${ofObject}`])).toEqual([]);
+  });
+
+  it("does not take the refusal of the list of another object for that of a list that the frame sent", () => {
+    expect(selectedListsNotRefused(EVENTS, [ofObject], [`403 ${ofAnother}`])).toEqual([ofObject]);
+  });
+
+  it("asks nothing of a watch, of a list with no field selector, or of a list at another path", () => {
+    const elsewhere = `https://${FRAME}/api-kube${LIST}?fieldSelector=metadata.name%3Dalpha&limit=500`;
+
+    expect(selectedListsNotRefused(EVENTS, [ofNamespace], [])).toEqual([]);
+    expect(selectedListsNotRefused(EVENTS, [url("?watch=1&fieldSelector=involvedObject.uid%3D0a1b2c")], [])).toEqual(
+      [],
+    );
+    expect(selectedListsNotRefused(EVENTS, [elsewhere, "not an address"], [])).toEqual([]);
   });
 });
 

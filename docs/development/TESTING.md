@@ -951,7 +951,7 @@ outside the window. P12 lists those screenshots.
   the places opened on every state, through its one entry with the namespaces
   of every state. It lists the states that no walk reaches, each
   with the test that proves it, which its unit test reads. The cases of
-  `src/renderer/index.test.tsx` read the nineteen fields of the registrations
+  `src/renderer/index.test.tsx` read the twenty fields of the registrations
   from the extension that they build and fail on a field that the catalog does
   not know, on a registration with no entry and on an entry with no
   registration: a pull request that registers a view adds its entries. The
@@ -971,7 +971,11 @@ outside the window. P12 lists those screenshots.
 - **The readers**, in `integration/__tests__/pre-review-walk.ts` with the loop
   over the entries, take cells, rows, links, marks and widths from the frame,
   and change nothing that the page shows. A reader that read nothing, on an
-  entry that the catalog gives its rule, fails the check, "nothing read".
+  entry that the catalog gives its rule, fails the check, "nothing read". On
+  every entry they also read the error views of the host that the frame shows in
+  the place of a part, each a problem of the check of the errors, with the first
+  line of its error: an error is logged once, as it is caught, while its view
+  stays, so an entry can show one whose error came before it opened.
 - **The session**, `integration/__tests__/pre-review.tests.ts`, reads the theme
   of both frames, checks it when the run names one
   (`integration/__tests__/theme-shots.ts`, which the session of the tree
@@ -1387,7 +1391,7 @@ keeps the limits that the next section gives, and 120 minutes for its job.
   back in a frame that is not loaded again, with no request of
   `kamaji.clastix.io` in between. It uninstalls the Kamaji extension at its end,
   also when a step failed, after which the list of the enabled extensions of
-  Freelens 2.1.0 is without it, so that no session after it sees it (SPEC-0028,
+  Freelens is without it, so that no session after it sees it (SPEC-0028,
   P18). The walk of the pass before a milestone review,
   `integration/__tests__/pre-review.tests.ts`, in the full scope alone, opens
   every entry of its catalog on that cluster in the theme of the profile, with
@@ -1500,7 +1504,7 @@ keeps the limits that the next section gives, and 120 minutes for its job.
   need the real project, started by hand ("What runs when"). Its job of the
   fixtures runs `pnpm e2e:fixtures:check` on the cluster of the definitions. Its
   job of the real project is a matrix of the releases of Freelens of the
-  integration tests, `v2.1.0` alone, each job with a real project of its own: it
+  integration tests, `v2.2.0` alone, each job with a real project of its own: it
   runs `pnpm e2e:cluster:up`, checks that `freelens-capi-md` reports
   `Available` `True`, runs `pnpm e2e:cluster:up` again, which resumes, then the
   tests of the real tier, `pnpm test:real-project`, within a quarter of an hour
@@ -2039,7 +2043,10 @@ it, and it follows these rules:
   which it makes and removes: no mark in the rows, and the line of the refusal,
   once, in the details and in the panel of the Machine in the details of the
   host, which it opens by their address over the page and closes by their close
-  icon, the list of the events of the namespace refused there as in case 12.
+  icon, the lists of the events refused there as in case 12: the details of the
+  host list the events of each namespace of the filter and, by a field selector,
+  those of their object alone, and the case waits for the refusal of every one
+  of those lists.
   The filter of case 17 and the panel of case 19 are the two places of the
   Machines that the session walks beside the page and its details (SPEC-0008,
   "Changes to the approved specs", SPEC-0007). Each of the four leaves out the

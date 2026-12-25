@@ -956,23 +956,23 @@ describe("the states of the page (SPEC-0004, P20, P25, P26; SPEC-0010, The state
     expect(screen.getByTestId("capi-notice-list-failed").textContent).toMatch(/timeout/);
   });
 
-  it("leave out of a refresh that failed, the reload after a 410, what it could not read, and say when and why (SPEC-0004, P26)", async () => {
+  it("keep the rows of a refresh that failed, the reload after a 410, and say over them when and why until it works (SPEC-0004, P26)", async () => {
     const { stores } = await opened("", ["machine-pools"]);
+    const rows = screen.getAllByTestId("host-row").length;
 
     lastLayout().store.subscribe({ abortController: new AbortController(), onLoadFailure: vi.fn() });
+    act(() => stores.machinePools?.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })));
 
-    const subscribed = stores.machinePools?.subscribe.mock.calls[0][0] as { onLoadFailure: (error: unknown) => void };
-
-    act(() => {
-      stores.machinePools?.set([]);
-      subscribed.onLoadFailure(new Error("Failed to load", { cause: new Error("socket hang up") }));
-    });
-
-    expect(screen.queryAllByTestId("host-row")).toHaveLength(0);
+    expect(screen.getAllByTestId("host-row")).toHaveLength(rows);
     expect(screen.getByTestId("capi-notice-list-refresh").textContent).toMatch(
       /The MachinePools could not be read again, at/,
     );
     expect(screen.getByTestId("capi-notice-list-refresh").textContent).toMatch(/socket hang up/);
+
+    act(() => stores.machinePools?.recoverReload());
+
+    expect(screen.getAllByTestId("host-row")).toHaveLength(rows);
+    expect(screen.queryByTestId("capi-notice-list-refresh")).toBeNull();
   });
 
   it("say in the notice of the page what the rows leave out when the Clusters are refused, and keep the rows with the Cluster column as text and who sets the replicas as Not read.", async () => {

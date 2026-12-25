@@ -1137,7 +1137,7 @@ describe("the details of the extension (P6, P13, P15)", () => {
     expect(vi.mocked(indexContext).mock.calls.length).toBe(built);
   });
 
-  it("show the error page in the details alone when they throw, and leave the list", async () => {
+  it("show the error view of the host in the details alone when they throw, and leave the list", async () => {
     const metadata = Renderer.Component.KubeObjectMeta.getMockImplementation();
 
     vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -1261,7 +1261,7 @@ describe("the states of the page (P20, P25, P26, P34)", () => {
     expect(screen.getByTestId("capi-notice-list-failed").textContent).toMatch(/timeout/);
   });
 
-  it("leave out of a refresh that failed what it could not read, and say when and why (P26)", async () => {
+  it("keep the rows of a refresh that failed, and say over them when and why until it works (P26)", async () => {
     const stores = serve();
 
     hold(stores, ["healthy"]);
@@ -1270,17 +1270,19 @@ describe("the states of the page (P20, P25, P26, P34)", () => {
     await loadEvery(["freelens-capi-healthy"]);
     lastLayout().store.subscribe({ abortController: new AbortController(), onLoadFailure: vi.fn() });
 
-    const subscribed = stores.clusters?.subscribe.mock.calls[0][0] as { onLoadFailure: (error: unknown) => void };
+    // The reload after a 410 fails: the store keeps what it had, and tries it again.
+    act(() => stores.clusters?.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })));
 
-    // The reload after a 410 fails, and empties the namespace of its watch.
-    act(() => {
-      stores.clusters?.set([]);
-      subscribed.onLoadFailure(new Error("Failed to load", { cause: new Error("socket hang up") }));
-    });
-
-    expect(screen.queryAllByTestId("host-row")).toHaveLength(0);
+    expect(screen.getAllByTestId("host-row")).toHaveLength(1);
     expect(screen.getByTestId("capi-notice-list-refresh").textContent).toMatch(/could not be read again, at/);
     expect(screen.getByTestId("capi-notice-list-refresh").textContent).toMatch(/socket hang up/);
+    expect(screen.getByTestId("kube-object-list-layout-load-errors")).toBeDefined();
+
+    act(() => stores.clusters?.recoverReload());
+
+    expect(screen.getAllByTestId("host-row")).toHaveLength(1);
+    expect(screen.queryByTestId("capi-notice-list-refresh")).toBeNull();
+    expect(screen.queryByTestId("kube-object-list-layout-load-errors")).toBeNull();
   });
 
   it("say above the layout, with rows and without, that the host reads the list once and does not follow it (P34)", async () => {

@@ -2913,3 +2913,16 @@ branch, and what it runs on the real project in a run of
 scope only if that scope stays within about ten minutes with it, and inside the
 window of its one apply; else it goes to the full scope (TESTING.md, "What runs
 when"). The other sentences of this spec stay as approved.
+
+Decided while implementing the move to Freelens 2.2 on 2026-12-25, under the
+delegation for M2: a reload of the watch of the MachinePools that fails keeps
+what the store holds, and the store tries it again until one succeeds
+(freelens:kube-object.store.ts:749-756, 813-847 at `v2.2.0`; SPEC-0004, "Notes
+and deviations"). So the list keeps its rows, under the words of a refresh that
+failed, where "Stale" has a list that the reload emptied, and the drawer of the
+first pull request shows a pool as it was last read. The drawer says nothing of
+the reload itself: it opens over the page alone and shows no pool outside the
+namespaces of the filter, which the notice of the page covers. A view of one
+MachinePool with stores of its own, which the second pull request brings, has no
+such notice over it, and is expected to say it in the row Freshness of its
+Status, as the view of one Machine does (SPEC-0008, "Notes and deviations").

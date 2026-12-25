@@ -825,16 +825,21 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
 
           await card.waitFor(viewTimeout);
 
+          // A status with no items keeps its row and its segment in the card, closed, with `data-collapsed`, the row on the
+          // element around it (freelens:packages/core/src/renderer/components/overview-cards/status-card.tsx:143-152,
+          // 202-238): the card shows neither, and the session reads neither.
           const read = await card.evaluate((element) => ({
             title: (element.querySelector(".StatusCard-title")?.textContent ?? "").trim(),
             total: (element.querySelector(".StatusCard-total")?.textContent ?? "").trim(),
             health: (element.querySelector(".StatusCard-health")?.textContent ?? "").trim(),
             failing: (element.querySelector(".StatusCard-failing")?.textContent ?? "").trim(),
-            statuses: [...element.querySelectorAll(".StatusCard-legendRow")].map(
-              (row) =>
-                `${(row.querySelector(".StatusCard-label")?.textContent ?? "").trim()} ${(row.querySelector(".StatusCard-count")?.textContent ?? "").trim()}`,
-            ),
-            segments: [...element.querySelectorAll<HTMLElement>(".StatusCard-segment")].map(
+            statuses: [...element.querySelectorAll(".StatusCard-legendRow")]
+              .filter((row) => row.closest("[data-collapsed]") === null)
+              .map(
+                (row) =>
+                  `${(row.querySelector(".StatusCard-label")?.textContent ?? "").trim()} ${(row.querySelector(".StatusCard-count")?.textContent ?? "").trim()}`,
+              ),
+            segments: [...element.querySelectorAll<HTMLElement>(".StatusCard-segment:not([data-collapsed])")].map(
               (segment) => getComputedStyle(segment).backgroundColor,
             ),
             buttons: element.querySelectorAll("button").length,

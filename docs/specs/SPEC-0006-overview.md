@@ -5015,3 +5015,18 @@ of the themes with the table of "Why" as it is now.
   `overview-real.tests.ts` runs in the job of the real project at night and by
   hand, no longer on a pull request that changes one of its paths. The view and
   the sessions of this spec change nothing.
+- Decided while implementing the move to Freelens 2.2 on 2026-12-25, under the
+  delegation for M2, for H3, P4 and P15:
+  - the `StatusCard` keeps in the page, closed, the row of the legend and the
+    part of the bar of a status that lost its objects or that it is no longer
+    given: marked `data-collapsed`, the row also hidden from screen readers and
+    `inert` (freelens:status-card.tsx:97-132, 143-152, 202-231 at `v2.2.0`).
+    The view gives it the same groups as before, one with no object left out
+    (P4), and what the user sees in the card is the same once a row has closed.
+    The session of the overview counts the rows and the parts that are not
+    collapsed;
+  - each part of the page keeps its own error boundary and its key, and the
+    boundary is the one of the host, so a part that throws shows the error view
+    of the host in its place, and no error page of the template
+    (freelens:packages/ui-components/error-boundary/src/error-boundary.tsx:88-120
+    at `v2.2.0`; SPEC-0001, "Notes and deviations").

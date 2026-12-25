@@ -662,3 +662,11 @@ fixtures, and the jobs of CI of the two tiers.
     the schedule after the merge, unless they were started by hand on the
     branch. TESTING.md, "What runs when", says when that is due, and how to run
     them on a workstation.
+- Decided while implementing the move to Freelens 2.2 on 2026-12-25, under the
+  delegation for M2, for the entry above on the decision of 2026-11-26: the
+  sessions in Freelens run on 2.2.0 alone, the one release of the matrix of
+  `integration-tests.yaml` and of `test-environment.yaml` and the one of
+  `pre-review.yaml`, since `engines.freelens` is `^2.2.0` (SPEC-0001, "Notes and
+  deviations"). The required check keeps its name, "integration tests", which
+  names no release, and the cluster, the pins, the fixtures and the captures do
+  not change.

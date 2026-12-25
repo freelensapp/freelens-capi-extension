@@ -143,6 +143,7 @@ import {
   s7ClusterWithNoReference,
 } from "../e2e/scripts/manifests.mts";
 import { kubernetesMinor, PINS_FILE, parsePins, parseWorkflowPins, readPins } from "../e2e/scripts/pins.mts";
+import { FREELENS_RELEASE } from "../e2e/scripts/pre-review-report.mts";
 import { isKamajiState, PENDING_SETS, SET_STATES, statesOf } from "../e2e/scripts/sets.mts";
 import {
   changedFiles,
@@ -7050,8 +7051,8 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
     ],
     [
       "another release of Freelens",
-      (text: string) => text.replace("freelens_version: v2.1.0", "freelens_version: v2.2.0"),
-      /it walks Freelens v2\.2\.0, not v2\.1\.0/,
+      (text: string) => text.replace("freelens_version: v2.2.0", "freelens_version: v2.3.0"),
+      /it walks Freelens v2\.3\.0, not v2\.2\.0/,
     ],
     [
       "a kind of its own",
@@ -7490,6 +7491,87 @@ function requiredCheckProblems(text: string): string[] {
   if (condition !== "always()") problems.push(`the condition of the job is ${condition ?? "none"}`);
   return problems;
 }
+
+// The places that name the release of Freelens that the extension supports: the matrices of the integration tests and
+// of the real project (SPEC-0004, P33), the workflow of the pass (SPEC-0007, P17), `engines.freelens` of the manifest
+// and `FREELENS_RELEASE`, the release of the pass, against which the others are read.
+interface ReleasePlaces {
+  readonly workflows: Readonly<Record<string, string>>;
+  readonly engine: string;
+  readonly release: string;
+}
+
+// The places that name another release, or more than the one.
+function releaseProblems({ workflows, engine, release }: ReleasePlaces): string[] {
+  const problems: string[] = [];
+
+  for (const [name, text] of Object.entries(workflows)) {
+    const named = [...text.matchAll(/^ *(?:- )?freelens_version: *(\S.*)$/gm)].map(([, version]) => version).join(", ");
+
+    if (named !== release) problems.push(`${name} names Freelens ${named || "of no release"}, not ${release}`);
+  }
+  if (engine !== `^${release.slice(1)}`) problems.push(`engines.freelens is ${engine}, not ^${release.slice(1)}`);
+  return problems;
+}
+
+describe("the release of Freelens that the extension supports", () => {
+  const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { engines: { freelens: string } };
+  const places: ReleasePlaces = {
+    workflows: Object.fromEntries(
+      ["integration-tests.yaml", "pre-review.yaml", "test-environment.yaml"].map((name) => [
+        name,
+        readFileSync(join(root, ".github/workflows", name), "utf8"),
+      ]),
+    ),
+    engine: manifest.engines.freelens,
+    release: FREELENS_RELEASE,
+  };
+  const entry = `freelens_version: ${FREELENS_RELEASE}\n`;
+  // The places with the entry of one workflow changed.
+  const changing = (name: string, to: string): ReleasePlaces => ({
+    ...places,
+    workflows: { ...places.workflows, [name]: places.workflows[name].replace(entry, to) },
+  });
+
+  it("is one in the three workflows, in the pass and in engines.freelens", () => {
+    expect(releaseProblems(places)).toEqual([]);
+  });
+
+  it.each([
+    [
+      "another release in the matrix of the integration tests",
+      changing("integration-tests.yaml", "freelens_version: v2.1.0\n"),
+      [`integration-tests.yaml names Freelens v2.1.0, not ${FREELENS_RELEASE}`],
+    ],
+    [
+      "a second release in the matrix of the real project",
+      changing("test-environment.yaml", `${entry}          - freelens_version: v2.1.0\n`),
+      [`test-environment.yaml names Freelens ${FREELENS_RELEASE}, v2.1.0, not ${FREELENS_RELEASE}`],
+    ],
+    [
+      "no release in the workflow of the pass",
+      changing("pre-review.yaml", "\n"),
+      [`pre-review.yaml names Freelens of no release, not ${FREELENS_RELEASE}`],
+    ],
+    [
+      "another engine",
+      { ...places, engine: "^2.1.0" },
+      [`engines.freelens is ^2.1.0, not ^${FREELENS_RELEASE.slice(1)}`],
+    ],
+    [
+      "another release of the pass",
+      { ...places, release: "v2.1.0" },
+      [
+        `integration-tests.yaml names Freelens ${FREELENS_RELEASE}, not v2.1.0`,
+        `pre-review.yaml names Freelens ${FREELENS_RELEASE}, not v2.1.0`,
+        `test-environment.yaml names Freelens ${FREELENS_RELEASE}, not v2.1.0`,
+        `engines.freelens is ^${FREELENS_RELEASE.slice(1)}, not ^2.1.0`,
+      ],
+    ],
+  ])("is not one with %s", (_case, changed, problems) => {
+    expect(releaseProblems(changed)).toEqual(problems);
+  });
+});
 
 // A case of the gate: the event of the run, the days of the entry that started it, none in a run that names no entry,
 // and what the `gh` of the test does; then whether the gate lets the rest run, whether it asked `gh`, and what it says.

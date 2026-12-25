@@ -69,7 +69,7 @@ import {
   walkSizes,
   writeReportFile,
 } from "./pre-review-command.mts";
-import { cleanLine, writeReport } from "./pre-review-report.mts";
+import { admitsFreelens, cleanLine, FREELENS_RELEASE, writeReport } from "./pre-review-report.mts";
 import {
   APPLICATION_END,
   interruptsOf,
@@ -161,14 +161,17 @@ async function pause(milliseconds: number): Promise<void> {
   await new Promise((done) => setTimeout(done, milliseconds));
 }
 
-// The version, the tag and the commit of a checkout of Freelens, and whether the commit is that of the tag `v2.1.0` (P14).
+// The version, the tag and the commit of a checkout of Freelens, and whether the commit is that of the tag of the
+// release of the pass (P14).
 function freelensFacts(folder: string): RunFacts["freelens"] {
   const version = (JSON.parse(readFileSync(join(folder, "freelens", "package.json"), "utf8")) as { version: string })
     .version;
   const commit = git(["rev-parse", "HEAD"], folder);
   const tag = git(["describe", "--tags", "--exact-match", "HEAD"], folder) || undefined;
 
-  return { version, tag, commit, v210: commit !== "" && commit === git(["rev-list", "-n", "1", "v2.1.0"], folder) };
+  const released = git(["rev-list", "-n", "1", FREELENS_RELEASE], folder);
+
+  return { version, tag, commit, atRelease: commit !== "" && commit === released };
 }
 
 // Whether a cluster of the walk is up, read through the scripts, which check their target and release their lock: the
@@ -421,8 +424,10 @@ async function passWith(args: Extract<Arguments, { form: "pass" }>, interrupts: 
 
   MACHINE.freelens = freelens;
 
-  if (!/^2\.\d+\.\d+/.test(facts.version) || Number(facts.version.split(".")[1]) < 1) {
-    throw new EnvironmentStop(`Freelens ${facts.version} is not one that engines.freelens admits, ^2.1.0`);
+  if (!admitsFreelens(facts.version)) {
+    const engine = `^${FREELENS_RELEASE.slice(1)}`;
+
+    throw new EnvironmentStop(`Freelens ${facts.version} is not one that engines.freelens admits, ${engine}`);
   }
   if (await answers(ENDPOINT)) {
     throw new EnvironmentStop(
@@ -806,7 +811,7 @@ async function walkWith(args: Extract<Arguments, { form: "walk" }>, interrupts: 
       milestone: MILESTONE,
       extension: { version: "", commit, clean: true },
       built: "found",
-      freelens: { version: "", commit: "", v210: false },
+      freelens: { version: "", commit: "", atRelease: false },
       themes: [themeFolder(args.theme)],
       sizes: { [`${themeFolder(args.theme)} ${args.cluster}`]: sizes },
       sizesAsked: { [`${themeFolder(args.theme)} ${args.cluster}`]: sizes },

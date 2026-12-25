@@ -3966,3 +3966,21 @@ healthy and rolling out, or unhealthy and provisioning.
   the marks from what the read reached, and says, in the overview and in the
   details, that the availability of the other controllers is not known, with the
   permission that covers the rest; the README says so (SPEC-0006, P3, P20).
+- Decided while implementing the move to Freelens 2.2 on 2026-12-25, under the
+  delegation for M2, for A8 and R7.25:
+  - `engines.freelens` is `^2.2.0`, `@freelensapp/extensions` is 2.2.0, and the
+    jobs of CI run Freelens 2.2.0 alone. The extension follows the latest
+    release of Freelens, as the decision of 2026-11-26 above says, and it now
+    reads a member that 2.1.0 does not have, `loadErrors` of the stores
+    (freelens:packages/core/src/common/k8s-api/kube-object.store.ts:209-211 at
+    `v2.2.0`; SPEC-0004, "Notes and deviations"). The citations of this spec
+    stay those of `v2.1.0`, at which it was written;
+  - the error boundary that the extension had from the template is gone. The
+    host puts one of its own around the components that an extension registers,
+    logs what it catches with the name of the extension, and shows its error
+    view in the place of a page or of a panel
+    (freelens:packages/core/src/renderer/extension-loader/guard-extension-components.injectable.tsx:53-84
+    at `v2.2.0`). Inside them, the extension draws the `ErrorBoundary` of R7.25
+    where a part of a view must fail alone
+    (freelens:packages/ui-components/error-boundary/src/error-boundary.tsx:22-31
+    at `v2.2.0`; AGENTS.md, "Renderer Components").

@@ -13,7 +13,7 @@ this file. The Freelens extension docs (`docs/extensions/` in
 freelensapp/freelens) define the API contract.
 
 - **Language**: TypeScript 7.x
-- **Runtime**: Freelens >= 2.1.0 (extension API v2)
+- **Runtime**: Freelens >= 2.2.0 (extension API v2)
 - **Toolchain**: Node.js 24.x, yq 4.x and cosign 3.x (`mise.toml` with
   `mise.lock`; Node also in `.nvmrc`)
 - **Package manager**: pnpm 12.x (`packageManager`, run through corepack)
@@ -62,9 +62,12 @@ install scripts that is not listed there fails `pnpm install`, so add it with
 `true` or `false` deliberately. pnpm refuses versions younger than its
 `minimumReleaseAge` (1 day), with `@freelensapp/extensions` excluded because
 a Freelens release is adopted on the day it is published, together with the
-stack it was built with. An exact version that Freelens lets in early for a
-security fix, such as `electron@44.10.0`, is excluded here too, with the same
-comment, so that the update installs; the entry goes once the version is
+stack it was built with. `electron` is excluded too, every version of it, as
+in Freelens, which takes the security releases of Chromium and Node that
+Electron ships as soon as they are out: Renovate proposes the version as soon
+as Freelens has it on `main`, and `pnpm install` would otherwise fail on it
+for a day. An exact version that Freelens lets in early for a security fix is
+excluded here too, with the same comment; the entry goes once the version is
 older than the policy.
 
 `strictPeerDependencies: true` makes `pnpm install` fail when the extension's
@@ -294,7 +297,7 @@ src/
                                  #   `clusterctl` while the overview holds it (SPEC-0006, P3, P20); the kinds of both
                                  #   lists of the Clusters, the page of the Clusters and the overview, of the list of
                                  #   the Machines and of the list of the MachinePools, in page-stores.ts
-  renderer/components/           # ErrorBoundary and its registration wrappers, ErrorPage, the marks of state, notices
+  renderer/components/           # The marks of state and the notices, which the views share
   renderer/icons/                # The icon of the root entry of the sidebar
   common/parsers/                # The parsers of the status model (SPEC-0003), each with its unit test
   common/status/                 # The status model (SPEC-0003): statusOf and conditionsOf in index.ts, the rules
@@ -327,6 +330,8 @@ test/kamaji-describe.test.ts     # The row of `clusterctl describe cluster` of e
 test/restricted-access.test.ts   # Unit tests of the second identity of the restricted session (SPEC-0004, P23)
 test/expected-refusals.test.ts   # Unit tests of the refusals, and of the watches that a change of the network aborts,
                                  #   that a session expects and leaves out of its errors
+test/extension-cards.test.ts     # Unit tests of what the sessions read on the card of an extension, on the Extensions
+                                 #   page: its version and the mark of its provenance
 test/frame-recovery.test.ts      # Unit tests of the wait of a second load of a cluster frame for its host (SPEC-0007)
 test/real-project-checks.test.ts # Unit tests of what the sessions of the real tier compare
 test/machines-checks.test.ts     # Unit tests of what the session of the Machines decides of what it reads (SPEC-0008)
@@ -746,60 +751,32 @@ one module, `src/renderer/pages/kind-list.tsx`, so that a change of those is
 made once.
 
 - Pages and details panels are `observer` components from `mobx-react`, which the build maps to the host's copy.
-- Every page, panel, menu item and preference the extension registers renders inside an `ErrorBoundary` from
-  `src/renderer/components/error-boundary.tsx`, a class component of the host's React with `getDerivedStateFromError`
-  and `componentDidCatch`. It logs what its children throw while React renders them with `extension.name` and the
-  component stack, and renders its `fallback` in place of them: `ErrorPage` (the default) in place of a page or a
-  panel, and nothing (`fallback="nothing"`) in a small slot where an error page does not fit. With a `resetKey`, it
-  renders the children again when the key changes: the `object` of a details panel or a menu item, which the host
-  replaces with a new one when the object changes.
-  - The host renders the components of most fields without a boundary of its own nearer than the one around the whole
-    root window or the whole cluster view (traced in freelensapp/freelens#3138, which adds boundaries in the host; the
-    template keeps its own for the releases before it). The table lists every field that takes components, what an
-    error thrown by one replaces without the template's boundary, and what wraps it:
-
-    | Field                                    | What an error replaces                                         | Wrapper in the template                             |
-    | ---------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------- |
-    | `clusterPages` `Page`                    | the main area of the cluster                                   | `withPageErrorBoundary`                             |
-    | `globalPages` `Page`                     | the whole root window, top bar, hotbar and status bar included | `withPageErrorBoundary` (no global page here)       |
-    | `kubeObjectDetailItems` `Details`        | the whole cluster view                                         | `withDetailsErrorBoundary`                          |
-    | `kubeObjectMenuItems` `MenuItem`         | the whole cluster view                                         | `withMenuItemErrorBoundary`                         |
-    | `appPreferences` `Input`, `Hint`         | the whole root window                                          | `withPreferenceErrorBoundary`                       |
-    | `kubeWorkloadsOverviewItems` `Details`   | the whole Workloads Overview, the host's own panels included   | `withWorkloadsOverviewErrorBoundary` (no item here) |
-    | `catalogEntityDetailItems` `Details`     | the whole root frame, unmounted: a blank window until reload   | none: error page, `resetKey={props.entity}`         |
-    | `entitySettings` `View`                  | the whole root window                                          | none: error page, `resetKey={props.entity}`         |
-    | `customCategoryViews` `View`             | the catalog views, until the tab changes                       | none: error page                                    |
-    | `additionalCategoryColumns` `renderCell` | the catalog views, until the tab changes                       | none: nothing, `resetKey={entity}` (see below)      |
-    | `statusBarItems` `Item`                  | the whole root window                                          | none: nothing                                       |
-    | `topBarItems` `Item`                     | the whole root window                                          | none: nothing                                       |
-    | `clusterPageMenus` `Icon`                | the whole cluster view                                         | none: nothing                                       |
-    | `clusterFrameComponents` `Component`     | the whole cluster view                                         | none: nothing                                       |
-
-    The other fields (`appPreferenceTabs`, `commands`, `welcomeMenus`, `kubeObjectHandlers`, `customResources`) take
-    no components.
-  - The boundary is applied where the registrations are made: each field the template uses is mapped through its
-    wrapper, which takes `this` and a registration, so an entry added to the field is wrapped as well. Each field is
-    annotated with its type from `Renderer.LensExtension`
-    (`clusterPages: Renderer.LensExtension["clusterPages"] = [...]`), because the mapping refers to `this`, and its type
-    would otherwise depend on itself.
-  - A field marked "none" has no wrapper in the template. The template uses none of them but `clusterPageMenus`, whose
-    icon only passes its props and a fixed SVG to the host's `Icon`, and is left unwrapped. An extension that renders
-    more in such a field maps it the same way, replacing the component with one that renders it inside
-    `<ErrorBoundary extension={this} fallback="nothing" resetKey={...}>`, with the `fallback` and `resetKey` the table
-    gives; leave out `fallback` for the error page.
-  - `renderCell` of `additionalCategoryColumns` is a function the host calls from its own render, not a component, so a
-    boundary sees only what renders inside it. Move the work of the cell into a component and return it inside the
-    boundary:
-    `renderCell: (entity) => <ErrorBoundary extension={this} fallback="nothing" resetKey={entity}><MyCell entity={entity} /></ErrorBoundary>`.
-    The deprecated `item` of `statusBarItems` is not a component either; register `components.Item` instead.
-  - The wrappers take the registration that `Renderer.K8sApi.detailsFor` and `menuItemFor` built, so the helpers check
-    each component against its model first, with no cast.
-  - A `try`/`catch` around the call of a component is not enough. It sees only what the call throws, and the errors
-    that matter come later: a child component throws when React renders it, and a callback such as
-    `renderTableContents`, `getItems` or `customizeHeader` of `KubeObjectListLayout` throws when the host calls it from
-    its own render. Such an error goes up to the nearest boundary of the host, the one the table names.
-  - The boundary has no decorators and no `observer`; it reads no observable, and the components inside it are
-    observers of their own.
+- The host renders every component the extension registers inside an error boundary of its own, from Freelens 2.2 on
+  (contract C6 of `api.md`), so the extension wraps none of its registrations. An error a component throws while React
+  renders it, in a lifecycle method or in an effect, replaces that component alone, and the host's UI around it stays:
+  the host's error view, the one of `Renderer.Component.ErrorBoundary`, takes the place of a page or a panel, and
+  nothing that of a menu item, a preference's `Input` or `Hint`, a sidebar icon or another small slot. The host logs
+  the error with the extension's name, the field and the component stack. A details panel or a menu item that failed
+  renders again when the host passes a new `object`, any other component when the host mounts it again.
+  - The boundary also catches what a callback such as `renderTableContents`, `getItems` or `customizeHeader` of
+    `KubeObjectListLayout` throws: the host calls it while it renders a component inside the extension's page.
+  - An error in an event handler or in asynchronous code, such as a failed `store.patch` of a menu item's `onClick`,
+    does not reach a boundary and stays the extension's to handle.
+  - On a release before 2.2 the same error replaces the host's nearest boundary, often the whole root window or the
+    whole cluster view, so `engines.freelens` does not admit one (`^2.2.0`).
+- A part of a view that must fail alone sits in a `Renderer.Component.ErrorBoundary` that the view draws itself, inside
+  what the host guards: the content of the details that a page opens over its list or its tree, the tree under the
+  header of its page, each part of the overview, and each section of the details of a Cluster and of a Machine. The
+  inner boundary catches first, so the list, the header and the other parts stay drawn.
+  - It takes `children` and a `resetKey`, and draws the children again when the key changes. The key is a string: the
+    address of the page or of what the part shows, with the count of the refreshes in the tree, so that a refresh draws
+    it again, or the version of an object, `versionOf` of `src/common/views/objects.ts`, with which a section that
+    failed is drawn again when its object changes. An object as the key, which the host takes for the components that it
+    guards, fails the type check here.
+  - It draws the error view of the host, whose button Back clears the error and goes back in the history of the frame;
+    it has no other fallback.
+  - It logs nothing itself: React writes the error that it caught to the console of the frame, with no name of an
+    extension, where the sessions of the integration tests read it as any other error.
 - Pages, details and menu items import their CSS module for the class names only, with no `?inline` import and no
   `<style>` tag; the rules reach the page through `renderer.css` (see "CSS"). SCSS variables are in
   `src/renderer/vars.scss`, used with `@use "../vars"`.
@@ -822,13 +799,13 @@ made once.
   `KubeObjectMenu` (`id`, `editable`, `removable`, `onMenuReady` and more). That compiles, because both require only
   `object`, and the item then promises props the host never passes.
 - The details of the extension are the host's `Drawer`, which the page renders over its list
-  (`src/renderer/details/cluster-details-drawer.tsx`), with its content inside an `ErrorBoundary` keyed by the address
-  of the Cluster, and each section of the details inside one of its own keyed by the Cluster. The panel in the details
-  of the host, `ClusterPanel`, is the same view without the metadata, which the host renders there (SPEC-0004, P16,
-  P32). A reference to an object of a provider is a `Renderer.Component.MaybeLink` to
-  `Renderer.Navigation.getDetailsUrl(selfLink)`, which opens the details of the host over the page; a Cluster named in
-  a message opens the details of the extension through the parameter of the page, which the page sets itself and the
-  panel sets with `navigate` of the extension (P6, P18). The page of the tree of a Cluster renders the details of a
+  (`src/renderer/details/cluster-details-drawer.tsx`), with its content inside a `Renderer.Component.ErrorBoundary`
+  keyed by the address of the Cluster, and each section of the details inside one of its own keyed by the version of
+  the Cluster. The panel in the details of the host, `ClusterPanel`, is the same view without the metadata, which the
+  host renders there (SPEC-0004, P16, P32). A reference to an object of a provider is a `Renderer.Component.MaybeLink`
+  to `Renderer.Navigation.getDetailsUrl(selfLink)`, which opens the details of the host over the page; a Cluster named
+  in a message opens the details of the extension through the parameter of the page, which the page sets itself and
+  the panel sets with `navigate` of the extension (P6, P18). The page of the tree of a Cluster renders the details of a
   node the same way, over the tree (`src/renderer/details/tree-details-drawer.tsx`), and an object of Cluster API that
   they name, an owner, a template or a name in a message, selects its node and opens its details in the same drawer
   (SPEC-0005, P5, P17). The page of the Machines renders the details of a Machine the same way, over its list, and
@@ -849,10 +826,9 @@ made once.
 - The host renders a cluster page with `params` only. A page gets the extension from the registration, which passes
   the `params` of the host on
   (`Page: (props: Common.Types.PageComponentProps) => <ClustersPage {...props} extension={this} />`), with the page
-  component created once, outside the registration, as `ClustersPage` is; the error boundaries inside a page take it.
-  `PageComponents.Page` is typed with the props the host passes, `Common.Types.PageComponentProps`, so the type check
-  rejects a page that requires another prop. It does not reject one that declares another prop as optional next to
-  `params`; that prop is `undefined`.
+  component created once, outside the registration, as `ClustersPage` is. `PageComponents.Page` is typed with the
+  props the host passes, `Common.Types.PageComponentProps`, so the type check rejects a page that requires another
+  prop. It does not reject one that declares another prop as optional next to `params`; that prop is `undefined`.
 - When porting another extension from v1, expect the type check to reject `clusterPages` and `globalPages`
   registrations that compiled under v1 and get `undefined` at runtime:
   - a component that requires props, passed as the page itself: `Page: createAvailableVersionPage(...)`, or
@@ -914,9 +890,10 @@ mechanism; this is the list to check a change against.
   them, or a method the host calls from its own derivations (`getItems` and
   `customizeHeader` of `KubeObjectListLayout`), throws
   `[mobx-react] Cannot read "X.props" in a reactive context` when the page
-  renders, and the host shows its "App crash" page. The type check, the build
-  and unit tests in a Node environment pass. Read the values in `render()` and
-  hand them to the callback, or make the component a function component
+  renders, and the host shows its error view in place of the page. The type
+  check, the build and unit tests in a Node environment pass. Read the values
+  in `render()` and hand them to the callback, or make the component a
+  function component
   ("MobX 7 and mobx-react 10 (standard decorators only)" in Freelens's
   `migrating-from-v1.md`).
 - **A memo over a store's items is keyed on something that changes with
@@ -936,25 +913,30 @@ mechanism; this is the list to check a change against.
   release, inside the effect. The production build has no `StrictMode`, so
   only Freelens dev shows it, and only in a view that loads stores no other
   page has loaded before it.
-- **Every registered component inside an error boundary.** A `try`/`catch`
-  around the call of a component catches only what the call throws, not what a
-  child throws when React renders it or what a callback of
-  `KubeObjectListLayout` throws from the host's render. Such an error goes up to
-  the host's nearest boundary, which for most fields replaces the whole root
-  window or the whole cluster view, and for `catalogEntityDetailItems` leaves a
-  blank window. Map every field that takes components through its wrapper in
-  `error-boundary.tsx`, or, for a field without one, wrap the component in
-  `ErrorBoundary` with the `fallback` of the table in "Renderer Components":
-
-  | Field                                                                                                      | Wrapper or `fallback`                |
-  | ---------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-  | `clusterPages`, `globalPages`                                                                              | `withPageErrorBoundary`              |
-  | `kubeObjectDetailItems`                                                                                    | `withDetailsErrorBoundary`           |
-  | `kubeObjectMenuItems`                                                                                      | `withMenuItemErrorBoundary`          |
-  | `appPreferences`                                                                                           | `withPreferenceErrorBoundary`        |
-  | `kubeWorkloadsOverviewItems`                                                                               | `withWorkloadsOverviewErrorBoundary` |
-  | `catalogEntityDetailItems`, `entitySettings`, `customCategoryViews`                                        | error page                           |
-  | `additionalCategoryColumns`, `statusBarItems`, `topBarItems`, `clusterPageMenus`, `clusterFrameComponents` | nothing                              |
+- **A part that must fail alone inside a boundary of its own.** The host
+  guards each component that the extension registers, and replaces the whole of
+  it: an error in one section of the details that a page opens takes the page,
+  its list included. A `try`/`catch` around the call of a component catches
+  only what the call throws, not what a child throws when React renders it or
+  what a callback of `KubeObjectListLayout` throws from the host's render. Put
+  the part in `Renderer.Component.ErrorBoundary`, with a `resetKey`, a string,
+  that changes with what the part shows: without one, the error view stays in
+  the place of the part while the object under it changes
+  ("Renderer Components").
+- **A store-like object given to a list has `loadErrors`.**
+  `KubeObjectListLayout` draws the mark of a load that failed, in the header of
+  the list, from the `loadErrors` of the store and of the `dependentStores`
+  that it is given. The member is optional in its type, so an adapter around a
+  store that leaves it out compiles, and a list with a namespace that could not
+  be read shows no mark. `StoreAdapter` hands on the errors of its store
+  (`src/renderer/reads/store-adapter.ts`).
+- **The end of a failed refresh is read from `loadErrors`.** When a watch
+  cannot go on from its `resourceVersion`, after a 410 or after a 500 that
+  repeats, the store of the host lists again, and does not set `isLoading`. If
+  that list fails, the store calls `onLoadFailure`, once, and tries again; when
+  a later try succeeds it calls nothing, and its error leaves its `loadErrors`.
+  A view that waits for `isLoading` or for a call goes on saying that the kind
+  could not be read (SPEC-0004, P25 and "Notes and deviations").
 - **A cluster page gets the extension from its registration.** The host passes
   `params` only. The type check rejects a page that requires another prop, but
   not one that declares it optional ("Renderer Components").
@@ -1223,7 +1205,15 @@ mocks. The `alias` in `vitest.config.ts` points the import at
 import. The stub covers only what the tests use, at runtime only; the type
 check still uses the real declaration. So a test that reaches a member the stub
 lacks compiles and fails on `undefined`: add the member to the stub, as small as
-the test needs. The other host modules are not stubbed: `react`, `mobx` and
+the test needs. Its `Renderer.Component.ErrorBoundary` catches what an inner
+part throws and shows the message until its `resetKey` changes, as the one of
+the host, and draws its children one commit late, as the host does, so an effect
+of the view around it that reads their elements runs before they are drawn. The
+boundary that the host puts around a registered component is the host's to test,
+and is not in the stub. The stores of the stub and `FakeStore` of
+`test/host-stores.ts` have the `loadErrors` of the host: a test makes the read
+of a watch fail, fail again and work with `failReload`, `failReloadAgain` and
+`recoverReload`. The other host modules are not stubbed: `react`, `mobx` and
 `mobx-react` resolve to the devDependencies, the host's versions.
 
 Vitest runs the development build of mobx, so a test that imports
@@ -1348,6 +1338,9 @@ The scripts of the test environment need no entry: knip finds
 with `node`, and the other scripts through its imports. `project` lists
 `e2e/scripts/**/*.mts`, so that a script that nothing reaches is reported, and
 `typescript.config` lists their program.
+A script of `package.json` that runs others by a pattern, as `knip:check`,
+`dev` and `clean:all` do, has no `|` in it: knip splits a script at each one,
+also inside quotes, and reports what follows as an unlisted binary.
 
 One more setting keeps the file check to real findings. `project` leaves out
 the CSS module declarations with `!src/**/*.d.{css,scss}.ts`, those of plain
@@ -1424,7 +1417,7 @@ it with Playwright's `chromium.connectOverCDP` on the port that script opens
 Freelens and no file of its checkout; Freelens dev is the only dependency, and
 it is not in `package.json`. `playwright` is a devDependency at the version of
 Freelens's catalog. The workflow builds the extension, checks out Freelens at
-each release tag of its matrix (`v2.1.0`), starts `pnpm dev` there in the background under `xvfb-run`, with its output in
+each release tag of its matrix (`v2.2.0`), starts `pnpm dev` there in the background under `xvfb-run`, with its output in
 a file and a fresh profile in `FREELENS_INTEGRATION_TESTING_DIR`, waits until
 the CDP endpoint answers, and runs `pnpm test:integration` here, without the
 walk of the pass before a milestone review in the short scope. The job
@@ -1506,8 +1499,9 @@ logged by either process:
   row (the half of S5 that concerns the page); that the details of the host of a
   Cluster show the panel of the extension after their metadata and before their
   custom resource section and their events, and that the annotation
-  `cluster.x-k8s.io/paused`, which it sets with kubectl, reaches the panel with
-  no reload while the host keeps the Cluster as it first read it (P16, P31);
+  `cluster.x-k8s.io/paused`, which it sets with kubectl, reaches the panel and
+  the metadata of the host with no reload, since both follow the Cluster (P16,
+  P31);
   that the infrastructure cluster opens the details of the host of its object
   over those of the extension, which the close icon of the host shows again and
   one Escape closes with them, while the control plane, the parts of the
@@ -1622,8 +1616,13 @@ logged by either process:
   rest, and, with every namespace selected, which the host reads over the whole
   cluster, no mark and the refusal in the details, the row read once the details
   no longer say the namespace that the read reached before. The details of the
-  host that cases 12, 13 and 15 open list the events of the namespaces of the
-  filter, which the identity may not list, and the cases expect those refusals.
+  host that cases 12, 13 and 15 open list the events of each namespace of the
+  filter and, by a field selector, those of their object alone, neither of which
+  the identity may list: each case waits for the refusal of every one of those
+  lists before the frame leaves the page (`refusalsNotSeen` and
+  `selectedListsNotRefused` of `expected-refusals.ts`), since one that came
+  later would count as an error, and Freelens dev, which mounts the details
+  twice, sends the second list twice at one address.
   Cases 12 and 13 open the overview too: its part of the providers says the
   refusal of each read, the message of the answer and the permission, with Not
   known in its column Controller and no notice over its parts; and the read
@@ -1689,8 +1688,8 @@ logged by either process:
   refusal, once, and the note that the availability of the controller of
   `cluster-api` is not known, then the same line and the same note in the panel
   of that Machine in the details of the host, opened by their address over the
-  page and closed by their close icon, the list of the events of the namespace
-  refused there as in case 12. With `TEST_PLANT_MACHINES_GRANTED` each of the
+  page and closed by their close icon, the lists of the events refused there as
+  in case 12. With `TEST_PLANT_MACHINES_GRANTED` each of the
   four takes its access with nothing refused (`grantedWhole` of
   `restricted-access.ts`), so that its first check fails with its words, and
   with `TEST_PLANT_KUBEADM_CONFIG_READ` case 18 lists the KubeadmConfigs of
@@ -1939,9 +1938,10 @@ logged by either process:
   `kamaji-healthy`, its namespace alone in the filter: it installs the Kamaji
   extension, `@freelensapp/kamaji-extension`, from the file of its package,
   which the scripts download and check against its pin, with the `.sha256`
-  beside it, and checks that the Extensions page lists it at the version of its
-  pin, verified and enabled; that the row Tenant of the details of the Cluster
-  is a link, which opens the details of the host for the TenantControlPlane at
+  beside it, and checks that its card on the Extensions page has the version of
+  its pin, the mark of a verified package and the status Enabled; that the row
+  Tenant of the details of the Cluster is a link, which opens the details of the
+  host for the TenantControlPlane at
   `kamaji.clastix.io/v1alpha1` over those of the extension, with the custom
   resource section of the host, found by a printer column of the kind, and after
   it the panel of the Kamaji extension, found by an item of its own, that the
@@ -1970,7 +1970,7 @@ logged by either process:
   beside the edit and the delete of the host: it finds the close icon of those
   details by what it is, and presses nothing on the page of the tenants. Its
   end, also when a step failed, removes the label and uninstalls the Kamaji
-  extension, which leaves the list of the enabled extensions of Freelens 2.1.0
+  extension, which leaves the list of the enabled extensions of Freelens
   without it. With `TEST_PLANT_TENANT_READ` set it lists the
   TenantControlPlanes from the frame while the Kamaji extension is disabled,
   and with `TEST_PLANT_SECRET_READ` the Secrets of the namespace, each a
@@ -1987,8 +1987,9 @@ logged by either process:
   the window of the fixtures, opens each entry, waits for its parts and runs on it
   the readers of `pre-review-walk.ts` and the functions of
   `e2e/scripts/pre-review-checks.mts` that judge them, each rule on the entries
-  that the catalog gives it: no error and no failed request, the parts, no link
-  in a link where a view draws one, no empty cell or row, no raw run of digits,
+  that the catalog gives it: no error and no failed request, no error view of
+  the host in the place of a part, the parts, no link in a link where a view
+  draws one, no empty cell or row, no raw run of digits,
   a cell on one line with its parts apart, a cell that is cut with its tooltip,
   read with the window 1024 px wide for the entry and given back after, the
   empty state of a filter that matches nothing, nothing that overlaps or
@@ -2066,7 +2067,8 @@ kubeconfig of the scripts for that cluster alone:
   that a label that kubectl sets reaches each when it opens, that a label set
   and removed with one page open reaches it through its watch and the other
   when it opens, and that no watch of `cluster.x-k8s.io` fails, which the
-  client of the host logs as a warning (`recordWatchFailures`). The page of the
+  client of the host logs as a warning the first time and at the level of debug
+  while it repeats (`recordWatchFailures`). The page of the
   Sveltos extension also reloads its lists every 30 seconds, so the session
   records the requests, and an update counts only when no list of the Clusters
   without a watch went between the write and the update; when one did, the step
@@ -2359,7 +2361,17 @@ connecting to the app with the error collector, installing the extension,
 connecting and disconnecting the kind cluster, opening the lists of the host,
 kubectl, and the selectors; the name of the extension, the address of its
 pages and the entry of the sidebar that a navigation to one of them waits for
-are in `extension-pages.ts`, as pure functions. The sessions of the tree share
+are in `extension-pages.ts`, as pure functions. The Extensions page lists the
+installed extensions as cards, in the tab that `/extensions/installed` opens,
+since `/extensions` alone opens the tab that was open last. The helpers take the
+card of an extension by its test id and by its heading, which shows the package
+name, or, for an extension with a name of its own in the marketplace, that name,
+with the package name in the `title` attribute of the heading; the helpers match
+either. An install ends on the status of the card: Enabled, or a failure with
+the text of the card when it reads Incompatible or Failed to load. The installed
+version, which the pill of the card shows with the one of an update after it,
+and the mark of the provenance are read by the pure functions of
+`extension-cards.ts`. The sessions of the tree share
 `tree-page.ts`, which opens the page and reads and records what it draws,
 `tree-outline.ts`, which reads the rows from the DOM, with a function that the
 page test runs in jsdom too, and gives their outline, `tree-checks.ts`, what
@@ -2505,9 +2517,9 @@ syncs of the dev profile" in Freelens's `DEVELOPMENT.md`).
    `dist/`.
 2. On the Extensions page, enter the checkout's directory and press
    "Install". Freelens then asks whether to load the extension in place;
-   confirm that too. The table lists the extension as enabled, with
-   "development" in the version column and `Loaded from <directory>` in its
-   title.
+   confirm that too. The card of the extension shows it as enabled, with the
+   mark of a development install beside its version, and the directory as its
+   source in the collapsed details.
 3. A rebuild, by `pnpm build` or by `pnpm dev` of the extension, reloads it
    once in the root frame and once in each cluster frame.
 
