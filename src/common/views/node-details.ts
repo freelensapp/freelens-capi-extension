@@ -41,9 +41,10 @@ import {
   UNREAD_WORDS,
 } from "./cluster-details";
 import { pausedByAnnotation, unreadWords } from "./cluster-tree";
+import { summaryTypeOf } from "./control-plane-cells";
 import { countOf, fieldsOf, listOf, metadataOf, nameOf, namespaceOf, ownersOf, textOf } from "./objects";
 import { readOnceAt } from "./read-state";
-import { contractReferenceOf, isClusterApiKind, objectReferenceOf } from "./references";
+import { contractReferenceOf, isClusterApiKind, isKubeadmControlPlane, objectReferenceOf } from "./references";
 import { isKamajiControlPlane, tenantRowOf } from "./tenant";
 import { addressOf } from "./tree-address";
 import {
@@ -70,7 +71,7 @@ import type { ShownAnnotations } from "./annotations";
 import type { ActivityCell, CountedUnit, HealthCell, Mark, Time } from "./cluster-cells";
 import type { Answer, ConditionView, Counter, MessageLineView, ToneSource } from "./cluster-details";
 import type { ClusterTree, NodeStatus, ObjectNode, Placement, ReferenceNode, TreeNode } from "./cluster-tree";
-import type { ContextObjects, MachineRow } from "./context";
+import type { ContextObjects, ControlPlaneRow, MachineRow } from "./context";
 import type { TenantRow } from "./tenant";
 import type { WordsCell } from "./tree-cells";
 import type { TreeRow } from "./tree-rows";
@@ -241,7 +242,7 @@ function hidesAnnotations(node: ObjectNode): boolean {
   return (
     (node.group === "bootstrap.cluster.x-k8s.io" &&
       (node.kind === "KubeadmConfig" || node.kind === "KubeadmConfigTemplate")) ||
-    (node.group === "controlplane.cluster.x-k8s.io" && node.kind === "KubeadmControlPlane") ||
+    isKubeadmControlPlane(node.group, node.kind) ||
     (node.group === CORE && (node.kind === "ClusterClass" || node.kind === "Cluster"))
   );
 }
@@ -327,7 +328,7 @@ function placeView(tree: ClusterTree, node: ObjectNode | ReferenceNode): PlaceVi
 
 // Status (P17)
 
-// The object whose status a section shows: a node of the tree, or the Machine of a row.
+// The object whose status a section shows: a node of the tree, or the object of a row.
 interface Subject {
   readonly group: string;
   readonly kind: string;
@@ -424,13 +425,17 @@ function statusSection(
   };
 }
 
-// The Status section of a Machine, from its row (SPEC-0008, "The details", 2; P1): the section of a node of the tree,
-// which the details of a Machine show alike over the list of its page, in the panel in the details of the host and in
-// the tree of its Cluster. What its health rests on is the condition that the model names, with its status, as the
-// details of a Cluster say it; `Ready` stands with its message also for a deleting Machine, to which the model gives
-// no health; and the phase carries `status.lastUpdated`, the instant at which it last changed (SPEC-0001, R2.40).
-export function machineStatusSection(row: MachineRow): NodeStatusSection {
-  const { machine, status, conditions } = row;
+// The Status section of the object of a row, which its page evaluated: the section of a node of the tree, where what
+// the health rests on is the condition that the model names, with its status, as the details of a Cluster say it, and
+// where the condition that sums the object up, of the type given, stands with its message also while the model gives
+// the object no health, as while it is deleting.
+function rowStatusSection(
+  subject: Subject,
+  summaryType: string,
+  row: Pick<MachineRow, "status" | "conditions" | "pending">,
+  cluster: ClusterObject | undefined,
+): NodeStatusSection {
+  const { status, conditions } = row;
   const { health } = status;
   const basis = health.health !== "none" && health.restsOn.form === "condition" ? health.restsOn : undefined;
   const restsOn =
@@ -439,31 +444,59 @@ export function machineStatusSection(row: MachineRow): NodeStatusSection {
       : basis.condition === undefined
         ? `${basis.type}, not written yet`
         : `${basis.type}: ${basis.condition.status ?? "N/A"}`;
-  const section = statusSection(
-    { group: CORE, kind: "Machine", name: nameOf(machine) ?? "", object: machine },
-    typeof row.cluster === "object" ? row.cluster.object : undefined,
-    { status, pending: row.pending },
-    { text: restsOn, tooltip: [] },
-  );
-  const ready =
-    conditions.state === "read" ? conditions.conditions.find((condition) => condition.type === "Ready") : undefined;
-  const since = parsedTimeOf(parseTime(fieldsOf(machine.status)?.lastUpdated));
+  const section = statusSection(subject, cluster, { status, pending: row.pending }, { text: restsOn, tooltip: [] });
+  const summary =
+    conditions.state === "read" ? conditions.conditions.find((condition) => condition.type === summaryType) : undefined;
 
   return {
     ...section,
     summary:
       section.summary ??
-      (ready === undefined
+      (summary === undefined
         ? undefined
         : {
-            type: ready.type,
-            status: ready.status,
-            reason: ready.reason,
-            since: parsedTimeOf(ready.lastTransitionTime),
-            lines: messageLines(ready.parsedMessage),
+            type: summary.type,
+            status: summary.status,
+            reason: summary.reason,
+            since: parsedTimeOf(summary.lastTransitionTime),
+            lines: messageLines(summary.parsedMessage),
           }),
+  };
+}
+
+// The Status section of a Machine, from its row (SPEC-0008, "The details", 2; P1): the section of a node of the tree,
+// which the details of a Machine show alike over the list of its page, in the panel in the details of the host and in
+// the tree of its Cluster. `Ready` sums a Machine up, and the phase carries `status.lastUpdated`, the instant at which
+// it last changed (SPEC-0001, R2.40).
+export function machineStatusSection(row: MachineRow): NodeStatusSection {
+  const { machine } = row;
+  const section = rowStatusSection(
+    { group: CORE, kind: "Machine", name: nameOf(machine) ?? "", object: machine },
+    "Ready",
+    row,
+    typeof row.cluster === "object" ? row.cluster.object : undefined,
+  );
+  const since = parsedTimeOf(parseTime(fieldsOf(machine.status)?.lastUpdated));
+
+  return {
+    ...section,
     phase: section.phase === undefined ? undefined : { ...section.phase, ...(since === undefined ? {} : { since }) },
   };
+}
+
+// The Status section of a control plane of the list, from its row (SPEC-0011, "The details of a KubeadmControlPlane",
+// 2): that of a node of the tree, with the condition that sums it up, `Available`, or `Ready` for one of another
+// provider that writes that one alone, and with the pause of the Cluster that names it (P2). It has no phase: a
+// KubeadmControlPlane writes none, and that of another provider is no field of the contract.
+export function controlPlaneStatusSection(row: ControlPlaneRow): NodeStatusSection {
+  const { group, kind, object, cluster } = row;
+
+  return rowStatusSection(
+    { group, kind, name: nameOf(object) ?? "", object },
+    summaryTypeOf(row),
+    row,
+    cluster.state === "named" ? cluster.object : undefined,
+  );
 }
 
 // The Machine of a node, with what the tree computed for it (SPEC-0008, P1): its row, and the nodes of the tree of the
@@ -640,12 +673,10 @@ function factsOf(
   const spec = fieldsOf(object.spec);
   const facts: Fact[] = [];
   const isCore = node.group === CORE;
-  const controlPlane =
-    (node.group === "controlplane.cluster.x-k8s.io" && node.kind === "KubeadmControlPlane") ||
-    node.role === "control-plane";
+  const kubeadm = isKubeadmControlPlane(node.group, node.kind);
+  const controlPlane = kubeadm || node.role === "control-plane";
 
   if (controlPlane || (isCore && ["MachineDeployment", "MachineSet", "MachinePool"].includes(node.kind))) {
-    const kubeadm = node.group === "controlplane.cluster.x-k8s.io" && node.kind === "KubeadmControlPlane";
     const unit = controlPlane ? controlPlaneNodeUnit(node) : "Machines";
 
     facts.push({

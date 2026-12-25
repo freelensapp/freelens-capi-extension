@@ -7,7 +7,8 @@
 // implementing, under the delegation for M2): the `Drawer` of the host, which the page of the MachinePools renders over
 // its list, open while the parameter `details` of the page names a MachinePool (SPEC-0004, P6). It shows, from the row
 // of the page alone, the metadata of the host, with the owners as text and the namespace as the namespace badge
-// (SPEC-0004, P32), and the Status section: the health, what it rests on in the word of SPEC-0010, P4, the source of
+// (SPEC-0004, P32), of `host-metadata.tsx`, which the minimal drawer of the control planes shows too (SPEC-0011, "Pull
+// requests", 1), and the Status section: the health, what it rests on in the word of SPEC-0010, P4, the source of
 // the tone, the activities, the condition `Available` with its message nested, the issues, the notes, in the words of
 // the list for a pool with no Machines (P4), and the failure fields of the deprecated status (SPEC-0003). The sections
 // of SPEC-0010, "The details", come with the second pull request, which replaces the body of this drawer and keeps its
@@ -28,7 +29,6 @@
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
 import { useEffect, useRef } from "react";
-import { annotationsOf } from "../../common/views/annotations";
 import { messageLines, noteWords, parsedTimeOf, toneSourceOf } from "../../common/views/cluster-details";
 import { detailsAddressOf } from "../../common/views/details-address";
 import { namespaceRead } from "../../common/views/read-state";
@@ -37,9 +37,7 @@ import { MarkView } from "../components/marks";
 import styles from "./cluster-details.module.scss";
 import {
   ActivityMarks,
-  AnnotationsRow,
   FailureRows,
-  HostMeta,
   IssuesRow,
   Lines,
   Marks,
@@ -49,8 +47,8 @@ import {
   ToneRow,
 } from "./cluster-details-v1beta2";
 import { focusBackLater, useDrawerClose } from "./drawer-focus";
+import { MetadataView } from "./host-metadata";
 
-import type { KubeObjectData } from "../../common/status/index";
 import type { MachinePoolRow } from "../../common/views/context";
 import type { DetailsAddress } from "../../common/views/details-address";
 import type { MachinePoolRowCells } from "../../common/views/machine-pool-cells";
@@ -59,7 +57,7 @@ import type { MachinePool } from "../api/machine-pool/machine-pool-v1beta2";
 import type { MessageLinks } from "./cluster-details-v1beta2";
 
 const {
-  Component: { Drawer, DrawerItem, DrawerTitle, NamespaceSelectBadge, WithTooltip },
+  Component: { Drawer, DrawerItem, DrawerTitle, WithTooltip },
 } = Renderer;
 
 const DETAILS_TEST_ID = "capi-machine-pool-details";
@@ -129,35 +127,6 @@ const NO_LINKS: MessageLinks = {
   openCluster: () => undefined,
   openNode: () => undefined,
 };
-
-// The metadata of the host, with the namespace as its badge, the owners as text, each where the host puts it
-// (SPEC-0004, P32), and the annotations in a row of their own, after the labels (SPEC-0005, P20).
-function MetadataView({ object }: { object: MachinePool }) {
-  const owners = object.getOwnerRefs();
-  const namespace = object.getNs();
-
-  return (
-    <div data-testid="capi-details-section-metadata">
-      <HostMeta object={object} shown={["creationTimestamp", "deletionTimestamp", "name"]} />
-      {namespace === undefined ? null : (
-        <DrawerItem name="Namespace" data-testid="capi-details-namespace">
-          <NamespaceSelectBadge namespace={namespace} />
-        </DrawerItem>
-      )}
-      <HostMeta object={object} shown={["labels"]} />
-      <AnnotationsRow annotations={annotationsOf(object as unknown as KubeObjectData)} />
-      <HostMeta object={object} shown={["finalizers"]} />
-      {owners.length === 0 ? null : (
-        <DrawerItem name="Controlled By" data-testid="capi-details-owners">
-          {owners.map((owner) => (
-            <p key={`${owner.kind}/${owner.name}`}>{`${owner.kind} ${owner.name}`}</p>
-          ))}
-        </DrawerItem>
-      )}
-      <HostMeta object={object} shown={["managedFields"]} />
-    </div>
-  );
-}
 
 // What the health of the pool rests on, as its Status cell says it (SPEC-0010, P4): the spinner of the host in the
 // place of the word of the counters, or of the sentence of the note, while the read of the field of P6 is pending.

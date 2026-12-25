@@ -3,20 +3,25 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// What the lists of two kinds share around their rows, the page of the Machines (SPEC-0008) and the page of the
-// MachinePools (SPEC-0010), in one place, so that a change of one of these rules is made once: the head of a column,
-// whether the cluster serves the kind of the page, from the registry of the host and its store of definitions, with
+// What the lists of the Machines (SPEC-0008), of the MachinePools (SPEC-0010) and of the control planes of every
+// provider (SPEC-0011) share, in one place, so that a change of one of these rules is made once. Around the rows: the
+// head of a column, whether the cluster serves a kind, from the registry of the host and its store of definitions, with
 // the state that the page shows before its list (SPEC-0004, P20), the chip of the filter by Cluster in the header of
 // the list (SPEC-0008, P2), and what the list says in the place of its rows when it is ready with none (SPEC-0008,
-// "Notes and deviations", the words of the Empty state; SPEC-0009, P15). Each takes the kind, the noun and the prefix
-// of the test ids of its page, and the class names of the stylesheet of its page, which keeps the rules.
+// "Notes and deviations", the words of the Empty state; SPEC-0009, P15). In the rows: the cells that the lists draw
+// alike, the Cluster, the activities, the health and the headline of the status, from what the cells of each page
+// compute (`src/common/views/`); the Status of a MachinePool is a cell of its own (SPEC-0010, "The list"). Each takes
+// the kind, the noun or the words that are of its page, the prefix of the test ids of its page, and the class names of
+// the stylesheet of its page, which keeps the rules.
 
 import { Renderer } from "@freelensapp/extensions";
-import { availabilityOf, CLUSTER_GROUP } from "../../common/views/availability";
+import { availabilityOf, CLUSTER_GROUP, CLUSTER_VERSION } from "../../common/views/availability";
+import { Instant, MarkLine, MarksCell, MarkView, ReadOnce } from "../components/marks";
 
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import type { Availability } from "../../common/views/availability";
+import type { ActivityCell, HealthCell, StatusCell } from "../../common/views/cluster-cells";
 import type { DetailsAddress } from "../../common/views/details-address";
 
 const {
@@ -38,55 +43,67 @@ export function head(title: string, testId: string) {
   );
 }
 
-// The versions of the group of Cluster API at which the host registered an API of a kind, from its registry, which
-// sends no request (SPEC-0004, P20).
-function versionsOf(kind: string): string[] {
+// The versions of its group at which the host registered an API of a kind, from its registry, which sends no request
+// (SPEC-0004, P20).
+function versionsOf(kind: string, group: string): string[] {
   const versions: string[] = [];
 
   Renderer.K8sApi.apiManager.getApi((api) => {
     const apiVersion = api.apiVersionWithGroup ?? "";
 
-    if (api.kind === kind && apiVersion.startsWith(`${CLUSTER_GROUP}/`)) {
-      versions.push(apiVersion.slice(CLUSTER_GROUP.length + 1));
-    }
+    if (api.kind === kind && apiVersion.startsWith(`${group}/`)) versions.push(apiVersion.slice(group.length + 1));
     return false;
   });
   return versions;
 }
 
 // Whether the cluster serves a kind of Cluster API at `v1beta2`, in the four cases of SPEC-0004, P20, from the APIs
-// that the host registers and from its store of definitions, by the name of the definition of the kind (SPEC-0001, A2).
-export function kindAvailability(kind: string, definitionName: string): Availability {
+// that the host registers and from its store of definitions, by the name of the definition of the kind (SPEC-0001, A2);
+// the group is that of the Clusters unless the kind has another, as the KubeadmControlPlane has.
+export function kindAvailability(kind: string, definitionName: string, group = CLUSTER_GROUP): Availability {
   const store = Renderer.K8sApi.crdStore;
 
   return availabilityOf({
     definitions: store.failedLoading ? "failed" : store.isLoaded ? "loaded" : "loading",
     hasClusterDefinition: store.items.some((definition) => definition.getName() === definitionName),
-    clusterVersions: versionsOf(kind),
+    clusterVersions: versionsOf(kind, group),
   });
 }
 
 // A case of SPEC-0004, P20 in which the page shows no list.
 export type NotListed = Exclude<Availability, { state: "list" }>;
 
-// What a state before the list says (SPEC-0004, P20), for a kind and its plural.
+// That a cluster serves a kind at older versions alone (SPEC-0004, P20), for its plural and its group, as one text:
+// the page of the control planes says it of the KubeadmControlPlanes in a notice over its list (SPEC-0011, "The page
+// and its sidebar entry").
+export function olderVersionWords(versions: readonly string[], noun: string, group = CLUSTER_GROUP): string {
+  return `This cluster serves ${noun} at ${versions.join(", ")} alone, which this extension does not read: it reads ${group}/${CLUSTER_VERSION}, which came with Cluster API v1.11`;
+}
+
+// What a state before the list says (SPEC-0004, P20), for a kind of the group of the Clusters and its plural.
 export function kindAvailabilityWords(state: NotListed, kind: string, noun: string): ReactNode {
+  const served = `${CLUSTER_GROUP}/${CLUSTER_VERSION}`;
+
   switch (state.state) {
     case "checking":
       return "Checking whether this cluster serves Cluster API";
     case "not-installed":
       return (
         <>
-          Cluster API is not installed in this cluster: it serves no {kind} at <code>cluster.x-k8s.io/v1beta2</code>
+          Cluster API is not installed in this cluster: it serves no {kind} at <code>{served}</code>
         </>
       );
-    case "older":
+    case "older": {
+      const [before, after] = olderVersionWords(state.versions, noun).split(served);
+
       return (
         <>
-          This cluster serves {noun} at {state.versions.join(", ")} alone, which this extension does not read: it reads{" "}
-          <code>cluster.x-k8s.io/v1beta2</code>, which came with Cluster API v1.11
+          {before}
+          <code>{served}</code>
+          {after}
         </>
       );
+    }
   }
 }
 
@@ -195,5 +212,156 @@ export function FilterEmptyWords({
         ? `The namespace ${filter.namespace} of the Cluster ${filter.name} is not selected in the namespace filter, so the page has not read its ${noun}.`
         : `The ${noun} of the namespace ${filter.namespace} could not be read, and are held back until a load of them ends well.`}
     </div>
+  );
+}
+
+// The lines of a tooltip, each on a line of its own.
+export function TooltipLines({ lines }: { lines: readonly string[] }) {
+  return (
+    <>
+      {lines.map((line, index) => (
+        <div key={`line-${index}`}>{line}</div>
+      ))}
+    </>
+  );
+}
+
+// The Cluster of a row (SPEC-0008, SPEC-0010 and SPEC-0011, "The list", Cluster): a link to its details on the page of
+// the Clusters when the view read it (SPEC-0004, P6), else text, with why in the tooltip (SPEC-0004, P18). With no
+// tooltip the host gives the cell its own text, whole. A click on the link stops at it, so that it opens no details of
+// its row.
+export function ClusterView({
+  cell,
+  tooltip,
+  open,
+  testIdPrefix,
+  classes,
+}: {
+  cell: { readonly text: string; readonly link: boolean };
+  tooltip: ReactElement | string | undefined;
+  open: () => void;
+  testIdPrefix: string;
+  classes: { readonly nameButton: string; readonly link: string };
+}) {
+  return (
+    <WithTooltip tooltip={tooltip} expandable={false} data-testid={`${testIdPrefix}-cluster`}>
+      {cell.link ? (
+        <button
+          type="button"
+          className={`${classes.nameButton} ${classes.link}`}
+          data-testid={`${testIdPrefix}-cluster-link`}
+          onClick={(event) => {
+            event.stopPropagation();
+            open();
+          }}
+        >
+          {cell.text}
+        </button>
+      ) : (
+        cell.text
+      )}
+    </WithTooltip>
+  );
+}
+
+// The activities of a row, on one line, with every activity, its state, its duration and why one is Unknown in the
+// tooltip of the cell (SPEC-0004, P7; SPEC-0028, P9).
+export function ActivityView({ cell, testIdPrefix }: { cell: ActivityCell; testIdPrefix: string }) {
+  return (
+    <MarksCell
+      tooltip={cell.marks.map((mark, index) => <MarkLine key={`${mark.word}-${index}`} mark={mark} />)}
+      data-testid={`${testIdPrefix}-activities`}
+    >
+      {cell.marks.map((mark, index) => (
+        <MarkView key={`${mark.word}-${index}`} mark={mark} data-testid={`${testIdPrefix}-activity`} />
+      ))}
+    </MarksCell>
+  );
+}
+
+// The health of a row, on one line, with the word stale, and all of it in the tooltip of the cell, each cause of stale
+// with when it began (SPEC-0004, P12), then what the page adds to it, its `children`; N/A for an object to which the
+// model gives no health, as one that is deleting, with why, in the words of its page, in the tooltip.
+export function ConditionView({
+  cell,
+  none,
+  testIdPrefix,
+  children,
+}: {
+  cell: HealthCell;
+  none: ReactElement | string;
+  testIdPrefix: string;
+  children?: ReactNode;
+}) {
+  if (cell.mark === undefined) {
+    return (
+      <WithTooltip tooltip={none} expandable={false} data-testid={`${testIdPrefix}-health`}>
+        N/A
+      </WithTooltip>
+    );
+  }
+
+  const tooltip = (
+    <>
+      <MarkLine mark={cell.mark} />
+      {cell.stale.map((cause) => (
+        <div key={cause.cause}>
+          {`Stale: ${cause.cause}`}
+          {cause.detail === undefined ? null : `, ${cause.detail}`}
+          {cause.since === undefined ? null : (
+            <>
+              {", since "}
+              <Instant since={cause.since} />
+            </>
+          )}
+          <ReadOnce at={cause.readOnce} />
+        </div>
+      ))}
+      {children}
+    </>
+  );
+
+  return (
+    <MarksCell tooltip={tooltip} data-testid={`${testIdPrefix}-condition`}>
+      <MarkView mark={cell.mark} data-testid={`${testIdPrefix}-health`} />
+      {cell.stale.length === 0 ? null : (
+        <MarkView mark={{ word: "stale", tone: "vague" }} data-testid={`${testIdPrefix}-stale`} />
+      )}
+    </MarksCell>
+  );
+}
+
+// The Status of a row whose object has a condition that sums it up: the headline of the message of that condition, else
+// its reason, with the whole message in the tooltip, each line as the project nests it (SPEC-0004, P11); N/A while the
+// object writes no such condition, with why, in the words of its page, in the tooltip.
+export function HeadlineView({
+  cell,
+  none,
+  testIdPrefix,
+  classes,
+}: {
+  cell: StatusCell;
+  none: string | undefined;
+  testIdPrefix: string;
+  classes: { readonly tooltip: string };
+}) {
+  const tooltip = cell.reported ? (
+    <div className={classes.tooltip}>
+      {cell.lines.length === 0
+        ? cell.text
+        : cell.lines.map((line, index) => (
+            <div key={`line-${index}`} style={{ paddingLeft: `${line.indentation / 2}em` }}>
+              {line.text}
+            </div>
+          ))}
+    </div>
+  ) : (
+    none
+  );
+
+  return (
+    <WithTooltip tooltip={tooltip} expandable={false} data-testid={`${testIdPrefix}-status`}>
+      {cell.text}
+    </WithTooltip>
   );
 }

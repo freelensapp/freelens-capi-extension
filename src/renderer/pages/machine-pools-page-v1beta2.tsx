@@ -47,7 +47,6 @@ import { contractReferenceOf, targetReadOf } from "../../common/views/references
 import { MACHINE_POOL_WORDS } from "../../common/views/words";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { MachinePool } from "../api/machine-pool/machine-pool-v1beta2";
-import { Instant, MarkLine, MarksCell, MarkView, ReadOnce } from "../components/marks";
 import { NoticeView } from "../components/notice";
 import { MachinePoolDetailsDrawer, machinePoolDrawerStateOf } from "../details/machine-pool-details-drawer";
 import { DefinitionReads } from "../reads/definitions";
@@ -57,13 +56,17 @@ import { machinePoolPageKinds, machinePoolsKind, storeOfModel } from "../reads/p
 import { holdProvidersRead, providersObjects } from "../reads/providers-read";
 import { noticeKindsOf, objectsOf, PENDING_RANK, replaceCount } from "./clusters-page-v1beta2";
 import {
+  ActivityView,
   ClusterChip,
+  ClusterView,
+  ConditionView,
   head as columnHead,
   FilterEmptyWords,
   kindAvailability,
   kindAvailabilityWords,
   PageState,
   SEARCH,
+  TooltipLines,
 } from "./kind-list";
 import styles from "./machine-pools-page.module.scss";
 import { CLUSTERS_PAGE } from "./page-ids";
@@ -97,10 +100,11 @@ export const PAGE_TITLE = MachinePool.crd.title;
 // The definition of MachinePools, by its name (SPEC-0001, A2).
 const MACHINE_POOL_DEFINITION = "machinepools.cluster.x-k8s.io";
 
-// The prefix of the test ids of the page, and the test id of a cell of a row.
+// The prefix of the test ids of the page, and that of the cells of a row.
 const PAGE_TEST_ID = "capi-machine-pools";
+const CELL_TEST_ID = "capi-machine-pool";
 
-// The title of a column, as the lists of two kinds make it (`kind-list.tsx`).
+// The title of a column, as the lists that share `kind-list.tsx` make it.
 function head(title: string) {
   return columnHead(title, `${PAGE_TEST_ID}-head`);
 }
@@ -131,6 +135,8 @@ const CLASSES = {
   state: styles.state,
   chip: styles.chip,
   chipText: styles.chipText,
+  nameButton: styles.nameButton,
+  link: styles.link,
 };
 
 // A state before the list, in the place of the layout, under the title of the page (SPEC-0004, P20).
@@ -312,42 +318,7 @@ export class MachinePoolListModel {
 
 // The test id of a cell of a row, by its column.
 function cellId(cell: string): string {
-  return `capi-machine-pool-${cell}`;
-}
-
-// The lines of a tooltip, each on a line of its own.
-function TooltipLines({ lines }: { lines: readonly string[] }) {
-  return (
-    <>
-      {lines.map((line, index) => (
-        <div key={`line-${index}`}>{line}</div>
-      ))}
-    </>
-  );
-}
-
-// The Cluster of a MachinePool (SPEC-0010, "The list", Cluster): a link to its details on the page of the Clusters when
-// the view read it (SPEC-0004, P6), else text, with why in the tooltip (SPEC-0004, P18).
-function ClusterView({ cell, open }: { cell: MachinePoolRowCells["cluster"]; open: () => void }) {
-  return (
-    <WithTooltip tooltip={cell.tooltip} expandable={false} data-testid={cellId("cluster")}>
-      {cell.link ? (
-        <button
-          type="button"
-          className={`${styles.nameButton} ${styles.link}`}
-          data-testid={cellId("cluster-link")}
-          onClick={(event) => {
-            event.stopPropagation();
-            open();
-          }}
-        >
-          {cell.text}
-        </button>
-      ) : (
-        cell.text
-      )}
-    </WithTooltip>
-  );
+  return `${CELL_TEST_ID}-${cell}`;
 }
 
 // The Replicas of a MachinePool (SPEC-0010, "The list", Replicas; P4): the available of the desired, and in the
@@ -420,73 +391,6 @@ function VersionView({ cell, pending }: { cell: MachinePoolRowCells["version"]; 
     <WithTooltip tooltip={tooltip} expandable={false} data-testid={cellId("version")}>
       {cell.text}
     </WithTooltip>
-  );
-}
-
-// The activities, on one line, with every activity, its state and its duration in the tooltip of the cell, and why
-// the activity of a pool reads Unknown (SPEC-0010, "The list", Activity).
-function ActivityView({ cell }: { cell: MachinePoolRowCells["activity"] }) {
-  return (
-    <MarksCell
-      tooltip={cell.marks.map((mark, index) => (
-        <div key={`${mark.word}-${index}`}>
-          <MarkLine mark={mark} />
-        </div>
-      ))}
-      data-testid={cellId("activities")}
-    >
-      {cell.marks.map((mark, index) => (
-        <MarkView key={`${mark.word}-${index}`} mark={mark} data-testid={cellId("activity")} />
-      ))}
-    </MarksCell>
-  );
-}
-
-// The health, on one line, with the word stale, and all of it in the tooltip of the cell, each cause of stale with
-// when it began (SPEC-0004, P12), then the note of the model in the words of P4, the spinner of the host in its place
-// while the read of the field of P6 is pending; N/A for a deleting pool, with "No health: the MachinePool is deleting"
-// (P17).
-function ConditionView({ cell }: { cell: MachinePoolRowCells["health"] }) {
-  if (cell.mark === undefined) {
-    return (
-      <WithTooltip
-        tooltip={cell.tooltip.length === 0 ? "No health" : cell.tooltip.join("\n")}
-        expandable={false}
-        data-testid={cellId("health")}
-      >
-        N/A
-      </WithTooltip>
-    );
-  }
-
-  const tooltip = (
-    <>
-      <MarkLine mark={cell.mark} />
-      {cell.stale.map((cause) => (
-        <div key={cause.cause}>
-          {`Stale: ${cause.cause}`}
-          {cause.detail === undefined ? null : `, ${cause.detail}`}
-          {cause.since === undefined ? null : (
-            <>
-              {", since "}
-              <Instant since={cause.since} />
-            </>
-          )}
-          <ReadOnce at={cause.readOnce} />
-        </div>
-      ))}
-      <TooltipLines lines={cell.tooltip} />
-      {cell.notePending ? <Spinner data-testid={cellId("note-pending")} /> : null}
-    </>
-  );
-
-  return (
-    <MarksCell tooltip={tooltip} data-testid={cellId("condition")}>
-      <MarkView mark={cell.mark} data-testid={cellId("health")} />
-      {cell.stale.length === 0 ? null : (
-        <MarkView mark={{ word: "stale", tone: "vague" }} data-testid={cellId("stale")} />
-      )}
-    </MarksCell>
   );
 }
 
@@ -834,15 +738,39 @@ const MachinePoolsList = observer(({ poolStore, details, cluster, extension }: M
             </WithTooltip>,
             <NamespaceSelectBadge namespace={namespace} />,
             cells === undefined ? null : (
-              <ClusterView cell={cells.cluster} open={() => openCluster(namespace, cells.cluster.text)} />
+              <ClusterView
+                cell={cells.cluster}
+                tooltip={cells.cluster.tooltip}
+                open={() => openCluster(namespace, cells.cluster.text)}
+                testIdPrefix={CELL_TEST_ID}
+                classes={CLASSES}
+              />
             ),
             cells === undefined ? null : <ReplicasView cell={cells.replicas} />,
             cells === undefined ? null : <NodesView cell={cells.nodes} />,
             cells === undefined ? null : (
               <VersionView cell={cells.version} pending={cells.replicas.word === "pending"} />
             ),
-            cells === undefined || cells.pending ? <Spinner /> : <ActivityView cell={cells.activity} />,
-            cells === undefined || cells.pending ? <Spinner /> : <ConditionView cell={cells.health} />,
+            cells === undefined || cells.pending ? (
+              <Spinner />
+            ) : (
+              <ActivityView cell={cells.activity} testIdPrefix={CELL_TEST_ID} />
+            ),
+            // After the health and its causes of stale, the note of the model in the words of P4, the spinner of the
+            // host in its place while the read of the field of P6 is pending; N/A for a deleting pool, with "No health:
+            // the MachinePool is deleting" (P17).
+            cells === undefined || cells.pending ? (
+              <Spinner />
+            ) : (
+              <ConditionView
+                cell={cells.health}
+                none={cells.health.tooltip.length === 0 ? "No health" : cells.health.tooltip.join("\n")}
+                testIdPrefix={CELL_TEST_ID}
+              >
+                <TooltipLines lines={cells.health.tooltip} />
+                {cells.health.notePending ? <Spinner data-testid={cellId("note-pending")} /> : null}
+              </ConditionView>
+            ),
             cells === undefined || cells.pending ? <Spinner /> : <StatusView cell={cells.status} />,
             <KubeObjectAge object={pool} />,
           ];

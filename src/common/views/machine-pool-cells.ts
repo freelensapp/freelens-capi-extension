@@ -29,7 +29,7 @@ const LAST = "\uffff";
 // "false" (SPEC-0010, P7, fact 5; SPEC-0003, P20), the labels that a topology gives the pools that it owns (SPEC-0001,
 // R4.50 to R4.52), and the two annotations of the bounds of an autoscaler (api/core/v1beta2/common_types.go:195, 205).
 const REPLICAS_MANAGED_BY = "cluster.x-k8s.io/replicas-managed-by";
-const TOPOLOGY_OWNED = "topology.cluster.x-k8s.io/owned";
+export const TOPOLOGY_OWNED = "topology.cluster.x-k8s.io/owned";
 const TOPOLOGY_POOL_NAME = "topology.cluster.x-k8s.io/pool-name";
 const AUTOSCALER_MIN = "cluster.x-k8s.io/cluster-api-autoscaler-node-group-min-size";
 const AUTOSCALER_MAX = "cluster.x-k8s.io/cluster-api-autoscaler-node-group-max-size";
@@ -405,9 +405,19 @@ export interface PoolVersionCell {
 }
 
 export function versionCell(pool: KubeObjectData, word: CountersWord): PoolVersionCell {
-  const written = textOf(fieldsOf(fieldsOf(fieldsOf(pool.spec)?.template)?.spec)?.version);
+  return versionCellOf(
+    textOf(fieldsOf(fieldsOf(fieldsOf(pool.spec)?.template)?.spec)?.version),
+    fieldsOf(pool.status)?.versions,
+    word,
+  );
+}
+
+// The same cell from the version wanted and the entries of `status.versions`, as written, with the word of what they
+// count: the list of the control planes shows its versions by it too, in the order and by the comparison of P5
+// (SPEC-0011, P8).
+export function versionCellOf(written: string | undefined, versions: unknown, word: CountersWord): PoolVersionCell {
   const wanted = written === undefined || written === "" ? undefined : written;
-  const entries = listOf(fieldsOf(pool.status)?.versions).flatMap((entry) => {
+  const entries = listOf(versions).flatMap((entry) => {
     const version = textOf(fieldsOf(entry)?.version);
 
     return version === undefined || version === "" ? [] : [{ version, replicas: countOf(fieldsOf(entry)?.replicas) }];

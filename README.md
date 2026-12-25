@@ -15,8 +15,9 @@ planes and providers, in [Freelens](https://freelens.app).
 
 It is in development and has no release yet. It reads, and writes nothing.
 
-In the sidebar of a cluster, the entry "Cluster API" has four children,
-"Management Cluster", "Workload Clusters", "Machines" and "Machine Pools".
+In the sidebar of a cluster, the entry "Cluster API" has five children,
+"Management Cluster", "Workload Clusters", "Machines", "Machine Pools" and
+"Control Planes".
 
 "Management Cluster" is the overview of the management cluster, live, on one
 page. Under the namespace filter of its header it counts the Clusters, their
@@ -75,6 +76,12 @@ says why, with the permission it takes.
 | v1beta2     | `Machine`     | Namespaced | The Machines of the workload clusters: a page with their list and details     |
 | v1beta2     | `MachinePool` | Namespaced | The MachinePools of the workload clusters: a page with their list and details |
 
+### controlplane.cluster.x-k8s.io
+
+| API Version | Kind                  | Scope      | Description                                                                                                                                        |
+| ----------- | --------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v1beta2     | `KubeadmControlPlane` | Namespaced | The kubeadm control planes of the workload clusters: a page with their list and details, which lists the control planes of the other providers too |
+
 The definitions are those of the release of Cluster API, which `clusterctl
 init` or the Cluster API Operator installs. To try the extension, the demo
 cluster of the test environment runs Cluster API with two workload clusters on
@@ -104,18 +111,19 @@ the whole cluster:
 | The control plane and the infrastructure cluster that a Cluster names, of any provider          | the group of each provider      | the plural of each kind                                                                                  |
 
 Every view, the overview, the page of the Clusters, the details of a Cluster,
-the tree of a Cluster, the page of the Machines, the details of a Machine and
-the page of the MachinePools, also reads, over the whole cluster and whatever
-namespaces the filter selects, what tells whether the controller of each
-provider runs: the Deployments that carry the label `cluster.x-k8s.io/provider`,
-of which it reads the label and the availability alone, and the objects of the
-Cluster API Operator; and the overview, for the versions, the types and the
-namespaces of the providers, the `Provider` objects of `clusterctl`, the
-inventory that `clusterctl` writes as it installs them, which no other view
-reads. It reads them once for all the views of a cluster, and keeps of a
-Deployment its name, its namespace, its `uid`, its `resourceVersion`, its
-`selfLink`, its labels, and of its status its `Available` condition and the
-counts of its replicas. Each needs `list` and `watch` over the whole cluster:
+the tree of a Cluster, the page of the Machines, the details of a Machine, the
+page of the MachinePools and the page of the control planes, also reads, over
+the whole cluster and whatever namespaces the filter selects, what tells whether
+the controller of each provider runs: the Deployments that carry the label
+`cluster.x-k8s.io/provider`, of which it reads the label and the availability
+alone, and the objects of the Cluster API Operator; and the overview, for the
+versions, the types and the namespaces of the providers, the `Provider` objects
+of `clusterctl`, the inventory that `clusterctl` writes as it installs them,
+which no other view reads. It reads them once for all the views of a cluster,
+and keeps of a Deployment its name, its namespace, its `uid`, its
+`resourceVersion`, its `selfLink`, its labels, and of its status its `Available`
+condition and the counts of its replicas. Each needs `list` and `watch` over the
+whole cluster:
 
 | Read                                                                     | Group                         | Resources                                                                                                                                                 |
 | ------------------------------------------------------------------------ | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -208,6 +216,40 @@ reference names a KubeadmConfig, which Cluster API never writes, whose kind is
 then read as the control plane or the infrastructure cluster that the Cluster
 names.
 
+The page of the control planes reads these, in the namespaces that the
+namespace filter selects, or over the whole cluster when it selects every
+namespace, each needing `get`, `list` and `watch` there:
+
+| Read                                                                                               | Group                           | Resources                         |
+| -------------------------------------------------------------------------------------------------- | ------------------------------- | --------------------------------- |
+| The KubeadmControlPlanes, rows of the page                                                         | `controlplane.cluster.x-k8s.io` | `kubeadmcontrolplanes`            |
+| The control planes of the other providers that the Clusters name, rows of the page                 | the group of each provider      | the plural of each kind           |
+| The Clusters, which name the control planes                                                        | `cluster.x-k8s.io`              | `clusters`                        |
+| What the status of a control plane rests on beside its Cluster: its Machines and its health checks | `cluster.x-k8s.io`              | `machines`, `machinehealthchecks` |
+
+Only the reference of a Cluster tells that an object of another provider is a
+control plane, so the page reads the kind of one when a Cluster that it read
+names it, and lists the objects that the Clusters name. Of the Cluster that
+names a control plane it also reads the replicas that its topology asks of the
+control plane, which say who sets them. Without the Clusters, the page finds no
+control plane of another provider, and the KubeadmControlPlanes keep their
+rows: the Cluster of each is the text of its label
+`cluster.x-k8s.io/cluster-name`, when it has one, the pause of that Cluster is
+not read, and who sets the replicas reads "Not read." where the topology would
+tell. Without the KubeadmControlPlanes, or without the kind of another
+provider, the list holds none of them. Without the Machines, the rows keep what
+the control plane itself reports, and the activities that rest on the Machines
+read Unknown. The page says each such read over its list, or in the place of
+the rows when it has none, with the message of the cluster and the permission.
+
+The list of the KubeadmControlPlanes returns each object whole, and with it, in
+clear, the kubeadm configuration of its spec, which can hold the content of
+files, join tokens and the hashes of passwords: the extension types no field of
+that configuration, and no view reads or shows one. The page lists no
+KubeadmControlPlaneTemplate and no KubeadmConfig, but for a Cluster whose own
+reference names one of them, which Cluster API never writes, whose kind is then
+read as the control plane that the Cluster names.
+
 The details of a Cluster whose control plane is a KamajiControlPlane, and the
 details of the node of that control plane in the tree, link its tenant, the
 TenantControlPlane that the Kamaji control plane provider makes for it: the
@@ -252,7 +294,9 @@ KubeadmConfig left out; without it, the bootstrap object or the infrastructure
 machine shows as text and says why. The page of the MachinePools reads the
 definition of the kind of each infrastructure pool that its pools name the same
 way; without it, the counters of a pool read in replicas, and their tooltip
-says why.
+says why. The page of the control planes reads the definition of each kind of
+another provider that the Clusters name as their control plane the same way;
+without it, the list holds no control plane of that kind, and says why.
 A read refused in some namespaces leaves out what it could not read and says
 so, with the message of the cluster and the permission it
 takes; in the tree, the nodes of a kind that cannot be read say so, under a

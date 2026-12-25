@@ -27,6 +27,7 @@ import {
 import { noteWords } from "./cluster-details";
 import { kindWords, unreadWords } from "./cluster-tree";
 import { countOf, fieldsOf, listOf, textOf } from "./objects";
+import { isKubeadmControlPlane } from "./references";
 import { countWords, nodeWords, VIRTUAL_NAMES } from "./tree-rows";
 import { ROLE_WORDS } from "./words";
 
@@ -243,8 +244,9 @@ export function replicaCounters(object: KubeObjectData, contract?: string): Repl
 }
 
 // The available of the desired, as `2/3`, with every counter in the tooltip in the unit of what it counts (SPEC-0028,
-// P10); a counter that is not written is N/A.
-function replicasOf(object: KubeObjectData, contract?: string, unit: CountedUnit = "Machines"): WordsCell {
+// P10), the desired on its first line; a counter that is not written is N/A. The list of the control planes shows the
+// same cell (SPEC-0011, P8).
+export function replicasOf(object: KubeObjectData, contract?: string, unit: CountedUnit = "Machines"): WordsCell {
   const counters = replicaCounters(object, contract);
   const available = counters[3].count;
   const desired = counters[0].count;
@@ -261,13 +263,11 @@ function replicasOf(object: KubeObjectData, contract?: string, unit: CountedUnit
   };
 }
 
-// What the counters of the node of a control plane count (SPEC-0028, P10): Machines for a KubeadmControlPlane and for
-// an object with `spec.machineTemplate`, replicas otherwise, the tree having read the object.
-export function controlPlaneNodeUnit(node: ObjectNode): CountedUnit {
-  return (node.group === "controlplane.cluster.x-k8s.io" && node.kind === "KubeadmControlPlane") ||
-    hasMachineTemplate(node.object)
-    ? "Machines"
-    : "replicas";
+// What the counters of the node of a control plane, or of a row of the list of the control planes, count (SPEC-0028,
+// P10; SPEC-0011, P8): Machines for a KubeadmControlPlane and for an object with `spec.machineTemplate`, replicas
+// otherwise, the view having read the object.
+export function controlPlaneNodeUnit(node: Pick<ObjectNode, "group" | "kind" | "object">): CountedUnit {
+  return isKubeadmControlPlane(node.group, node.kind) || hasMachineTemplate(node.object) ? "Machines" : "replicas";
 }
 
 // The control plane that the Cluster of the tree names, as the tree read it: its object, its read still loading, or
@@ -302,10 +302,7 @@ function machineReplicas(conditions: ConditionsResult | undefined): WordsCell {
 }
 
 function isControlPlane(node: ObjectNode): boolean {
-  return (
-    (node.group === "controlplane.cluster.x-k8s.io" && node.kind === "KubeadmControlPlane") ||
-    node.role === "control-plane"
-  );
+  return isKubeadmControlPlane(node.group, node.kind) || node.role === "control-plane";
 }
 
 const CORE = "cluster.x-k8s.io";

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { providerRows } from "../../../common/views/overview-providers";
+import { KubeadmControlPlane } from "../kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine } from "../machine/machine-v1beta2";
 import { MachinePool } from "../machine-pool/machine-pool-v1beta2";
 import * as contextModels from "./context-models";
@@ -19,7 +20,6 @@ import {
   IPAMProvider,
   KubeadmConfig,
   KubeadmConfigTemplate,
-  KubeadmControlPlane,
   MachineDeployment,
   MachineHealthCheck,
   MachineSet,
@@ -35,7 +35,6 @@ import type {
   ClusterResourceSetObject,
   IPAddressClaimObject,
   KubeadmConfigObject,
-  KubeadmControlPlaneObject,
   KubeObjectData,
   MachineDeploymentObject,
   MachineHealthCheckObject,
@@ -129,7 +128,7 @@ describe("the models of the context (P1)", () => {
     },
   );
 
-  it("are the fourteen kinds of What the view reads, the seven of the operator among them, the Machine and the MachinePool each from its own module (SPEC-0008; SPEC-0010)", () => {
+  it("are the fourteen kinds of What the view reads, the seven of the operator among them, the Machine, the MachinePool and the KubeadmControlPlane each from its own module (SPEC-0008; SPEC-0010; SPEC-0011)", () => {
     expect(CONTEXT_MODELS.map((model) => model.kind)).toEqual([
       "Machine",
       "MachineSet",
@@ -148,17 +147,21 @@ describe("the models of the context (P1)", () => {
     ]);
   });
 
-  it("hold the Machine and the MachinePool of the modules of their views, and export a model of neither (SPEC-0008; SPEC-0010, Changes to the approved specs)", () => {
+  it("hold the Machine, the MachinePool and the KubeadmControlPlane of the modules of their views, and export a model of none (SPEC-0008; SPEC-0010; SPEC-0011, Changes to the approved specs)", () => {
     expect(CONTEXT_MODELS[0]).toBe(Machine);
     expect(CONTEXT_MODELS[3]).toBe(MachinePool);
-    expect(Object.keys(contextModels).filter((name) => /^Machine(Pool)?(Api|Store)?$/.test(name))).toEqual([]);
+    expect(CONTEXT_MODELS[4]).toBe(KubeadmControlPlane);
+    expect(
+      Object.keys(contextModels).filter((name) =>
+        /^(?:Machine|MachinePool|KubeadmControlPlane)(?:Api|Store)?$/.test(name),
+      ),
+    ).toEqual([]);
   });
 
-  it("fit the input of the rule of each in SPEC-0003, the Machine's and the MachinePool's checked with their own models", () => {
+  it("fit the input of the rule of each in SPEC-0003, those of the Machine, the MachinePool and the KubeadmControlPlane checked with their own models", () => {
     const inputs = [
       (object: MachineSet): MachineSetObject => object,
       (object: MachineDeployment): MachineDeploymentObject => object,
-      (object: KubeadmControlPlane): KubeadmControlPlaneObject => object,
       (object: MachineHealthCheck): MachineHealthCheckObject => object,
       (object: ClusterClass): ClusterClassObject => object,
       (object: CoreProvider): OperatorProviderObject => object,
@@ -170,7 +173,7 @@ describe("the models of the context (P1)", () => {
       (object: RuntimeExtensionProvider): OperatorProviderObject => object,
     ];
 
-    expect(inputs).toHaveLength(12);
+    expect(inputs).toHaveLength(11);
   });
 });
 
@@ -257,73 +260,6 @@ describe("the models of the tree (SPEC-0005, P6)", () => {
     const template: KubeadmConfigTemplate["spec"]["template"] = undefined;
 
     expect([none, files, template]).toEqual([[true, true], undefined, undefined]);
-  });
-
-  it("type of the spec of a KubeadmControlPlane its replicas, its version, the template of its Machines and its rollout alone (SPEC-0001, A3, R3.36; SPEC-0008, P5)", () => {
-    const exactly: Same<keyof KubeadmControlPlane["spec"], "replicas" | "version" | "machineTemplate" | "rollout"> =
-      true;
-    const reference: Same<
-      KubeadmControlPlane["spec"]["machineTemplate"]["spec"]["infrastructureRef"],
-      ContractVersionedObjectReference
-    > = true;
-    const onlyTheReference: [
-      Same<keyof KubeadmControlPlane["spec"]["machineTemplate"], "spec">,
-      Same<keyof KubeadmControlPlane["spec"]["machineTemplate"]["spec"], "infrastructureRef">,
-    ] = [true, true];
-
-    // @ts-expect-error: the spec of the model holds no configuration of kubeadm
-    const configuration: KubeadmControlPlane["spec"]["kubeadmConfigSpec"] = undefined;
-
-    expect([exactly, reference, onlyTheReference, configuration]).toEqual([true, true, [true, true], undefined]);
-  });
-
-  // The case of SPEC-0008, "Tests", "Unit": the model of the KubeadmControlPlane types
-  // `spec.rollout.before.certificatesExpiryDays` and no other new field of its spec (P5), and the plain data of the
-  // status model, through which the details of a Machine read it, the same.
-  it("type of the rollout of a KubeadmControlPlane the days before the expiry of the certificates alone, a number that may be unset (SPEC-0008, P5)", () => {
-    type Rollout = NonNullable<KubeadmControlPlane["spec"]["rollout"]>;
-    type Before = NonNullable<Rollout["before"]>;
-    type PlainRollout = NonNullable<KubeadmControlPlaneObject["spec"]["rollout"]>;
-
-    const only: [
-      Same<keyof Rollout, "before">,
-      Same<keyof Before, "certificatesExpiryDays">,
-      Same<Before["certificatesExpiryDays"], number | undefined>,
-    ] = [true, true, true];
-    const plain: [
-      Same<keyof KubeadmControlPlaneObject["spec"], "replicas" | "version" | "rollout">,
-      Same<keyof PlainRollout, "before">,
-      Same<keyof NonNullable<PlainRollout["before"]>, "certificatesExpiryDays">,
-    ] = [true, true, true];
-    // A made-up spec with the field, at 30 days, read back as typed through the model and through the plain data.
-    const spec: KubeadmControlPlane["spec"] = {
-      version: "v1.37.0",
-      machineTemplate: {
-        spec: {
-          infrastructureRef: { apiGroup: "infrastructure.cluster.x-k8s.io", kind: "DevMachineTemplate", name: "cp" },
-        },
-      },
-      rollout: { before: { certificatesExpiryDays: 30 } },
-    };
-    const asPlainData: KubeadmControlPlaneObject["spec"] = spec;
-    const days: number | undefined = spec.rollout?.before?.certificatesExpiryDays;
-    // A control plane that sets none: the field, its parent and the rollout may each be left out.
-    const unset: KubeadmControlPlane["spec"]["rollout"][] = [undefined, {}, { before: {} }];
-
-    // @ts-expect-error: the time after which a control plane rolls its Machines is not typed
-    const after: Rollout["after"] = undefined;
-    // @ts-expect-error: nor is the strategy of its rollout
-    const strategy: Rollout["strategy"] = undefined;
-
-    expect([only, plain, days, asPlainData.rollout?.before?.certificatesExpiryDays, unset, after, strategy]).toEqual([
-      [true, true, true],
-      [true, true, true],
-      30,
-      30,
-      [undefined, {}, { before: {} }],
-      undefined,
-      undefined,
-    ]);
   });
 
   it("type the whole spec of a Machine and the metadata of the template as the template of a MachineDeployment, a MachineSet and a MachinePool (SPEC-0008, The model of a Machine; SPEC-0010, The model of a MachinePool)", () => {

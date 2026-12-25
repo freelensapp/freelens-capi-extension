@@ -41,9 +41,10 @@
 import { conditionsOf, statusOf } from "../status/index";
 import { countOf, fieldsOf, labelOf, listOf, nameOf, namespaceOf, ownersOf, textOf, versionOf } from "./objects";
 import { PROVIDER_LABEL, providersReadEnded, providersVersion } from "./providers";
-import { namespaceRead, readOnceAt } from "./read-state";
-import { classReferenceOf, contractReferenceOf, targetReadOf } from "./references";
+import { isLoaded, namespaceRead, readOnceAt } from "./read-state";
+import { classReferenceOf, contractReferenceOf, isKubeadmControlPlane, targetReadOf } from "./references";
 
+import type { ContractVersion } from "../parsers/contract-label";
 import type {
   ClusterClassObject,
   ClusterObject,
@@ -175,6 +176,10 @@ export interface ContextIndex {
   // The Clusters by `<namespace>/<name>`, which `spec.clusterName` of a Machine names in its namespace (SPEC-0008,
   // fact 2); empty for a view that gives none.
   readonly clusters: ReadonlyMap<string, ClusterObject>;
+  // The Clusters that name a control plane in `spec.controlPlaneRef`, by the `group/kind` of the control plane and by
+  // its `<namespace>/<name>`, which make its row and give it its Cluster (SPEC-0011, P1, P2); empty for a view that
+  // gives no Clusters.
+  readonly clustersByControlPlane: ReadonlyMap<string, ReadonlyMap<string, readonly ClusterObject[]>>;
   readonly machinesByCluster: ReadonlyMap<string, readonly MachineObject[]>;
   readonly machinesByController: ReadonlyMap<string, readonly MachineObject[]>;
   readonly machineSetsByController: ReadonlyMap<string, readonly MachineSetObject[]>;
@@ -238,6 +243,29 @@ function byClusterLabel<T extends KubeObjectData>(items: readonly T[]): Map<stri
     const cluster = labelOf(item, CLUSTER_NAME_LABEL);
 
     if (cluster !== undefined) push(index, scoped(namespaceOf(item), cluster), item);
+  }
+  return index;
+}
+
+// The Clusters by the control plane that each names in `spec.controlPlaneRef`, which names one of its own namespace,
+// the link by which the project finds the control plane of a Cluster (SPEC-0011, fact 2, P2): several that name one
+// stand in the order of their names, compared as text, so that the first of them is the same at every read.
+function byControlPlane(clusters: readonly ClusterObject[]): Map<string, Map<string, ClusterObject[]>> {
+  const index = new Map<string, Map<string, ClusterObject[]>>();
+
+  for (const cluster of clusters) {
+    const reference = contractReferenceOf(fieldsOf(cluster.spec)?.controlPlaneRef);
+
+    if (reference === undefined) continue;
+
+    const id = `${reference.apiGroup}/${reference.kind}`;
+    const ofKind = index.get(id) ?? new Map<string, ClusterObject[]>();
+
+    push(ofKind, scoped(namespaceOf(cluster), reference.name), cluster);
+    index.set(id, ofKind);
+  }
+  for (const named of [...index.values()].flatMap((ofKind) => [...ofKind.values()])) {
+    named.sort((one, other) => ((nameOf(one) ?? "") < (nameOf(other) ?? "") ? -1 : 1));
   }
   return index;
 }
@@ -430,6 +458,7 @@ export function indexContext(objects: ContextObjects): ContextIndex {
   return {
     objects,
     clusters,
+    clustersByControlPlane: byControlPlane([...clusters.values()]),
     machinesByCluster: byClusterLabel(machines),
     machinesByController: byController(machines),
     machineSetsByController: byController(machineSets),
@@ -591,8 +620,9 @@ export function inputStateOf(reads: ReadsState, key: string | undefined, namespa
 
 // The Machines that an owner controls in its namespace, by the owner reference with `controller` set and never by a
 // label, whose value can be a hash of a name longer than 63 characters (SPEC-0001, R3.6), or how they are not given;
-// none for a cluster that serves no Machines. The parts of a Cluster and the row of a MachinePool of its own list find
-// them here, so that one object has the same Machines in both (SPEC-0010, "What the view reads").
+// none for a cluster that serves no Machines. The parts of a Cluster and the row of a MachinePool, or of a control
+// plane, of its own list find them here, so that one object has the same Machines in both (SPEC-0010, SPEC-0011, "What
+// the view reads").
 function controlledMachinesOf(
   index: ContextIndex,
   owner: KubeObjectData,
@@ -970,22 +1000,24 @@ function clusterOfNamed(index: ContextIndex, object: KubeObjectData, namespace: 
   return found === undefined ? "not-found" : { object: found };
 }
 
-// The context of the status model for one Machine of the list (SPEC-0003, "What it takes and returns"): `now`, its
-// Cluster, the MachineHealthChecks of its namespace and the controllers, each given when read, else marked, and the
-// result and the conditions through the memo under the key of `contextKeyOf` with the inputs appended, as the Clusters
-// are keyed (SPEC-0003, "How a view uses it"). The row is pending while the Clusters or the health checks of the
-// namespace, or the controllers, are still loading (SPEC-0004, P19).
-export function machineRowOf(index: ContextIndex, machine: MachineObject, now: number, memo: StatusMemo): MachineRow {
-  const { reads } = index.objects;
-  const namespace = namespaceOf(machine) ?? "";
-  const inputs: Partial<Record<"cluster" | "healthChecks" | "controllers", InputState>> = {};
-  const context: { -readonly [Key in keyof StatusContext]: StatusContext[Key] } = { now };
-  const { controllers } = index;
+// The context of the status model for a row of a list other than that of the Clusters, and how each of its inputs was
+// given.
+interface RowContext {
+  readonly context: { -readonly [Key in keyof StatusContext]: StatusContext[Key] };
+  readonly inputs: Partial<Record<"cluster" | "machines" | "healthChecks" | "controllers", InputState>>;
+}
 
-  inputs.controllers = controllers.state;
+// What such a row gives the model whatever its kind: `now`, the controllers and the MachineHealthChecks of its
+// namespace, none for a cluster that serves no MachineHealthChecks. One that the view could not read, or is still
+// reading, is marked and not given, so that the model notes it.
+function rowContextOf(index: ContextIndex, namespace: string, now: number): RowContext {
+  const { controllers, objects } = index;
+  const context: RowContext["context"] = { now };
+  const inputs: RowContext["inputs"] = { controllers: controllers.state };
+
   if (controllers.state === "given" || controllers.state === "held") context.controllers = controllers.record;
 
-  const checksState = inputStateOf(reads, index.objects.healthChecks.key, namespace);
+  const checksState = inputStateOf(objects.reads, objects.healthChecks.key, namespace);
 
   if (checksState === "not-served" || checksState === "given") {
     context.healthChecks = checksState === "given" ? (index.checksByNamespace.get(namespace) ?? []) : [];
@@ -993,7 +1025,43 @@ export function machineRowOf(index: ContextIndex, machine: MachineObject, now: n
   } else {
     inputs.healthChecks = checksState;
   }
+  return { context, inputs };
+}
 
+// The result of the model for the object of such a row, with its conditions, through the memo under the key of
+// `contextKeyOf` with the inputs appended, as the Clusters are keyed (SPEC-0003, "How a view uses it"). The row is
+// pending while one of its inputs is still loading (SPEC-0004, P19).
+function rowResultOf(
+  index: ContextIndex,
+  object: KubeObjectData,
+  { context, inputs }: RowContext,
+  memo: StatusMemo,
+): Pick<MachineRow, "status" | "conditions" | "pending" | "controllersReadOnce"> {
+  const { controllers } = index;
+  const key = [
+    contextKeyOf(object, context, controllers.version),
+    ...Object.entries(inputs)
+      .map(([input, state]) => `${input}=${state}`)
+      .sort(),
+  ].join("|");
+
+  return {
+    status: memo.status(object, context, key),
+    conditions: memo.conditions(object, context, key),
+    pending: Object.values(inputs).some((state) => state === "pending"),
+    controllersReadOnce: controllers.readOnceAt,
+  };
+}
+
+// The context of the status model for one Machine of the list (SPEC-0003, "What it takes and returns"): `now`, its
+// Cluster, the MachineHealthChecks of its namespace and the controllers, each given when read, else marked, and the
+// result and the conditions through the memo under the key of `contextKeyOf` with the inputs appended, as the Clusters
+// are keyed (SPEC-0003, "How a view uses it"). The row is pending while the Clusters or the health checks of the
+// namespace, or the controllers, are still loading (SPEC-0004, P19).
+export function machineRowOf(index: ContextIndex, machine: MachineObject, now: number, memo: StatusMemo): MachineRow {
+  const namespace = namespaceOf(machine) ?? "";
+  const given = rowContextOf(index, namespace, now);
+  const { context, inputs } = given;
   const cluster = clusterOfNamed(index, machine, namespace);
 
   if (typeof cluster === "object") {
@@ -1003,23 +1071,7 @@ export function machineRowOf(index: ContextIndex, machine: MachineObject, now: n
     inputs.cluster = cluster === "not-found" || cluster === "not-served" ? "not-read" : cluster;
   }
 
-  const pending = Object.values(inputs).some((state) => state === "pending");
-  const key = [
-    contextKeyOf(machine, context, controllers.version),
-    ...Object.entries(inputs)
-      .map(([input, state]) => `${input}=${state}`)
-      .sort(),
-  ].join("|");
-
-  return {
-    machine,
-    status: memo.status(machine, context, key),
-    conditions: memo.conditions(machine, context, key),
-    pending,
-    cluster,
-    inputs,
-    controllersReadOnce: controllers.readOnceAt,
-  };
+  return { machine, cluster, inputs, ...rowResultOf(index, machine, given, memo) };
 }
 
 // A MachinePool of the list with what the model computes for it (SPEC-0010, "The list", "What the view reads";
@@ -1052,24 +1104,9 @@ export function machinePoolRowOf(
   now: number,
   memo: StatusMemo,
 ): MachinePoolRow {
-  const { reads } = index.objects;
   const namespace = namespaceOf(pool) ?? "";
-  const inputs: Partial<Record<"cluster" | "machines" | "healthChecks" | "controllers", InputState>> = {};
-  const context: { -readonly [Key in keyof StatusContext]: StatusContext[Key] } = { now };
-  const { controllers } = index;
-
-  inputs.controllers = controllers.state;
-  if (controllers.state === "given" || controllers.state === "held") context.controllers = controllers.record;
-
-  const checksState = inputStateOf(reads, index.objects.healthChecks.key, namespace);
-
-  if (checksState === "not-served" || checksState === "given") {
-    context.healthChecks = checksState === "given" ? (index.checksByNamespace.get(namespace) ?? []) : [];
-    inputs.healthChecks = "given";
-  } else {
-    inputs.healthChecks = checksState;
-  }
-
+  const given = rowContextOf(index, namespace, now);
+  const { context, inputs } = given;
   const cluster = clusterOfNamed(index, pool, namespace);
 
   if (typeof cluster === "object") {
@@ -1090,23 +1127,124 @@ export function machinePoolRowOf(
     inputs.machines = "given";
   }
 
-  const pending = Object.values(inputs).some((state) => state === "pending");
-  const key = [
-    contextKeyOf(pool, context, controllers.version),
-    ...Object.entries(inputs)
-      .map(([input, state]) => `${input}=${state}`)
-      .sort(),
-  ].join("|");
+  return { pool, cluster, inputs, ...rowResultOf(index, pool, given, memo) };
+}
 
-  return {
-    pool,
-    status: memo.status(pool, context, key),
-    conditions: memo.conditions(pool, context, key),
-    pending,
-    cluster,
-    inputs,
-    controllersReadOnce: controllers.readOnceAt,
-  };
+// A row of the list of the control planes (SPEC-0011, P1): the object, its group and its kind, and the `group/kind` of
+// both, the key of its kind among the control planes of the context, which is no identity of the row.
+export interface ListedControlPlane {
+  readonly id: string;
+  readonly group: string;
+  readonly kind: string;
+  readonly object: KubeObjectData;
+}
+
+// The rows of the list of the control planes (SPEC-0011, P1), each object once: every KubeadmControlPlane, which its
+// kind tells whether a Cluster names it or not, and, of the kinds of the other providers, the objects that a Cluster of
+// their namespace names in `spec.controlPlaneRef`, since the reference alone gives such an object its role (SPEC-0003,
+// P15). The objects are those of the namespaces that the page has loaded, by `isLoaded`, those of a kind whose load
+// failed in part among them, so that the list shows what could be read (SPEC-0004, P25); the Clusters are those of the
+// context, none of a load that failed in part. A kind with no store, which the cluster does not serve or whose
+// definition the view could not read, has no row here.
+export function listedControlPlanesOf(index: ContextIndex): readonly ListedControlPlane[] {
+  const { reads, controlPlanes } = index.objects;
+
+  return [...controlPlanes].flatMap(([id, { key, items, resolution }]) => {
+    if (key === undefined || resolution.state !== "resolved") return [];
+
+    const slash = id.lastIndexOf("/");
+    const group = id.slice(0, slash);
+    const kind = id.slice(slash + 1);
+    const named = index.clustersByControlPlane.get(id);
+    const isRow = (object: KubeObjectData) =>
+      isKubeadmControlPlane(group, kind) || named?.has(scoped(namespaceOf(object), nameOf(object) ?? "")) === true;
+
+    return items
+      .filter((object) => isLoaded(reads, key, namespaceOf(object) ?? "") && isRow(object))
+      .map((object) => ({ id, group, kind, object }));
+  });
+}
+
+// The Cluster of a control plane (SPEC-0011, P2): the Cluster of its namespace that names it in `spec.controlPlaneRef`,
+// the first by name of those that do, with the names of the others; or why the view has none, with the value of the
+// label of the name of its Cluster, which the views then show as text: no Cluster of its namespace, which was read,
+// names it, or the Clusters of its namespace are still loading, held back (SPEC-0004, P25), not read, or not served.
+export type ControlPlaneClusterInput =
+  | { readonly state: "named"; readonly object: ClusterObject; readonly others: readonly string[] }
+  | { readonly state: "unnamed" | "not-served" | Exclude<InputState, "given">; readonly label: string | undefined };
+
+// A control plane of the list with what the model computes for it (SPEC-0011, "The list", "What the view reads";
+// SPEC-0003, "What it takes and returns"), and the contract by whose fields the view reads it (P8).
+export interface ControlPlaneRow extends ListedControlPlane {
+  readonly contract: ContractVersion;
+  readonly status: ObjectStatus;
+  readonly conditions: ConditionsResult;
+  // An input of the model is not loaded yet: the marks of state show the spinner, never a mark computed without it.
+  readonly pending: boolean;
+  readonly cluster: ControlPlaneClusterInput;
+  readonly inputs: Readonly<Partial<Record<"cluster" | "machines" | "healthChecks" | "controllers", InputState>>>;
+  // The time of a read of the providers that the host does not follow (SPEC-0006, P20); undefined while followed.
+  readonly controllersReadOnce: number | undefined;
+}
+
+function clusterOfControlPlane(
+  index: ContextIndex,
+  { id, object }: ListedControlPlane,
+  namespace: string,
+): ControlPlaneClusterInput {
+  const written = labelOf(object, CLUSTER_NAME_LABEL);
+  const label = written === "" ? undefined : written;
+  const state = inputStateOf(index.objects.reads, index.objects.clusters?.key, namespace);
+
+  if (state !== "given") return { state, label };
+
+  const [first, ...others] = index.clustersByControlPlane.get(id)?.get(scoped(namespace, nameOf(object) ?? "")) ?? [];
+
+  if (first === undefined) return { state: "unnamed", label };
+  return { state: "named", object: first, others: others.map((cluster) => nameOf(cluster) ?? "") };
+}
+
+// The context of the status model for one control plane of the list: that which the row of its Cluster gives it as a
+// part (`controlPlaneOf`), its role, the contract and the provider of the definition of its kind, its Cluster, the
+// Machines that it controls, by the same lookup, the MachineHealthChecks of its namespace and the controllers, so that
+// a control plane reads on its page as it reads in the row, in the details and in the tree of its Cluster. The Cluster
+// of one that no Cluster names is not given, as that of one whose Clusters were not read, and the model notes it.
+export function controlPlaneRowOf(
+  index: ContextIndex,
+  listed: ListedControlPlane,
+  now: number,
+  memo: StatusMemo,
+): ControlPlaneRow {
+  const { group, object } = listed;
+  const namespace = namespaceOf(object) ?? "";
+  const resolution = index.objects.controlPlanes.get(listed.id)?.resolution;
+  const resolved = resolution?.state === "resolved" ? resolution : undefined;
+  // A row is of a kind that resolved, so its contract is that of its definition.
+  const contract = resolved?.contract ?? "v1beta2";
+  const given = rowContextOf(index, namespace, now);
+  const { context, inputs } = given;
+  const cluster = clusterOfControlPlane(index, listed, namespace);
+  const machines = controlledMachinesOf(index, object, group, namespace);
+
+  context.role = "control-plane";
+  context.contract = contract;
+  if (resolved?.provider !== undefined) context.provider = resolved.provider;
+
+  if (cluster.state === "named") {
+    context.cluster = cluster.object;
+    inputs.cluster = "given";
+  } else {
+    inputs.cluster = cluster.state === "unnamed" || cluster.state === "not-served" ? "not-read" : cluster.state;
+  }
+
+  if (typeof machines === "string") {
+    inputs.machines = machines;
+  } else {
+    context.machines = machines;
+    inputs.machines = "given";
+  }
+
+  return { ...listed, contract, cluster, inputs, ...rowResultOf(index, object, given, memo) };
 }
 
 // A worker Machine, with its conditions, whose `Available` the Cluster counts (P17).

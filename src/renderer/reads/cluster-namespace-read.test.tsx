@@ -37,11 +37,11 @@ import {
   IPAddressStore,
   KubeadmConfigStore,
   KubeadmConfigTemplateStore,
-  KubeadmControlPlaneStore,
   MachineDeploymentStore,
   MachineHealthCheckStore,
   MachineSetStore,
 } from "../api/context/context-models";
+import { KubeadmControlPlaneStore } from "../api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { MachineStore } from "../api/machine/machine-v1beta2";
 import { MachinePoolStore } from "../api/machine-pool/machine-pool-v1beta2";
 import { ClusterPanel, SourcedClusterView } from "../details/cluster-details-v1beta2";

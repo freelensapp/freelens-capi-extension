@@ -30,7 +30,8 @@
 //
 // What stands around the list, the head of a column, the four cases before the list, the chip of the filter by Cluster
 // and the words of an empty filter, is in `kind-list.tsx`, which the page of the MachinePools takes too (SPEC-0010,
-// "Notes and deviations").
+// "Notes and deviations"), with the cells that the lists draw alike, the Cluster, the Activity, the Condition and the
+// Status, which the page of the control planes takes as well (SPEC-0011, "Notes and deviations").
 
 import { Renderer } from "@freelensapp/extensions";
 import { computed } from "mobx";
@@ -46,7 +47,7 @@ import { treeParams } from "../../common/views/tree-address";
 import { MACHINE_WORDS } from "../../common/views/words";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { Machine } from "../api/machine/machine-v1beta2";
-import { Instant, MarkLine, MarkNote, MarksCell, MarkView, ReadOnce } from "../components/marks";
+import { MarkNote, MarksCell, MarkView } from "../components/marks";
 import { NoticeView } from "../components/notice";
 import { MachineDetailsDrawer } from "../details/machine-details-drawer";
 import { publishPageSource } from "../reads/cluster-source";
@@ -57,9 +58,13 @@ import { clustersKind, machinePageKinds, machinesKind, storeOfModel } from "../r
 import { holdProvidersRead, providersObjects } from "../reads/providers-read";
 import { noticeKindsOf, objectsOf, PENDING_RANK, providerObjectsOf, replaceCount } from "./clusters-page-v1beta2";
 import {
+  ActivityView,
   ClusterChip,
+  ClusterView,
+  ConditionView,
   head as columnHead,
   FilterEmptyWords,
+  HeadlineView,
   kindAvailability,
   kindAvailabilityWords,
   PageState,
@@ -97,7 +102,10 @@ export const PAGE_TITLE = Machine.crd.title;
 // The definition of Machines, by its name (SPEC-0001, A2).
 const MACHINE_DEFINITION = "machines.cluster.x-k8s.io";
 
-// The title of a column, as the lists of two kinds make it (`kind-list.tsx`).
+// The prefix of the test ids of the cells of a row.
+const CELL_TEST_ID = "capi-machine";
+
+// The title of a column, as the lists that share `kind-list.tsx` make it.
 function head(title: string) {
   return columnHead(title, "capi-machines-head");
 }
@@ -133,6 +141,9 @@ const CLASSES = {
   state: styles.state,
   chip: styles.chip,
   chipText: styles.chipText,
+  tooltip: styles.tooltip,
+  nameButton: styles.nameButton,
+  link: styles.link,
 };
 
 // A state before the list, in the place of the layout, under the title of the page (SPEC-0004, P20).
@@ -319,30 +330,6 @@ export class MachinePageSource implements ClusterSource {
   }
 }
 
-// The Cluster of a Machine (SPEC-0008, "The list", Cluster): a link to its details on the page of the Clusters when
-// the view read it (SPEC-0004, P6), else text, with why in the tooltip (SPEC-0004, P18).
-function ClusterView({ cell, open }: { cell: MachineRowCells["cluster"]; open: () => void }) {
-  return (
-    <WithTooltip tooltip={cell.tooltip} expandable={false} data-testid="capi-machine-cluster">
-      {cell.link ? (
-        <button
-          type="button"
-          className={`${styles.nameButton} ${styles.link}`}
-          data-testid="capi-machine-cluster-link"
-          onClick={(event) => {
-            event.stopPropagation();
-            open();
-          }}
-        >
-          {cell.text}
-        </button>
-      ) : (
-        cell.text
-      )}
-    </WithTooltip>
-  );
-}
-
 // The Node of a Machine, with the mark Gone once the Node was deleted (SPEC-0001, R2.44), in the tone of an error, the
 // tone of the health that it makes (decided while implementing, under the delegation for M2); N/A with why. The mark
 // stands before the name, which is its note, as the marks of every cell stand before its notes (DESIGN.md, "The status
@@ -387,88 +374,11 @@ function VersionView({ cell }: { cell: MachineRowCells["version"] }) {
   );
 }
 
-// The activities, on one line, with every activity, its state and its duration in the tooltip of the cell.
-function ActivityView({ cell }: { cell: MachineRowCells["activity"] }) {
-  return (
-    <MarksCell
-      tooltip={cell.marks.map((mark, index) => <MarkLine key={`${mark.word}-${index}`} mark={mark} />)}
-      data-testid="capi-machine-activities"
-    >
-      {cell.marks.map((mark, index) => (
-        <MarkView key={`${mark.word}-${index}`} mark={mark} data-testid="capi-machine-activity" />
-      ))}
-    </MarksCell>
-  );
-}
-
-// The health, on one line, with the word stale, and all of it in the tooltip of the cell, each cause of stale with
-// when it began (SPEC-0004, P12); N/A for a deleting Machine, with the stage of its deletion (SPEC-0008, "The list").
-function ConditionView({ cell }: { cell: MachineRowCells["health"] }) {
-  if (cell.mark === undefined) {
-    const stage = cell.deletingStage === undefined ? "" : `, at the stage ${cell.deletingStage}`;
-
-    return (
-      <WithTooltip
-        tooltip={cell.none === "deleting" ? `No health: the Machine is deleting${stage}` : "No health"}
-        expandable={false}
-        data-testid="capi-machine-health"
-      >
-        N/A
-      </WithTooltip>
-    );
-  }
-
-  const tooltip = (
-    <>
-      <MarkLine mark={cell.mark} />
-      {cell.stale.map((cause) => (
-        <div key={cause.cause}>
-          {`Stale: ${cause.cause}`}
-          {cause.detail === undefined ? null : `, ${cause.detail}`}
-          {cause.since === undefined ? null : (
-            <>
-              {", since "}
-              <Instant since={cause.since} />
-            </>
-          )}
-          <ReadOnce at={cause.readOnce} />
-        </div>
-      ))}
-    </>
-  );
-
-  return (
-    <MarksCell tooltip={tooltip} data-testid="capi-machine-condition">
-      <MarkView mark={cell.mark} data-testid="capi-machine-health" />
-      {cell.stale.length === 0 ? null : (
-        <MarkView mark={{ word: "stale", tone: "vague" }} data-testid="capi-machine-stale" />
-      )}
-    </MarksCell>
-  );
-}
-
-// The Status of a Machine: the headline of the message of `Ready` (SPEC-0004, P11), the whole message in the tooltip;
-// N/A, with "not written yet" in the tooltip, while the Machine has no `Ready` (SPEC-0008, "The list").
-function StatusView({ cell }: { cell: MachineRowCells["status"] }) {
-  const tooltip = cell.reported ? (
-    <div className={styles.tooltip}>
-      {cell.lines.length === 0
-        ? cell.text
-        : cell.lines.map((line, index) => (
-            <div key={`line-${index}`} style={{ paddingLeft: `${line.indentation / 2}em` }}>
-              {line.text}
-            </div>
-          ))}
-    </div>
-  ) : (
-    "Ready is not written yet"
-  );
-
-  return (
-    <WithTooltip tooltip={tooltip} expandable={false} data-testid="capi-machine-status">
-      {cell.text}
-    </WithTooltip>
-  );
+// Why a Machine has no health (SPEC-0008, "The list", Condition): N/A for a deleting one, with the stage of its
+// deletion, in the tooltip.
+function noHealthWords({ none, deletingStage }: MachineRowCells["health"]): string {
+  if (none !== "deleting") return "No health";
+  return `No health: the Machine is deleting${deletingStage === undefined ? "" : `, at the stage ${deletingStage}`}`;
 }
 
 // The parameters of the page, as the host gives them: the address of the details (SPEC-0004, P6), and the address of
@@ -748,7 +658,13 @@ const MachinesList = observer(({ machineStore, details, cluster, extension }: Ma
             </WithTooltip>,
             <NamespaceSelectBadge namespace={namespace} />,
             cells === undefined ? null : (
-              <ClusterView cell={cells.cluster} open={() => openCluster(namespace, cells.cluster.text)} />
+              <ClusterView
+                cell={cells.cluster}
+                tooltip={cells.cluster.tooltip}
+                open={() => openCluster(namespace, cells.cluster.text)}
+                testIdPrefix={CELL_TEST_ID}
+                classes={CLASSES}
+              />
             ),
             cells === undefined ? null : (
               <WithTooltip tooltip={cells.role.text} expandable={false} data-testid="capi-machine-role">
@@ -757,9 +673,25 @@ const MachinesList = observer(({ machineStore, details, cluster, extension }: Ma
             ),
             cells === undefined ? null : <NodeView cell={cells.node} />,
             cells === undefined ? null : <VersionView cell={cells.version} />,
-            cells === undefined || cells.pending ? <Spinner /> : <ActivityView cell={cells.activity} />,
-            cells === undefined || cells.pending ? <Spinner /> : <ConditionView cell={cells.health} />,
-            cells === undefined ? null : <StatusView cell={cells.status} />,
+            cells === undefined || cells.pending ? (
+              <Spinner />
+            ) : (
+              <ActivityView cell={cells.activity} testIdPrefix={CELL_TEST_ID} />
+            ),
+            cells === undefined || cells.pending ? (
+              <Spinner />
+            ) : (
+              <ConditionView cell={cells.health} none={noHealthWords(cells.health)} testIdPrefix={CELL_TEST_ID} />
+            ),
+            // N/A, with "not written yet" in the tooltip, while the Machine has no `Ready` (SPEC-0008, "The list").
+            cells === undefined ? null : (
+              <HeadlineView
+                cell={cells.status}
+                none="Ready is not written yet"
+                testIdPrefix={CELL_TEST_ID}
+                classes={CLASSES}
+              />
+            ),
             <KubeObjectAge object={machine} />,
           ];
         }}

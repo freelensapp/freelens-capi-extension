@@ -1413,14 +1413,19 @@ export const EVERY_STATE_PLACES: readonly Place[] = ["clusters", "cluster-detail
 // Machines opens the page of the Machines, its entry of the sidebar (SPEC-0008, P10) and the panel of the Machines in
 // the details of the host (SPEC-0008, "The details") on both clusters. The page of the MachinePools and its entry of
 // the sidebar (SPEC-0010, P10) are pending until the third pull request of SPEC-0010, which brings their sessions and
-// their entries of the pass (SPEC-0010, "Pull requests", 1; "The pass of SPEC-0007").
+// their entries of the pass (SPEC-0010, "Pull requests", 1; "The pass of SPEC-0007"), and the page of the control
+// planes and its entry of the sidebar (SPEC-0011, P6) until the ninth of SPEC-0011, which brings theirs (SPEC-0011,
+// "Pull requests", 1, 9).
 export const PENDING_UNTIL = "integration/__tests__/pre-review-real.tests.ts";
 
 const MACHINE_POOLS_PENDING = "the third pull request of SPEC-0010, the sessions of the page of the MachinePools";
+const CONTROL_PLANES_PENDING = "the ninth pull request of SPEC-0011, the sessions of the page of the control planes";
 
 export const PENDING_VIEWS: Readonly<Record<string, string>> = {
   "clusterPages machine-pools": MACHINE_POOLS_PENDING,
   "clusterPageMenus machine-pools under cluster-api": MACHINE_POOLS_PENDING,
+  "clusterPages control-planes": CONTROL_PLANES_PENDING,
+  "clusterPageMenus control-planes under cluster-api": CONTROL_PLANES_PENDING,
 };
 
 // The proof of a state that no walk opens: a test file and a case that it holds, by the words of its title, or a

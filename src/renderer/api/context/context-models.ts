@@ -12,18 +12,20 @@
 // which the store that the host keeps for it is reached, and, as its spec and its status, the plain-data types of the
 // status model for the fields that its rules read (SPEC-0003, "Where it lives"), and the fields that the tree follows,
 // written from the schemas of the release (SPEC-0005, P6), and nothing else: no view reads another field of these
-// kinds, and the specs of a KubeadmControlPlane and of a KubeadmConfig hold fields that SPEC-0001, A3 never reads,
-// which a model never types. The whole types of each come with the spec of its own view, in M2, which replaces them:
-// the Machine has its view and its model of its own, `../machine/machine-v1beta2.ts`, whole from the schema and listed
-// in `customResources` (SPEC-0008, "The model of a Machine"), and stays the first of the models of the context, since
-// the status model still reads the Machines as the context of a Cluster; so has the MachinePool,
-// `../machine-pool/machine-pool-v1beta2.ts` (SPEC-0010, "The model of a MachinePool"), which stays among the models of
-// the context for the same reason, as a part of a Cluster.
+// kinds, and the specs of a KubeadmConfig and of its template hold fields that SPEC-0001, A3 never reads, which a model
+// never types. The whole types of each come with the spec of its own view, in M2, which replaces them: the Machine has
+// its view and its model of its own, `../machine/machine-v1beta2.ts`, whole from the schema and listed in
+// `customResources` (SPEC-0008, "The model of a Machine"), and stays the first of the models of the context, since the
+// status model still reads the Machines as the context of a Cluster; so have the MachinePool,
+// `../machine-pool/machine-pool-v1beta2.ts` (SPEC-0010, "The model of a MachinePool"), and the KubeadmControlPlane,
+// `../kubeadm-control-plane/kubeadm-control-plane-v1beta2.ts`, whole but for its kubeadm configuration (SPEC-0011,
+// "The models", P3), which stay among the models of the context for the same reason, as parts of a Cluster.
 //
-// None of the models of this module is in `customResources`: they have no page, and there they would leave the Custom
-// Resources tree of the host with nothing in their place (AGENTS.md, "CRD KubeObject Pattern").
+// None of the models that this module declares is in `customResources`: they have no page, and there they would leave
+// the Custom Resources tree of the host with nothing in their place (AGENTS.md, "CRD KubeObject Pattern").
 
 import { Renderer } from "@freelensapp/extensions";
+import { KubeadmControlPlane } from "../kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine } from "../machine/machine-v1beta2";
 import { MachinePool } from "../machine-pool/machine-pool-v1beta2";
 
@@ -33,18 +35,12 @@ import type {
   ClusterResourceSetObject,
   IPAddressClaimObject,
   KubeadmConfigObject,
-  KubeadmControlPlaneObject,
   MachineDeploymentObject,
   MachineHealthCheckObject,
   MachineSetObject,
   OperatorProviderObject,
 } from "../../../common/status/index";
-import type {
-  ContractVersionedObjectReference,
-  LabelSelector,
-  MachineHealthCheckRemediationTemplateReference,
-  MachineTemplateSpec,
-} from "../types";
+import type { LabelSelector, MachineHealthCheckRemediationTemplateReference, MachineTemplateSpec } from "../types";
 
 type Metadata = Renderer.K8sApi.NamespaceScopedMetadata;
 type CRD = Renderer.K8sApi.LensExtensionKubeObjectCRD;
@@ -110,61 +106,6 @@ export class MachineDeployment extends Renderer.K8sApi.LensExtensionKubeObject<
 
 export class MachineDeploymentApi extends Renderer.K8sApi.KubeApi<MachineDeployment> {}
 export class MachineDeploymentStore extends Renderer.K8sApi.KubeObjectStore<MachineDeployment, MachineDeploymentApi> {}
-
-// The template of the Machines of a KubeadmControlPlane, of which the tree follows the reference to the template of its
-// infrastructure machines, the field of the contract of a control plane at v1beta2 (SPEC-0005, P6;
-// api/controlplane/kubeadm/v1beta2/kubeadm_control_plane_types.go:459, 482-503).
-export interface KubeadmControlPlaneMachineTemplate {
-  spec: KubeadmControlPlaneMachineTemplateSpec;
-}
-
-export interface KubeadmControlPlaneMachineTemplateSpec {
-  infrastructureRef: ContractVersionedObjectReference;
-}
-
-// The rollout of a KubeadmControlPlane, of which the details of a Machine read one field: the days before the expiry of
-// the certificates of a Machine at which its control plane rolls it, whose minimum is 7 and which has no default, so
-// that a control plane that sets none rolls nothing for the certificates (SPEC-0008, fact 8, P5;
-// api/controlplane/kubeadm/v1beta2/kubeadm_control_plane_types.go:466-470, 569-573, 591-597). Every field of both
-// structs is optional in the definition; the others, the time after which it rolls and its strategy, are not typed.
-export interface KubeadmControlPlaneRolloutSpec {
-  before?: KubeadmControlPlaneRolloutBeforeSpec;
-}
-
-export interface KubeadmControlPlaneRolloutBeforeSpec {
-  certificatesExpiryDays?: number;
-}
-
-// Of the spec, the replicas, the version, the reference to the template of its Machines and the threshold of the
-// certificates of its rollout alone, none of them a field of R3.36 (SPEC-0001, A3; SPEC-0005, P6; SPEC-0008, P5).
-export class KubeadmControlPlane extends Renderer.K8sApi.LensExtensionKubeObject<
-  Metadata,
-  StatusOf<KubeadmControlPlaneObject>,
-  KubeadmControlPlaneObject["spec"] & {
-    machineTemplate: KubeadmControlPlaneMachineTemplate;
-    rollout?: KubeadmControlPlaneRolloutSpec;
-  }
-> {
-  declare kind: "KubeadmControlPlane";
-  declare apiVersion: "controlplane.cluster.x-k8s.io/v1beta2";
-
-  static readonly kind = "KubeadmControlPlane";
-  static readonly namespaced = true;
-  static readonly apiBase = "/apis/controlplane.cluster.x-k8s.io/v1beta2/kubeadmcontrolplanes";
-
-  static readonly crd: CRD = {
-    apiVersions: ["controlplane.cluster.x-k8s.io/v1beta2"],
-    plural: "kubeadmcontrolplanes",
-    singular: "kubeadmcontrolplane",
-    shortNames: ["kcp"],
-  };
-}
-
-export class KubeadmControlPlaneApi extends Renderer.K8sApi.KubeApi<KubeadmControlPlane> {}
-export class KubeadmControlPlaneStore extends Renderer.K8sApi.KubeObjectStore<
-  KubeadmControlPlane,
-  KubeadmControlPlaneApi
-> {}
 
 // The remediation of a MachineHealthCheck, of which the details name the template of its remediation requests
 // (SPEC-0005, P6, P8; api/core/v1beta2/machinehealthcheck_types.go:83, 128-142, 169-194).
@@ -685,7 +626,7 @@ export class ClusterctlProvider
 }
 
 // The models of the context, in the order in which "What the view reads" of SPEC-0004 lists them, the Machine first,
-// from its own module (SPEC-0008), and the MachinePool from its own (SPEC-0010).
+// from its own module (SPEC-0008), and the MachinePool and the KubeadmControlPlane from theirs (SPEC-0010; SPEC-0011).
 export const CONTEXT_MODELS = [
   Machine,
   MachineSet,

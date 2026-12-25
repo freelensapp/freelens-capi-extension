@@ -10,8 +10,9 @@
 // declares one of the four names under `externalClusterReference` of a KamajiControlPlane, whose presence one function
 // of `tenant.ts` reads from its parent. And the KubeadmConfigs of SPEC-0008 (decided by the maintainer on 2026-12-08):
 // the page of the Machines and the read of one Machine name no KubeadmConfig kind for a list, and take the references
-// of a Machine through the one function that leaves the KubeadmConfig out. The test reads the files with the modules of
-// Node, which tests may import (AGENTS.md, "Biome").
+// of a Machine through the one function that leaves the KubeadmConfig out; the page of the MachinePools (SPEC-0010,
+// P11) and that of the control planes (SPEC-0011, P13) are held to the same rule. The test reads the files with the
+// modules of Node, which tests may import (AGENTS.md, "Biome").
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -265,6 +266,23 @@ const MACHINE_POOL_READS: readonly ModulePart[] = [
   },
 ];
 
+// The same rule for the page of the control planes (SPEC-0011, P13, "Safety"), whose rows are objects of several kinds:
+// the page, its drawer and the part of `page-stores.ts` that names its kinds name no KubeadmConfig kind for a list, and
+// follow no reference of a Machine or of a pool. What the page reads of another provider is what a Cluster names as its
+// control plane, whatever its kind, which the cases of `reads/page-stores.test.ts` and of
+// `pages/control-planes-page.test.tsx` prove by behaviour. The rule on the KubeadmControlPlaneTemplates comes with the
+// eighth pull request of the spec, which reads one of them.
+const CONTROL_PLANE_READS: readonly ModulePart[] = [
+  { module: join("renderer", "pages", "control-planes-page.tsx"), references: false },
+  { module: join("renderer", "details", "control-plane-details-drawer.tsx"), references: false },
+  {
+    module: join("renderer", "reads", "page-stores.ts"),
+    from: "export function controlPlanePageKinds(",
+    to: "\n}\n",
+    references: false,
+  },
+];
+
 // The code of a part, its comments left out; undefined when the module has no such part.
 function partOf(modules: readonly Module[], part: ModulePart): string | undefined {
   const source = modules.find((module) => module.name === part.module)?.source;
@@ -435,6 +453,20 @@ describe("the KubeadmConfigs, listed by the tree alone (SPEC-0008, Safety; decid
     expect(code).not.toMatch(KUBEADM_CONFIG_LIST);
     expect(code).not.toMatch(EVERY_POOL_REFERENCE);
     if ((part as ModulePart).references) expect(code).toMatch(POOL_OBJECT_REFERENCES);
+  });
+
+  it.each(
+    CONTROL_PLANE_READS.map((part) => [
+      `${part.module}${part.from === undefined ? "" : `, ${part.from.trim()}`}`,
+      part,
+    ]),
+  )("are named for a list nowhere in the page of the control planes (SPEC-0011, P13): %s", (_name, part) => {
+    const code = partOf(modules, part as ModulePart);
+
+    expect(code).toBeDefined();
+    expect(code).not.toMatch(KUBEADM_CONFIG_LIST);
+    expect(code).not.toMatch(EVERY_MACHINE_REFERENCE);
+    expect(code).not.toMatch(EVERY_POOL_REFERENCE);
   });
 
   it("are left out of the references by which the page of the MachinePools finds what a pool names, which the tree keeps (SPEC-0010, P11)", () => {
@@ -635,6 +667,8 @@ describe("the patterns of the check, each on a line written for it", () => {
     ['const users = spec["users"];'],
     ["interface Spec { joinConfiguration?: unknown }"],
     ["const { initConfiguration } = spec;"],
+    // The mistake that a model of the KubeadmControlPlane could make (SPEC-0011, P3, "Safety").
+    ["export interface KubeadmControlPlaneSpec { kubeadmConfigSpec?: unknown }"],
   ])("finds a field of R3.36 in %s", (line) => {
     expect(SECRET_FIELD.test(line)).toBe(true);
   });
