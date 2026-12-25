@@ -234,6 +234,18 @@ describe("the labels of the conditions in the details", () => {
   });
 });
 
+describe("the values of the details", () => {
+  // A text with a tooltip is a box of the host that cuts what overflows: on the baseline its words rise above the text
+  // beside it.
+  it("line a text with a tooltip up with the text beside it, at the middle of the line", () => {
+    const details = readFileSync(join(RENDERER, "details", "cluster-details.module.scss"), "utf8");
+
+    expect(declarationsOf(details, ".details :global(.DrawerItem) > :global(.value) div")).toBe(
+      "vertical-align: middle;",
+    );
+  });
+});
+
 describe("the columns of the list (P7)", () => {
   const columns = columnsOf(readFileSync(join(RENDERER, "pages", "clusters-page.module.scss"), "utf8"));
   const state = ["activity", "condition", "status"];

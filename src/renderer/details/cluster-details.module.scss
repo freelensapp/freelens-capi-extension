@@ -95,6 +95,14 @@
   }
 }
 
+// The boxes of a value, a text with its tooltip or a mark, stand at the middle of their line, where their words line up
+// with the text beside them. The host draws each as a box of the line that cuts what overflows, and such a box stands
+// on the baseline by the bottom edge of its margin, not by its words (CSS 2.1, 10.8.1): on the baseline, its words rise
+// above the text beside it and its row grows taller than the others. A box that is not of a line does not take the rule.
+.details :global(.DrawerItem) > :global(.value) div {
+  vertical-align: middle;
+}
+
 // The labels of the conditions wrap in the column that the host gives the labels of its items, 30% of the row unless a
 // label is longer (drawer-item.scss): between the words of a name, where the view puts a chance to break, and
 // anywhere in a word that the column does not hold. Without it, a long name of the closed set, such as
