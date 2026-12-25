@@ -96,7 +96,7 @@ export interface SharedMemory {
   total: number;
 }
 
-/** The least free shared memory that the samples of a watch saw, with a reader that gives nothing where there is none. */
+/** The least free shared memory that the samples of a watch saw; its reader gives nothing where there is none. */
 export class SharedMemoryWatch {
   private least: SharedMemory | undefined;
 

@@ -3,11 +3,12 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// A session keeps the errors of the app in lists that only grow, and every case ends on a check of them. A check that
-// read the whole lists failed for an error that a case before it had reported already, so one error failed every case
-// after it, and a true failure was the first of a long list (SPEC-0008, "Notes and deviations"). This gives each entry
-// of a list to one check alone, the first that asks after it arrived: with no app, by the place of the entry in its
-// list and not by its text, so that a second error with the words of the first is given too.
+// What a check of a session reads of the errors of the app, with no app: the lists that the session keeps, which only
+// grow, without what leaves them (`errorsOf`). In a session whose cases share one application every case ends on such a
+// check, and one that read the whole lists failed for an error that a case before it had reported already, so one error
+// failed every case after it, and a true failure was the first of a long list (SPEC-0008, "Notes and deviations"). So
+// `ReportedOnce` gives each entry of a list to one check alone, the first that asks after it arrived, by the place of
+// the entry in its list and not by its text, so that a second error with the words of the first is given too.
 
 /** The lists that a session keeps of the errors of the app, each in the order in which its entries arrived. */
 export interface ErrorLists {

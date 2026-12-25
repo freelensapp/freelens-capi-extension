@@ -155,7 +155,7 @@ export interface AppSession {
    * described and decided (`ReportedOnce` of `reported-errors.ts`): the check at the end of a case of a session whose
    * cases share one application, so that an error fails one check and not every check after it. An error of a case that
    * failed before its check goes to the next check. It also works once the session stopped collecting, for the errors
-   * that no check had: those logged after the last check, a last case that failed before its own included.
+   * logged after the check of the last case that reached one.
    */
   newErrors(): Promise<string[]>;
   /** The paths of the requests that the dev file route failed so far, in order, one entry per failure. */
