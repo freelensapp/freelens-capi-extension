@@ -80,12 +80,7 @@ export function countIn(count: number, unit: CountedUnit): string {
 // how it is not given, the read of its kind still loading, held back or not read; undefined for a Cluster with no
 // control plane reference.
 export type ControlPlaneOfRow =
-  | { readonly object: KubeObjectData }
-  | "given"
-  | "pending"
-  | "held"
-  | "not-read"
-  | undefined;
+  { readonly object: KubeObjectData } | "given" | "pending" | "held" | "not-read" | undefined;
 
 // The unit of the counters of the control plane of a Cluster (SPEC-0028, P10): Machines for a KubeadmControlPlane, known
 // by the kind that the reference of the Cluster names, whether the view read its object or not, and for the control

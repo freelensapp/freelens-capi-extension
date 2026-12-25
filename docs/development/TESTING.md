@@ -68,8 +68,9 @@ that read a Secret, is tested by `test/request-checks.test.ts`, with those for
 a kind of Cluster API at `v1beta1` and those for the KubeadmConfigs (SPEC-0008,
 "Safety"), what they leave out of the errors because a step expects it, a
 refusal or a watch that a change of the network aborted, by
-`test/expected-refusals.test.ts`, and what they
-read of a definition, with a jsonpath and no schema, by
+`test/expected-refusals.test.ts`, what they read on the card of an installed
+extension, its version and its provenance, by `test/extension-cards.test.ts`,
+and what they read of a definition, with a jsonpath and no schema, by
 `test/definition-fields.test.ts` (SPEC-0028, "Safety", "Notes and deviations").
 The session of the two extensions together, with the Kamaji extension, runs
 with the others ("Continuous integration"), and so does the walk of the pass
@@ -83,8 +84,9 @@ What the walk decides is tested with no app: its catalog by
 `test/pre-review-read-only.test.ts`, what `settle` makes of the frames and of
 the scroll of a window before a screenshot by `test/pre-review-settle.test.ts`,
 on a fake window, and by `test/pre-review-settle-scroll.test.ts`, on a
-document of jsdom, and the tie of its catalog to the
-registrations of the extension by `src/renderer/index.test.tsx` (SPEC-0007,
+document of jsdom, what it reads of the error views of the host by
+`test/pre-review-error-views.test.ts`, on another, and the tie of its catalog to
+the registrations of the extension by `src/renderer/index.test.tsx` (SPEC-0007,
 "Tests", "Unit"). `pnpm test:real-project` runs the
 tests of the real tier, and `pnpm test:integration:real-project` the sessions
 of the real tier in Freelens dev ("Tests of the real tier").
@@ -990,7 +992,7 @@ outside the window. P12 lists those screenshots.
   the places opened on every state, through its one entry with the namespaces
   of every state. It lists the states that no walk reaches, each
   with the test that proves it, which its unit test reads. The cases of
-  `src/renderer/index.test.tsx` read the nineteen fields of the registrations
+  `src/renderer/index.test.tsx` read the twenty fields of the registrations
   from the extension that they build and fail on a field that the catalog does
   not know, on a registration with no entry and on an entry with no
   registration: a pull request that registers a view adds its entries. The
@@ -1010,7 +1012,11 @@ outside the window. P12 lists those screenshots.
 - **The readers**, in `integration/__tests__/pre-review-walk.ts` with the loop
   over the entries, take cells, rows, links, marks and widths from the frame,
   and change nothing that the page shows. A reader that read nothing, on an
-  entry that the catalog gives its rule, fails the check, "nothing read".
+  entry that the catalog gives its rule, fails the check, "nothing read". On
+  every entry they also read the error views of the host that the frame shows in
+  the place of a part, each a problem of the check of the errors, with the first
+  line of its error: an error is logged once, as it is caught, while its view
+  stays, so an entry can show one whose error came before it opened.
 - **The session**, `integration/__tests__/pre-review.tests.ts`, reads the theme
   of both frames, checks it when the run names one
   (`integration/__tests__/theme-shots.ts`, which the session of the tree
@@ -1037,8 +1043,9 @@ outside the window. P12 lists those screenshots.
   case set by a variable `TEST_PLANT_<NAME>`: `BORDER`, `EMPTY_CELL`,
   `RAW_DIGITS`, `TWO_LINES`, `PARTS_TOGETHER`, `NO_TOOLTIP`, `OVERFLOW`,
   `NO_EMPTY_STATE`, `MISSING_PART`, `EMPTY_ROW`, `NESTED_LINK`, `OVERLAP`,
-  `LOW_CONTRAST` (in `high-contrast`), `PAGE_ERROR`, `FAILED_REQUEST`,
-  `NO_RESET`, `WRITE` and `WRITE_CORE`, and, on the demo cluster, `NO_OUTLINE`
+  `LOW_CONTRAST` (in `high-contrast`), `PAGE_ERROR`, `ERROR_VIEW`,
+  `FAILED_REQUEST`, `NO_RESET`, `WRITE` and `WRITE_CORE`, and, on the demo
+  cluster, `NO_OUTLINE`
   and `NO_ENTER`. Each opens one entry and runs the readers and the functions of
   the checks on it twice: on the page as it is, where the words of the plant
   must not be found, and after the plant, a defect in the page on the element
@@ -1062,7 +1069,8 @@ outside the window. P12 lists those screenshots.
   the setup of the walk of the demo that their cases repeat, and not the wiring
   of the walk itself, which no case runs: `BORDER`, `EMPTY_CELL`,
   `RAW_DIGITS`, `TWO_LINES`, `PARTS_TOGETHER`, `NO_TOOLTIP`, `OVERFLOW`,
-  `PAGE_ERROR` and `FAILED_REQUEST` on the page of the Clusters in `default`,
+  `PAGE_ERROR`, `ERROR_VIEW` and `FAILED_REQUEST` on the page of the Clusters in
+  `default`,
   and `EMPTY_ROW`, `NESTED_LINK` and `OVERLAP` on the details of
   `freelens-capi-md`. Four have no case on the demo cluster: `NO_RESET`, whose
   check, the resize, runs under the command on the cluster of the definitions
@@ -1425,7 +1433,7 @@ keeps the limits that the next section gives, and 120 minutes for its job.
   back in a frame that is not loaded again, with no request of
   `kamaji.clastix.io` in between. It uninstalls the Kamaji extension at its end,
   also when a step failed, after which the list of the enabled extensions of
-  Freelens 2.1.0 is without it, so that no session after it sees it (SPEC-0028,
+  Freelens is without it, so that no session after it sees it (SPEC-0028,
   P18). The walk of the pass before a milestone review,
   `integration/__tests__/pre-review.tests.ts`, in the full scope alone, opens
   every entry of its catalog on that cluster in the theme of the profile, with
@@ -1540,11 +1548,13 @@ keeps the limits that the next section gives, and 120 minutes for its job.
   view, `src/renderer/`, the build that makes the extension that the sessions
   install, `vite.config.mjs` and `build/`, the unit tests of the sources left
   out, the tests of the real tier, and the sessions of the real tier and what
-  they import. A pull request that changes one of them is one whose branch may
-  need the real project, started by hand ("What runs when"). Its job of the
+  they import from their folder, file by file, which a unit test holds against
+  the sessions (`test/environment.test.ts`). A pull request that changes one of
+  them is one whose branch may need the real project, started by hand ("What
+  runs when"). Its job of the
   fixtures runs `pnpm e2e:fixtures:check` on the cluster of the definitions. Its
   job of the real project is a matrix of the releases of Freelens of the
-  integration tests, `v2.1.0` alone, each job with a real project of its own: it
+  integration tests, `v2.2.0` alone, each job with a real project of its own: it
   runs `pnpm e2e:cluster:up`, checks that `freelens-capi-md` reports
   `Available` `True`, runs `pnpm e2e:cluster:up` again, which resumes, then the
   tests of the real tier, `pnpm test:real-project`, within a quarter of an hour
@@ -1596,6 +1606,98 @@ folders of its walks alone and the report with the screenshots: the records and
 the lines of the reporter, cleaned of the paths of the machine, and screenshots
 of the views on the clusters that the scripts made, with synthetic data alone,
 never the profile, its main log or the state folder (SPEC-0007, P13, "Safety").
+
+### The refused loads of a frame
+
+Chromium answers a request of the renderer with
+`net::ERR_INSUFFICIENT_RESOURCES` when it cannot have the buffer of its answer:
+as an answer starts, the network service makes a pipe for its body, a buffer of
+shared memory of 2 MiB that Chromium reserves whole, on Linux as a file of
+`/dev/shm` (`services/network/url_loader.cc`,
+`base/memory/platform_shared_memory_region_posix.cc`, in Chromium 152, the one
+of Electron 44.11.5). It gives the same error to a process that holds 2,700
+loaders in the network service, two for each request of a page
+(`kMaxOutstandingRequestsPerProcess` of `services/network/network_context.h`). A
+load of the frame does not meet that limit: at its peak it holds 565 to 688
+requests there, as the net log of Chromium counts them (`--log-net-log`), about
+half of it.
+
+Measured in December 2026, on a workstation with Linux and 26 GB, with the
+application and the session held to four threads, in the restricted session,
+whose 24 loads of a frame ask 3,489 modules each. The renderer gives the buffers
+back in batches: a load takes the shared memory from about half a GB to 0.9 to
+1.4 GB and back. Some loads give none back: such a load takes 7.3 GB, a file of
+2 MiB for each answer, and renders. When they are still held as the next load
+starts, that one fills a tmpfs of 13 GB in four to five seconds and is refused,
+and the buffers of both come back ten to twelve seconds after it started. Five
+such loads of the samples were each followed by a load that filled the tmpfs;
+another, which held its buffers for 15 seconds, by one that rendered, with half
+a GB held as it started. The counts, by configuration:
+
+- As a session runs, with the files in `/dev/shm`: three whole runs and a part
+  of one, about 85 loads, one refused. The folder, read in two of the whole
+  runs, not in the one with the refusal, held 1.2 GB at the most.
+- The same with `/dev/shm` filled on purpose but for 900 MB: three loads out of
+  three refused, 156 modules and then 18 at the second. The net log held the
+  refused requests: they were not refused as they were made.
+- With the files in `/tmp`, another tmpfs of 13 GB (the switch
+  `--disable-dev-shm-usage` of Chromium): loads 4, 8, 12, 16 and 21 of a whole
+  run refused, each load made again counted as one, the first two while
+  `/dev/shm` was filled in the same way, and loads 4, 8, 12 and 16 of the part
+  of another. In the samples of that part loads 3, 7, 11, 15 and 19 rendered and
+  held 7.3 GB, loads 4, 8, 12, 16 and 20 filled the 13 GB, and the other ten
+  held 1.2 to 1.4 GB at their peak.
+- That configuration with the garbage of the renderer collected before each
+  reload: four whole runs, 96 loads, none refused, and 0.9 to 1.4 GB at the peak
+  of each of the 14 loads sampled.
+
+On the runners of CI the refusals were read in the logs of 46 runs of the
+restricted session of December 2026, none with the collection. The runners have
+two speeds. On the faster, four to five seconds for a load, each of twelve runs
+had four to six loads refused, most of them four loads apart; on the slower,
+eight to eleven seconds, two runs of 34 had one. Most of the refused loads met
+the first refusal about a second after they started and had 226 to 448 of their
+modules refused, which is what a load meets that starts with the 7.3 GB of the
+one before still held, in the 8 GB that a machine of 16 GB gives `/dev/shm` by
+default. That is a reading: neither the memory of a runner nor its shared memory
+was read. The first run with the collection was on a runner of the faster kind,
+by the times of its other sessions: none of its 24 loads was refused, and a load
+took 5.2 seconds at the median. Not known: why the renderer keeps the buffers of
+a load, and why the collection before it stops that.
+
+So the helpers ask the renderer to collect its garbage before they reload the
+frame, and before they navigate it to its address to load it again
+(`collectGarbage` of `integration/__tests__/extension-helpers.ts`:
+`HeapProfiler.collectGarbage` of the protocol of the developer tools, what their
+button does); the second was not measured, since no load was refused in the runs
+with the first. The load does without it: a collection that fails, or that does
+not end in ten seconds, is said in the log and fails no case. A refused load is
+still made again (AGENTS.md, "Workflows"), for the loads that the collection
+does not reach and for a machine that has little shared memory for another
+reason. Each load, refused or not, says in the log of its session how much
+`/dev/shm` of the machine of the tests had free at the least
+(`SharedMemoryWatch` of `integration/__tests__/frame-recovery.ts`, read every
+250 ms): so the log of a run holds the measure of its runner, and shows a load
+that kept its buffers, whose pages, or the load after it, can meet refusals
+next.
+
+What the sessions forgive: the refusals of the modules of a load that a helper
+made again and that then rendered, and of the waits between the loads. A module
+is a request under `/@fs/`, `/@id/`, `/@vite/` or `/node_modules/`,
+`/@react-refresh`, or a TypeScript source at the root of the dev server, of
+which every load asks three, `/index.ts`, `/register-injectables.ts` and
+`/node-env.injectable.ts` (`isRefusedModuleLoad` of `expected-refusals.ts`). The
+bundle of the extension is JavaScript on another host and its reads are under
+`/api-kube/`, so none of its requests is forgiven. A refusal of any other
+request, one of a module in a frame that was not loaded again, and a third load
+that is refused too fail the session.
+
+Each case of the restricted session reports the errors that no check before its
+own had (`newErrors` of the session, `ReportedOnce` of `reported-errors.ts`),
+and the end of the session those that are left, so an error fails one check and
+not every case after it. An error of a case that failed before its check goes to
+the next check, that of a case after it or the end. The other sessions read the
+whole list at each of their checks.
 
 ## The pins
 
@@ -2083,7 +2185,10 @@ it, and it follows these rules:
   which it makes and removes: no mark in the rows, and the line of the refusal,
   once, in the details and in the panel of the Machine in the details of the
   host, which it opens by their address over the page and closes by their close
-  icon, the list of the events of the namespace refused there as in case 12.
+  icon, the lists of the events refused there as in case 12: the details of the
+  host list the events of each namespace of the filter and, by a field selector,
+  those of their object alone, and the case waits for the refusal of every one
+  of those lists.
   The filter of case 17 and the panel of case 19 are the two places of the
   Machines that the session walks beside the page and its details (SPEC-0008,
   "Changes to the approved specs", SPEC-0007). Each of the four leaves out the

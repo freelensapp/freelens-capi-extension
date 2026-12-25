@@ -1047,22 +1047,29 @@ describe("the details of the extension (SPEC-0011, P7, Pull requests, 1; SPEC-00
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
   });
 
-  it("show the error page in the details alone when they throw, and leave the list", async () => {
+  it("show the error view of the host in the details alone when they throw, leave the list, and show the details of another control plane once it is opened, the boundary being keyed by the address", async () => {
     const metadata = Renderer.Component.KubeObjectMeta.getMockImplementation();
 
+    if (metadata === undefined) throw new Error("The stub of the metadata of the host draws nothing.");
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    Renderer.Component.KubeObjectMeta.mockImplementation(() => {
-      throw new TypeError("the metadata failed");
+    Renderer.Component.KubeObjectMeta.mockImplementation((props) => {
+      if (props.object.getName() === KUBEADM_PLANE) throw new TypeError("the metadata failed");
+      return metadata(props);
     });
     onTestFinished(() => {
-      if (metadata !== undefined) Renderer.Component.KubeObjectMeta.mockImplementation(metadata);
+      Renderer.Component.KubeObjectMeta.mockImplementation(metadata);
     });
-    await opened(KUBEADM_ADDRESS);
 
-    expect(
-      within(screen.getByTestId("capi-control-plane-details")).getByText("TypeError: the metadata failed"),
-    ).toBeDefined();
+    const { param } = await opened(KUBEADM_ADDRESS);
+    const drawer = () => within(screen.getByTestId("capi-control-plane-details"));
+
+    expect(drawer().getByText("TypeError: the metadata failed").className).toBe("ErrorBoundary");
     expect(rowNames()).toEqual([KUBEADM_PLANE, KAMAJI]);
+
+    act(() => param.set(KAMAJI_ADDRESS));
+
+    expect(drawer().queryByText("TypeError: the metadata failed")).toBeNull();
+    expect(drawer().getByTestId("capi-control-plane-details-view")).toBeDefined();
   });
 });
 
@@ -1348,24 +1355,31 @@ describe("the states of the page (SPEC-0011, The states that are not the happy o
     );
   });
 
-  it("keep a control plane of another provider and its open details through a refresh of the Clusters that failed in another namespace (SPEC-0004, P26)", async () => {
+  it("keep a control plane of another provider and its open details through a refresh of the Clusters that failed, its Cluster the text of its label, and a link again once the reload works (SPEC-0004, P25, P26)", async () => {
     const { stores } = await opened(KAMAJI_ADDRESS);
+    const link = () => within(rowOf(KAMAJI)).queryByTestId("capi-control-plane-cluster-link");
 
+    expect(link()).not.toBeNull();
     lastLayout().store.subscribe({ abortController: new AbortController(), onLoadFailure: vi.fn() });
 
-    const subscribed = stores.clusters?.subscribe.mock.calls[0][0] as { onLoadFailure: (error: unknown) => void };
+    // The reload after a 410 fails: the store keeps what it had, and tries it again.
+    act(() => stores.clusters?.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })));
 
-    act(() => {
-      stores.clusters?.set(objectsOf(["kamaji-healthy"], "Cluster"));
-      subscribed.onLoadFailure(new Error("Failed to load", { cause: new Error("socket hang up") }));
-    });
+    const notice = screen.getByTestId("capi-notice-list-refresh-cluster-x-k8s-io-Cluster").textContent;
 
-    expect(screen.getByTestId("capi-notice-list-refresh-cluster-x-k8s-io-Cluster").textContent).toMatch(
-      /The Clusters could not be read again, at/,
-    );
+    expect(notice).toMatch(/The Clusters could not be read again, at/);
+    expect(notice).toMatch(/Until they can be read again, the Cluster of a control plane is the text of its label\./);
     expect(rowNames()).toEqual([KUBEADM_PLANE, KAMAJI]);
+    expect(link()).toBeNull();
+    expect(cellOf(KAMAJI, "cluster")).toBe(KAMAJI);
     expect(screen.queryByTestId("capi-details-gone")).toBeNull();
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
+
+    act(() => stores.clusters?.recoverReload());
+
+    expect(screen.queryByTestId("capi-notice-list-refresh-cluster-x-k8s-io-Cluster")).toBeNull();
+    expect(rowNames()).toEqual([KUBEADM_PLANE, KAMAJI]);
+    expect(link()).not.toBeNull();
   });
 
   it("say the first refusal in the place of the rows, and not counted in the header, when no control plane could be read, the other over the list", async () => {
@@ -1389,6 +1403,10 @@ describe("the states of the page (SPEC-0011, The states that are not the happy o
     expect(within(screen.getByTestId("host-header")).getByTestId("capi-control-planes-not-counted").textContent).toBe(
       "not counted",
     );
+    // The mark of the host for both stays beside it (SPEC-0004, P19).
+    expect(
+      within(screen.getByTestId("host-header")).getByTestId("kube-object-list-layout-load-errors").dataset.errors,
+    ).toBe("Failed to load the clusters\nFailed to load the kubeadmcontrolplanes");
     expect(screen.queryByTestId("capi-control-planes-empty")).toBeNull();
   });
 
@@ -1547,28 +1565,52 @@ describe("the states of the page (SPEC-0011, The states that are not the happy o
     expect(failed).toMatch(/timeout/);
   });
 
-  it("leave out of a refresh that failed, the reload after a 410, what it could not read, and say when and why (SPEC-0004, P26)", async () => {
+  it.each([
+    { kind: "Cluster", resource: "clusters", group: "cluster.x-k8s.io", name: "clusters" },
+    { kind: "KubeadmControlPlane", resource: "kubeadmcontrolplanes", group: GROUP, name: "kubeadmControlPlanes" },
+    { kind: "KamajiControlPlane", resource: "kamajicontrolplanes", group: GROUP, name: "kamajiControlPlanes" },
+    { kind: "Machine", resource: "machines", group: "cluster.x-k8s.io", name: "machines" },
+    { kind: "MachineHealthCheck", resource: "machinehealthchecks", group: "cluster.x-k8s.io", name: "healthChecks" },
+  ] as const)(
+    "show in the header the mark of the host for a list of the kind $kind that failed in one namespace, which the layout draws from the loadErrors that the adapter of the kind hands on, until a load of it ends well (SPEC-0004, P19)",
+    async ({ kind, resource, group, name }) => {
+      const { stores, namespaces } = await opened();
+      const mark = () => within(screen.getByTestId("host-header")).queryByTestId("kube-object-list-layout-load-errors");
+
+      expect(mark()).toBeNull();
+      stores[name] && (stores[name].failures = [refusal(resource, HEALTHY, group)]);
+      await loadEvery(namespaces, [kind]);
+
+      expect(mark()?.dataset.errors).toBe(`Failed to load the ${resource}`);
+
+      await loadEvery(namespaces, [kind]);
+
+      expect(mark()).toBeNull();
+    },
+  );
+
+  it("keep the rows of a refresh that failed, the reload after a 410, and say over them when and why until it works (SPEC-0004, P26)", async () => {
     const { stores } = await opened("", ["healthy"]);
     const adapter = lastLayout().dependentStores.find(({ api }) => api.kind === "KubeadmControlPlane");
+    const refreshed = "capi-notice-list-refresh-controlplane-cluster-x-k8s-io-KubeadmControlPlane";
 
     adapter?.subscribe({ abortController: new AbortController(), onLoadFailure: vi.fn() });
+    act(() =>
+      stores.kubeadmControlPlanes?.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })),
+    );
 
-    const subscribed = stores.kubeadmControlPlanes?.subscribe.mock.calls[0][0] as {
-      onLoadFailure: (error: unknown) => void;
-    };
+    const notice = screen.getByTestId(refreshed).textContent;
 
-    act(() => {
-      stores.kubeadmControlPlanes?.set([]);
-      subscribed.onLoadFailure(new Error("Failed to load", { cause: new Error("socket hang up") }));
-    });
-
-    const notice = screen.getByTestId(
-      "capi-notice-list-refresh-controlplane-cluster-x-k8s-io-KubeadmControlPlane",
-    ).textContent;
-
-    expect(rowNames()).toEqual([]);
+    expect(rowNames()).toEqual([KUBEADM_PLANE]);
     expect(notice).toMatch(/The KubeadmControlPlanes could not be read again, at/);
     expect(notice).toMatch(/socket hang up/);
+    // The words of a load that failed, whose namespaces the host empties, are not those of a refresh.
+    expect(notice).not.toMatch(/The list holds none/);
+
+    act(() => stores.kubeadmControlPlanes?.recoverReload());
+
+    expect(rowNames()).toEqual([KUBEADM_PLANE]);
+    expect(screen.queryByTestId(refreshed)).toBeNull();
   });
 
   it("say over the list, with rows and without, that the host read it once over the whole cluster and does not follow it (SPEC-0004, P34)", async () => {

@@ -1183,7 +1183,7 @@ describe.skipIf(definitions === undefined)("the page of the Machines", () => {
 
       const onPage = await readSections(await detailsByAddress(namespace, name));
 
-      // The list of the host of the Machines with `default` alone selected, so that nothing of the host reads the
+      // The list of the host of the Machines with `default` alone selected, so that no list of the host reads the
       // namespace of the Machine, and its details opened from their address.
       await selectNamespaces(frame, ["default"]);
       leavesMachines();

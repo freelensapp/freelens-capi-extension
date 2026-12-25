@@ -16,11 +16,12 @@
 // The sections that are the Machine's are one content in the three (P1), from the pure functions of
 // `src/common/views/machine-details.ts` and, for the Status, of `node-details.ts`: Status, Place, Node, Versions,
 // Certificates, Deletion, Bootstrap, Infrastructure, Readiness gates, Taints and Conditions, each left out when it has
-// nothing to show and inside an error boundary of its own, keyed by the Machine. What differs is what the caller
-// gives: the targets of the links, `MachineLinks`. The page and the panel open the details of the Cluster, the tree of
-// the Cluster at the node of the owner and at the node of a KubeadmConfig, and the details of the host for the other
-// bootstrap objects and the infrastructure machine; the tree opens its nodes (SPEC-0005, P5). A KubeadmConfig never
-// opens the details of the host, from any view (decided by the maintainer on 2026-12-08).
+// nothing to show and inside an error boundary of its own, keyed by the version of the Machine. What differs is what
+// the caller gives: the targets of the links, `MachineLinks`, and the refresh of the Machines that failed, which the
+// page and the panel say in the Status and the tree in its notices. The page and the panel open the details of the
+// Cluster, the tree of the Cluster at the node of the owner and at the node of a KubeadmConfig, and the details of the
+// host for the other bootstrap objects and the infrastructure machine; the tree opens its nodes (SPEC-0005, P5). A
+// KubeadmConfig never opens the details of the host, from any view (decided by the maintainer on 2026-12-08).
 //
 // A view of one Machine takes its Machine and its context from the reads of the page of the Machines when that page
 // reads the namespace of the Machine and follows it, and otherwise reads them through stores of its own (P7; SPEC-0004,
@@ -38,18 +39,18 @@ import { Common, Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { annotationsOf } from "../../common/views/annotations";
-import { UNREAD_WORDS, weightTone } from "../../common/views/cluster-details";
+import { readFailuresOf, UNREAD_WORDS, weightTone } from "../../common/views/cluster-details";
 import { clusterViewOf } from "../../common/views/cluster-view";
 import { machineRowOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf } from "../../common/views/details-address";
 import { clusterCell } from "../../common/views/machine-cells";
 import { machineDetailsOf } from "../../common/views/machine-details";
 import { machineStatusSection } from "../../common/views/node-details";
+import { versionOf } from "../../common/views/objects";
 import { providersLines } from "../../common/views/providers";
 import { isNotFollowed, readOnceAt } from "../../common/views/read-state";
 import { addressOf } from "../../common/views/tree-address";
 import { MACHINE_DETAIL_WORDS, MACHINE_WORDS, STAGE_STATE_WORDS } from "../../common/views/words";
-import { ErrorBoundary } from "../components/error-boundary";
 import { Duration, Instant, MarkView } from "../components/marks";
 import { ClusterNamespaceRead, MACHINE_VIEW_KINDS } from "../reads/cluster-namespace-read";
 import { mountedPageSource } from "../reads/cluster-source";
@@ -71,6 +72,7 @@ import { NodeStatusView } from "./node-status";
 
 import type { KubeObjectData, MachineObject } from "../../common/status/index";
 import type { Time, Tone } from "../../common/views/cluster-cells";
+import type { ReadFailureView } from "../../common/views/cluster-details";
 import type { ContextIndex, KindObjects, MachineRow, ProviderKindObjects } from "../../common/views/context";
 import type {
   CertificatesSection,
@@ -95,7 +97,7 @@ import type { MessageLinks, Opens, ViewHost } from "./cluster-details-v1beta2";
 import type { ProvidersOfNode } from "./node-status";
 
 const {
-  Component: { DrawerItem, DrawerTitle, MaybeLink, NamespaceSelectBadge, WithTooltip },
+  Component: { DrawerItem, DrawerTitle, ErrorBoundary, MaybeLink, NamespaceSelectBadge, WithTooltip },
   Navigation,
 } = Renderer;
 
@@ -877,54 +879,57 @@ export interface MachineSectionsProps {
   readonly details: MachineDetails;
   // The row of the Machine, with what the status model computed for it: the Status section is its.
   readonly row: MachineRow;
-  readonly host: ViewHost;
   readonly links: MachineLinks;
   // The section Place of the Machine, which the tree leaves to the place of its node (SPEC-0005, P17).
   readonly place: boolean;
   // The lines of the read of the providers, after the notes, and the time of a read of it that is not followed
   // (SPEC-0006, P20).
   readonly providers: ProvidersOfNode;
+  // The refresh of the Machines that failed and left this one as it was last read, which the Status says (SPEC-0004,
+  // P25, P26): none in the tree, which says it in its notices.
+  readonly reads?: readonly ReadFailureView[];
 }
 
 // The sections of the details of a Machine that are the Machine's, one content wherever its details open (P1), each
-// left out when it has nothing to show and inside an error boundary of its own, keyed by the Machine, which a watch
-// replaces when it changes.
-export function MachineSections({ details, row, host, links, place, providers }: MachineSectionsProps) {
-  const resetKey = details.machine;
+// left out when it has nothing to show and inside an error boundary of its own, keyed by the version of the Machine,
+// which a watch changes with it.
+export function MachineSections({ details, row, links, place, providers, reads }: MachineSectionsProps) {
+  const resetKey = versionOf(details.machine);
 
   return (
     <>
-      <Section host={host} resetKey={resetKey}>
+      <Section resetKey={resetKey}>
         <NodeStatusView
           status={machineStatusSection(row)}
           links={links.messages}
           providers={providers}
+          reads={reads}
           testId="capi-details-section-status"
         />
       </Section>
       {place ? (
-        <Section host={host} resetKey={resetKey}>
+        <Section resetKey={resetKey}>
           <PlaceView place={details.place} row={row} links={links} />
         </Section>
       ) : null}
-      <Section host={host} resetKey={resetKey}>
+      <Section resetKey={resetKey}>
         <NodeView section={details.node} links={links} />
       </Section>
-      <Section host={host} resetKey={resetKey}>
+      <Section resetKey={resetKey}>
         <VersionsView section={details.versions} links={links} />
       </Section>
       {details.certificates === undefined ? null : (
-        <Section host={host} resetKey={resetKey}>
+        <Section resetKey={resetKey}>
           <CertificatesView section={details.certificates} />
         </Section>
       )}
       {details.deletion === undefined ? null : (
-        <Section host={host} resetKey={resetKey}>
+        <Section resetKey={resetKey}>
           <DeletionView section={details.deletion} links={links} />
         </Section>
       )}
       {details.bootstrap === undefined ? null : (
-        <Section host={host} resetKey={resetKey}>
+        <Section resetKey={resetKey}>
           <ReferenceSectionView
             title="Bootstrap"
             id="bootstrap"
@@ -935,7 +940,7 @@ export function MachineSections({ details, row, host, links, place, providers }:
         </Section>
       )}
       {details.infrastructure === undefined ? null : (
-        <Section host={host} resetKey={resetKey}>
+        <Section resetKey={resetKey}>
           <ReferenceSectionView
             title="Infrastructure"
             id="infrastructure"
@@ -946,17 +951,17 @@ export function MachineSections({ details, row, host, links, place, providers }:
         </Section>
       )}
       {details.readinessGates.length === 0 ? null : (
-        <Section host={host} resetKey={resetKey}>
+        <Section resetKey={resetKey}>
           <GatesView gates={details.readinessGates} />
         </Section>
       )}
       {details.taints.length === 0 ? null : (
-        <Section host={host} resetKey={resetKey}>
+        <Section resetKey={resetKey}>
           <TaintsView taints={details.taints} />
         </Section>
       )}
       {details.conditions === undefined || details.conditions.length === 0 ? null : (
-        <Section host={host} resetKey={resetKey}>
+        <Section resetKey={resetKey}>
           <ConditionsView conditions={details.conditions} links={links.messages} />
         </Section>
       )}
@@ -1035,7 +1040,6 @@ export interface TreeMachineContext {
 export interface NodeMachineSectionsProps {
   readonly machine: MachineOfNode;
   readonly context: TreeMachineContext;
-  readonly host: ViewHost;
   // What the names in a message open, in the tree.
   readonly links: MessageLinks;
   // Selects a node of the tree and opens its details, in the same page (SPEC-0005, P5).
@@ -1049,7 +1053,7 @@ export interface NodeMachineSectionsProps {
 // the tree holds them (SPEC-0005, P5). The section Place of the Machine is left to the place of the node. An observer:
 // the sections read the items of the stores of the tree as they render.
 export const NodeMachineSections = observer(
-  ({ machine, context, host, links, openNode, providers }: NodeMachineSectionsProps) => {
+  ({ machine, context, links, openNode, providers }: NodeMachineSectionsProps) => {
     const { row } = machine;
     const now = Date.now();
     const details = machineDetailsOf(context.index, row, now, context.objects);
@@ -1066,16 +1070,7 @@ export const NodeMachineSections = observer(
 
     useClock(nextChangeOf(row, details, now));
 
-    return (
-      <MachineSections
-        details={details}
-        row={row}
-        host={host}
-        links={machineLinks}
-        place={false}
-        providers={providers}
-      />
-    );
+    return <MachineSections details={details} row={row} links={machineLinks} place={false} providers={providers} />;
   },
 );
 
@@ -1152,8 +1147,10 @@ interface Shown {
 // happy one"; DESIGN.md, "Words"): while the Machines of the namespace load it shows the spinner of the host; a
 // namespace that the user may not list is said as a refusal, and one held back after a load or a refresh that failed
 // as that, a refresh with its time, each with the message of each answer and the permission; a Machine that its
-// namespace, which was read, does not hold is said so. A Machine that was shown keeps what it showed, with a line that
-// says that it is not there any more ("The states that are not the happy one").
+// namespace, which was read, does not hold is said so. A Machine that its store still holds after a refresh that
+// failed is shown as it was last read, and its Status says the refresh, as the one of a Cluster does. A Machine that
+// was shown and that its namespace, which was read, no longer holds keeps what it showed, with a line that says that it
+// is not there any more ("The states that are not the happy one").
 export const MachineView = observer(({ source, namespace, name, host, metadata }: MachineViewProps) => {
   const [memo] = useState(() => new StatusMemo());
   const kept = useRef<Shown | undefined>(undefined);
@@ -1177,13 +1174,14 @@ export const MachineView = observer(({ source, namespace, name, host, metadata }
     kept.current = undefined;
   }
 
-  const shown = kept.current;
+  // Only a namespace that was read tells that its Machine is gone: one that could not be read says so instead.
+  const shown = machine !== undefined || view.state === "not-found" ? kept.current : undefined;
 
   // A Machine that is not there any more changes no more: what it showed is kept as it was, with no clock.
   useClock(machine === undefined ? undefined : nextChangeOf(shown?.row, shown?.details, now), machine !== undefined);
 
   if (shown === undefined) {
-    // No Machine found and none kept: the state of the view, in the words of a view of one Cluster.
+    // No Machine to show: the state of the view, in the words of a view of one Cluster.
     return view.state === "found" ? null : (
       <ViewState namespace={namespace} name={name} view={view} of={MACHINE_VIEW} />
     );
@@ -1191,6 +1189,10 @@ export const MachineView = observer(({ source, namespace, name, host, metadata }
 
   const { row, details } = shown;
   const { cluster } = details.place;
+  // The Machines alone: the kinds of the context of this one are said in the sections that need them.
+  const machinesKey = source.machines().key;
+  const machines = source.kinds().filter((kind) => kind.key === machinesKey);
+  const reads = readFailuresOf(source.reads, machines, namespace);
   // The owner and the names of a message open the tree of the Cluster of the Machine at their node (SPEC-0005, P5).
   const openNode = (node: string) => host.openTree(cluster.namespace, cluster.name, node);
   const links: MachineLinks = {
@@ -1207,7 +1209,7 @@ export const MachineView = observer(({ source, namespace, name, host, metadata }
 
   return (
     <div className={styles.details} data-testid="capi-machine-details-view">
-      <ErrorBoundary extension={host.extension} resetKey={row.machine}>
+      <ErrorBoundary resetKey={versionOf(row.machine)}>
         <KeptAt.Provider value={machine === undefined ? shown.at : undefined}>
           {machine === undefined ? (
             <div className={styles.state} role="status" data-testid="capi-details-gone">
@@ -1215,17 +1217,17 @@ export const MachineView = observer(({ source, namespace, name, host, metadata }
             </div>
           ) : null}
           {metadata ? (
-            <Section host={host} resetKey={row.machine}>
+            <Section resetKey={versionOf(row.machine)}>
               <MetadataView object={row.machine as unknown as Machine} owner={details.place.owner} links={links} />
             </Section>
           ) : null}
           <MachineSections
             details={details}
             row={row}
-            host={host}
             links={links}
             place={true}
             providers={{ lines: providersLines(providers), readOnce: readOnceAt(providers) }}
+            reads={reads}
           />
         </KeptAt.Provider>
       </ErrorBoundary>
@@ -1281,7 +1283,6 @@ export const SourcedMachineView = observer((props: Omit<MachineViewProps, "sourc
 });
 
 export interface MachinePanelProps extends Renderer.Component.KubeObjectDetailsProps<Machine> {
-  readonly extension: Renderer.LensExtension;
   readonly openCluster: ViewHost["openCluster"];
   readonly openTree: ViewHost["openTree"];
   readonly openMachine: ViewHost["openMachine"];
@@ -1294,11 +1295,11 @@ export interface MachinePanelProps extends Renderer.Component.KubeObjectDetailsP
 // Its references to the views of the extension open them with the navigation of the extension, so the details of the
 // host close as they open.
 export const MachinePanel = observer(
-  ({ object, extension, openCluster, openTree, openMachine, openMachines }: MachinePanelProps) => (
+  ({ object, openCluster, openTree, openMachine, openMachines }: MachinePanelProps) => (
     <SourcedMachineView
       namespace={object.getNs() ?? ""}
       name={object.getName()}
-      host={{ extension, openCluster, openTree, openMachine, openMachines }}
+      host={{ openCluster, openTree, openMachine, openMachines }}
       metadata={false}
     />
   ),

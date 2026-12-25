@@ -38,7 +38,6 @@ import { providersLines } from "../../common/views/providers";
 import { namespaceRead, readOnceAt } from "../../common/views/read-state";
 import { isKubeadmControlPlane } from "../../common/views/references";
 import { KubeadmControlPlane } from "../api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
-import { ErrorBoundary } from "../components/error-boundary";
 import { storeKey } from "../reads/page-reads";
 import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
@@ -54,7 +53,7 @@ import type { ControlPlanePageKinds, ReadKind } from "../reads/page-stores";
 import type { MessageLinks } from "./cluster-details-v1beta2";
 
 const {
-  Component: { Drawer },
+  Component: { Drawer, ErrorBoundary },
 } = Renderer;
 
 const DETAILS_TEST_ID = "capi-control-plane-details";
@@ -102,9 +101,9 @@ export interface ControlPlanePageReads {
 
 // Why the page shows no object of a kind that it reads in a namespace: still loading, not selected in the filter, or
 // held back; undefined for a namespace that it read. A load that fails in one namespace holds the kind back in every
-// namespace of the load, and the host empties those whose list failed alone, so an object of the kind in the store
-// proves that its namespace was read (SPEC-0004, P25, "Notes and deviations"). A kind with no store has nothing to
-// read.
+// namespace of the load, and empties those whose list failed alone, and the reload of a watch that fails empties none,
+// so an object of the kind in the store proves that its namespace was read (SPEC-0004, P25, "Notes and deviations"). A
+// kind with no store has nothing to read.
 function notReadYet(index: ContextIndex, kind: ReadKind, namespace: string): ControlPlaneDrawerState | undefined {
   if (kind.store === undefined) return undefined;
 
@@ -165,7 +164,6 @@ export function controlPlaneDrawerStateOf(
 export interface ControlPlaneDetailsDrawerProps {
   readonly address: ObjectAddress;
   readonly state: ControlPlaneDrawerState;
-  readonly extension: Renderer.LensExtension;
   // Clears the parameter of the page.
   readonly close: () => void;
   // Gives the focus to the name of a control plane in the list, by its address.
@@ -298,7 +296,7 @@ function StateWords({ state }: { state: Exclude<ControlPlaneDrawerState, { state
 }
 
 export const ControlPlaneDetailsDrawer = observer(
-  ({ address, state, extension, close, focusName }: ControlPlaneDetailsDrawerProps) => {
+  ({ address, state, close, focusName }: ControlPlaneDetailsDrawerProps) => {
     const open = address.state !== "closed";
     const key = address.state === "object" ? objectAddressOf(address) : undefined;
     // The last control plane shown, kept while the details stay open on its address, for one that is not there any more
@@ -343,7 +341,7 @@ export const ControlPlaneDetailsDrawer = observer(
         testIdForClose={`${DETAILS_TEST_ID}-close`}
       >
         {shown !== undefined && (state.state === "control-plane" || gone !== undefined) ? (
-          <ErrorBoundary extension={extension} resetKey={key}>
+          <ErrorBoundary resetKey={key}>
             <div className={styles.details} data-testid={`${DETAILS_TEST_ID}-view`}>
               {gone === undefined ? null : (
                 <div className={styles.state} role="status" data-testid="capi-details-gone">

@@ -22,8 +22,10 @@ import {
   isExpectedThrottling,
   isRefusedModuleLoad,
 } from "./expected-refusals";
+import { cardProvenance, cardVersion } from "./extension-cards";
 import { CLUSTER_SIDEBAR, entryBeforeOpening, extensionName, extensionPageAddress } from "./extension-pages";
-import { untilHostAnswers } from "./frame-recovery";
+import { attemptWithin, SharedMemoryWatch, untilHostAnswers } from "./frame-recovery";
+import { errorsOf, ReportedOnce } from "./reported-errors";
 
 import type { Browser, ConsoleMessage, Frame, Locator, Page, Request } from "playwright";
 
@@ -149,6 +151,14 @@ export interface AppSession {
   window: Page;
   /** The errors logged so far, once the messages that arrived are described and decided. */
   errors(): Promise<string[]>;
+  /**
+   * The errors logged so far that no call of `newErrors` before this one gave, once the messages that arrived are
+   * described and decided (`ReportedOnce` of `reported-errors.ts`): the check at the end of a case of a session whose
+   * cases share one application, so that an error fails one check and not every check after it. An error of a case that
+   * failed before its check goes to the next check. It also works once the session stopped collecting, for the errors
+   * logged after the check of the last case that reached one.
+   */
+  newErrors(): Promise<string[]>;
   /** The paths of the requests that the dev file route failed so far, in order, one entry per failure. */
   devFileRouteFailures(): string[];
   /**
@@ -514,20 +524,26 @@ function collectErrors(window: Page) {
   window.on("console", onConsole);
   window.on("pageerror", onPageError);
 
+  // The four lists, what leaves them, read at each check, and the entries that a check of a case has had (`newErrors`).
+  const lists = {
+    logs: errorLogs,
+    badGateways: badGatewayErrors,
+    refusedModuleLoads,
+    workerLoads: workerLoadErrors,
+  };
+  const leftOut = () => ({ failedPaths: devFileRouteFailures, refusedModuleLoads: refusedModuleLoadsLeftOut });
+  const reported = new ReportedOnce();
+
   return {
     errors: () => {
       readMainLog();
 
-      const failedPaths = new Set(devFileRouteFailures);
-      const unexplainedBadGateways = badGatewayErrors
-        .filter(({ path }) => !failedPaths.has(path))
-        .map(({ text }) => text);
-      return [
-        ...errorLogs.filter((text) => text !== undefined),
-        ...unexplainedBadGateways,
-        ...refusedModuleLoads.slice(refusedModuleLoadsLeftOut),
-        ...(failedPaths.size ? [] : workerLoadErrors),
-      ];
+      return errorsOf(lists, leftOut());
+    },
+    newErrors: () => {
+      readMainLog();
+
+      return reported.newErrorsOf(lists, leftOut());
     },
     refusedModuleLoads: () => refusedModuleLoads.length,
     leaveOutRefusedModuleLoads: (count: number) => {
@@ -621,6 +637,11 @@ export async function connectApp(endpoint = cdpUrl): Promise<AppSession> {
         await collector.settle();
 
         return collector.errors();
+      },
+      newErrors: async () => {
+        await collector.settle();
+
+        return collector.newErrors();
       },
       devFileRouteFailures: collector.devFileRouteFailures,
       refusedModuleLoads: collector.refusedModuleLoads,
@@ -722,17 +743,118 @@ async function dismissNotifications(window: Page) {
   }
 }
 
+// The Extensions page with its tab of the installed extensions. The page of `/extensions` alone opens the tab that was
+// open last, which can be the marketplace (freelens:packages/core/src/renderer/components/extensions/extensions.tsx:67-85
+// at v2.2.0).
+const installedExtensionsPage = "/extensions/installed";
+
+/**
+ * What the status of an installed extension can read
+ * (freelens:packages/core/src/renderer/components/extensions/extension-status.ts:11-30
+ * at v2.2.0).
+ */
+type ExtensionStatus = "Enabled" | "Disabled" | "Incompatible" | "Failed to load";
+
+/**
+ * An installed extension on the Extensions page, which shows it as a card
+ * (freelens:packages/core/src/renderer/components/extensions/extension-card/extension-card.tsx:124-221
+ * at v2.2.0).
+ */
+interface InstalledEntry {
+  /** The card of the extension; it matches nothing until the extension is installed. */
+  entry: Locator;
+  /** The status of the card, when it reads a word. */
+  status(word: ExtensionStatus): Locator;
+  /** What says that the extension is installed in place from this checkout. */
+  inPlace: Locator;
+  /** Opens the menu of the card, with its items Enable or Disable, and Uninstall. */
+  openMenu(): Promise<void>;
+}
+
+/**
+ * Opens the installed extensions on the Extensions page, waits until the page
+ * has discovered them, and gives the entry of an extension, this one unless
+ * another is named by the name of its package.
+ */
+async function installedEntry(window: Page, name = extensionName): Promise<InstalledEntry> {
+  await navigate(window, installedExtensionsPage);
+
+  const cards = window.getByTestId("installed-extensions");
+
+  // Once the extensions are discovered, the page shows their cards, or a
+  // notice in their place when no extension is installed, as in a fresh
+  // profile (installed-extensions.tsx:48-97 at v2.2.0).
+  await cards
+    .or(window.getByText("There are no extensions installed.", { exact: true }))
+    .first()
+    .waitFor(viewTimeout);
+
+  // The heading of the card is the name of the package, or, for an extension
+  // of the marketplace, the name of its entry there, with the name of the
+  // package in its title (extension-package-title.tsx:35-53 at v2.2.0).
+  const heading = window.getByTitle(name, { exact: true }).or(window.getByText(name, { exact: true }));
+  const entry = cards.getByTestId("installed-extension-card").filter({ has: heading });
+
+  return {
+    entry,
+    status: (word) => entry.getByTestId("extension-status").getByText(word, { exact: true }),
+    // The details of the card name the directory that the extension was
+    // installed from; they are in the DOM while they are closed.
+    inPlace: entry.getByTestId("extension-source").getByText(extensionDir, { exact: true }),
+    openMenu: () => entry.getByTestId("icon-for-extension-card-menu").click(),
+  };
+}
+
+/** An item of the menu of a card, by its words: the card has buttons with the same words, outside the menu. */
+function menuItem(window: Page, words: "Enable" | "Disable" | "Uninstall"): Locator {
+  return window.locator(".MenuActions .MenuItem").getByText(words, { exact: true });
+}
+
 /**
  * Uninstalls an extension, this one unless another is named, from the
  * Extensions page, from wherever it was installed. An extension installed in
  * place is forgotten, its directory stays.
  */
-async function uninstallExtension(window: Page, row: Locator, name = extensionName) {
+async function uninstallExtension(window: Page, { entry, openMenu }: InstalledEntry, name = extensionName) {
   console.log(`uninstall ${name}`);
-  await row.locator('[id^="menu-actions-for-installed-extensions-for-"]').click();
-  await window.locator(".MenuActions .MenuItem").getByText("Uninstall", { exact: true }).click();
+  await openMenu();
+  await menuItem(window, "Uninstall").click();
   await window.getByTestId("confirmation-dialog").getByTestId("confirm").click();
-  await row.waitFor({ state: "detached", ...viewTimeout });
+  await entry.waitFor({ state: "detached", ...viewTimeout });
+}
+
+/**
+ * Waits until the card of an extension that a session just installed says how
+ * the install ended, and gives, when it is not enabled, what the host shows of
+ * it: the host refuses its `engines.freelens`, or could not load it, with the
+ * reason that the status has in its title. The wait ends there, and not when
+ * its time for "Enabled" is out.
+ *
+ * The host writes "Enabled" as soon as the extension is on, before it has
+ * loaded it, and "Failed to load" once it has recorded a failure
+ * (freelens:packages/core/src/renderer/components/extensions/extension-status.ts:17-30;
+ * freelens:packages/core/src/extensions/extension-loader/extension-loader.ts:831-837,
+ * 893-912, at v2.2.0). So the reason is given only for a failure recorded by
+ * the time that this reads the card. After a later one the install passes, and
+ * a frame where the extension did not load never shows its root entry in the
+ * sidebar, which a session waits for (`navigateCluster`).
+ */
+async function notEnabled({ entry, status }: InstalledEntry, name = extensionName): Promise<string | undefined> {
+  const incompatible = status("Incompatible");
+  const failed = status("Failed to load");
+
+  await status("Enabled").or(incompatible).or(failed).waitFor(viewTimeout);
+
+  const shown = async () => `its card reads "${(await entry.innerText()).replaceAll(/\s+/g, " ").trim()}"`;
+
+  if (await incompatible.count()) {
+    return `The host marks ${name} Incompatible, which it does when it refuses its \`engines.freelens\`: ${await shown()}`;
+  }
+  if (await failed.count()) {
+    return `The host could not load ${name}: ${(await failed.getAttribute("title")) ?? "it gives no reason"}; ${await shown()}`;
+  }
+
+  return undefined;
 }
 
 /**
@@ -744,43 +866,32 @@ async function uninstallExtension(window: Page, row: Locator, name = extensionNa
 export async function installExtension(session: AppSession, options: { reinstall?: boolean } = {}) {
   // The extension that is not installed and enabled, whatever kept it, such as a status that never reads Enabled, is a
   // failure of the environment (SPEC-0007, P16), with the message that it had. A checkout that the host marks
-  // Incompatible is the exception: its own `engines.freelens` is what the host refuses, a defect of the extension under
-  // review, which fails the check, saying so, with what the host shows of it.
-  const incompatible = await environmentStep(() => installCheckout(session, options));
+  // Incompatible or Failed to load is the exception: its own `engines.freelens` is what the host refuses, or its own code
+  // what the host cannot load, a defect of the extension under review, which fails the check, saying so, with what the
+  // host shows of it.
+  const refused = await environmentStep(() => installCheckout(session, options));
 
-  if (incompatible !== undefined) throw new Error(incompatible);
+  if (refused !== undefined) throw new Error(refused);
 }
 
 /**
- * Installs this checkout (`installExtension`), and says what the host shows of it when it marks it Incompatible, without
- * waiting for the status to read Enabled.
+ * Installs this checkout (`installExtension`), and says what the host shows of it when it marks it Incompatible or
+ * Failed to load, without waiting for the status to read Enabled.
  */
 async function installCheckout(
   { window }: AppSession,
   { reinstall = false }: { reinstall?: boolean },
 ): Promise<string | undefined> {
-  await navigate(window, "/extensions");
+  const installed = await installedEntry(window);
 
-  const table = window.getByTestId("extensions-table");
-  const row = table.locator("tbody tr", { hasText: extensionName });
-  const enabled = row.locator("td").nth(2).getByText("Enabled", { exact: true });
-
-  // Once the extensions are discovered, the page shows the table, or a notice
-  // in its place when no extension is installed, as in a fresh profile.
-  await table.or(window.getByText("There are no extensions installed.", { exact: true })).waitFor(viewTimeout);
-
-  if (await row.count()) {
-    // An extension loaded in place reads "development" in the version column,
-    // with the directory in its title.
-    const inPlace = await row.locator(`[title="Loaded from ${extensionDir}"]`).count();
-
-    if (!reinstall && inPlace && (await enabled.count())) {
+  if (await installed.entry.count()) {
+    if (!reinstall && (await installed.inPlace.count()) && (await installed.status("Enabled").count())) {
       console.log(`${extensionName} is installed from ${extensionDir}`);
 
-      return;
+      return undefined;
     }
 
-    await uninstallExtension(window, row);
+    await uninstallExtension(window, installed);
   }
 
   // A notification left by the uninstall or by a rebuild can cover the
@@ -794,36 +905,11 @@ async function installCheckout(
   // A directory is loaded in place only after a confirmation.
   await window.getByTestId("confirmation-dialog").getByTestId("confirm").click(viewTimeout);
 
-  // The status column reads "Incompatible" if the host refuses
-  // `engines.freelens`: the wait ends there, and not when its time for
-  // "Enabled" is out.
-  const incompatible = row.locator("td").nth(2).getByText("Incompatible", { exact: true });
+  const refused = await notEnabled(installed);
 
-  await enabled.or(incompatible).waitFor(viewTimeout);
+  if (refused === undefined) await dismissNotifications(window);
 
-  if (await incompatible.count()) {
-    const shown = (await row.innerText()).replaceAll(/\s+/g, " ").trim();
-
-    return `The host marks ${extensionName} Incompatible, which it does when it refuses \`engines.freelens\` of the checkout: its row reads "${shown}"`;
-  }
-
-  await dismissNotifications(window);
-
-  return undefined;
-}
-
-/**
- * The row of an extension in the table of the Extensions page, by its name,
- * once the page shows the table, or the notice of no extension in its place.
- */
-async function extensionRow(window: Page, name: string): Promise<Locator> {
-  await navigate(window, "/extensions");
-
-  const table = window.getByTestId("extensions-table");
-
-  await table.or(window.getByText("There are no extensions installed.", { exact: true })).waitFor(viewTimeout);
-
-  return table.locator("tbody tr", { hasText: name });
+  return refused;
 }
 
 /**
@@ -840,10 +926,10 @@ export async function installExtensionFile(session: AppSession, file: string, na
 }
 
 async function installFile({ window }: AppSession, file: string, name: string) {
-  const row = await extensionRow(window, name);
+  const installed = await installedEntry(window, name);
 
-  if (await row.count()) {
-    await uninstallExtension(window, row, name);
+  if (await installed.entry.count()) {
+    await uninstallExtension(window, installed, name);
   }
 
   await dismissNotifications(window);
@@ -851,7 +937,10 @@ async function installFile({ window }: AppSession, file: string, name: string) {
   console.log(`install ${file}`);
   await window.getByPlaceholder("Name, URL, or path to a package or directory").fill(file);
   await window.getByRole("button", { name: "Install", exact: true }).click();
-  await row.locator("td").nth(2).getByText("Enabled", { exact: true }).waitFor(viewTimeout);
+
+  const refused = await notEnabled(installed, name);
+
+  if (refused !== undefined) throw new Error(refused);
   await dismissNotifications(window);
 }
 
@@ -859,56 +948,50 @@ async function installFile({ window }: AppSession, file: string, name: string) {
  * Whether the Extensions page lists an extension as enabled.
  */
 export async function extensionEnabled({ window }: AppSession, name: string): Promise<boolean> {
-  const row = await extensionRow(window, name);
+  const { status } = await installedEntry(window, name);
 
-  return (await row.locator("td").nth(2).getByText("Enabled", { exact: true }).count()) > 0;
+  return (await status("Enabled").count()) > 0;
 }
 
 /**
- * The version that the Extensions page shows of an installed extension, and
- * the word under it: "verified" for a build whose checksum the host checked
- * when it installed it, "unverified" or "development" otherwise
- * (freelens:packages/core/src/renderer/components/extensions/installed-extensions.tsx:133-160).
+ * The version of an installed extension on its card of the Extensions page,
+ * and the word of the mark beside it: "verified" for a build whose checksum the
+ * host checked when it installed it, "unverified" or "development" otherwise
+ * (`cardVersion` and `cardProvenance` of `extension-cards.ts`).
  */
 export async function extensionProvenance(
   { window }: AppSession,
   name: string,
 ): Promise<{ version: string; provenance: string }> {
-  const row = await extensionRow(window, name);
-  const [version = "", provenance = ""] = (await row.locator("td").nth(1).innerText())
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
+  const { entry } = await installedEntry(window, name);
 
-  return { version, provenance };
+  return {
+    version: cardVersion(await entry.getByTestId("extension-version-pill").innerText()),
+    provenance: cardProvenance(await entry.getByTestId("extension-provenance").getAttribute("data-provenance")),
+  };
 }
 
 /**
  * Disables or enables an installed extension from the Extensions page, by the
- * item of the menu of its row, found by its words, and waits until the status
- * of the row says so
- * (freelens:packages/core/src/renderer/components/extensions/installed-extensions.tsx:197-213).
+ * item of the menu of its card, found by its words, and waits until the status
+ * of the card says so
+ * (freelens:packages/core/src/renderer/components/extensions/extension-card/extension-card-menu/extension-card-menu.tsx:51-58
+ * at v2.2.0).
  * An extension that is already so is left as it is.
  */
 export async function setExtensionEnabled({ window }: AppSession, name: string, enabled: boolean) {
-  const row = await extensionRow(window, name);
-  const status = row
-    .locator("td")
-    .nth(2)
-    .getByText(enabled ? "Enabled" : "Disabled", { exact: true });
+  const { status, openMenu } = await installedEntry(window, name);
+  const wanted = status(enabled ? "Enabled" : "Disabled");
 
-  if (await status.count()) {
+  if (await wanted.count()) {
     return;
   }
 
   await dismissNotifications(window);
   console.log(`${enabled ? "enable" : "disable"} ${name}`);
-  await row.locator('[id^="menu-actions-for-installed-extensions-for-"]').click();
-  await window
-    .locator(".MenuActions .MenuItem")
-    .getByText(enabled ? "Enable" : "Disable", { exact: true })
-    .click();
-  await status.waitFor(viewTimeout);
+  await openMenu();
+  await menuItem(window, enabled ? "Enable" : "Disable").click();
+  await wanted.waitFor(viewTimeout);
 }
 
 /**
@@ -926,9 +1009,9 @@ export const KAMAJI_EXTENSION = "@freelensapp/kamaji-extension";
  * that was stopped before its end.
  */
 export async function expectNoKamajiExtension({ window }: AppSession) {
-  const row = await extensionRow(window, KAMAJI_EXTENSION);
+  const { entry } = await installedEntry(window, KAMAJI_EXTENSION);
 
-  if (await row.count()) {
+  if (await entry.count()) {
     throw new EnvironmentFailure(
       `The profile of Freelens holds the Kamaji extension, ${KAMAJI_EXTENSION}: this session expects none installed, for the row Tenant of an extension that is not enabled and for no request of kamaji.clastix.io. Uninstall it from the Extensions page, and run the session again.`,
     );
@@ -940,19 +1023,25 @@ export async function expectNoKamajiExtension({ window }: AppSession) {
  * lists it.
  */
 export async function uninstallExtensionNamed({ window }: AppSession, name: string) {
-  const row = await extensionRow(window, name);
+  const installed = await installedEntry(window, name);
 
-  if (await row.count()) {
-    await uninstallExtension(window, row, name);
+  if (await installed.entry.count()) {
+    await uninstallExtension(window, installed, name);
   }
 }
 
 /**
- * Records the watches of a group of the API that the renderer says have
- * failed: the client of the host logs a watch that the server answered with
- * an error, or whose stream broke, as a warning, and one that threw as an
- * error, each with the path of the watch in the API of the cluster
- * (freelens:packages/utility-features/kube-api/src/kube-api.ts:854, 981, 990).
+ * Records the watches of a group of the API that the renderer says began to
+ * fail: the client of the host logs a watch that the server answered with an
+ * error, or whose stream broke, as a warning, and one that threw as an error,
+ * each with the path of the watch in the API of the cluster
+ * (freelens:packages/utility-features/kube-api/src/kube-api.ts:1009, 1147, 1161).
+ * It logs so the first failure of a kind in a namespace, and one that differs
+ * from the last; the same failure again is logged for debugging alone, which
+ * is not recorded, until the watch works again or stops (kube-api.ts:959-985;
+ * freelens:packages/utility-features/kube-api/src/watch-failures.ts:17-66; both
+ * files at v2.2.0). So one record stands for a watch that failed, however many
+ * times it did.
  */
 export function recordWatchFailures(window: Page, group: string): { failures(): string[]; stop(): void } {
   const failures: string[] = [];
@@ -1054,6 +1143,31 @@ export async function clusterFrameHost({ window }: AppSession, name: string): Pr
 const pause = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 /**
+ * What `/dev/shm` of the machine that runs the tests has free and in all, and nothing where there is no such folder, as
+ * on macOS and on Windows. It is the shared memory of the application when that runs on the same machine, as in CI, and
+ * not when the session reaches it through a forwarded port, nor under `--disable-dev-shm-usage`, with which Chromium
+ * keeps its files in the temporary folder: so the log names the folder and the machine (`SharedMemoryWatch`).
+ */
+function sharedMemory() {
+  try {
+    const { bavail, blocks, bsize } = fs.statfsSync("/dev/shm");
+
+    return { free: bavail * bsize, total: blocks * bsize };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Says in the log of the session how much shared memory a load that rendered left free at the least, as a refused load
+ * says it: so the log of each run holds the measure of its machine, and shows a load that kept its buffers before the
+ * next one is refused (TESTING.md, "The refused loads of a frame").
+ */
+function sayRendered(memory: SharedMemoryWatch) {
+  console.log(`the frame rendered: ${memory.describe()}`);
+}
+
+/**
  * Whether the host of a frame of a cluster answers a module of the dev server
  * through Chromium, asked from the root window: the request goes where the
  * frame's go, and its refusal is one more refusal of a module, left out with
@@ -1090,6 +1204,8 @@ async function untilFrameRenders(
   address: string,
 ) {
   const deadline = Date.now() + clusterTimeout.timeout;
+  // What `/dev/shm` of the machine of the tests has free while the frame loads, which the load says in the log.
+  const memory = new SharedMemoryWatch(sharedMemory);
   const rendered = () =>
     frame
       .locator(selector)
@@ -1098,12 +1214,16 @@ async function untilFrameRenders(
       .catch(() => false);
 
   for (;;) {
+    memory.sample();
+
     if (await rendered()) {
+      sayRendered(memory);
+
       return;
     }
 
     if (session.refusedModuleLoads() > before.refused) {
-      await loadAgainAfterRefusals(session, frame, selector, before.refused, address, rendered);
+      await loadAgainAfterRefusals(session, frame, selector, before.refused, address, rendered, memory);
 
       return;
     }
@@ -1114,7 +1234,7 @@ async function untilFrameRenders(
       }
 
       console.log("the frame did not render after a failed request of the dev file route: loading it again");
-      await frame.goto(address, { waitUntil: "commit" });
+      await navigateAgain(session, frame, address);
       await frame.waitForSelector(selector, clusterTimeout);
 
       return;
@@ -1122,6 +1242,46 @@ async function untilFrameRenders(
 
     await pause(250);
   }
+}
+
+// The time that a collection of the garbage may take, small beside the two minutes of the load that follows it.
+const collectionLimit = 10 * 1000;
+
+/**
+ * Asks the renderer of the window to collect its garbage, as the developer
+ * tools do, so that it gives back the buffers of shared memory of the answers
+ * that it no longer needs, 2 MiB each. Some loads of the cluster frame keep all
+ * of theirs, and the next load, which starts while they are held, finds the
+ * shared memory of the machine at its end, where Chromium refuses its requests
+ * (docs/development/TESTING.md, "The refused loads of a frame", with the
+ * counts, the configuration of each, and what is not known of the reason). The
+ * load does without it: a collection that fails, or that does not end in its
+ * time, is said in the log and fails nothing, since a refused load is made
+ * again.
+ */
+async function collectGarbage({ window }: AppSession) {
+  const reason = await attemptWithin(async () => {
+    const cdp = await window.context().newCDPSession(window);
+
+    try {
+      await cdp.send("HeapProfiler.collectGarbage");
+    } finally {
+      await cdp.detach().catch(() => undefined);
+    }
+  }, collectionLimit);
+
+  if (reason !== undefined) {
+    console.log(`the garbage of the renderer was not collected before the load: ${reason}`);
+  }
+}
+
+/**
+ * Loads the frame of a cluster again by navigating it to its address, once the
+ * renderer has collected its garbage, as before a reload.
+ */
+async function navigateAgain(session: AppSession, frame: Frame, address: string) {
+  await collectGarbage(session);
+  await frame.goto(address, { waitUntil: "commit" });
 }
 
 /** The loads of a frame whose modules Chromium refused, the first included. */
@@ -1147,8 +1307,10 @@ async function loadAgainAfterRefusals(
   refusedBefore: number,
   address: string,
   rendered: () => Promise<boolean>,
+  firstLoad: SharedMemoryWatch,
 ) {
   let since = refusedBefore;
+  let memory = firstLoad;
 
   for (let load = 2; load <= loadsAfterRefusals; load += 1) {
     // The other refusals of the same load arrive with the first.
@@ -1170,14 +1332,18 @@ async function loadAgainAfterRefusals(
         wait.answered
           ? `its host answered for ${Math.round(wait.waited / 1000)} s`
           : `its host did not answer ten times in a row in ${Math.round(wait.waited / 1000)} s`
-      }: load ${load} of ${loadsAfterRefusals}`,
+      }; ${memory.describe()}: load ${load} of ${loadsAfterRefusals}`,
     );
-    await frame.goto(address, { waitUntil: "commit" });
+    memory = new SharedMemoryWatch(sharedMemory);
+    await navigateAgain(session, frame, address);
 
     const deadline = Date.now() + clusterTimeout.timeout;
 
     while (session.refusedModuleLoads() === refused) {
+      memory.sample();
+
       if (await rendered()) {
+        sayRendered(memory);
         session.leaveOutRefusedModuleLoads(refused);
 
         return;
@@ -1196,7 +1362,7 @@ async function loadAgainAfterRefusals(
   }
 
   throw new Error(
-    `The frame of the cluster did not start in ${loadsAfterRefusals} loads: Chromium refused requests of its modules at each`,
+    `The frame of the cluster did not start in ${loadsAfterRefusals} loads: Chromium refused requests of its modules at each; at the last, ${memory.describe()}`,
   );
 }
 
@@ -1253,6 +1419,8 @@ export async function reloadClusterFrame(session: AppSession, frame: Frame) {
   const address = frame.url();
 
   console.log("load the frame of the cluster again");
+  // Before the document goes: the next load does not start with the buffers of this one still held.
+  await collectGarbage(session);
   await frame.evaluate(() => {
     document.documentElement.dataset.capiReloading = "";
     setTimeout(() => globalThis.location.reload(), 0);

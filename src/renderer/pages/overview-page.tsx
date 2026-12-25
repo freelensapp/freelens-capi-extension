@@ -67,7 +67,6 @@ import { providersVersion } from "../../common/views/providers";
 import { failureOf, isListReady, listNotices, listOutcome, namespaceRead, TIME } from "../../common/views/read-state";
 import { addressOf, treeParams } from "../../common/views/tree-address";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
-import { ErrorBoundary } from "../components/error-boundary";
 import { Instant, MarkView } from "../components/marks";
 import { NoticeView } from "../components/notice";
 import { ClusterDetailsDrawer } from "../details/cluster-details-drawer";
@@ -91,7 +90,7 @@ import {
 import styles from "./overview-page.module.scss";
 import { MACHINES_PAGE, TREE_PAGE } from "./page-ids";
 
-import type { ReactNode } from "react";
+import type { ComponentProps } from "react";
 
 import type { ClusterObject, KubeObjectData } from "../../common/status/index";
 import type { Availability } from "../../common/views/availability";
@@ -112,6 +111,7 @@ import type { HostStore } from "../reads/store-adapter";
 
 const {
   Component: {
+    ErrorBoundary,
     KubeObjectAge,
     KubeObjectListLayout,
     LocaleDate,
@@ -382,7 +382,9 @@ function panelReadOf(reads: ReadsState, kind: ReadKind | undefined): PanelRead {
   // failure (SPEC-0004, P25): what the panel counts is what the namespaces that are not held back gave.
   const namespaces = reads.filter?.namespaces ?? [];
   const held = namespaces.filter((namespace) => namespaceRead(reads, key, namespace).state === "held");
-  const failures = outcome.state === "read" ? [] : outcome.failures;
+  // The answers of a load that failed, or, for a kind that its last load read, those of the refresh that failed after
+  // it, which its notice gives too.
+  const failures = outcome.state === "read" ? (reads.kinds[key]?.refreshHold?.failures ?? []) : outcome.failures;
 
   if (namespaces.length > 0 && held.length === namespaces.length) {
     return {
@@ -605,21 +607,59 @@ function definitionsKey(definitions: ProviderDefinitions): string {
 
 // The parts
 
-// A part of the page, inside an error boundary of its own, keyed by the address of the page, so that an error in it
-// leaves the other parts drawn (P15).
+// A part of the page, inside an error boundary of its own, the one of the host, keyed by the address of the page, so
+// that an error in it leaves the other parts drawn (P15). The boundary draws its children in the commit after the
+// render of the page, so an effect of the page finds no element that the same render adds to a part.
 function Part({
-  extension,
   resetKey,
   children,
 }: {
-  extension: Renderer.LensExtension;
   resetKey: string;
-  children: ReactNode;
+  children: ComponentProps<typeof ErrorBoundary>["children"];
 }) {
+  return <ErrorBoundary resetKey={resetKey}>{children}</ErrorBoundary>;
+}
+
+// The buttons of the filter of the list, and the focus on the one that a door pressed, once it is drawn (P7, P14): from
+// an effect of this view, inside the boundary of its part, since a door may add the button that it presses, which an
+// effect of the page would look for one commit before the boundary draws it.
+function FilterView({
+  buttons,
+  show,
+  focus,
+  setFocus,
+}: {
+  buttons: readonly FilterButton[];
+  show: (value: Show) => void;
+  // The value of the button that takes the focus, undefined once it has it.
+  focus: string | undefined;
+  setFocus: (value: string | undefined) => void;
+}) {
+  const group = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (focus === undefined) return;
+    group.current?.querySelector<HTMLElement>(`[data-capi-filter="${CSS.escape(focus)}"]`)?.focus();
+    setFocus(undefined);
+  }, [focus, setFocus]);
+
   return (
-    <ErrorBoundary extension={extension} resetKey={resetKey}>
-      {children}
-    </ErrorBoundary>
+    <div className={styles.filter} role="group" aria-label="Which Clusters the list shows" ref={group}>
+      {buttons.map((button) => (
+        <button
+          key={showValueOf(button.show) || "look"}
+          type="button"
+          className={styles.filterButton}
+          aria-pressed={button.pressed}
+          data-capi-filter={showValueOf(button.show)}
+          data-testid="capi-overview-filter"
+          onClick={() => (button.pressed ? show({ show: "look" }) : show(button.show))}
+        >
+          {button.words}{" "}
+          {button.count === undefined ? <Spinner data-testid="capi-overview-filter-spinner" /> : button.count}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -1320,7 +1360,6 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
   const openMachines = (namespace: string, cluster: string) =>
     void extension.navigate(MACHINES_PAGE, { cluster: detailsAddressOf(namespace, cluster) });
   const host: ViewHost = {
-    extension,
     openCluster: (namespace, name) => openDetails(namespace, name),
     openTree,
     openMachine,
@@ -1399,16 +1438,6 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
     return () => clearTimeout(timer);
   }, [picture.next]);
 
-  // The focus on the button of the filter that a door pressed, once it is drawn (P14).
-  useEffect(() => {
-    if (focusFilter === undefined) return;
-
-    const button = root.current?.querySelector<HTMLElement>(`[data-capi-filter="${CSS.escape(focusFilter)}"]`);
-
-    button?.focus();
-    setFocusFilter(undefined);
-  }, [focusFilter]);
-
   const unreadClusters = (
     <div className={styles.partState} data-testid="capi-overview-clusters-unread">
       The Clusters could not be read, so their objects are not counted.
@@ -1436,7 +1465,7 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
 
   return (
     <div className={styles.page} data-testid="capi-overview-page" ref={root}>
-      <Part extension={extension} resetKey={resetKey}>
+      <Part resetKey={resetKey}>
         <div className={styles.header}>
           <h5 className={styles.title}>{OVERVIEW_TITLE}</h5>
           <NamespaceSelectFilter id={OVERVIEW_FILTER_ID} />
@@ -1449,7 +1478,7 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
           </div>
         )}
       </Part>
-      <Part extension={extension} resetKey={resetKey}>
+      <Part resetKey={resetKey}>
         {clustersUnread ? (
           unreadClusters
         ) : (
@@ -1461,14 +1490,14 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
         )}
       </Part>
       <div className={styles.parts}>
-        <Part extension={extension} resetKey={resetKey}>
+        <Part resetKey={resetKey}>
           {clustersUnread ? (
             unreadClusters
           ) : (
             <ReasonsView reasons={picture.reasons} show={show} all={allReasons} showAll={() => setAllReasons(true)} />
           )}
         </Part>
-        <Part extension={extension} resetKey={resetKey}>
+        <Part resetKey={resetKey}>
           {clustersUnread ? (
             unreadClusters
           ) : (
@@ -1482,7 +1511,7 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
           )}
         </Part>
       </div>
-      <Part extension={extension} resetKey={resetKey}>
+      <Part resetKey={resetKey}>
         <ProvidersView
           rows={providers}
           notices={providersNotices(held)}
@@ -1491,23 +1520,8 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
           show={show}
         />
       </Part>
-      <Part extension={extension} resetKey={resetKey}>
-        <div className={styles.filter} role="group" aria-label="Which Clusters the list shows">
-          {buttons.map((button) => (
-            <button
-              key={showValueOf(button.show) || "look"}
-              type="button"
-              className={styles.filterButton}
-              aria-pressed={button.pressed}
-              data-capi-filter={showValueOf(button.show)}
-              data-testid="capi-overview-filter"
-              onClick={() => (button.pressed ? show({ show: "look" }) : show(button.show))}
-            >
-              {button.words}{" "}
-              {button.count === undefined ? <Spinner data-testid="capi-overview-filter-spinner" /> : button.count}
-            </button>
-          ))}
-        </div>
+      <Part resetKey={resetKey}>
+        <FilterView buttons={buttons} show={show} focus={focusFilter} setFocus={setFocusFilter} />
         <div className={styles.list} ref={list}>
           <KubeObjectListLayout<Cluster, ClusterApi>
             key={layoutKey}
@@ -1633,13 +1647,7 @@ function definitionsNotListedWords(answer: ReturnType<typeof failureOf> | null |
 // the definitions could not be listed, it says so, with the message of the answer and the permission, in the place of
 // both: a refusal is never an empty part.
 const OverviewState = observer(
-  ({
-    availability: state,
-    extension,
-  }: {
-    availability: Exclude<Availability, { state: "list" }>;
-    extension: Renderer.LensExtension;
-  }) => {
+  ({ availability: state }: { availability: Exclude<Availability, { state: "list" }> }) => {
     const notListed = state.state !== "checking" && Renderer.K8sApi.crdStore.failedLoading;
     const answer = useDefinitionsFailure(notListed);
     const rows =
@@ -1682,7 +1690,7 @@ const OverviewState = observer(
             {definitionsNotListedWords(answer)}
           </div>
         ) : (
-          <Part extension={extension} resetKey={state.state}>
+          <Part resetKey={state.state}>
             <ProvidersView
               rows={rows}
               notices={[]}
@@ -1711,8 +1719,8 @@ export const OverviewPage = observer(({ params, extension, queue = queueAfterFra
   const details = params.details as PageParam | undefined;
   const showParam = params.show as PageParam | undefined;
 
-  if (state.state !== "list") return <OverviewState availability={state} extension={extension} />;
-  if (clusterStore === undefined) return <OverviewState availability={{ state: "checking" }} extension={extension} />;
+  if (state.state !== "list") return <OverviewState availability={state} />;
+  if (clusterStore === undefined) return <OverviewState availability={{ state: "checking" }} />;
   return (
     <Overview
       key={storeKey(clusterStore)}

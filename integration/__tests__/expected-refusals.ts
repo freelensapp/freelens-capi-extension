@@ -117,13 +117,17 @@ export function isExpectedThrottling(expected: readonly ExpectedThrottling[], re
   );
 }
 
-// Chromium refuses a request with `net::ERR_INSUFFICIENT_RESOURCES`, which it logs as "Failed to load resource", when the
-// renderer that sends it holds as many requests at once as Chromium lets one process hold. A frame of a cluster in
-// Freelens dev loads each module of the renderer as a request of its own, from the dev server, under `/@fs/`, `/@id/`,
-// `/@vite/` and `/node_modules/`, thousands of them, so a load of the frame can meet that limit, and the frame
-// then does not start (SPEC-0005, "Notes and deviations").
+// Chromium refuses a request with `net::ERR_INSUFFICIENT_RESOURCES`, which it logs as "Failed to load resource", when
+// it cannot have the buffer of shared memory of its answer (TESTING.md, "The refused loads of a frame"). A frame of a
+// cluster in Freelens dev loads each module of the renderer as a request of its own, from the dev server, thousands of
+// them, so a load of the frame can find no shared memory left, and the frame then does not start (SPEC-0005, "Notes and
+// deviations"). The modules are under `/@fs/`, `/@id/`, `/@vite/` and `/node_modules/`, but for four of every load:
+// `/@react-refresh`, the runtime that the dev server adds to the page, and the TypeScript sources at its root,
+// `/index.ts`, the entry of the renderer, `/register-injectables.ts` and `/node-env.injectable.ts`. Nothing else of a
+// frame is a TypeScript source at its root: the API of the cluster is under `/api-kube/`, and the bundle of an
+// extension is JavaScript on another host.
 const insufficientResourcesPattern = /^Failed to load resource: net::ERR_INSUFFICIENT_RESOURCES$/;
-const devServerModulePattern = /^\/(?:@fs|@id|@vite|node_modules)\//;
+const devServerModulePattern = /^\/(?:(?:@fs|@id|@vite|node_modules)\/|@react-refresh$|[^/]+\.tsx?$)/;
 
 /**
  * Whether a message of the console is the refusal of a request of a module of the dev server for lack of resources:
@@ -200,18 +204,72 @@ export function isExpectedNetworkChange(expected: readonly ExpectedNetworkChange
 }
 
 /**
- * The expected refusals that never arrived: those whose path no refusal left out reached, each left out as its status
- * and its address, as the error collector keeps them. A step checks with it that the refusals that it waits for came,
- * so that a refusal that it expects is never one that the host stopped sending.
+ * A refusal that a step waits for, by the path of its request in the API of the cluster: as a string, that of a request
+ * with no field selector; as an object, that of a request that carries one. The details of the host ask for the events of
+ * their object at one path twice, for those of its namespace, which the store of the events lists where the filter
+ * selects it, and for those of the object alone, by a field selector
+ * (freelens:packages/core/src/renderer/components/events/kube-event-details.tsx:103-106, 157-161 at v2.2.0): the
+ * refusal of the one says nothing of the other.
  */
-export function refusalsNotSeen(paths: readonly string[], leftOut: readonly string[]): string[] {
-  const seen = new Set(
-    leftOut.flatMap((entry) => {
-      const url = entry.slice(entry.indexOf(" ") + 1);
+export type AwaitedRefusal = string | { readonly path: string; readonly fieldSelector: true };
 
-      return URL.canParse(url) ? [new URL(url).pathname.slice(API_KUBE_PREFIX.length)] : [];
-    }),
-  );
+// The request of a refusal left out, from its status and its address, as the error collector keeps them; none when the
+// address is not one.
+function refusedRequest(entry: string): URL | undefined {
+  const url = entry.slice(entry.indexOf(" ") + 1);
 
-  return paths.filter((path) => !seen.has(path));
+  return URL.canParse(url) ? new URL(url) : undefined;
+}
+
+/** The path of a request in the API of the cluster, with no prefix. */
+const pathInCluster = (request: URL) => request.pathname.slice(API_KUBE_PREFIX.length);
+
+/**
+ * The expected refusals that never arrived: those whose request no refusal left out was of (`AwaitedRefusal`), each left
+ * out as its status and its address, as the error collector keeps them. A step checks with it that the refusals that it
+ * waits for came, so that a refusal that it expects is never one that the host stopped sending.
+ */
+export function refusalsNotSeen(awaited: readonly AwaitedRefusal[], leftOut: readonly string[]): AwaitedRefusal[] {
+  const seen = leftOut.flatMap((entry) => refusedRequest(entry) ?? []);
+
+  return awaited.filter((refusal) => {
+    const { path, fieldSelector } = typeof refusal === "string" ? { path: refusal, fieldSelector: false } : refusal;
+
+    return !seen.some(
+      (request) => pathInCluster(request) === path && request.searchParams.has("fieldSelector") === fieldSelector,
+    );
+  });
+}
+
+/**
+ * The lists by a field selector that the frame sent at a path and whose refusal has not arrived, among the addresses of
+ * the requests that a session saw go: each list takes one refusal left out of its own address, so an address asked twice
+ * waits for two. Freelens dev draws in React.StrictMode, which mounts the events of the details of the host twice, and the
+ * list of the events of their object is not aborted by the first unmount, so it goes twice, at one address. A session
+ * whose frame leaves the page on which it expects the refusals waits for all of them first: one that arrives after is
+ * counted among the errors. A list with no field selector is none of these: that of the first mount is aborted, and gets
+ * no answer to wait for.
+ */
+export function selectedListsNotRefused(path: string, sent: readonly string[], leftOut: readonly string[]): string[] {
+  const refused = leftOut.flatMap((entry) => refusedRequest(entry)?.href ?? []);
+
+  return sent.filter((url) => {
+    if (!URL.canParse(url)) return false;
+
+    const request = new URL(url);
+
+    if (
+      pathInCluster(request) !== path ||
+      !request.searchParams.has("fieldSelector") ||
+      request.searchParams.has("watch")
+    ) {
+      return false;
+    }
+
+    const answer = refused.indexOf(request.href);
+
+    if (answer < 0) return true;
+    refused.splice(answer, 1);
+    return false;
+  });
 }

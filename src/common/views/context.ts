@@ -227,9 +227,10 @@ function readItems<T extends KubeObjectData>(reads: ReadsState, objects: KindObj
 
 // The objects of a kind in the namespaces that the page has loaded, as the list of the kind shows them (SPEC-0004,
 // P19), those where the page holds the kind back among them: a load that fails in one namespace holds it back in every
-// namespace of the load, and a refresh that fails in every one of the last load, while the host empties exactly the
-// namespaces whose list failed, so an object in the store proves that its namespace was read (SPEC-0004, P25, "Notes
-// and deviations", a Cluster that its store holds while its kind is held back).
+// namespace of the load, and a refresh that fails in every one of the last load, while the load empties exactly the
+// namespaces whose list failed and the refresh none, so an object in the store proves that its namespace was read, and
+// after a refresh that failed is as it was last read (SPEC-0004, P25, P26, "Notes and deviations", a Cluster that its
+// store holds while its kind is held back, and the move to Freelens 2.2).
 function loadedItems<T extends KubeObjectData>(reads: ReadsState, { key, items }: KindObjects<T>): T[] {
   return key === undefined ? [] : items.filter((item) => isLoaded(reads, key, namespaceOf(item) ?? ""));
 }
@@ -979,10 +980,7 @@ export function clusterRowOf(index: ContextIndex, cluster: ClusterObject, now: n
 // read, so that the tooltip of the cell says which (decided while implementing, under the delegation for M2). A
 // Cluster given is the object itself, never the state "given".
 export type MachineClusterInput =
-  | { readonly object: ClusterObject }
-  | Exclude<InputState, "given">
-  | "not-served"
-  | "not-found";
+  { readonly object: ClusterObject } | Exclude<InputState, "given"> | "not-served" | "not-found";
 
 // A Machine of the list with what the model computes for it (SPEC-0008, "The list"; SPEC-0003, "What it takes and
 // returns": a Machine takes its Cluster, the MachineHealthChecks of its namespace and the controllers).

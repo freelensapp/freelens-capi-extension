@@ -144,6 +144,7 @@ import {
   s7ClusterWithNoReference,
 } from "../e2e/scripts/manifests.mts";
 import { kubernetesMinor, PINS_FILE, parsePins, parseWorkflowPins, readPins } from "../e2e/scripts/pins.mts";
+import { FREELENS_RELEASE } from "../e2e/scripts/pre-review-report.mts";
 import { isKamajiState, PENDING_SETS, SET_STATES, statesOf } from "../e2e/scripts/sets.mts";
 import {
   changedFiles,
@@ -172,6 +173,7 @@ import {
   selects,
 } from "../e2e/scripts/states.mts";
 import { parseDocuments, plainAllowed, stringifyDocuments } from "../e2e/scripts/yaml.mts";
+import { REAL_PROJECT_SESSIONS } from "../vitest.integration.config";
 
 import type {
   CapturesTier,
@@ -7131,8 +7133,8 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
     ],
     [
       "another release of Freelens",
-      (text: string) => text.replace("freelens_version: v2.1.0", "freelens_version: v2.2.0"),
-      /it walks Freelens v2\.2\.0, not v2\.1\.0/,
+      (text: string) => text.replace("freelens_version: v2.2.0", "freelens_version: v2.3.0"),
+      /it walks Freelens v2\.3\.0, not v2\.2\.0/,
     ],
     [
       "a kind of its own",
@@ -7343,6 +7345,20 @@ const GATED_WORKFLOWS: Readonly<Record<string, { time: string; held: string }>> 
   "integration-tests.yaml": { time: "47 6", held: "test-integration" },
   "test-environment.yaml": { time: "17 7", held: "fixtures" },
 };
+
+// The folder of the sessions of the integration tests, which the paths of a workflow name file by file.
+const SESSIONS_FOLDER = "integration/__tests__";
+
+// A file of that folder and those that it imports from it, through what they import in turn. The rest of what a session
+// imports is in folders that the paths of the workflow name whole.
+function withImports(file: string, found = new Set<string>()): Set<string> {
+  if (found.has(file)) return found;
+  found.add(file);
+  for (const [, name] of readFileSync(join(root, file), "utf8").matchAll(/ from "\.\/([^"]+)";$/gm)) {
+    withImports(`${SESSIONS_FOLDER}/${name}.ts`, found);
+  }
+  return found;
+}
 
 // The commit and the id of the run of the cases of the gate.
 const GATE_COMMIT = "0123456789abcdef0123456789abcdef01234567";
@@ -7572,6 +7588,87 @@ function requiredCheckProblems(text: string): string[] {
   return problems;
 }
 
+// The places that name the release of Freelens that the extension supports: the matrices of the integration tests and
+// of the real project (SPEC-0004, P33), the workflow of the pass (SPEC-0007, P17), `engines.freelens` of the manifest
+// and `FREELENS_RELEASE`, the release of the pass, against which the others are read.
+interface ReleasePlaces {
+  readonly workflows: Readonly<Record<string, string>>;
+  readonly engine: string;
+  readonly release: string;
+}
+
+// The places that name another release, or more than the one.
+function releaseProblems({ workflows, engine, release }: ReleasePlaces): string[] {
+  const problems: string[] = [];
+
+  for (const [name, text] of Object.entries(workflows)) {
+    const named = [...text.matchAll(/^ *(?:- )?freelens_version: *(\S.*)$/gm)].map(([, version]) => version).join(", ");
+
+    if (named !== release) problems.push(`${name} names Freelens ${named || "of no release"}, not ${release}`);
+  }
+  if (engine !== `^${release.slice(1)}`) problems.push(`engines.freelens is ${engine}, not ^${release.slice(1)}`);
+  return problems;
+}
+
+describe("the release of Freelens that the extension supports", () => {
+  const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { engines: { freelens: string } };
+  const places: ReleasePlaces = {
+    workflows: Object.fromEntries(
+      ["integration-tests.yaml", "pre-review.yaml", "test-environment.yaml"].map((name) => [
+        name,
+        readFileSync(join(root, ".github/workflows", name), "utf8"),
+      ]),
+    ),
+    engine: manifest.engines.freelens,
+    release: FREELENS_RELEASE,
+  };
+  const entry = `freelens_version: ${FREELENS_RELEASE}\n`;
+  // The places with the entry of one workflow changed.
+  const changing = (name: string, to: string): ReleasePlaces => ({
+    ...places,
+    workflows: { ...places.workflows, [name]: places.workflows[name].replace(entry, to) },
+  });
+
+  it("is one in the three workflows, in the pass and in engines.freelens", () => {
+    expect(releaseProblems(places)).toEqual([]);
+  });
+
+  it.each([
+    [
+      "another release in the matrix of the integration tests",
+      changing("integration-tests.yaml", "freelens_version: v2.1.0\n"),
+      [`integration-tests.yaml names Freelens v2.1.0, not ${FREELENS_RELEASE}`],
+    ],
+    [
+      "a second release in the matrix of the real project",
+      changing("test-environment.yaml", `${entry}          - freelens_version: v2.1.0\n`),
+      [`test-environment.yaml names Freelens ${FREELENS_RELEASE}, v2.1.0, not ${FREELENS_RELEASE}`],
+    ],
+    [
+      "no release in the workflow of the pass",
+      changing("pre-review.yaml", "\n"),
+      [`pre-review.yaml names Freelens of no release, not ${FREELENS_RELEASE}`],
+    ],
+    [
+      "another engine",
+      { ...places, engine: "^2.1.0" },
+      [`engines.freelens is ^2.1.0, not ^${FREELENS_RELEASE.slice(1)}`],
+    ],
+    [
+      "another release of the pass",
+      { ...places, release: "v2.1.0" },
+      [
+        `integration-tests.yaml names Freelens ${FREELENS_RELEASE}, not v2.1.0`,
+        `pre-review.yaml names Freelens ${FREELENS_RELEASE}, not v2.1.0`,
+        `test-environment.yaml names Freelens ${FREELENS_RELEASE}, not v2.1.0`,
+        `engines.freelens is ^${FREELENS_RELEASE.slice(1)}, not ^2.1.0`,
+      ],
+    ],
+  ])("is not one with %s", (_case, changed, problems) => {
+    expect(releaseProblems(changed)).toEqual(problems);
+  });
+});
+
 // A case of the gate: the event of the run, the days of the entry that started it, none in a run that names no entry,
 // and what the `gh` of the test does; then whether the gate lets the rest run, whether it asked `gh`, and what it says.
 type GateCase = [string, { event: string; days?: string; gh: string }, { run: string; asked: boolean; says: string }];
@@ -7633,6 +7730,13 @@ describe("the workflows of the long suites", () => {
     expect(workflowKeys(jobs.get("real-project")?.block ?? []).get("if")?.value).toBe(
       "${{ needs.night.outputs.run == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}",
     );
+  });
+
+  it("start the test environment on a pull request that changes a session of the real tier or a file that one imports from the folder of the sessions, and name no other file of it", () => {
+    const named = [...workflowOf("test-environment.yaml").matchAll(/^ {6}- (integration\/__tests__\/\S+)$/gm)];
+    const imported = new Set(REAL_PROJECT_SESSIONS.flatMap((session) => [...withImports(session)]));
+
+    expect(named.map(([, path]) => path).sort()).toEqual([...imported].sort());
   });
 
   it("gate the runs of their schedule by the commit: two entries at one hour, that of every day but Monday and that of Monday, a first job that may read the runs and nothing else, that job and its step under no condition, its script a literal block, given the token and the entry that started the run, every other job needing that job and reading what it decided, the job that it holds back running when it says so and on no other condition, no job that lets the run pass when it fails, and no defaults for the steps, of the workflow or of a job", () => {

@@ -91,8 +91,8 @@ pnpm build
 
 On the Extensions page of Freelens, enter the path of the checkout, the
 directory with `package.json`, press Install, and confirm that it loads in
-place. The table lists it as enabled. Then open `kind-freelens-capi-management`
-from the catalog, as above.
+place. Its card, in the tab Installed, shows it as Enabled. Then open
+`kind-freelens-capi-management` from the catalog, as above.
 
 The review walks every view in a dark and in a light theme: the theme is chosen
 in the Preferences of Freelens, under Personalization, by its name and its

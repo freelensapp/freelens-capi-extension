@@ -32,7 +32,6 @@ import { useEffect, useRef } from "react";
 import { messageLines, noteWords, parsedTimeOf, toneSourceOf } from "../../common/views/cluster-details";
 import { detailsAddressOf } from "../../common/views/details-address";
 import { namespaceRead } from "../../common/views/read-state";
-import { ErrorBoundary } from "../components/error-boundary";
 import { MarkView } from "../components/marks";
 import styles from "./cluster-details.module.scss";
 import {
@@ -57,7 +56,7 @@ import type { MachinePool } from "../api/machine-pool/machine-pool-v1beta2";
 import type { MessageLinks } from "./cluster-details-v1beta2";
 
 const {
-  Component: { Drawer, DrawerItem, DrawerTitle, WithTooltip },
+  Component: { Drawer, DrawerItem, DrawerTitle, ErrorBoundary, WithTooltip },
 } = Renderer;
 
 const DETAILS_TEST_ID = "capi-machine-pool-details";
@@ -108,7 +107,6 @@ export function machinePoolDrawerStateOf(
 export interface MachinePoolDetailsDrawerProps {
   readonly address: DetailsAddress;
   readonly state: MachinePoolDrawerState;
-  readonly extension: Renderer.LensExtension;
   // Clears the parameter of the page.
   readonly close: () => void;
   // Gives the focus to the name of a MachinePool in the list, by its address.
@@ -253,7 +251,7 @@ function StateWords({ state }: { state: Exclude<MachinePoolDrawerState, { state:
 }
 
 export const MachinePoolDetailsDrawer = observer(
-  ({ address, state, extension, close, focusName }: MachinePoolDetailsDrawerProps) => {
+  ({ address, state, close, focusName }: MachinePoolDetailsDrawerProps) => {
     const open = address.state !== "closed";
     const key = address.state === "cluster" ? detailsAddressOf(address.namespace, address.name) : undefined;
     // The last MachinePool shown, kept while the details stay open on its address, for one that is not there any more.
@@ -298,7 +296,7 @@ export const MachinePoolDetailsDrawer = observer(
         testIdForClose={`${DETAILS_TEST_ID}-close`}
       >
         {shown !== undefined && key !== undefined ? (
-          <ErrorBoundary extension={extension} resetKey={key}>
+          <ErrorBoundary resetKey={key}>
             <div className={styles.details} data-testid="capi-machine-pool-details-view">
               {shown.gone ? (
                 <div className={styles.state} role="status" data-testid="capi-details-gone">

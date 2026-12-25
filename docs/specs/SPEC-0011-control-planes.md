@@ -3095,15 +3095,17 @@ milestone:
   (SPEC-0004, P25), and so do the Clusters, which name those of the other
   providers. A load of them that failed in one namespace holds them back in
   every namespace of that load, and a refresh that failed in every namespace of
-  the last one, while the host empties exactly the namespaces whose list failed,
-  so a Cluster in the store proves that its namespace was read (SPEC-0004,
-  "Notes and deviations", a view of one Cluster whose store holds it). The rows,
-  the kinds of the other providers and the details take the Clusters of every
-  namespace that the page has loaded, as the page of the Clusters lists them,
-  and only the namespaces that could not be read go without those rows. The
-  Clusters stay held back, as on the pages of the Machines and of the
-  MachinePools, where a control plane needs the one that names it: the `cluster`
-  of the status model, the cell Cluster and who sets the replicas.
+  the last one, while the load empties exactly the namespaces whose list failed
+  and the refresh none, so a Cluster in the store proves that its namespace was
+  read, and after a refresh that failed is as it was last read (SPEC-0004,
+  "Notes and deviations", a view of one Cluster whose store holds it, and the
+  move to Freelens 2.2). The rows, the kinds of the other providers and the
+  details take the Clusters of every namespace that the page has loaded, as the
+  page of the Clusters lists them, and only the namespaces whose list failed in
+  a load go without those rows. The Clusters stay held back, as on the pages of
+  the Machines and of the MachinePools, where a control plane needs the one that
+  names it: the `cluster` of the status model, the cell Cluster and who sets the
+  replicas.
 - **The resolution of the KubeadmControlPlanes.** They stand among the control
   planes of the context with a fixed resolution, at `v1beta2`, with the plural
   of their model and the provider that serves the kind, and with no `get` of
@@ -3141,16 +3143,21 @@ milestone:
   cannot find the control planes of other providers, which only a Cluster names,
   in the namespaces that could not be read, and the Cluster of a control plane
   is the text of its label.", and for a kind of control plane, "The list holds
-  none of those that could not be read.".
-  With a row, every notice is over the list; with none, the first of them, in
-  the order of the Clusters, the KubeadmControlPlanes and the kinds of the other
-  providers, is in the place of the rows and the others are over the list. The
-  id of each ends with the group and the kind that it is about, so that a test
-  tells them apart. "The namespaces that could be read hold no control plane."
-  is said in the notice of a kind that failed in part, the Clusters or a kind of
-  control plane, when there is no row, no refresh of that kind has failed since,
-  and every other of these kinds read those namespaces, since one that did not
-  may hold a control plane there, or, for the Clusters, name one.
+  none of those that could not be read.". Neither is said of a refresh that
+  failed, after which the list keeps its rows: the notice of a kind of control
+  plane then says when and why, with the permission that a refused read takes,
+  and no more, and that of the Clusters, which the page holds back, adds "Until
+  they can be read again, the Cluster of a control plane is the text of its
+  label.". With a row, every notice is over the list; with none, the first of
+  them, in the order of the Clusters, the KubeadmControlPlanes and the kinds of
+  the other providers, is in the place of the rows and the others are over the
+  list. The id of each ends with the group and the kind that it is about, so
+  that a test tells them apart. "The namespaces that could be read hold no
+  control plane." is said in the notice of a kind that failed in part, the
+  Clusters or a kind of control plane, when there is no row, no refresh of that
+  kind has failed since, and every other of these kinds read those namespaces,
+  since one that did not may hold a control plane there, or, for the Clusters,
+  name one.
 - **A kind of another provider that the cluster does not serve.** A Cluster can
   name a kind whose definition was read and which the cluster does not serve at
   the version that the contract label of that definition names. The notice of
@@ -3333,3 +3340,18 @@ branch, and what it runs on the real project in a run of
 scope only if that scope stays within about ten minutes with it, and inside the
 window of its one apply; else it goes to the full scope (TESTING.md, "What runs
 when"). The other sentences of this spec stay as approved.
+
+Decided while implementing the move to Freelens 2.2 on 2026-12-25, under the
+delegation for M2, as in SPEC-0009: at `v2.2.0` a reload of a watch that fails
+keeps what the store holds, so the list keeps its rows, under the words of a
+refresh that failed, where "Stale" has a list that the reload emptied, and the
+details read through stores of their own (P15) are expected to say it in their
+Status, as those of a Machine do (SPEC-0004 and SPEC-0008, "Notes and
+deviations"). The drawer of the first pull request shows a control plane as it
+was last read and says nothing of the reload itself, as that of a MachinePool
+(SPEC-0010, "Notes and deviations"): it opens over the page alone and shows none
+outside the namespaces of the filter, which the notice of the page covers. The
+error boundary of a section is the one of the host, with a string as its key,
+that of this drawer with the address of the control plane, and the session with
+the real project runs on 2.2.0 (SPEC-0001 and SPEC-0002, "Notes and
+deviations"). The other sentences of this spec stay as approved.

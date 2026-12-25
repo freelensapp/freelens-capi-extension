@@ -471,7 +471,7 @@ const MachinesList = observer(({ machineStore, details, cluster, extension }: Ma
   // The filter by a Cluster, through the parameter of the page, as the details set theirs: an entry of the history of
   // the frame (P2).
   const openMachines = (namespace: string, name: string) => cluster?.set(detailsAddressOf(namespace, name));
-  const host: ViewHost = { extension, openCluster, openTree, openMachine: openDetails, openMachines };
+  const host: ViewHost = { openCluster, openTree, openMachine: openDetails, openMachines };
   // Removing the chip clears the parameter, an entry of the history of the frame as the filter of the overview is
   // (P2; SPEC-0006, P2). The chip leaves with it: when it held the focus, the search of the layout, the control after
   // it in the header, takes it, so that the keyboard stays where it was.

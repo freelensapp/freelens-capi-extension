@@ -4858,6 +4858,22 @@ it and from the probe, to count: the walk of `freelens` dark by the first form, 
 ("The application took the profile none"), and step 9 of the session of the overview, which waited 60 s for the rows of
 a search.
 
+Decided on 2026-12-25, while implementing under the delegation for M2, after three runs of the restricted session failed
+on requests refused for lack of resources, the lists of a page in a push on `main`, one module in a pull request and one
+in a scheduled run (TESTING.md, "The refused loads of a frame", with the measures and what is not known). What Chromium
+runs out of, which the paragraph above did not know, is, as measured on a workstation, the shared memory of the buffers
+of the answers, 2 MiB reserved for each, and not a count of requests, and the load that is refused is one that starts
+while the buffers of the load before it are still held. So `reloadClusterFrame` asks the renderer to collect its garbage
+before each reload (`HeapProfiler.collectGarbage`), a step that the load does without: when it fails, or does not end in
+ten seconds, the log says so and the load goes on (`attemptWithin` of `frame-recovery.ts`). The wait and the second load
+above stay under it, with the same collection before each load made again, not measured, since no load was refused in
+the runs with the first. Each load, refused or not, says in the log what was free in `/dev/shm` at the least
+(`SharedMemoryWatch` of `frame-recovery.ts`). The four modules that every load asks outside the folders of the dev
+server are modules of a load too (`isRefusedModuleLoad`): one refusal of `/register-injectables.ts`, in a load that was
+made again, had failed eleven cases of the scheduled run and seven of that of the pull request. Each case of the
+restricted session reports the errors that no check before its own had (`reported-errors.ts`; SPEC-0008, "Notes and
+deviations"). The unit cases of these functions were each seen failing under a mutation.
+
 The fifth pull request of this spec: what the look at the screenshots that the fourth changed or added showed, on the
 run of the workflow of the pass on the fourth pull request, 47208569062, the tree of `338dd54`. Every file that the first
 look found wrong is fixed there; three points were left, each given a check of the walk that fails on it, then its fix
@@ -5037,6 +5053,32 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   of the schedule sees (SPEC-0002, "Notes and deviations"), and no longer on every pull request. A pull request that
   changes a view, the catalog, the readers or the checks has the full scope started by hand on its branch before the
   merge (TESTING.md, "What runs when").
+- Decided while implementing the move to Freelens 2.2 on 2026-12-25, under the delegation for M2, for H6, R7, P3, P7,
+  P9, P14 and P16:
+  - a renderer extension of 2.2.0 has twenty fields of registrations: the new one is `customResourceColumns`
+    (freelens:lens-renderer-extension.ts:61-94 at `v2.2.0`), which this extension leaves empty, and the case of P5 reads
+    the twenty from the extension that it built;
+  - the release of Freelens of the pass is one constant, `FREELENS_RELEASE` of `e2e/scripts/pre-review-report.mts`, now
+    `v2.2.0`. The command takes from it which Freelens it admits, the same major with that minor or a later one, and the
+    report says whether the commit of Freelens is the one of its tag, where P14 says `v2.1.0`. A unit case ties it to
+    the release of the matrices of the workflows and to `engines.freelens`;
+  - the four themes of P3 stand: the files of the eight built-in themes are the same at both tags;
+  - the extension wraps none of its registrations, since the host does (R7; SPEC-0001, "Notes and deviations"), so the
+    proofs of the state "A render error" (P7) are the cases of the boundaries inside a view;
+  - the first check of P9, no error of the page, also reads the error views of the host that the frame shows, found by
+    their class, `ErrorBoundary` (freelens:packages/ui-components/error-boundary/src/error-boundary.tsx:96-120 at
+    `v2.2.0`): an error is logged once, as it is caught, while its view stays, so an entry can show one whose error came
+    before it opened. Their reading has a unit test, `pre-review-error-views.test.ts`, on the markup of that file, and a
+    plant, `ERROR_VIEW` ("Seen failing"), which puts such a view in the page of the Clusters and logs no error: it is
+    still to be seen failing in Freelens;
+  - the install of the sessions, written again for the cards of the Extensions page, ends its wait on "Failed to load"
+    too, and fails the check as for Incompatible: what the host could not load is the code of the checkout under review.
+    It does so only for a failure that the host has recorded by then, since the card reads Enabled from the moment the
+    extension is on, before the host has loaded it (freelens:extension-status.ts:17-30; extension-loader.ts:831-837,
+    893-912, at `v2.2.0`). After a later one the install passes, and a frame where the extension did not load never
+    shows its root entry in the sidebar, which the sessions and the walks take for a failure of the environment, without
+    the reason of the host. Before the move, a checkout whose failure was recorded before the wait saw Enabled was
+    such a failure too, once the time for Enabled was out (P16).
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

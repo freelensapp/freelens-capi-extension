@@ -234,32 +234,11 @@ describe("a kind of infrastructure cluster that could not all be read (P25)", ()
 });
 
 describe("a kind of the context refused in one namespace of its load (P25)", () => {
-  const reload: ReadEvent[] = [
-    { type: "reload-started", kind: MACHINES },
-    { type: "reload-ended", kind: MACHINES },
-  ];
+  const recovered: ReadEvent[] = [{ type: "refresh-recovered", kind: MACHINES }];
 
-  it("stays held after a reload that the store starts itself and that reports no failure", () => {
+  it("stays held, with its notice, after a reload that failed and then worked, the refresh said next to it meanwhile", () => {
     const refused = run([FILTER_AB, ...load(MACHINES, 1, ["a", "b"], [REFUSED_A])]);
-    const reloaded = run(reload, refused);
-
-    expect(namespaceRead(reloaded, MACHINES, "a").state).toBe("held");
-    expect(namespaceRead(reloaded, MACHINES, "b").state).toBe("held");
-    expect(listNotices(reloaded, clusters, [machines], 2).overList.map((notice) => notice.title)).toEqual([
-      "The Machines could not all be read",
-    ]);
-  });
-
-  it("stays held after a refresh that fails and then a reload that reports no failure, the refresh said next to it", () => {
-    const refused = run([FILTER_AB, ...load(MACHINES, 1, ["a", "b"], [REFUSED_A])]);
-    const failed = run(
-      [
-        { type: "reload-started", kind: MACHINES },
-        { type: "refresh-failed", kind: MACHINES, failure: FAILED, at: 5000 },
-        { type: "reload-ended", kind: MACHINES },
-      ],
-      refused,
-    );
+    const failed = run([{ type: "refresh-failed", kind: MACHINES, failure: FAILED, at: 5000 }], refused);
     const notice = listNotices(failed, clusters, [machines], 2).overList[0];
 
     expect(namespaceRead(failed, MACHINES, "a").state).toBe("held");
@@ -268,7 +247,14 @@ describe("a kind of the context refused in one namespace of its load (P25)", () 
     });
     expect(notice.messages).toEqual([REFUSED_A.message, FAILED.message]);
     expect(notice.at).toBe(5000);
-    expect(namespaceRead(run(reload, failed), MACHINES, "a").state).toBe("held");
+
+    const released = run(recovered, failed);
+
+    expect(namespaceRead(released, MACHINES, "a").state).toBe("held");
+    expect(namespaceRead(released, MACHINES, "b").state).toBe("held");
+    expect(listNotices(released, clusters, [machines], 2).overList).toMatchObject([
+      { title: "The Machines could not all be read", messages: [REFUSED_A.message], at: undefined },
+    ]);
     expect(namespaceRead(run(load(MACHINES, 2, ["a", "b"]), failed), MACHINES, "a").state).toBe("read");
   });
 });
@@ -304,42 +290,24 @@ describe("a refresh that failed (P25, P26)", () => {
     expect(listNotices(reloaded, clusters, [machines], 1).overList).toEqual([]);
   });
 
-  it("is released by a reload that the store starts itself and that ends with no failure, and kept by one that fails", () => {
+  it("is released, with its notice, once the reload that the store tries again has worked, and held again by a later failure", () => {
     const failed = run([{ type: "refresh-failed", kind: MACHINES, failure: FAILED, at: 5000 }], read);
-    const released = run(
-      [
-        { type: "reload-started", kind: MACHINES },
-        { type: "reload-ended", kind: MACHINES },
-      ],
-      failed,
-    );
-    const kept = run(
-      [
-        { type: "reload-started", kind: MACHINES },
-        { type: "refresh-failed", kind: MACHINES, failure: FAILED, at: 6000 },
-        { type: "reload-ended", kind: MACHINES },
-      ],
-      failed,
-    );
+    const released = run([{ type: "refresh-recovered", kind: MACHINES }], failed);
+    const again = run([{ type: "refresh-failed", kind: MACHINES, failure: FAILED, at: 6000 }], released);
 
     expect(namespaceRead(released, MACHINES, "a").state).toBe("read");
+    expect(namespaceRead(released, MACHINES, "b").state).toBe("read");
     expect(listNotices(released, clusters, [machines], 1).overList).toEqual([]);
-    expect(namespaceRead(kept, MACHINES, "a").state).toBe("held");
-    expect(listNotices(kept, clusters, [machines], 1).overList[0].at).toBe(6000);
+    expect(namespaceRead(again, MACHINES, "a").state).toBe("held");
+    expect(listNotices(again, clusters, [machines], 1).overList[0].at).toBe(6000);
   });
 
-  it("takes a run of isLoading during a load of the page for that load, not for a reload", () => {
-    const failed = run([{ type: "refresh-failed", kind: MACHINES, failure: FAILED, at: 5000 }], read);
-    const state = run(
-      [
-        { type: "load-started", kind: MACHINES, id: 9, namespaces: ["a", "b"] },
-        { type: "reload-started", kind: MACHINES },
-        { type: "reload-ended", kind: MACHINES },
-      ],
-      failed,
-    );
+  it("is the only thing that a recovery ends: with none, the state stays the same", () => {
+    const refused = run([FILTER_AB, ...load(MACHINES, 1, ["a", "b"], [REFUSED_A])]);
 
-    expect(namespaceRead(state, MACHINES, "a").state).toBe("held");
+    expect(run([{ type: "refresh-recovered", kind: MACHINES }], read)).toBe(read);
+    expect(run([{ type: "refresh-recovered", kind: MACHINES }], refused)).toBe(refused);
+    expect(run([{ type: "refresh-recovered", kind: "/apis/of-no-store" }], read)).toBe(read);
   });
 });
 
@@ -575,10 +543,34 @@ describe("the notices of the tree (SPEC-0005, P6, P19)", () => {
     expect(notice.lines[0].startsWith(NOT_READ)).toBe(true);
   });
 
-  it("say nothing of the Clusters, which the tree says in its place", () => {
-    const state = run([FILTER_A, ...load(CLUSTERS, 1, ["a"], [REFUSED_A])]);
+  it("say nothing of the Clusters while no tree is shown, which the page says in its place, after a load or a refresh that failed", () => {
+    const unread = run([FILTER_A, ...load(CLUSTERS, 1, ["a"], [REFUSED_A])]);
+    const refreshed = run([FILTER_A, ...load(CLUSTERS, 1, ["a"]), ...refresh(CLUSTERS, 2, ["a"], [REFUSED_A])]);
 
-    expect(treeNotices(state, [clusters])).toEqual([]);
+    expect(treeNotices(unread, [clusters])).toEqual([]);
+    expect(treeNotices(refreshed, [clusters])).toEqual([]);
+  });
+
+  it("say over a tree that is shown that the Clusters could not be read again, when and why, and that its Cluster is as it was last read, until they are read again, and nothing of a load of them", () => {
+    const read = run([FILTER_A, ...load(CLUSTERS, 1, ["a"])]);
+    const failed = run([{ type: "refresh-failed", kind: CLUSTERS, failure: REFUSED_A, at: 5000 }], read);
+    const shown = (state: ReadsState) => treeNotices(state, [clusters, machines], undefined, true);
+
+    expect(shown(failed)).toEqual([
+      {
+        id: "kind:Cluster",
+        tone: "warning",
+        title: `The Clusters could not be read again, at ${TIME}`,
+        messages: [REFUSED_A.message],
+        lines: [
+          "Reading them takes get, list and watch on clusters of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+          "The tree shows its Cluster as it was last read.",
+        ],
+        at: 5000,
+      },
+    ]);
+    expect(shown(run([{ type: "refresh-recovered", kind: CLUSTERS }], failed))).toEqual([]);
+    expect(shown(run(load(CLUSTERS, 2, ["a"], [REFUSED_A]), read))).toEqual([]);
   });
 
   it("are not those of the list, which says nothing more of a kind that the tree alone reads", () => {
@@ -1273,13 +1265,13 @@ describe("the notices of a list whose rows come from several kinds (SPEC-0011, P
     expect(
       linesOf([...others, ...partial], 0, [clusterSource, kubeadmSource, { ...kamajiSource, key: undefined }]),
     ).not.toContain(HOLD_NONE);
-    // A refresh that failed emptied the namespace of its watch, one of those that were read (SPEC-0004, P25).
+    // A refresh that failed may have missed one in a namespace that was read (SPEC-0004, P25, P26).
     expect(
       linesOf([...others, ...partial, { type: "refresh-failed", kind: KUBEADM, failure: FAILED, at: 5000 }]),
     ).not.toContain(HOLD_NONE);
   });
 
-  it("say a refresh that failed as an event of the past, with its time, after the load of its kind that failed in part", () => {
+  it("say a refresh that failed as an event of the past, with its time, after the load of its kind that failed in part, and leave nothing out of the list for it, whose rows the host keeps (SPEC-0004, P26)", () => {
     const events: readonly ReadEvent[] = [
       FILTER_AB,
       ...load(CLUSTERS, 1, ["a", "b"]),
@@ -1292,7 +1284,7 @@ describe("the notices of a list whose rows come from several kinds (SPEC-0011, P
       tone: "warning",
       title: `The KubeadmControlPlanes could not be read again, at ${TIME}`,
       messages: [REFUSED_B.message],
-      lines: [listing("kubeadmcontrolplanes of controlplane.cluster.x-k8s.io"), LEFT_OUT],
+      lines: [listing("kubeadmcontrolplanes of controlplane.cluster.x-k8s.io")],
       at: 5000,
     };
 
@@ -1309,7 +1301,34 @@ describe("the notices of a list whose rows come from several kinds (SPEC-0011, P
     );
 
     expect(both.inPlaceOfRows?.id).toBe("list:partial:controlplane.cluster.x-k8s.io/KubeadmControlPlane");
+    expect(both.inPlaceOfRows?.lines).toContain(LEFT_OUT);
     expect(both.overList).toEqual([refreshed]);
+  });
+
+  it("say of a refresh of the Clusters that failed that the Cluster of a row is text until they are read again, and not that the page cannot find the control planes that the Clusters kept still name (SPEC-0004, P25, P26)", () => {
+    const failed = run([
+      FILTER_AB,
+      ...load(CLUSTERS, 1, ["a", "b"]),
+      ...load(KUBEADM, 2, ["a", "b"]),
+      ...load(KAMAJI, 3, ["a", "b"]),
+      { type: "refresh-failed", kind: CLUSTERS, failure: FAILED, at: 5000 },
+    ]);
+
+    expect(noticesOf(failed, 2)).toEqual({
+      inPlaceOfRows: undefined,
+      overList: [
+        {
+          id: "list:refresh:cluster.x-k8s.io/Cluster",
+          tone: "warning",
+          title: `The Clusters could not be read again, at ${TIME}`,
+          messages: [FAILED.message],
+          lines: ["Until they can be read again, the Cluster of a control plane is the text of its label."],
+          at: 5000,
+        },
+      ],
+      notCounted: false,
+    });
+    expect(noticesOf(run([{ type: "refresh-recovered", kind: CLUSTERS }], failed), 2).overList).toEqual([]);
   });
 
   it("say once that the list is not followed, at the earliest time of the kinds that are not, in one notice with the controllers, and the controllers alone where every kind is", () => {

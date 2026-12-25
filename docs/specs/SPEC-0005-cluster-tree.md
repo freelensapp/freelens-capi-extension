@@ -3775,7 +3775,9 @@ the contract label of the definition for a control plane of a provider; and
   load, counts. Changed on 2026-12-05: a load after refusals waits until the
   host of the frame has answered again through Chromium for ten seconds, and
   navigates the frame to its address, three loads at most (SPEC-0007, "Notes
-  and deviations").
+  and deviations"). Corrected on 2026-12-25: what Chromium runs out of is the
+  shared memory of the buffers of the answers, not a count of requests
+  (TESTING.md, "The refused loads of a frame").
 - Decided while implementing the third part, for the session on the real
   project: the condition that the health of a node rests on is read from the
   summary of its details, opened at the address of the node, and the condition
@@ -4072,3 +4074,33 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
   changes one of its paths. In the short scope the step of the tests has a limit
   of 840 seconds in the place of 1500, without the walk. The views and the
   sessions of this spec change nothing.
+- Decided while implementing the move to Freelens 2.2 on 2026-12-25, under the
+  delegation for M2. The citations of the host in this entry are at `v2.2.0`:
+  - for P19 and P23, a reload that a store starts on its own keeps its objects
+    when it fails, and the store tries it again until one succeeds
+    (freelens:kube-object.store.ts:749-756, 813-847; SPEC-0004, "Notes and
+    deviations"). The tree still holds the kind back meanwhile, its nodes as
+    P12 says and its notice above, though the store has its objects. For the
+    Clusters, whose root is then still in the store, the tree stays, where P19
+    has the words of the failure in its place, and the notice of the Clusters
+    stands above it: that they could not be read again, when and why, and that
+    the tree shows its Cluster as it was last read. The refresh of the page
+    still goes through `loadAll`: one that fails empties its kind in that
+    namespace, the root included (:299-370, 403-411), as P23 says;
+  - for P23, a limit of `v2.2.0`: a reload that works at its first try tells its
+    subscriber nothing and sets no `isLoading` (:819-832). So what a refresh of
+    the page could not read stays held back, with its notice, after such a
+    reload has read it, until the next refresh of the page, or until a reload
+    that failed works again;
+  - for P17 and P19, the boundary of the tree and the one of the details of a
+    node are those of the host, with the keys that they had, so a part that
+    throws shows the error view of the host in its place, under the header of
+    the page or in the drawer alone, and the refresh of the header draws the
+    tree again (SPEC-0001, "Notes and deviations"). The sections of the details
+    of a node, keyed by its object until now, take a string: the version of the
+    object, or, for a node that was not read, its identity with what the tree
+    says of its read;
+  - for P17, `hideDetails` takes `kube-details` out of the address, where at
+    `v2.1.0` it left the parameter there with an empty value
+    (freelens:get-details-url.injectable.ts:24-30): the page reads the value, so
+    it takes the two the same way.

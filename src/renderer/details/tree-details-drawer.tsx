@@ -34,7 +34,6 @@ import { observer } from "mobx-react";
 import { reasonWords } from "../../common/views/cluster-tree";
 import { providersLines } from "../../common/views/providers";
 import { readOnceAt } from "../../common/views/read-state";
-import { ErrorBoundary } from "../components/error-boundary";
 import { NoticeView } from "../components/notice";
 import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
@@ -50,7 +49,7 @@ import type { ClusterSource } from "../reads/cluster-source";
 import type { MessageLinks, ViewHost } from "./cluster-details-v1beta2";
 
 const {
-  Component: { Drawer, Spinner },
+  Component: { Drawer, ErrorBoundary, Spinner },
 } = Renderer;
 
 const DETAILS_TEST_ID = "capi-tree-details";
@@ -170,7 +169,6 @@ const DrawerBody = observer(({ address, contentOf, namespace, name, source, host
       return (
         <ObjectDetails
           details={content.details}
-          host={host}
           links={links}
           openNode={openNode}
           providers={{ lines: providersLines(providers), readOnce: readOnceAt(providers) }}
@@ -183,7 +181,6 @@ const DrawerBody = observer(({ address, contentOf, namespace, name, source, host
 
 export const TreeDetailsDrawer = observer((props: TreeDetailsDrawerProps) => {
   const { address, close, ...body } = props;
-  const { host } = props;
   const open = address.state !== "closed";
   const onClose = useDrawerClose(open, DETAILS_TEST_ID, ({ back }) => close(back));
 
@@ -200,7 +197,7 @@ export const TreeDetailsDrawer = observer((props: TreeDetailsDrawerProps) => {
           {`The address names no object: the value of details is "${address.value}", which is not <group>/<Kind>/<name>, or <group>/<Kind>/<namespace>/<name> for a class in another namespace.`}
         </div>
       ) : address.state === "closed" ? null : (
-        <ErrorBoundary extension={host.extension} resetKey={address.id}>
+        <ErrorBoundary resetKey={address.id}>
           <DrawerBody {...body} address={address} />
         </ErrorBoundary>
       )}

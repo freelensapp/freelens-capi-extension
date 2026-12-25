@@ -30,6 +30,9 @@ interface OwnStore {
   readonly items: readonly { readonly metadata?: { readonly name?: string; readonly namespace?: string } }[];
   readonly loadAll: { readonly mock: { readonly calls: unknown[][] } };
   readonly subscribe: { readonly mock: { readonly calls: unknown[][] } };
+  // The reload of a watch of the store, which fails, and which works when the store tries it again.
+  failReload(error: Error): void;
+  recoverReload(): void;
 }
 
 // A refusal, as the store of the host hands it to the handler of a load: an `Error` whose cause is the `Status` that
@@ -219,7 +222,7 @@ describe("the selector of the label of a provider", () => {
 
   it("goes with the watch of the Deployments, through an own property of the API built with `autoRegister` false", () => {
     const api = providerDeploymentApi() as unknown as {
-      getWatchUrl(namespace?: string, query?: object): string;
+      getWatchUrl(namespace?: string, query?: object, resourceVersionKey?: string): string;
       setResourceVersion(namespace: string, version: string): void;
     };
 
@@ -231,6 +234,26 @@ describe("the selector of the label of a provider", () => {
       `${DEPLOYMENTS}?watch=1&resourceVersion=42&labelSelector=${encodeURIComponent(PROVIDER_LABEL)}`,
     );
     expect(api.getWatchUrl("capi-system")).toContain(`labelSelector=${encodeURIComponent(PROVIDER_LABEL)}`);
+  });
+
+  it("leaves to the watch of the host its own query and the key of its resource version", () => {
+    const api = providerDeploymentApi() as unknown as {
+      getWatchUrl(namespace?: string, query?: object, resourceVersionKey?: string): string;
+      setResourceVersion(namespace: string, version: string): void;
+    };
+    const key = "object/capi-system/capi-controller-manager";
+
+    api.setResourceVersion("capi-system", "42");
+    api.setResourceVersion(key, "57");
+
+    const watched = new URL(
+      api.getWatchUrl("capi-system", { fieldSelector: "metadata.name=capi-controller-manager" }, key),
+      "https://cluster",
+    ).searchParams;
+
+    expect(watched.get("resourceVersion")).toBe("57");
+    expect(watched.get("fieldSelector")).toBe("metadata.name=capi-controller-manager");
+    expect(watched.get("labelSelector")).toBe(PROVIDER_LABEL);
   });
 
   it("would never reach the watch from a method of a class that extends the `KubeApi` of the extension API", () => {
@@ -353,6 +376,26 @@ describe("the state of a source", () => {
       state: "held",
       failures: [{ refused: false, message: "etcdserver: timeout" }],
     });
+  });
+
+  it("is held back while the reload of its watch fails, and read once the store has tried it again and it worked", async () => {
+    cluster([deployment("capi-controller-manager", "capi-system", "cluster-api", "True")]);
+
+    const built = host.builtStores.length;
+
+    hold();
+    await settled();
+    expect(source("deployments")?.state).toBe("read");
+
+    deploymentStore(built).failReload(failure());
+    expect(source("deployments")).toMatchObject({
+      state: "held",
+      failures: [{ refused: false, message: "etcdserver: timeout" }],
+    });
+
+    deploymentStore(built).recoverReload();
+    expect(source("deployments")).toMatchObject({ state: "read", failures: [] });
+    expect(source("deployments")?.items).toHaveLength(1);
   });
 
   it("is held back whole when some namespaces of a load namespace by namespace failed", async () => {

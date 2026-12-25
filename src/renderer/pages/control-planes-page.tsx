@@ -595,7 +595,6 @@ const ControlPlanesList = observer(({ clusterStore, details, extension }: Contro
       <ControlPlaneDetailsDrawer
         address={address}
         state={drawerState}
-        extension={extension}
         close={() => details?.clear()}
         focusName={focusName}
       />
@@ -604,8 +603,8 @@ const ControlPlanesList = observer(({ clusterStore, details, extension }: Contro
 });
 
 export interface ControlPlanesPageProps extends Common.Types.PageComponentProps {
-  // The extension, from the registration of the page (AGENTS.md, "Renderer Components"), whose error boundaries the
-  // details take.
+  // The extension, from the registration of the page (AGENTS.md, "Renderer Components"), whose navigation opens the
+  // details of a Cluster.
   readonly extension: Renderer.LensExtension;
 }
 
