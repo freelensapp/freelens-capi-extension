@@ -2480,8 +2480,9 @@ Decided while implementing the files of P14, under the delegation for M2:
   file, where Tests, "In Freelens, on the definitions and the fixtures", "Pull
   requests" and "Changes to the approved specs" say 13. The three sets of
   SPEC-0011, P16 bring the walk to 103 entries, with the limits that
-  SPEC-0011, "Notes and deviations" gives.
-- The session of the Machines opens the rows of the set, its six Machines, the
+  SPEC-0011, "Notes and deviations" gives and the two runs that measured the
+  103 there, in the place of a run with the 97.
+- The session of the Machines expects the rows of the set, its six Machines, the
   three of the two old MachineSets with the mark Not up to date at the version
   wanted (`EXPECTED_MACHINES` of `integration/__tests__/machine-expectations.ts`),
   and the tree draws the new MachineSet under `OnDelete` before the old one, by
