@@ -2520,3 +2520,17 @@ session in Freelens goes to the short scope only if that scope stays within
 about ten minutes with it, and inside the window of its one apply; else it goes
 to the full scope (TESTING.md, "What runs when"). The other sentences of this
 spec stay as approved.
+
+Decided while implementing the move to Freelens 2.2 on 2026-12-25, under the
+delegation for M2, for the views that this spec still has to build: at `v2.2.0`
+a reload of a watch that fails keeps what the store holds, and the store tries
+it again until one succeeds (freelens:kube-object.store.ts:749-756, 813-847;
+SPEC-0004, "Notes and deviations"). So a list keeps its rows, under the words of
+a refresh that failed, where "Stale" has a list that the reload emptied, and the
+details read through stores of their own (P13) are expected to say it in their
+Status, as those of a Machine do (SPEC-0008, "Notes and deviations"). The error
+boundary of a section is the one of the host, with the version of the object of
+the details as its key, a string (SPEC-0001, "Notes and deviations"), and the
+session with the real project runs on 2.2.0, the one release of its workflow
+(SPEC-0002, "Notes and deviations"). The other sentences of this spec stay as
+approved.

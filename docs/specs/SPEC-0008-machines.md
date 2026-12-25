@@ -2262,4 +2262,6 @@ in a light theme; the others ran after it ("The planted runs", above).
   - the boundaries of the details and of their sections are the one of the host
     (SPEC-0001, "Notes and deviations"). That of the drawer keeps the address of
     the Machine as its key; those of the view and of its sections, keyed by the
-    Machine until now, take its version, a string.
+    Machine until now, take its version, a string;
+  - the session with the real project runs on 2.2.0, the one release of its
+    workflow (SPEC-0002, "Notes and deviations").

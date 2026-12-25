@@ -2925,4 +2925,7 @@ the reload itself: it opens over the page alone and shows no pool outside the
 namespaces of the filter, which the notice of the page covers. A view of one
 MachinePool with stores of its own, which the second pull request brings, has no
 such notice over it, and is expected to say it in the row Freshness of its
-Status, as the view of one Machine does (SPEC-0008, "Notes and deviations").
+Status, as the view of one Machine does (SPEC-0008, "Notes and deviations"). The
+error boundary of a section is the one of the host, with a string as its key,
+and the session with the real project runs on 2.2.0 (SPEC-0001 and SPEC-0002,
+"Notes and deviations").
