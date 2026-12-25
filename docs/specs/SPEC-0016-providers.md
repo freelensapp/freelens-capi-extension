@@ -1,0 +1,589 @@
+# SPEC-0016: The providers installed
+
+- **Status:** Draft
+- **Milestone:** `M2` (see [ROADMAP.md](../development/ROADMAP.md))
+- **Reviewed project:** Cluster API `v1.14.4`, commit
+  `4356c154f4a76b8939748ef7ebc2d0793ffe47e8`; the Cluster API Operator
+  `v0.30.1`, commit `2b43298`; and, for what the next minor changes, Cluster
+  API `v1.15.1`
+- **Freelens:** 2.2.0, tag `v2.2.0`
+- **Dependencies:** [SPEC-0001](SPEC-0001-reconnaissance.md);
+  [SPEC-0003](SPEC-0003-status-model.md), P14 and P24, the rules of the kinds
+  of the operator and of a controller; [SPEC-0004](SPEC-0004-clusters.md), the
+  grammar of a list and of its details; [SPEC-0006](SPEC-0006-overview.md), P3,
+  P10, P15 and P20, the read and the rows of the providers;
+  [SPEC-0008](SPEC-0008-machines.md), P1 and P10;
+  [SPEC-0012](SPEC-0012-cluster-classes.md), P5
+- **Approval:** Pending
+
+## Goal
+
+An operator opens "Providers" and sees which providers the management cluster
+holds, the version of each, its namespace, what records it (the inventory of
+`clusterctl`, the Cluster API Operator, the two, or neither), the contract that
+it serves, whether its controller runs, and, where the operator installs it, how
+far its install or its upgrade went and why it stopped.
+
+### User stories and acceptance criteria
+
+| #   | As an operator I want to                                         | Accepted when                                                                                                                           |
+| --- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| U1  | list every provider with its version and its namespace           | each manifest label of P1 is one row, in the order of the types, on the objects of "The objects of the session" and on the real project |
+| U2  | know what records a provider                                     | the column Recorded by reads one of the five words of P3, from the objects read alone                                                   |
+| U3  | know whether the controller of a provider runs                   | the column Controller agrees with the mark Controller not available of every other view (P4)                                            |
+| U4  | see why an install or an upgrade by the operator stopped         | the details show the four conditions in the order of its work, with reason, message and age, and say why one is absent (P7)             |
+| U5  | see an upgrade under way, from which version to which            | the row reads "v1.14.3, wanted v1.14.4" and Upgrading while the two versions of the operator differ (P2, P5)                            |
+| U6  | find the providers that a Cluster depends on                     | typing the name of a Cluster leaves the providers that serve it (P6)                                                                    |
+| U7  | see which kinds a provider brings, at which versions             | the details list its definitions with group, served versions, storage version and contract (P8)                                         |
+| U8  | trust that no credential of a provider reaches the screen        | no test finds a sentinel in the document, and no request names a Secret or a ConfigMap (P9, P10)                                        |
+| U9  | be told what could not be read, never an empty list in its place | each refusal of "The states that are not the happy one" shows its notice with the permission (P11)                                      |
+
+## Upstream reference
+
+Cluster API: `cmd/clusterctl/api/v1alpha3` and `cmd/clusterctl/client`. The
+operator: `api/v1alpha2` and `internal/controller`. Already reviewed: SPEC-0001,
+R1.14, R1.17, R2.87, R2.88, R3.19, R3.20, R4.98 to R4.104; SPEC-0006, C1, C2,
+C5.
+
+At Cluster API `v1.15.1` nothing changes for this view: the `Provider`, its
+types and the manifest label are the same text as at `v1.14.4`.
+
+## Scope
+
+In: a page "Providers", a list with the details of each provider; its doors from
+and to the other views (P14); the same Version and Namespace in the part
+"Providers" of the overview (P2).
+
+Out, with where it lives:
+
+- The next versions of a provider and an upgrade plan; installing, upgrading and
+  deleting one: ROADMAP.md, "Out of scope". The view shows the version installed
+  and the one that `spec.version` asks for.
+- The certificate manager that `clusterctl init` installs (R4.98) and the
+  Deployment of the operator itself: neither carries the label of a provider.
+- The logs, the metrics and the Pods of a controller: ROADMAP.md, "Out of
+  scope"; SPEC-0001, A3.
+- The events of a provider: the details of the host (SPEC-0017, "Scope").
+- Every member of an object of the operator that a user writes freely (P9).
+
+## The project, as read
+
+`cluster-api:` is Cluster API `v1.14.4`, `operator:` the operator `v0.30.1`; a
+line with no path is of the file named before it.
+
+1. **The inventory.** A `Provider` has no status: `providerName`, `type`,
+   `version` and the deprecated `watchedNamespace`
+   (`cluster-api:cmd/clusterctl/api/v1alpha3/provider_type.go:92-141`). `type`
+   is one of seven words, any other reading as unknown (`33-59`). Its name is
+   the manifest label of the provider, in the namespace of the provider
+   (`cluster-api:cmd/clusterctl/api/v1alpha3/labels.go:45-62`).
+2. **`clusterctl` alone writes the inventory**, once it created the components
+   of an install or of an upgrade
+   (`cluster-api:cmd/clusterctl/client/cluster/installer.go:111-124`;
+   `cluster-api:cmd/clusterctl/client/cluster/upgrader.go:461`). The operator
+   writes and updates no entry, at an install as at an upgrade: its client
+   answers the reads and the patches of a `Provider` itself, with no request
+   (`operator:internal/controller/client_proxy.go:51-76`). So the entry of a
+   provider that `clusterctl` installed and the operator took over keeps the
+   version that it had then.
+3. **A deletion leaves the definitions**, by `clusterctl` unless it is asked for
+   them (`cluster-api:cmd/clusterctl/client/cluster/components.go:155-160`) and
+   by the operator
+   (`operator:internal/controller/phase_lifecycle.go:152-161`).
+4. **The status of an object of the operator** holds `contract`,
+   `installedVersion`, `conditions` and `observedGeneration`, and no phase
+   (`operator:api/v1alpha2/provider_types.go:300-318`). The first two are
+   written together, by the report that follows the upgrade and the install
+   (`operator:internal/controller/phase_fetch.go:194-206`).
+5. **The work of the operator.** One pass runs these steps and stops at the
+   first that fails: apply from the cache, which ends the pass where nothing
+   changed, preflight checks, initialize, download, load, fetch, store, upgrade,
+   install, report, finalize
+   (`operator:internal/controller/genericprovider_controller.go:104-116`,
+   `437-498`). An error of a phase sets one condition to `False`, with a reason
+   and the text of the error (`240-249`), and a check that refuses sets its own;
+   any other error sets none, as that of a missing Secret of `configSecret`
+   (`operator:internal/controller/preflight_checks.go:182-184`). The first pass
+   writes `observedGeneration` and no condition; a later one writes
+   `observedGeneration` only when it ends with no error (`157-176`).
+6. **The four conditions.** Their reasons are constants
+   (`operator:api/v1alpha2/conditions_consts.go:19-85`) and sentences written in
+   place (`operator:internal/controller/manifests_downloader.go:69`): an open
+   set.
+
+   | Condition              | Written by                                                                                                                                                                                             | When it is `False`                                                                                                                                                                                                                                                                                                    |
+   | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | `PreflightCheckPassed` | the preflight checks, which write no other when one fails (`operator:internal/controller/preflight_checks.go:58-68`)                                                                                   | a check refused; with `WaitingForCoreProviderReady`, the wait for the core, which is no error (`147-160`)                                                                                                                                                                                                             |
+   | `ProviderInstalled`    | the steps from initialize to store (`operator:internal/controller/phase_initialize.go:110-117`; `operator:internal/controller/phase_fetch.go:47-161`), the install, finalize, the deletion             | nothing is installed; or, with a version installed, which goes on running, an upgrade could not fetch its manifests, finalize failed (`operator:internal/controller/manifests_downloader.go:150-162`), or a deletion failed, `OldComponentsDeletionError` (`operator:internal/controller/phase_lifecycle.go:152-161`) |
+   | `ProviderUpgraded`     | an upgrade alone, which sets `ProviderInstalled` back to `True` when it succeeds (`operator:internal/controller/phase_lifecycle.go:43-86`)                                                             | the upgrade failed                                                                                                                                                                                                                                                                                                    |
+   | `Ready`                | the health check, from the `Available` of the Deployment, with `NoDeploymentAvailableConditionReason` where it has none (`operator:internal/controller/healthcheck/healthcheck_controller.go:193-208`) | the controller is not available; it is not updated while `ProviderInstalled` is not `True` (`162-167`), and its reason and message are rewritten only when its status changes (`171-177`)                                                                                                                             |
+
+7. **`spec.version`.** The operator fills an empty one with the version that it
+   chose (`operator:internal/controller/manifests_downloader.go:91-99`). Its
+   preflight checks refuse a lower major or minor,
+   `UnsupportedProviderDowngradeReason`, and not a lower patch
+   (`operator:internal/controller/preflight_checks.go:223-236`).
+8. **What the spec of an object of the operator can hold**
+   (`operator:api/v1alpha2/provider_types.go:41-298`): the names of a Secret of
+   variables and credentials, `configSecret`, and of a ConfigMap of manifests,
+   `additionalManifests`; where to fetch the components, `fetchConfig`, one of a
+   URL, an OCI address and a selector of ConfigMaps; patches as free text, in
+   `patches` or in `manifestPatches`, never the two; and, for the manager, the
+   Deployment and its containers, arguments, environment variables with their
+   values, image addresses, pull Secrets and feature gates.
+9. **The message of a failure** is the text of an error, which can repeat the
+   URL of `fetchConfig` (`operator:util/util.go:141-145`), its selector
+   (`operator:internal/controller/phase_load.go:135-137`) or the selector of the
+   target of a patch (`operator:internal/patch/patch.go:92-96`). Inference, not
+   seen: an answer of the API server that quotes a refused value could repeat
+   one that a variable of `configSecret` filled
+   (`operator:internal/controller/phase_lifecycle.go:106-112`).
+
+## Design
+
+### A row, and what records it
+
+**P1.** Proposed: a row is a provider, by its manifest label, and not an object:
+the rows are those of `providerRows` (SPEC-0006, P10), one for each label that a
+definition, an entry of the inventory, an object of the operator or a Deployment
+names. The functions that build a row and its words move from
+`src/common/views/overview-providers.ts` to `src/common/views/provider-rows.ts`,
+which the overview and this page import (`providers.ts` of that folder holds the
+read as data). A row keeps every object that names its label, not the first:
+
+| Member of `ProviderRow` | Holds                                                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `recordedBy`            | The word of P3, with what its tooltip names                                                                               |
+| `inventory`             | Each entry: name, namespace, `providerName`, `type`, `version`, `watchedNamespace`, creation time                         |
+| `operators`             | Each object of the operator: kind, name, namespace, creation time, the outcome of the model, and the members of P7 and P9 |
+| `deployments`           | Each Deployment: name, namespace, `Available` with its reason and its time, the available replicas (SPEC-0006, P3)        |
+
+**P2.** Proposed: the cells Version and Namespace of this page and of the
+overview come from one function. The operator updates no entry (fact 2), so its
+object, where there is one, comes first:
+
+| The row holds             | Version                                                                                                                                                                                                                                                                | Namespace                                                                     |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| An object of the operator | `status.installedVersion`; ", wanted v1.14.4" after it while `spec.version` differs, in either direction; "Provisioning v1.14.4" while none is installed, "Provisioning" alone while none is set either; then ", inventory v1.13.2" where an entry has another version | that of the object; then ", inventory <namespace>" where an entry has another |
+| Entries alone             | each distinct version, in the order of the namespaces                                                                                                                                                                                                                  | each distinct namespace                                                       |
+| Neither                   | N/A, with why, as SPEC-0006, P10                                                                                                                                                                                                                                       | those of its Deployments, else N/A with why                                   |
+
+The tooltip of a cell with "inventory" says that `clusterctl` wrote the entry
+and that the operator does not update it. Two values carry no tone: no rule of
+the model reads them. With more than one object of the operator, each distinct
+value in the order of the namespaces.
+
+**P3.** Proposed: Recorded by is one of five words, from the objects read alone;
+a source that the cluster does not serve counts as read, and empty:
+
+| Word                    | When                                                                                                | Its tooltip, beside each object as `<Kind> <namespace>/<name>`                                                                       |
+| ----------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| clusterctl              | An entry of the inventory names the label, and no object of the operator read does                  | The objects alone                                                                                                                    |
+| Operator                | An object of the operator names it, and no entry read does                                          | The objects alone                                                                                                                    |
+| clusterctl and Operator | An entry and an object name it                                                                      | The operator does not update the entry                                                                                               |
+| Not recorded            | Neither names it, and the two sources were read over the whole cluster                              | What names it, its definitions or its Deployments; for the definitions alone, "Deleting a provider leaves its definitions." (fact 3) |
+| Not known               | Neither names it, and a source was refused, held back, read in some namespaces alone or not started | The notice of that source (P11)                                                                                                      |
+
+Under one of the first two words, a source that was not read whole is named in
+the tooltip: whether it records the provider too is not known. The word says
+what records a provider, never who installed it, which no object says.
+
+**P4.** Proposed: the column Controller, its words and its tooltip are those of
+the overview (SPEC-0006, P10), from `controllers` (SPEC-0003, P24).
+
+**P5.** Proposed: the columns Activity, Condition and Status show the outcome of
+the model for the object of the operator (SPEC-0003, P14), as the lists of the
+other kinds show theirs (SPEC-0004, P7, P11, P12). Status is the headline of the
+message of the first issue, else of the condition that the health rests on, else
+the reason of a controller that is not available (P4), else N/A. With no object
+of the operator, Activity and Condition read N/A, with "The inventory of
+clusterctl records no status." where an entry names the provider and "No object
+of the Cluster API Operator names this provider." where none does. With more
+than one object, the worst health (SPEC-0004, P28) with its Status, and every
+activity once, the tooltip naming each object with its own.
+
+### The page and its list
+
+**P12.** Proposed: the page `providers` is a child of the root entry "Cluster
+API", titled "Providers", text only, at the order 140, after the pages of
+SPEC-0015 (SPEC-0008, P10), the last of the fourteen children of the root. Its
+one parameter is `details`, the manifest label of the provider whose details are
+open. The page lists providers, not the objects of a kind: so the `Provider` of
+`clusterctl` and the seven kinds of the operator stay out of `customResources`,
+and in the tree of the host (AGENTS.md, "CRD KubeObject Pattern"), and none gets
+a panel in the details of the host.
+
+The list is the `Table` of the host with sorting, under a header with the title,
+the count of the rows, the `NamespaceSelectFilter` of the host, as on the
+overview, and its `SearchInput` for P6: the list layout of the host shows the
+objects of a store, and a row here is none. The filter selects the namespaces of
+the Clusters that are counted, which the title of that column says in its
+tooltip, and never a provider. The name is a button, which takes the stop of
+Tab, and a click on the row does the same for the pointer alone (SPEC-0004,
+P13).
+
+| Column      | Shows                                                                                                                                                                                       | Sorts by                                                            |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Name        | The manifest label, cut with an ellipsis; its tooltip the label and the type, or "Not known" with why                                                                                       | The order of the types of `clusterctl`, then the label; the default |
+| Version     | P2                                                                                                                                                                                          | SPEC-0004, P28, by the one installed                                |
+| Namespace   | P2, as text                                                                                                                                                                                 | The first namespace                                                 |
+| Recorded by | P3                                                                                                                                                                                          | The order of the table of P3                                        |
+| Clusters    | The number of the Clusters that it serves in the namespaces selected (SPEC-0006, P10), its tooltip the first three by name (SPEC-0012, P5); N/A for a type that no field of a Cluster names | The number                                                          |
+| Controller  | P4                                                                                                                                                                                          | Not available, Not known, Available                                 |
+| Activity    | P5                                                                                                                                                                                          | SPEC-0004, P28                                                      |
+| Condition   | P5, with the word stale and its mark                                                                                                                                                        | SPEC-0004, P28                                                      |
+| Status      | P5                                                                                                                                                                                          | The text                                                            |
+| Age         | The age of the host, from the oldest creation time among the entries and the objects of the operator; N/A, "No object records this provider."                                               | That time                                                           |
+
+No cell is empty, and each N/A and each Not known says why in its tooltip; in
+the ascending sort a row with no value comes after the others. The Type and the
+Contract are no columns, to stay at ten: the label says the type, `cluster-api`
+being the core, and the details say both. The widths follow the list of the
+Machines, the three columns of state shrinking last.
+
+**P6.** Proposed: the search (SPEC-0004, P14) matches the label, the type, the
+versions, the namespaces, the contracts, the word of P3, the words of
+Controller, Activity, Condition and Status, the kinds of the definitions, and
+the `<namespace>/<name>` of each Cluster served. It is the filter by state and
+by Cluster that the exit of M2 asks of every list, as SPEC-0012, P5: no
+parameter `cluster` and no chip, since the core serves every Cluster and a fleet
+has a handful of providers. With no match, "No providers match <text>", and,
+while the Clusters were not read whole, that their names were not all searched.
+
+### The details
+
+The `Drawer` of the host over the list, titled with the manifest label, with the
+copy, the width, the closing and the focus of the details of a Machine
+(SPEC-0008, "The details"). A section with nothing to show says why in one line;
+the third exists for an object of the operator alone.
+
+1. **Summary.** Type; Version and Namespace (P2); Recorded by (P3); Contract,
+   the contracts that the definitions declare, newest first, then "reported
+   v1beta1" where the `status.contract` of the operator is not among them, or
+   alone where they declare none, as those of the core (R1.17), and N/A with
+   neither; Controller (P4); Activity and Condition with the issues and the
+   notes of the model (SPEC-0008, P1).
+2. **Controller.** A row for each Deployment: name, a link (P10), namespace,
+   `Available` with its reason and since when, and the available replicas: the
+   read keeps nothing else of a Deployment (SPEC-0006, P3). Where the
+   Deployments and `Ready` disagree, the line of the overview (SPEC-0006, P10).
+3. **Install and upgrade**, once for each object of the operator (P7, P9).
+4. **Inventory.** A row for each entry: name, namespace, type, provider name,
+   version, age, and Watched namespace, "Deprecated by the project" in its
+   tooltip, where it is set.
+5. **Kinds** (P8).
+6. **Clusters.** The Clusters that it serves in the namespaces selected, each a
+   link to its details (SPEC-0004, P6), in a table that scrolls in its own box
+   past 20 rows; for the core, "Every Cluster", a link to their page.
+
+**P7.** Proposed: "Install and upgrade" shows, for an object of the operator:
+
+- its kind, name and namespace, as text (P10);
+- Version installed, "None yet" where absent, and Version wanted, "Not set: the
+  operator chooses it" where absent, with the tooltip that a version set can be
+  the choice of the operator (fact 7);
+- "generation <n>, observed <m>" with the mark of freshness, where they differ;
+- the four conditions in the order of the work, as Preflight checks, Installed,
+  Upgraded and Controller ready: the status in the weight of the model
+  (SPEC-0003, P14), the reason, the message with its headline first (SPEC-0004,
+  P11), and the time of the last transition. The first that weighs as an issue
+  says where the work stopped; the view names no phase and keeps no catalog of
+  reasons;
+- every other condition, in the table of the conditions of SPEC-0008, P1;
+- the settings of P9.
+
+What a row says beside the condition, or in its place:
+
+| Row                      | When                                                     | Words                                                                                            |
+| ------------------------ | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| In the place of the four | None is written, nor `observedGeneration`                | "Not written: the operator did not read this object yet."                                        |
+| In the place of the four | None is written, and `observedGeneration` is             | "Not written: the operator read this object. If this lasts, its log says why."                   |
+| Installed                | Absent, Preflight checks not `True`                      | "Not written: the preflight checks have not passed."                                             |
+| Installed                | Absent, Preflight checks `True`                          | "Not written: a later step has not ended. If this lasts, the log of the operator says why."      |
+| Installed                | Not `True`, a version installed, the object not deleting | "<version> stays installed: a later step failed."                                                |
+| Upgraded                 | Absent, another is written                               | "Not written: only an upgrade writes it."                                                        |
+| Controller ready         | Absent, another is written                               | "Not written: it follows the install."                                                           |
+| Controller ready         | Present                                                  | In its tooltip: "The operator rewrites the reason and the message only when the status changes." |
+| Controller ready         | Present, Installed not `True`                            | "Not updated while Installed is not True."                                                       |
+
+In every message of an object of the operator, in the list as here, an address
+shows its scheme, its host and its port alone, by the function of SPEC-0014, P12
+(fact 9; question 3).
+
+**P8.** Proposed: "Kinds" is a table of the definitions that carry the label:
+Kind, Group, Served versions, Storage version, Contract. A kind that has a page
+of this extension is a link to that page, another is text. N/A as SPEC-0006, P10
+says it.
+
+### Safety
+
+**P9.** Proposed: of the spec of an object of the operator the view shows these
+members and no other, from a closed list in the code, so that one that a later
+release adds is not shown until a spec lists it; an absent one has no row:
+
+| Member                                                                        | Shown as                                                                                                                         |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `version`                                                                     | P2, P7                                                                                                                           |
+| `configSecret`                                                                | "Secret `<namespace>/<name>`", text, never read; the namespace of the object where it names none                                 |
+| `additionalManifests`                                                         | "ConfigMap `<namespace>/<name>`", text, never read                                                                               |
+| `fetchConfig`                                                                 | One word: "URL", "OCI" or "ConfigMaps by selector"; never the address nor the selector                                           |
+| `manifestPatches`, `patches`                                                  | Their number; never a patch nor its target                                                                                       |
+| `manager.featureGates`                                                        | Each name with Enabled or Disabled                                                                                               |
+| `manager.cacheNamespace`                                                      | "Namespace watched", text                                                                                                        |
+| `manager.maxConcurrentReconciles`, `manager.verbosity`, `deployment.replicas` | The number                                                                                                                       |
+| `manager.additionalArgs`                                                      | The names of the arguments, never a value                                                                                        |
+| `deployment.containers`                                                       | For each, its name and the names of its arguments and of its environment variables; never a value, an image address or a command |
+| `deployment.imagePullSecrets`, `additionalDeployments`                        | The names, text, never read                                                                                                      |
+
+`OperatorProviderObject` of `src/common/status/types.ts` gains the members of
+the table that it lacks, and `InventoryFields` gains `watchedNamespace`; no type
+names another member, and the check of Safety, `src/renderer/read-only.test.ts`,
+fails when the module of the section reads one of those left out.
+
+**P10.** Proposed: an object of the operator, an entry of the inventory, a Secret
+and a ConfigMap are text with a copy control: no object of Cluster API opens in
+the details of the host (SPEC-0001, A7), and the extension reads neither of the
+last two. The Deployment of a controller is a link to the details of the host,
+as an object of a provider is: its Pods and its logs are there (question 1).
+
+The read holds the objects of the operator whole in memory, as since SPEC-0006,
+P3, values of environment variables included; the extension logs none of it
+(question 2). It never reads a Secret, a ConfigMap, a Pod or a ReplicaSet, and
+it writes nothing.
+
+### The reads
+
+| Read, each `list` and `watch`                                                                                                                                          | From                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Deployments with the label `cluster.x-k8s.io/provider`; the seven kinds of `operator.cluster.x-k8s.io/v1alpha2`; `providers` of `clusterctl.cluster.x-k8s.io/v1alpha3` | The read of the providers (SPEC-0006, P3, P20)           |
+| Clusters and Machines at `v1beta2`, in the namespaces of the filter, for the Clusters served                                                                           | Two stores of the page (P13)                             |
+| The definitions                                                                                                                                                        | The store of definitions of the host, no read of its own |
+
+**P13.** Proposed: the page holds the read of the providers with its inventory,
+`holdProvidersRead({ inventory: true })`, from its mount to its unmount, and
+waits for `providersPartEnded` before its first rows. Nothing else on this page
+loads the Clusters and the Machines, which the list layout of the host loads for
+the overview: the page builds one `ProviderObjectStore` for each, with the API
+that the host registered, never registered itself, in
+`src/renderer/reads/served-clusters-read.ts`. They load, follow and stop as the
+stores of a view of one Cluster (SPEC-0004, P31), but on the namespaces of the
+filter, and load again at each change of it, as the read of the providers does;
+the state of each reaches the words of P11.
+
+### The states that are not the happy one
+
+| State                                                                              | What the page shows                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Checking, not installed, an older Cluster API                                      | The words of SPEC-0006, P15; under the last two, its rows from the definitions: the reads do not start, a cell that needs one is N/A or Not known with that reason, and Recorded by is Not known        |
+| Loading                                                                            | The spinner of the host in the place of the rows and no count; while the Clusters or the Machines load, the spinner in the cells of Clusters alone                                                      |
+| Empty                                                                              | The words of `providersNoneWords` (SPEC-0006, P15)                                                                                                                                                      |
+| A source of the providers refused, failed, read in some namespaces or not followed | The notice of `providersNotices` over the table, as the overview; the rows keep what the others give (P11)                                                                                              |
+| The definitions refused                                                            | The notice with `list` on `customresourcedefinitions`; Contract, Kinds and the Clusters of every provider but the core N/A with it                                                                      |
+| The Clusters refused or failed in a namespace selected                             | Their notice over the table, with the message and the permission; Clusters N/A with it in every row and in the section                                                                                  |
+| The Machines refused or failed in a namespace selected                             | The same, for the bootstrap providers alone, whose Clusters come from them                                                                                                                              |
+| Clusters or Machines not followed                                                  | The notice of a list that is read once (SPEC-0004, P34)                                                                                                                                                 |
+| A kind not served                                                                  | No notice (SPEC-0006, P15)                                                                                                                                                                              |
+| Stale                                                                              | The marks of freshness of the model (SPEC-0004, P12)                                                                                                                                                    |
+| Details of a label that no row holds                                               | "No provider <label> was found.", with the notice of each source that was not read whole; where the row left while its details were open, "This provider is not there any more.", over what they showed |
+
+**P11.** Proposed: a refusal is never an empty list and never a "no": while a
+source was not read whole, a cell that no other source fills reads Not known or
+N/A, with the noun of the source, the namespaces read and the permission, by the
+functions of the overview.
+
+### The theme, keyboard and focus, words
+
+As SPEC-0008, "The theme", "Keyboard and focus" and "Words". New words, for
+DESIGN.md, "Words": Recorded by, Not recorded, inventory, Preflight checks,
+Installed, Upgraded, Controller ready, Not written, Version installed, Version
+wanted, reported, Namespace watched.
+
+### The doors
+
+**P14.** Proposed; the word is what the button says in `data-capi-opens`
+(SPEC-0009, P10), and the buttons of the overview say none, as today:
+
+| From                                                                                                     | To                                                                                                                                                                                                              | Word                                 |
+| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| The part "Providers" of the overview: its title                                                          | The page                                                                                                                                                                                                        | None                                 |
+| A row of that part: its label, now a button, and a click on the row                                      | The details of the provider; the count of its Clusters keeps the filter of SPEC-0006, P7                                                                                                                        | None                                 |
+| The cause Controller not available in the details of every kind that shows it, and of a node of the tree | A link beside it, "Open the provider", to `providers` with `details=<label>`, since a tooltip takes no click: in `cluster-details-v1beta2.tsx` and in `node-status.tsx`, which a node and the other kinds share | `provider:<label>`                   |
+| The section Clusters                                                                                     | The details of a Cluster; for the core, their page                                                                                                                                                              | `cluster:<namespace>/<name>`; `page` |
+| A kind of the section Kinds                                                                              | The page of that kind, with no parameter                                                                                                                                                                        | `page:<id of the page>`              |
+
+`page` alone stays the page of the Clusters. SPEC-0009, P10 lets no link of the
+details of a node say the word of another page: "Open the provider" is its
+exception, since a provider is no node of a tree.
+
+## Tests
+
+### Unit
+
+Each rule has a test seen failing once (AGENTS.md), on plain data of
+`test/provider-sources.ts`, next to the module of each function:
+
+- P1, P2: the rows of the overview unchanged by the move, but for the cells of
+  P2; every line of the table of P2 in the two views, two entries in two
+  namespaces and two objects of the operator among them.
+- P3: the five words; Not known in the place of Not recorded for each source
+  refused or read in part; a source not served.
+- P5: no object, one for each health of SPEC-0003, P14, two that differ, each
+  source of Status.
+- P6: each field of the search, the Clusters served included.
+- P7: every line of its table; the contract declared, reported and none; an
+  address with a user, a password, a path and a query in a message.
+- P14: each word judged right on what it opens and wrong on another page.
+- P8, P11: each cell, and the section Clusters, under each refusal.
+- P9: given an object with a sentinel in every member that is not shown, those
+  that the table does not name included, no text holds a sentinel.
+- `providers-page.test.tsx`: the states of the table, the sort of each column,
+  the name by the keyboard and the row by the pointer, of the objects of P10 a
+  link to the Deployment alone. `served-clusters-read.test.ts`: a change of the
+  filter, a refusal, the stop at the unmount. `providers-read.test.ts`: two
+  holders of the inventory.
+
+### The objects of the session
+
+The sets of SPEC-0002 hold no object of the operator, and other sessions count
+the providers of that cluster. So the session makes its own objects, as that of
+the controllers does (SPEC-0006, P21), through `applyObjects` in the namespace
+`freelens-capi-providers`, from `integration/__tests__/provider-objects.ts`, and
+removes them at its end. Unless a row says otherwise, each is one object of the
+operator, its status written as the facts say the operator writes it:
+
+| Provider                  | State                                                                                                                                                                            | What it shows                                                                   |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `infrastructure-docker`   | healthy, installed and wanted `v1.14.5`, beside the entry `v1.14.4` of the set `no-status`                                                                                       | clusterctl and Operator; two versions, two namespaces; the Clusters of the sets |
+| `bootstrap-alpha`         | the preflight checks, `ProviderInstalled` and `Ready` `True`                                                                                                                     | Healthy, Idle; Upgraded "only an upgrade writes it"                             |
+| `control-plane-alpha`     | `PreflightCheckPassed` `False` `WaitingForCoreProviderReady`, none installed                                                                                                     | Provisioning, not Blocked                                                       |
+| `infrastructure-alpha`    | `PreflightCheckPassed` `False` `FetchConfigValidationError`                                                                                                                      | Provisioning, Blocked; Installed "the preflight checks have not passed"         |
+| `infrastructure-beta`     | `ProviderInstalled` `False` `ComponentsFetchError`, none installed; its message repeats the URL of its `fetchConfig`, whose user, password, path and query are sentinels         | Provisioning, Blocked; the address cut                                          |
+| `infrastructure-gamma`    | `v1.14.3` installed, `v1.14.4` wanted, `ProviderUpgraded` `False` `ComponentsUpgradeError`, an older generation observed                                                         | Upgrading, Blocked, stale                                                       |
+| `ipam-alpha`              | `v1.14.4` installed, `v1.13.0` wanted, `PreflightCheckPassed` `False` `UnsupportedProviderDowngradeReason`, an older generation observed                                         | "v1.14.4, wanted v1.13.0"                                                       |
+| `addon-alpha`             | `v1.14.3` installed, `v1.14.4` wanted, `ProviderInstalled` `False` `ComponentsFetchError`, `Ready` `True`, an older generation observed; a selector in `fetchConfig`, a sentinel | "v1.14.3 stays installed"; Controller ready "Not updated"; P9                   |
+| `bootstrap-beta`          | the two versions equal, `ProviderUpgraded` `False` left over; an OCI address in `fetchConfig` and `manifestPatches`, sentinels                                                   | The note of a stale condition; P9                                               |
+| `control-plane-beta`      | healthy, with every member of fact 8 that the schema takes together, a URL and `patches` among them, each value that P9 leaves out a sentinel                                    | P9                                                                              |
+| `infrastructure-epsilon`  | deleted, held by the finalizer of the scripts, `ProviderInstalled` `False` `OldComponentsDeletionError`                                                                          | Deleting                                                                        |
+| `infrastructure-zeta`     | `observedGeneration` and no condition                                                                                                                                            | "the operator read this object"                                                 |
+| `odd`                     | an entry of the inventory alone, of an unknown type, with `watchedNamespace`                                                                                                     | Type Not known; Watched namespace                                               |
+| `runtime-extension-alpha` | a Deployment alone, scaled to none                                                                                                                                               | Not recorded, Not available                                                     |
+
+Unit cases alone hold what this cluster cannot: a provider with entries, or with
+objects of the operator, in two namespaces, a cluster that serves no kind of the
+operator or no inventory, and a `Ready` `False` whose Deployment writes no
+`Available`.
+
+### In Freelens
+
+`integration/__tests__/providers.tests.ts`, run by
+`pnpm test:integration:providers` in the full scope alone, in a step of its own
+after the step of the tests (AGENTS.md, "Workflows"), as that of the Machines;
+it reads its rows within the ten minutes that the model gives a Provisioning
+(SPEC-0003, P14):
+
+1. The list: each row against its expectation, written by hand, and the
+   providers of the definitions alone, Not recorded; the sort by Condition and
+   by Controller; the search by "Upgrading", by "Not recorded" and by the name
+   of the Cluster of `healthy`; the count of Clusters after a change of the
+   filter.
+2. The details of each object of the table: the sections, the lines of P7; the
+   name by the keyboard, Escape and the focus back.
+3. The overview: the label and the row open the details; the two views show the
+   same Version, Namespace and Controller for every row.
+4. Safety: no sentinel in the text of the frame; from the first page of the
+   providers on, every request to the groups that the views read a GET, and none
+   for a Secret, a ConfigMap or a KubeadmConfig (`request-checks.ts`); every
+   object of the sets unchanged.
+
+`controllers.tests.ts` follows the link beside the cause to the details of
+`cluster-api`. `clusters-restricted.tests.ts` opens the page in the frames that
+its cases load already: the Clusters refused in one namespace and in all (1, 2),
+the inventory refused (10), the definitions (11), the whole read (12), one
+namespace alone (14); no row reads Not recorded where a source was not read
+whole. The pass of SPEC-0007 gains the page and the details of
+`infrastructure-docker`; the session takes the screenshots of the states of the
+operator, in a dark and in a light theme, under `TEST_SCREENSHOTS_DIR`.
+
+On the real project, beside `overview-real.tests.ts`: every provider that
+`clusterctl` installed, recorded by clusterctl, with the version of its
+`Provider` and its controller Available. The operator does not run there
+(SPEC-0002): its states are proven on statuses that the session writes.
+
+By hand, at 1280 and 1024 px, in a dark and in a light theme: nothing scrolls
+sideways in the list, and the section "Install and upgrade" of
+`infrastructure-gamma` reads at a glance where the work stopped.
+
+## Pull requests
+
+Four, each merged alone, each with the documents that it changes (AGENTS.md,
+ARCHITECTURE.md, DESIGN.md, README.md, TESTING.md). They wait for no other spec:
+
+1. **The rows.** The move of P1, the cells of P2 in the overview, P3, and their
+   unit tests.
+2. **The page.** The list, its reads and its states (P5, P6, P11 to P13), the
+   row of SPEC-0014, P12, the drawer with its Summary, the sidebar entry, with
+   the count of the children of the root entry in `overview.tests.ts` and the
+   page among the `PENDING_VIEWS` of the pass
+   (`e2e/scripts/pre-review-catalog.mts`) with its unit test.
+3. **The details and the doors.** The other sections (P7 to P10), pure functions
+   in `src/common/views/provider-details.ts`, and P14, with the step of
+   `controllers.tests.ts`.
+4. **The sessions.** The session with its objects, the change of SPEC-0002, the
+   restricted cases, the real project, the entries of the pass in the place of
+   the pending one, the step of the workflow, and the roadmap row Done.
+
+## Changes to the approved specs
+
+| Spec                                         | Change                                                                                                                                                                                         |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SPEC-0003, P27                               | The addresses in the messages of the kinds of the operator, by SPEC-0014, P12; no other rule changes                                                                                           |
+| SPEC-0002                                    | The scripts read and remove the seven kinds of the operator on the cluster of the definitions, and `GENERATION_TOGGLES` gains their `spec.version`; the kinds still have no fixture set        |
+| SPEC-0004, SPEC-0005, SPEC-0008, the details | The link beside the cause Controller not available (P14)                                                                                                                                       |
+| SPEC-0006, P10                               | The cells Version and Namespace follow P2: "v1.14.3, wanted v1.14.4" in the place of "v1.14.3 Upgrading", and the object of the operator before the entry; its rows live in `provider-rows.ts` |
+| SPEC-0006, P7, P10 and "Keyboard and focus"  | A provider is a door: its label and a click on its row open its details, and the count of its Clusters alone keeps the filter (P14)                                                            |
+| SPEC-0006, P3, P20                           | Where the inventory is read while the overview holds the read, the page of the providers holds it too (P13)                                                                                    |
+| SPEC-0007                                    | The catalog gains the page and the details of a provider                                                                                                                                       |
+| SPEC-0007, P10; SPEC-0009, P10               | The words `provider` and `page:<id>`, and the link of a node that opens a page (P14)                                                                                                           |
+| SPEC-0008, P10                               | The entry at 140 (P12)                                                                                                                                                                         |
+
+In DESIGN.md, "Departures from the kit", the row on a provider of the overview
+that opens no view goes with the third.
+
+## Open questions
+
+For the maintainer alone: safety. The draft follows the first way of each, which
+is the proposal.
+
+1. **A link to the details of the host for the Deployment of a controller**
+   (P10). Its Pods and its logs are the next thing that one looks at, and the
+   host lists the Deployments to whoever may read them; those details show the
+   values of its environment variables, which this view never does. Or text, as
+   for the objects of the operator.
+2. **The objects of the operator in memory.** Every view lists them whole since
+   SPEC-0006, and their spec can hold the value of an environment variable in
+   clear (fact 8). The read stays, and the README declares it beside what it
+   declares for the KubeadmConfigs of the tree. Or their spec is dropped as the
+   store receives it, but for the members of P9.
+3. **The message of a condition of the operator** can repeat what a user wrote
+   (fact 9). It is shown with every address cut (P7), so that what can still
+   show is a text with no scheme, as a selector, and, by inference, a value that
+   the API server refused. Or the reason alone for Preflight checks, Installed
+   and Upgraded. SPEC-0014, 3 asks the same of other messages.
+4. **The names of feature gates, of arguments and of environment variables**
+   (P9) are shown as names, under the decision of 2026-12-08. Or their number.
+
+## Notes and deviations
+
+Decided while drafting, under the delegation for M2:
+
+- The column is Recorded by, not Installed by: no object says who installed a
+  provider (P3).
+- "The phases of an install or of an upgrade" are the four conditions, in the
+  order of the work: the status holds no phase (P7, fact 4).
+- Activity stays a column and Type is none: Activity alone says Blocked and
+  Deleting, and the label says the type ("The page and its list").
+- The addresses in a message are cut (P7), the stricter reading of the decision
+  of 2026-12-08, until question 3 is answered.
+
+Not checked while drafting: the behaviour of the operator on a cluster, read in
+its code alone; the widths of the ten columns at 1024 px.

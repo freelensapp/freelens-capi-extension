@@ -1,0 +1,544 @@
+# SPEC-0017: Events of the objects, in their details and in the tree
+
+- **Status:** Draft
+- **Milestone:** `M2` (see [ROADMAP.md](../development/ROADMAP.md))
+- **Reviewed project:** Cluster API `v1.14.4`, commit
+  `4356c154f4a76b8939748ef7ebc2d0793ffe47e8`, and, for what the next minor
+  changes, `v1.15.1`
+- **Freelens:** 2.2.0, tag `v2.2.0`, commit `29ebe74`
+- **Dependencies:** [SPEC-0001](SPEC-0001-reconnaissance.md),
+  [SPEC-0003](SPEC-0003-status-model.md), [SPEC-0004](SPEC-0004-clusters.md),
+  [SPEC-0005](SPEC-0005-cluster-tree.md), [SPEC-0006](SPEC-0006-overview.md),
+  [SPEC-0008](SPEC-0008-machines.md),
+  [SPEC-0028](SPEC-0028-other-control-plane.md); the move of the extension to
+  Freelens 2.2.0, whose extension API this spec reads
+- **Approval:** Pending
+
+## Goal
+
+An operator who opens the details of an object of Cluster API sees what its
+controllers reported about it lately, the history that a status does not keep
+(SPEC-0001, A2, point 3): each event with its reason, its message, who wrote it,
+how many times and when. In the tree of a Cluster, a row says when a controller
+last wrote a Warning about its object, so that the node to read next is found
+without opening every one. A Warning is not always a failure, and a failure does
+not always write one (E8): the health of an object stays what the status model
+says. The view only reads.
+
+## Upstream reference
+
+The sources were read at the tag of each. They are a reference for behavior and
+for the domain: no code, text or style is copied from them.
+
+| Source                        | At        | Read for                                                                                                                              |
+| ----------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `kubernetes-sigs/cluster-api` | `v1.14.4` | Every call of an event recorder: the kind it is about, its type, its reason, its message                                              |
+| `kubernetes-sigs/cluster-api` | `v1.15.1` | The same calls, for what changes                                                                                                      |
+| `freelensapp/freelens`        | `v2.2.0`  | The events section of the details of the host, the event store, the lists and the watches of its client, what the extension API gives |
+
+A path with no prefix is in `kubernetes-sigs/cluster-api` at `v1.14.4`, and
+`kcp:` stands for its `controlplane/kubeadm/reconcilers/kubeadmcontrolplane`.
+`freelens:` is the host at `v2.2.0`; `core:` stands for
+`freelens:packages/core/src/renderer/components`, `kube-api.ts` for
+`freelens:packages/utility-features/kube-api/src/kube-api.ts`, and
+`kube-object.store.ts` for
+`freelens:packages/core/src/common/k8s-api/kube-object.store.ts`. A rule that
+the approved specs and the kit do not settle is numbered from P1; a rule of
+another spec is cited with its spec.
+
+## Scope
+
+Included:
+
+- In every drawer of the extension that shows one object, a section, Events, and
+  a first line when the events hold a Warning: the drawers of a Cluster, of a
+  Machine, of a MachinePool and of a node of the tree, an object of a provider
+  and a KubeadmConfig included, and those that SPEC-0009 to SPEC-0015 add (P1 to
+  P7).
+- In the tree of a Cluster, one read of the Warning events of its namespace and
+  a column, Events (P8 to P13).
+- The states that are not the happy one, and the permissions (P6, P12, P14).
+- The documents that it changes: DESIGN.md ("Words", "A tree of objects", "The
+  states that are not the happy one"), ARCHITECTURE.md ("What it reads"),
+  TESTING.md (the session and its writes), the README (the permissions, as
+  SPEC-0001, A12).
+
+Excluded, and where it goes:
+
+- The events section in the details of the host, which the host draws for every
+  object (E3).
+- The drawer of a provider (SPEC-0016), which shows a manifest label and no one
+  object: the events of its Deployments and of the objects of the operator stay
+  in the details of the host.
+- A page of the events, a timeline, and a column of events in the lists of the
+  kinds or in the overview: the row of the roadmap names the details and the
+  tree.
+- The events of the Nodes, of the Pods and of anything in a workload cluster
+  (SPEC-0001, A2, "Not used").
+- The logs of the controllers: out of scope in the roadmap.
+- Any rule of the status model: the events stay out of SPEC-0003 (P13).
+
+## The host and the project, as read
+
+### The host
+
+- **E1. The section of the host.** A table, newest first by the last time seen,
+  with the columns Reason, Message, Source, Count and Last Seen; the reason of a
+  Warning is painted with the error color, by color alone; with no event it says
+  "No events found" (`core:/events/kube-event-details.tsx:46-48, 201, 275-281,
+  286`; `core:/events/kube-event-details.module.scss:15-17`). A click on a row,
+  a `div` with no role, opens the details of that Event
+  (`core:/events/kube-event-details.tsx:199`;
+  `core:/table/table-row.tsx:37-46`).
+- **E2. Its reads.** It subscribes the event store of the host, which holds the
+  events of the namespaces of the filter with no limit
+  (`core:/events/store.ts:25-33`), so its rows are live there; and it lists the
+  events of its object by the field selector `involvedObject.uid=<uid>`, again
+  when the object changes, at most once in ten seconds, and only logs a list
+  that fails (`core:/events/kube-event-details.tsx:66-70, 78-79, 104, 122-171`).
+- **E3. Where it is.** The last item of the details of the host, for every kind
+  (`core:/kube-object-details/kube-object-detail-items/implementations/kube-event-detail-item.injectable.ts:15-18`).
+  The drawers of the extension are not those details, and show no event today.
+- **E4. What the extension API gives.** The API, the store and the model of the
+  Events (`freelens:packages/core/src/extensions/renderer-api/k8s-api.ts:80,
+  116`; `freelens:packages/core/src/extensions/common-api/k8s-api.ts:117`), an
+  API that the host does not register, with `autoRegister` false (`:79-92`), the
+  list page of the Events and the details of one Event
+  (`freelens:packages/core/src/extensions/renderer-api/components.ts:105`;
+  `core:/events/index.ts`), and not the section of E1.
+- **E5. An event, as the host reads it.** The last time seen is
+  `series.lastObservedTime`, then `lastTimestamp`, then `firstTimestamp`, then
+  `eventTime`; the count is `series.count`, then `count`, then 1; these
+  functions are not in the extension API
+  (`core:/events/event-occurrence.ts:17-43`). The source is `source.component`
+  with `source.host`, then `reportingComponent` with `reportingInstance`, else
+  `<unknown>` (`freelens:packages/kube-object/src/specifics/events.ts:117-131`).
+- **E6. A list and a watch with a field selector.** The list of a store takes
+  the query of the store, its watch takes none (`kube-object.store.ts:299-339,
+  739-757`): an API of one's own gives the watch its selector through its own
+  `getWatchUrl`, as the read of the providers does
+  (`src/renderer/reads/providers-read.ts:71-90`), and the address treats a field
+  selector as a label selector (`kube-api.ts:590-600, 926-932`). Such an API
+  also leaves alone the versions from which the watches of the host start again
+  (`kube-api.ts:613-614`). A list with no limit asks for pages of 500
+  (`kube-api.ts:130, 679-682, 742-762`). A watch that the cluster refuses
+  reaches the callback that the store gives to `watch` of its API as the answer
+  itself (`kube-object.store.ts:860`; `kube-api.ts:1008-1018`); the store asks
+  again for ever and tells no view (`kube-object.store.ts:882-917`). The details
+  of the host `get` an Event that the store of the host does not hold, and say
+  an answer that refuses it
+  (`core:/kube-object-details/current-kube-object-in-details.injectable.ts:111`;
+  `core:/kube-object-details/kube-object-details.tsx:92`).
+
+### The project
+
+- **E7. Who emits.** Eight controllers hold a recorder that they call: the
+  Cluster, the topology, the Machine, the MachineSet, the MachineDeployment, the
+  MachinePool, the MachineHealthCheck and the KubeadmControlPlane
+  (`core/reconcilers/cluster/cluster_controller.go:126`;
+  `core/reconcilers/topology/cluster/cluster_controller.go:169`;
+  `core/reconcilers/machine/machine_controller.go:180`;
+  `core/reconcilers/machineset/machineset_controller.go:171`;
+  `core/reconcilers/machinedeployment/machinedeployment_controller.go:138`;
+  `core/reconcilers/machinepool/machinepool_controller.go:120`;
+  `core/reconcilers/machinehealthcheck/machinehealthcheck_controller.go:139`;
+  `kcp:kubeadmcontrolplane_controller.go:177`). The name given there is the
+  source that an event shows.
+- **E8. What they emit**, every call at `v1.14.4`:
+
+  | About               | Normal                                                                                                                                                                                                                                                                                          | Warning                                                                                                               | At                                                                                                                                                                                                                                                                      |
+  | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Cluster             | the phase as it changes, as the reason; `InfrastructureReady`; `ControlPlaneInitialized`; `Deleted`; `TopologyCreate`, `TopologyUpdate`, `TopologyDelete` for what the topology writes, but the health checks, whose events are on the check, and the templates that it deletes, which get none | none                                                                                                                  | `core/reconcilers/cluster/cluster_controller_status.go:48`, `cluster_controller_phases.go:243, 345`, `cluster_controller.go:502`; `core/reconcilers/topology/cluster/reconcile_state.go:58-60, 534-1329`                                                                |
+  | Machine             | `SuccessfulSetNodeRef`; `SuccessfulSetInterruptibleNodeLabel`; `SuccessfulDrainNode`; `NodeVolumesDetached`; `SuccessfulStartInPlaceUpdate`; `MachineMarkedUnhealthy`                                                                                                                           | `FailedDrainNode`; `FailedWaitForVolumeDetach`; `FailedDeleteNode`; `Failed to retrieve Node by ProviderID`           | `core/reconcilers/machine/machine_controller.go:557-669`, `machine_controller_noderef.go:103-153`; `core/reconcilers/machineset/machineset_controller.go:426`, `kcp:inplace_trigger.go:137`; `core/reconcilers/machinehealthcheck/machinehealthcheck_controller.go:573` |
+  | MachineSet          | `SuccessfulCreate`; `SuccessfulDelete`; `SuccessfulAdopt`                                                                                                                                                                                                                                       | `FailedAdopt`                                                                                                         | `core/reconcilers/machineset/machineset_controller.go:636-1140`                                                                                                                                                                                                         |
+  | MachineDeployment   | `SuccessfulCreate`; `SuccessfulScale`; `SuccessfulDelete`; `SuccessfulAdopt`                                                                                                                                                                                                                    | `FailedCreate`; `FailedUpdate`; `FailedScale`; `FailedDelete`; `FailedAdopt`                                          | `core/reconcilers/machinedeployment/machinedeployment_controller.go:396-545`, `machinedeployment_sync.go:300-356`                                                                                                                                                       |
+  | MachinePool         | `SuccessfulSetNodeRefs`                                                                                                                                                                                                                                                                         | `FailedSetNodeRef`                                                                                                    | `core/reconcilers/machinepool/machinepool_controller_noderef.go:130, 146`                                                                                                                                                                                               |
+  | MachineHealthCheck  | `TopologyCreate`, `TopologyUpdate`, `TopologyDelete`, on the check of a topology                                                                                                                                                                                                                | `RemediationRestricted`                                                                                               | `core/reconcilers/topology/cluster/reconcile_state.go:465-501`; `core/reconcilers/machinehealthcheck/machinehealthcheck_controller.go:340`                                                                                                                              |
+  | KubeadmControlPlane | none                                                                                                                                                                                                                                                                                            | `ControlPlaneUnhealthy`; `FailedInitialization`; `FailedScaleUp`; `FailedScaleDown`; `FailedDelete`; `AdoptionFailed` | `kcp:preflight.go:290`, `kcp:scale.go:47, 86, 154`, `kcp:kubeadmcontrolplane_controller.go:786, 1815`                                                                                                                                                                   |
+
+  A Warning is not always a failure. The control plane writes
+  `ControlPlaneUnhealthy` while it waits for a new Machine to get its Node, at
+  least every 15 s, in the creation of a control plane of more than one replica
+  and in a rollout, and its message joins the Machines in the order of a map, so
+  that one wait can write several events (`kcp:preflight.go:143-158, 184-198,
+  290`; `kcp:consts.go:28`; `kcp:scale.go:74, 121`;
+  `util/collections/machine_collection.go:41`). A failure does not always write
+  one: `MachineMarkedUnhealthy` is Normal
+  (`core/reconcilers/machinehealthcheck/machinehealthcheck_controller.go:573-576`),
+  and a MachineSet that cannot create a Machine writes no event
+  (`core/reconcilers/machineset/machineset_controller.go:995-996, 1005-1019`).
+
+  The `TopologyCreate` of a MachineHealthCheck has no `involvedObject.uid`: it
+  is recorded on the object that the topology built, while the apply works on a
+  copy (`core/reconcilers/topology/cluster/reconcile_state.go:456-465`;
+  `core/reconcilers/topology/cluster/structuredmerge/serversidepatchhelper.go:64-72,
+  157`). No read by uid returns it, that of the host included.
+- **E9. Who does not.** No call of a recorder is in the kubeadm bootstrap
+  provider, in the controllers of the ClusterResourceSets, of the IP addresses,
+  of the ExtensionConfigs, of the ClusterClasses and of the MachineDrainRules,
+  nor in the development provider, whose two pool controllers hold a recorder
+  and never call it
+  (`test/infrastructure/docker/internal/controllers/devmachinepool_controller.go:101`,
+  `dockermachinepool_controller.go:207`; a search of the calls of `Event`,
+  `Eventf` and `AnnotatedEventf` over the tree, the tests left out). So the
+  section of such an object is empty unless another controller writes about it.
+- **E10. What a message holds.** Names of objects and the text of an error of
+  the API server or of a drain
+  (`core/reconcilers/machine/machine_controller.go:557`;
+  `core/reconcilers/machinedeployment/machinedeployment_controller.go:396`). Two
+  reasons can carry more: `FailedInitialization` and `FailedScaleUp` repeat the
+  refusal of the KubeadmConfig that the control plane makes from
+  `spec.kubeadmConfigSpec` (`kcp:scale.go:47, 86`; `kcp:helpers.go:263-264`), in
+  which the webhook of the project puts the whole entry of `files` or of `users`
+  (`bootstrap/kubeadm/webhooks/admission/kubeadmconfig.go:147-154, 184-188,
+  202-209`), which SPEC-0001, A3 never shows (R3.36). The control plane passes
+  the same check when it is written
+  (`controlplane/kubeadm/webhooks/admission/kubeadmcontrolplane.go:88`), so such
+  a refusal needs a control plane written before that check, or another policy
+  of the cluster. A reason can be a sentence
+  (`core/reconcilers/machine/machine_controller_noderef.go:103`) or a phase
+  (`core/reconcilers/cluster/cluster_controller_status.go:48`): it is no word of
+  a closed set.
+- **E11. At `v1.15.1`.** The same calls with the same reasons on the same kinds,
+  at other lines.
+- **E12. Not in the pinned sources**, and marked so wherever a rule leans on it:
+  the API server keeps an event for one hour unless `--event-ttl` says
+  otherwise, and a watch then says that it went; the recorder of the client
+  library folds an event that repeats into one object whose count grows, and
+  writes in `default` the events of an object with no namespace; `type` is a
+  field selector of the Events.
+
+## Design
+
+### What the views read
+
+No page and no list: an event explains one object, so it is read where that
+object is read.
+
+| Read                          | Request                                                                              | When                                                                        |
+| ----------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| The events of one object (P2) | One `list` and one `watch` of Events in its namespace, `involvedObject.uid=<uid>`    | While its drawer is open                                                    |
+| The warnings of a tree (P8)   | One `list` and one `watch` of Events in the namespace of the Cluster, `type=Warning` | While the page of the tree shows a Cluster, once its first loads have ended |
+
+Of an Event the views read `type`, `reason`, `message`, `involvedObject`,
+`source`, `reportingComponent`, `reportingInstance`, `count`, `series`,
+`lastTimestamp`, `firstTimestamp`, `eventTime` and its metadata. No object is
+fetched to follow an event.
+
+### The details
+
+**P1.** Every drawer of the extension that shows one object ends with one
+section titled "Events", after the conditions, one component for all,
+`EventsSection` of `src/renderer/details/events-section.tsx`. The details of a
+spec of this milestone implemented after this one place it last and state
+nothing more. A node of the tree with no uid, one that is not read, not found or
+still loading, has no section: its Status says why.
+
+**P2.** The drawer holds one read of the events of its object, from
+`src/renderer/reads/events-read.ts`: a store and an API of its own, never
+registered, in the namespace of the object alone, `default` for an object with
+none (E12), whose list and watch carry the selector of the table above. An own
+property `watch` of that API, beside its `getWatchUrl`, sees the refusal that
+the store keeps to itself (E6); a list that is refused or fails starts no watch.
+The read starts as the drawer shows the object, ends as the drawer closes or
+shows another, and never loads or subscribes the event store of the host.
+
+**P3.** `src/common/views/events.ts` holds the pure functions of an event, over
+plain data: its last time seen, its count and its source, with its host or its
+instance, by the order of E5; its message, by P4; the newest Warning of an
+object, whose age is left out of every text when it has no time; and whether it
+is about an object, which is true when `involvedObject.uid` equals the uid,
+never by name, so that the events of a former object of the same name are not
+shown.
+
+**P4.** The section is the `Table` of the host, with no selection, no sort by
+the user and no click on a row, newest first by the last time seen, ties by name
+of the Event; a missing value is N/A, with "Not set by its writer" in its
+tooltip:
+
+| Column    | Shows                                                                                                                                                                                                     |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reason    | The type as written when it is set and is not `Normal`, as "Warning"; then the reason as written, the link that opens the details of the host for that Event over those of the extension (SPEC-0004, P18) |
+| Message   | The message as written, whole and wrapped; under it "Sub-object: `<fieldPath>`" when the event names one                                                                                                  |
+| Source    | The source                                                                                                                                                                                                |
+| Count     | The count, right aligned                                                                                                                                                                                  |
+| Last seen | The duration since the last time seen, its instant in the tooltip (DESIGN.md, "Time and duration"); a row with none sorts last                                                                            |
+
+- The type is text, no badge: a badge with no tone reads as Unknown (DESIGN.md,
+  "Tones and their tokens"), and a Warning is no state (E8).
+- The message of `FailedInitialization` and of `FailedScaleUp`, whoever writes
+  them, is not shown (E10): "Not shown: it can repeat the kubeadm configuration
+  of the control plane. The details of the host show it."
+- The 20 newest rows are drawn; past them a button, "Show all `<n>` events",
+  draws the rest in the same table and then reads "Show the newest 20"; it says
+  whether it is open and keeps the focus, as More (DESIGN.md, "Words").
+- When the events hold a Warning, the first line of the drawer is a button,
+  "Newest warning: `<reason>`, `<age>`", which brings the section into view and
+  gives its title the focus. It opens nothing, so it carries no
+  `data-capi-opens`, as More.
+
+**P5.** The section is live, as that of the host (E2): a new event, a count that
+grows and an event that goes show with no reload, also while the object does not
+change, as in the wait of E8.
+
+**P6.** The states of the section, each said in the section and nowhere else:
+
+| State              | What the section shows                                                                                                                                                                                                                                                                             |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Loading            | The spinner of the host with "Reading the events"                                                                                                                                                                                                                                                  |
+| Empty              | About a kind of E8: "No events. The cluster keeps an event for a limited time, one hour unless its administrator set another, so an object that has not changed lately usually has none." About any other kind (E9): "No events. Cluster API writes none about this kind; another controller may." |
+| Refused (403)      | That the events could not be read, the message of the cluster, and "Reading them takes list and watch on events of the core group, in that namespace or over the whole cluster."; never the words of Empty (SPEC-0004, P25)                                                                        |
+| Failed             | That the events could not be read, with the reason; when a later read fails, the rows that it had, under "The events could not be read again, at `<time>`" and the reason                                                                                                                          |
+| Not followed       | The list read and the watch refused: the rows, or the words of Empty, under "Read at `<time>`, not followed", with the message of the refusal and the permission. The read then ends its watch, which the store would ask for again for ever (E6)                                                  |
+| The object is gone | The section as it is, still live, where the drawer keeps its sections: the events outlive their object                                                                                                                                                                                             |
+
+**P7.** The panel of the extension in the details of the host has neither the
+section nor the first line: the host draws its own section there (E3; SPEC-0004,
+P16).
+
+### The tree
+
+**P8.** The read of the tree, `ClusterNamespaceRead`, holds one more store of
+the module of P2, in the namespace of the Cluster alone, with the selector
+`type=Warning`: one list and one watch whatever the number of nodes. It is held
+as that of the tenants (SPEC-0028, P16): built once the first loads of the tree
+have ended, so that the tree never waits for it nor fails with it, and refreshed
+and ended with the others (SPEC-0005, P23).
+
+**P9.** The tree keeps the events whose `involvedObject.uid` is that of an
+object that is a node of the tree: an event about a Pod, a Secret or an object
+of another Cluster of the namespace is never drawn, counted or logged.
+
+**P10.** A new column, "Events", between Status and Age, with no empty cell and
+no tone:
+
+| The row                                                    | Its cell                                                      | Its tooltip                                                          |
+| ---------------------------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------- |
+| An object with a Warning                                   | "Warning, `<age>`", the age of the newest, as Last seen of P4 | Each reason once, newest first, with its age; never a message        |
+| An object with none                                        | "None"                                                        | "No Warning is kept about it. This does not say that it is healthy." |
+| An object that still loads                                 | The spinner of the host                                       | No tooltip                                                           |
+| A node not read or not found, that of a kind included      | The word of its cell Condition (SPEC-0005, P12)               | "The object was not read, so its events cannot be told."             |
+| An object of another namespace, as the ClusterClass may be | N/A                                                           | "The tree reads the events of the namespace of the Cluster alone."   |
+| A virtual node, an entry of a binding                      | N/A                                                           | "It is no object, so no event is about it."                          |
+
+After it, on every row with such objects under it, expanded or not, "`<n>`
+below": how many objects under it, at any depth, have a Warning, as the counts
+of SPEC-0005, P11 count objects; on a virtual node it takes the place of N/A.
+Its tooltip names the newest: the reason, the object and the age. Of this column
+the search of the tree matches the word "Warning" alone, never "below", as it
+leaves out those counts (SPEC-0005, P15). In a narrow window the column gives
+its room before Status does, down to the word "Warning", and what is cut is
+whole in the tooltip.
+
+**P11.** The cell follows the watch: it appears, moves its age and goes as the
+events arrive and as the cluster deletes them (E12). The view computes no expiry
+of its own and polls nothing.
+
+**P12.** The states of the read of P8:
+
+| State                                                | The cells of the objects                                                                                         | Above the tree                                                                                                                                         |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Loading                                              | The spinner of the host                                                                                          | Nothing                                                                                                                                                |
+| Refused, or failed at the first load or at a refresh | "Not read", the message of the answer in the tooltip, since a load that fails empties its store (SPEC-0005, P23) | The notice below                                                                                                                                       |
+| Not followed                                         | What was read                                                                                                    | "The events were read once, at `<time>`, and are not followed", the message of the refusal, the permission, and "Refresh the tree to read them again." |
+
+The notice is that of a kind of the tree (SPEC-0005, P19), with its title, "The
+events could not all be read" or "The events could not be read again, at
+`<time>`", the message of each answer, and two lines of its own: for a refusal,
+the permission in the words of P6; and "Until they can be read, the column
+Events reads Not read. The health, the activity and the counts of the tree do
+not rest on events." A new value of `KindFeeds`, `events`, gives them in
+`src/common/views/read-state.ts`, whose words today name no core group and speak
+of nodes.
+
+**P13.** An event changes its cell, its section and its first line, and nothing
+else: no health, activity, condition or count of the cell Condition, not what
+the tree expands at its first load, not the order of the rows.
+
+### The permissions
+
+**P14.** The section and the tree need `list` and `watch` on `events` of the
+core group in the namespace that they read (P2, P8), and the link of P4 needs
+`get`, whose refusal the host says in the details that it opens (E6; SPEC-0001,
+"Permissions", the row of the events). A tenant refused any of them keeps every
+other part of the view. The README states them with the others (SPEC-0001, A12).
+
+### What it costs
+
+One list and one watch for the drawer that is open, ended with it, and one of
+each for a tree. With fifty Clusters in one namespace the list of a tree returns
+the warnings of all fifty, in pages of 500 (E6), which P9 filters; what the
+cluster keeps bounds them (E12), not the nodes. An estimate, which the measure
+of the third pull request replaces: 500 warnings of about 1 kB each, one page of
+half a megabyte for each tree opened. Fifty Clusters in fifty namespaces cost a
+tree the events of one.
+
+### Theme, keyboard, words
+
+The view paints no event: words alone say a Warning, which departs from the host
+(E1). The link of the reason, the button of the rows and the first line are
+native controls, in the order of Tab of the details; the column of the tree adds
+no stop of Tab. The reason, the message and the source are shown as the project
+writes them (DESIGN.md, "Words"); the words of P4, P6, P10 and P12 go to
+DESIGN.md.
+
+### Safety
+
+The extension reads Events with `GET` alone, by the requests of "What the views
+read", and writes nothing. It reads no Secret and shows nothing of an event
+about one (P9). A message is shown in the section alone, never in the tree, a
+tooltip or a log, and two are not shown (P4). `read-only.test.ts` gains a case:
+no module but `events-read.ts` names the API, the store or the model of the
+Events of the host, as for the Deployments (SPEC-0006, "Safety").
+
+## Tests
+
+### Unit
+
+| File                                            | Cases                                                                                                                                                                                                                                                                            |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/common/views/events.test.ts`               | P3: each order of E5 for the time, the count and the source, the newer shape, no time at all, the match by uid, a former object of the same name, an event with no uid; P4: the two messages not shown; the newest Warning, several events of one reason; P10: the objects below |
+| `src/renderer/reads/events-read.test.ts`        | P2, P8: the selector in the list and in the watch, one namespace, `default` for an object with none, an API that is not registered and leaves the versions of the host alone; no watch after a refused list; a watch answered 403 told once and ended                            |
+| `src/renderer/details/events-section.test.tsx`  | P4: columns, order, "Warning", the link, the sub-object, N/A, a reason that is a sentence, the button in both its states, the first line and the focus; P5; P6: each state, both words of Empty                                                                                  |
+| `src/renderer/details/*.test.tsx`               | P1: the section last in each drawer, none for a node not read, not found or loading; P7                                                                                                                                                                                          |
+| `src/common/views/read-state.test.ts`           | P12: the words of the notices                                                                                                                                                                                                                                                    |
+| `src/renderer/pages/cluster-tree-page.test.tsx` | P8: one list and one watch, after the first loads; P9; P10: each row of the table, "below" on an expanded and on a collapsed row, the search; P11; P12; P13: the tree of the fixtures the same with and without events                                                           |
+| `src/renderer/read-only.test.ts`                | The case of "Safety"                                                                                                                                                                                                                                                             |
+
+Every new test is seen failing once on the rule that it holds.
+
+### In Freelens, on the definitions
+
+The session `events`, in the full scope alone (TESTING.md, "What runs when"), in
+a step of its own with no new apply of the fixtures. It uses no state of them: an
+Event names a uid, which exists only once its object is applied. As the session
+of the controllers (SPEC-0006, P21), it makes through the scripts, with
+`applyObjects`, in `freelens-capi-events`, the objects of `healthy` from their
+files (SPEC-0005, P22), reads their uids, creates the Events below, and at its
+end, also when a step failed, deletes the namespace and checks that it is gone.
+TESTING.md records its writes.
+
+| Object                                        | Its events                                                                                                             | For                                                        |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| A worker Machine                              | `FailedDrainNode`, Warning, count 7; `SuccessfulSetNodeRef`, Normal                                                    | P4, P5, P10                                                |
+| The control plane Machine                     | One of the newer shape, `eventTime` and `series`; `Failed to retrieve Node by ProviderID`, Warning                     | P3, P4                                                     |
+| The KubeadmControlPlane, Healthy              | Three `ControlPlaneUnhealthy`, Warning, with three messages; `FailedScaleUp`, Warning, with a made-up entry of `files` | P10, "Warning" on a healthy row; P4, the message not shown |
+| The Cluster                                   | Three `TopologyUpdate`, Normal                                                                                         | P4; "None" and "below", P10                                |
+| The MachineDeployment                         | None                                                                                                                   | P6                                                         |
+| The MachineSet                                | 25, Normal                                                                                                             | P4, the button                                             |
+| A KubeadmConfig                               | A Warning of a source that is not of the project; another KubeadmConfig has none                                       | P1, P6                                                     |
+| A Pod; the name of a Machine with another uid | A Warning each                                                                                                         | P9, P3                                                     |
+
+1. The details of each object, from the list of its kind where one exists and
+   from the tree: the rows, their order and their words, against those of the
+   details of the host of the same object.
+2. The tree: the cells, "below" on expanded and collapsed rows, the search for
+   "Warning"; the session raises the count of `FailedDrainNode` and the open
+   section follows (P5), adds a Warning and deletes one, and the cells follow
+   with no reload (P11).
+3. The requests of the frame for events: one list and one watch for each drawer
+   and one of each for the tree, every one with its selector.
+4. In the restricted session, a case of its own: `list` and `watch` on events
+   refused in the namespace of `healthy`, the words of P6 and of P12, then
+   `list` alone given, Not followed; every other part as with the full identity.
+   The refusals that a session expects are never a watch today
+   (`integration/__tests__/expected-refusals.ts:64`): they gain the watch of the
+   Events by its selector, with a unit case.
+5. In the step of the large Cluster of the session of the tree (SPEC-0005, P22),
+   501 warnings in its namespace, whose list takes two pages: the time to the
+   first row with and without them, and that of their list, recorded in
+   TESTING.md in place of the estimate of "What it costs".
+
+The pass of SPEC-0007 gains the section, the first line and the column, in a
+dark and in a light theme.
+
+### With the real project
+
+After the worker that `machines-real.tests.ts` deletes, the details of the node
+of its MachineSet show `SuccessfulCreate` of the replacement, from
+`machineset-controller` (E7, E8). The check writes nothing more.
+
+### Manual verification
+
+None beyond the pass of SPEC-0007.
+
+## Pull requests
+
+Each can be merged alone, in this order; every module has an importer from the
+pull request that adds it, so knip needs no entry. 1 waits for the move to
+Freelens 2.2.0 and for no other spec: the sooner it lands, the fewer drawers are
+written twice.
+
+1. **The details.** `views/events.ts`, `reads/events-read.ts`, the section and
+   the first line in the drawers that exist, the case of "Safety", the grant of
+   the restricted session ("Changes to the approved specs"), the parts of the
+   walk, DESIGN.md, ARCHITECTURE.md and the README (P1 to P7, P14).
+2. **The tree.** The read, the column and the notices, `TREE_COLUMNS` of the
+   walk, the readers and the expectations of the session of the tree, DESIGN.md
+   (P8 to P13).
+3. **The session.** `events` with its steps, the restricted case, the measure,
+   the check on the real tier, the themes, TESTING.md.
+
+## Changes to the approved specs
+
+- **SPEC-0005**: the column Events (P9 of that spec, "Every node"), the read of
+  P8 beside those of its P6, the notice (P19) and the word that its search
+  matches (P15).
+- **SPEC-0004, SPEC-0008, SPEC-0010**, the details: the first line and the
+  section (P1, P4). SPEC-0009 and SPEC-0011 to SPEC-0015 take them with the pull
+  request that draws their drawer, or with this one if theirs is merged.
+- **SPEC-0004, P23, SPEC-0006 and SPEC-0008**, the restricted session: its
+  identity lists events in `default` alone
+  (`integration/__tests__/restricted-access.ts:135-141`), so `events` joins
+  `READ_KINDS`, what each access grants in the namespaces of the fixtures. The
+  cases that open a tree (5 to 9, 12, 13, 15) or a drawer (3, 12 to 15, 17 to
+  19) then gain no refusal; cases 12, 13, 15 and 19 stop expecting the list of
+  the host refused there, and case 15 keeps that of the namespace of the
+  Deployments.
+- **SPEC-0007**: `TREE_COLUMNS` and the parts of the details in its catalog.
+- **SPEC-0001**, "Permissions": the row of the events gains `get`, for the link
+  of P4, and its emitters are those of E7 to E9.
+- **ROADMAP.md**: the row of SPEC-0017 becomes Draft. No change of scope.
+
+## Notes and deviations
+
+Decided while drafting, under the delegation of the maintainer for M2:
+
+| Rule | Decision                                                       | Why, in one line                                                                                  |
+| ---- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| P1   | A section of the extension's own, in the columns of the host   | The host exports no component for the events of an object (E4)                                    |
+| P4   | The reason is the link, not the row; the message whole         | A row of the host is no control (E1); nothing important in a tooltip alone (kit)                  |
+| P4   | The message of two reasons not shown                           | It can repeat what SPEC-0001, A3 never shows (E10; question 1)                                    |
+| P5   | A watch for the open drawer, by uid                            | A failure that repeats changes the event and not the object                                       |
+| P6   | The empty words name the hour, or that the project writes none | An empty section is the usual state and must not read as a fault                                  |
+| P10  | No number of events                                            | One wait of a healthy control plane can write several (E8): the number would grow with no news    |
+| P10  | No tone, nor under an age                                      | A tone says a state, which the status model gives; a Warning is written in a healthy rollout (E8) |
+| P10  | "below" on every row, in objects                               | A long branch hides a warning when it is expanded too                                             |
+
+Not checked, and to check in the pull request named:
+
+- The width of the tree with the new column at 1280 and 1024 px (second).
+- E12, which no pinned source shows. The session writes the counts and deletes
+  an Event itself, so it proves how a folded event and one that went are shown,
+  not that the cluster folds or deletes them.
+- The recorders of the Cluster API Operator and of the control plane provider of
+  SPEC-0028: a search of the same three calls found none at their pins; other
+  ways of writing an event were not searched.
+
+## Open questions
+
+For the maintainer, each with the proposal that this draft follows:
+
+1. **Safety: the message of an event.** A controller writes it, and it can carry
+   the text of a refusal, which can repeat a value of the object that was
+   refused. For `FailedInitialization` and `FailedScaleUp` that object is a
+   KubeadmConfig, and the value can be the content of a file or the password
+   hash of a user, which SPEC-0001, A3 never shows (R3.36; E10). Proposal
+   followed: the message is shown whole, as the host shows it, but for those two
+   reasons (P4). The alternatives: every message shown, or none, with the reason
+   a link to the details of the host. SPEC-0014, 3 asks the same of the messages
+   of the conditions.
+2. **Safety: the events about a KubeadmConfig.** Its node in the tree gets the
+   section and the cell like any other (P1, P10); the project writes no event
+   about one (E9). Proposal followed: shown, since an event is read by the uid
+   of the node and never by a list of KubeadmConfigs.
