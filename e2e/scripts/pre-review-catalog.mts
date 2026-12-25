@@ -14,10 +14,11 @@
 // which the walk opens there alone (P7), and those of the page of the Machines of SPEC-0008, its details, the filter by
 // Cluster of its P2 and the panel of the Machines in the details of the host, which the pull request of its sessions
 // adds ("Changes to the approved specs"). A view that no entry opens yet is listed as pending, with the pull request
-// that brings it (`PENDING_VIEWS`): the page of the MachinePools of SPEC-0010 and its entry of the sidebar, until the
-// pull request of their sessions. None of M1 is: the page of the overview of SPEC-0006 came to `main` before this part,
-// its entries on the cluster of the definitions with the pull request of its sessions, which landed after it, and its
-// entries on the demo cluster, the page and its entry of the sidebar, with the walk of the demo, joined with it (P17).
+// that brings it (`PENDING_VIEWS`): the page of the MachinePools of SPEC-0010 and that of the control planes of
+// SPEC-0011, each with its entry of the sidebar, until the pull request of its sessions. None of M1 is: the page of the
+// overview of SPEC-0006 came to `main` before this part, its entries on the cluster of the definitions with the pull
+// request of its sessions, which landed after it, and its entries on the demo cluster, the page and its entry of the
+// sidebar, with the walk of the demo, joined with it (P17).
 //
 // A module with no effect: the sessions of the walk import it, as do its unit tests and the command of the pass.
 

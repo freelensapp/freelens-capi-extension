@@ -8,11 +8,11 @@ import { focusBackLater, useDrawerClose } from "./drawer-focus";
 
 import type { DrawerClosing } from "./drawer-focus";
 
-// The focus rules that the three drawers of the extension share (SPEC-0004, P15; SPEC-0005, P17; SPEC-0028, P17):
+// The focus rules that the drawers of the extension share (SPEC-0004, P15; SPEC-0005, P17; SPEC-0028, P17):
 // how a drawer tells a click outside from the other ways of closing it, by the click that the window sees first, and
 // whether the focus may go back to what opened the details; and the focus given back once more, once every listener
-// of the event that closed the details has run. The cases of the pages of the Clusters, of the Machines and of the tree
-// are the cases of each drawer; these are the cases of the hook alone, with a planted click.
+// of the event that closed the details has run. The cases of the page that opens each drawer are the cases of that
+// drawer; these are the cases of the hook alone, with a planted click.
 
 const TEST_ID = "the-drawer";
 

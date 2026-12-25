@@ -806,8 +806,9 @@ which share with the page of the Machines what stands around the list of a
 kind, the cases before the list, the head of a column, the chip of the filter
 by Cluster, on the pages that have that filter, and the words of an empty
 filter, and the views of the cells that they draw alike, the Cluster, the
-activities, the health and the headline of the status, in one module,
-`src/renderer/pages/kind-list.tsx`, so that a change of those is made once.
+activities and the health, and, for the Machines and the control planes, the
+headline of the status, in one module, `src/renderer/pages/kind-list.tsx`, so
+that a change of those is made once.
 
 - Pages and details panels are `observer` components from `mobx-react`, which the build maps to the host's copy.
 - Every page, panel, menu item and preference the extension registers renders inside an `ErrorBoundary` from

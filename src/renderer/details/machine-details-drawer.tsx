@@ -21,7 +21,7 @@
 // Closing them by their icon or by Escape gives the focus back to the name of the Machine in the list, and a click
 // outside only while the focus is still in the details or on the body of the page; one Escape closes the details of the
 // host over these too (SPEC-0028, P17), and the name gets the focus back once more when they have closed. The rules are
-// those of `drawer-focus.ts`, which the three drawers of the extension share.
+// those of `drawer-focus.ts`, which the drawers of the extension share.
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";

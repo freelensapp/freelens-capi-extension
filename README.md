@@ -239,8 +239,9 @@ not read, and who sets the replicas reads "Not read." where the topology would
 tell. Without the KubeadmControlPlanes, or without the kind of another
 provider, the list holds none of them. Without the Machines, the rows keep what
 the control plane itself reports, and the activities that rest on the Machines
-read Unknown. The page says each such read over its list, or in the place of
-the rows when it has none, with the message of the cluster and the permission.
+read Unknown. The page says each such read over its list, with the message of
+the cluster and the permission; when no control plane could be listed, the first
+of the reads that could have given one is said in the place of the rows.
 
 The list of the KubeadmControlPlanes returns each object whole, and with it, in
 clear, the kubeadm configuration of its spec, which can hold the content of
