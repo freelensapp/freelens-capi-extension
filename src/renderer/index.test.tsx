@@ -347,8 +347,9 @@ describe("the registrations of the renderer", () => {
     const [root] = renderer.clusterPageMenus;
     const { name } = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as { name: string };
     // The id of the root entry of an extension in the sidebar of a frame, as the host makes it from the name of its
-    // package and the id of the entry (freelens:packages/core/src/extensions/lens-extension.ts:125-139;
-    // freelens:packages/core/src/renderer/components/layout/extension-sidebar-item-registrator.injectable.tsx:46-48).
+    // package and the id of the entry (freelens:packages/core/src/extensions/lens-extension.ts:128-142;
+    // freelens:packages/core/src/renderer/components/layout/extension-sidebar-item-registrator.injectable.tsx:57-59,
+    // at v2.2.0).
     const shown = `sidebar-item-${name.replace("@", "").replace("/", "--")}-${root.id}`;
 
     expect(extensionName).toBe(name);

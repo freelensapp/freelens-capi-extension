@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { EXPECTED_MACHINES, MACHINE_STATES } from "../../../integration/__tests__/machine-expectations";
 import { TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations";
 import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
-import { Common, host } from "../../../test/freelens-extensions";
+import { Common, host, Renderer } from "../../../test/freelens-extensions";
 import { resolved, treeSourceOf } from "../../../test/tree-sources";
 import { hostObjects } from "../../../test/view-sources";
 import { UNREAD_WORDS } from "../../common/views/cluster-details";
@@ -42,6 +42,13 @@ import type { MachineLinks, MachineSource } from "./machine-details";
 // set; the shared sections of P1 equal between the page, the panel and the tree for the same Machine, the draining one
 // of the set among them, and the targets of their links different; and the states of a view of one Machine. What the
 // sections hold is the case of `machine-details.test.ts`; these cases render it.
+
+// The function of the details of a Machine, as its view imports it, which a case makes give what throws.
+vi.mock("../../common/views/machine-details", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../common/views/machine-details")>();
+
+  return { ...actual, machineDetailsOf: vi.fn(actual.machineDetailsOf) };
+});
 
 const HEALTHY = "freelens-capi-healthy";
 const WORKER = `${HEALTHY}-md-0-m9x7h-m5gtb-2xxxg`;
@@ -1295,6 +1302,87 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
     // No API of Machines is registered in this case, so neither view built a store: each started a read of its own,
     // which waits for the host.
     expect(builtNow()).toBe(before);
+  });
+});
+
+// The error boundary of the host around the view of one Machine and around its metadata, as in the view of a Cluster
+// (SPEC-0004, P15): the stub draws its error view as the text of the error.
+describe("an error in the view of one Machine", () => {
+  // The view of the worker of `healthy` at a version, in a new object with its `uid` each time, as the store of the host
+  // replaces it, with what stands around the details.
+  function viewAt(resourceVersion: string) {
+    const view = stateView("healthy", (objects) => {
+      for (const object of objects) {
+        if (object.kind !== "Machine" || object.metadata.name !== WORKER) continue;
+        object.metadata.uid = "the-worker";
+        object.metadata.resourceVersion = resourceVersion;
+      }
+    });
+
+    return (
+      <>
+        <MachineView source={sourceOf(view)} namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={true} />
+        <p>the list</p>
+      </>
+    );
+  }
+
+  const shown = () => sectionIds(screen.getByTestId("capi-machine-details-view"));
+
+  it("shows the error view of the host in the place of the metadata alone, leaves the other sections, and draws the metadata again once the Machine has a new resourceVersion", () => {
+    const metadata = Renderer.Component.KubeObjectMeta.getMockImplementation();
+
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    Renderer.Component.KubeObjectMeta.mockImplementation(() => {
+      throw new TypeError("the metadata failed");
+    });
+    onTestFinished(() => {
+      if (metadata !== undefined) Renderer.Component.KubeObjectMeta.mockImplementation(metadata);
+    });
+
+    const { rerender } = render(viewAt("1"));
+
+    expect(screen.getByText("TypeError: the metadata failed").className).toBe("ErrorBoundary");
+    expect(shown()).toContain("capi-details-section-status");
+    expect(shown()).not.toContain("capi-details-section-metadata");
+
+    // What made the metadata fail is gone: the error stays at the same version of the Machine, and not at a new one.
+    if (metadata !== undefined) Renderer.Component.KubeObjectMeta.mockImplementation(metadata);
+    rerender(viewAt("1"));
+    expect(screen.getByText("TypeError: the metadata failed")).toBeDefined();
+    rerender(viewAt("2"));
+    expect(screen.queryByText("TypeError: the metadata failed")).toBeNull();
+    expect(shown()).toContain("capi-details-section-metadata");
+  });
+
+  it("shows the error view of the host in the place of the view when what the sections share fails, leaves the list, and draws the view again once the Machine has a new resourceVersion", () => {
+    const detailsOf = vi.mocked(machineDetailsOf);
+    const real = detailsOf.getMockImplementation() as typeof machineDetailsOf;
+
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    detailsOf.mockImplementation((...inputs) =>
+      Object.defineProperty({ ...real(...inputs) }, "certificates", {
+        get: () => {
+          throw new TypeError("the sections failed");
+        },
+      }),
+    );
+    onTestFinished(() => {
+      detailsOf.mockImplementation(real);
+    });
+
+    const { rerender } = render(viewAt("1"));
+
+    expect(screen.getByText("TypeError: the sections failed").className).toBe("ErrorBoundary");
+    expect(shown()).toEqual([]);
+    expect(screen.getByText("the list")).toBeDefined();
+
+    detailsOf.mockImplementation(real);
+    rerender(viewAt("1"));
+    expect(screen.getByText("TypeError: the sections failed")).toBeDefined();
+    rerender(viewAt("2"));
+    expect(screen.queryByText("TypeError: the sections failed")).toBeNull();
+    expect(shown()).toContain("capi-details-section-status");
   });
 });
 

@@ -147,9 +147,9 @@ export const host = {
   }),
   // The entries that the navigations to a page of the extension add to the history of the frame, as the host adds
   // them: the address of the page with every parameter given, an empty one included, as the navigation of the
-  // extension writes it (freelens:packages/core/src/extensions/lens-renderer-extension.ts:118-149), and, when one is
-  // empty, the same address once more without it, which the observable history of the host pushes as it keeps the
-  // parameters of its address without the empty ones (freelens:packages/routing/src/observable-history.ts:157-189;
+  // extension writes it (freelens:packages/core/src/extensions/lens-renderer-extension.ts:118-149 at v2.2.0), and, when
+  // one is empty, the same address once more without it, which the observable history of the host pushes as it keeps
+  // the parameters of its address without the empty ones (freelens:packages/routing/src/observable-history.ts:157-189;
   // freelens:packages/routing/src/search-params.ts:9-13). One Back goes to the entry before the last.
   history: [] as string[],
   pushExtensionPage(pageId: string | undefined, params: object) {

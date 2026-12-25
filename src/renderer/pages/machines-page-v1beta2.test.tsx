@@ -17,6 +17,7 @@ import {
   serve,
   TREE_APIS,
 } from "../../../test/host-stores";
+import { machineDetailsOf } from "../../common/views/machine-details";
 import { mountedPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
 import { COLUMNS, MachinePageSource, MachinesPage, TABLE_ID } from "./machines-page-v1beta2";
@@ -26,6 +27,13 @@ import type { Renderer as Extensions } from "@freelensapp/extensions";
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { ExpectedMachine } from "../../../integration/__tests__/machine-expectations";
 import type { ApiName, HostObject } from "../../../test/host-stores";
+
+// The function of the details of a Machine, as its view imports it, which a case makes throw (SPEC-0004, P15).
+vi.mock("../../common/views/machine-details", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../common/views/machine-details")>();
+
+  return { ...actual, machineDetailsOf: vi.fn(actual.machineDetailsOf) };
+});
 
 // The cases of SPEC-0008, "Tests", "Unit", `machines-page-v1beta2.test.tsx`, the part of the first pull request: the
 // props that the layout of the host gets, the reads through the adapters of the page, the rows of the fixtures in the
@@ -653,6 +661,31 @@ describe("the details of the extension (SPEC-0004, P6, P13, P15; decided while i
       within(screen.getByTestId("capi-machine-details")).getByText("TypeError: the metadata failed"),
     ).toBeDefined();
     expect(screen.getAllByTestId("host-row")).toHaveLength(6);
+  });
+
+  it("show the details of another Machine once it is opened after a first whose view threw, the boundary of the drawer being keyed by the address", async () => {
+    const detailsOf = vi.mocked(machineDetailsOf);
+    const real = detailsOf.getMockImplementation() as typeof machineDetailsOf;
+
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    detailsOf.mockImplementation((index, row, ...rest) => {
+      if (row.machine.metadata.name === ORDER[0]) throw new TypeError("the details failed");
+      return real(index, row, ...rest);
+    });
+    onTestFinished(() => {
+      detailsOf.mockImplementation(real);
+    });
+
+    const { param } = await opened(CONTROL_PLANE);
+    const drawer = () => within(screen.getByTestId("capi-machine-details"));
+
+    expect(drawer().getByText("TypeError: the details failed").className).toBe("ErrorBoundary");
+    expect(screen.queryByTestId("capi-machine-details-view")).toBeNull();
+
+    act(() => param.set(`${HEALTHY}/${ORDER[1]}`));
+
+    expect(drawer().queryByText("TypeError: the details failed")).toBeNull();
+    expect(drawer().getByTestId("capi-machine-details-view")).toBeDefined();
   });
 });
 

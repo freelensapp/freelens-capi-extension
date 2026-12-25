@@ -1453,7 +1453,7 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
 
       // The annotation that pauses the Cluster reaches with no reload the panel, which reads the namespace with stores of
       // its own, and the metadata of the host, which shows it as a badge: the host watches the object of its open details
-      // by its name, whatever its lists read
+      // by its name, whatever its lists read, at v2.2.0
       // (freelens:packages/core/src/renderer/components/kube-object-details/current-kube-object-in-details.injectable.ts:45-87).
       const annotation = hostDetails.locator(`[title^="${PAUSED_ANNOTATION}"]`);
 

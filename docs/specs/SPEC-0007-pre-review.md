@@ -5057,7 +5057,11 @@ control plane in both trees, the same in two runs and in two themes; and the pla
     still to be seen failing in Freelens;
   - the install of the sessions, written again for the cards of the Extensions page, ends its wait on "Failed to load"
     too, and fails the check as for Incompatible: what the host could not load is the code of the checkout under review.
-    Until then such a checkout was a failure of the environment, once the time for Enabled was out (P16).
+    It does so only for a failure that the host has recorded by then, since the card reads Enabled from the moment the
+    extension is on, before the host has loaded it (freelens:extension-status.ts:17-30; extension-loader.ts:831-837,
+    893-912, at `v2.2.0`): after a later one the install passes, and the entries of the extension fail, as pages that do
+    not open, without the reason of the host. Before the move, a checkout whose failure was recorded before the wait saw
+    Enabled was a failure of the environment, once the time for Enabled was out (P16).
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

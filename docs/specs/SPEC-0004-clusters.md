@@ -3165,7 +3165,12 @@ No question is open.
     subscription reported, at most one at a time for each watch of the store, is
     left in that list and no load of the store runs. The end of the subscription
     takes them out too (:788-799) and is no recovery: the adapter knows it by
-    the abort of the controller, which it makes when the caller gives none;
+    the abort of the controller, which it makes when the caller gives none. The
+    end of a load of the page releases what a refresh that failed held back
+    (P26), and a try that failed while that load ran has its failure in the list
+    by then, where the tries after it add nothing: so the adapter tells each
+    failure that is still in the list again, once it has told the end of the
+    load;
   - such a reload replaces the objects only when it succeeds
     (kube-object.store.ts:749-756, 813-818), where at `v2.1.0` it emptied the
     kind or the namespace of its watch: the rows stay in the list, under the

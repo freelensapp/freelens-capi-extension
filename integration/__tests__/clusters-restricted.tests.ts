@@ -2171,9 +2171,9 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
       // (freelens:packages/core/src/renderer/components/kube-object-details/kube-object-detail-items/implementations/kube-event-detail-item.injectable.ts:12-22;
       // freelens:packages/core/src/renderer/components/events/kube-event-details.tsx:103-106): those of each namespace of
       // the filter, for the store of the events (freelens:packages/core/src/renderer/kube-watch-api/kube-watch-api.ts:176),
-      // and those of the object alone, by a field selector, in its namespace (kube-event-details.tsx:157-161). The
-      // identity may list the events of `default` alone, for the start page of the host: the case expects the lists of
-      // the two namespaces, and that of the Cluster of healthy, refused, on the page.
+      // and those of the object alone, by a field selector, in its namespace (kube-event-details.tsx:157-161; the three
+      // files at v2.2.0). The identity may list the events of `default` alone, for the start page of the host: the case
+      // expects the lists of the two namespaces, and that of the Cluster of healthy, refused, on the page.
       const events = [HEALTHY, PAUSED].map(eventsPath);
       const stop = expectRefusals(events);
       const recorder = recordRequests(session.window);

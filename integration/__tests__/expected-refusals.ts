@@ -204,8 +204,8 @@ export function isExpectedNetworkChange(expected: readonly ExpectedNetworkChange
  * with no field selector; as an object, that of a request that carries one. The details of the host ask for the events of
  * their object at one path twice, for those of its namespace, which the store of the events lists where the filter
  * selects it, and for those of the object alone, by a field selector
- * (freelens:packages/core/src/renderer/components/events/kube-event-details.tsx:103-106, 157-161): the refusal of the one
- * says nothing of the other.
+ * (freelens:packages/core/src/renderer/components/events/kube-event-details.tsx:103-106, 157-161 at v2.2.0): the
+ * refusal of the one says nothing of the other.
  */
 export type AwaitedRefusal = string | { readonly path: string; readonly fieldSelector: true };
 

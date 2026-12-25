@@ -279,7 +279,7 @@ describe("a reload that the store starts on its own (P25)", () => {
     adapter.subscribe({ abortController: new AbortController(), onLoadFailure: vi.fn() });
     store.failReload(failure);
 
-    return { reads, store, failure };
+    return { reads, store, adapter, failure };
   }
 
   it("that fails holds the kind back, with the notice of its refresh, also while the store tries it again", async () => {
@@ -302,6 +302,28 @@ describe("a reload that the store starts on its own (P25)", () => {
     expect(namespaceRead(reads.state, storeKey(store), "a").state).toBe("read");
     expect(namespaceRead(reads.state, storeKey(store), "b").state).toBe("read");
     expect(listNotices(reads.state, NO_CLUSTERS, [keyed(MACHINES, store)], 1).overList).toEqual([]);
+  });
+
+  it("that fails again while a load of the page runs still holds the kind back once that load has ended, until it works", async () => {
+    const { reads, store, adapter, failure } = await refreshFailed();
+    const notices = () => listNotices(reads.state, NO_CLUSTERS, [keyed(MACHINES, store)], 1).overList;
+
+    store.holdLoads = true;
+
+    const load = adapter.loadAll({ namespaces: ["a", "b"], reqInit: {}, onLoadFailure: vi.fn() });
+
+    store.failReloadAgain(failure);
+    store.finishLoads();
+    await load;
+
+    // The tries after that load add nothing to the errors of the store, which has this one already.
+    store.failReloadAgain(failure);
+    expect(namespaceRead(reads.state, storeKey(store), "a").state).toBe("held");
+    expect(notices()).toMatchObject([{ title: "The Machines could not be read again, at {time}", at: 5000 }]);
+
+    store.recoverReload();
+    expect(namespaceRead(reads.state, storeKey(store), "a").state).toBe("read");
+    expect(notices()).toEqual([]);
   });
 });
 

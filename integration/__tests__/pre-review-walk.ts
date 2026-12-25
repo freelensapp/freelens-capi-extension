@@ -805,9 +805,9 @@ function treeAddressOf(cluster: string | undefined, details: string | undefined)
 // one in the place of a page or of a panel of an extension that throws while React renders it, and in the place of the
 // children of a boundary that a view draws itself; it alone gives an element the class `ErrorBoundary`
 // (freelens:guard-extension-components.injectable.tsx:59-84;
-// freelens:packages/ui-components/error-boundary/src/error-boundary.tsx:88-121). The error is logged once, when it is
-// caught, while the view stays until its key changes or the page leaves, so that an entry can show one whose error came
-// before it opened.
+// freelens:packages/ui-components/error-boundary/src/error-boundary.tsx:88-121; both at v2.2.0). The error is logged
+// once, when it is caught, while the view stays until its key changes or the page leaves, so that an entry can show one
+// whose error came before it opened.
 export async function errorViews(frame: Frame): Promise<string[]> {
   const errors = await frame
     .locator(".ErrorBoundary")
@@ -1019,7 +1019,7 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
 // persistent-search-store.injectable.ts:12-38): the words of the entry of the page of the Clusters that matches nothing
 // came back in the list of the overview, which opened filtered to no row. An entry that searches clears its search as
 // it leaves, with Escape in the input, which the host clears at once, in the address and in what it keeps
-// (search-input.tsx:64-80).
+// (search-input.tsx:64-80; the three files at v2.2.0).
 export async function leaveEntry(target: WalkTarget, entry: Entry): Promise<void> {
   if (!entry.steps.some((step) => "search" in step)) return;
 

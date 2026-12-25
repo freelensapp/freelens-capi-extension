@@ -265,7 +265,7 @@ describe("the reload of a watch, which the store tries again until it works (P25
     expect(seen).toEqual([[GONE], []]);
   });
 
-  it("tells the page that it failed, then once that it worked, with no run of isLoading", () => {
+  it("tells the page that it failed, then once that it worked, with no run of isLoading", async () => {
     const { store, reads, adapter } = subscribed();
     const runs = vi.fn();
     const stop = reaction(() => store.isLoading, runs);
@@ -291,6 +291,10 @@ describe("the reload of a watch, which the store tries again until it works (P25
     expect(reads.refreshRecovered).toHaveBeenCalledTimes(2);
     expect(runs).not.toHaveBeenCalled();
     stop();
+
+    // Nor is it told again by a later load, whose run of isLoading ends with nothing that failed.
+    await adapter.loadAll({ namespaces: ["a"] });
+    expect(reads.refreshRecovered).toHaveBeenCalledTimes(2);
   });
 
   it("tells that it worked once no namespace of the subscription is left with an error", () => {
@@ -354,7 +358,8 @@ describe("the reload of a watch, which the store tries again until it works (P25
     expect(reads.refreshRecovered).toHaveBeenCalledTimes(2);
   });
 
-  it("tells nothing more of an error that is back before the load that took it out ends", async () => {
+  // A load that is not of the page, as one of the host on the same store, tells the page nothing as it ends.
+  it("tells nothing more of an error that is back before the load of another reader that took it out ends", async () => {
     const { store, reads } = subscribed();
 
     store.failReload(GONE);
@@ -369,6 +374,36 @@ describe("the reload of a watch, which the store tries again until it works (P25
     expect(reads.refreshFailed).toHaveBeenCalledTimes(1);
     expect(reads.refreshRecovered).not.toHaveBeenCalled();
   });
+
+  // The end of a load of the page releases what a refresh that failed holds back (P26).
+  it.each([
+    ["again", (store: FakeStore) => store.failReloadAgain(GONE), GONE],
+    ["for the first time since it worked", (store: FakeStore) => store.failReload(TIMED_OUT), TIMED_OUT],
+  ])(
+    "tells, after the end of a load of the page, the failure of a try that failed %s while the load ran",
+    async (_name, fail, error) => {
+      const { store, reads, adapter } = subscribed();
+
+      store.failReload(GONE);
+      store.holdLoads = true;
+
+      const load = adapter.loadAll({ namespaces: ["a"] });
+
+      fail(store);
+      store.finishLoads();
+      await load;
+
+      expect(reads.loadEnded).toHaveBeenCalledTimes(1);
+      expect(reads.refreshFailed.mock.lastCall).toEqual([adapter, error]);
+      expect(reads.refreshFailed.mock.invocationCallOrder.at(-1)).toBeGreaterThan(
+        reads.loadEnded.mock.invocationCallOrder[0],
+      );
+      expect(reads.refreshRecovered).not.toHaveBeenCalled();
+
+      store.recoverReload();
+      expect(reads.refreshRecovered).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("never takes an error of a load for one of the subscription", async () => {
     const { store, reads } = subscribed();

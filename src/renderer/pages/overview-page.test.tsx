@@ -1232,7 +1232,7 @@ describe("the boundary of a part (P15)", () => {
     expect(screen.getByTestId("capi-overview-providers")).toBeDefined();
   });
 
-  it("holds an error of the part of the providers of a state before the list in its own boundary, the state drawn", () => {
+  it("holds an error of the part of the providers of a state before the list in its own boundary, the state drawn, and draws the part again in another state", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const table = vi.mocked(Renderer.Component.Table);
     const original = table.getMockImplementation();
@@ -1251,6 +1251,22 @@ describe("the boundary of a part (P15)", () => {
 
     expect(screen.getAllByText(/a table that throws/).length).toBeGreaterThan(0);
     expect(screen.getByTestId("capi-overview-not-installed").textContent).toContain("Cluster API is not installed");
+
+    // What made the part throw is gone: another state of the page draws it again.
+    if (original !== undefined) table.mockImplementation(original);
+    act(() => {
+      runInAction(() => {
+        host.crdStore.items = [...DEFINITIONS];
+      });
+      host.registerApi({
+        ...APIS.clusters,
+        apiBase: "/apis/cluster.x-k8s.io/v1beta1/clusters",
+        apiVersionWithGroup: "cluster.x-k8s.io/v1beta1",
+      } as never);
+    });
+    expect(screen.getByTestId("capi-overview-older")).toBeDefined();
+    expect(screen.queryAllByText(/a table that throws/)).toHaveLength(0);
+    expect(screen.getByTestId("capi-overview-providers")).toBeDefined();
   });
 
   it("draws the part again once the address of the page changes, its boundary keyed by the address", async () => {

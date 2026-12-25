@@ -575,7 +575,7 @@ describe.skipIf(definitions === undefined)("the Clusters with the Kamaji extensi
       const hostDetails = await tenantDetails(DETAILS);
       const label = hostDetails.locator(`[title="${LABEL}=${value}"]`);
 
-      // The details of the host follow their object by a watch of their own, by its name
+      // The details of the host follow their object by a watch of their own, by its name, at v2.2.0
       // (freelens:packages/core/src/renderer/components/kube-object-details/current-kube-object-in-details.injectable.ts:45-87),
       // beside that of the store of the TenantControlPlanes of the page of the Clusters, which watches the namespace that
       // the filter selects.

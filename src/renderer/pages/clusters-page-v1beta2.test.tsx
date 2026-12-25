@@ -20,6 +20,7 @@ import {
   TREE_APIS,
 } from "../../../test/host-stores";
 import { withoutProvidersRead } from "../../../test/provider-sources";
+import { clusterViewOf } from "../../common/views/cluster-view";
 import { indexContext } from "../../common/views/context";
 import markStyles from "../components/marks.module.scss";
 import { heldProvidersRead } from "../reads/providers-read";
@@ -29,6 +30,7 @@ import type { Renderer as Extensions } from "@freelensapp/extensions";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { ApiName, HostObject } from "../../../test/host-stores";
+import type * as View from "../../common/views/cluster-view";
 import type * as Context from "../../common/views/context";
 
 // The indexes of the context, counted where the page builds them.
@@ -36,6 +38,13 @@ vi.mock("../../common/views/context", async (importOriginal) => {
   const actual = await importOriginal<typeof Context>();
 
   return { ...actual, indexContext: vi.fn(actual.indexContext) };
+});
+
+// The function of the state of a view of one Cluster, which a case makes throw (P15).
+vi.mock("../../common/views/cluster-view", async (importOriginal) => {
+  const actual = await importOriginal<typeof View>();
+
+  return { ...actual, clusterViewOf: vi.fn(actual.clusterViewOf) };
 });
 
 // The cases of SPEC-0004, "Tests", "Unit", `clusters-page-v1beta2.test.tsx`: the props that the layout of the host
@@ -1153,6 +1162,31 @@ describe("the details of the extension (P6, P13, P15)", () => {
       within(screen.getByTestId("capi-cluster-details")).getByText("TypeError: the metadata failed"),
     ).toBeDefined();
     expect(screen.getAllByTestId("host-row")).toHaveLength(2);
+  });
+
+  it("show the details of another Cluster once it is opened after a first whose view threw, the boundary of the drawer being keyed by the address (P15)", async () => {
+    const viewOf = vi.mocked(clusterViewOf);
+    const real = viewOf.getMockImplementation() as typeof clusterViewOf;
+
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    viewOf.mockImplementation((reads, clusters, namespace, name) => {
+      if (`${namespace}/${name}` === ADDRESS) throw new TypeError("the view failed");
+      return real(reads, clusters, namespace, name);
+    });
+    onTestFinished(() => {
+      viewOf.mockImplementation(real);
+    });
+
+    const param = await opened(ADDRESS);
+    const drawer = () => within(screen.getByTestId("capi-cluster-details"));
+
+    expect(drawer().getByText("TypeError: the view failed").className).toBe("ErrorBoundary");
+    expect(screen.queryByTestId("capi-cluster-details-view")).toBeNull();
+
+    act(() => param.set("freelens-capi-paused/freelens-capi-paused"));
+
+    expect(drawer().queryByText("TypeError: the view failed")).toBeNull();
+    expect(drawer().getByTestId("capi-details-section-status")).toBeDefined();
   });
 });
 

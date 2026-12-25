@@ -827,7 +827,7 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
 
           // A status with no items keeps its row and its segment in the card, closed, with `data-collapsed`, the row on the
           // element around it (freelens:packages/core/src/renderer/components/overview-cards/status-card.tsx:143-152,
-          // 202-238): the card shows neither, and the session reads neither.
+          // 202-238 at v2.2.0): the card shows neither, and the session reads neither.
           const read = await card.evaluate((element) => ({
             title: (element.querySelector(".StatusCard-title")?.textContent ?? "").trim(),
             total: (element.querySelector(".StatusCard-total")?.textContent ?? "").trim(),

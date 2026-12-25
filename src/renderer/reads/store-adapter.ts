@@ -30,7 +30,7 @@
 //   tells no outcome of it. While the store is subscribed, it tells the page when such a reload, which the store tries
 //   again until it works, has worked: the store tells that by its `loadErrors` alone (P25).
 
-import { reaction } from "mobx";
+import { observable, reaction, runInAction } from "mobx";
 
 import type { Renderer } from "@freelensapp/extensions";
 
@@ -85,6 +85,8 @@ export class StoreAdapter<K extends HostObject = HostObject> {
   readonly #store: HostStore<K>;
   readonly #listener: ReadsListener;
   readonly #countRows: () => number;
+  // How many loads the adapter has told the end of, which its subscriptions follow.
+  readonly #loadsEnded = observable.box(0);
 
   // Answered here: no row is ever selected, and nothing is removed.
   readonly selectedItems: K[] = [];
@@ -144,8 +146,12 @@ export class StoreAdapter<K extends HostObject = HostObject> {
         },
       });
     } finally {
-      if (opts.reqInit?.signal?.aborted) this.#listener.loadAborted(this, load);
-      else this.#listener.loadEnded(this, load);
+      if (opts.reqInit?.signal?.aborted) {
+        this.#listener.loadAborted(this, load);
+      } else {
+        this.#listener.loadEnded(this, load);
+        runInAction(() => this.#loadsEnded.set(this.#loadsEnded.get() + 1));
+      }
     }
   };
 
@@ -157,9 +163,12 @@ export class StoreAdapter<K extends HostObject = HostObject> {
   // their identity:
   //
   // - once none of them is left, the reload has worked, and the page may release what it holds back (P25);
-  // - a load of the store clears every error as it starts and says how it ends by itself, so nothing is told while one
-  //   runs. The page may then release what it holds back too early, if the reload still fails: its next try adds its
-  //   error again, which is told as a failure again;
+  // - a load of the store clears every error as it starts and says how it ends by itself, so no recovery is told while
+  //   one runs. The page may then release what it holds back too early, if the reload still fails: its next try adds
+  //   its error again, which is told as a failure again;
+  // - the end of a load of the page releases what a refresh that failed holds back (P26). A try that failed while that
+  //   load ran has its error in the store by then, and the tries after it add nothing, so each error that the store
+  //   still has is told again after that end;
   // - the end of the subscription takes its errors out as well (788-799), and tells nothing. The abort of its
   //   controller is that end, so the adapter makes the controller when the caller gives none.
   readonly subscribe = (opts: Renderer.K8sApi.KubeObjectStoreSubscribeParams = {}): (() => void) => {
@@ -173,8 +182,10 @@ export class StoreAdapter<K extends HostObject = HostObject> {
       () => ({
         failing: this.#store.loadErrors.filter((error) => reported.has(error)),
         loading: this.#store.isLoading,
+        loadsEnded: this.#loadsEnded.get(),
       }),
-      ({ failing, loading }) => {
+      ({ failing, loading, loadsEnded }, before) => {
+        if (loadsEnded !== before.loadsEnded) held.clear();
         for (const error of failing) {
           if (held.has(error)) continue;
           held.add(error);

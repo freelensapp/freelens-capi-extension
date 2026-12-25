@@ -724,18 +724,21 @@ async function dismissNotifications(window: Page) {
 }
 
 // The Extensions page with its tab of the installed extensions. The page of `/extensions` alone opens the tab that was
-// open last, which can be the marketplace (freelens:packages/core/src/renderer/components/extensions/extensions.tsx:67-85).
+// open last, which can be the marketplace (freelens:packages/core/src/renderer/components/extensions/extensions.tsx:67-85
+// at v2.2.0).
 const installedExtensionsPage = "/extensions/installed";
 
 /**
  * What the status of an installed extension can read
- * (freelens:packages/core/src/renderer/components/extensions/extension-status.ts:11-30).
+ * (freelens:packages/core/src/renderer/components/extensions/extension-status.ts:11-30
+ * at v2.2.0).
  */
 type ExtensionStatus = "Enabled" | "Disabled" | "Incompatible" | "Failed to load";
 
 /**
  * An installed extension on the Extensions page, which shows it as a card
- * (freelens:packages/core/src/renderer/components/extensions/extension-card/extension-card.tsx:124-221).
+ * (freelens:packages/core/src/renderer/components/extensions/extension-card/extension-card.tsx:124-221
+ * at v2.2.0).
  */
 interface InstalledEntry {
   /** The card of the extension; it matches nothing until the extension is installed. */
@@ -806,6 +809,14 @@ async function uninstallExtension(window: Page, { entry, openMenu }: InstalledEn
  * it: the host refuses its `engines.freelens`, or could not load it, with the
  * reason that the status has in its title. The wait ends there, and not when
  * its time for "Enabled" is out.
+ *
+ * The host writes "Enabled" as soon as the extension is on, before it has
+ * loaded it, and "Failed to load" once it has recorded a failure
+ * (freelens:packages/core/src/renderer/components/extensions/extension-status.ts:17-30;
+ * freelens:packages/core/src/extensions/extension-loader/extension-loader.ts:831-837,
+ * 893-912, at v2.2.0). So the reason is given only for a failure recorded by
+ * the time that this reads the card; after a later one the install passes, and
+ * the session fails at the first page of the extension that it opens.
  */
 async function notEnabled({ entry, status }: InstalledEntry, name = extensionName): Promise<string | undefined> {
   const incompatible = status("Incompatible");
@@ -943,7 +954,8 @@ export async function extensionProvenance(
  * Disables or enables an installed extension from the Extensions page, by the
  * item of the menu of its card, found by its words, and waits until the status
  * of the card says so
- * (freelens:packages/core/src/renderer/components/extensions/extension-card/extension-card-menu/extension-card-menu.tsx:51-58).
+ * (freelens:packages/core/src/renderer/components/extensions/extension-card/extension-card-menu/extension-card-menu.tsx:51-58
+ * at v2.2.0).
  * An extension that is already so is left as it is.
  */
 export async function setExtensionEnabled({ window }: AppSession, name: string, enabled: boolean) {
@@ -1006,8 +1018,9 @@ export async function uninstallExtensionNamed({ window }: AppSession, name: stri
  * It logs so the first failure of a kind in a namespace, and one that differs
  * from the last; the same failure again is logged for debugging alone, which
  * is not recorded, until the watch works again or stops (kube-api.ts:959-985;
- * freelens:packages/utility-features/kube-api/src/watch-failures.ts:17-66). So
- * one record stands for a watch that failed, however many times it did.
+ * freelens:packages/utility-features/kube-api/src/watch-failures.ts:17-66; both
+ * files at v2.2.0). So one record stands for a watch that failed, however many
+ * times it did.
  */
 export function recordWatchFailures(window: Page, group: string): { failures(): string[]; stop(): void } {
   const failures: string[] = [];
