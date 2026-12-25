@@ -243,6 +243,22 @@ describe("the requests of the modules of Freelens dev that Chromium refuses for 
     expect(isRefusedModuleLoad(refusal, module("/node_modules/.vite/deps/react.js?v=0a1b2c3d"))).toBe(true);
   });
 
+  it("are also the refusals of the four modules of a load outside the folders of the dev server: the entry of the renderer, the two sources beside it, and the runtime that the dev server adds", () => {
+    expect(isRefusedModuleLoad(refusal, module("/index.ts"))).toBe(true);
+    expect(isRefusedModuleLoad(refusal, module("/register-injectables.ts"))).toBe(true);
+    expect(isRefusedModuleLoad(refusal, module("/node-env.injectable.ts"))).toBe(true);
+    expect(isRefusedModuleLoad(refusal, module("/@react-refresh"))).toBe(true);
+  });
+
+  it("count a refusal of a source that is not at the root of the dev server, of a file at its root that is not a TypeScript source, and of a path that only starts as the runtime does", () => {
+    expect(isRefusedModuleLoad(refusal, module("/api-kube/register-injectables.ts"))).toBe(false);
+    expect(isRefusedModuleLoad(refusal, module("/extension/index.ts"))).toBe(false);
+    expect(isRefusedModuleLoad(refusal, module("/renderer.js"))).toBe(false);
+    expect(isRefusedModuleLoad(refusal, module("/index.html"))).toBe(false);
+    expect(isRefusedModuleLoad(refusal, module("/@react-refresh/api-kube"))).toBe(false);
+    expect(isRefusedModuleLoad(refusal, module("/@react"))).toBe(false);
+  });
+
   it("count a refusal of another request, another failure of a module, and a message with no address", () => {
     expect(isRefusedModuleLoad(refusal, module("/api-kube/apis/cluster.x-k8s.io/v1beta2/clusters"))).toBe(false);
     expect(isRefusedModuleLoad(refusal, module("/extension/freelensapp--capi-extension/renderer.js"))).toBe(false);
