@@ -28,7 +28,7 @@
 // of the click has given the focus to the control under it: the focus goes back to the tree then only while it is
 // still in the details or on the body of the page, so that a click on the search, or on any other control, keeps the
 // focus where it landed, as the details of a Cluster do (SPEC-0004, P15), by the rules of `drawer-focus.ts`, which the
-// three drawers of the extension share.
+// drawers of the extension share.
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";

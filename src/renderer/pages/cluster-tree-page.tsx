@@ -56,7 +56,7 @@ import { poolsWithoutMachinesOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf } from "../../common/views/details-address";
 import { nodeDetailsOf, subjectNodes } from "../../common/views/node-details";
 import { readOnceAt, treeNotices } from "../../common/views/read-state";
-import { parseNodeAddress, parseTreeCluster, treeParams } from "../../common/views/tree-address";
+import { parseNodeAddress, parseTreeCluster } from "../../common/views/tree-address";
 import { COLUMN_TITLES, searchWordsOf, TREE_COLUMNS, treeCellsOf } from "../../common/views/tree-cells";
 import {
   activeDescendant,
@@ -94,8 +94,8 @@ import { ClusterNamespaceRead, TREE_VIEW_KINDS } from "../reads/cluster-namespac
 import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-tree.module.scss";
 import { availability, availabilityWords } from "./clusters-page-v1beta2";
-import { CLUSTERS_PAGE, MACHINES_PAGE, TREE_PAGE } from "./page-ids";
-import { poolDoors } from "./view-doors";
+import { CLUSTERS_PAGE } from "./page-ids";
+import { viewDoors } from "./view-doors";
 
 import type { Common } from "@freelensapp/extensions";
 
@@ -780,24 +780,19 @@ const TreeContent = observer((props: TreeContentProps) => {
     focusTree();
     rerender();
   };
+  // Every way from the details to another view (`view-doors.ts`), the pages of the lists among them, which no row of the
+  // details of the tree opens: the tree shows the objects of its Cluster and keeps its nodes (SPEC-0008, P2, "Changes to
+  // the approved specs"; SPEC-0009, P5; SPEC-0010, P9, P14; SPEC-0005, P5). A node of this tree is selected in place.
+  const doors = viewDoors(extension);
   const host: ViewHost = {
-    openCluster: (clusterNamespace, clusterName) =>
-      void extension.navigate(CLUSTERS_PAGE, { details: detailsAddressOf(clusterNamespace, clusterName) }),
+    ...doors,
     openTree: (clusterNamespace, clusterName, node) => {
       if (clusterNamespace === namespace && clusterName === name) {
         if (node !== undefined && node !== "") selectNode(node);
         return;
       }
-      void extension.navigate(TREE_PAGE, treeParams(clusterNamespace, clusterName, node));
+      doors.openTree(clusterNamespace, clusterName, node);
     },
-    // The pages of the Machines and of the MachinePools, which no row of the details of the tree opens: the tree shows
-    // the Machines and the MachinePools of its Cluster and keeps its nodes (SPEC-0008, P2, "Changes to the approved
-    // specs"; SPEC-0010, P9, P14; SPEC-0005, P5). The host of a view names every way whatever the view uses of them.
-    openMachine: (machineNamespace, machineName) =>
-      void extension.navigate(MACHINES_PAGE, { details: detailsAddressOf(machineNamespace, machineName) }),
-    openMachines: (clusterNamespace, clusterName) =>
-      void extension.navigate(MACHINES_PAGE, { cluster: detailsAddressOf(clusterNamespace, clusterName) }),
-    ...poolDoors(extension),
   };
   const subjects = found === undefined ? new Map<string, string>() : subjectNodes(found);
   const links: MessageLinks = {

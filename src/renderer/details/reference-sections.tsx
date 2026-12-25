@@ -4,10 +4,11 @@
  */
 
 // What the details of a Machine (SPEC-0008) and those of a MachinePool (SPEC-0010, "The details") draw alike, in one
-// place: the sections Bootstrap and Infrastructure, over the functions of `src/common/views/reference-sections.ts`,
-// with the object of each reference, what the cluster answered where the view did not read it, and the flags of
-// `status.initialization`; the copy control and the disclosure button of a row; and the clock of a view of one object,
-// with the instant at which it keeps what it showed of an object that is not there any more.
+// place: the metadata of the host, which the shell of the kinds with no whole details takes too; the sections Bootstrap
+// and Infrastructure, over the functions of `src/common/views/reference-sections.ts`, with the object of each
+// reference, what the cluster answered where the view did not read it, and the flags of `status.initialization`; the
+// copy control and the disclosure button of a row; and the clock of a view of one object, with the instant at which it
+// keeps what it showed of an object that is not there any more.
 //
 // The targets of the links are given by the caller (SPEC-0008, P1): a KubeadmConfig opens its node in the tree of the
 // Cluster of the object from every view, never the details of the host (decided by the maintainer on 2026-12-08), and
@@ -16,20 +17,26 @@
 
 import { Common, Renderer } from "@freelensapp/extensions";
 import { createContext, useEffect, useId, useState } from "react";
+import { annotationsOf } from "../../common/views/annotations";
 import { UNREAD_WORDS } from "../../common/views/cluster-details";
 import { MACHINE_DETAIL_WORDS } from "../../common/views/words";
 import styles from "./cluster-details.module.scss";
-import { Pending, TextButton } from "./cluster-details-v1beta2";
+import { AnnotationsRow, HostMeta, Pending, TextButton } from "./cluster-details-v1beta2";
 
 import type { ReactNode } from "react";
 
+import type { KubeObjectData } from "../../common/status/index";
 import type { Time } from "../../common/views/cluster-cells";
 import type { NodeReferenceView, ObjectReferenceView, ReferenceSection } from "../../common/views/reference-sections";
 
 const {
-  Component: { DrawerItem, DrawerTitle, MaybeLink, WithTooltip },
+  Component: { DrawerItem, DrawerTitle, MaybeLink, NamespaceSelectBadge, WithTooltip },
   Navigation,
 } = Renderer;
+
+type HostObject = Renderer.K8sApi.KubeObject;
+
+export type OwnerReference = ReturnType<HostObject["getOwnerRefs"]>[number];
 
 // The kind whose details draw these parts: what the test ids of its details begin with, and what a flag says of an
 // object that has no status yet.
@@ -40,6 +47,45 @@ export interface DetailsKind {
 
 export function capitalized(words: string): string {
   return words === "" ? words : `${words[0].toUpperCase()}${words.slice(1)}`;
+}
+
+// The metadata of the host, with the namespace as its badge, the owners each where the host puts it (SPEC-0004, P32),
+// and the annotations in a row of their own, after the labels (SPEC-0005, P20). The caller draws the name of an owner
+// that its view read, a link to its details (SPEC-0004, P6); every other is text.
+export function MetadataView({
+  object,
+  ownerName,
+}: {
+  object: HostObject;
+  ownerName?: (owner: OwnerReference) => ReactNode;
+}) {
+  const owners = object.getOwnerRefs();
+  const namespace = object.getNs();
+
+  return (
+    <div data-testid="capi-details-section-metadata">
+      <HostMeta object={object} shown={["creationTimestamp", "deletionTimestamp", "name"]} />
+      {namespace === undefined ? null : (
+        <DrawerItem name="Namespace" data-testid="capi-details-namespace">
+          <NamespaceSelectBadge namespace={namespace} />
+        </DrawerItem>
+      )}
+      <HostMeta object={object} shown={["labels"]} />
+      <AnnotationsRow annotations={annotationsOf(object as unknown as KubeObjectData)} />
+      <HostMeta object={object} shown={["finalizers"]} />
+      {owners.length === 0 ? null : (
+        <DrawerItem name="Controlled By" data-testid="capi-details-owners">
+          {owners.map((owner) => (
+            <p key={`${owner.kind}/${owner.name}`}>
+              {`${owner.kind} `}
+              {ownerName?.(owner) ?? owner.name}
+            </p>
+          ))}
+        </DrawerItem>
+      )}
+      <HostMeta object={object} shown={["managedFields"]} />
+    </div>
+  );
 }
 
 // The time of a view

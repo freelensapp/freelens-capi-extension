@@ -15,6 +15,7 @@ import {
   machinePoolObjectReferencesOf,
   machineReferencesOf,
   objectReferenceOf,
+  providerTemplateReferencesOf,
   resolveReference,
   targetReadOf,
   templateReferencesOf,
@@ -372,6 +373,32 @@ describe("the references that the tree follows (SPEC-0005, P6, P7, P8)", () => {
     expect(summary(templateReferencesOf(deployment)).map((line) => line.split(" ")[0])).toEqual([
       "spec.template.spec.bootstrap.configRef",
     ]);
+  });
+
+  it("are, for the page of the MachineDeployments and that of the MachineSets, the templates of a provider alone, and never the KubeadmConfigTemplate that they name (SPEC-0009, P12)", () => {
+    const infrastructure =
+      "spec.template.spec.infrastructureRef template infrastructure.cluster.x-k8s.io/DevMachineTemplate/freelens-capi-healthy-md-0-xp9c7";
+
+    for (const kind of ["MachineDeployment", "MachineSet"]) {
+      const owner = named(healthy, kind);
+      const other = structuredClone(owner) as KubeObjectData & {
+        spec: { template: { spec: { bootstrap: { configRef: { kind: string; name: string } } } } };
+      };
+
+      expect(summary(templateReferencesOf(owner)), kind).toHaveLength(2);
+      expect(summary(providerTemplateReferencesOf(owner)), kind).toEqual([infrastructure]);
+
+      // The bootstrap template of another provider, in the same group, which its definition gives and the page reads.
+      other.spec.template.spec.bootstrap.configRef = {
+        ...other.spec.template.spec.bootstrap.configRef,
+        kind: "ExampleConfigTemplate",
+        name: "one",
+      };
+      expect(summary(providerTemplateReferencesOf(other)), kind).toEqual([
+        infrastructure,
+        "spec.template.spec.bootstrap.configRef template bootstrap.cluster.x-k8s.io/ExampleConfigTemplate/one",
+      ]);
+    }
   });
 
   it("are the template of the Machines of a control plane, by the field of its contract", () => {

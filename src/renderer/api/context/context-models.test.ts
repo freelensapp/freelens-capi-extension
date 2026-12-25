@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { providerRows } from "../../../common/views/overview-providers";
 import { Machine } from "../machine/machine-v1beta2";
+import { MachineDeployment } from "../machine-deployment/machine-deployment-v1beta2";
 import { MachinePool } from "../machine-pool/machine-pool-v1beta2";
 import * as contextModels from "./context-models";
 import {
@@ -20,7 +21,6 @@ import {
   KubeadmConfig,
   KubeadmConfigTemplate,
   KubeadmControlPlane,
-  MachineDeployment,
   MachineHealthCheck,
   MachineSet,
   OPERATOR_MODELS,
@@ -37,7 +37,6 @@ import type {
   KubeadmConfigObject,
   KubeadmControlPlaneObject,
   KubeObjectData,
-  MachineDeploymentObject,
   MachineHealthCheckObject,
   MachineSetObject,
   OperatorProviderObject,
@@ -129,7 +128,7 @@ describe("the models of the context (P1)", () => {
     },
   );
 
-  it("are the fourteen kinds of What the view reads, the seven of the operator among them, the Machine and the MachinePool each from its own module (SPEC-0008; SPEC-0010)", () => {
+  it("are the fourteen kinds of What the view reads, the seven of the operator among them, the Machine, the MachineDeployment and the MachinePool each from its own module (SPEC-0008; SPEC-0009; SPEC-0010)", () => {
     expect(CONTEXT_MODELS.map((model) => model.kind)).toEqual([
       "Machine",
       "MachineSet",
@@ -148,16 +147,18 @@ describe("the models of the context (P1)", () => {
     ]);
   });
 
-  it("hold the Machine and the MachinePool of the modules of their views, and export a model of neither (SPEC-0008; SPEC-0010, Changes to the approved specs)", () => {
+  it("hold the Machine, the MachineDeployment and the MachinePool of the modules of their views, and export a model of none of the three (SPEC-0008; SPEC-0009, SPEC-0010, Changes to the approved specs)", () => {
     expect(CONTEXT_MODELS[0]).toBe(Machine);
+    expect(CONTEXT_MODELS[2]).toBe(MachineDeployment);
     expect(CONTEXT_MODELS[3]).toBe(MachinePool);
-    expect(Object.keys(contextModels).filter((name) => /^Machine(Pool)?(Api|Store)?$/.test(name))).toEqual([]);
+    expect(Object.keys(contextModels).filter((name) => /^Machine(Deployment|Pool)?(Api|Store)?$/.test(name))).toEqual(
+      [],
+    );
   });
 
-  it("fit the input of the rule of each in SPEC-0003, the Machine's and the MachinePool's checked with their own models", () => {
+  it("fit the input of the rule of each in SPEC-0003, those of the Machine, the MachineDeployment and the MachinePool checked with their own models", () => {
     const inputs = [
       (object: MachineSet): MachineSetObject => object,
-      (object: MachineDeployment): MachineDeploymentObject => object,
       (object: KubeadmControlPlane): KubeadmControlPlaneObject => object,
       (object: MachineHealthCheck): MachineHealthCheckObject => object,
       (object: ClusterClass): ClusterClassObject => object,
@@ -170,7 +171,7 @@ describe("the models of the context (P1)", () => {
       (object: RuntimeExtensionProvider): OperatorProviderObject => object,
     ];
 
-    expect(inputs).toHaveLength(12);
+    expect(inputs).toHaveLength(11);
   });
 });
 

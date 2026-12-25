@@ -25,6 +25,7 @@ import {
   tenantDefinition,
 } from "../../../test/host-stores";
 import { withoutProvidersRead } from "../../../test/provider-sources";
+import { viewHostOfMocks } from "../../../test/view-host";
 import { hostObjects, objectsOfStates, sourceOf } from "../../../test/view-sources";
 import { readFailuresOf } from "../../common/views/cluster-details";
 import { buildTree, indexTree } from "../../common/views/cluster-tree";
@@ -41,11 +42,11 @@ import {
   KubeadmConfigStore,
   KubeadmConfigTemplateStore,
   KubeadmControlPlaneStore,
-  MachineDeploymentStore,
   MachineHealthCheckStore,
   MachineSetStore,
 } from "../api/context/context-models";
 import { MachineStore } from "../api/machine/machine-v1beta2";
+import { MachineDeploymentStore } from "../api/machine-deployment/machine-deployment-v1beta2";
 import { MachinePoolStore } from "../api/machine-pool/machine-pool-v1beta2";
 import { ClusterPanel, SourcedClusterView } from "../details/cluster-details-v1beta2";
 import {
@@ -103,30 +104,12 @@ function builtSince(count: number): OwnStore[] {
   return withoutProvidersRead(host.builtStores.slice(count)) as OwnStore[];
 }
 
-// The ways of the host to the MachinePools, and to the Machines of an owner, which no case of the reads presses.
-function poolDoors() {
-  return { openMachinePool: vi.fn(), openMachinePools: vi.fn(), openOwnedMachines: vi.fn() };
-}
-
 function view(element: React.ReactElement) {
   return render(element);
 }
 
 function own(namespace = NAMESPACE, name = NAME) {
-  return (
-    <SourcedClusterView
-      namespace={namespace}
-      name={name}
-      host={{
-        openCluster: vi.fn(),
-        openTree: vi.fn(),
-        openMachine: vi.fn(),
-        openMachines: vi.fn(),
-        ...poolDoors(),
-      }}
-      metadata={true}
-    />
-  );
+  return <SourcedClusterView namespace={namespace} name={name} host={viewHostOfMocks()} metadata={true} />;
 }
 
 beforeEach(() => {
@@ -300,11 +283,7 @@ describe("a view of one Cluster whose namespace the page does not read (P31)", (
     view(
       <ClusterPanel
         object={objects.find((object) => object.kind === "Cluster") as unknown as Cluster}
-        openCluster={vi.fn()}
-        openTree={vi.fn()}
-        openMachine={vi.fn()}
-        openMachines={vi.fn()}
-        {...poolDoors()}
+        {...viewHostOfMocks()}
       />,
     );
     await act(async () => undefined);
@@ -329,11 +308,7 @@ describe("a view of one Cluster whose namespace the page does not read (P31)", (
     view(
       <ClusterPanel
         object={objects.find((object) => object.kind === "Cluster") as unknown as Cluster}
-        openCluster={vi.fn()}
-        openTree={vi.fn()}
-        openMachine={vi.fn()}
-        openMachines={vi.fn()}
-        {...poolDoors()}
+        {...viewHostOfMocks()}
       />,
     );
     await act(async () => undefined);
@@ -499,11 +474,7 @@ describe("the kinds of a view of one Cluster (SPEC-0005, P6)", () => {
     view(
       <ClusterPanel
         object={objectsOfStates(["healthy"]).find((object) => object.kind === "Cluster") as unknown as Cluster}
-        openCluster={vi.fn()}
-        openTree={vi.fn()}
-        openMachine={vi.fn()}
-        openMachines={vi.fn()}
-        {...poolDoors()}
+        {...viewHostOfMocks()}
       />,
     );
     await settle();
@@ -544,11 +515,7 @@ describe("the kinds of a view of one Cluster (SPEC-0005, P6)", () => {
     view(
       <ClusterPanel
         object={hostObjects(objects).find((object) => object.kind === "Cluster") as unknown as Cluster}
-        openCluster={vi.fn()}
-        openTree={vi.fn()}
-        openMachine={vi.fn()}
-        openMachines={vi.fn()}
-        {...poolDoors()}
+        {...viewHostOfMocks()}
       />,
     );
     await settle();

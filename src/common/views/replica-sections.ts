@@ -14,16 +14,18 @@
 // - the template of the Machines, its metadata and the fields of its spec that are not a section of their own, in one
 //   format for every kind, with the words that differ by kind, which this module holds and no caller words.
 //
-// It takes data and never an object of one kind, and derives no health and no activity. The row Topology of the section
+// It takes data and never an object of one kind, and derives no health and no activity. The rules under the rows, what a
+// counter reads, who sets the replicas and the versions reported, are those of the cells of the lists
+// (`replica-cells.ts`), so that an object reads alike in its list and in its details. The row Topology of the section
 // Place, which every kind with replicas has too (SPEC-0010, P1; SPEC-0009, P7), is here with them.
 
 import { annotationsOf } from "./annotations";
-import { countIn } from "./cluster-cells";
 import { countOf, fieldsOf, listOf, textOf } from "./objects";
-import { MACHINE_DETAIL_WORDS, MACHINE_POOL_WORDS, REPLICA_DETAIL_WORDS } from "./words";
+import { counterText, reportedVersions, versionText } from "./replica-cells";
+import { MACHINE_DETAIL_WORDS, REPLICA_DETAIL_WORDS } from "./words";
 
 import type { KubeObjectData } from "../status/index";
-import type { CountedUnit } from "./cluster-cells";
+import type { CountersWord, ObjectVersions } from "./replica-cells";
 
 function written(value: unknown): string | undefined {
   const text = textOf(value);
@@ -32,13 +34,6 @@ function written(value: unknown): string | undefined {
 }
 
 // The counters
-
-// The word of what the counters of an object count (SPEC-0010, P4), or that its read is pending, when the spinner of
-// the host stands in its place.
-export type CountersWord = CountedUnit | "pending";
-
-// A counter that is not written, in the words of every view of the replicas (SPEC-0010, P4).
-export const NOT_WRITTEN = `N/A, ${MACHINE_POOL_WORDS.notWritten}`;
 
 export interface ReplicaCounterInput {
   readonly label: string;
@@ -62,95 +57,25 @@ export interface CounterRow {
 export function counterRows(counters: readonly ReplicaCounterInput[], word: CountersWord): CounterRow[] {
   return counters.map(({ label, count, tooltip }) => ({
     label,
-    text: count === undefined ? NOT_WRITTEN : word === "pending" ? String(count) : countIn(count, word),
+    text: counterText(count, word),
     pending: word === "pending" && count !== undefined,
     tooltip: word === "pending" ? [] : tooltip,
   }));
 }
 
-// Who sets the replicas
-
-// An answer to who sets the replicas of an object (SPEC-0009, P8; SPEC-0010, P7), with the lines of its tooltip, and
-// what it names, which the caller links: the Cluster whose topology sets the number, or the controller of the object,
-// the MachineDeployment of a MachineSet; with no target it is text.
-export interface ReplicasAnswer {
-  readonly text: string;
-  readonly tooltip: readonly string[];
-  readonly target?: "cluster" | "controller";
-}
-
-// The texts of the answers as a view joins them in one line, by a comma, that of the topology first (SPEC-0010, P7):
-// "Not read." leaves its full stop before the comma.
-export function answerTexts(answers: readonly ReplicasAnswer[]): string[] {
-  return answers.map(({ text }, index) => (index < answers.length - 1 ? text.replace(/\.$/, "") : text));
-}
-
-// Who sets the replicas of an object: the answers, that of the topology first; their text, joined by a comma, and the
-// lines of their tooltips, for a cell that shows them in one place; the bounds of an autoscaler; and the words that a
-// search matches (SPEC-0010, P13). While the object that answers still loads, the answer is pending: the view says
-// nothing of it, and the spinner of the host stands in its place, never "Not read.", which is an answer.
-export interface ReplicasSetBy {
-  readonly answers: readonly ReplicasAnswer[];
-  readonly text: string | undefined;
-  readonly tooltip: readonly string[];
-  readonly bounds: { readonly text: string; readonly tooltip: string } | undefined;
-  readonly search: readonly string[];
-  readonly pending: boolean;
-}
-
 // The versions
-
-// A version that `status.versions` reports, with its count when the status holds one.
-export interface ReportedVersion {
-  readonly version: string;
-  readonly count: number | undefined;
-}
-
-// The versions reported, in the order of the status, as written and never sorted again (SPEC-0010, P5): the project
-// ended its list in one sort, and the view shows that order and no other.
-export function reportedVersions(versions: unknown): readonly ReportedVersion[] {
-  return listOf(versions).flatMap((entry) => {
-    const fields = fieldsOf(entry);
-    const version = written(fields?.version);
-
-    return version === undefined ? [] : [{ version, count: countOf(fields?.replicas) }];
-  });
-}
-
-// Whether a version reported differs from the one wanted (SPEC-0010, P5), by their text alone, as written: a version
-// that does not parse is never ranked against another, and one reported with build metadata always differs.
-export function versionsDiffer(wanted: string | undefined, reported: readonly ReportedVersion[]): boolean {
-  return reported.some(({ version }) => version !== wanted);
-}
-
-// A version reported with its count in the word of what the counters count, or the count alone while that word is
-// pending.
-export function versionText({ version, count }: ReportedVersion, word: CountersWord): string {
-  if (count === undefined) return version;
-  return `${version}: ${word === "pending" ? count : countIn(count, word)}`;
-}
 
 export interface VersionRows {
   // The version wanted as written, or N/A with why.
   readonly wanted: { readonly text: string; readonly tooltip: string | undefined };
   // Each version reported with its count, the spinner of the host in the place of a word that is pending; none, with
-  // why, which the caller says, since a MachineSet with no Machine reports none for a reason of its own (SPEC-0009).
+  // why, since an object with no Machine reports none for a reason of its own (SPEC-0009, "Notes and deviations").
   readonly reported: readonly { readonly text: string; readonly pending: boolean }[];
   readonly noneWhy: string | undefined;
 }
 
 // The rows of the versions (SPEC-0010, "The details", 7; P5): Wanted and Reported.
-export function versionRows({
-  wanted,
-  versions,
-  word,
-  noneWhy,
-}: {
-  readonly wanted: unknown;
-  readonly versions: unknown;
-  readonly word: CountersWord;
-  readonly noneWhy: string;
-}): VersionRows {
+export function versionRows({ wanted, versions, word, noneWhy }: ObjectVersions): VersionRows {
   const text = written(wanted);
   const reported = reportedVersions(versions);
 

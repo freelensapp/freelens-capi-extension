@@ -7,6 +7,7 @@ import { TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations"
 import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
 import { Common, host, Renderer } from "../../../test/freelens-extensions";
 import { resolved, treeSourceOf } from "../../../test/tree-sources";
+import { viewHostOfMocks } from "../../../test/view-host";
 import { hostObjects } from "../../../test/view-sources";
 import { UNREAD_WORDS } from "../../common/views/cluster-details";
 import { buildTree, evaluateTree, indexTree } from "../../common/views/cluster-tree";
@@ -34,7 +35,7 @@ import type { NodeDetails } from "../../common/views/node-details";
 import type { ReadsState } from "../../common/views/read-state";
 import type { ReferenceSection } from "../../common/views/reference-sections";
 import type { Machine } from "../api/machine/machine-v1beta2";
-import type { MessageLinks, ViewHost } from "./cluster-details-v1beta2";
+import type { MessageLinks } from "./cluster-details-v1beta2";
 import type { MachineLinks, MachineSource } from "./machine-details";
 
 // The cases of SPEC-0008, "Tests", "Unit", `machine-details.test.tsx`: the sections of the details of a Machine from
@@ -163,18 +164,6 @@ function sourceOf(view: View, reads: ReadsState = view.objects.reads): MachineSo
     machines: () => objects.machines,
     providerObjects: () => providers,
   };
-}
-
-function hostOf() {
-  return {
-    openCluster: vi.fn<ViewHost["openCluster"]>(),
-    openTree: vi.fn<ViewHost["openTree"]>(),
-    openMachine: vi.fn<ViewHost["openMachine"]>(),
-    openMachines: vi.fn<ViewHost["openMachines"]>(),
-    openMachinePool: vi.fn<ViewHost["openMachinePool"]>(),
-    openMachinePools: vi.fn<ViewHost["openMachinePools"]>(),
-    openOwnedMachines: vi.fn<ViewHost["openOwnedMachines"]>(),
-  } satisfies ViewHost;
 }
 
 const NO_MESSAGE_LINKS: MessageLinks = {
@@ -813,7 +802,15 @@ describe("the time left of the certificates (SPEC-0008, The details, 6; P5)", ()
     const view = stateView("healthy");
     const source = sourceOf(view);
 
-    render(<MachineView source={source} namespace={HEALTHY} name={CONTROL_PLANE} host={hostOf()} metadata={false} />);
+    render(
+      <MachineView
+        source={source}
+        namespace={HEALTHY}
+        name={CONTROL_PLANE}
+        host={viewHostOfMocks()}
+        metadata={false}
+      />,
+    );
 
     const before = screen.getByTestId("capi-machine-certificates-left").textContent;
 
@@ -841,7 +838,7 @@ describe("the time left of the certificates (SPEC-0008, The details, 6; P5)", ()
       }),
     };
     const open = (from: MachineSource) => (
-      <MachineView source={from} namespace={HEALTHY} name={CONTROL_PLANE} host={hostOf()} metadata={false} />
+      <MachineView source={from} namespace={HEALTHY} name={CONTROL_PLANE} host={viewHostOfMocks()} metadata={false} />
     );
     const { rerender } = render(open(source));
     const before = screen.getByTestId("capi-machine-certificates-left").textContent;
@@ -978,7 +975,7 @@ describe("the stages of a deletion (SPEC-0008, The details, 7; P6)", () => {
         source={sourceOf(view)}
         namespace={TREE_CLUSTERS.deleting}
         name={name}
-        host={hostOf()}
+        host={viewHostOfMocks()}
         metadata={false}
       />,
     );
@@ -1028,7 +1025,7 @@ describe("the stages of a deletion (SPEC-0008, The details, 7; P6)", () => {
         source={sourceOf(view)}
         namespace={TREE_CLUSTERS.deleting}
         name={name}
-        host={hostOf()}
+        host={viewHostOfMocks()}
         metadata={false}
       />,
     );
@@ -1215,8 +1212,8 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
       const HEALTHY = TREE_CLUSTERS[state];
       const view = stateView(state);
       const source = sourceOf(view);
-      const pageHost = hostOf();
-      const panelHost = hostOf();
+      const pageHost = viewHostOfMocks();
+      const panelHost = viewHostOfMocks();
       // The node of the KubeadmConfig of the Machine, which every view opens, never the details of the host (decided by
       // the maintainer on 2026-12-08).
       const configNode = `bootstrap.cluster.x-k8s.io/KubeadmConfig/${machine}`;
@@ -1259,18 +1256,7 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
       // mounted.
       const withdraw = publishPageSource(source);
       const object = source.machines().items.find((item) => item.metadata.name === machine) as unknown as Machine;
-      const panel = render(
-        <MachinePanel
-          object={object}
-          openCluster={panelHost.openCluster}
-          openTree={panelHost.openTree}
-          openMachine={panelHost.openMachine}
-          openMachines={panelHost.openMachines}
-          openMachinePool={panelHost.openMachinePool}
-          openMachinePools={panelHost.openMachinePools}
-          openOwnedMachines={panelHost.openOwnedMachines}
-        />,
-      );
+      const panel = render(<MachinePanel object={object} {...panelHost} />);
 
       await settle();
 
@@ -1354,7 +1340,7 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
     };
 
     // The page of the Machines: the metadata and the section Place.
-    const pageHost = hostOf();
+    const pageHost = viewHostOfMocks();
     const page = render(
       <MachineView source={source} namespace={pools} name={machine} host={pageHost} metadata={true} />,
     );
@@ -1374,7 +1360,7 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
     page.unmount();
 
     // The panel in the details of the host, whose metadata are those of the host.
-    const panelHost = hostOf();
+    const panelHost = viewHostOfMocks();
     const withdraw = publishPageSource(source);
     const object = source.machines().items.find((item) => item.metadata.name === machine) as unknown as Machine;
     const panel = render(<MachinePanel object={object} {...panelHost} />);
@@ -1414,7 +1400,7 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
     );
     const worker = machineWhere(view, (object) => ownersOf(object).some((owner) => owner.kind === "MachinePool"));
     const node = `controlplane.cluster.x-k8s.io/KubeadmControlPlane/${pools}-xcx9m`;
-    const pageHost = hostOf();
+    const pageHost = viewHostOfMocks();
     const page = render(
       <MachineView source={sourceOf(view)} namespace={pools} name={controlPlane} host={pageHost} metadata={true} />,
     );
@@ -1459,7 +1445,7 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
     const other = { ...owner, namespace: pools, apiVersion: "other.example/v1", controller: false, uid: "another" };
 
     vi.spyOn(object, "getOwnerRefs").mockReturnValue([other]);
-    render(<MachineView source={source} namespace={pools} name={machine} host={hostOf()} metadata={true} />);
+    render(<MachineView source={source} namespace={pools} name={machine} host={viewHostOfMocks()} metadata={true} />);
 
     expect(screen.getByTestId("capi-details-owners").textContent).toContain(`MachinePool ${owner.name}`);
     expect(within(screen.getByTestId("capi-details-owners")).queryByRole("button")).toBeNull();
@@ -1486,7 +1472,7 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
     // A page of Machines that reads another namespace.
     const withdraw = publishPageSource(source);
     const { unmount } = render(
-      <SourcedMachineView namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={false} />,
+      <SourcedMachineView namespace={HEALTHY} name={WORKER} host={viewHostOfMocks()} metadata={false} />,
     );
 
     await settle();
@@ -1500,7 +1486,7 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
     const { machines: _machines, providerObjects: _providers, ...ofClusters } = sourceOf(view);
     const withdrawClusters = publishPageSource(ofClusters);
 
-    render(<SourcedMachineView namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={false} />);
+    render(<SourcedMachineView namespace={HEALTHY} name={WORKER} host={viewHostOfMocks()} metadata={false} />);
     await settle();
     expect(screen.getByTestId("capi-details-loading")).toBeDefined();
     withdrawClusters();
@@ -1530,7 +1516,7 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
       ] as const) {
         const withdraw = publishPageSource({ ...source, reads });
         const { unmount } = render(
-          <SourcedMachineView namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={false} />,
+          <SourcedMachineView namespace={HEALTHY} name={WORKER} host={viewHostOfMocks()} metadata={false} />,
         );
 
         await settle();
@@ -1558,7 +1544,13 @@ describe("an error in the view of one Machine", () => {
 
     return (
       <>
-        <MachineView source={sourceOf(view)} namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={true} />
+        <MachineView
+          source={sourceOf(view)}
+          namespace={HEALTHY}
+          name={WORKER}
+          host={viewHostOfMocks()}
+          metadata={true}
+        />
         <p>the list</p>
       </>
     );
@@ -1637,12 +1629,14 @@ describe("the states of a view of one Machine (SPEC-0008, The states that are no
       providerObjects: () => new Map(),
     };
     const { rerender } = render(
-      <MachineView source={source} namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={true} />,
+      <MachineView source={source} namespace={HEALTHY} name={WORKER} host={viewHostOfMocks()} metadata={true} />,
     );
     const shown = wordsOf(screen.getByTestId("capi-machine-details-view"));
 
     expect(screen.queryByTestId("capi-details-gone")).toBeNull();
-    rerender(<MachineView source={without} namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={true} />);
+    rerender(
+      <MachineView source={without} namespace={HEALTHY} name={WORKER} host={viewHostOfMocks()} metadata={true} />,
+    );
 
     expect(screen.getByTestId("capi-details-gone").textContent).toBe(
       "This Machine is not there any more: what it showed is kept until the details close.",
@@ -1651,7 +1645,9 @@ describe("the states of a view of one Machine (SPEC-0008, The states that are no
     expect(screen.getByTestId("capi-machine-infrastructure-reference").querySelector("a")).not.toBeNull();
 
     // Another address: nothing is kept of the Machine that the view showed before.
-    rerender(<MachineView source={without} namespace={HEALTHY} name="no-such" host={hostOf()} metadata={true} />);
+    rerender(
+      <MachineView source={without} namespace={HEALTHY} name="no-such" host={viewHostOfMocks()} metadata={true} />,
+    );
     expect(screen.getByTestId("capi-details-not-found").textContent).toBe(
       `No Machine ${HEALTHY}/no-such is in the namespace ${HEALTHY}, which was read.`,
     );
@@ -1674,12 +1670,12 @@ describe("the states of a view of one Machine (SPEC-0008, The states that are no
     };
     const held: MachineSource = { ...source, reads: heldReads, machines: () => none };
     const { rerender } = render(
-      <MachineView source={pending} namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={true} />,
+      <MachineView source={pending} namespace={HEALTHY} name={WORKER} host={viewHostOfMocks()} metadata={true} />,
     );
 
     expect(screen.getByTestId("capi-details-loading")).toBeDefined();
 
-    rerender(<MachineView source={held} namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={true} />);
+    rerender(<MachineView source={held} namespace={HEALTHY} name={WORKER} host={viewHostOfMocks()} metadata={true} />);
 
     // A refusal is said as one, in the words of a view of one Cluster (SPEC-0004, P25; DESIGN.md, "Words").
     const said = screen.getByTestId("capi-details-not-read");
@@ -1709,7 +1705,7 @@ describe("the states of a view of one Machine (SPEC-0008, The states that are no
         source={{ ...source, reads: refreshReads, machines: () => none }}
         namespace={HEALTHY}
         name={WORKER}
-        host={hostOf()}
+        host={viewHostOfMocks()}
         metadata={true}
       />,
     );
@@ -1743,7 +1739,7 @@ describe("the states of a view of one Machine (SPEC-0008, The states that are no
     const failure = { refused: false, message: "the list after the watch expired failed" };
     const at = CAPTURE + 60_000;
     const shownBy = (each: MachineSource) => (
-      <MachineView source={each} namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={true} />
+      <MachineView source={each} namespace={HEALTHY} name={WORKER} host={viewHostOfMocks()} metadata={true} />
     );
     const { rerender } = render(shownBy(holding({})));
     const shown = wordsOf(screen.getByTestId("capi-machine-details-view"), ["capi-details-section-status"]);
@@ -1787,11 +1783,11 @@ describe("the states of a view of one Machine (SPEC-0008, The states that are no
       },
     };
     const { rerender } = render(
-      <MachineView source={source} namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={true} />,
+      <MachineView source={source} namespace={HEALTHY} name={WORKER} host={viewHostOfMocks()} metadata={true} />,
     );
 
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
-    rerender(<MachineView source={held} namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={true} />);
+    rerender(<MachineView source={held} namespace={HEALTHY} name={WORKER} host={viewHostOfMocks()} metadata={true} />);
 
     expect(screen.queryByTestId("capi-details-gone")).toBeNull();
     expect(screen.getByTestId("capi-details-not-read").textContent).toBe(
@@ -1799,7 +1795,9 @@ describe("the states of a view of one Machine (SPEC-0008, The states that are no
     );
 
     // Read again, it is shown again.
-    rerender(<MachineView source={source} namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={true} />);
+    rerender(
+      <MachineView source={source} namespace={HEALTHY} name={WORKER} host={viewHostOfMocks()} metadata={true} />,
+    );
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
     expect(screen.queryByTestId("capi-details-not-read")).toBeNull();
   });
@@ -1816,7 +1814,7 @@ describe("the states of a view of one Machine (SPEC-0008, The states that are no
     const writeText = vi.fn(async (_text: string) => undefined);
     const copy = () => screen.getByTestId("capi-machine-copy-provider-id");
     const open = (name: string) => (
-      <SourcedMachineView page={source} namespace={HEALTHY} name={name} host={hostOf()} metadata={false} />
+      <SourcedMachineView page={source} namespace={HEALTHY} name={name} host={viewHostOfMocks()} metadata={false} />
     );
 
     if (other === undefined) throw new Error("No second worker in healthy");
@@ -1946,7 +1944,7 @@ describe("the states of a view of one Machine (SPEC-0008, The states that are no
         [key]: { ...view.objects.reads.kinds[key], loadHold: { namespaces: [HEALTHY], failures: [failure] } },
       } as ReadsState["kinds"],
     });
-    const pageHost = hostOf();
+    const pageHost = viewHostOfMocks();
     const page = render(
       <MachineView source={held} namespace={HEALTHY} name={WORKER} host={pageHost} metadata={true} />,
     );

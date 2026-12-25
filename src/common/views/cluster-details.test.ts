@@ -20,6 +20,7 @@ import {
 import { clusterPartsOf, indexContext, StatusMemo } from "./context";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
+import type { SourceOptions } from "../../../test/view-sources";
 import type { ClusterObject, Note } from "../status/index";
 import type { ClusterDetails } from "./cluster-details";
 
@@ -27,8 +28,9 @@ import type { ClusterDetails } from "./cluster-details";
 // the model, the tone of a weight, the form of a pause, the objects of Cluster API that stay text, the names of a
 // subject whatever the number of its kind, the parts and their counters, and the reads that failed in the namespace of
 // the Cluster; and what they say of the Machines for the page of their kind (SPEC-0008, P2, "Changes to the approved
-// specs"): the count of each link "n Machines", the rows that are Machines, and a Machine named in a message; and of the
-// MachinePools for theirs, the count of the door of the Workers (SPEC-0010, "The page and its sidebar entry").
+// specs"): the count of each link "n Machines", the rows that are Machines, and a Machine named in a message; and of
+// the MachineDeployments and the MachinePools, for the doors of the Workers to the pages of theirs (SPEC-0009, P5;
+// SPEC-0010, "The page and its sidebar entry").
 
 type Fields = Record<string, any>;
 
@@ -51,6 +53,26 @@ function detailsOf(states: string[], change?: (cluster: Fields) => void, options
       .items.filter((item) => item.metadata?.namespace === cluster.metadata.namespace)
       .map((item) => item.metadata?.name ?? ""),
   );
+}
+
+// The doors of the workers of the Cluster of `healthy` (SPEC-0009, P5), whose view read more objects beside its own.
+function doorsOf(more: readonly KubeObject[] = [], options: SourceOptions = {}, served = true) {
+  const objects = hostObjects([...fixtureSet("healthy"), ...more]);
+  const cluster = objects.find((object) => object.kind === "Cluster") as unknown as ClusterObject;
+  const read = sourceOf(objects, options).objects();
+  const index = indexContext(served ? read : { ...read, machineDeployments: { key: undefined, items: [] } });
+
+  return clusterDetailsOf(clusterPartsOf(index, cluster, CAPTURE, new StatusMemo()), index, []).workers?.doors;
+}
+
+// A MachineDeployment beside that of `healthy`, a copy of it with a name of its own, changed by a function.
+function anotherDeployment(change: (deployment: Fields) => void = () => undefined): KubeObject {
+  const [deployment] = ofKind<KubeObject>(fixtureSet("healthy"), "MachineDeployment");
+  const copy = structuredClone(deployment) as unknown as Fields;
+
+  copy.metadata.name = "freelens-capi-healthy-md-1";
+  change(copy);
+  return copy as unknown as KubeObject;
 }
 
 describe("the notes of the model, in words (SPEC-0003, What it takes and returns)", () => {
@@ -438,8 +460,67 @@ describe("the sections of the details", () => {
     }
   });
 
-  // The door of the Workers to the MachinePools (SPEC-0010, "The page and its sidebar entry").
-  const DOOR = { namespace: "freelens-capi-machine-pools", cluster: "freelens-capi-machine-pools" };
+  // The doors of the Workers to the pages of the kinds (SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry").
+  it("count the MachineDeployments of the Cluster, those that the page of theirs lists under the filter by the Cluster, for the door of the workers (SPEC-0009, P5)", () => {
+    const door = {
+      page: "machine-deployments",
+      kind: "MachineDeployment",
+      noun: "MachineDeployments",
+      namespace: "freelens-capi-healthy",
+      cluster: "freelens-capi-healthy",
+    };
+
+    expect(doorsOf()).toEqual([{ ...door, count: 1 }]);
+    expect(doorsOf([anotherDeployment()])).toEqual([{ ...door, count: 2 }]);
+    expect(detailsOf(["rollout-states"]).workers?.doors.map(({ count }) => count)).toEqual([3]);
+
+    // One of another namespace that names the same Cluster, and one that carries the label of the Cluster and names
+    // another, are not of it.
+    const elsewhere = anotherDeployment((deployment) => {
+      deployment.metadata.namespace = "freelens-capi-rolling-out";
+    });
+    const labelled = anotherDeployment((deployment) => {
+      deployment.spec.clusterName = "freelens-capi-rolling-out";
+    });
+
+    expect(labelled.metadata.labels?.["cluster.x-k8s.io/cluster-name"]).toBe("freelens-capi-healthy");
+    expect(doorsOf([elsewhere, labelled])).toEqual([{ ...door, count: 1 }]);
+  });
+
+  it("leave the door to the MachineDeployments out of the workers of a Cluster that has none, once they were read (SPEC-0009, P5)", () => {
+    const { workers } = detailsOf(["machine-pools"]);
+
+    expect(workers?.rows.map((row) => row.kind)).toContain("MachinePool");
+    expect(workers?.doors.map(({ page }) => page)).toEqual(["machine-pools"]);
+  });
+
+  it("give the door to the MachineDeployments no count while they load and when the view did not read them (SPEC-0009, P5)", () => {
+    for (const doors of [
+      doorsOf([], { pending: ["machineDeployments"] }),
+      doorsOf([], { failures: { machineDeployments: [{ refused: true, message: "forbidden" }] } }),
+    ]) {
+      expect(doors?.map(({ page, count }) => [page, count])).toEqual([["machine-deployments", undefined]]);
+    }
+    // A namespace that the namespace filter does not select is not read (SPEC-0004, P19), whatever the kind.
+    expect(
+      doorsOf([], { loaded: ["freelens-capi-healthy"], filter: [] })?.map(({ page, count }) => [page, count]),
+    ).toEqual([
+      ["machine-deployments", undefined],
+      ["machine-pools", undefined],
+    ]);
+  });
+
+  it("give no door to the MachineDeployments on a cluster that serves none, whose page has no list to open", () => {
+    expect(doorsOf([], {}, false)).toEqual([]);
+  });
+
+  const POOLS_DOOR = {
+    page: "machine-pools",
+    kind: "MachinePool",
+    noun: "MachinePools",
+    namespace: "freelens-capi-machine-pools",
+    cluster: "freelens-capi-machine-pools",
+  };
   const withPools = (change: (pools: Fields[]) => void, options = {}): ClusterDetails => {
     const plain = structuredClone(fixtureSet("machine-pools")) as Fields[];
     const [pool] = plain.filter((object) => object.kind === "MachinePool");
@@ -464,13 +545,13 @@ describe("the sections of the details", () => {
   };
 
   it("count the MachinePools of the Cluster for the door to their page: one, several, and no door with none (SPEC-0010, The page and its sidebar entry)", () => {
-    expect(detailsOf(["machine-pools"]).workers?.poolsLink).toEqual({ ...DOOR, count: 1 });
-    expect(withPools(() => undefined).workers?.poolsLink).toEqual({ ...DOOR, count: 3 });
+    expect(detailsOf(["machine-pools"]).workers?.doors).toEqual([{ ...POOLS_DOOR, count: 1 }]);
+    expect(withPools(() => undefined).workers?.doors).toEqual([{ ...POOLS_DOOR, count: 3 }]);
 
     const none = detailsOf(["healthy"]);
 
     expect(none.workers?.rows.length).toBeGreaterThan(0);
-    expect(none.workers?.poolsLink).toBeUndefined();
+    expect(none.workers?.doors.map(({ page }) => page)).toEqual(["machine-deployments"]);
   });
 
   it("count for the door the MachinePools that the page lists under its chip, by spec.clusterName in the namespace of the Cluster, and never one of another Cluster or of another namespace", () => {
@@ -479,7 +560,7 @@ describe("the sections of the details", () => {
       third.metadata.namespace = "another";
     });
 
-    expect(other.workers?.poolsLink).toEqual({ ...DOOR, count: 1 });
+    expect(other.workers?.doors).toEqual([{ ...POOLS_DOOR, count: 1 }]);
   });
 
   it("keep the section Workers for its door alone, with a MachinePool that names the Cluster and carries no label of it", () => {
@@ -500,7 +581,7 @@ describe("the sections of the details", () => {
       return clusterDetailsOf(clusterPartsOf(index, row, CAPTURE, new StatusMemo()), index, []);
     };
 
-    expect(read(["Cluster", "MachinePool"]).workers).toMatchObject({ rows: [], poolsLink: { ...DOOR, count: 1 } });
+    expect(read(["Cluster", "MachinePool"]).workers).toMatchObject({ rows: [], doors: [{ ...POOLS_DOOR, count: 1 }] });
     // With no pool either, the Cluster has no worker to say anything of.
     expect(read(["Cluster"]).workers).toBeUndefined();
   });
@@ -513,7 +594,7 @@ describe("the sections of the details", () => {
     const outside = detailsOf(["machine-pools"], undefined, { loaded: ["freelens-capi-machine-pools"], filter: [] });
 
     for (const details of [pending, refused, outside]) {
-      expect(details.workers?.poolsLink).toEqual({ ...DOOR, count: undefined });
+      expect(details.workers?.doors.at(-1)).toEqual({ ...POOLS_DOOR, count: undefined });
     }
   });
 
@@ -526,7 +607,7 @@ describe("the sections of the details", () => {
 
     expect(machinePools.items).toHaveLength(1);
     expect(workers).toBeDefined();
-    expect(workers?.poolsLink).toBeUndefined();
+    expect(workers?.doors).toEqual([]);
   });
 
   it("read Provisioned No while the field is unset on a Cluster with a status, and Unknown with none (P27)", () => {

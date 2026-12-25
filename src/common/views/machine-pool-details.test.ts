@@ -906,6 +906,21 @@ describe("Versions (The details, 7; P5)", () => {
       noneWhy: "not written yet",
     });
   });
+
+  it("say why none is reported with the reasons of the list: no status, no replica, or a count with no version", () => {
+    const whyOf = (state: string, replicas: number | undefined) =>
+      onPage(
+        setOf(state, (_objects, pool) => {
+          pool.status.replicas = replicas;
+          pool.status.versions = undefined;
+        }),
+      ).versions.noneWhy;
+
+    expect(whyOf(WITH_MACHINES, undefined)).toBe("not written yet");
+    expect(whyOf(WITH_MACHINES, 0)).toBe("no Machine reports a version");
+    expect(whyOf(WITHOUT_MACHINES, 0)).toBe("no replica reports a version");
+    expect(whyOf(WITHOUT_MACHINES, 2)).toBe("status.versions is not written");
+  });
 });
 
 // What a section says of the object of its reference.

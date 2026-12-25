@@ -31,6 +31,11 @@
 // the extension leave the annotations out of those of the host, and show them in a row of their own, every one but the
 // one that `kubectl apply` writes, whose presence alone they say; the topology names its variables, never their values
 // (SPEC-0005, P20).
+//
+// The kinds that have a page of their own have a door to it, with the filter by the Cluster, in the row List: that of
+// the Machines in the Control plane and in the Workers (SPEC-0008, P2), and after it, in the Workers, those of the
+// MachineDeployments and of the MachinePools (SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry"). The details
+// of the root of the tree have no such row: the tree shows the objects of its Cluster itself.
 
 import { Common, Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
@@ -69,11 +74,12 @@ import type {
   ControlPlaneSection,
   Counter,
   InfrastructureSection,
+  ListDoor,
+  ListPage,
   MachinesLink,
   MessageLineView,
   NetworkSection,
   PartRow,
-  PoolsLink,
   ReadFailureView,
   ReferenceView,
   StatusSection,
@@ -149,38 +155,46 @@ export interface ViewHost {
   // Opens the tree of a Cluster, at a node with its details when one is named, by the address of the page of the tree
   // (SPEC-0005, P2, P3, P5); inside the page of the tree, a node of its Cluster is selected there, with no navigation.
   readonly openTree: (namespace: string, name: string, node?: string) => void;
-  // Opens the details of a Machine on the page of the Machines, through its parameter `details` (SPEC-0008, "Changes
-  // to the approved specs"; SPEC-0004, P6).
+  // Opens the details of a Machine on the page of the Machines, and those of a MachinePool on the page of the
+  // MachinePools, through their parameter `details` (SPEC-0008, "Changes to the approved specs"; SPEC-0010, P14;
+  // SPEC-0004, P6).
   readonly openMachine: (namespace: string, name: string) => void;
-  // Opens the page of the Machines with the filter by a Cluster, through its parameter `cluster` (SPEC-0008, P2).
-  readonly openMachines: (namespace: string, cluster: string) => void;
-  // Opens the details of a MachinePool on the page of the MachinePools, through its parameter `details` (SPEC-0010,
-  // P14; SPEC-0004, P6), and that page with the filter by a Cluster, through its parameter `cluster` (SPEC-0010, "The
-  // page and its sidebar entry").
   readonly openMachinePool: (namespace: string, name: string) => void;
-  readonly openMachinePools: (namespace: string, cluster: string) => void;
+  // Opens the page of a kind with the filter by a Cluster, through its parameter `cluster` (SPEC-0008, P2; SPEC-0009,
+  // P5; SPEC-0010, "The page and its sidebar entry").
+  readonly openList: (page: ListPage, namespace: string, cluster: string) => void;
   // Opens the page of the Machines with the filter by their owner, through its parameter `owner`, alone (SPEC-0009,
   // P10; SPEC-0010, P3, P9).
   readonly openOwnedMachines: (owner: OwnerAddress) => void;
 }
 
+// What a panel in the details of the host gives its view, out of its props, which hold those of the host too.
+export function viewHostOf({
+  openCluster,
+  openTree,
+  openMachine,
+  openMachinePool,
+  openList,
+  openOwnedMachines,
+}: ViewHost): ViewHost {
+  return { openCluster, openTree, openMachine, openMachinePool, openList, openOwnedMachines };
+}
+
 // What a button of the details opens, which it says in its attribute `data-capi-opens`, as the name of a row of the
 // page of the Clusters says its Cluster in `data-capi-cluster` (SPEC-0007, P10): the details of a Cluster, with their
 // address, a node of the tree, with its id, the tree of a Cluster, with the address of the Cluster, the details of a
-// Machine on the page of the Machines, with their address, that page with the filter by a Cluster, with the address
-// of the Cluster (SPEC-0008, P2), the details of a MachinePool on the page of the MachinePools and that page with the
-// filter by a Cluster, with the same two addresses, the page of the Machines with the filter by their owner, with the
-// address of the owner (SPEC-0009, P10; SPEC-0010, "The pass of SPEC-0007"), or the page of the Clusters. It changes
-// nothing that the view shows; the walk of the pass reads it to tell a reference from any other control, and to know
-// what the reference should open.
+// Machine on the page of the Machines or of a MachinePool on the page of the MachinePools, with their address, the
+// page of a kind with the filter by a Cluster, with the address of the Cluster (SPEC-0008, P2; SPEC-0009, P5, P10), the
+// page of the Machines with the filter by their owner, with the address of the owner (SPEC-0009, P10; SPEC-0010, "The
+// pass of SPEC-0007"), or the page of the Clusters. It changes nothing that the view shows; the walk of the pass reads
+// it to tell a reference from any other control, and to know what the reference should open.
 export type Opens =
   | `cluster:${string}`
   | `node:${string}`
   | `tree:${string}`
   | `machine:${string}`
-  | `machines:${string}`
   | `machine-pool:${string}`
-  | `machine-pools:${string}`
+  | `${ListPage}:${string}`
   | `owner:${string}`
   | "page";
 
@@ -902,25 +916,32 @@ export function AnswerView({ answer, tone }: { answer: Answer; tone?: Tone }) {
   );
 }
 
-// What the references to the Machines of a Cluster open where the view is not the tree: the details of one Machine on
-// the page of the Machines, and that page with the filter by the Cluster (SPEC-0008, P2, "Changes to the approved
-// specs"); and what the door to its MachinePools opens, their page with that filter (SPEC-0010, "The page and its
-// sidebar entry"). The tree gives none: it shows the objects of its Cluster itself, and keeps its nodes (SPEC-0005,
-// P5).
-type MachineDoors = Pick<ViewHost, "openMachine" | "openMachines" | "openMachinePools">;
+// What the references to the Machines of a Cluster open where the view is not the tree, the details of one Machine on
+// the page of the Machines, and what its doors open, that page and those of the other kinds with the filter by the
+// Cluster (SPEC-0008, P2, "Changes to the approved specs"; SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry").
+// The tree gives none: it shows the objects of its Cluster itself, and keeps its nodes (SPEC-0005, P5).
+type PageDoors = Pick<ViewHost, "openMachine" | "openList">;
+
+// How many objects a door opens, in words: "<n> <objects>", "1 <object>", or the objects alone while the view does not
+// know how many it read.
+function countedWords(count: number | undefined, one: string, many: string): string {
+  if (count === undefined) return many;
+  return count === 1 ? `1 ${one}` : `${count} ${many}`;
+}
 
 // The link of a part of a Cluster to the page of the Machines with the filter by the Cluster (SPEC-0008, P2): "n
 // Machines", or "Machines" while the view does not know how many it read; a button, never a link, as every reference
-// to a view of the extension is (SPEC-0004, P13). The doors to the other lists of the part follow it, in the same row.
+// to a view of the extension is (SPEC-0004, P13). The doors to the pages of the other kinds, its children, follow it on
+// its line (SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry").
 function MachinesLinkRow({
   link,
   testId,
-  openMachines,
+  openList,
   children,
 }: {
   link: MachinesLink;
   testId: string;
-  openMachines: ViewHost["openMachines"];
+  openList: ViewHost["openList"];
   children?: ReactNode;
 }) {
   const { namespace, cluster, count } = link;
@@ -928,40 +949,37 @@ function MachinesLinkRow({
   return (
     <DrawerItem name="List">
       <TextButton
-        onOpen={() => openMachines(namespace, cluster)}
+        onOpen={() => openList("machines", namespace, cluster)}
         opens={`machines:${detailsAddressOf(namespace, cluster)}`}
         testId={testId}
       >
-        {count === undefined ? "Machines" : count === 1 ? "1 Machine" : `${count} Machines`}
+        {countedWords(count, "Machine", "Machines")}
       </TextButton>
       {children}
     </DrawerItem>
   );
 }
 
-// The door of the workers of a Cluster to the page of the MachinePools with the filter by the Cluster, worded as the
-// link to the Machines is, on a line of its own, with a label that says what it opens (SPEC-0010, "The page and its
-// sidebar entry", "Keyboard and focus").
-function PoolsDoor({
-  link: { namespace, cluster, count },
-  openMachinePools,
-}: {
-  link: PoolsLink;
-  openMachinePools: ViewHost["openMachinePools"];
-}) {
-  const words = count === undefined ? "MachinePools" : count === 1 ? "1 MachinePool" : `${count} MachinePools`;
+// A door of the Workers to the page of a kind with the filter by the Cluster (SPEC-0009, P5; SPEC-0010, "The page and
+// its sidebar entry"), worded as the link to the Machines that it follows: "n MachineDeployments", or the kind with no
+// number while the view does not know how many it read. Its label says those words and the Cluster (SPEC-0009,
+// "Keyboard and focus").
+function ListDoorView({ door, openList }: { door: ListDoor; openList: ViewHost["openList"] }) {
+  const { page, kind, noun, namespace, cluster, count } = door;
+  const words = countedWords(count, kind, noun);
 
   return (
-    <div>
+    <>
+      {", "}
       <TextButton
-        onOpen={() => openMachinePools(namespace, cluster)}
-        opens={`machine-pools:${detailsAddressOf(namespace, cluster)}`}
-        testId="capi-details-workers-machine-pools-link"
+        onOpen={() => openList(page, namespace, cluster)}
+        opens={`${page}:${detailsAddressOf(namespace, cluster)}`}
+        testId={`capi-details-workers-${page}-link`}
         label={`Open the ${words} of Cluster ${cluster}`}
       >
         {words}
       </TextButton>
-    </div>
+    </>
   );
 }
 
@@ -1076,7 +1094,7 @@ function ControlPlaneView({
 }: {
   section: ControlPlaneSection;
   openNode: (node: string) => void;
-  machines: MachineDoors | undefined;
+  machines: PageDoors | undefined;
 }) {
   const rows = section.machines;
 
@@ -1112,7 +1130,7 @@ function ControlPlaneView({
         <MachinesLinkRow
           link={section.machinesLink}
           testId="capi-details-control-plane-machines-link"
-          openMachines={machines.openMachines}
+          openList={machines.openList}
         />
       )}
       <VersionsRow
@@ -1143,7 +1161,7 @@ function WorkersView({
 }: {
   section: WorkersSection;
   openNode: (node: string) => void;
-  machines: MachineDoors | undefined;
+  machines: PageDoors | undefined;
 }) {
   return (
     <div data-testid="capi-details-section-workers">
@@ -1153,11 +1171,11 @@ function WorkersView({
         <MachinesLinkRow
           link={section.machinesLink}
           testId="capi-details-workers-machines-link"
-          openMachines={machines.openMachines}
+          openList={machines.openList}
         >
-          {section.poolsLink === undefined ? null : (
-            <PoolsDoor link={section.poolsLink} openMachinePools={machines.openMachinePools} />
-          )}
+          {section.doors.map((door) => (
+            <ListDoorView key={door.page} door={door} openList={machines.openList} />
+          ))}
         </MachinesLinkRow>
       )}
       <VersionsRow versions={section.versions} />
@@ -1516,7 +1534,7 @@ const ClusterContent = observer(({ source, namespace, name, cluster, host, metad
   // The Machines and the MachinePools on their pages, from the details of the page and of the panel; the details of the
   // root of the tree give no way to those pages, since the tree shows the objects of its Cluster and keeps its nodes
   // (SPEC-0008, P2, "Changes to the approved specs"; SPEC-0010, "The page and its sidebar entry"; SPEC-0005, P5).
-  const machines: MachineDoors | undefined = inTree === true ? undefined : host;
+  const machines: PageDoors | undefined = inTree === true ? undefined : host;
   const links: MessageLinks = {
     target: (kind, subject) => subjectTarget(details, kind, subject),
     openCluster: host.openCluster,
@@ -1641,46 +1659,19 @@ export const SourcedClusterView = observer((props: Omit<ClusterViewProps, "sourc
   return <OwnClusterView key={detailsAddressOf(view.namespace, view.name)} {...view} />;
 });
 
-export interface ClusterPanelProps extends Renderer.Component.KubeObjectDetailsProps<Cluster> {
-  readonly openCluster: ViewHost["openCluster"];
-  readonly openTree: ViewHost["openTree"];
-  readonly openMachine: ViewHost["openMachine"];
-  readonly openMachines: ViewHost["openMachines"];
-  readonly openMachinePool: ViewHost["openMachinePool"];
-  readonly openMachinePools: ViewHost["openMachinePools"];
-  readonly openOwnedMachines: ViewHost["openOwnedMachines"];
-}
+export interface ClusterPanelProps extends Renderer.Component.KubeObjectDetailsProps<Cluster>, ViewHost {}
 
 // The panel in the details of the host (P16): the same content, after the metadata of the host, without them. It
 // reads the namespace and the name of the object that the host hands it, and shows the Cluster from its reads. Its row
 // Tree and its references to the objects of Cluster API open the page of the tree with the navigation of the
 // extension, which builds the address of the page from its parameters alone, so the details of the host close as the
-// tree opens (SPEC-0005, P3); its references to the Machines open their page the same way (SPEC-0008, P2), and so does
-// its door to the MachinePools of the Cluster (SPEC-0010, "The page and its sidebar entry").
-export const ClusterPanel = observer(
-  ({
-    object,
-    openCluster,
-    openTree,
-    openMachine,
-    openMachines,
-    openMachinePool,
-    openMachinePools,
-    openOwnedMachines,
-  }: ClusterPanelProps) => (
-    <SourcedClusterView
-      namespace={object.getNs() ?? ""}
-      name={object.getName()}
-      host={{
-        openCluster,
-        openTree,
-        openMachine,
-        openMachines,
-        openMachinePool,
-        openMachinePools,
-        openOwnedMachines,
-      }}
-      metadata={false}
-    />
-  ),
-);
+// tree opens (SPEC-0005, P3); its references to the Machines and its doors to the pages of the kinds open those pages
+// the same way (SPEC-0008, P2; SPEC-0009, P5; SPEC-0010, "The page and its sidebar entry").
+export const ClusterPanel = observer(({ object, ...props }: ClusterPanelProps) => (
+  <SourcedClusterView
+    namespace={object.getNs() ?? ""}
+    name={object.getName()}
+    host={viewHostOf(props)}
+    metadata={false}
+  />
+));

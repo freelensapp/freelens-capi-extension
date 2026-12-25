@@ -39,7 +39,6 @@
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
 import { useContext, useEffect, useRef, useState } from "react";
-import { annotationsOf } from "../../common/views/annotations";
 import { readFailuresOf, weightTone } from "../../common/views/cluster-details";
 import { clusterViewOf } from "../../common/views/cluster-view";
 import { machineRowOf, StatusMemo } from "../../common/views/context";
@@ -58,16 +57,15 @@ import { mountedPageSource, readsNamespace } from "../reads/cluster-source";
 import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
 import {
-  AnnotationsRow,
   ConditionsView,
   Deprecated,
-  HostMeta,
   Lines,
   Marks,
   Pending,
   Section,
   TextButton,
   ViewState,
+  viewHostOf,
 } from "./cluster-details-v1beta2";
 import { NodeStatusView } from "./node-status";
 import {
@@ -77,12 +75,15 @@ import {
   duration,
   instantOf,
   KeptAt,
+  MetadataView,
   ReferenceSectionView,
   Refusal,
   useClock,
 } from "./reference-sections";
 
-import type { KubeObjectData, MachineObject } from "../../common/status/index";
+import type { ReactNode } from "react";
+
+import type { MachineObject } from "../../common/status/index";
 import type { Time, Tone } from "../../common/views/cluster-cells";
 import type { ReadFailureView } from "../../common/views/cluster-details";
 import type { ContextIndex, KindObjects, MachineRow, ProviderKindObjects } from "../../common/views/context";
@@ -104,10 +105,10 @@ import type { Machine } from "../api/machine/machine-v1beta2";
 import type { ClusterSource } from "../reads/cluster-source";
 import type { MessageLinks, Opens, ViewHost } from "./cluster-details-v1beta2";
 import type { ProvidersOfNode } from "./node-status";
-import type { DetailsKind } from "./reference-sections";
+import type { DetailsKind, OwnerReference } from "./reference-sections";
 
 const {
-  Component: { DrawerItem, DrawerTitle, ErrorBoundary, NamespaceSelectBadge, WithTooltip },
+  Component: { DrawerItem, DrawerTitle, ErrorBoundary, WithTooltip },
 } = Renderer;
 
 const CORE = "cluster.x-k8s.io";
@@ -824,44 +825,18 @@ export interface MachineViewProps {
   readonly metadata: boolean;
 }
 
-// The metadata of the host, with the namespace as its badge, the owners where the host puts them, the owner that the
-// view read the link of the section Place and the others text ("The details", 1; SPEC-0004, P32; SPEC-0005, P5;
-// SPEC-0010, P14), and the annotations in a row of their own, after the labels (SPEC-0005, P20).
-function MetadataView({ object, owner, links }: { object: Machine; owner: OwnerRead; links: MachineLinks }) {
-  const owners = object.getOwnerRefs();
-  const namespace = object.getNs();
-
-  return (
-    <div data-testid="capi-details-section-metadata">
-      <HostMeta object={object} shown={["creationTimestamp", "deletionTimestamp", "name"]} />
-      {namespace === undefined ? null : (
-        <DrawerItem name="Namespace" data-testid="capi-details-namespace">
-          <NamespaceSelectBadge namespace={namespace} />
-        </DrawerItem>
-      )}
-      <HostMeta object={object} shown={["labels"]} />
-      <AnnotationsRow annotations={annotationsOf(object as unknown as KubeObjectData)} />
-      <HostMeta object={object} shown={["finalizers"]} />
-      {owners.length === 0 ? null : (
-        <DrawerItem name="Controlled By" data-testid="capi-details-owners">
-          {owners.map((reference) => (
-            <p key={`${reference.kind}/${reference.name}`}>
-              {`${reference.kind} `}
-              {owner.state === "found" &&
-              owner.kind === reference.kind &&
-              owner.name === reference.name &&
-              reference.apiVersion.startsWith(`${owner.group}/`) ? (
-                <OwnerButton owner={owner} links={links} />
-              ) : (
-                reference.name
-              )}
-            </p>
-          ))}
-        </DrawerItem>
-      )}
-      <HostMeta object={object} shown={["managedFields"]} />
-    </div>
-  );
+// The name of an owner in the metadata of the host: the owner that the view read, the link of the section Place, and any
+// other text ("The details", 1; SPEC-0004, P32; SPEC-0005, P5; SPEC-0010, P14).
+function ownerNameOf(owner: OwnerRead, links: MachineLinks): (reference: OwnerReference) => ReactNode {
+  return ({ apiVersion, kind, name }) =>
+    owner.state === "found" &&
+    owner.kind === kind &&
+    owner.name === name &&
+    apiVersion.startsWith(`${owner.group}/`) ? (
+      <OwnerButton owner={owner} links={links} />
+    ) : (
+      name
+    );
 }
 
 // What a view showed of its Machine, kept for a Machine that is not there any more.
@@ -947,7 +922,10 @@ export const MachineView = observer(({ source, namespace, name, host, metadata }
           ) : null}
           {metadata ? (
             <Section resetKey={versionOf(row.machine)}>
-              <MetadataView object={row.machine as unknown as Machine} owner={details.place.owner} links={links} />
+              <MetadataView
+                object={row.machine as unknown as Machine}
+                ownerName={ownerNameOf(details.place.owner, links)}
+              />
             </Section>
           ) : null}
           <MachineSections
@@ -1006,45 +984,18 @@ export const SourcedMachineView = observer((props: Omit<MachineViewProps, "sourc
   return <OwnMachineView key={key} {...view} />;
 });
 
-export interface MachinePanelProps extends Renderer.Component.KubeObjectDetailsProps<Machine> {
-  readonly openCluster: ViewHost["openCluster"];
-  readonly openTree: ViewHost["openTree"];
-  readonly openMachine: ViewHost["openMachine"];
-  readonly openMachines: ViewHost["openMachines"];
-  readonly openMachinePool: ViewHost["openMachinePool"];
-  readonly openMachinePools: ViewHost["openMachinePools"];
-  readonly openOwnedMachines: ViewHost["openOwnedMachines"];
-}
+export interface MachinePanelProps extends Renderer.Component.KubeObjectDetailsProps<Machine>, ViewHost {}
 
 // The panel in the details of the host (SPEC-0004, P16, S5): the same content, after the metadata of the host,
 // without them. It reads the namespace and the name of the object that the host hands it, and shows the Machine from
 // its reads, never that object, which the host follows only while a subscription of its own covers its namespace (P7).
 // Its references to the views of the extension open them with the navigation of the extension, so the details of the
 // host close as they open.
-export const MachinePanel = observer(
-  ({
-    object,
-    openCluster,
-    openTree,
-    openMachine,
-    openMachines,
-    openMachinePool,
-    openMachinePools,
-    openOwnedMachines,
-  }: MachinePanelProps) => (
-    <SourcedMachineView
-      namespace={object.getNs() ?? ""}
-      name={object.getName()}
-      host={{
-        openCluster,
-        openTree,
-        openMachine,
-        openMachines,
-        openMachinePool,
-        openMachinePools,
-        openOwnedMachines,
-      }}
-      metadata={false}
-    />
-  ),
-);
+export const MachinePanel = observer(({ object, ...props }: MachinePanelProps) => (
+  <SourcedMachineView
+    namespace={object.getNs() ?? ""}
+    name={object.getName()}
+    host={viewHostOf(props)}
+    metadata={false}
+  />
+));

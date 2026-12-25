@@ -16,6 +16,7 @@ import {
 import { READ_NO_DEPLOYMENT } from "../../../test/provider-sources";
 import { at } from "../../../test/status-objects";
 import { treeSourceOf } from "../../../test/tree-sources";
+import { viewHostOfMocks } from "../../../test/view-host";
 import { hostObjects } from "../../../test/view-sources";
 import { buildTree, evaluateTree, indexTree } from "../../common/views/cluster-tree";
 import { indexContext, machinePoolRowOf, StatusMemo } from "../../common/views/context";
@@ -162,20 +163,8 @@ function sourceOf(view: View, reads: ReadsState = view.reads): MachinePoolSource
   };
 }
 
-function hostOf() {
-  return {
-    openCluster: vi.fn<ViewHost["openCluster"]>(),
-    openTree: vi.fn<ViewHost["openTree"]>(),
-    openMachine: vi.fn<ViewHost["openMachine"]>(),
-    openMachines: vi.fn<ViewHost["openMachines"]>(),
-    openMachinePool: vi.fn<ViewHost["openMachinePool"]>(),
-    openMachinePools: vi.fn<ViewHost["openMachinePools"]>(),
-    openOwnedMachines: vi.fn<ViewHost["openOwnedMachines"]>(),
-  } satisfies ViewHost;
-}
-
 // The details of the extension over the list of the page, with the metadata, from the reads of the page.
-function page(view: View, viewHost: ViewHost = hostOf()) {
+function page(view: View, viewHost: ViewHost = viewHostOfMocks()) {
   return render(
     <MachinePoolView
       source={sourceOf(view)}
@@ -203,7 +192,7 @@ function pageAt(resourceVersion: string) {
         source={sourceOf(view)}
         namespace={view.namespace}
         name={view.name}
-        host={hostOf()}
+        host={viewHostOfMocks()}
         metadata={true}
       />
       <p>the list</p>
@@ -704,7 +693,7 @@ describe("the Status section (SPEC-0010, The details, 2; P4, P9, P15)", () => {
   it("names a Machine of the pool that is not Ready as a button to its details on the page of the Machines, and to its node in the tree (P9)", () => {
     const view = viewOf(WITH_MACHINES);
     const name = machinesOf(view.held as unknown as Writable[])[0].metadata.name as string;
-    const viewHost = hostOf();
+    const viewHost = viewHostOfMocks();
     const { unmount } = page(view, viewHost);
     const button = within(screen.getByTestId("capi-details-issue")).getByRole("button");
 
@@ -729,7 +718,7 @@ describe("the Status section (SPEC-0010, The details, 2; P4, P9, P15)", () => {
 
 describe("the sections Place and Replicas (SPEC-0010, The details, 3 and 4; P7)", () => {
   it("open the Cluster of the pool from the metadata, from its row and from who sets the replicas, each a button", () => {
-    const viewHost = hostOf();
+    const viewHost = viewHostOfMocks();
 
     page(viewOf(WITH_MACHINES), viewHost);
     for (const testId of ["capi-details-owners", "capi-machine-pool-place-cluster", "capi-machine-pool-set-by"]) {
@@ -945,7 +934,7 @@ describe("the section Machines (SPEC-0010, The details, 6; P9)", () => {
 
   it("counts them by their health in a button that opens the page of the Machines with the owner alone, on the page, and in text in the tree", () => {
     const view = viewOf(WITH_MACHINES, three);
-    const viewHost = hostOf();
+    const viewHost = viewHostOfMocks();
     const { unmount } = page(view, viewHost);
     const button = screen.getByTestId("capi-machine-pool-open-machines");
 
@@ -958,7 +947,7 @@ describe("the section Machines (SPEC-0010, The details, 6; P9)", () => {
     expect(viewHost.openOwnedMachines.mock.calls).toEqual([
       [{ group: CORE, kind: "MachinePool", namespace: POOLS, name: POOL }],
     ]);
-    expect(viewHost.openMachines).not.toHaveBeenCalled();
+    expect(viewHost.openList).not.toHaveBeenCalled();
     unmount();
 
     inTree(view);
@@ -1055,7 +1044,7 @@ describe("the sections Bootstrap and Infrastructure (SPEC-0010, The details, 8 a
     `?kube-details=${encodeURIComponent(`/apis/test/${kind}/${POOLS}/${name}`)}`;
 
   it("open the node of a KubeadmConfig in the tree of the Cluster, never the details of the host, with no mark of it on the page, and link the infrastructure pool to the details of the host, with its mark", () => {
-    const viewHost = hostOf();
+    const viewHost = viewHostOfMocks();
     const { unmount } = page(viewOf(WITH_MACHINES), viewHost);
     const config = within(screen.getByTestId("capi-machine-pool-bootstrap-reference")).getByRole("button");
 
@@ -1306,7 +1295,7 @@ describe("the shared sections in the page, a view with stores of its own, the pa
     // The panel in the details of the host, from the reads of the page that is mounted, without the metadata, which the
     // host shows above it.
     const withdraw = published(sourceOf(view));
-    const panel = panelOf(view, hostOf());
+    const panel = panelOf(view, viewHostOfMocks());
 
     await settle();
     expect(screen.queryByTestId(SECTIONS.metadata)).toBeNull();
@@ -1321,7 +1310,7 @@ describe("the shared sections in the page, a view with stores of its own, the pa
     // The same panel with no page mounted: its stores of its own, on the namespace of the pool.
     serveObjects(view);
 
-    const own = panelOf(view, hostOf());
+    const own = panelOf(view, viewHostOfMocks());
 
     await settle();
     // The line of the read of the providers of the frame, which a view with stores of its own holds, is no word of the
@@ -1367,7 +1356,7 @@ describe("the shared sections in the page, a view with stores of its own, the pa
     expect(targetsBySection(ofPage.container)).toEqual({ metadata: [cluster], ...shared });
     ofPage.unmount();
 
-    const viewHost = hostOf();
+    const viewHost = viewHostOfMocks();
     const withdraw = published(sourceOf(view));
     const panel = panelOf(view, viewHost);
 
@@ -1417,7 +1406,7 @@ describe("the shared sections in the page, a view with stores of its own, the pa
 
     published(sourceOf(view));
     for (const shown of [page, panelOf]) {
-      const viewHost = hostOf();
+      const viewHost = viewHostOfMocks();
       const { unmount } = shown(view, viewHost);
 
       await settle();
@@ -1438,7 +1427,7 @@ describe("the shared sections in the page, a view with stores of its own, the pa
     const built = host.builtStores.length;
 
     serveObjects(view);
-    panelOf(view, hostOf());
+    panelOf(view, viewHostOfMocks());
     await settle();
 
     const kinds = (host.builtStores.slice(built) as { api: { kind: string } }[]).map((store) => store.api.kind);
@@ -1457,7 +1446,7 @@ describe("whose reads a view of one MachinePool takes (SPEC-0010, The reads)", (
   async function takesReadsOf(source: Parameters<typeof publishPageSource>[0]): Promise<boolean> {
     const withdraw = published(source);
     const { unmount } = render(
-      <SourcedMachinePoolView namespace={POOLS} name={POOL} host={hostOf()} metadata={false} />,
+      <SourcedMachinePoolView namespace={POOLS} name={POOL} host={viewHostOfMocks()} metadata={false} />,
     );
 
     await settle();
@@ -1523,7 +1512,13 @@ describe("whose reads a view of one MachinePool takes (SPEC-0010, The reads)", (
       objects.push(other);
     });
     const of = (name: string) => (
-      <SourcedMachinePoolView namespace={POOLS} name={name} host={hostOf()} metadata={false} page={sourceOf(view)} />
+      <SourcedMachinePoolView
+        namespace={POOLS}
+        name={name}
+        host={viewHostOfMocks()}
+        metadata={false}
+        page={sourceOf(view)}
+      />
     );
     const { rerender } = render(of(POOL));
 
@@ -1539,7 +1534,7 @@ describe("whose reads a view of one MachinePool takes (SPEC-0010, The reads)", (
 
 describe("the states of a view of one MachinePool (SPEC-0010, The states that are not the happy one)", () => {
   const of = (source: MachinePoolSource, name = POOL) => (
-    <MachinePoolView source={source} namespace={POOLS} name={name} host={hostOf()} metadata={true} />
+    <MachinePoolView source={source} namespace={POOLS} name={name} host={viewHostOfMocks()} metadata={true} />
   );
 
   it("keeps what it showed of a pool that is not there any more, with a line that says so, and nothing of it for another address, which its namespace, which was read, does not hold", () => {

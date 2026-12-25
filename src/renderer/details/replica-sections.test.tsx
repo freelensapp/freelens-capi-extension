@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { templateFieldsOf, templateRows } from "../../common/views/replica-sections";
 import { ReplicasSectionView, TemplateRowsView, TemplateSectionView } from "./replica-sections";
 
-import type { ReplicasSetBy } from "../../common/views/replica-sections";
+import type { ReplicasSetBy } from "../../common/views/replica-cells";
 
 // What the components of the module of SPEC-0010, P2 give the kinds that no view of the repository draws yet, as their
 // specs take them: the answer to who sets the replicas of a MachineSet, its controller (SPEC-0009, P8), and the rows of

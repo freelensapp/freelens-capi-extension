@@ -2971,7 +2971,8 @@ M2, each for the review of the milestone:
   of the facts that the details of that node had.
 - **The module of P2 takes data, and no object of a kind.**
   `src/common/views/replica-sections.ts` is given the counters with their
-  tooltips, the answers of P7, the versions and the fields of a template. One
+  tooltips, the versions and the fields of a template, and its component the
+  answers of P7. One
   function of it reads those fields from the metadata and the spec of a
   template, whatever the place that holds the two: `spec.template` of the three
   kinds of P2, `spec.machineTemplate` of a KubeadmControlPlane (SPEC-0011), and
@@ -2981,8 +2982,10 @@ M2, each for the review of the milestone:
   differ by kind are a record on the kind, so that a kind that joins it fails
   the type check until its words are there. An answer of P7 names what it
   opens, the Cluster whose topology sets the number or the controller of the
-  object, for the MachineSets of SPEC-0009, and the caller gives the reason of
-  an N/A among the versions reported, which is not one for every kind. The row
+  object, for the MachineSets of SPEC-0009. The reason of an N/A among the
+  versions reported came from the caller, "not written yet" for every pool: it
+  is now the one of the cells, by the current count (SPEC-0009, "Notes and
+  deviations"; "One set of rules", below). The row
   Topology of Place is of the module too, since every kind with replicas has it
   (P1; SPEC-0009, P7).
 - **What the component of P2 draws for the specs that follow.** The rows of a
@@ -3001,12 +3004,11 @@ M2, each for the review of the milestone:
 - **Who sets the replicas, in the cases of the module of P2.** "Tests" gives the
   functions of the module a MachineSet and a MachineDeployment of the fixtures
   too, and `src/common/views/replica-sections.test.ts` does so for the counters,
-  the versions and the template. The answers to who sets the replicas come from
-  the caller, and no function reads those of the two kinds yet, so a case for
-  them would write the answer that it expects: the file reads them of the pool
-  alone, through `replicasSetBy` of `src/common/views/machine-pool-cells.ts`,
-  and the answers of the other two get their cases with the function that
-  SPEC-0009 brings (SPEC-0009, P8).
+  the versions and the template. The answers to who sets the replicas are those
+  of a pool, through `replicasSetBy` of `src/common/views/machine-pool-cells.ts`,
+  and of a MachineDeployment, through `replicasSetByTopology` of
+  `src/common/views/replica-cells.ts`; those of a MachineSet get their cases
+  with the function that its page brings (SPEC-0009, P8).
 - **The sentences that the spec describes and does not word.** They are in
   `REPLICA_DETAIL_WORDS` and `MACHINE_POOL_DETAIL_WORDS` of
   `src/common/views/words.ts`. For a pool that is deleting, in the section
@@ -3146,16 +3148,19 @@ M2, each for the review of the milestone:
   or says that there are none. The words of a namespace held back, and the
   spinner while it loads, are those of the filter by Cluster.
 - **The doors to a pool, to the pools of a Cluster and to the Machines of a
-  pool.** They are three required members of what a view is given to open the
-  others, made by one function, `poolDoors` of
+  pool.** They are required members of what a view is given to open the
+  others, made by one function, `viewDoors` of
   `src/renderer/pages/view-doors.ts`, so that a view that does not give them
-  fails the type check. Each opens its page with the one parameter that it
+  fails the type check. The one to the pools of a Cluster is the one to the list
+  of any kind, `openList`, which SPEC-0009 brought (SPEC-0009, P5). Each opens
+  its page with the one parameter that it
   names, so the count of P9 clears a filter by Cluster and the details that
   were open on the page of the Machines; the page of the MachinePools opens the
   details of a pool with its own parameter, and keeps its filter.
-- **The door "n MachinePools" of the details of a Cluster.** It stands on a
-  line of its own in the row List of the Workers, under the link to the
-  Machines, and its number is that of the rows that it opens, the pools of the
+- **The door "n MachinePools" of the details of a Cluster.** It stands in the
+  row List of the Workers, after the link to the Machines and the door to the
+  MachineDeployments, on the same line, after a comma, as SPEC-0009 has that
+  door, and its number is that of the rows that it opens, the pools of the
   namespace whose `spec.clusterName` names the Cluster. The label of one is
   "Open the 1 MachinePool of Cluster <name>". A cluster that does not serve the
   kind has no door, since the page has no list to open, and the section Workers
@@ -3215,3 +3220,47 @@ M2, each for the review of the milestone:
   annotations of P7, several versions reported, `failureDomains` or a bootstrap
   config of another provider: the cases of those states use objects made in the
   tests, until the set of P12 comes with the third pull request.
+
+Decided while joining this pull request with the second one of SPEC-0009, which
+was written at the same time from the same page of the MachinePools, and not by
+the maintainer, under the delegation for M2, each for the review of the
+milestone:
+
+- **One set of rules for the replicas and the versions.** Who sets the
+  replicas, with the bounds of an autoscaler, the counters with the word of
+  what they count, "not written yet", the versions reported and why there is
+  none are functions of `src/common/views/replica-cells.ts`, for the cells of
+  the lists and for the sections of the details of every kind with replicas;
+  `src/common/views/replica-sections.ts` keeps the rows of the sections. An
+  answer names what it opens, as P7 asks, in the cells too, which open nothing.
+  The row Reported of the details of a MachinePool says why no version is
+  reported as the tooltip of its cell does, by `status.replicas`: "not written
+  yet" while that count is not written, "no Machine reports a version", or "no
+  replica reports a version", at 0, and "status.versions is not written" past 0
+  (SPEC-0009, "Notes and deviations"). It said "not written yet" for each.
+- **One way to the list of a kind.** The doors of the details of a Cluster to
+  the Machines, to the MachineDeployments and to the MachinePools take one way,
+  `openList` of `ViewHost`, with the id of the page, and one table,
+  `DOOR_KINDS` of `src/common/views/cluster-details.ts`, says for each kind its
+  noun and the objects that its door counts, by the rule by which the page
+  filters its rows (`src/common/views/cluster-filter.ts`). The doors stand on
+  one line, after a comma, as SPEC-0009 had its own, and no longer each on a
+  line of its own, as this spec had it; a cluster that does not serve a kind
+  has no door to it, as this spec had it, and no longer a door with no number,
+  as SPEC-0009 had it, since the page has no list to open; and the section
+  Workers stays for a door alone, whichever kind it counts.
+- **One frame for the drawers.** `src/renderer/details/details-drawer.tsx` holds
+  the title, the error boundary, the words of a value that names no object and
+  the focus given back, for the drawer of the MachinePools and for the shell of
+  the kinds whose whole details are not there yet
+  (`src/renderer/details/kind-details-drawer.tsx`), and takes the address of the
+  object as its page writes it, whatever its form. The metadata of the host are
+  one component, `MetadataView` of `src/renderer/details/reference-sections.tsx`,
+  for a Machine, for a MachinePool and for that shell. The drawers of a Cluster
+  and of a Machine keep the frame that they had on `main`.
+- **One model for the pages.** The page of the MachinePools takes from
+  `src/renderer/pages/kind-list.tsx` the model of its list, the effects of its
+  reads and the header of the list, as the page of the Machines does, whose two
+  chips stand in that header as one. When a view evaluates the model again is
+  one function, `nextChangeOf` of `src/common/views/next-change.ts`, for those
+  pages and for the details of a pool.

@@ -1,27 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { fixtureSet, ofKind } from "../../../test/fixture-sets";
-import { COUNTERS, replicasSetBy } from "./machine-pool-cells";
-import { countOf, fieldsOf } from "./objects";
+import { replicasSetBy } from "./machine-pool-cells";
+import { fieldsOf } from "./objects";
 import {
   answerTexts,
-  counterRows,
+  countersOf,
+  MACHINE_DEPLOYMENT_WORKERS,
+  replicasSetByTopology,
   reportedVersions,
-  templateFieldsOf,
-  templateRows,
-  topologyRow,
-  versionRows,
   versionsDiffer,
+  versionsOf,
   versionText,
-} from "./replica-sections";
+} from "./replica-cells";
+import { counterRows, templateFieldsOf, templateRows, topologyRow, versionRows } from "./replica-sections";
 
 import type { ClusterObject, KubeObjectData } from "../status/index";
 import type { TemplateFields, TemplateKind, TemplateRow } from "./replica-sections";
 
 // The cases of SPEC-0010, "Tests", "Unit", `replica-sections.test.ts` (P2): the four groups of rows, for a MachinePool
 // and, by the same functions, for a MachineSet and a MachineDeployment of the fixtures of SPEC-0002, the kinds that
-// SPEC-0009 gives them, but for who sets the replicas, read of the pool alone until SPEC-0009 brings the function that
-// answers for the other two ("Notes and deviations"); the format of each row of the template, set and unset; and the
-// words of each kind. A value that the fixtures do not hold is written by the case.
+// SPEC-0009 gives them, but for who sets the replicas of a MachineSet, whose function comes with its list ("Notes and
+// deviations"); the format of each row of the template, set and unset; and the words of each kind. A value that the
+// fixtures do not hold is written by the case. The rules under the rows, of `replica-cells.ts`, are read here as the
+// rows take them.
 
 function objectOf(state: string, kind: string): KubeObjectData {
   const [object] = ofKind<KubeObjectData>(fixtureSet(state), kind);
@@ -64,11 +65,7 @@ describe("the rows of the counters (SPEC-0010, The details, 4; P4)", () => {
     "of a %s of the fixtures: the five that the project writes on every kind with replicas",
     (kind, object) => {
       const rows = counterRows(
-        COUNTERS.map(([label, part, field]) => ({
-          label,
-          count: countOf(fieldsOf(object[part])?.[field]),
-          tooltip: [],
-        })),
+        countersOf(object, "Machines").map(({ label, count }) => ({ label, count, tooltip: [] })),
         "Machines",
       );
 
@@ -127,6 +124,14 @@ describe("the answers to who sets the replicas (SPEC-0009, P8; SPEC-0010, P7)", 
     expect(answerTexts(answers)).toEqual(["set by the topology of its Cluster"]);
   });
 
+  it("of a MachineDeployment of the fixtures are read by the same rule, from the workers of its kind", () => {
+    const [, , [, deployment]] = KINDS;
+    const cluster = { object: objectOf("healthy", "Cluster") as ClusterObject };
+    const { answers } = replicasSetByTopology(deployment, cluster, MACHINE_DEPLOYMENT_WORKERS);
+
+    expect(answers).toEqual([{ text: "set by the topology of its Cluster", tooltip: [], target: "cluster" }]);
+  });
+
   it("are read in one line, joined by a comma, with no full stop before the comma and one kept at the end", () => {
     const notRead = { text: "Not read.", tooltip: [] };
     const outside = { text: "set outside Cluster API", tooltip: [] };
@@ -139,12 +144,7 @@ describe("the answers to who sets the replicas (SPEC-0009, P8; SPEC-0010, P7)", 
 
 describe("the rows of the versions (SPEC-0010, The details, 7; P5)", () => {
   it.each(KINDS)("of a %s of the fixtures: the one wanted, and the one reported with its count", (_kind, object) => {
-    const rows = versionRows({
-      wanted: fieldsOf(templateOf(object)?.spec)?.version,
-      versions: fieldsOf(object.status)?.versions,
-      word: "Machines",
-      noneWhy: "not written yet",
-    });
+    const rows = versionRows(versionsOf(object, "Machines"));
 
     expect(rows.wanted).toEqual({ text: "v1.37.0", tooltip: undefined });
     expect(rows.reported[0]?.text).toMatch(/^v1\.37\.0: \d+ Machines?$/);

@@ -21,7 +21,7 @@ import { machineDetailsOf } from "../../common/views/machine-details";
 import { mountedPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
 import { COLUMNS, MachinePageSource, MachinesPage, TABLE_ID } from "./machines-page-v1beta2";
-import { poolDoors } from "./view-doors";
+import { viewDoors } from "./view-doors";
 
 import type { Renderer as Extensions } from "@freelensapp/extensions";
 
@@ -1657,10 +1657,10 @@ describe("the filter by the owner of the Machines (SPEC-0010, P3; SPEC-0009, P10
 
 describe("the doors to the MachinePools and to the Machines of an owner (SPEC-0010, P3, P9, P14; view-doors.ts)", () => {
   it("each open one page with one parameter, which clears the others of that page, and one entry of the history", () => {
-    const doors = poolDoors(EXTENSION);
+    const doors = viewDoors(EXTENSION);
 
     doors.openMachinePool("team-a", "blue");
-    doors.openMachinePools("team-a", "prod");
+    doors.openList("machine-pools", "team-a", "prod");
     doors.openOwnedMachines({ group: "cluster.x-k8s.io", kind: "MachinePool", namespace: "team-a", name: "blue" });
 
     expect(host.navigateExtension.mock.calls).toEqual([

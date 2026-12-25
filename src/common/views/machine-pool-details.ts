@@ -12,13 +12,13 @@
 //
 // The functions return identities, never the target of a link: the caller opens a Cluster, a Machine or an object of a
 // provider where its view does. The rows that the kinds with replicas share are those of `replica-sections.ts` (P2),
-// the word of the counters, who sets the replicas and the ready Nodes those of `machine-pool-cells.ts` (P4, P7, P16),
-// which the list calls too, and the references those of `reference-sections.ts`, which the details of a Machine call.
+// the counters and the versions under them those of `replica-cells.ts`, the word of the counters, who sets the replicas
+// and the ready Nodes those of `machine-pool-cells.ts` (P4, P7, P16), all of which the list calls too, and the
+// references those of `reference-sections.ts`, which the details of a Machine call.
 
 import { conditionViews, subjectKindsOf } from "./cluster-details";
 import { controlledMachinesOf, machineRowOf, poolObjectPartOf } from "./context";
 import {
-  COUNTERS,
   clusterCell,
   countersLine,
   countersWordOf,
@@ -38,6 +38,7 @@ import {
   referenceView,
   unreadWhy,
 } from "./reference-sections";
+import { countersOf, MACHINE_POOL_WORKERS, TOPOLOGY_OWNED, versionsOf } from "./replica-cells";
 import { counterRows, templateFieldsOf, topologyRow, versionRows } from "./replica-sections";
 import { addressOf } from "./tree-address";
 import { countsOfObjects, countWords } from "./tree-rows";
@@ -56,13 +57,10 @@ import type {
   ReferenceSubject,
   Refused,
 } from "./reference-sections";
-import type { CounterRow, ReplicasSetBy, TemplateFields, TopologyRow, VersionRows } from "./replica-sections";
+import type { ReplicaCounter, ReplicasSetBy } from "./replica-cells";
+import type { CounterRow, TemplateFields, TopologyRow, VersionRows } from "./replica-sections";
 
 const CORE = "cluster.x-k8s.io";
-
-// The labels that a topology gives the pools that it owns (SPEC-0001, R4.50 to R4.52).
-const TOPOLOGY_OWNED = "topology.cluster.x-k8s.io/owned";
-const TOPOLOGY_POOL_NAME = "topology.cluster.x-k8s.io/pool-name";
 
 export interface MachinePoolDetailsInput {
   // The index of the context of the view: of the page of the MachinePools, of the read of one pool, or of the tree.
@@ -108,8 +106,8 @@ function placeSection(index: ContextIndex, { pool, cluster }: MachinePoolRow): M
     },
     topology: topologyRow(
       labelOf(pool, TOPOLOGY_OWNED) !== undefined,
-      labelOf(pool, TOPOLOGY_POOL_NAME),
-      TOPOLOGY_POOL_NAME,
+      labelOf(pool, MACHINE_POOL_WORKERS.nameLabel),
+      MACHINE_POOL_WORKERS.nameLabel,
     ),
   };
 }
@@ -128,7 +126,7 @@ export interface MachinePoolReplicas {
 
 // What the project counts in a counter of a pool, by what its infrastructure pool says of its Machines (P4): nothing of
 // what the counters copy where the view does not know it, whose reason stands there instead.
-function counterTooltip(label: (typeof COUNTERS)[number][0], answer: MachineKindAnswer): readonly string[] {
+function counterTooltip(label: ReplicaCounter["label"], answer: MachineKindAnswer): readonly string[] {
   const words = MACHINE_POOL_DETAIL_WORDS;
 
   if (answer.answer === "not-known" || answer.answer === "pending") {
@@ -153,15 +151,12 @@ function counterTooltip(label: (typeof COUNTERS)[number][0], answer: MachineKind
 
 function replicasSection(row: MachinePoolRow, answer: MachineKindAnswer): MachinePoolReplicas {
   const { pool, cluster } = row;
+  const word = countersWordOf(answer);
 
   return {
     counters: counterRows(
-      COUNTERS.map(([label, part, field]) => ({
-        label,
-        count: countOf(fieldsOf(pool[part])?.[field]),
-        tooltip: counterTooltip(label, answer),
-      })),
-      countersWordOf(answer),
+      countersOf(pool, word).map(({ label, count }) => ({ label, count, tooltip: counterTooltip(label, answer) })),
+      word,
     ),
     setBy: replicasSetBy(pool, cluster),
     readyNodes: readyNodesRow(pool, answer),
@@ -466,12 +461,7 @@ export function machinePoolDetailsOf(input: MachinePoolDetailsInput): MachinePoo
     replicas: replicasSection(row, answer),
     ...nodesSections(row),
     machines: machinesSection(input, answer),
-    versions: versionRows({
-      wanted: templateSpecOf(pool)?.version,
-      versions: fieldsOf(pool.status)?.versions,
-      word: countersWordOf(answer),
-      noneWhy: MACHINE_POOL_WORDS.notWritten,
-    }),
+    versions: versionRows(versionsOf(pool, countersWordOf(answer))),
     bootstrap: bootstrapSection(input),
     infrastructure: infrastructureSection(input),
     template: {

@@ -113,7 +113,9 @@ export const ROLE_WORDS = {
 
 // The words of who sets the replicas of an object that a kind with replicas shares (SPEC-0009, P8; SPEC-0010, P7,
 // "Words"): the three answers of the topology of its Cluster, and the bounds that the annotations of the object give
-// to an autoscaler, each value as written and N/A for the one that is missing, with their tooltip.
+// to an autoscaler, each value as written and N/A for the one that is missing, with their tooltip. Then why a value of
+// such an object is missing, and why no version is reported (SPEC-0009, "Notes and deviations"): at 0, in the word of
+// what its counters count, or with none while that word is pending; and past 0, the field that is not written.
 export const REPLICA_WORDS = {
   setByTopology: "set by the topology of its Cluster",
   notSetByTopology: "not set by the topology",
@@ -122,6 +124,26 @@ export const REPLICA_WORDS = {
     `Autoscaler bounds: ${min ?? "N/A"} to ${max ?? "N/A"}`,
   autoscalerBoundsNote:
     "The bounds are those that the annotations of the object give to an autoscaler. The view does not read whether one runs.",
+  notRead: "Not read.",
+  notWritten: "not written yet",
+  notSet: "not set",
+  noVersion: {
+    Machines: "no Machine reports a version",
+    replicas: "no replica reports a version",
+    pending: "no version is reported",
+  },
+  versionsNotWritten: "status.versions is not written",
+} as const;
+
+// The words of the view of the MachineDeployments (SPEC-0009, "Words"; DESIGN.md, "Words"): the column Up to date (P2);
+// "Current MachineSet", over the message of its Scaling up in the tooltip of that column (P2) and under the MachineSets
+// of the details (P9); "paused by spec.paused" (P6, P9); and the tooltip of the Condition of a MachineDeployment that is
+// deleting and whose `Deleting` has no message ("The lists", Condition).
+export const MACHINE_DEPLOYMENT_WORDS = {
+  upToDate: "Up to date",
+  currentMachineSet: "Current MachineSet",
+  rolloutPaused: "paused by spec.paused",
+  deleting: "No health: the MachineDeployment is deleting",
 } as const;
 
 // The words of the view of the MachinePools (SPEC-0010, "Words"; DESIGN.md, "Words"): the column Nodes; "set outside
@@ -143,7 +165,6 @@ export const MACHINE_POOL_WORDS = {
   noMachinesYet: (kind: string) =>
     `This MachinePool has no Machines yet: its provider keeps Machines for it, as ${kind}, and has made none.`,
   noMachines: "This MachinePool has no Machines.",
-  notRead: "Not read.",
   wrongType: "The field status.infrastructureMachineKind holds a value of the wrong type, read as unknown.",
   countsMachines: [
     "Ready, Available and Up to date count the Machines of the pool whose Ready, Available and UpToDate is True.",
@@ -163,7 +184,6 @@ export const MACHINE_POOL_WORDS = {
   readyNodesUnavailable: (count: string) => `Unavailable (deprecated): ${count}`,
   readyNodesNote:
     "The controller counted them from the Nodes of the provider IDs of the pool when it last wrote the Node references. It does not count again while its count of ready Nodes equals Current and the number of references and those Nodes still exist, so a Node that turned not ready since still counts as ready.",
-  notWritten: "not written yet",
   deleting: "No health: the MachinePool is deleting",
   activityUnknown:
     "A MachinePool writes neither RollingOut nor Remediating, so whether it rolls out or remediates cannot be read.",

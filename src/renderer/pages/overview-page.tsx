@@ -65,7 +65,7 @@ import {
 import { reasonsOf, shownReasons } from "../../common/views/overview-reasons";
 import { providersVersion } from "../../common/views/providers";
 import { failureOf, isListReady, listNotices, listOutcome, namespaceRead, TIME } from "../../common/views/read-state";
-import { addressOf, treeParams } from "../../common/views/tree-address";
+import { addressOf } from "../../common/views/tree-address";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { Instant, MarkView } from "../components/marks";
 import { NoticeView } from "../components/notice";
@@ -88,8 +88,7 @@ import {
   StatusView,
 } from "./clusters-page-v1beta2";
 import styles from "./overview-page.module.scss";
-import { MACHINES_PAGE, TREE_PAGE } from "./page-ids";
-import { poolDoors } from "./view-doors";
+import { viewDoors } from "./view-doors";
 
 import type { ComponentProps } from "react";
 
@@ -1351,23 +1350,10 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
     opener.current = from ?? null;
     details?.set(detailsAddressOf(namespace, name));
   };
-  const openTree = (namespace: string, name: string, node?: string) =>
-    void extension.navigate(TREE_PAGE, treeParams(namespace, name, node));
-  // The page of the Machines, at the details of one Machine or with the filter by a Cluster, from the rows of the
-  // details that name the Machines (SPEC-0008, P2, "Changes to the approved specs"); neither passes a parameter with
-  // an empty value (P2).
-  const openMachine = (namespace: string, name: string) =>
-    void extension.navigate(MACHINES_PAGE, { details: detailsAddressOf(namespace, name) });
-  const openMachines = (namespace: string, cluster: string) =>
-    void extension.navigate(MACHINES_PAGE, { cluster: detailsAddressOf(namespace, cluster) });
+  // Every way from the details to another view (`view-doors.ts`); a Cluster opens over the overview itself.
   const host: ViewHost = {
+    ...viewDoors(extension),
     openCluster: (namespace, name) => openDetails(namespace, name),
-    openTree,
-    openMachine,
-    openMachines,
-    // The doors to the MachinePools, from the row List of the details, and to the Machines of an owner, as every view
-    // of the extension makes them (`view-doors.ts`; SPEC-0010, P3, "The page and its sidebar entry").
-    ...poolDoors(extension),
   };
   // The name that opened the details gets the focus back as they close (P11; SPEC-0004, P15); details that a row of the
   // list opened, with no name pressed, give it to the name in that row, searched in the list before the rest of the
@@ -1393,7 +1379,7 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
     const { part } = row.through;
     const group = (part.apiVersion ?? "").split("/").slice(0, -1).join("/");
 
-    openTree(row.cluster.namespace, row.cluster.name, addressOf(group, part.kind ?? "", part.name ?? ""));
+    host.openTree(row.cluster.namespace, row.cluster.name, addressOf(group, part.kind ?? "", part.name ?? ""));
   };
 
   useEffect(() => model.reads.followFilter(), [model]);

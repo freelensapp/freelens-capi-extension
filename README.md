@@ -15,8 +15,9 @@ planes and providers, in [Freelens](https://freelens.app).
 
 It is in development and has no release yet. It reads, and writes nothing.
 
-In the sidebar of a cluster, the entry "Cluster API" has four children,
-"Management Cluster", "Workload Clusters", "Machines" and "Machine Pools".
+In the sidebar of a cluster, the entry "Cluster API" has five children,
+"Management Cluster", "Workload Clusters", "Machines", "Machine Deployments"
+and "Machine Pools".
 
 "Management Cluster" is the overview of the management cluster, live, on one
 page. Under the namespace filter of its header it counts the Clusters, their
@@ -69,11 +70,12 @@ says why, with the permission it takes.
 
 ### cluster.x-k8s.io
 
-| API Version | Kind          | Scope      | Description                                                                   |
-| ----------- | ------------- | ---------- | ----------------------------------------------------------------------------- |
-| v1beta2     | `Cluster`     | Namespaced | The workload clusters: a page with their list and details                     |
-| v1beta2     | `Machine`     | Namespaced | The Machines of the workload clusters: a page with their list and details     |
-| v1beta2     | `MachinePool` | Namespaced | The MachinePools of the workload clusters: a page with their list and details |
+| API Version | Kind                | Scope      | Description                                                                         |
+| ----------- | ------------------- | ---------- | ----------------------------------------------------------------------------------- |
+| v1beta2     | `Cluster`           | Namespaced | The workload clusters: a page with their list and details                           |
+| v1beta2     | `Machine`           | Namespaced | The Machines of the workload clusters: a page with their list and details           |
+| v1beta2     | `MachineDeployment` | Namespaced | The MachineDeployments of the workload clusters: a page with their list and details |
+| v1beta2     | `MachinePool`       | Namespaced | The MachinePools of the workload clusters: a page with their list and details       |
 
 The definitions are those of the release of Cluster API, which `clusterctl
 init` or the Cluster API Operator installs. To try the extension, the demo
@@ -105,11 +107,11 @@ the whole cluster:
 
 Every view, the overview, the page of the Clusters, the details of a Cluster,
 the tree of a Cluster, the page of the Machines, the details of a Machine, the
-page of the MachinePools and the details of a MachinePool, also reads, over the
-whole cluster and whatever namespaces the filter selects, what tells whether the
-controller of each provider runs: the Deployments that carry the label
-`cluster.x-k8s.io/provider`, of which it reads the label and the availability
-alone, and the objects of the
+page of the MachineDeployments, the page of the MachinePools and the details of
+a MachinePool, also reads, over the whole cluster and whatever namespaces the
+filter selects, what tells whether the controller of each provider runs: the
+Deployments that carry the label `cluster.x-k8s.io/provider`, of which it reads
+the label and the availability alone, and the objects of the
 Cluster API Operator; and the overview, for the versions, the types and the
 namespaces of the providers, the `Provider` objects of `clusterctl`, the
 inventory that `clusterctl` writes as it installs them, which no other view
@@ -175,6 +177,30 @@ Machine is a button that opens its node in the tree of its Cluster, and the
 tree alone lists `kubeadmconfigs`, in the namespace of its Cluster, but for a
 Cluster whose own reference names a KubeadmConfig, which Cluster API never
 writes, whose kind is then read as the control plane that the Cluster names.
+
+The page of the MachineDeployments reads these, in the namespaces that the
+namespace filter selects, or over the whole cluster when it selects every
+namespace, each needing `get`, `list` and `watch` there:
+
+| Read                                                                                                              | Group                      | Resources                                                                             |
+| ----------------------------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------- |
+| The MachineDeployments, the rows of the page                                                                      | `cluster.x-k8s.io`         | `machinedeployments`                                                                  |
+| What the status of a MachineDeployment rests on: its Cluster, its MachineSets, its Machines and its health checks | `cluster.x-k8s.io`         | `clusters`, `machinesets`, `machines`, `machinehealthchecks`                          |
+| The infrastructure machine template and the bootstrap template that a MachineDeployment names                     | the group of each provider | the plural of each kind, but `kubeadmconfigtemplates` of `bootstrap.cluster.x-k8s.io` |
+
+The page reads the kinds of the last row that its MachineDeployments name, and
+no other, and shows nothing of those templates yet: the links to them come with
+the sections of the details. Of the Cluster of a MachineDeployment it also
+reads the item of its topology that names the MachineDeployment, which says who
+sets its replicas. Without the MachineSets or the Machines, the list keeps
+every row with its counters and its health, which the MachineDeployment itself
+holds, and the activity of one that is not deleting reads Unknown beside those
+that its conditions give, never Idle; without the Clusters, the Cluster of a
+row is text, its pause is not read, and who sets its replicas reads "Not read."
+where the topology would tell; and without the templates every cell stays as it
+is. The page says each such read over its list, with the message of the cluster
+and the permission. It never lists the KubeadmConfigTemplates: the list of that
+kind returns, in clear, the content of the files that the spec of each holds.
 
 The page of the MachinePools reads these, in the namespaces that the namespace
 filter selects, or over the whole cluster when it selects every namespace, and
@@ -260,12 +286,15 @@ that its objects name the same way, such as
 that kind say why. The page of the Machines and the details of a Machine read
 the definition of each kind that the Machines name the same way, the
 KubeadmConfig left out; without it, the bootstrap object or the infrastructure
-machine shows as text and says why. The page of the MachinePools and the details
-of a MachinePool read the definition of the kind of each infrastructure pool and
-of each bootstrap config that the pools name the same way, the KubeadmConfig
-left out; without it, the object shows as text in the details and says why, and,
-without that of an infrastructure pool, the counters of a pool read in replicas,
-and their tooltip says why.
+machine shows as text and says why. The page of the MachineDeployments reads
+the definition of the kind of each template that its MachineDeployments name
+the same way, the KubeadmConfigTemplate left out; without it, every cell of the
+list stays as it is, since none shows a template. The page of the MachinePools
+and the details of a MachinePool read the definition of the kind of each
+infrastructure pool and of each bootstrap config that the pools name the same
+way, the KubeadmConfig left out; without it, the object shows as text in the
+details and says why, and, without that of an infrastructure pool, the counters
+of a pool read in replicas, and their tooltip says why.
 A read refused in some namespaces leaves out what it could not read and says
 so, with the message of the cluster and the permission it
 takes; in the tree, the nodes of a kind that cannot be read say so, under a

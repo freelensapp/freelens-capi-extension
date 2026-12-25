@@ -3,21 +3,48 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// What the lists of two kinds share around their rows, the page of the Machines (SPEC-0008) and the page of the
-// MachinePools (SPEC-0010), in one place, so that a change of one of these rules is made once: the head of a column,
-// whether the cluster serves the kind of the page, from the registry of the host and its store of definitions, with
-// the state that the page shows before its list (SPEC-0004, P20), the chip of the filter by Cluster in the header of
-// the list (SPEC-0008, P2), and what the list says in the place of its rows when it is ready with none (SPEC-0008,
-// "Notes and deviations", the words of the Empty state; SPEC-0009, P15). Each takes the kind, the noun and the prefix
-// of the test ids of its page, and the class names of the stylesheet of its page, which keeps the rules.
+// What the lists of the kinds of a Cluster share, the page of the Machines (SPEC-0008), that of the MachineDeployments
+// (SPEC-0009) and that of the MachinePools (SPEC-0010), in one place, so that a change of one of these rules is made
+// once (SPEC-0010, "Notes and deviations"):
+//
+// - Around the rows, the head of a column, whether the cluster serves the kind of the page, from the registry of the
+//   host and its store of definitions, with the state that the page shows before its list (SPEC-0004, P20), the chip of
+//   a filter, that by Cluster among them, in the header of the list (SPEC-0008, P2; SPEC-0009, P10) and the customizer
+//   of that header, and what the list says in the place of its rows when it is ready with none (SPEC-0008, "Notes and
+//   deviations", the words of the Empty state; SPEC-0009, P15).
+// - Behind the rows, the model of a list, which keeps its reads and the indexes of its context for the mount of its page,
+//   and what the page does with those reads from its effects.
+// - In the rows, the cells that the lists draw alike: the Cluster, the activities and the health.
+//
+// Each takes the kind, the noun and the prefix of the test ids of its page, and the class names of the stylesheet of its
+// page, which keeps the rules. Which objects are of a Cluster, `src/common/views/cluster-filter.ts` says.
 
 import { Renderer } from "@freelensapp/extensions";
+import { computed } from "mobx";
+import { useEffect, useState } from "react";
 import { availabilityOf, CLUSTER_GROUP } from "../../common/views/availability";
+import { contextVersions, indexContext, StatusMemo } from "../../common/views/context";
+import { isLoaded } from "../../common/views/read-state";
+import { Cluster } from "../api/cluster/cluster-v1beta2";
+import { Instant, MarkLine, MarksCell, MarkView, ReadOnce } from "../components/marks";
+import { DefinitionReads } from "../reads/definitions";
+import { frameContextOf } from "../reads/frame-context";
+import { PageReads, storeKey } from "../reads/page-reads";
+import { storeOfModel } from "../reads/page-stores";
+import { holdProvidersRead } from "../reads/providers-read";
+import { replaceCount } from "./clusters-page-v1beta2";
 
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import type { Availability } from "../../common/views/availability";
+import type { ActivityCell, HealthCell } from "../../common/views/cluster-cells";
+import type { ContextIndex, ContextObjects } from "../../common/views/context";
 import type { DetailsAddress } from "../../common/views/details-address";
+import type { ReadsState } from "../../common/views/read-state";
+import type { ClusterApi } from "../api/cluster/cluster-v1beta2";
+import type { PageStore } from "../reads/page-stores";
+
+type HostObject = Renderer.K8sApi.KubeObject;
 
 const {
   Component: { Icon, Spinner, WithTooltip },
@@ -154,6 +181,42 @@ export function ClusterChip({
   return <FilterChip text={`Cluster ${cluster}`} label={`Remove the filter by Cluster ${cluster}`} {...chip} />;
 }
 
+// The customizer of the header of a list, or none when the header of the host stays as it is: the chip of the filter
+// that is on, or the chips of those that are, after the filters of the host, the namespace filter among them (SPEC-0008,
+// P2; SPEC-0009, P10), and, in the place of the count, which counts the rows that the list shows, nothing while the list
+// is not ready and "not counted" when a read failed and no row is listed (SPEC-0004, P25). The values come from the
+// render of the page: the host calls the customizer from its own (AGENTS.md, "Rules That Fail Silently").
+export function headerWith({
+  header,
+  chip,
+  testIdPrefix,
+}: {
+  header: "none" | "count" | "not-counted";
+  chip: ReactNode;
+  testIdPrefix: string;
+}): Renderer.Component.HeaderCustomizer | undefined {
+  if (header === "count" && chip === undefined) return undefined;
+  return ({ filters, info, ...placeholders }) => ({
+    ...placeholders,
+    filters:
+      chip === undefined ? (
+        filters
+      ) : (
+        <>
+          {filters}
+          {chip}
+        </>
+      ),
+    info:
+      header === "count"
+        ? info
+        : replaceCount(
+            info,
+            header === "none" ? null : <span data-testid={`${testIdPrefix}-not-counted`}>not counted</span>,
+          ),
+  });
+}
+
 // What the list says in the place of its rows when it is ready with none (SPEC-0008, "The states that are not the
 // happy one", Empty): that the namespaces selected hold no object of the kind, followed by what the page adds to
 // those words alone, its `children`; with the filter by Cluster, that the Cluster has none in its namespace, which the
@@ -205,5 +268,222 @@ export function FilterEmptyWords({
         ? `The namespace ${filter.namespace} of the Cluster ${filter.name} is not selected in the namespace filter, so the page has not read its ${noun}.`
         : `The ${noun} of the namespace ${filter.namespace} could not be read, and are held back until a load of them ends well.`}
     </div>
+  );
+}
+
+// What a page of a list keeps for its mount: the reads of its stores, the definitions that it read, the results of the
+// status model, and the indexes of the context of that model, computed once for each change of their inputs. Its rows
+// are the objects of one kind, whose store it holds; a page extends it with what it reads beside its rows.
+export class KindListModel<Kind extends HostObject> {
+  readonly reads: PageReads;
+  readonly definitions = new DefinitionReads();
+  readonly memo = new StatusMemo();
+  // The store of the kind of the rows, and the key of its reads.
+  readonly store: PageStore;
+  readonly key: string;
+  #index: { readonly reads: ReadsState; readonly versions: string; readonly index: ContextIndex } | undefined;
+  // The rows that the list shows, those that the filter by Cluster keeps, which the header of the list counts
+  // (SPEC-0008, P2).
+  readonly #rows: { count: number };
+
+  // The objects of the namespaces that the page has loaded: the rows of the list (SPEC-0004, P19).
+  readonly #items = computed(() =>
+    (this.store.items as readonly Kind[]).filter((object) =>
+      isLoaded(this.reads.state, this.key, object.getNs() ?? ""),
+    ),
+  );
+
+  constructor(store: PageStore) {
+    this.store = store;
+    this.key = storeKey(store);
+    // The context of the frame, from the one store that the frame builds for it (SPEC-0004, P34): with the API of
+    // Clusters when the host registered it, as the page of the Clusters builds it, else with that of the kind of the
+    // rows, of which the store reads nothing but its `context`. The header of the layout counts the rows that the page
+    // gives it.
+    const rows = { count: 0 };
+
+    this.#rows = rows;
+    this.reads = new PageReads(frameContextOf((storeOfModel(Cluster) ?? store).api as ClusterApi), () => rows.count);
+  }
+
+  get items(): Kind[] {
+    return this.#items.get();
+  }
+
+  shows(count: number): void {
+    this.#rows.count = count;
+  }
+
+  // The indexes of the context of the model, built again only when what they read changes, never at a render or a
+  // tick of the timer that changes none of them, and never keyed on the arrays of the stores, which the host changes
+  // in place (AGENTS.md, "Rules That Fail Silently").
+  indexOf(objects: ContextObjects): ContextIndex {
+    const versions = contextVersions(objects);
+
+    if (this.#index === undefined || this.#index.reads !== objects.reads || this.#index.versions !== versions) {
+      this.#index = { reads: objects.reads, versions, index: indexContext(objects) };
+    }
+    return this.#index.index;
+  }
+}
+
+// What a page of a list does with its reads while it is mounted, each from an effect, never from a render.
+export function useKindListReads(
+  model: { readonly reads: PageReads; readonly definitions: DefinitionReads },
+  needs: {
+    // The set of the stores of the layout, as `storesKey` writes it, which is the key of the layout too.
+    readonly layoutKey: string;
+    // The kinds of the objects that the rows name in a reference, `<group>/<kind>`, whose definitions the page reads.
+    readonly referenceIds: readonly string[];
+    // When the model is evaluated again, as `nextChangeOf` of `src/common/views/next-change.ts` says it.
+    readonly next: number | undefined;
+  },
+): void {
+  const { layoutKey, next } = needs;
+  const [, setTick] = useState(0);
+  const referencesKey = needs.referenceIds.join(" ");
+  // The store of definitions failing after the mount sends the GETs that it no longer answers (SPEC-0004, P3).
+  const definitionsFailed = Renderer.K8sApi.crdStore.failedLoading;
+
+  useEffect(() => model.reads.followFilter(), [model]);
+
+  // The read of the providers, which every view of the frame holds while it is mounted (SPEC-0006, P20).
+  useEffect(() => holdProvidersRead(), []);
+
+  // A store that leaves the set of the page loses what it loaded (SPEC-0004, P19).
+  useEffect(() => model.reads.retain(layoutKey.split(" ")), [model, layoutKey]);
+
+  // The GET of a definition that the store of definitions does not give (SPEC-0008, P8; SPEC-0010, "The reads";
+  // SPEC-0004, P3).
+  useEffect(() => {
+    model.definitions.request(
+      referencesKey
+        .split(" ")
+        .filter((id) => id !== "")
+        .map((id) => ({ group: id.slice(0, id.lastIndexOf("/")), kind: id.slice(id.lastIndexOf("/") + 1) })),
+    );
+  }, [model, referencesKey, definitionsFailed]);
+
+  // The model is evaluated again at the earliest time that a result names, and not at every tick.
+  useEffect(() => {
+    if (next === undefined) return undefined;
+
+    const timer = setTimeout(() => setTick((tick) => tick + 1), Math.max(0, next - Date.now()));
+
+    return () => clearTimeout(timer);
+  }, [next]);
+}
+
+// The cells below take in `cellTestId` the prefix of the test ids of the cells of a row, such as `capi-machine`.
+
+// The Cluster of an object (SPEC-0008, "The list", Cluster): a link to its details on the page of the Clusters when
+// the view read it (SPEC-0004, P6), else text, with why in the tooltip (SPEC-0004, P18).
+export function ClusterCellView({
+  cell,
+  open,
+  cellTestId,
+  classes,
+}: {
+  cell: { readonly text: string; readonly link: boolean; readonly tooltip: string | undefined };
+  open: () => void;
+  cellTestId: string;
+  classes: { readonly nameButton: string; readonly link: string };
+}) {
+  return (
+    <WithTooltip tooltip={cell.tooltip} expandable={false} data-testid={`${cellTestId}-cluster`}>
+      {cell.link ? (
+        <button
+          type="button"
+          className={`${classes.nameButton} ${classes.link}`}
+          data-testid={`${cellTestId}-cluster-link`}
+          onClick={(event) => {
+            event.stopPropagation();
+            open();
+          }}
+        >
+          {cell.text}
+        </button>
+      ) : (
+        cell.text
+      )}
+    </WithTooltip>
+  );
+}
+
+// The lines of a tooltip, each on a line of its own.
+export function TooltipLines({ lines }: { lines: readonly string[] }) {
+  return (
+    <>
+      {lines.map((line, index) => (
+        <div key={`line-${index}`}>{line}</div>
+      ))}
+    </>
+  );
+}
+
+// The activities, on one line, with every activity, its state, its duration and, when the model says it, why it reads
+// Unknown, in the tooltip of the cell.
+export function ActivityCellView({ cell, cellTestId }: { cell: ActivityCell; cellTestId: string }) {
+  return (
+    <MarksCell
+      tooltip={cell.marks.map((mark, index) => <MarkLine key={`${mark.word}-${index}`} mark={mark} />)}
+      data-testid={`${cellTestId}-activities`}
+    >
+      {cell.marks.map((mark, index) => (
+        <MarkView key={`${mark.word}-${index}`} mark={mark} data-testid={`${cellTestId}-activity`} />
+      ))}
+    </MarksCell>
+  );
+}
+
+// The health, on one line, with the word stale, and all of it in the tooltip of the cell, each cause of stale with when
+// it began (SPEC-0004, P12), then what the list adds to those lines, its `children`; N/A for an object with no health,
+// with why, `none`, in the tooltip.
+export function HealthCellView({
+  cell,
+  none,
+  children,
+  cellTestId,
+}: {
+  cell: HealthCell;
+  none: ReactElement | string;
+  children?: ReactNode;
+  cellTestId: string;
+}) {
+  if (cell.mark === undefined) {
+    return (
+      <WithTooltip tooltip={none} expandable={false} data-testid={`${cellTestId}-health`}>
+        N/A
+      </WithTooltip>
+    );
+  }
+
+  const tooltip = (
+    <>
+      <MarkLine mark={cell.mark} />
+      {cell.stale.map((cause) => (
+        <div key={cause.cause}>
+          {`Stale: ${cause.cause}`}
+          {cause.detail === undefined ? null : `, ${cause.detail}`}
+          {cause.since === undefined ? null : (
+            <>
+              {", since "}
+              <Instant since={cause.since} />
+            </>
+          )}
+          <ReadOnce at={cause.readOnce} />
+        </div>
+      ))}
+      {children}
+    </>
+  );
+
+  return (
+    <MarksCell tooltip={tooltip} data-testid={`${cellTestId}-condition`}>
+      <MarkView mark={cell.mark} data-testid={`${cellTestId}-health`} />
+      {cell.stale.length === 0 ? null : (
+        <MarkView mark={{ word: "stale", tone: "vague" }} data-testid={`${cellTestId}-stale`} />
+      )}
+    </MarksCell>
   );
 }

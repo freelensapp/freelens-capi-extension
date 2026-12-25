@@ -12,19 +12,14 @@
 
 import { Renderer } from "@freelensapp/extensions";
 import { Fragment } from "react";
-import { answerTexts } from "../../common/views/replica-sections";
+import { answerTexts } from "../../common/views/replica-cells";
 import styles from "./cluster-details.module.scss";
 import { Pending, TextButton } from "./cluster-details-v1beta2";
 
 import type { ReactNode } from "react";
 
-import type {
-  CounterRow,
-  ReplicasAnswer,
-  ReplicasSetBy,
-  TemplateRow,
-  VersionRows,
-} from "../../common/views/replica-sections";
+import type { ReplicasAnswer, ReplicasSetBy } from "../../common/views/replica-cells";
+import type { CounterRow, TemplateRow, VersionRows } from "../../common/views/replica-sections";
 import type { Opens } from "./cluster-details-v1beta2";
 
 const {

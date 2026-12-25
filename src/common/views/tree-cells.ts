@@ -53,7 +53,7 @@ import type {
 } from "./cluster-tree";
 import type { InfrastructurePoolRead } from "./machine-pool-cells";
 import type { Notice } from "./read-state";
-import type { CountersWord } from "./replica-sections";
+import type { CountersWord } from "./replica-cells";
 import type { NodeCounts, TreeRow } from "./tree-rows";
 
 // The columns of the tree, in their order (P9).

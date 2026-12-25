@@ -37,7 +37,6 @@
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { annotationsOf } from "../../common/views/annotations";
 import { healthCell } from "../../common/views/cluster-cells";
 import { messageLines, readFailuresOf } from "../../common/views/cluster-details";
 import { clusterViewOf } from "../../common/views/cluster-view";
@@ -45,6 +44,7 @@ import { machinePoolRowOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf } from "../../common/views/details-address";
 import { clusterCell, infrastructurePoolReads } from "../../common/views/machine-pool-cells";
 import { machinePoolDetailsOf, namesShown, poolSubjectTarget } from "../../common/views/machine-pool-details";
+import { nextChangeOf } from "../../common/views/next-change";
 import { versionOf } from "../../common/views/objects";
 import { ownerAddressOf } from "../../common/views/owner-address";
 import { providersLines } from "../../common/views/providers";
@@ -58,25 +58,32 @@ import { mountedPageSource, readsNamespace } from "../reads/cluster-source";
 import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
 import {
-  AnnotationsRow,
   ConditionsView,
   Deprecated,
   HealthMark,
-  HostMeta,
   Lines,
   Marks,
   Pending,
   Section,
   TextButton,
   ViewState,
+  viewHostOf,
 } from "./cluster-details-v1beta2";
 import { NodeStatusView } from "./node-status";
-import { CopyButton, Disclosure, duration, ReferenceSectionView, Refusal, useClock } from "./reference-sections";
+import {
+  CopyButton,
+  Disclosure,
+  duration,
+  MetadataView,
+  ReferenceSectionView,
+  Refusal,
+  useClock,
+} from "./reference-sections";
 import { ReplicasSectionView, TemplateSectionView, VersionsSectionView, Words } from "./replica-sections";
 
 import type { ReactElement, ReactNode } from "react";
 
-import type { KubeObjectData, MachinePoolObject } from "../../common/status/index";
+import type { MachinePoolObject } from "../../common/status/index";
 import type { ReadFailureView } from "../../common/views/cluster-details";
 import type { KindObjects, MachinePoolRow, ProviderKindObjects } from "../../common/views/context";
 import type { ReadyNodesRow } from "../../common/views/machine-pool-cells";
@@ -95,11 +102,11 @@ import type { ClusterSource } from "../reads/cluster-source";
 import type { MessageLinks, ViewHost } from "./cluster-details-v1beta2";
 import type { TreeMachineContext } from "./machine-details";
 import type { ProvidersOfNode } from "./node-status";
-import type { DetailsKind } from "./reference-sections";
+import type { DetailsKind, OwnerReference } from "./reference-sections";
 import type { ReplicasTarget } from "./replica-sections";
 
 const {
-  Component: { DrawerItem, DrawerTitle, ErrorBoundary, NamespaceSelectBadge, WithTooltip },
+  Component: { DrawerItem, DrawerTitle, ErrorBoundary, WithTooltip },
 } = Renderer;
 
 const CORE = "cluster.x-k8s.io";
@@ -623,18 +630,9 @@ export function MachinePoolSections({ details, row, links, place, providers, rea
   );
 }
 
-// The earliest time after now at which what the view shows changes, among those that the results of the model name
-// (SPEC-0003, "How a view uses it"): that of the pool, and those of the two objects that it names.
-function nextChangeOf(row: MachinePoolRow, details: MachinePoolDetails, now: number): number | undefined {
-  const results = [details.bootstrap, details.infrastructure].map((section) => section?.reference?.result?.status);
-
-  return [row.status, ...results]
-    .map((status) => status?.changesAt)
-    .filter((instant): instant is number => instant !== undefined && instant > now)
-    .reduce<number | undefined>(
-      (earliest, instant) => (earliest === undefined ? instant : Math.min(earliest, instant)),
-      undefined,
-    );
+// The results of the model that the view shows: that of the pool, and those of the two objects that it names.
+function resultsOf({ row, details }: Pick<Shown, "row" | "details">) {
+  return [row.status, ...[details.bootstrap, details.infrastructure].map((each) => each?.reference?.result?.status)];
 }
 
 // The details of a MachinePool in the tree
@@ -717,52 +715,21 @@ export interface MachinePoolViewProps {
   readonly metadata: boolean;
 }
 
-// The metadata of the host, with the namespace as its badge, the owners where the host puts them, the Cluster of the
-// pool a link to its details when the view read it and any other text ("The details", 1; SPEC-0004, P6, P32), and the
-// annotations in a row of their own, after the labels (SPEC-0005, P20).
-function MetadataView({
-  object,
-  cluster,
-  links,
-}: {
-  object: MachinePool;
-  cluster: MachinePoolPlace["cluster"];
-  links: MachinePoolLinks;
-}) {
-  const owners = object.getOwnerRefs();
-  const namespace = object.getNs();
-
-  return (
-    <div data-testid="capi-details-section-metadata">
-      <HostMeta object={object} shown={["creationTimestamp", "deletionTimestamp", "name"]} />
-      {namespace === undefined ? null : (
-        <DrawerItem name="Namespace" data-testid="capi-details-namespace">
-          <NamespaceSelectBadge namespace={namespace} />
-        </DrawerItem>
-      )}
-      <HostMeta object={object} shown={["labels"]} />
-      <AnnotationsRow annotations={annotationsOf(object as unknown as KubeObjectData)} />
-      <HostMeta object={object} shown={["finalizers"]} />
-      {owners.length === 0 ? null : (
-        <DrawerItem name="Controlled By" data-testid="capi-details-owners">
-          {owners.map(({ apiVersion, kind, name }) => (
-            <p key={`${kind}/${name}`}>
-              {`${kind} `}
-              {typeof cluster.read === "object" &&
-              kind === "Cluster" &&
-              name === cluster.name &&
-              apiVersion.startsWith(`${CORE}/`) ? (
-                <DoorButton door={links.cluster(cluster.namespace, name)}>{name}</DoorButton>
-              ) : (
-                name
-              )}
-            </p>
-          ))}
-        </DrawerItem>
-      )}
-      <HostMeta object={object} shown={["managedFields"]} />
-    </div>
-  );
+// The name of an owner in the metadata of the host: the Cluster of the pool, a link to its details when the view read
+// it, and any other text ("The details", 1; SPEC-0004, P6, P32).
+function ownerNameOf(
+  cluster: MachinePoolPlace["cluster"],
+  links: MachinePoolLinks,
+): (owner: OwnerReference) => ReactNode {
+  return ({ apiVersion, kind, name }) =>
+    typeof cluster.read === "object" &&
+    kind === "Cluster" &&
+    name === cluster.name &&
+    apiVersion.startsWith(`${CORE}/`) ? (
+      <DoorButton door={links.cluster(cluster.namespace, name)}>{name}</DoorButton>
+    ) : (
+      name
+    );
 }
 
 // What a view showed of its MachinePool, kept for one that is not there any more.
@@ -807,7 +774,7 @@ export const MachinePoolView = observer(({ source, namespace, name, host, metada
 
   // A MachinePool that is not there any more changes no more: what it showed is kept as it was, with no clock.
   useClock(
-    pool === undefined || shown === undefined ? undefined : nextChangeOf(shown.row, shown.details, now),
+    pool === undefined || shown === undefined ? undefined : nextChangeOf(resultsOf(shown), now),
     pool !== undefined,
   );
 
@@ -859,7 +826,7 @@ export const MachinePoolView = observer(({ source, namespace, name, host, metada
         ) : null}
         {metadata ? (
           <Section resetKey={resetKey}>
-            <MetadataView object={row.pool as unknown as MachinePool} cluster={cluster} links={links} />
+            <MetadataView object={row.pool as unknown as MachinePool} ownerName={ownerNameOf(cluster, links)} />
           </Section>
         ) : null}
         <MachinePoolSections
@@ -919,31 +886,18 @@ export const SourcedMachinePoolView = observer(
   },
 );
 
-export type MachinePoolPanelProps = Renderer.Component.KubeObjectDetailsProps<MachinePool> & ViewHost;
+export interface MachinePoolPanelProps extends Renderer.Component.KubeObjectDetailsProps<MachinePool>, ViewHost {}
 
 // The panel in the details of the host (SPEC-0004, P16, S5): the same content, after the metadata of the host, without
 // them. It reads the namespace and the name of the object that the host hands it, and shows the pool from its reads,
 // never that object, since it also reads the Cluster, the Machines and the objects of a provider of the pool. Its
 // references to the views of the extension open them with the navigation of the extension, so the details of the host
 // close as they open.
-export const MachinePoolPanel = observer(({ object, ...props }: MachinePoolPanelProps) => {
-  const { openCluster, openTree, openMachine, openMachines } = props;
-  const { openMachinePool, openMachinePools, openOwnedMachines } = props;
-
-  return (
-    <SourcedMachinePoolView
-      namespace={object.getNs() ?? ""}
-      name={object.getName()}
-      host={{
-        openCluster,
-        openTree,
-        openMachine,
-        openMachines,
-        openMachinePool,
-        openMachinePools,
-        openOwnedMachines,
-      }}
-      metadata={false}
-    />
-  );
-});
+export const MachinePoolPanel = observer(({ object, ...props }: MachinePoolPanelProps) => (
+  <SourcedMachinePoolView
+    namespace={object.getNs() ?? ""}
+    name={object.getName()}
+    host={viewHostOf(props)}
+    metadata={false}
+  />
+));

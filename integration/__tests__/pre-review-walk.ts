@@ -1417,9 +1417,9 @@ export async function followReferences(
     // words of a load that failed; the details of a Cluster by their title; a node by the row that the tree makes
     // active; the tree by its rows; the details of a Machine by their title (SPEC-0008, "Changes to the approved
     // specs"), and those of a MachinePool (SPEC-0010, P14); and, by the address, the page of the Clusters, that of the
-    // Machines with its filter by a Cluster (SPEC-0008, P2) or by an owner (SPEC-0009, P10), and that of the
-    // MachinePools with its filter (SPEC-0010, "The page and its sidebar entry"). A wait that ends with nothing is
-    // judged as it is.
+    // Machines, of the MachineDeployments or of the MachinePools with its filter by a Cluster (SPEC-0008, P2; SPEC-0009,
+    // P10; SPEC-0010, "The page and its sidebar entry"), and that of the Machines with its filter by an owner (SPEC-0009,
+    // P10). A wait that ends with nothing is judged as it is.
     await until(`the reference "${reference.text}" to open what it names`, async () => {
       const shown = await readOpened(target.frame, 0);
       const moved = (await target.frame.evaluate(() => window.location.href)) !== address;

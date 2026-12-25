@@ -465,19 +465,27 @@ export function healthCell(status: ObjectStatus, controllersReadOnce?: number): 
   };
 }
 
+// A line of a message in a tooltip: its text, its bullet included, and the spaces that it starts with.
+export interface FlatLine {
+  readonly indentation: number;
+  readonly text: string;
+}
+
 // The status of a Cluster (P11): the headline of the message of `Available`, else its reason; N/A when the Cluster has
 // no `Available` yet. The tooltip holds the whole message, each line with its indentation, as the parser nests it.
 export interface StatusCell {
   readonly text: string;
-  readonly lines: readonly { readonly indentation: number; readonly text: string }[];
+  readonly lines: readonly FlatLine[];
   readonly reported: boolean;
 }
 
-function flatten(lines: readonly MessageLine[], into: { indentation: number; text: string }[]): void {
-  for (const line of lines) {
-    into.push({ indentation: line.indentation, text: line.written.slice(line.indentation) });
-    flatten(line.children, into);
-  }
+// The lines of a message as a tooltip lists them, one after the other: each before those nested under it, as written
+// after its indentation.
+export function flatLinesOf(lines: readonly MessageLine[]): FlatLine[] {
+  return lines.flatMap((line) => [
+    { indentation: line.indentation, text: line.written.slice(line.indentation) },
+    ...flatLinesOf(line.children),
+  ]);
 }
 
 // A line that has words of its own: not empty, and more than the subject that starts it.
@@ -525,11 +533,8 @@ export function statusCell(conditions: ConditionsResult, type = "Available"): St
 
   if (available === undefined) return { text: "N/A", lines: [], reported: false };
 
-  const lines: { indentation: number; text: string }[] = [];
   const message = available.parsedMessage;
-
-  if (message.state === "read") flatten(message.lines, lines);
-
+  const lines = message.state === "read" ? flatLinesOf(message.lines) : [];
   const headline = message.state === "read" ? headlineOf(message) : available.message;
   const text = headline !== undefined && headline !== "" ? headline : (available.reason ?? "");
 

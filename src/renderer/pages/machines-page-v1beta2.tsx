@@ -31,48 +31,52 @@
 // owner set it, alone. With both, both filters hold and both chips show. The page publishes its reads while it is
 // mounted, for the panel of a Machine in the details of the host (P7; SPEC-0004, P16).
 //
-// What stands around the list, the head of a column, the four cases before the list, the chip of a filter and the words
-// of an empty filter by Cluster, is in `kind-list.tsx`, which the page of the MachinePools takes too (SPEC-0010, "Notes
-// and deviations"); what the filter by owner reads of its value, and its words, in `owner-address.ts`.
+// What the lists of the kinds of a Cluster share is in `kind-list.tsx` (SPEC-0010, "Notes and deviations"): the head of
+// a column, the four cases before the list, the chip of a filter and the words of an empty filter by Cluster, the
+// customizer of the header, the model of the list and the effects of its reads, and the cells of the Cluster, of the
+// activities and of the health. Which Machines are of a Cluster, `src/common/views/cluster-filter.ts` says (SPEC-0009,
+// P5); what the filter by owner reads of its value, and its words, `src/common/views/owner-address.ts`.
 
 import { Renderer } from "@freelensapp/extensions";
-import { computed } from "mobx";
 import { observer } from "mobx-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { versionRanks } from "../../common/views/cluster-cells";
-import { contextVersions, indexContext, machineRowOf, StatusMemo } from "../../common/views/context";
+import { listedOf } from "../../common/views/cluster-filter";
+import { machineRowOf } from "../../common/views/context";
 import { detailsAddressOf, parseDetailsAddress } from "../../common/views/details-address";
 import { rowCells } from "../../common/views/machine-cells";
-import { fieldsOf, textOf } from "../../common/views/objects";
+import { nextChangeOf } from "../../common/views/next-change";
 import { controlledBy, ownerChipWords, ownerEmptyWords, parseOwnerAddress } from "../../common/views/owner-address";
 import { isListReady, isLoaded, listNotices, namespaceRead } from "../../common/views/read-state";
-import { treeParams } from "../../common/views/tree-address";
 import { MACHINE_WORDS } from "../../common/views/words";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { Machine } from "../api/machine/machine-v1beta2";
-import { Instant, MarkLine, MarkNote, MarksCell, MarkView, ReadOnce } from "../components/marks";
+import { MarkNote, MarksCell, MarkView } from "../components/marks";
 import { NoticeView } from "../components/notice";
 import { MachineDetailsDrawer } from "../details/machine-details-drawer";
 import { publishPageSource } from "../reads/cluster-source";
-import { DefinitionReads } from "../reads/definitions";
-import { frameContextOf } from "../reads/frame-context";
-import { PageReads, storeKey, storesKey } from "../reads/page-reads";
+import { storeKey, storesKey } from "../reads/page-reads";
 import { clustersKind, machinePageKinds, machinesKind, storeOfModel } from "../reads/page-stores";
-import { holdProvidersRead, providersObjects } from "../reads/providers-read";
-import { noticeKindsOf, objectsOf, PENDING_RANK, providerObjectsOf, replaceCount } from "./clusters-page-v1beta2";
+import { providersObjects } from "../reads/providers-read";
+import { noticeKindsOf, objectsOf, PENDING_RANK, providerObjectsOf } from "./clusters-page-v1beta2";
 import {
+  ActivityCellView,
+  ClusterCellView,
   ClusterChip,
   head as columnHead,
   FilterChip,
   FilterEmptyWords,
+  HealthCellView,
+  headerWith,
+  KindListModel,
   kindAvailability,
   kindAvailabilityWords,
   PageState,
   SEARCH,
+  useKindListReads,
 } from "./kind-list";
 import styles from "./machines-page.module.scss";
-import { CLUSTERS_PAGE, TREE_PAGE } from "./page-ids";
-import { poolDoors } from "./view-doors";
+import { viewDoors } from "./view-doors";
 
 import type { Common } from "@freelensapp/extensions";
 
@@ -85,10 +89,10 @@ import type { DetailsAddress } from "../../common/views/details-address";
 import type { MachineRowCells } from "../../common/views/machine-cells";
 import type { OwnerFilter } from "../../common/views/owner-address";
 import type { KindDescriptor, NamespaceRead, ReadsState } from "../../common/views/read-state";
-import type { ClusterApi } from "../api/cluster/cluster-v1beta2";
 import type { MachineApi } from "../api/machine/machine-v1beta2";
 import type { ViewHost } from "../details/cluster-details-v1beta2";
 import type { ClusterSource } from "../reads/cluster-source";
+import type { DefinitionReads } from "../reads/definitions";
 import type { MachinePageKinds, PageStore } from "../reads/page-stores";
 import type { HostStore } from "../reads/store-adapter";
 
@@ -104,7 +108,7 @@ export const PAGE_TITLE = Machine.crd.title;
 // The definition of Machines, by its name (SPEC-0001, A2).
 const MACHINE_DEFINITION = "machines.cluster.x-k8s.io";
 
-// The title of a column, as the lists of two kinds make it (`kind-list.tsx`).
+// The title of a column, as each list of a kind makes it (`kind-list.tsx`).
 function head(title: string) {
   return columnHead(title, "capi-machines-head");
 }
@@ -140,7 +144,13 @@ const CLASSES = {
   state: styles.state,
   chip: styles.chip,
   chipText: styles.chipText,
+  nameButton: styles.nameButton,
+  link: styles.link,
 };
+
+// The prefix of the test ids of the page, and that of the cells of a row, for the same parts.
+const PAGE_TEST_ID = "capi-machines";
+const CELL_TEST_ID = "capi-machine";
 
 // A state before the list, in the place of the layout, under the title of the page (SPEC-0004, P20).
 function NotListedState({ availability: state }: { availability: Exclude<Availability, { state: "list" }> }) {
@@ -189,20 +199,18 @@ export function contextObjectsOf(
   };
 }
 
-// The Machines that the list shows: every Machine that the page read, or those that each filter that is on keeps. With
-// the parameter `cluster`, those of that Cluster alone, which `spec.clusterName` names in the namespace of the Machine
-// (P2, fact 2); with `owner`, those that this owner controls, by their owner references (SPEC-0009, P10; SPEC-0010,
-// P3). A value that names no Cluster, or no owner, shows none, and the page says so in the place of the rows.
-export function listedMachines(items: Machine[], filter: DetailsAddress, owner: OwnerFilter): Machine[] {
-  if (filter.state === "invalid" || owner.state === "invalid" || owner.state === "unknown-kind") return [];
-  if (filter.state === "closed" && owner.state === "closed") return items;
-  return items.filter(
-    (machine) =>
-      (filter.state === "closed" ||
-        ((machine.getNs() ?? "") === filter.namespace &&
-          textOf(fieldsOf(machine.spec)?.clusterName) === filter.name)) &&
-      (owner.state === "closed" || controlledBy(machine as unknown as KubeObjectData, owner)),
-  );
+// The Machines that the list shows, those that each filter that is on keeps: that by Cluster as every list of a kind has
+// it (`listedOf`; P2), and that by owner, which keeps the Machines that this owner controls, by their owner references
+// (SPEC-0009, P10; SPEC-0010, P3). A value that names no owner shows none, as one that names no Cluster does, and the
+// page says so in the place of the rows.
+export function listedMachines(items: readonly Machine[], filter: DetailsAddress, owner: OwnerFilter): Machine[] {
+  if (owner.state === "invalid" || owner.state === "unknown-kind") return [];
+
+  const listed = listedOf(items, filter);
+
+  return owner.state === "closed"
+    ? listed
+    : listed.filter((machine) => controlledBy(machine as unknown as KubeObjectData, owner));
 }
 
 // Whether the page knows that the owner of the filter is not there: it read the kind of the owner in the namespace of
@@ -221,46 +229,16 @@ function isOwnerMissing(state: ReadsState, { owners }: MachinePageKinds, owner: 
   );
 }
 
-// What the page keeps for its mount: the reads of its stores, the definitions it read, the results of the model, and
-// the indexes of the context of the model, computed once for each change of their inputs.
-export class MachineListModel {
-  readonly reads: PageReads;
-  readonly definitions = new DefinitionReads();
-  readonly memo = new StatusMemo();
-  readonly machineStore: PageStore;
-  readonly machinesKey: string;
-  #index: { readonly reads: ReadsState; readonly versions: string; readonly index: ContextIndex } | undefined;
-  // The rows that the list shows, those that the filters keep, which the header of the list counts (P2).
-  readonly #rows: { count: number };
-
-  // The Machines of the namespaces that the page has loaded: the rows of the list (SPEC-0004, P19).
-  readonly #items = computed(() =>
-    (this.machineStore.items as Machine[]).filter((machine) =>
-      isLoaded(this.reads.state, this.machinesKey, machine.getNs() ?? ""),
-    ),
-  );
-
-  constructor(machineStore: PageStore) {
-    this.machineStore = machineStore;
-    this.machinesKey = storeKey(machineStore);
-    // The context of the frame, from the one store that the frame builds for it (SPEC-0004, P34): with the API of
-    // Clusters when the host registered it, as the page of the Clusters builds it, else with that of Machines, of
-    // which the store reads nothing but its `context`. The header of the layout counts the rows that the page gives it.
-    const rows = { count: 0 };
-
-    this.#rows = rows;
-    this.reads = new PageReads(
-      frameContextOf((storeOfModel(Cluster) ?? machineStore).api as ClusterApi),
-      () => rows.count,
-    );
+// What the page keeps for its mount (`kind-list.tsx`), with the Clusters whose control planes it reads and what it reads
+// beside its rows.
+export class MachineListModel extends KindListModel<Machine> {
+  // The store of the Machines, and the key of its reads.
+  get machineStore(): PageStore {
+    return this.store;
   }
 
-  get items(): Machine[] {
-    return this.#items.get();
-  }
-
-  shows(count: number): void {
-    this.#rows.count = count;
+  get machinesKey(): string {
+    return this.key;
   }
 
   // The Clusters of the namespaces that the page has loaded, whose control plane references name the kinds of control
@@ -282,18 +260,6 @@ export class MachineListModel {
   // when it is first asked for it, which a derivation of mobx may not do.
   kinds(): MachinePageKinds {
     return machinePageKinds(this.items, this.clustersRead(), this.machineStore, this.definitions);
-  }
-
-  // The indexes of the context of the model, built again only when what they read changes, never at a render or a
-  // tick of the timer that changes none of them, and never keyed on the arrays of the stores, which the host changes
-  // in place (AGENTS.md, "Rules That Fail Silently").
-  indexOf(objects: ContextObjects): ContextIndex {
-    const versions = contextVersions(objects);
-
-    if (this.#index === undefined || this.#index.reads !== objects.reads || this.#index.versions !== versions) {
-      this.#index = { reads: objects.reads, versions, index: indexContext(objects) };
-    }
-    return this.#index.index;
   }
 }
 
@@ -346,30 +312,6 @@ export class MachinePageSource implements ClusterSource {
   }
 }
 
-// The Cluster of a Machine (SPEC-0008, "The list", Cluster): a link to its details on the page of the Clusters when
-// the view read it (SPEC-0004, P6), else text, with why in the tooltip (SPEC-0004, P18).
-function ClusterView({ cell, open }: { cell: MachineRowCells["cluster"]; open: () => void }) {
-  return (
-    <WithTooltip tooltip={cell.tooltip} expandable={false} data-testid="capi-machine-cluster">
-      {cell.link ? (
-        <button
-          type="button"
-          className={`${styles.nameButton} ${styles.link}`}
-          data-testid="capi-machine-cluster-link"
-          onClick={(event) => {
-            event.stopPropagation();
-            open();
-          }}
-        >
-          {cell.text}
-        </button>
-      ) : (
-        cell.text
-      )}
-    </WithTooltip>
-  );
-}
-
 // The Node of a Machine, with the mark Gone once the Node was deleted (SPEC-0001, R2.44), in the tone of an error, the
 // tone of the health that it makes (decided while implementing, under the delegation for M2); N/A with why. The mark
 // stands before the name, which is its note, as the marks of every cell stand before its notes (DESIGN.md, "The status
@@ -414,63 +356,16 @@ function VersionView({ cell }: { cell: MachineRowCells["version"] }) {
   );
 }
 
-// The activities, on one line, with every activity, its state and its duration in the tooltip of the cell.
-function ActivityView({ cell }: { cell: MachineRowCells["activity"] }) {
-  return (
-    <MarksCell
-      tooltip={cell.marks.map((mark, index) => <MarkLine key={`${mark.word}-${index}`} mark={mark} />)}
-      data-testid="capi-machine-activities"
-    >
-      {cell.marks.map((mark, index) => (
-        <MarkView key={`${mark.word}-${index}`} mark={mark} data-testid="capi-machine-activity" />
-      ))}
-    </MarksCell>
-  );
-}
-
-// The health, on one line, with the word stale, and all of it in the tooltip of the cell, each cause of stale with
-// when it began (SPEC-0004, P12); N/A for a deleting Machine, with the stage of its deletion (SPEC-0008, "The list").
+// The health, and N/A for a deleting Machine, with the stage of its deletion (SPEC-0008, "The list").
 function ConditionView({ cell }: { cell: MachineRowCells["health"] }) {
-  if (cell.mark === undefined) {
-    const stage = cell.deletingStage === undefined ? "" : `, at the stage ${cell.deletingStage}`;
-
-    return (
-      <WithTooltip
-        tooltip={cell.none === "deleting" ? `No health: the Machine is deleting${stage}` : "No health"}
-        expandable={false}
-        data-testid="capi-machine-health"
-      >
-        N/A
-      </WithTooltip>
-    );
-  }
-
-  const tooltip = (
-    <>
-      <MarkLine mark={cell.mark} />
-      {cell.stale.map((cause) => (
-        <div key={cause.cause}>
-          {`Stale: ${cause.cause}`}
-          {cause.detail === undefined ? null : `, ${cause.detail}`}
-          {cause.since === undefined ? null : (
-            <>
-              {", since "}
-              <Instant since={cause.since} />
-            </>
-          )}
-          <ReadOnce at={cause.readOnce} />
-        </div>
-      ))}
-    </>
-  );
+  const stage = cell.deletingStage === undefined ? "" : `, at the stage ${cell.deletingStage}`;
 
   return (
-    <MarksCell tooltip={tooltip} data-testid="capi-machine-condition">
-      <MarkView mark={cell.mark} data-testid="capi-machine-health" />
-      {cell.stale.length === 0 ? null : (
-        <MarkView mark={{ word: "stale", tone: "vague" }} data-testid="capi-machine-stale" />
-      )}
-    </MarksCell>
+    <HealthCellView
+      cell={cell}
+      none={cell.none === "deleting" ? `No health: the Machine is deleting${stage}` : "No health"}
+      cellTestId={CELL_TEST_ID}
+    />
   );
 }
 
@@ -570,7 +465,6 @@ interface MachinesListProps {
 const MachinesList = observer(({ machineStore, details, cluster, owner, extension }: MachinesListProps) => {
   const [model] = useState(() => new MachineListModel(machineStore));
   const [source] = useState(() => new MachinePageSource(model));
-  const [, setTick] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const state = model.reads.state;
   const machinesKey = model.machinesKey;
@@ -596,7 +490,6 @@ const MachinesList = observer(({ machineStore, details, cluster, owner, extensio
   // The key of the layout: the set of its stores, each by its identity, so that rows that change their order mount
   // nothing again (SPEC-0004, P19).
   const layoutKey = storesKey(stores);
-  const referencesKey = referenceIds.join(" ");
   const machineAdapter = model.reads.adapterOf(machineStore as unknown as HostStore<Machine>);
   const dependentAdapters = stores
     .filter((store) => store !== machineStore)
@@ -629,32 +522,10 @@ const MachinesList = observer(({ machineStore, details, cluster, owner, extensio
   // come before the Machines that a running load may bring (SPEC-0004, P19).
   const ready = isListReady(state, machinesKey, items.length);
   const header = !ready ? "none" : notices.notCounted ? "not-counted" : "count";
-  const next = [...rows.values()]
-    .map(({ row }) => row.status.changesAt)
-    .filter((instant): instant is number => instant !== undefined && instant > now)
-    .reduce<number | undefined>(
-      (earliest, instant) => (earliest === undefined ? instant : Math.min(earliest, instant)),
-      undefined,
-    );
-  // The store of definitions failing after the mount sends the GETs that it no longer answers (SPEC-0004, P3).
-  const definitionsFailed = Renderer.K8sApi.crdStore.failedLoading;
   const address = parseDetailsAddress(details?.get());
   const openDetails = (namespace: string, name: string) => details?.set(detailsAddressOf(namespace, name));
-  // The details of a Cluster, on the page of the Clusters, from the Cluster column (SPEC-0004, P6).
-  const openCluster = (namespace: string, name: string) =>
-    void extension.navigate(CLUSTERS_PAGE, { details: detailsAddressOf(namespace, name) });
-  const openTree = (namespace: string, name: string, node?: string) =>
-    void extension.navigate(TREE_PAGE, treeParams(namespace, name, node));
-  // The filter by a Cluster, through the parameter of the page, as the details set theirs: an entry of the history of
-  // the frame (P2).
-  const openMachines = (namespace: string, name: string) => cluster?.set(detailsAddressOf(namespace, name));
-  const host: ViewHost = {
-    openCluster,
-    openTree,
-    openMachine: openDetails,
-    openMachines,
-    ...poolDoors(extension),
-  };
+  // Every way from the rows and from the details to another view (`view-doors.ts`); a Machine opens in the page itself.
+  const host: ViewHost = { ...viewDoors(extension), openMachine: openDetails };
   // Removing a chip clears its parameter, an entry of the history of the frame as the filter of the overview is (P2;
   // SPEC-0006, P2; SPEC-0009, P10), and leaves the other filter on. The chip leaves with it: when it held the focus, the
   // search of the layout, the control after the chips in the header, takes it, so that the keyboard stays where it was.
@@ -689,37 +560,19 @@ const MachinesList = observer(({ machineStore, details, cluster, owner, extensio
 
     [...names].find((name) => name.dataset.capiMachine === value)?.focus();
   };
-  useEffect(() => model.reads.followFilter(), [model]);
+
+  useKindListReads(model, {
+    layoutKey,
+    referenceIds,
+    next: nextChangeOf(
+      [...rows.values()].map(({ row }) => row.status),
+      now,
+    ),
+  });
 
   // The reads of the page, for the panel of a Machine in the details of the host, while the page is mounted (P7;
   // SPEC-0004, P16).
   useEffect(() => publishPageSource(source), [source]);
-
-  // The read of the providers, which every view of the frame holds while it is mounted (SPEC-0006, P20).
-  useEffect(() => holdProvidersRead(), []);
-
-  // A store that leaves the set of the page loses what it loaded (SPEC-0004, P19).
-  useEffect(() => model.reads.retain(layoutKey.split(" ")), [model, layoutKey]);
-
-  // The GET of a definition that the store of definitions does not give, from an effect, never from a render (P8;
-  // SPEC-0004, P3).
-  useEffect(() => {
-    model.definitions.request(
-      referencesKey
-        .split(" ")
-        .filter((id) => id !== "")
-        .map((id) => ({ group: id.slice(0, id.lastIndexOf("/")), kind: id.slice(id.lastIndexOf("/") + 1) })),
-    );
-  }, [model, referencesKey, definitionsFailed]);
-
-  // The model is evaluated again at the earliest time that a result names, and not at every tick.
-  useEffect(() => {
-    if (next === undefined) return undefined;
-
-    const timer = setTimeout(() => setTick((tick) => tick + 1), Math.max(0, next - Date.now()));
-
-    return () => clearTimeout(timer);
-  }, [next]);
 
   // The sorting of the columns (P3; SPEC-0004, P28): the Cluster column by its triple, as the counters of the Clusters
   // return arrays; a row whose marks of state show the spinner sorts after every other.
@@ -776,33 +629,9 @@ const MachinesList = observer(({ machineStore, details, cluster, owner, extensio
         addRemoveButtons={{ onRemove: undefined }}
         onDetails={(machine: Machine) => openDetails(machine.getNs() ?? "", machine.getName())}
         renderHeaderTitle={PAGE_TITLE}
-        // The chips of the filters, that of the Cluster first, after the filters of the host, the namespace filter among
-        // them (P2; SPEC-0009, P10), and the count of the header, which counts the rows that the list shows (SPEC-0004,
-        // P25). The values come from the render: the host calls the customizer from its own (AGENTS.md, "Rules That Fail
-        // Silently").
-        customizeHeader={
-          header === "count" && chips === undefined
-            ? undefined
-            : ({ filters, info, ...placeholders }) => ({
-                ...placeholders,
-                filters:
-                  chips === undefined ? (
-                    filters
-                  ) : (
-                    <>
-                      {filters}
-                      {chips}
-                    </>
-                  ),
-                info:
-                  header === "count"
-                    ? info
-                    : replaceCount(
-                        info,
-                        header === "none" ? null : <span data-testid="capi-machines-not-counted">not counted</span>,
-                      ),
-              })
-        }
+        // The chips of the filters, that of the Cluster first, and the count of the rows that the list shows (P2;
+        // SPEC-0009, P10; SPEC-0004, P25).
+        customizeHeader={headerWith({ header, chip: chips, testIdPrefix: PAGE_TEST_ID })}
         // The default sort is the Cluster column, which orders by the Cluster, the Role and then the name (P3). With no
         // row once the list is ready, a notice stands in the place of the rows (SPEC-0004, P25), else the words of
         // the Empty state (SPEC-0008, "The states that are not the happy one"), with the filter of P2 those of its
@@ -852,7 +681,12 @@ const MachinesList = observer(({ machineStore, details, cluster, owner, extensio
             </WithTooltip>,
             <NamespaceSelectBadge namespace={namespace} />,
             cells === undefined ? null : (
-              <ClusterView cell={cells.cluster} open={() => openCluster(namespace, cells.cluster.text)} />
+              <ClusterCellView
+                cell={cells.cluster}
+                open={() => host.openCluster(namespace, cells.cluster.text)}
+                cellTestId={CELL_TEST_ID}
+                classes={CLASSES}
+              />
             ),
             cells === undefined ? null : (
               <WithTooltip tooltip={cells.role.text} expandable={false} data-testid="capi-machine-role">
@@ -861,7 +695,11 @@ const MachinesList = observer(({ machineStore, details, cluster, owner, extensio
             ),
             cells === undefined ? null : <NodeView cell={cells.node} />,
             cells === undefined ? null : <VersionView cell={cells.version} />,
-            cells === undefined || cells.pending ? <Spinner /> : <ActivityView cell={cells.activity} />,
+            cells === undefined || cells.pending ? (
+              <Spinner />
+            ) : (
+              <ActivityCellView cell={cells.activity} cellTestId={CELL_TEST_ID} />
+            ),
             cells === undefined || cells.pending ? <Spinner /> : <ConditionView cell={cells.health} />,
             cells === undefined ? null : <StatusView cell={cells.status} />,
             <KubeObjectAge object={machine} />,

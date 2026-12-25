@@ -4,10 +4,9 @@
  */
 
 import { Renderer } from "@freelensapp/extensions";
-import { detailsAddressOf } from "../common/views/details-address";
-import { treeParams } from "../common/views/tree-address";
 import { Cluster } from "./api/cluster/cluster-v1beta2";
 import { Machine } from "./api/machine/machine-v1beta2";
+import { MachineDeployment } from "./api/machine-deployment/machine-deployment-v1beta2";
 import { MachinePool } from "./api/machine-pool/machine-pool-v1beta2";
 import { ClusterPanel } from "./details/cluster-details-v1beta2";
 import { MachinePanel } from "./details/machine-details";
@@ -15,19 +14,27 @@ import { MachinePoolPanel } from "./details/machine-pool-details";
 import { ClusterApiIcon } from "./icons/cluster-api";
 import { ClusterTreePage } from "./pages/cluster-tree-page";
 import { ClustersPage } from "./pages/clusters-page-v1beta2";
+import { MachineDeploymentsPage } from "./pages/machine-deployments-page-v1beta2";
 import { MachinePoolsPage } from "./pages/machine-pools-page-v1beta2";
 import { MachinesPage } from "./pages/machines-page-v1beta2";
 import { OVERVIEW_TITLE, OverviewPage } from "./pages/overview-page";
-import { CLUSTERS_PAGE, MACHINE_POOLS_PAGE, MACHINES_PAGE, OVERVIEW_PAGE, TREE_PAGE } from "./pages/page-ids";
-import { poolDoors } from "./pages/view-doors";
+import {
+  CLUSTERS_PAGE,
+  MACHINE_DEPLOYMENTS_PAGE,
+  MACHINE_POOLS_PAGE,
+  MACHINES_PAGE,
+  OVERVIEW_PAGE,
+  TREE_PAGE,
+} from "./pages/page-ids";
+import { viewDoors } from "./pages/view-doors";
 
 import type { Common } from "@freelensapp/extensions";
 
 // The page of the Clusters, its id in the address of the page and the target of its sidebar entries; the page of the
 // tree of a Cluster (SPEC-0005, P1); the overview of the management cluster (SPEC-0006, P1); the page of the Machines
-// (SPEC-0008, "The page and its sidebar entry"); and the page of the MachinePools (SPEC-0010, "The page and its sidebar
-// entry").
-export { CLUSTERS_PAGE, MACHINE_POOLS_PAGE, MACHINES_PAGE, OVERVIEW_PAGE, TREE_PAGE };
+// (SPEC-0008, "The page and its sidebar entry"); the page of the MachineDeployments (SPEC-0009, "The pages and their
+// sidebar entries"); and the page of the MachinePools (SPEC-0010, "The page and its sidebar entry").
+export { CLUSTERS_PAGE, MACHINE_DEPLOYMENTS_PAGE, MACHINE_POOLS_PAGE, MACHINES_PAGE, OVERVIEW_PAGE, TREE_PAGE };
 
 // The root entry of the sidebar of the extension (SPEC-0004, P4).
 export const ROOT_MENU = "cluster-api";
@@ -42,50 +49,24 @@ export default class CapiRenderer extends Renderer.LensExtension {
   // The details of a Cluster at v1beta2 in the details of the host, after its metadata and before its custom resource
   // section and its events: priority 250, so order 50 (SPEC-0004, P16). The panel opens the details of another
   // Cluster through the parameter of the page (P6), the tree of its Cluster, at a node or at its root, through the
-  // parameters of the page of the tree (SPEC-0005, P3, P5), and the page of the Machines, at the details of a Machine
-  // or with the filter by its Cluster (SPEC-0008, P2). The details of a Machine at v1beta2, the same way, at the same
-  // priority: the content of the details of the extension, without the metadata, which the host shows above it
-  // (SPEC-0008, "The details"; SPEC-0004, P16, S5). Those of a MachinePool at v1beta2 too (SPEC-0010, "The details",
-  // P1); and the doors of the three to the MachinePools and to the Machines of a pool (SPEC-0010, P3, P9, P14).
+  // parameters of the page of the tree (SPEC-0005, P3, P5), the page of the Machines, at the details of a Machine, and
+  // the page of each kind with the filter by its Cluster (SPEC-0008, P2; SPEC-0009, P5; SPEC-0010, "The page and its
+  // sidebar entry"). The details of a Machine at v1beta2, the same way, at the same priority: the content of the details
+  // of the extension, without the metadata, which the host shows above it (SPEC-0008, "The details"; SPEC-0004, P16,
+  // S5). Those of a MachinePool at v1beta2 too (SPEC-0010, "The details", P1). The three open the other views as the
+  // pages do (`view-doors.ts`).
   kubeObjectDetailItems: Renderer.LensExtension["kubeObjectDetailItems"] = [
     Renderer.K8sApi.detailsFor(Cluster, {
       priority: 250,
-      Details: (props) => (
-        <ClusterPanel
-          {...props}
-          openCluster={this.openCluster}
-          openTree={this.openTree}
-          openMachine={this.openMachine}
-          openMachines={this.openMachines}
-          {...poolDoors(this)}
-        />
-      ),
+      Details: (props) => <ClusterPanel {...props} {...viewDoors(this)} />,
     }),
     Renderer.K8sApi.detailsFor(Machine, {
       priority: 250,
-      Details: (props) => (
-        <MachinePanel
-          {...props}
-          openCluster={this.openCluster}
-          openTree={this.openTree}
-          openMachine={this.openMachine}
-          openMachines={this.openMachines}
-          {...poolDoors(this)}
-        />
-      ),
+      Details: (props) => <MachinePanel {...props} {...viewDoors(this)} />,
     }),
     Renderer.K8sApi.detailsFor(MachinePool, {
       priority: 250,
-      Details: (props) => (
-        <MachinePoolPanel
-          {...props}
-          openCluster={this.openCluster}
-          openTree={this.openTree}
-          openMachine={this.openMachine}
-          openMachines={this.openMachines}
-          {...poolDoors(this)}
-        />
-      ),
+      Details: (props) => <MachinePoolPanel {...props} {...viewDoors(this)} />,
     }),
   ];
 
@@ -129,9 +110,21 @@ export default class CapiRenderer extends Renderer.LensExtension {
         Page: (props: Common.Types.PageComponentProps) => <MachinesPage {...props} extension={this} />,
       },
     },
-    // The page of the MachinePools, with two parameters of the page of the Machines: `cluster`, the address of the
-    // Cluster whose MachinePools alone its list shows (SPEC-0008, P2), and `details`, the address of the MachinePool
-    // whose details are open over its list (SPEC-0010, "The page and its sidebar entry"; SPEC-0004, P6).
+    // The page of the MachineDeployments, with two parameters of the page of the Machines: `cluster`, the address of the
+    // Cluster whose MachineDeployments alone its list shows (SPEC-0009, P5), and `details`, the address of the
+    // MachineDeployment whose details are open over its list (SPEC-0009, "The pages and their sidebar entries";
+    // SPEC-0004, P6). The details of a Cluster open it with the filter by that Cluster (SPEC-0009, P5); its panel in
+    // the details of the host comes with the fourth pull request of the spec.
+    {
+      id: MACHINE_DEPLOYMENTS_PAGE,
+      params: { cluster: "", details: "" },
+      components: {
+        Page: (props: Common.Types.PageComponentProps) => <MachineDeploymentsPage {...props} extension={this} />,
+      },
+    },
+    // The page of the MachinePools, with the same two parameters: `cluster`, the address of the Cluster whose
+    // MachinePools alone its list shows (SPEC-0008, P2), and `details`, the address of the MachinePool whose details are
+    // open over its list (SPEC-0010, "The page and its sidebar entry"; SPEC-0004, P6).
     {
       id: MACHINE_POOLS_PAGE,
       params: { cluster: "", details: "" },
@@ -142,12 +135,13 @@ export default class CapiRenderer extends Renderer.LensExtension {
   ];
 
   // The root entry, "Cluster API", with its icon and the page of the Clusters as its target, on every cluster, so
-  // that the page says why a cluster has none (SPEC-0004, P4); and its four children, text only: the overview,
+  // that the page says why a cluster has none (SPEC-0004, P4); and its five children, text only: the overview,
   // "Management Cluster", with the order 10, the page of the Clusters, "Workload Clusters", with the order 20, the
-  // page of the Machines, "Machines", with the order 30, and the page of the MachinePools, "Machine Pools", with the
-  // order 60, which leaves 40 and 50 to the two pages of SPEC-0009 (SPEC-0010, P10), the numbers saying the order
-  // whatever the order of the registrations, by tens, so that a page that M2 adds between two renumbers none
-  // (SPEC-0006, P1; SPEC-0008, P10; H8).
+  // page of the Machines, "Machines", with the order 30, the page of the MachineDeployments, "Machine Deployments",
+  // with the order 40 (SPEC-0009, "The pages and their sidebar entries"), and the page of the MachinePools, "Machine
+  // Pools", with the order 60, which leaves 50 to the page of the MachineSets of SPEC-0009 (SPEC-0010, P10), the
+  // numbers saying the order whatever the order of the registrations, by tens, so that a page that M2 adds between two
+  // renumbers none (SPEC-0006, P1; SPEC-0008, P10; H8).
   clusterPageMenus: Renderer.LensExtension["clusterPageMenus"] = [
     {
       id: ROOT_MENU,
@@ -182,6 +176,14 @@ export default class CapiRenderer extends Renderer.LensExtension {
       components: {},
     },
     {
+      id: MACHINE_DEPLOYMENTS_PAGE,
+      parentId: ROOT_MENU,
+      title: MachineDeployment.crd.title,
+      target: { pageId: MACHINE_DEPLOYMENTS_PAGE },
+      orderNumber: 40,
+      components: {},
+    },
+    {
       id: MACHINE_POOLS_PAGE,
       parentId: ROOT_MENU,
       title: MachinePool.crd.title,
@@ -191,36 +193,12 @@ export default class CapiRenderer extends Renderer.LensExtension {
     },
   ];
 
-  // The models of Cluster, of Machine and of MachinePool at v1beta2, the kinds that have a page, so that the Custom
-  // Resources tree of the host does not list them a second time next to their pages; their lists and details of the
-  // host stay reachable by their address (SPEC-0001, A7, R7.13; SPEC-0008, "The model of a Machine"; SPEC-0010, "The
-  // model of a MachinePool"). The models of the context of SPEC-0004, P1 have no page and stay out of it.
-  customResources = [Cluster, Machine, MachinePool];
+  // The models of Cluster, of Machine, of MachineDeployment and of MachinePool at v1beta2, the kinds that have a page,
+  // so that the Custom Resources tree of the host does not list them a second time next to their pages; their lists and
+  // details of the host stay reachable by their address (SPEC-0001, A7, R7.13; SPEC-0008, "The model of a Machine";
+  // SPEC-0009, "The models of the two kinds"; SPEC-0010, "The model of a MachinePool"). The models of the context of
+  // SPEC-0004, P1 have no page and stay out of it.
+  customResources = [Cluster, Machine, MachineDeployment, MachinePool];
 
   kubeObjectMenuItems: Renderer.LensExtension["kubeObjectMenuItems"] = [];
-
-  // Opens the details of a Cluster, from a view that is not on the page of the Clusters (P6).
-  readonly openCluster = (namespace: string, name: string): void => {
-    void this.navigate(CLUSTERS_PAGE, { details: detailsAddressOf(namespace, name) });
-  };
-
-  // Opens the details of a Machine on the page of the Machines, from a view that is not on it (SPEC-0008, "Changes to
-  // the approved specs"; SPEC-0004, P6): a row of the details of a Cluster, or a Machine named in a message.
-  readonly openMachine = (namespace: string, name: string): void => {
-    void this.navigate(MACHINES_PAGE, { details: detailsAddressOf(namespace, name) });
-  };
-
-  // Opens the page of the Machines with the filter by a Cluster, from a view that is not on it (SPEC-0008, P2): the
-  // parameter `cluster` alone, and no parameter with an empty value, which the history of the host would add once
-  // more (SPEC-0006, P2).
-  readonly openMachines = (namespace: string, cluster: string): void => {
-    void this.navigate(MACHINES_PAGE, { cluster: detailsAddressOf(namespace, cluster) });
-  };
-
-  // Opens the tree of a Cluster, at a node with its details when one is named (SPEC-0005, P2, P3, P5). The navigation
-  // of the extension builds the address of the page from these parameters alone, with no empty one, which the history
-  // of the host would add once more without it (`treeParams`).
-  readonly openTree = (namespace: string, name: string, node = ""): void => {
-    void this.navigate(TREE_PAGE, treeParams(namespace, name, node));
-  };
 }

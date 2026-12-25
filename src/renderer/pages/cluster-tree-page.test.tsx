@@ -18,6 +18,7 @@ import {
 } from "../../../test/host-stores";
 import { withoutProvidersRead } from "../../../test/provider-sources";
 import { readRows } from "../../../test/tree-read-rows";
+import { viewHostOfMocks } from "../../../test/view-host";
 import { objectsOfStates } from "../../../test/view-sources";
 import { TreeBuilds } from "../../common/views/cluster-tree";
 import { nodeDetailsOf } from "../../common/views/node-details";
@@ -1975,18 +1976,7 @@ describe("the reads of the page (P6, P23)", () => {
     const page = host.builtStores.length;
     const cluster = objectsOfStates(["healthy"]).find((object) => object.kind === "Cluster");
 
-    render(
-      <ClusterPanel
-        object={cluster as unknown as Cluster}
-        openCluster={vi.fn()}
-        openTree={vi.fn()}
-        openMachine={vi.fn()}
-        openMachines={vi.fn()}
-        openMachinePool={vi.fn()}
-        openMachinePools={vi.fn()}
-        openOwnedMachines={vi.fn()}
-      />,
-    );
+    render(<ClusterPanel object={cluster as unknown as Cluster} {...viewHostOfMocks()} />);
     await settle();
 
     expect(host.builtStores.length).toBeGreaterThan(page);
