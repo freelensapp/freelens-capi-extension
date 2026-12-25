@@ -165,7 +165,7 @@ interface Controllers {
   readonly state: "given" | "pending" | "held" | "not-read";
   readonly record: Readonly<Record<string, ControllerAvailability>>;
   readonly version: string;
-  // The time of a read of the providers that the host does not follow, which the views say beside the mark
+  // The time of a read of the providers that is not followed, which the views say beside the mark
   // (SPEC-0006, P20); undefined while every source of the read is followed.
   readonly readOnceAt: number | undefined;
 }
@@ -334,7 +334,7 @@ function providerAvailabilityOf(deployments: readonly DeploymentAvailability[]):
 // leave its availability unknown. Until the first read of every source has ended, `controllers` is not given yet, and
 // the marks that need it show the spinner; a source held back after a refusal or a failure gives nothing, alone, and
 // the others still give theirs, in the state `held`, so that the model notes each controller that it does not know and
-// marks nothing for it. A read that the host does not follow gives what it read, and its time. A context with no read
+// marks nothing for it. A read that is not followed gives what it read, and its time. A context with no read
 // of the providers gives no `controllers`, which the model notes as not read.
 function controllersOf(objects: ContextObjects): Controllers {
   const { providers } = objects;
@@ -897,7 +897,7 @@ export interface ClusterRow {
   // The control plane that its reference names, or how it is not given; undefined with no reference: the unit of its
   // counters and its versions come from it (SPEC-0028, P10, P11).
   readonly controlPlane: Part | InputState | undefined;
-  // The time of a read of the providers that the host does not follow, which the tooltip of the mark Controller not
+  // The time of a read of the providers that is not followed, which the tooltip of the mark Controller not
   // available says (SPEC-0006, P20); undefined while the read is followed.
   readonly controllersReadOnce: number | undefined;
 }
@@ -950,7 +950,7 @@ export interface MachineRow {
   readonly pending: boolean;
   readonly cluster: MachineClusterInput;
   readonly inputs: Readonly<Partial<Record<"cluster" | "healthChecks" | "controllers", InputState>>>;
-  // The time of a read of the providers that the host does not follow (SPEC-0006, P20); undefined while followed.
+  // The time of a read of the providers that is not followed (SPEC-0006, P20); undefined while followed.
   readonly controllersReadOnce: number | undefined;
 }
 
@@ -1030,7 +1030,7 @@ export interface MachinePoolRow {
   readonly pending: boolean;
   readonly cluster: MachineClusterInput;
   readonly inputs: Readonly<Partial<Record<"cluster" | "machines" | "healthChecks" | "controllers", InputState>>>;
-  // The time of a read of the providers that the host does not follow (SPEC-0006, P20); undefined while followed.
+  // The time of a read of the providers that is not followed (SPEC-0006, P20); undefined while followed.
   readonly controllersReadOnce: number | undefined;
 }
 

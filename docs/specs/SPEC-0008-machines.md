@@ -1509,8 +1509,10 @@ milestone:
   the shared sections show (`src/common/views/node-details.ts`).
 - **One way into the details.** The drawer of the page takes the reads of the
   page and gives them to the view of one Machine, which takes them when the
-  page reads the namespace of the Machine and follows its Machines and its
-  Clusters, and reads through stores of its own otherwise (P7), as the drawer
+  page reads the namespace of the Machine and follows every kind that it reads,
+  its Machines and its Clusters alone until the budget of the watches of a page
+  of 2026-12-25 (SPEC-0004, "Notes and deviations"), and reads through stores of
+  its own otherwise, a watch of its namespace for each kind (P7), as the drawer
   of a Cluster does. That view says its states by the rule and in the words of
   a view of one Cluster, with the kind of the view (SPEC-0004, P25; DESIGN.md,
   "Words"): the spinner while the Machines load; a namespace that the user may

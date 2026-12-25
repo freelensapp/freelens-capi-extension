@@ -830,7 +830,7 @@ export interface NodeDetailsInputs {
   readonly conditions: ConditionsResult | undefined;
   // What the tree read beside its nodes, for the row Tenant of the node of a KamajiControlPlane: the state of its reads
   // and the TenantControlPlanes of Kamaji, none when it reads none (SPEC-0028, P13, P16).
-  // And what the read of the providers holds, for the time of a read of it that the host does not follow, which the
+  // And what the read of the providers holds, for the time of a read of it that is not followed, which the
   // row of a Machine carries (SPEC-0006, P20).
   readonly context?: Pick<ContextObjects, "reads" | "tenants" | "providers">;
 }

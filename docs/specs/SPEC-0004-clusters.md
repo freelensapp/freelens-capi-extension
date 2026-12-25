@@ -3267,8 +3267,9 @@ No question is open.
        filter are read one by one. The stores read so are followed in the order
        of the layout, the rows first, in what the stores of one watch leave of
        the budget; the first that does not fit, and each after it, is read once
-       and not subscribed. A kind is followed in every namespace of the load or
-       in none, since one followed in part would take words for each namespace;
+       and not subscribed, but where the answer to another makes room between
+       the two (below). A kind is followed in every namespace of the load or in
+       none, since one followed in part would take words for each namespace;
   - so P19 reads as follows. The adapter "passes to the store of the host,
     unchanged, those that read", but for the two members that 2 and 3 name:
     `loadAll`, which 2 gives other namespaces, and `subscribe`, which 3 leaves
@@ -3281,14 +3282,18 @@ No question is open.
     nobody but the page. The host empties its store at that failure
     (kube-object.store.ts:323-329), so the kind is not loaded until the second
     read ends. A 403 is remembered for that store for as long as the page is
-    open, and each load of it is then the one of 3; after any other failure the
-    next load asks for the whole cluster again;
+    open, and each load of it past the budget is then the one of 3; after any
+    other failure the next load asks for the whole cluster again;
   - whether a load is followed in 3 is decided once, as it ends. Each load before
     it in that order which still runs counts at its most, and each later one
     which may still read the whole cluster keeps one watch, so that the stores
     that the budget counts never hold more than 200 watches, in whatever order
     their loads end. A kind may then be read once for which a quicker answer to
-    another would have made room, and the notice says it all the same;
+    another would have made room, also where a later kind, whose load ended
+    after that answer, is followed; the notice says it all the same. A load that
+    starts in 1, and one of a kind of the cluster scope, which the count of the
+    stores leaves out, is followed as the host follows it, whatever the others
+    take, so that nothing changes within the budget;
   - what the page shows in 2 is what the filter selects. The state of the reads
     is given the namespaces of the filter, never those read besides: an object
     of another namespace gives no row and reaches no cell, though the store
@@ -3302,12 +3307,13 @@ No question is open.
     changes or the page opens again; why, "<n> kinds in <m> namespaces take more
     watches than one page may hold open"; and what the user can do, "Select <n>
     namespaces or fewer to have every kind followed." Where the rows do not fit
-    either, with more than 200 namespaces, the notice of the list says it of the
+    either, from about 200 namespaces, the notice of the list says it of the
     list, "namespace by namespace", and no notice names the kinds. The notice of
     P34, of a list read over the whole cluster, says that "a selection that
     leaves out a namespace is read and watched namespace by namespace" only
-    where every such selection is within the budget; past it, it says that a
-    selection of so many namespaces or fewer is;
+    where every such selection is within the budget; past it, and for a list of
+    2 that the host no longer follows as its load ends, which leaves out some
+    already, it says that a selection of so many namespaces or fewer is;
   - a view of one Cluster, or of one Machine, over a page that does not follow
     one of its kinds reads its namespace through stores of its own, as P31 has
     it do for a namespace that the page does not read: the budget leaves room
@@ -3338,7 +3344,8 @@ No question is open.
     resource of the core group: the namespaces of every state chosen one by one,
     29 for the ten kinds of the page, are six kinds followed, 174 watches in the
     place of 290, and a notice that names the other four; then the last 20 of
-    them are every kind followed, 200 watches, and no such notice. The session
+    them, whose Clusters name a KamajiControlPlane as those of the first 20 do
+    not, are every kind followed, 200 watches, and no such notice. The session
     of the overview holds 2 (SPEC-0006, "Notes and deviations"). Both first ask
     that no watch of the frame waits with no answer, and both would fail there
     on the code before this change, by the measure above. No other case of the

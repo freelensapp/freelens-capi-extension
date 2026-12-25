@@ -566,10 +566,10 @@ kind at `v1alpha3` and no selector, starts as the first such holder takes the
 read and stops alone, by the same microtask, as the last lets it go; it stands
 apart from the sources of `controllers`, as `inventory` of what the read holds,
 so that no view takes `controllers` from it, waits for it or says it in a line
-of the details. Read namespace by namespace, its stores are followed in their
-order as far as 25 watches go, the share of that read in what the browser holds
-open, and the others are read once (SPEC-0006, "Notes and deviations"). The
-model of that inventory, `ClusterctlProvider` of
+of the details. Read namespace by namespace, its stores are followed in the
+order in which their loads started, as far as 25 watches go, the share of that
+read in what the browser holds open, and the others are read once (SPEC-0006,
+"Notes and deviations"). The model of that inventory, `ClusterctlProvider` of
 `src/renderer/api/context/context-models.ts`, types `providerName`, `type` and
 `version`, which stand beside the metadata of the object, and has no status.
 The model of those Deployments,

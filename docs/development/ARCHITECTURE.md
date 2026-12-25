@@ -158,17 +158,17 @@ kubeconfig actions, which hand it only to the user who asked.
   whole cluster, which the page says when it does not (SPEC-0004, P34).
 - **The budget of the watches.** The host opens one watch for each store and
   each namespace of a load, and the browser holds 256 streams open at most for
-  the frame of a cluster: a watch past them never starts, with no error, and
-  what the frame asks for next waits behind it. So a page has a budget of 200
-  watches, its stores times the namespaces of the load. Past it, where the host
-  may read and follow the whole cluster, its stores are given every namespace
-  that the frame knows, one list and one watch each, while the page goes on
-  showing the namespaces of the filter; elsewhere its stores are followed in the
-  order of the layout while the budget lasts, and a notice names the kinds read
-  once. `PageReads` decides it for every page, with the pure functions of
-  `src/common/views/read-state.ts`, and `listNotices` says it: a page takes its
-  adapters from the one and its notices from the other, and decides nothing
-  itself (SPEC-0004, P19, "Notes and deviations").
+  the frame of a cluster: a watch past them waits until another ends, with no
+  error, and what the frame asks for next waits behind it. So a page has a
+  budget of 200 watches, its stores times the namespaces of the load. Past it,
+  where the host may read and follow the whole cluster, its stores are given
+  every namespace that the frame knows, one list and one watch each, while the
+  page goes on showing the namespaces of the filter; elsewhere its stores are
+  followed in the order of the layout while the budget lasts, and a notice names
+  the kinds read once. `PageReads` decides it for every page, with the pure
+  functions of `src/common/views/read-state.ts`, and `listNotices` says it: a
+  page takes its adapters from the one and its notices from the other, and
+  decides nothing itself (SPEC-0004, P19, "Notes and deviations").
 - **The stores of a view of one Cluster.** The details of a Cluster, and the
   panel in the details of the host, take their Cluster and its context from
   the stores of the page when the filter of the page selects the namespace of

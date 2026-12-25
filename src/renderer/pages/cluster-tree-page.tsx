@@ -226,7 +226,7 @@ function ConditionCellView({ condition }: { condition: ConditionView }) {
                   <Instant since={cause.since} />
                 </>
               )}
-              {/* The time of a read of the providers that the host does not follow (SPEC-0006, P20). */}
+              {/* The time of a read of the providers that is not followed (SPEC-0006, P20). */}
               <ReadOnce at={cause.cause === "Controller not available" ? readOnceAt(providersObjects()) : undefined} />
             </div>
           ))

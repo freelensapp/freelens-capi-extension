@@ -41,7 +41,9 @@
 // A store read namespace by namespace takes one watch for each of them, beside those of the page and out of the same
 // streams that the browser holds open (SPEC-0004, P19), so the read has a share of its own, `PROVIDERS_WATCH_BUDGET`:
 // its stores are followed while the share lasts, those read over the whole cluster first, then in the order in which
-// their loads started, the Deployments before the kinds of the operator; the rest is read once, and the views say it.
+// their loads started: the Deployments before the kinds of the operator, but at the first read after a refusal over the
+// whole cluster, where each source loads the namespaces of the filter as its own refusal comes. The rest is read once,
+// and the views say it.
 //
 // One read for the frame: the module keeps it, and `holdProvidersRead`, for an effect of a view, takes it, building it
 // when no view holds it, and returns the function that lets it go. The last holder lets it go at the end of the task in

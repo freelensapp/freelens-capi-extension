@@ -5121,8 +5121,13 @@ of the overview, whose text stays:
   the overview, on the session that the watches of the page share. So that read
   has a budget of its own, 25 watches, `PROVIDERS_WATCH_BUDGET` of
   `src/common/views/read-state.ts`: within it the read is as P3 says; past it
-  its sources are followed in their order, the Deployments first, while the 25
-  last, and the others are read once and not followed. Every view says it as P20
+  its sources are followed in the order in which their loads started, while the
+  25 last, and the others are read once and not followed. In the accessible
+  namespaces, and at each change of the filter, that order is the one of the
+  sources, the Deployments first. At the first read after a refusal over the
+  whole cluster it is the one of the refusals, since each source reads the
+  namespaces of the filter as its own refusal comes: a kind of the operator can
+  be followed there and the Deployments read once. Every view says it as P20
   has it say a read that the host does not follow, without "over the whole
   cluster" after its time, with why, and, where the sources follow the filter,
   with what the user can do; the part of the providers of the overview also
