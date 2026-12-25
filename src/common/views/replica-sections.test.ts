@@ -15,12 +15,13 @@ import {
 } from "./replica-sections";
 
 import type { ClusterObject, KubeObjectData } from "../status/index";
-import type { ReplicasAnswer, TemplateFields, TemplateKind, TemplateRow } from "./replica-sections";
+import type { TemplateFields, TemplateKind, TemplateRow } from "./replica-sections";
 
 // The cases of SPEC-0010, "Tests", "Unit", `replica-sections.test.ts` (P2): the four groups of rows, for a MachinePool
 // and, by the same functions, for a MachineSet and a MachineDeployment of the fixtures of SPEC-0002, the kinds that
-// SPEC-0009 gives them; the format of each row of the template, set and unset; and the words of each kind. A value that
-// the fixtures do not hold is written by the case.
+// SPEC-0009 gives them, but for who sets the replicas, read of the pool alone until SPEC-0009 brings the function that
+// answers for the other two ("Notes and deviations"); the format of each row of the template, set and unset; and the
+// words of each kind. A value that the fixtures do not hold is written by the case.
 
 function objectOf(state: string, kind: string): KubeObjectData {
   const [object] = ofKind<KubeObjectData>(fixtureSet(state), kind);
@@ -119,30 +120,11 @@ describe("the rows of the counters (SPEC-0010, The details, 4; P4)", () => {
 });
 
 describe("the answers to who sets the replicas (SPEC-0009, P8; SPEC-0010, P7)", () => {
-  // Who sets the replicas of each object of the fixtures: of the pool by the function of its cells, and of the two
-  // others in the words that SPEC-0009, P8 gives the caller, the controller of the MachineSet as its reference names it.
-  const [[, pool], [, machineSet]] = KINDS;
-  const controller = machineSet.metadata?.ownerReferences?.find((owner) => owner.controller);
-  const ANSWERS: readonly (readonly [TemplateKind, readonly ReplicasAnswer[], string])[] = [
-    [
-      "MachinePool",
-      replicasSetBy(pool, { object: objectOf("machine-pools", "Cluster") as ClusterObject }).answers,
-      "set by the topology of its Cluster",
-    ],
-    [
-      "MachineSet",
-      [{ text: `set by its ${controller?.kind}`, tooltip: [], target: "controller" }],
-      "set by its MachineDeployment",
-    ],
-    [
-      "MachineDeployment",
-      [{ text: "set by the topology of its Cluster", tooltip: [], target: "cluster" }],
-      "set by the topology of its Cluster",
-    ],
-  ];
+  it("of a MachinePool of the fixtures are read as the caller words them", () => {
+    const [[, pool]] = KINDS;
+    const { answers } = replicasSetBy(pool, { object: objectOf("machine-pools", "Cluster") as ClusterObject });
 
-  it.each(ANSWERS)("of a %s of the fixtures are read as the caller words them", (_kind, answers, text) => {
-    expect(answerTexts(answers)).toEqual([text]);
+    expect(answerTexts(answers)).toEqual(["set by the topology of its Cluster"]);
   });
 
   it("are read in one line, joined by a comma, with no full stop before the comma and one kept at the end", () => {

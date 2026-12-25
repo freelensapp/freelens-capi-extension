@@ -2998,6 +2998,15 @@ M2, each for the review of the milestone:
   kind has no place yet. The cases of what no view draws yet are in
   `src/renderer/details/replica-sections.test.tsx`, a file that "Tests" does
   not list.
+- **Who sets the replicas, in the cases of the module of P2.** "Tests" gives the
+  functions of the module a MachineSet and a MachineDeployment of the fixtures
+  too, and `src/common/views/replica-sections.test.ts` does so for the counters,
+  the versions and the template. The answers to who sets the replicas come from
+  the caller, and no function reads those of the two kinds yet, so a case for
+  them would write the answer that it expects: the file reads them of the pool
+  alone, through `replicasSetBy` of `src/common/views/machine-pool-cells.ts`,
+  and the answers of the other two get their cases with the function that
+  SPEC-0009 brings (SPEC-0009, P8).
 - **The sentences that the spec describes and does not word.** They are in
   `REPLICA_DETAIL_WORDS` and `MACHINE_POOL_DETAIL_WORDS` of
   `src/common/views/words.ts`. For a pool that is deleting, in the section
