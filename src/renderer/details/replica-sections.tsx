@@ -1,0 +1,213 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+// The sections that the details of the kinds with replicas share (SPEC-0010, P2; SPEC-0009, P13): Replicas, Versions
+// and Template, over the rows that `src/common/views/replica-sections.ts` gives as data. Each view gives what differs:
+// the rows of its object, already worded, the targets of the answers to who sets the replicas, which it opens where it
+// does, the test ids of its kind, and, as children, the rows of its own, which come after those shared.
+
+import { Renderer } from "@freelensapp/extensions";
+import { Fragment } from "react";
+import { answerTexts } from "../../common/views/replica-sections";
+import styles from "./cluster-details.module.scss";
+import { Pending, TextButton } from "./cluster-details-v1beta2";
+
+import type { ReactNode } from "react";
+
+import type {
+  CounterRow,
+  ReplicasAnswer,
+  ReplicasSetBy,
+  TemplateRow,
+  VersionRows,
+} from "../../common/views/replica-sections";
+import type { Opens } from "./cluster-details-v1beta2";
+
+const {
+  Component: { DrawerItem, DrawerTitle, WithTooltip },
+} = Renderer;
+
+// The words of a row, with the lines of their tooltip when there are any.
+function Words({
+  text,
+  lines,
+  testId,
+}: {
+  text: string | React.JSX.Element;
+  lines: readonly string[];
+  testId?: string;
+}) {
+  if (lines.length === 0) return <span data-testid={testId}>{text}</span>;
+  return (
+    <WithTooltip tooltip={lines.map((line) => <div key={line}>{line}</div>)} expandable={false} data-testid={testId}>
+      {text}
+    </WithTooltip>
+  );
+}
+
+// What a target of an answer opens, and its address, which the walk of the pass reads.
+export interface ReplicasTarget {
+  readonly open: () => void;
+  readonly opens: Opens;
+}
+
+// The targets that the caller opens, by what an answer names: the Cluster whose topology sets the number, and the
+// controller of the object. An answer whose target the caller does not give is text.
+export type ReplicasTargets = Partial<Readonly<Record<NonNullable<ReplicasAnswer["target"]>, ReplicasTarget>>>;
+
+// Who sets the replicas, after the number of the row Desired (SPEC-0010, P7; SPEC-0009, P8): the answers, joined by a
+// comma, the spinner of the host while the object that answers loads, and the bounds of an autoscaler on a line of
+// their own.
+function SetBy({ setBy, targets, testIds }: { setBy: ReplicasSetBy; targets: ReplicasTargets; testIds: string }) {
+  const texts = answerTexts(setBy.answers);
+
+  return (
+    <>
+      {setBy.answers.map((answer, index) => {
+        const target = answer.target === undefined ? undefined : targets[answer.target];
+
+        return (
+          <Fragment key={answer.text}>
+            {", "}
+            <Words
+              text={
+                target === undefined ? (
+                  texts[index]
+                ) : (
+                  <TextButton onOpen={target.open} opens={target.opens}>
+                    {texts[index]}
+                  </TextButton>
+                )
+              }
+              lines={answer.tooltip}
+              testId={`${testIds}-set-by`}
+            />
+          </Fragment>
+        );
+      })}
+      {setBy.pending ? (
+        <>
+          {" "}
+          <Pending />
+        </>
+      ) : null}
+      {setBy.bounds === undefined ? null : (
+        <div>
+          <Words text={setBy.bounds.text} lines={[setBy.bounds.tooltip]} testId={`${testIds}-autoscaler-bounds`} />
+        </div>
+      )}
+    </>
+  );
+}
+
+// Replicas: a row for each counter, with the word of what it counts and, in its tooltip, what the project counts in it
+// for this object, the spinner of the host in the place of both while the read that gives them is pending (SPEC-0010,
+// P4); who sets the replicas after the first, Desired.
+export function ReplicasSectionView({
+  counters,
+  setBy,
+  targets,
+  testIds,
+  children,
+}: {
+  counters: readonly CounterRow[];
+  setBy: ReplicasSetBy;
+  targets: ReplicasTargets;
+  testIds: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div data-testid={`${testIds}-section-replicas`}>
+      <DrawerTitle>Replicas</DrawerTitle>
+      {counters.map(({ label, text, pending, tooltip }, index) => {
+        const testId = `${testIds}-counter-${label.toLowerCase().replaceAll(" ", "-")}`;
+
+        return (
+          <DrawerItem key={label} name={label} data-testid={testId}>
+            <Words text={text} lines={tooltip} testId={`${testId}-value`} />
+            {pending ? (
+              <>
+                {" "}
+                <Pending />
+              </>
+            ) : null}
+            {index === 0 ? <SetBy setBy={setBy} targets={targets} testIds={testIds} /> : null}
+          </DrawerItem>
+        );
+      })}
+      {children}
+    </div>
+  );
+}
+
+// Versions: the one wanted, and each reported with its count, in the order of the status (SPEC-0010, P5); N/A with why
+// for a value that is not written.
+export function VersionsSectionView({
+  versions,
+  testIds,
+  children,
+}: {
+  versions: VersionRows;
+  testIds: string;
+  children?: ReactNode;
+}) {
+  const { wanted, reported, noneWhy } = versions;
+
+  return (
+    <div data-testid={`${testIds}-section-versions`}>
+      <DrawerTitle>Versions</DrawerTitle>
+      <DrawerItem name="Wanted" data-testid={`${testIds}-version-wanted`}>
+        <Words text={wanted.text} lines={wanted.tooltip === undefined ? [] : [wanted.tooltip]} />
+      </DrawerItem>
+      <DrawerItem name="Reported" data-testid={`${testIds}-version-reported`}>
+        {reported.length === 0 ? (
+          <Words text="N/A" lines={noneWhy === undefined ? [] : [noneWhy]} />
+        ) : (
+          reported.map(({ text, pending }) => (
+            <div key={text}>
+              {text}
+              {pending ? (
+                <>
+                  {" "}
+                  <Pending />
+                </>
+              ) : null}
+            </div>
+          ))
+        )}
+      </DrawerItem>
+      {children}
+    </div>
+  );
+}
+
+// Template: the rows of the template of the Machines (SPEC-0010, P2), each value on a line of its own, the whole of one
+// that the line cuts in its tooltip, and what the row says after its values.
+export function TemplateSectionView({
+  rows,
+  testIds,
+  children,
+}: {
+  rows: readonly TemplateRow[];
+  testIds: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div data-testid={`${testIds}-section-template`}>
+      <DrawerTitle>Template</DrawerTitle>
+      {rows.map(({ id, label, values, note }) => (
+        <DrawerItem key={id} name={label} data-testid={`${testIds}-template-${id}`}>
+          {values.map(({ text, whole }, index) => (
+            <div key={`${index}-${text}`} className={styles.annotation}>
+              <Words text={text} lines={whole === undefined ? [] : [whole]} />
+            </div>
+          ))}
+          {note === undefined ? null : <p className={styles.remark}>{note}</p>}
+        </DrawerItem>
+      ))}
+      {children}
+    </div>
+  );
+}

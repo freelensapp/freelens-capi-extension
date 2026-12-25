@@ -13,49 +13,51 @@
 // cluster serves MachinePools at v1beta2 (SPEC-0004, P20); it reads no feature gate, since no API exposes one
 // (SPEC-0001, A10). It reads its stores through the subscription of the layout (SPEC-0004, P19), each through one
 // adapter of the page: the MachinePools, and as dependent stores the Clusters, the Machines, the MachineHealthChecks,
-// and the kinds of infrastructure pool that the pools read name, each at the version of its contract through the
-// definitions read by name (SPEC-0004, P3), no bootstrap config until the second pull request of the spec shows one,
-// and never a KubeadmConfig, which the tree alone lists (P11); it holds the read of the providers as the page of the
-// Clusters holds it (SPEC-0006, P20). Of an infrastructure pool it reads `status.infrastructureMachineKind`, through one function of the cells, and
-// nothing else (P6). It keys the layout by the set of its stores, and says what the host hands it of the reads in
-// words, in the place of the rows or over the list (SPEC-0004, P25, P34). The rows and the indexes of the context of
-// the model are computed once for each change of their inputs; the model is evaluated with the time of each render,
-// and again at the earliest time that a result names. It is an `observer`, and follows when the host registers the API
-// of MachinePools (AGENTS.md, "Rules That Fail Silently").
+// and the kinds of infrastructure pool and of bootstrap config of a provider that the pools read name, each at the
+// version of its contract through the definitions read by name (SPEC-0004, P3), and never a KubeadmConfig, which the
+// tree alone lists (P11); it holds the read of the providers as the page of the Clusters holds it (SPEC-0006, P20). Of
+// an infrastructure pool it reads what the status model reads of any object of a provider, for its mark and its issues
+// in the details (P15), and `status.infrastructureMachineKind`, through one function of the cells, and nothing else
+// (P6). It keys the layout by the set of its stores, and says what the host hands it of the reads in words, in the place
+// of the rows or over the list (SPEC-0004, P25, P34). The rows and the indexes of the context of the model are computed
+// once for each change of their inputs; the model is evaluated with the time of each render, and again at the earliest
+// time that a result names. It is an `observer`, and follows when the host registers the API of MachinePools
+// (AGENTS.md, "Rules That Fail Silently").
 //
 // The page has two parameters, those of the page of the Machines. `details` holds `<namespace>/<name>` of the
 // MachinePool whose details are open (SPEC-0004, P6): the list sets it, from a click on a row or on its name, which is
 // a button that the keyboard reaches (SPEC-0004, P13), and closing the details clears it; the details are a drawer
-// over the list (SPEC-0004, P15), minimal until the second pull request of the spec. `cluster` holds
-// `<namespace>/<name>` of a Cluster (SPEC-0008, P2): the list then shows the MachinePools of that Cluster alone, under
-// a chip in its header, a button that a click, Enter or Space removes, which clears the parameter. The page publishes
-// no reads: they serve the panel in the details of the host, which the second pull request registers.
+// over the list (SPEC-0004, P15). `cluster` holds `<namespace>/<name>` of a Cluster (SPEC-0008, P2): the list then
+// shows the MachinePools of that Cluster alone, under a chip in its header, a button that a click, Enter or Space
+// removes, which clears the parameter. The door to a MachinePool from inside the page is its own parameter `details`,
+// and leaves the filter as it is (P14); every other door opens another page. While it is mounted the page publishes its
+// reads, which the panel of a MachinePool in the details of the host takes when they cover its namespace (SPEC-0010,
+// "The reads"; SPEC-0004, P16).
 
 import { Renderer } from "@freelensapp/extensions";
 import { computed } from "mobx";
 import { observer } from "mobx-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { versionRanks } from "../../common/views/cluster-cells";
-import { UNREAD_WORDS } from "../../common/views/cluster-details";
-import { holdsOf } from "../../common/views/cluster-view";
 import { contextVersions, indexContext, machinePoolRowOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf, parseDetailsAddress } from "../../common/views/details-address";
-import { PoolSearchLists, rowCells } from "../../common/views/machine-pool-cells";
-import { fieldsOf, namespaceOf, textOf } from "../../common/views/objects";
+import { infrastructurePoolReads, PoolSearchLists, rowCells } from "../../common/views/machine-pool-cells";
+import { fieldsOf, textOf } from "../../common/views/objects";
 import { isListReady, isLoaded, listNotices, namespaceRead } from "../../common/views/read-state";
-import { contractReferenceOf, targetReadOf } from "../../common/views/references";
+import { treeParams } from "../../common/views/tree-address";
 import { MACHINE_POOL_WORDS } from "../../common/views/words";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { MachinePool } from "../api/machine-pool/machine-pool-v1beta2";
 import { Instant, MarkLine, MarksCell, MarkView, ReadOnce } from "../components/marks";
 import { NoticeView } from "../components/notice";
-import { MachinePoolDetailsDrawer, machinePoolDrawerStateOf } from "../details/machine-pool-details-drawer";
+import { MachinePoolDetailsDrawer } from "../details/machine-pool-details-drawer";
+import { publishPageSource } from "../reads/cluster-source";
 import { DefinitionReads } from "../reads/definitions";
 import { frameContextOf } from "../reads/frame-context";
 import { PageReads, storeKey, storesKey } from "../reads/page-reads";
 import { machinePoolPageKinds, machinePoolsKind, storeOfModel } from "../reads/page-stores";
 import { holdProvidersRead, providersObjects } from "../reads/providers-read";
-import { noticeKindsOf, objectsOf, PENDING_RANK, replaceCount } from "./clusters-page-v1beta2";
+import { noticeKindsOf, objectsOf, PENDING_RANK, providerObjectsOf, replaceCount } from "./clusters-page-v1beta2";
 import {
   ClusterChip,
   head as columnHead,
@@ -66,22 +68,24 @@ import {
   SEARCH,
 } from "./kind-list";
 import styles from "./machine-pools-page.module.scss";
-import { CLUSTERS_PAGE } from "./page-ids";
+import { CLUSTERS_PAGE, MACHINES_PAGE, TREE_PAGE } from "./page-ids";
+import { poolDoors } from "./view-doors";
 
 import type { Common } from "@freelensapp/extensions";
 
 import type { ReactNode } from "react";
 
-import type { KubeObjectData, MachinePoolObject } from "../../common/status/index";
+import type { ClusterObject, KubeObjectData, MachinePoolObject } from "../../common/status/index";
 import type { Availability } from "../../common/views/availability";
-import type { ContextIndex, ContextObjects, KindObjects } from "../../common/views/context";
+import type { ContextIndex, ContextObjects, KindObjects, ProviderKindObjects } from "../../common/views/context";
 import type { DetailsAddress } from "../../common/views/details-address";
-import type { InfrastructurePoolRead, MachinePoolRowCells } from "../../common/views/machine-pool-cells";
-import type { ReadsState } from "../../common/views/read-state";
+import type { MachinePoolRowCells } from "../../common/views/machine-pool-cells";
+import type { KindDescriptor, ReadsState } from "../../common/views/read-state";
 import type { ClusterApi } from "../api/cluster/cluster-v1beta2";
 import type { MachinePoolApi } from "../api/machine-pool/machine-pool-v1beta2";
-import type { ShownMachinePool } from "../details/machine-pool-details-drawer";
-import type { MachinePoolPageKinds, PageStore, ProviderKind } from "../reads/page-stores";
+import type { ViewHost } from "../details/cluster-details-v1beta2";
+import type { MachinePoolSource } from "../details/machine-pool-details";
+import type { MachinePoolPageKinds, PageStore } from "../reads/page-stores";
 import type { HostStore } from "../reads/store-adapter";
 
 const {
@@ -188,64 +192,6 @@ export function listedPools(items: MachinePool[], filter: DetailsAddress): Machi
   );
 }
 
-// Why the view did not read an infrastructure pool that names no object: the schema requires the reference, so this
-// only guards an object stored before a definition that required it (AGENTS.md, "Adding an API", step 1).
-const NO_REFERENCE = "The MachinePool names no infrastructure pool.";
-
-// How the page read the infrastructure pool that each MachinePool names (SPEC-0010, P6, "The reads"), for the one
-// function of the cells that reads its field: the object, when the store of its kind holds it in the namespace of the
-// pool, which the page read; pending while its definition or its store has not answered; else not read, with why, in
-// the words that the views give a reference that they could not read (SPEC-0004, P18), followed by the message of each
-// answer that holds its kind back. Each store is indexed once for a render, by namespace and name, on first use. The
-// page finds the object by its namespace and its name, hands it on as plain data, and reads no other field of it.
-export function infrastructureReads(
-  reads: ReadsState,
-  kinds: ReadonlyMap<string, ProviderKind>,
-): (pool: KubeObjectData) => InfrastructurePoolRead {
-  const indexes = new Map<string, Map<string, KubeObjectData>>();
-  const indexOf = (id: string, kind: ProviderKind): Map<string, KubeObjectData> => {
-    let index = indexes.get(id);
-
-    if (index === undefined) {
-      index = new Map(
-        (kind.store?.items ?? []).map((object) => [`${object.getNs() ?? ""}/${object.getName()}`, object]),
-      ) as unknown as Map<string, KubeObjectData>;
-      indexes.set(id, index);
-    }
-    return index;
-  };
-
-  return (pool) => {
-    const reference = contractReferenceOf(fieldsOf(fieldsOf(fieldsOf(pool.spec)?.template)?.spec)?.infrastructureRef);
-
-    if (reference === undefined) return { state: "unread", why: NO_REFERENCE };
-
-    const id = `${reference.apiGroup}/${reference.kind}`;
-    const kind = kinds.get(id);
-    const namespace = namespaceOf(pool) ?? "";
-    const key = kind?.store === undefined ? undefined : storeKey(kind.store);
-    const kindRead = key === undefined ? "not-served" : namespaceRead(reads, key, namespace);
-    const object =
-      kind !== undefined && kindRead !== "not-served" && kindRead.state === "read"
-        ? indexOf(id, kind).get(`${namespace}/${reference.name}`)
-        : undefined;
-    const holds = key === undefined ? { load: undefined, refresh: undefined } : holdsOf(reads, key, namespace);
-    const read = targetReadOf(
-      kind?.resolution,
-      kindRead,
-      [...(holds.load?.failures ?? []), ...(holds.refresh?.failures ?? [])],
-      object !== undefined,
-    );
-
-    if (read.state === "found") return object === undefined ? { state: "pending" } : { state: "found", object };
-    if (read.state === "pending") return { state: "pending" };
-    return {
-      state: "unread",
-      why: [UNREAD_WORDS[read.reason], ...read.failures.map((failure) => failure.message)].join(" "),
-    };
-  };
-}
-
 // What the page keeps for its mount: the reads of its stores, the definitions it read, the results of the model, the
 // search texts of the Nodes and of the provider IDs of each pool (SPEC-0010, P13), and the indexes of the context of
 // the model, computed once for each change of their inputs.
@@ -307,6 +253,53 @@ export class MachinePoolListModel {
       this.#index = { reads: objects.reads, versions, index: indexContext(objects) };
     }
     return this.#index.index;
+  }
+}
+
+// The reads of the page, as the details of the extension and the panel of a MachinePool in the details of the host take
+// them (SPEC-0010, "The reads"; SPEC-0004, P31): the MachinePools and the kinds of a provider that they name, with what
+// every source gives. A view tells whose reads a mounted page publishes by its members: the MachinePools of this page
+// are its `machinePools`, and it has no member `machines`, which those of the page of the Machines have.
+export class MachinePoolPageSource implements MachinePoolSource {
+  readonly #model: MachinePoolListModel;
+
+  constructor(model: MachinePoolListModel) {
+    this.#model = model;
+  }
+
+  get reads(): ReadsState {
+    return this.#model.reads.state;
+  }
+
+  get definitions(): DefinitionReads {
+    return this.#model.definitions;
+  }
+
+  clusters(): KindObjects<ClusterObject> {
+    return objectsOf(this.#model.kinds().clusters);
+  }
+
+  machinePools(): KindObjects<MachinePoolObject> {
+    return poolsOf(this.#model.poolStore);
+  }
+
+  providerObjects(): ReadonlyMap<string, ProviderKindObjects> {
+    return providerObjectsOf(this.#model.kinds().objects);
+  }
+
+  objects(): ContextObjects {
+    return contextObjectsOf(this.reads, this.#model.kinds(), this.machinePools());
+  }
+
+  // The indexes that the list builds, once for each change of what they read, and not again for the details.
+  index(): ContextIndex {
+    return this.#model.indexOf(this.objects());
+  }
+
+  kinds(): (KindDescriptor & { readonly key: string })[] {
+    const { poolStore, poolsKey } = this.#model;
+
+    return [{ ...machinePoolsKind(poolStore), key: poolsKey }, ...noticeKindsOf(this.#model.kinds(), poolStore)];
   }
 }
 
@@ -569,6 +562,7 @@ function FeatureGate(): ReactNode {
 // The list of the MachinePools, from the store of the host for MachinePools at v1beta2.
 const MachinePoolsList = observer(({ poolStore, details, cluster, extension }: MachinePoolsListProps) => {
   const [model] = useState(() => new MachinePoolListModel(poolStore));
+  const [source] = useState(() => new MachinePoolPageSource(model));
   const [, setTick] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const state = model.reads.state;
@@ -596,22 +590,23 @@ const MachinePoolsList = observer(({ poolStore, details, cluster, extension }: M
   const dependentAdapters = stores.filter((store) => store !== poolStore).map((store) => model.reads.adapterOf(store));
   const index = model.indexOf(contextObjectsOf(state, kinds, poolsOf(poolStore)));
   // How the page read the infrastructure pool of each MachinePool, whose one field words its counters (P6).
-  const infrastructureOf = infrastructureReads(state, kinds.objects);
+  const infrastructureOf = infrastructurePoolReads(state, providerObjectsOf(kinds.objects));
   const now = Date.now();
 
   model.memo.sweep();
   // The search texts of the pools that are gone are forgotten (P13).
   model.searchLists.sweep(new Set(read.map((pool) => PoolSearchLists.idOf(pool as unknown as KubeObjectData))));
 
-  const shownOf = (pool: MachinePool): ShownMachinePool => {
-    const data = pool as unknown as MachinePoolObject;
-    const row = machinePoolRowOf(index, data, now, model.memo);
-
-    return { object: pool, row, cells: rowCells(row, infrastructureOf(data)) };
-  };
   // A row for every MachinePool that the list shows: under the filter by Cluster the others are not evaluated, and set
   // no timer of the page.
-  const rows = new Map(items.map((pool) => [pool.getId(), shownOf(pool)] as const));
+  const rows = new Map(
+    items.map((pool) => {
+      const data = pool as unknown as MachinePoolObject;
+      const row = machinePoolRowOf(index, data, now, model.memo);
+
+      return [pool.getId(), { row, cells: rowCells(row, infrastructureOf(data)) }] as const;
+    }),
+  );
   const ranks = versionRanks([...rows.values()].map(({ cells }) => cells.version.wanted ?? ""));
   const cellsOf = (pool: MachinePool): MachinePoolRowCells | undefined => rows.get(pool.getId())?.cells;
   const notices = listNotices(
@@ -636,9 +631,24 @@ const MachinePoolsList = observer(({ poolStore, details, cluster, extension }: M
   const definitionsFailed = Renderer.K8sApi.crdStore.failedLoading;
   const address = parseDetailsAddress(details?.get());
   const openDetails = (namespace: string, name: string) => details?.set(detailsAddressOf(namespace, name));
-  // The details of a Cluster, on the page of the Clusters, from the Cluster column (SPEC-0004, P6).
+  // The details of a Cluster, on the page of the Clusters, from the Cluster column and from the details of a pool
+  // (SPEC-0004, P6).
   const openCluster = (namespace: string, name: string) =>
     void extension.navigate(CLUSTERS_PAGE, { details: detailsAddressOf(namespace, name) });
+  // What the details of a MachinePool open: the page of the Clusters, that of the tree, that of the Machines, at the
+  // details of one or with the filter by the pool, and, for a MachinePool, the parameter of this page (P9, P11, P14). No
+  // door passes a parameter with an empty value (SPEC-0006, P2).
+  const host: ViewHost = {
+    extension,
+    openCluster,
+    openTree: (namespace, name, node) => void extension.navigate(TREE_PAGE, treeParams(namespace, name, node)),
+    openMachine: (namespace, name) =>
+      void extension.navigate(MACHINES_PAGE, { details: detailsAddressOf(namespace, name) }),
+    openMachines: (namespace, name) =>
+      void extension.navigate(MACHINES_PAGE, { cluster: detailsAddressOf(namespace, name) }),
+    ...poolDoors(extension),
+    openMachinePool: openDetails,
+  };
   // Removing the chip clears the parameter, an entry of the history of the frame (SPEC-0008, P2). The chip leaves with
   // it: when it held the focus, the search of the layout, the control after it in the header, takes it, so that the
   // keyboard stays where it was.
@@ -661,14 +671,12 @@ const MachinePoolsList = observer(({ poolStore, details, cluster, extension }: M
 
     [...names].find((name) => name.dataset.capiMachinePool === value)?.focus();
   };
-  // The MachinePool of the details, among those that the page read, whatever the filter by Cluster shows of them.
-  const drawerState = machinePoolDrawerStateOf(address, state, poolsKey, (namespace, name) => {
-    const pool = read.find((item) => (item.getNs() ?? "") === namespace && item.getName() === name);
-
-    return pool === undefined ? undefined : (rows.get(pool.getId()) ?? shownOf(pool));
-  });
 
   useEffect(() => model.reads.followFilter(), [model]);
+
+  // The reads of the page, for the panel of a MachinePool in the details of the host, while the page is mounted
+  // (SPEC-0010, "The reads"; SPEC-0004, P16).
+  useEffect(() => publishPageSource(source), [source]);
 
   // The read of the providers, which every view of the frame holds while it is mounted (SPEC-0006, P20).
   useEffect(() => holdProvidersRead(), []);
@@ -848,12 +856,11 @@ const MachinePoolsList = observer(({ poolStore, details, cluster, extension }: M
           ];
         }}
       />
-      {/* The details of this pull request show the MachinePool from the row of the page alone (SPEC-0010, "Pull
-          requests", 1). */}
+      {/* The details of a MachinePool, whatever the filter by Cluster shows of the list (SPEC-0004, P6, P15). */}
       <MachinePoolDetailsDrawer
         address={address}
-        state={drawerState}
-        extension={extension}
+        page={source}
+        host={host}
         close={() => details?.clear()}
         focusName={focusName}
       />
@@ -863,7 +870,7 @@ const MachinePoolsList = observer(({ poolStore, details, cluster, extension }: M
 
 export interface MachinePoolsPageProps extends Common.Types.PageComponentProps {
   // The extension, from the registration of the page (AGENTS.md, "Renderer Components"), whose error boundaries the
-  // details take.
+  // details take, and whose navigation opens the other pages.
   readonly extension: Renderer.LensExtension;
 }
 

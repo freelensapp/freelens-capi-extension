@@ -46,6 +46,7 @@ import { clustersKind, pageKinds, storeOfModel } from "../reads/page-stores";
 import { holdProvidersRead, providersObjects } from "../reads/providers-read";
 import styles from "./clusters-page.module.scss";
 import { MACHINES_PAGE, TREE_PAGE } from "./page-ids";
+import { poolDoors } from "./view-doors";
 
 import type { Common } from "@freelensapp/extensions";
 
@@ -488,7 +489,16 @@ const ClustersList = observer(({ clusterStore, details, extension }: ClustersLis
     void extension.navigate(MACHINES_PAGE, { details: detailsAddressOf(namespace, name) });
   const openMachines = (namespace: string, cluster: string) =>
     void extension.navigate(MACHINES_PAGE, { cluster: detailsAddressOf(namespace, cluster) });
-  const host: ViewHost = { extension, openCluster: openDetails, openTree, openMachine, openMachines };
+  // Beside them the doors to the MachinePools, from the row List of the details, and to the Machines of an owner, as
+  // every view of the extension makes them (`view-doors.ts`; SPEC-0010, P3, "The page and its sidebar entry").
+  const host: ViewHost = {
+    extension,
+    openCluster: openDetails,
+    openTree,
+    openMachine,
+    openMachines,
+    ...poolDoors(extension),
+  };
   // The name of a Cluster in the list, which gets the focus back when its details close (P15).
   const focusName = (value: string) => {
     const names = root.current?.querySelectorAll<HTMLElement>("[data-capi-cluster]") ?? [];

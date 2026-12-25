@@ -104,11 +104,12 @@ the whole cluster:
 | The control plane and the infrastructure cluster that a Cluster names, of any provider          | the group of each provider      | the plural of each kind                                                                                  |
 
 Every view, the overview, the page of the Clusters, the details of a Cluster,
-the tree of a Cluster, the page of the Machines, the details of a Machine and
-the page of the MachinePools, also reads, over the whole cluster and whatever
-namespaces the filter selects, what tells whether the controller of each
-provider runs: the Deployments that carry the label `cluster.x-k8s.io/provider`,
-of which it reads the label and the availability alone, and the objects of the
+the tree of a Cluster, the page of the Machines, the details of a Machine, the
+page of the MachinePools and the details of a MachinePool, also reads, over the
+whole cluster and whatever namespaces the filter selects, what tells whether the
+controller of each provider runs: the Deployments that carry the label
+`cluster.x-k8s.io/provider`, of which it reads the label and the availability
+alone, and the objects of the
 Cluster API Operator; and the overview, for the versions, the types and the
 namespaces of the providers, the `Provider` objects of `clusterctl`, the
 inventory that `clusterctl` writes as it installs them, which no other view
@@ -176,24 +177,30 @@ Cluster whose own reference names a KubeadmConfig, which Cluster API never
 writes, whose kind is then read as the control plane that the Cluster names.
 
 The page of the MachinePools reads these, in the namespaces that the namespace
-filter selects, or over the whole cluster when it selects every namespace, each
-needing `get`, `list` and `watch` there:
+filter selects, or over the whole cluster when it selects every namespace, and
+the details of a MachinePool read them in the namespace of the pool alone,
+whatever namespaces the filter selects, each needing `get`, `list` and `watch`
+there:
 
-| Read                                                                                       | Group                      | Resources                                     |
-| ------------------------------------------------------------------------------------------ | -------------------------- | --------------------------------------------- |
-| The MachinePools, the rows of the page                                                     | `cluster.x-k8s.io`         | `machinepools`                                |
-| What the status of a MachinePool rests on: its Cluster, its Machines and its health checks | `cluster.x-k8s.io`         | `clusters`, `machines`, `machinehealthchecks` |
-| The infrastructure pool that a MachinePool names                                           | the group of each provider | the plural of each kind                       |
+| Read                                                                                       | Group                      | Resources                                                                     |
+| ------------------------------------------------------------------------------------------ | -------------------------- | ----------------------------------------------------------------------------- |
+| The MachinePools, the rows of the page                                                     | `cluster.x-k8s.io`         | `machinepools`                                                                |
+| What the status of a MachinePool rests on: its Cluster, its Machines and its health checks | `cluster.x-k8s.io`         | `clusters`, `machines`, `machinehealthchecks`                                 |
+| The infrastructure pool and the bootstrap config that a MachinePool names                  | the group of each provider | the plural of each kind, but `kubeadmconfigs` of `bootstrap.cluster.x-k8s.io` |
 
-The page reads the kinds of the last row that its pools name, and no other. Of
-the Cluster of a pool it also reads the item of its topology that names the
-pool, which says who sets the replicas of the pool. The
-list of the kind of an infrastructure pool returns each object whole: of it the
-page uses one field, `status.infrastructureMachineKind`, the field of the
-contract of an infrastructure pool that says whether the provider keeps
-Machines for the pool, so that the counters of a pool say what they count,
-Machines or replicas; beyond the namespace and the name by which it finds the
-object, it reads and shows no other field of it.
+The page reads the kinds of the last row that its pools name, and the details of
+a MachinePool those that this pool names. Of the Cluster of a pool both also
+read the item of its topology that names the pool, which says who sets the
+replicas of the pool. The list of a kind of the last row returns each object
+whole. Of an infrastructure pool and of a bootstrap config the two read what the
+status model reads of any object of a provider, such as its conditions, its
+pause, its deletion and the field of its contract that says that it is ready,
+for the mark and the issues of each in the details; and of an infrastructure
+pool one field more, `status.infrastructureMachineKind`, the field of its
+contract that says whether the provider keeps Machines for the pool, so that the
+counters of a pool say what they count, Machines or replicas. Beyond the
+namespace and the name by which they find each, and the `selfLink` that its link
+opens, they read and show no other field of it.
 Without the Machines, the list keeps every row, whose health and activity read
 Unknown, with the note that the Machines were not read; without the Clusters,
 the Cluster of a row is text, its pause is not read, and who sets its replicas
@@ -201,8 +208,12 @@ reads "Not read." where the topology would tell; and without the kind of an
 infrastructure pool,
 the counters of a pool read in replicas, and their tooltip says that the
 infrastructure pool was not read. The page says each such read over its list,
-with the message of the cluster and the permission. It lists no bootstrap
-config of a pool, and never a KubeadmConfig: the tree alone lists
+with the message of the cluster and the permission, and the details of a pool
+say it in the section that it leaves without an answer: the Machines of the pool
+read "Not read.", and an infrastructure pool or a bootstrap config that could
+not be read is text, with why. Neither lists the KubeadmConfigs: the
+KubeadmConfig of a pool is a button that opens its node in the tree of its
+Cluster, or text without the Clusters, and the tree alone lists
 `kubeadmconfigs`, in the namespace of its Cluster, but for a Cluster whose own
 reference names a KubeadmConfig, which Cluster API never writes, whose kind is
 then read as the control plane or the infrastructure cluster that the Cluster
@@ -249,10 +260,12 @@ that its objects name the same way, such as
 that kind say why. The page of the Machines and the details of a Machine read
 the definition of each kind that the Machines name the same way, the
 KubeadmConfig left out; without it, the bootstrap object or the infrastructure
-machine shows as text and says why. The page of the MachinePools reads the
-definition of the kind of each infrastructure pool that its pools name the same
-way; without it, the counters of a pool read in replicas, and their tooltip
-says why.
+machine shows as text and says why. The page of the MachinePools and the details
+of a MachinePool read the definition of the kind of each infrastructure pool and
+of each bootstrap config that the pools name the same way, the KubeadmConfig
+left out; without it, the object shows as text in the details and says why, and,
+without that of an infrastructure pool, the counters of a pool read in replicas,
+and their tooltip says why.
 A read refused in some namespaces leaves out what it could not read and says
 so, with the message of the cluster and the permission it
 takes; in the tree, the nodes of a kind that cannot be read say so, under a

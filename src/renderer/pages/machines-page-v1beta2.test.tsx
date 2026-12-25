@@ -20,6 +20,7 @@ import {
 import { mountedPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
 import { COLUMNS, MachinePageSource, MachinesPage, TABLE_ID } from "./machines-page-v1beta2";
+import { poolDoors } from "./view-doors";
 
 import type { Renderer as Extensions } from "@freelensapp/extensions";
 
@@ -43,6 +44,12 @@ import type { ApiName, HostObject } from "../../../test/host-stores";
 // the part of the third: the rows of the fixture set of P9, `machine-states`, in the default order, with the cells that
 // the session of the Machines expects of them, the filter of P2 on its Cluster, and the marks of the Node and of the
 // Version on its Machines.
+//
+// And the cases that SPEC-0010 adds with its second pull request (P3, P14; SPEC-0009, P10, P15): the filter by the
+// owner of the Machines, by the parameter `owner`, with the MachinePools of the fixture sets `machine-pools` and
+// `machine-pool-without-machines`, its chip beside that of the Cluster, both filters together, what the list says for
+// each value that gives no row, the owner of a Machine that is a MachinePool, a link to the details of that pool on
+// its page, and the doors that every view of the extension takes from `view-doors.ts`.
 
 type LayoutProps = {
   store: Adapter;
@@ -91,7 +98,8 @@ const ORDER = [
 ];
 const CONTROL_PLANE = `${HEALTHY}/freelens-capi-healthy-d2lgq-zqlcx`;
 
-// A parameter of the page as the host gives it, with its writes recorded: `details`, and `cluster` (P2).
+// A parameter of the page as the host gives it, with its writes recorded: `details`, `cluster` (P2), and `owner`
+// (SPEC-0009, P10).
 function detailsParam(initial = "") {
   const value = observable.box(initial);
 
@@ -104,13 +112,14 @@ function detailsParam(initial = "") {
 
 type Param = ReturnType<typeof detailsParam>;
 
-// The page with its parameter `details` alone, as a case of the list gives it, or with `cluster` too.
-function pageOf(param = detailsParam(), cluster?: Param) {
+// The page with its parameter `details` alone, as a case of the list gives it, or with `cluster` and `owner` too.
+function pageOf(param = detailsParam(), cluster?: Param, owner?: Param) {
   return (
     <MachinesPage
       params={{
         details: param as unknown as Extensions.Navigation.PageParam<string>,
         ...(cluster === undefined ? {} : { cluster: cluster as unknown as Extensions.Navigation.PageParam<string> }),
+        ...(owner === undefined ? {} : { owner: owner as unknown as Extensions.Navigation.PageParam<string> }),
       }}
       extension={EXTENSION}
     />
@@ -1222,6 +1231,362 @@ describe("the Empty state with the filter by Cluster (SPEC-0008, The states that
     expect(within(screen.getByTestId("host-header")).getByTestId("capi-machines-not-counted").textContent).toBe(
       "not counted",
     );
+  });
+});
+
+describe("the filter by the owner of the Machines (SPEC-0010, P3; SPEC-0009, P10, P15)", () => {
+  const POOLS = "freelens-capi-machine-pools";
+  const POOL = "freelens-capi-machine-pools-mp-0-s48vb";
+  // The one Machine that the pool controls; the other of its Cluster is of its control plane.
+  const WORKER = "worker-c6khcq";
+  const OWNER = `cluster.x-k8s.io/MachinePool/${POOLS}/${POOL}`;
+  const CLUSTER = `${POOLS}/${POOLS}`;
+  const NAMESPACES = [HEALTHY, POOLS];
+
+  // The page over the Machines of healthy and of machine-pools, or of the states of a case, with nothing loaded yet.
+  function mounted(
+    value: string,
+    { filter = "", states = ["healthy", "machine-pools"], namespaces = NAMESPACES } = {},
+  ) {
+    const stores = serve();
+    const details = detailsParam();
+    const cluster = detailsParam(filter);
+    const owner = detailsParam(value);
+
+    hold(stores, states);
+    select(namespaces);
+    render(pageOf(details, cluster, owner));
+    return { stores, details, cluster, owner, load: (kinds?: string[]) => loadEvery(namespaces, kinds) };
+  }
+
+  // The same page with every store loaded, the kinds of control plane once the Clusters are read.
+  async function openedOf(value: string, options: Parameters<typeof mounted>[1] = {}) {
+    const page = mounted(value, options);
+
+    await page.load();
+    await page.load(["KubeadmControlPlane"]);
+    return page;
+  }
+
+  function ownerChip(): HTMLButtonElement | null {
+    return screen.queryByTestId("capi-machines-owner-chip") as HTMLButtonElement | null;
+  }
+
+  // The words that stand in the place of the rows, by the id of their case, and no others of the page.
+  function wordsOf(testId: string): string | null {
+    const shown = screen.queryAllByTestId(/^capi-machines-(empty|filter-|owner-(?!chip))/);
+
+    expect(shown.map((words) => words.dataset.testid)).toEqual([testId]);
+    expect(rowNames()).toEqual([]);
+    return shown[0].textContent;
+  }
+
+  it("shows the Machines that the owner controls alone, counted in the header, under a chip that names its kind and its name, a button after the namespace filter of the host", async () => {
+    const { details, cluster, owner } = await openedOf(OWNER);
+    const header = screen.getByTestId("host-header");
+    const button = ownerChip() as HTMLButtonElement;
+
+    expect(rowNames()).toEqual([WORKER]);
+    expect(header.textContent).toContain("1 item");
+    expect(chip()).toBeNull();
+    expect(button.tagName).toBe("BUTTON");
+    expect(button.type).toBe("button");
+    expect(button.textContent).toBe(`MachinePool ${POOL}`);
+    expect(button.getAttribute("aria-label")).toBe(`Remove the filter by MachinePool ${POOL}`);
+    expect(button.querySelector('[data-icon="close"]')).not.toBeNull();
+    expect(header.contains(button)).toBe(true);
+    expect(
+      within(header).getByTestId("host-list-namespace-filter").compareDocumentPosition(button) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    // The page shows the address, and writes none.
+    for (const param of [details, cluster, owner]) {
+      expect(param.set).not.toHaveBeenCalled();
+      expect(param.clear).not.toHaveBeenCalled();
+    }
+  });
+
+  it("shows no chip for an empty value, and every Machine that the page read", async () => {
+    await openedOf("");
+
+    expect(ownerChip()).toBeNull();
+    expect(rowNames()).toHaveLength(5);
+    expect(lastLayout().customizeHeader).toBeUndefined();
+  });
+
+  it("holds both filters at once, under both chips, that of the Cluster first, and each chip removes its own", async () => {
+    const { cluster, owner } = await openedOf(OWNER, { filter: CLUSTER });
+    const [ofCluster, ofOwner] = [chip(), ownerChip()] as [HTMLButtonElement, HTMLButtonElement];
+
+    expect(rowNames()).toEqual([WORKER]);
+    expect(ofCluster.textContent).toBe(`Cluster ${POOLS}`);
+    expect(ofCluster.nextElementSibling).toBe(ofOwner);
+    expect(ofOwner.textContent).toBe(`MachinePool ${POOL}`);
+
+    fireEvent.click(ofOwner);
+
+    expect(owner.clear).toHaveBeenCalledTimes(1);
+    expect(cluster.clear).not.toHaveBeenCalled();
+    expect(ownerChip()).toBeNull();
+    expect(chip()).not.toBeNull();
+    expect(rowNames().sort()).toEqual(["freelens-capi-machine-pools-xcx9m-m5lvm", WORKER]);
+
+    act(() => owner.set(OWNER));
+    fireEvent.click(chip() as HTMLButtonElement);
+
+    expect(cluster.clear).toHaveBeenCalledTimes(1);
+    expect(owner.clear).toHaveBeenCalledTimes(1);
+    expect(chip()).toBeNull();
+    expect(ownerChip()).not.toBeNull();
+    expect(rowNames()).toEqual([WORKER]);
+
+    // A Cluster that the owner is not of: both filters hold, and no Machine is of the two.
+    act(() => cluster.set(`${HEALTHY}/${HEALTHY}`));
+
+    expect(wordsOf("capi-machines-empty")).toBe(
+      `No Machines of ${HEALTHY} in ${HEALTHY} are of MachinePool ${POOL} in ${POOLS}`,
+    );
+  });
+
+  it("removes the chip on a click, which clears the parameter, once, and nothing else: every Machine is a row again, with the stores of the layout as they were", async () => {
+    const { details, cluster, owner } = await openedOf(OWNER);
+    const mounts = host.layoutMounts;
+    const adapters = adaptersOf(lastLayout());
+
+    fireEvent.click(ownerChip() as HTMLButtonElement);
+
+    expect(owner.clear).toHaveBeenCalledTimes(1);
+    for (const write of [owner.set, cluster.set, cluster.clear, details.set, details.clear]) {
+      expect(write).not.toHaveBeenCalled();
+    }
+    expect(owner.get()).toBe("");
+    expect(ownerChip()).toBeNull();
+    expect(rowNames()).toHaveLength(5);
+    expect(screen.getByTestId("host-header").textContent).toContain("5 items");
+    // The filter changes no store of the layout, so the layout mounts, and subscribes, nothing again (SPEC-0004, P19).
+    expect(host.layoutMounts).toBe(mounts);
+    expect(adaptersOf(lastLayout())).toEqual(adapters);
+    expect(host.navigateExtension).not.toHaveBeenCalled();
+  });
+
+  // As the chip of the Cluster above: the press that the browser makes of a button on each key.
+  it.each([
+    ["Enter", { key: "Enter", code: "Enter" }],
+    ["Space", { key: " ", code: "Space" }],
+  ])(
+    "removes the chip on the press that %s makes of a button, and gives the focus that the chip held to the search of the layout",
+    async (_name, key) => {
+      const { owner } = await openedOf(OWNER, { filter: CLUSTER });
+      const button = ownerChip() as HTMLButtonElement;
+
+      button.focus();
+      expect(document.activeElement).toBe(button);
+      expect(button.tabIndex).toBe(0);
+      expect(fireEvent.keyDown(button, key)).toBe(true);
+      expect(fireEvent.keyUp(button, key)).toBe(true);
+      expect(owner.clear).not.toHaveBeenCalled();
+
+      act(() => button.click());
+
+      expect(owner.clear).toHaveBeenCalledTimes(1);
+      expect(ownerChip()).toBeNull();
+      expect(document.activeElement).toBe(screen.getByTestId("host-search"));
+    },
+  );
+
+  it("follows the parameter as the host changes it, an address of the frame that Back and a view that opens the page write", async () => {
+    const { owner } = await openedOf("");
+
+    act(() => owner.set(OWNER));
+
+    expect(rowNames()).toEqual([WORKER]);
+    expect(ownerChip()?.textContent).toBe(`MachinePool ${POOL}`);
+
+    act(() => owner.clear());
+
+    expect(ownerChip()).toBeNull();
+    expect(rowNames()).toHaveLength(5);
+  });
+
+  it("says that an owner with no Machine has none, by its kind and its name, whatever other Machines its Cluster has", async () => {
+    const namespace = "freelens-capi-pool-without-machines";
+    const name = `${namespace}-mp-0-s48vb`;
+    const { stores } = await openedOf(`cluster.x-k8s.io/MachinePool/${namespace}/${name}`, {
+      states: ["machine-pool-without-machines"],
+      namespaces: [namespace],
+    });
+
+    // The pool is there, and so is a Machine of its namespace, of the control plane.
+    expect(stores.machinePools?.items.map((pool) => pool.getName())).toEqual([name]);
+    expect(stores.machines?.items).toHaveLength(1);
+    expect(wordsOf("capi-machines-empty")).toBe(`No Machines of MachinePool ${name} in ${namespace}`);
+    expect(screen.getByTestId("capi-machines-empty").getAttribute("role")).toBe("status");
+    expect(screen.getByTestId("host-header").textContent).toContain("0 items");
+    expect(ownerChip()?.textContent).toBe(`MachinePool ${name}`);
+  });
+
+  it("says that the page did not read the namespace of the owner, when the namespace filter does not select it, and never that the owner has no Machines or is not there", async () => {
+    await openedOf(OWNER, { states: ["healthy"], namespaces: [HEALTHY] });
+
+    expect(wordsOf("capi-machines-owner-outside")).toBe(
+      `The namespace ${POOLS} of the MachinePool ${POOL} is not selected in the namespace filter, so the page has not read its Machines.`,
+    );
+    expect(screen.getByTestId("capi-machines-owner-outside").getAttribute("role")).toBe("status");
+  });
+
+  it("says that the Machines of the namespace of the owner are held back after a read that failed there, under the notice of the read, while the rows of the other namespaces are read", async () => {
+    const { stores, load } = mounted(OWNER);
+    const { machines, machinePools } = stores;
+    const held = `The Machines of the namespace ${POOLS} could not be read, and are held back until a load of them ends well.`;
+
+    machines?.set(machines.items.filter((machine) => machine.getNs() === HEALTHY));
+    machines && (machines.failures = [refused(POOLS)]);
+    await load();
+
+    expect(screen.getByTestId("capi-notice-list-partial").textContent).toMatch(/The Machines could not all be read/);
+    expect(wordsOf("capi-machines-filter-held")).toBe(held);
+
+    // Nor does it say that the owner is not there, while the Machines that may name it are held back.
+    act(() => machinePools?.set([]));
+    expect(wordsOf("capi-machines-filter-held")).toBe(held);
+  });
+
+  it("says that a value names no owner that the page read once it read the owners of that namespace, and shows no row, not even of a Machine that still names it", async () => {
+    const missing = `cluster.x-k8s.io/MachinePool/${POOLS}/another`;
+    const { stores, owner, load } = mounted(missing);
+    const { machinePools } = stores;
+
+    // While the MachinePools load, the page does not know whether the pool is there, and says what it knows alone: no
+    // Machine that it read is of it.
+    await load(["Machine", "Cluster"]);
+    expect(wordsOf("capi-machines-empty")).toBe(`No Machines of MachinePool another in ${POOLS}`);
+
+    await load(["MachinePool"]);
+    expect(wordsOf("capi-machines-owner-missing")).toBe(
+      `The address names no owner that the page read: no MachinePool another in the namespace ${POOLS}, which it read.`,
+    );
+    expect(screen.getByTestId("capi-machines-owner-missing").getAttribute("role")).toBe("status");
+    expect(ownerChip()?.textContent).toBe("MachinePool another");
+
+    // The pool itself, deleted while its Machine is still there.
+    act(() => owner.set(OWNER));
+    expect(rowNames()).toEqual([WORKER]);
+    act(() => machinePools?.set([]));
+    expect(wordsOf("capi-machines-owner-missing")).toBe(
+      `The address names no owner that the page read: no MachinePool ${POOL} in the namespace ${POOLS}, which it read.`,
+    );
+    expect(screen.getByTestId("host-header").textContent).toContain("0 items");
+  });
+
+  it("shows the Machines that name the owner, and never says that it is not there, while the page could not read its kind, or the cluster does not serve it", async () => {
+    const { stores, owner, load } = mounted(OWNER);
+
+    stores.machinePools?.set([]);
+    stores.machinePools &&
+      (stores.machinePools.failures = [
+        new Error("Failed to load /apis/cluster.x-k8s.io/v1beta2/machinepools", {
+          cause: { kind: "Status", code: 403, message: "machinepools.cluster.x-k8s.io is forbidden" },
+        }),
+      ]);
+    await load();
+    expect(rowNames()).toEqual([WORKER]);
+
+    act(() => owner.set(`cluster.x-k8s.io/MachinePool/${POOLS}/another`));
+    expect(wordsOf("capi-machines-empty")).toBe(`No Machines of MachinePool another in ${POOLS}`);
+    cleanup();
+    host.reset();
+
+    const unserved = serve(["clusters", "machines"]);
+
+    hold(unserved, ["machine-pools"]);
+    select([POOLS]);
+    render(pageOf(detailsParam(), detailsParam(), detailsParam(OWNER)));
+    await loadEvery([POOLS]);
+    expect(rowNames()).toEqual([WORKER]);
+  });
+
+  it.each([
+    [
+      "a value of another form",
+      "not-an-owner",
+      "capi-machines-owner-invalid",
+      'The address names no owner: the value of owner is "not-an-owner", which is not <group>/<Kind>/<namespace>/<name>.',
+    ],
+    [
+      "a kind that the page takes no owner of",
+      `cluster.x-k8s.io/Cluster/${POOLS}/${POOLS}`,
+      "capi-machines-owner-unknown-kind",
+      `The address names no owner that this page takes: the value of owner is "cluster.x-k8s.io/Cluster/${POOLS}/${POOLS}", and it takes MachinePool of cluster.x-k8s.io.`,
+    ],
+  ])(
+    "says that %s names no owner, as written, under a chip that holds it and removes it, and shows no row",
+    async (_case, value, testId, words) => {
+      const { owner } = await openedOf(value);
+
+      expect(wordsOf(testId)).toBe(words);
+      expect(screen.getByTestId(testId).getAttribute("role")).toBe("status");
+      expect(ownerChip()?.textContent).toBe(value);
+      expect(ownerChip()?.getAttribute("aria-label")).toBe(`Remove the filter by owner ${value}`);
+
+      fireEvent.click(ownerChip() as HTMLButtonElement);
+
+      expect(owner.clear).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId(testId)).toBeNull();
+      expect(rowNames()).toHaveLength(5);
+    },
+  );
+
+  it("says first why the filter by Cluster gives no row, with both filters on: a value that names no Cluster, and a namespace of the Cluster that the page did not read", async () => {
+    const { cluster } = await openedOf(OWNER, { filter: "not-a-cluster" });
+
+    expect(wordsOf("capi-machines-filter-invalid")).toMatch(/^The address names no Cluster: /);
+
+    act(() => cluster.set(`${WITHOUT_NODE}/${WITHOUT_NODE}`));
+
+    expect(wordsOf("capi-machines-filter-outside")).toMatch(
+      new RegExp(`^The namespace ${WITHOUT_NODE} of the Cluster ${WITHOUT_NODE} is not selected`),
+    );
+    expect([chip(), ownerChip()].map((button) => button?.textContent)).toEqual([
+      `Cluster ${WITHOUT_NODE}`,
+      `MachinePool ${POOL}`,
+    ]);
+  });
+
+  it("opens the MachinePool that owns a Machine on the page of its kind, from the metadata and from the section Place (SPEC-0010, P14)", async () => {
+    const stores = serve();
+
+    hold(stores, ["machine-pools"]);
+    select([POOLS]);
+    render(pageOf(detailsParam(`${POOLS}/${WORKER}`)));
+    await loadEvery([POOLS]);
+
+    const links = ["capi-details-owners", "capi-machine-place-owner"].map((testId) =>
+      within(screen.getByTestId(testId)).getByRole("button"),
+    );
+
+    for (const link of links) {
+      expect(link.textContent).toBe(POOL);
+      expect(link.getAttribute("data-capi-opens")).toBe(`machine-pool:${POOLS}/${POOL}`);
+      host.navigateExtension.mockClear();
+      fireEvent.click(link);
+      expect(host.navigateExtension.mock.calls).toEqual([["machine-pools", { details: `${POOLS}/${POOL}` }]]);
+    }
+  });
+});
+
+describe("the doors to the MachinePools and to the Machines of an owner (SPEC-0010, P3, P9, P14; view-doors.ts)", () => {
+  it("each open one page with one parameter, which clears the others of that page, and one entry of the history", () => {
+    const doors = poolDoors(EXTENSION);
+
+    doors.openMachinePool("team-a", "blue");
+    doors.openMachinePools("team-a", "prod");
+    doors.openOwnedMachines({ group: "cluster.x-k8s.io", kind: "MachinePool", namespace: "team-a", name: "blue" });
+
+    expect(host.navigateExtension.mock.calls).toEqual([
+      ["machine-pools", { details: "team-a/blue" }],
+      ["machine-pools", { cluster: "team-a/prod" }],
+      ["machines", { owner: "cluster.x-k8s.io/MachinePool/team-a/blue" }],
+    ]);
   });
 });
 

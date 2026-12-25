@@ -592,7 +592,7 @@ describe("the objects of a Cluster that the reads of its tree follow (SPEC-0005,
   });
 });
 
-describe("the references of a MachinePool whose objects its page reads (SPEC-0010, P6, P11)", () => {
+describe("the references of a MachinePool whose objects its page and its details read (SPEC-0010, P6, P11, P15)", () => {
   const WITH_POOLS = STATES.filter((state) => fixtureSet(state).some((object) => object.kind === "MachinePool"));
   const [pool] = fixtureSet("machine-pools").filter((object) => object.kind === "MachinePool") as KubeObjectData[];
   const template = (pool.spec as { template: { spec: Record<string, unknown> } }).template.spec;
@@ -625,14 +625,13 @@ describe("the references of a MachinePool whose objects its page reads (SPEC-001
     }
   });
 
-  it("leaves out the bootstrap config of another provider too, which no cell of the list reads yet (SPEC-0010, Pull requests, 1)", () => {
+  it("keeps the bootstrap config of another provider, with the role of a bootstrap config, after the infrastructure pool (P11, P15)", () => {
     const other = naming({
       bootstrap: { configRef: { apiGroup: "bootstrap.example.io", kind: "OtherConfig", name: "config-0" } },
     });
+    const references = machinePoolObjectReferencesOf(other);
 
-    // The tree follows it, as the bootstrap config of the pool.
-    expect(templateReferencesOf(other).map(({ reference }) => reference.kind)).toContain("OtherConfig");
-    expect(machinePoolObjectReferencesOf(other).map(({ reference, field, role }) => [reference, field, role])).toEqual([
+    expect(references.map(({ reference, field, role }) => [reference, field, role])).toEqual([
       [
         {
           apiGroup: "infrastructure.cluster.x-k8s.io",
@@ -642,7 +641,29 @@ describe("the references of a MachinePool whose objects its page reads (SPEC-001
         "spec.template.spec.infrastructureRef",
         "infrastructure-machine-pool",
       ],
+      [
+        { apiGroup: "bootstrap.example.io", kind: "OtherConfig", name: "config-0" },
+        "spec.template.spec.bootstrap.configRef",
+        "bootstrap-config",
+      ],
     ]);
+    expect(references.map(({ from }) => from)).toEqual([other, other]);
+    // The tree follows the same two objects, by the same fields.
+    expect(templateReferencesOf(other)).toEqual(references);
+  });
+
+  it("leaves a KubeadmConfig out whichever field names it, and no kind of that name of another group (P11)", () => {
+    const kubeadm = { apiGroup: "bootstrap.cluster.x-k8s.io", kind: "KubeadmConfig", name: "config-0" };
+    const ofAnotherGroup = { ...kubeadm, apiGroup: "bootstrap.example.io" };
+
+    expect(
+      machinePoolObjectReferencesOf(naming({ infrastructureRef: kubeadm, bootstrap: { configRef: kubeadm } })),
+    ).toEqual([]);
+    expect(
+      machinePoolObjectReferencesOf(naming({ bootstrap: { configRef: ofAnotherGroup } })).map(
+        ({ reference }) => `${reference.apiGroup}/${reference.kind}`,
+      ),
+    ).toEqual(["infrastructure.cluster.x-k8s.io/DevMachinePool", "bootstrap.example.io/KubeadmConfig"]);
   });
 
   it("gives the infrastructure pool alone for a pool with no bootstrap reference, and none for one with no reference", () => {
@@ -654,10 +675,12 @@ describe("the references of a MachinePool whose objects its page reads (SPEC-001
   it("reads each object by the field that names it, a kind whose name ends in Template included", () => {
     const templated = naming({
       infrastructureRef: { apiGroup: "infrastructure.example.io", kind: "PoolTemplate", name: "pool-0" },
+      bootstrap: { configRef: { apiGroup: "bootstrap.example.io", kind: "ConfigTemplate", name: "config-0" } },
     });
 
     expect(machinePoolObjectReferencesOf(templated).map(({ reference, role }) => [reference.kind, role])).toEqual([
       ["PoolTemplate", "infrastructure-machine-pool"],
+      ["ConfigTemplate", "bootstrap-config"],
     ]);
   });
 });

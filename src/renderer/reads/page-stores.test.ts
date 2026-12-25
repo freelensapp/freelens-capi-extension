@@ -285,6 +285,7 @@ describe("the kinds of the list of the MachinePools (SPEC-0010, What the view re
   const DEV_POOL = "infrastructure.cluster.x-k8s.io/DevMachinePool";
   const KUBEADM_CONFIG = "bootstrap.cluster.x-k8s.io/KubeadmConfig";
   const OTHER_CONFIG = "bootstrap.cluster.x-k8s.io/ExampleConfig";
+  const EXAMPLE_CONFIG = { apiGroup: "bootstrap.cluster.x-k8s.io", kind: "ExampleConfig", name: "example" };
 
   // The definition of the KubeadmConfigs, with the labels of the release, so that the kind resolves and has a store:
   // the page reads it all the same for no pool (P11; decided by the maintainer on 2026-12-08).
@@ -320,6 +321,15 @@ describe("the kinds of the list of the MachinePools (SPEC-0010, What the view re
     return ["machine-pools", "machine-pool-without-machines"].flatMap((state) =>
       ofKind<KubeObjectData>(fixtureSet(state), "MachinePool"),
     );
+  }
+
+  // The same pools, the first of them with these references in the spec of its template.
+  function poolsNaming(references: Record<string, unknown>): KubeObjectData[] {
+    const [first, ...others] = pools();
+    const copy = structuredClone(first) as unknown as { spec: { template: { spec: Record<string, unknown> } } };
+
+    Object.assign(copy.spec.template.spec, references);
+    return [copy as unknown as KubeObjectData, ...others];
   }
 
   it("are the Clusters, the Machines, the MachineHealthChecks and the infrastructure pools that the pools name, at the version of their contract, each store once, with what each feeds, and no kind and no store of the KubeadmConfig that each pool names", () => {
@@ -369,36 +379,63 @@ describe("the kinds of the list of the MachinePools (SPEC-0010, What the view re
     });
   });
 
-  it("make no kind and no store of the bootstrap config of another provider that a pool names, whose definition resolves and whose store the host has, and ask for no definition of it (SPEC-0010, Pull requests, 1)", () => {
+  it("add the bootstrap config of a provider that a pool names after the infrastructure pools, at the version of its contract, with what it feeds and its store once, and no KubeadmConfig of the pool beside it (SPEC-0010, P11, P15)", () => {
     const provider = servePools();
-    const items = pools().map((pool, index) => {
-      if (index !== 0) return pool;
+    const items = poolsNaming({ bootstrap: { configRef: EXAMPLE_CONFIG } });
+    // Two pools name the same kind: it comes once.
+    const kinds = machinePoolPageKinds(
+      [...items, items[0]],
+      stores.machinePools as unknown as PageStore,
+      new DefinitionReads(),
+    );
 
-      const copy = structuredClone(pool) as unknown as {
-        spec: { template: { spec: { bootstrap: { configRef: object } } } };
-      };
-
-      copy.spec.template.spec.bootstrap.configRef = {
-        apiGroup: "bootstrap.cluster.x-k8s.io",
-        kind: "ExampleConfig",
-        name: "example",
-      };
-      return copy as unknown as KubeObjectData;
-    });
-    const kinds = machinePoolPageKinds(items, stores.machinePools as unknown as PageStore, new DefinitionReads());
-
-    // No cell of the list reads a bootstrap config: the page lists and watches none, and its notices name none.
-    expect(kinds.referenceIds).toEqual([DEV_POOL]);
-    expect([...kinds.objects.keys()]).toEqual([DEV_POOL]);
-    expect(kinds.objects.has(OTHER_CONFIG)).toBe(false);
-    expect(kinds.readKinds.map((kind) => kind.kind)).toEqual([
-      "Cluster",
-      "Machine",
-      "MachineHealthCheck",
-      "DevMachinePool",
+    expect(kinds.readKinds.map((kind) => [kind.kind, kind.feeds])).toEqual([
+      ["Cluster", "pool-clusters"],
+      ["Machine", "pool-machines"],
+      ["MachineHealthCheck", "health-checks"],
+      ["DevMachinePool", "pool-objects"],
+      ["ExampleConfig", "pool-configs"],
     ]);
-    expect(kinds.stores).not.toContain(provider.others);
+    // Its definition is asked for with that of the infrastructure pool.
+    expect(kinds.referenceIds).toEqual([OTHER_CONFIG, DEV_POOL]);
+    expect([...kinds.objects.keys()]).toEqual([DEV_POOL, OTHER_CONFIG]);
+    expect(kinds.objects.get(OTHER_CONFIG)).toMatchObject({
+      noun: "ExampleConfig objects",
+      group: "bootstrap.cluster.x-k8s.io",
+      resource: "exampleconfigs",
+      resolution: { state: "resolved", apiVersion: "bootstrap.cluster.x-k8s.io/v1beta2" },
+    });
+    expect(kinds.objects.get(OTHER_CONFIG)?.store).toBe(provider.others);
+    expect(kinds.stores).toEqual([
+      stores.machinePools,
+      stores.clusters,
+      stores.machines,
+      stores.healthChecks,
+      provider.devMachinePools,
+      provider.others,
+    ]);
+    // The other pool names its KubeadmConfig still: no kind and no store of it (P11).
+    expect(kinds.objects.has(KUBEADM_CONFIG)).toBe(false);
     expect(kinds.stores).not.toContain(provider.kubeadmConfigs);
+  });
+
+  it("feed a kind that pools name by both fields once, as their infrastructure pool, whichever of them comes first (SPEC-0010, P6, P11)", () => {
+    const provider = servePools();
+    const [asConfig] = poolsNaming({ bootstrap: { configRef: EXAMPLE_CONFIG } });
+    const [asInfrastructure] = poolsNaming({ infrastructureRef: EXAMPLE_CONFIG });
+
+    for (const items of [
+      [asConfig, asInfrastructure],
+      [asInfrastructure, asConfig],
+    ]) {
+      const kinds = machinePoolPageKinds(items, stores.machinePools as unknown as PageStore, new DefinitionReads());
+
+      expect(
+        kinds.readKinds.filter(({ kind }) => kind === "ExampleConfig").map(({ feeds, store }) => [feeds, store]),
+      ).toEqual([["pool-objects", provider.others]]);
+      expect(kinds.stores.filter((store) => (store as unknown) === provider.others)).toHaveLength(1);
+      expect(kinds.referenceIds).toEqual([OTHER_CONFIG, DEV_POOL]);
+    }
   });
 
   it("give a kind whose definition is pending, or names no version of the contract, no store, and keep its resolution", () => {

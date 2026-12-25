@@ -9,18 +9,30 @@
 // it"): the health, the activities and what the health rests on are the model's, and the field of P6 gives the word of
 // the counters and the sentence of a note, never a health. The counters, the Node references and the versions are
 // facts of the spec and the status of the pool, and the words are those of the project as written (SPEC-0010,
-// "Words"), never reworded. The functions of P6, of P7 and of P16 are here too, which the sections of the details call
-// from the second pull request of the spec.
+// "Words"), never reworded. The functions of P6, of P7 and of P16 are here too, which the sections of the details
+// (`machine-pool-details.ts`) and the cells of the tree (`tree-cells.ts`) call, so that a pool reads alike in every
+// place. The word of the counters, who sets the replicas and the versions reported have the form that the kinds with
+// replicas share (`replica-sections.ts`; P2).
 
 import { activityCell, countIn, healthCell } from "./cluster-cells";
+import { UNREAD_WORDS } from "./cluster-details";
 import { clusterLinkWords } from "./machine-cells";
 import { countOf, fieldsOf, labelOf, listOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
+import { namespaceRead } from "./read-state";
+import { failuresOf } from "./reference-sections";
+import { contractReferenceOf, targetReadOf } from "./references";
+import { answerTexts, NOT_WRITTEN, reportedVersions, versionsDiffer, versionText } from "./replica-sections";
 import { MACHINE_POOL_WORDS, MACHINE_WORDS, REPLICA_WORDS } from "./words";
 
 import type { KubeObjectData, Note, ObjectStatus } from "../status/index";
-import type { ActivityCell, CountedUnit, HealthCell } from "./cluster-cells";
-import type { MachineClusterInput, MachinePoolRow } from "./context";
+import type { ActivityCell, HealthCell } from "./cluster-cells";
+import type { MachineClusterInput, MachinePoolRow, ProviderKindObjects } from "./context";
 import type { ClusterCell } from "./machine-cells";
+import type { ReadsState } from "./read-state";
+import type { ContractReference } from "./references";
+import type { CountersWord, ReplicasAnswer, ReplicasSetBy } from "./replica-sections";
+
+export type { CountersWord } from "./replica-sections";
 
 // A name that sorts after every name, for a cell with none (SPEC-0004, P28).
 const LAST = "\uffff";
@@ -51,6 +63,66 @@ export type InfrastructurePoolRead =
   | { readonly state: "found"; readonly object: KubeObjectData }
   | { readonly state: "unread"; readonly why: string };
 
+// The infrastructure pool that a MachinePool names, `spec.template.spec.infrastructureRef`, when the reference names a
+// group, a kind and a name.
+export function infrastructurePoolOf(pool: KubeObjectData): ContractReference | undefined {
+  return contractReferenceOf(fieldsOf(fieldsOf(fieldsOf(pool.spec)?.template)?.spec)?.infrastructureRef);
+}
+
+// A pool that names none: the schema requires the reference, so this only guards an object stored before a definition
+// that required it (AGENTS.md, "Adding an API", step 1).
+export const NO_INFRASTRUCTURE_POOL: InfrastructurePoolRead = {
+  state: "unread",
+  why: "The MachinePool names no infrastructure pool.",
+};
+
+// How a view of the MachinePools read the infrastructure pool that each of them names (SPEC-0010, P6, "The reads"), for
+// the one function below that reads its field, from the kinds of a provider that it read, by `group/kind`: the object,
+// when its kind holds it in the namespace of the pool, which the view read; pending while its definition or its store
+// has not answered; else not read, with why, in the words that the views give a reference that they could not read
+// (SPEC-0004, P18), followed by the message of each answer that holds its kind back. Each kind is indexed once for a
+// render, by namespace and name, on first use. The object is found by its namespace and its name and handed on as plain
+// data, and no other field of it is read here.
+export function infrastructurePoolReads(
+  reads: ReadsState,
+  kinds: ReadonlyMap<string, ProviderKindObjects>,
+): (pool: KubeObjectData) => InfrastructurePoolRead {
+  const indexes = new Map<string, ReadonlyMap<string, KubeObjectData>>();
+  const indexOf = (id: string, { items }: ProviderKindObjects): ReadonlyMap<string, KubeObjectData> => {
+    const index =
+      indexes.get(id) ??
+      new Map(items.map((object) => [`${namespaceOf(object) ?? ""}/${nameOf(object) ?? ""}`, object]));
+
+    indexes.set(id, index);
+    return index;
+  };
+
+  return (pool) => {
+    const reference = infrastructurePoolOf(pool);
+
+    if (reference === undefined) return NO_INFRASTRUCTURE_POOL;
+
+    const id = `${reference.apiGroup}/${reference.kind}`;
+    const objects = kinds.get(id);
+    const namespace = namespaceOf(pool) ?? "";
+    const kindRead = objects?.key === undefined ? "not-served" : namespaceRead(reads, objects.key, namespace);
+    const object =
+      objects !== undefined && kindRead !== "not-served" && kindRead.state === "read"
+        ? indexOf(id, objects).get(`${namespace}/${reference.name}`)
+        : undefined;
+
+    if (object !== undefined) return { state: "found", object };
+
+    const read = targetReadOf(objects?.resolution, kindRead, failuresOf(reads, objects?.key, namespace), false);
+
+    if (read.state !== "unread") return { state: "pending" };
+    return {
+      state: "unread",
+      why: [UNREAD_WORDS[read.reason], ...read.failures.map((failure) => failure.message)].join(" "),
+    };
+  };
+}
+
 // What the infrastructure pool says of the Machines of its pool (P6): the kind of the Machines that its provider keeps;
 // none; no answer yet; or not known, the object not read, or the field of a type that is not text.
 export type MachineKindAnswer =
@@ -75,10 +147,6 @@ export function machineKindOf(read: InfrastructurePoolRead): MachineKindAnswer {
   return typeof kind === "string" ? { answer: "kind", kind } : { answer: "not-known", cause: "wrong-type" };
 }
 
-// The word of what the counters of a pool count (P4), or that its read is pending, when the spinner of the host
-// stands in its place.
-export type CountersWord = CountedUnit | "pending";
-
 // Machines where the infrastructure pool names the kind of the Machines that its provider keeps, also at zero and
 // while the pool has no Machine; replicas where it names none or the view does not know it (P4).
 export function countersWordOf(answer: MachineKindAnswer): CountersWord {
@@ -87,14 +155,14 @@ export function countersWordOf(answer: MachineKindAnswer): CountersWord {
 }
 
 // "Not read." with why, once, whether the words of the page start with it or not.
-function notReadWords(why: string): string {
+export function notReadWords(why: string): string {
   return why.startsWith(MACHINE_POOL_WORDS.notRead) ? why : `${MACHINE_POOL_WORDS.notRead} ${why}`.trim();
 }
 
 // The line of what the counters of a pool count, in the tooltip of its Replicas cell (P4): none while the read is
 // pending, never "Not read.", which is an answer; where the view does not know the field, why, and that the
 // infrastructure pool tells what the counters count, with nothing of what they copy.
-function countersLine(answer: MachineKindAnswer): readonly string[] {
+export function countersLine(answer: MachineKindAnswer): readonly string[] {
   switch (answer.answer) {
     case "kind":
       return MACHINE_POOL_WORDS.countsMachines;
@@ -113,7 +181,7 @@ function countersLine(answer: MachineKindAnswer): readonly string[] {
 // The note of the model that a pool asked to run replicas has no Machine (SPEC-0003, P10), in the words of this view
 // (P4), which never say of the counters what the field denies: undefined while the read is pending, when the spinner
 // of the host stands in the place of the sentence.
-function noMachinesWords(answer: MachineKindAnswer): readonly string[] | undefined {
+export function noMachinesWords(answer: MachineKindAnswer): readonly string[] | undefined {
   switch (answer.answer) {
     case "kind":
       return [MACHINE_POOL_WORDS.noMachinesYet(answer.kind)];
@@ -131,33 +199,12 @@ function noMachinesWords(answer: MachineKindAnswer): readonly string[] | undefin
 
 // Who sets the replicas (P7)
 
-// Who sets `spec.replicas` of a pool (SPEC-0010, P7): the answers, that of the topology first, each a link to the
-// details of the Cluster or text; their text, joined by a comma; the lines of their tooltip; the bounds of an
-// autoscaler; and the words that the search matches (P13). While the Clusters of a pool that a topology owns still
-// load, the answer of the topology is pending: the view says nothing of it, and the spinner of the host stands in its
-// place, never "Not read.", which is an answer.
-export interface ReplicasSetBy {
-  readonly answers: readonly { readonly text: string; readonly cluster: boolean }[];
-  readonly text: string | undefined;
-  readonly tooltip: readonly string[];
-  readonly bounds: { readonly text: string; readonly tooltip: string } | undefined;
-  readonly search: readonly string[];
-  readonly pending: boolean;
-}
-
-interface TopologyAnswer {
-  readonly text: string;
-  readonly cluster: boolean;
-  readonly tooltip: readonly string[];
-  // The topology sets the replicas of the pool.
-  readonly sets: boolean;
-}
-
 // The answer of the topology for a pool that carries `topology.cluster.x-k8s.io/owned` (P7; SPEC-0009, P8): from the
 // item of `spec.topology.workers.machinePools` of its Cluster whose `name` is the label
 // `topology.cluster.x-k8s.io/pool-name` of the pool, whether it sets `replicas`; with no such item, which of the three
 // holds; with the Cluster not read, "Not read." and why, never another answer; "pending" while the Clusters load.
-function topologyAnswer(pool: KubeObjectData, cluster: MachineClusterInput): TopologyAnswer | "pending" | undefined {
+// Its target, the Cluster, is there when the topology sets the number, and for that answer alone.
+function topologyAnswer(pool: KubeObjectData, cluster: MachineClusterInput): ReplicasAnswer | "pending" | undefined {
   if (labelOf(pool, TOPOLOGY_OWNED) === undefined) return undefined;
   if (cluster === "pending") return "pending";
 
@@ -165,15 +212,10 @@ function topologyAnswer(pool: KubeObjectData, cluster: MachineClusterInput): Top
     const name = textOf(fieldsOf(pool.spec)?.clusterName) ?? "";
     const why = clusterLinkWords(cluster, name, namespaceOf(pool) ?? "");
 
-    return { text: MACHINE_POOL_WORDS.notRead, cluster: false, tooltip: why === undefined ? [] : [why], sets: false };
+    return { text: MACHINE_POOL_WORDS.notRead, tooltip: why === undefined ? [] : [why] };
   }
 
-  const none = (why: string): TopologyAnswer => ({
-    text: REPLICA_WORDS.noTopologyEntry,
-    cluster: false,
-    tooltip: [why],
-    sets: false,
-  });
+  const none = (why: string): ReplicasAnswer => ({ text: REPLICA_WORDS.noTopologyEntry, tooltip: [why] });
   const topology = fieldsOf(fieldsOf(cluster.object.spec)?.topology);
 
   if (topology === undefined) return none("Its Cluster has no topology.");
@@ -190,20 +232,18 @@ function topologyAnswer(pool: KubeObjectData, cluster: MachineClusterInput): Top
     return none(`No item of spec.topology.workers.machinePools of its Cluster is named ${name}.`);
   }
   return item.replicas === undefined || item.replicas === null
-    ? { text: REPLICA_WORDS.notSetByTopology, cluster: false, tooltip: [], sets: false }
-    : { text: REPLICA_WORDS.setByTopology, cluster: true, tooltip: [], sets: true };
+    ? { text: REPLICA_WORDS.notSetByTopology, tooltip: [] }
+    : { text: REPLICA_WORDS.setByTopology, tooltip: [], target: "cluster" };
 }
 
+// Who sets `spec.replicas` of a pool (SPEC-0010, P7): the answer of the topology first, a link to the details of the
+// Cluster where the topology sets the number, then that of the annotation, each with its tooltip; and the bounds of an
+// autoscaler. While the Clusters of a pool that a topology owns still load, the answer of the topology is pending.
 export function replicasSetBy(pool: KubeObjectData, cluster: MachineClusterInput): ReplicasSetBy {
-  const topology = topologyAnswer(pool, cluster);
-  const pending = topology === "pending";
-  const answers: { text: string; cluster: boolean }[] = [];
-  const tooltip: string[] = [];
-
-  if (topology !== undefined && topology !== "pending") {
-    answers.push({ text: topology.text, cluster: topology.cluster });
-    tooltip.push(...topology.tooltip);
-  }
+  const read = topologyAnswer(pool, cluster);
+  const pending = read === "pending";
+  const topology = read === "pending" ? undefined : read;
+  const answers: ReplicasAnswer[] = topology === undefined ? [] : [topology];
 
   // Any value other than "false", an empty one included, as the project reads the annotation (fact 5), followed by the
   // value as written when it is not empty.
@@ -212,15 +252,10 @@ export function replicasSetBy(pool: KubeObjectData, cluster: MachineClusterInput
   if (managedBy !== undefined && managedBy !== "false") {
     answers.push({
       text: managedBy === "" ? MACHINE_POOL_WORDS.setOutside : `${MACHINE_POOL_WORDS.setOutside}: ${managedBy}`,
-      cluster: false,
+      // Beside a topology that sets the number, the topology writes it whatever the annotation; alone, the number asked
+      // follows what is observed.
+      tooltip: [topology?.target === "cluster" ? MACHINE_POOL_WORDS.setByBothNote : MACHINE_POOL_WORDS.setOutsideNote],
     });
-    // Beside a topology that sets the number, the topology writes it whatever the annotation; alone, the number asked
-    // follows what is observed.
-    tooltip.push(
-      topology !== undefined && topology !== "pending" && topology.sets
-        ? MACHINE_POOL_WORDS.setByBothNote
-        : MACHINE_POOL_WORDS.setOutsideNote,
-    );
   }
 
   const min = annotationOf(pool, AUTOSCALER_MIN);
@@ -232,15 +267,8 @@ export function replicasSetBy(pool: KubeObjectData, cluster: MachineClusterInput
 
   return {
     answers,
-    // The answers joined by a comma, that of the topology first (P7): "Not read." leaves its full stop before the
-    // comma.
-    text:
-      answers.length === 0
-        ? undefined
-        : answers
-            .map((answer, index) => (index < answers.length - 1 ? answer.text.replace(/\.$/, "") : answer.text))
-            .join(", "),
-    tooltip,
+    text: answers.length === 0 ? undefined : answerTexts(answers).join(", "),
+    tooltip: answers.flatMap((answer) => answer.tooltip),
     bounds,
     search: [...answers.map((answer) => answer.text), ...(bounds === undefined ? [] : [bounds.text])],
     pending,
@@ -257,8 +285,6 @@ export interface ReadyNodesRow {
   readonly label: typeof MACHINE_POOL_WORDS.deprecated;
   readonly tooltip: readonly string[];
 }
-
-const NOT_WRITTEN = `N/A, ${MACHINE_POOL_WORDS.notWritten}`;
 
 // The row of P16, for the second case of P4 alone: where the provider keeps Machines, Ready and Available count them
 // already, and where the view does not know the field or its read is pending, it cannot say which case holds. <n> is
@@ -317,7 +343,7 @@ export function clusterCell(row: MachinePoolRow): PoolClusterCell {
 }
 
 // The counters of a pool, by the fields of the project at `v1beta2`, the desired from the spec (SPEC-0004, P8).
-const COUNTERS = [
+export const COUNTERS = [
   ["Desired", "spec", "replicas"],
   ["Current", "status", "replicas"],
   ["Ready", "status", "readyReplicas"],
@@ -407,22 +433,15 @@ export interface PoolVersionCell {
 export function versionCell(pool: KubeObjectData, word: CountersWord): PoolVersionCell {
   const written = textOf(fieldsOf(fieldsOf(fieldsOf(pool.spec)?.template)?.spec)?.version);
   const wanted = written === undefined || written === "" ? undefined : written;
-  const entries = listOf(fieldsOf(pool.status)?.versions).flatMap((entry) => {
-    const version = textOf(fieldsOf(entry)?.version);
-
-    return version === undefined || version === "" ? [] : [{ version, replicas: countOf(fieldsOf(entry)?.replicas) }];
-  });
+  const entries = reportedVersions(fieldsOf(pool.status)?.versions);
   const reported = entries.map((entry) => entry.version);
-  const differs = reported.some((version) => version !== wanted);
-  const counted = entries.map(({ version, replicas }) =>
-    replicas === undefined ? version : `${version}: ${word === "pending" ? replicas : countIn(replicas, word)}`,
-  );
+  const counted = entries.map((entry) => versionText(entry, word));
 
   return {
     text:
       wanted === undefined
         ? "N/A"
-        : differs
+        : versionsDiffer(wanted, entries)
           ? `${MACHINE_WORDS.wanted} ${wanted}, ${MACHINE_WORDS.reported} ${reported.join(", ")}`
           : wanted,
     wanted,

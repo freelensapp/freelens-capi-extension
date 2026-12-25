@@ -16,6 +16,7 @@ import {
 } from "./components/error-boundary";
 import { ClusterPanel } from "./details/cluster-details-v1beta2";
 import { MachinePanel } from "./details/machine-details";
+import { MachinePoolPanel } from "./details/machine-pool-details";
 import { ClusterApiIcon } from "./icons/cluster-api";
 import { ClusterTreePage } from "./pages/cluster-tree-page";
 import { ClustersPage } from "./pages/clusters-page-v1beta2";
@@ -23,6 +24,7 @@ import { MachinePoolsPage } from "./pages/machine-pools-page-v1beta2";
 import { MachinesPage } from "./pages/machines-page-v1beta2";
 import { OVERVIEW_TITLE, OverviewPage } from "./pages/overview-page";
 import { CLUSTERS_PAGE, MACHINE_POOLS_PAGE, MACHINES_PAGE, OVERVIEW_PAGE, TREE_PAGE } from "./pages/page-ids";
+import { poolDoors } from "./pages/view-doors";
 
 import type { Common } from "@freelensapp/extensions";
 
@@ -46,7 +48,8 @@ export default class CapiRenderer extends Renderer.LensExtension {
   // parameters of the page of the tree (SPEC-0005, P3, P5), and the page of the Machines, at the details of a Machine
   // or with the filter by its Cluster (SPEC-0008, P2). The details of a Machine at v1beta2, the same way, at the same
   // priority: the content of the details of the extension, without the metadata, which the host shows above it
-  // (SPEC-0008, "The details"; SPEC-0004, P16, S5).
+  // (SPEC-0008, "The details"; SPEC-0004, P16, S5). Those of a MachinePool at v1beta2 too (SPEC-0010, "The details",
+  // P1); and the doors of the three to the MachinePools and to the Machines of a pool (SPEC-0010, P3, P9, P14).
   kubeObjectDetailItems: Renderer.LensExtension["kubeObjectDetailItems"] = [
     Renderer.K8sApi.detailsFor(Cluster, {
       priority: 250,
@@ -58,6 +61,7 @@ export default class CapiRenderer extends Renderer.LensExtension {
           openTree={this.openTree}
           openMachine={this.openMachine}
           openMachines={this.openMachines}
+          {...poolDoors(this)}
         />
       ),
     }),
@@ -71,6 +75,21 @@ export default class CapiRenderer extends Renderer.LensExtension {
           openTree={this.openTree}
           openMachine={this.openMachine}
           openMachines={this.openMachines}
+          {...poolDoors(this)}
+        />
+      ),
+    }),
+    Renderer.K8sApi.detailsFor(MachinePool, {
+      priority: 250,
+      Details: (props) => (
+        <MachinePoolPanel
+          {...props}
+          extension={this}
+          openCluster={this.openCluster}
+          openTree={this.openTree}
+          openMachine={this.openMachine}
+          openMachines={this.openMachines}
+          {...poolDoors(this)}
         />
       ),
     }),
@@ -106,20 +125,19 @@ export default class CapiRenderer extends Renderer.LensExtension {
       },
     },
     // The page of the Machines, with its parameters `cluster`, the address of the Cluster whose Machines alone its
-    // list shows (SPEC-0008, P2), and `details`, the address of the Machine whose details are open over its list
+    // list shows (SPEC-0008, P2), `owner`, the address of the owner whose Machines alone it shows, a MachinePool
+    // (SPEC-0009, P10; SPEC-0010, P3), and `details`, the address of the Machine whose details are open over its list
     // (SPEC-0008, "The page and its sidebar entry"; SPEC-0004, P6).
     {
       id: MACHINES_PAGE,
-      params: { cluster: "", details: "" },
+      params: { cluster: "", owner: "", details: "" },
       components: {
         Page: (props: Common.Types.PageComponentProps) => <MachinesPage {...props} extension={this} />,
       },
     },
     // The page of the MachinePools, with the two parameters of the page of the Machines: `cluster`, the address of the
     // Cluster whose MachinePools alone its list shows (SPEC-0008, P2), and `details`, the address of the MachinePool
-    // whose details are open over its list (SPEC-0010, "The page and its sidebar entry"; SPEC-0004, P6). It has no
-    // panel in the details of the host and no opener from another view yet: they come with the second pull request of
-    // the spec.
+    // whose details are open over its list (SPEC-0010, "The page and its sidebar entry"; SPEC-0004, P6).
     {
       id: MACHINE_POOLS_PAGE,
       params: { cluster: "", details: "" },

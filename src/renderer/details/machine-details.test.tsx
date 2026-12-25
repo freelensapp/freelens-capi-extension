@@ -13,10 +13,12 @@ import { buildTree, evaluateTree, indexTree } from "../../common/views/cluster-t
 import { indexContext, StatusMemo } from "../../common/views/context";
 import { machineDetailsOf } from "../../common/views/machine-details";
 import { nodeDetailsOf } from "../../common/views/node-details";
+import { ownersOf } from "../../common/views/objects";
 import { MACHINE_DETAIL_WORDS } from "../../common/views/words";
 import { publishPageSource } from "../reads/cluster-source";
 import { MachinePanel, MachineSections, MachineView, SourcedMachineView } from "./machine-details";
 import { ObjectDetails } from "./object-details";
+import { ReferenceSectionView } from "./reference-sections";
 
 import type { Renderer as Extensions } from "@freelensapp/extensions";
 
@@ -32,6 +34,7 @@ import type {
 } from "../../common/views/machine-details";
 import type { NodeDetails } from "../../common/views/node-details";
 import type { ReadsState } from "../../common/views/read-state";
+import type { ReferenceSection } from "../../common/views/reference-sections";
 import type { Machine } from "../api/machine/machine-v1beta2";
 import type { MessageLinks, ViewHost } from "./cluster-details-v1beta2";
 import type { MachineLinks, MachineSource } from "./machine-details";
@@ -43,7 +46,8 @@ import type { MachineLinks, MachineSource } from "./machine-details";
 // progress, and from made-up sections for the shapes that no fixture holds; the sections of the five Machines of that
 // set; the shared sections of P1 equal between the page, the panel and the tree for the same Machine, the draining one
 // of the set among them, and the targets of their links different; and the states of a view of one Machine. What the
-// sections hold is the case of `machine-details.test.ts`; these cases render it.
+// sections hold is the case of `machine-details.test.ts`; these cases render it. And the case of SPEC-0010, P14: the
+// owner of a Machine of a MachinePool opens the details of that pool on the page of its kind, but in the tree.
 
 const EXTENSION = new Renderer.LensExtension({
   name: "@freelensapp/capi-extension",
@@ -167,6 +171,9 @@ function hostOf() {
     openTree: vi.fn<ViewHost["openTree"]>(),
     openMachine: vi.fn<ViewHost["openMachine"]>(),
     openMachines: vi.fn<ViewHost["openMachines"]>(),
+    openMachinePool: vi.fn<ViewHost["openMachinePool"]>(),
+    openMachinePools: vi.fn<ViewHost["openMachinePools"]>(),
+    openOwnedMachines: vi.fn<ViewHost["openOwnedMachines"]>(),
   } satisfies ViewHost;
 }
 
@@ -179,10 +186,10 @@ const NO_MESSAGE_LINKS: MessageLinks = {
 function linksOf() {
   return {
     openCluster: vi.fn<MachineLinks["openCluster"]>(),
-    openOwner: vi.fn<MachineLinks["openOwner"]>(),
+    owner: vi.fn<MachineLinks["owner"]>((owner) => ({ open: () => undefined, opens: `node:${owner.node}` })),
     openNode: vi.fn<MachineLinks["openNode"]>(),
     messages: NO_MESSAGE_LINKS,
-    opens: { cluster: (namespace, name) => `cluster:${namespace}/${name}`, owner: (node) => `node:${node}` },
+    opensCluster: (namespace, name) => `cluster:${namespace}/${name}`,
   } satisfies MachineLinks;
 }
 
@@ -470,6 +477,72 @@ describe("the sections of the details of a Machine (SPEC-0008, The details, P1)"
     expect(section.getByTestId("capi-machine-permission").textContent).toBe(
       "Reading it takes get, list and watch on devmachines of infrastructure.cluster.x-k8s.io, in that namespace or over the whole cluster.",
     );
+  });
+
+  // The section Bootstrap or Infrastructure is one component for every kind that names such an object (SPEC-0010, "The
+  // details", 8 and 9): what differs is the test ids, the words of an object with no status, and the rows that the
+  // caller adds.
+  it("draw the section of a reference for another kind with the test ids and the words of that kind, the rows of the caller after the reference, and what the section says in the place of a reference that the object does not have", () => {
+    const of = { testIds: "capi-machine-pool", noStatus: "This MachinePool has no status yet." };
+    const flag = {
+      label: MACHINE_DETAIL_WORDS.provisioned,
+      answer: { answer: "Unknown", reason: undefined, written: false },
+      tooltip: undefined,
+    } as const;
+    const reference = {
+      form: "object",
+      kind: "DevMachinePool",
+      name: "mp-0",
+      group: "infrastructure.cluster.x-k8s.io",
+      selfLink: undefined,
+      read: { state: "unread", reason: "kind-not-read", failures: [{ refused: true, message: "forbidden" }] },
+      permission: "get, list and watch on devmachinepools of infrastructure.cluster.x-k8s.io",
+    } as const;
+    const sectionOf = (named: ReferenceSection["reference"], noReference?: string) => (
+      <ReferenceSectionView
+        title="Infrastructure"
+        id="infrastructure"
+        section={{ reference: named, noReference, flag }}
+        node={undefined}
+        links={{ openNode: () => undefined }}
+        of={of}
+        after={<p data-testid="after">a row of the caller</p>}
+      />
+    );
+    const { rerender } = render(sectionOf(reference));
+    const section = screen.getByTestId("capi-machine-pool-section-infrastructure");
+    const word = screen.getByTestId("capi-machine-pool-infrastructure-flag");
+
+    expect(screen.getByTestId("capi-machine-pool-infrastructure-reference").textContent).toBe("DevMachinePool mp-0");
+    expect(screen.getByTestId("capi-machine-pool-infrastructure-reference-unread").textContent).toBe(
+      `Not read. ${UNREAD_WORDS["kind-not-read"]}`,
+    );
+    expect(screen.getByTestId("capi-machine-pool-permission").textContent).toBe(
+      "Reading it takes get, list and watch on devmachinepools of infrastructure.cluster.x-k8s.io, in that namespace or over the whole cluster.",
+    );
+    expect(word.textContent).toContain("This MachinePool has no status yet.");
+    expect(
+      document.querySelector("[data-testid^='capi-machine-section'], [data-testid='capi-machine-permission']"),
+    ).toBe(null);
+    // The title and the row Object, which have no test id of their own, the row of the caller and the flag, in this order.
+    expect([...section.children].map((child) => child.getAttribute("data-testid"))).toEqual([
+      null,
+      null,
+      "after",
+      "capi-machine-pool-infrastructure-flag",
+    ]);
+
+    // An object that names none: no row, as for the bootstrap object of a Machine whose user gave the data, or the words
+    // of its section in that row, before the rows of the caller (SPEC-0010, "The details", 8).
+    rerender(sectionOf(undefined));
+    expect(screen.queryByTestId("capi-machine-pool-infrastructure-reference")).toBeNull();
+    expect(section.children[1]?.getAttribute("data-testid")).toBe("after");
+    rerender(sectionOf(undefined, "No object: the user gave its data."));
+    expect(section.children[1]?.textContent).toBe("ObjectNo object: the user gave its data.");
+    expect(screen.getByTestId("capi-machine-pool-infrastructure-reference").textContent).toBe(
+      "No object: the user gave its data.",
+    );
+    expect(section.children[2]?.getAttribute("data-testid")).toBe("after");
   });
 
   it("show the taints as written, each with its value, its effect and its propagation, and the words on the feature gate", () => {
@@ -1174,6 +1247,9 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
           openTree={panelHost.openTree}
           openMachine={panelHost.openMachine}
           openMachines={panelHost.openMachines}
+          openMachinePool={panelHost.openMachinePool}
+          openMachinePools={panelHost.openMachinePools}
+          openOwnedMachines={panelHost.openOwnedMachines}
         />,
       );
 
@@ -1243,6 +1319,120 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
       expect(openNode.mock.calls).toEqual([[`infrastructure.cluster.x-k8s.io/DevMachine/${machine}`], [configNode]]);
     },
   );
+
+  it("open the details of the MachinePool that owns a Machine on the page of its kind, from the metadata and from the section Place, on the page and in the panel, and its node in the tree (SPEC-0010, P14)", async () => {
+    const pools = "freelens-capi-machine-pools";
+    const pool = `${pools}-mp-0-s48vb`;
+    const poolNode = `cluster.x-k8s.io/MachinePool/${pool}`;
+    const view = stateView("machine-pools");
+    const source = sourceOf(view);
+    const machine = machineWhere(view, (object) => ownersOf(object).some((owner) => owner.kind === "MachinePool"));
+    // The button of the owner in a row of the details, which is one alone, with what it says that it opens.
+    const ownerIn = (testId: string) => {
+      const row = within(screen.getByTestId(testId));
+
+      expect(row.queryByRole("link")).toBeNull();
+      return row.getByRole("button");
+    };
+
+    // The page of the Machines: the metadata and the section Place.
+    const pageHost = hostOf();
+    const page = render(
+      <MachineView source={source} namespace={pools} name={machine} host={pageHost} metadata={true} />,
+    );
+
+    for (const testId of ["capi-details-owners", "capi-machine-place-owner"]) {
+      const owner = ownerIn(testId);
+
+      expect(screen.getByTestId(testId).textContent, testId).toContain(`MachinePool ${pool}`);
+      expect(owner.textContent, testId).toBe(pool);
+      expect(owner.getAttribute("data-capi-opens"), testId).toBe(`machine-pool:${pools}/${pool}`);
+      pageHost.openMachinePool.mockClear();
+      fireEvent.click(owner);
+      expect(pageHost.openMachinePool.mock.calls, testId).toEqual([[pools, pool]]);
+    }
+    expect(pageHost.openTree).not.toHaveBeenCalled();
+    expect(host.navigate).not.toHaveBeenCalled();
+    page.unmount();
+
+    // The panel in the details of the host, whose metadata are those of the host.
+    const panelHost = hostOf();
+    const withdraw = publishPageSource(source);
+    const object = source.machines().items.find((item) => item.metadata.name === machine) as unknown as Machine;
+    const panel = render(<MachinePanel object={object} {...panelHost} />);
+
+    await settle();
+    expect(ownerIn("capi-machine-place-owner").getAttribute("data-capi-opens")).toBe(`machine-pool:${pools}/${pool}`);
+    fireEvent.click(ownerIn("capi-machine-place-owner"));
+    expect(panelHost.openMachinePool.mock.calls).toEqual([[pools, pool]]);
+    expect(panelHost.openTree).not.toHaveBeenCalled();
+    panel.unmount();
+    withdraw();
+
+    // The tree of the Cluster keeps the node of the pool, in the metadata and in the place of the node (SPEC-0005, P5).
+    const treeHost = hostOf();
+    const openNode = vi.fn<(node: string) => void>();
+
+    render(
+      <ObjectDetails
+        details={nodeDetails(view, machine)}
+        host={treeHost}
+        links={{ ...NO_MESSAGE_LINKS, openNode }}
+        openNode={openNode}
+        machine={{ index: view.context, objects: view.objects.tree?.providers }}
+      />,
+    );
+    for (const testId of ["capi-details-owners", "capi-node-place"]) {
+      expect(ownerIn(testId).getAttribute("data-capi-opens"), testId).toBe(`node:${poolNode}`);
+      fireEvent.click(ownerIn(testId));
+    }
+    expect(openNode.mock.calls).toEqual([[poolNode], [poolNode]]);
+    expect(document.querySelector('[data-capi-opens^="machine-pool:"]')).toBeNull();
+    expect(treeHost.openMachinePool).not.toHaveBeenCalled();
+  });
+
+  it("keep the node of the tree for an owner of any other kind, in the metadata as in the section Place, and leave as text an owner that the view did not read (SPEC-0005, P5; SPEC-0008, The details, 1 and 3)", () => {
+    const pools = "freelens-capi-machine-pools";
+    const view = stateView("machine-pools");
+    const controlPlane = machineWhere(view, (object) =>
+      ownersOf(object).some((owner) => owner.kind === "KubeadmControlPlane"),
+    );
+    const worker = machineWhere(view, (object) => ownersOf(object).some((owner) => owner.kind === "MachinePool"));
+    const node = `controlplane.cluster.x-k8s.io/KubeadmControlPlane/${pools}-xcx9m`;
+    const pageHost = hostOf();
+    const page = render(
+      <MachineView source={sourceOf(view)} namespace={pools} name={controlPlane} host={pageHost} metadata={true} />,
+    );
+
+    for (const testId of ["capi-details-owners", "capi-machine-place-owner"]) {
+      const owner = within(screen.getByTestId(testId)).getByRole("button");
+
+      expect(owner.getAttribute("data-capi-opens"), testId).toBe(`node:${node}`);
+      pageHost.openTree.mockClear();
+      fireEvent.click(owner);
+      expect(pageHost.openTree.mock.calls, testId).toEqual([[pools, pools, node]]);
+    }
+    expect(pageHost.openMachinePool).not.toHaveBeenCalled();
+    page.unmount();
+
+    // The MachinePools held back after a refusal: the view does not open a pool that it did not read.
+    const key = view.objects.machinePools.key as string;
+    const failure = { refused: true, message: "MachinePool is forbidden" };
+    const held = sourceOf(view, {
+      ...view.objects.reads,
+      kinds: {
+        ...view.objects.reads.kinds,
+        [key]: { ...view.objects.reads.kinds[key], loadHold: { namespaces: [pools], failures: [failure] } },
+      } as ReadsState["kinds"],
+    });
+
+    render(<MachineView source={held} namespace={pools} name={worker} host={pageHost} metadata={true} />);
+    for (const testId of ["capi-details-owners", "capi-machine-place-owner"]) {
+      expect(screen.getByTestId(testId).textContent, testId).toContain(`MachinePool ${pools}-mp-0-s48vb`);
+      expect(within(screen.getByTestId(testId)).queryByRole("button"), testId).toBeNull();
+    }
+    expect(screen.getByTestId("capi-machine-place-owner-unread").textContent).toMatch(/^Not read\./);
+  });
 
   // The stores of Machines that the extension built in this file before a case: a test file is one frame.
   let builtMachineStores: unknown[] = [];

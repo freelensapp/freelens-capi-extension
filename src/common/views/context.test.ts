@@ -8,13 +8,17 @@ import {
   REFUSAL,
   source,
 } from "../../../test/provider-sources";
+import { resolved, treeSourceOf } from "../../../test/tree-sources";
+import { buildTree, evaluateTree, indexTree } from "./cluster-tree";
 import {
   clusterContextOf,
   clusterPartsOf,
   clusterRowOf,
   contextVersions,
+  controlledMachinesOf,
   indexContext,
   machinePoolRowOf,
+  poolObjectPartOf,
   StatusMemo,
 } from "./context";
 import { NO_READS, reduceReads } from "./read-state";
@@ -1300,5 +1304,169 @@ describe("the row of a MachinePool of its own list (SPEC-0010, What the view rea
     expect(memo.computed).toBe(1);
     machinePoolRowOf(indexContext(poolObjects(bumped, reads)), pool, CAPTURE, memo);
     expect(memo.computed).toBe(2);
+  });
+
+  it("gives the details of the pool the Machines that it controls, and none for a label alone (P9)", () => {
+    const objects = fixtureSet("machine-pools") as KubeObjectData[];
+    const pool = poolOf(objects);
+    const [own] = objects.filter(
+      (object) => object.kind === "Machine" && object.metadata.labels?.[POOL_NAME] === pool.metadata.name,
+    );
+    const withOwners = (name: string, ownerReferences: KubeObjectData["metadata"]["ownerReferences"]) =>
+      ({ ...own, metadata: { ...own.metadata, name, ownerReferences } }) as KubeObjectData;
+    const other = { ...pool, metadata: { ...pool.metadata, namespace: "elsewhere" } } as MachinePoolObject;
+    const all = [
+      ...objects,
+      other,
+      withOwners("orphan", []),
+      withOwners("stranger", [
+        { apiVersion: "cluster.x-k8s.io/v1beta2", kind: "MachinePool", name: "b", controller: true },
+      ]),
+      // An owner that is not the controller of the Machine.
+      withOwners("owned", [
+        { apiVersion: "cluster.x-k8s.io/v1beta2", kind: "MachinePool", name: pool.metadata.name ?? "" },
+      ]),
+    ];
+    const index = indexContext(poolObjects(all, readsOf(namespacesOf(all), { keys: EVERY_KEY })));
+
+    expect(controlledMachinesOf(index, pool, "cluster.x-k8s.io", pool.metadata.namespace ?? "")).toEqual([own]);
+    // A pool of the same name in another namespace, which was read, is another pool.
+    expect(controlledMachinesOf(index, other, "cluster.x-k8s.io", "elsewhere")).toEqual([]);
+  });
+
+  it("says of those Machines how they are not read, never that there is none, but on a cluster that serves no Machine", () => {
+    const objects = fixtureSet("machine-pools") as KubeObjectData[];
+    const pool = poolOf(objects);
+    const namespaces = namespacesOf(objects);
+    const machinesWith = (contextObjects: ContextObjects) =>
+      controlledMachinesOf(indexContext(contextObjects), pool, "cluster.x-k8s.io", pool.metadata.namespace ?? "");
+    const refused: ReadFailure = { refused: true, message: "machines.cluster.x-k8s.io is forbidden" };
+    const read = poolObjects(objects, readsOf(namespaces, { keys: EVERY_KEY }));
+
+    expect(
+      machinesWith(
+        poolObjects(objects, readsOf(namespaces, { keys: EVERY_KEY.filter((key) => key !== KEYS.machines) })),
+      ),
+    ).toBe("pending");
+    expect(
+      machinesWith(
+        poolObjects(objects, readsOf(namespaces, { keys: EVERY_KEY, failures: { [KEYS.machines]: [refused] } })),
+      ),
+    ).toBe("held");
+    expect(machinesWith(poolObjects(objects, readsOf(namespaces, { keys: EVERY_KEY, filter: ["elsewhere"] })))).toBe(
+      "not-read",
+    );
+    expect(machinesWith({ ...read, machines: { key: undefined, items: [] } })).toEqual([]);
+  });
+
+  // The two objects that a pool names, of a provider: its infrastructure pool, of the fixtures, and a bootstrap config
+  // that the case writes in the place of its KubeadmConfig, each with an issue and in a Cluster that is paused.
+  const INFRASTRUCTURE = "infrastructure.cluster.x-k8s.io/DevMachinePool";
+  const CONFIG = "bootstrap.cluster.x-k8s.io/ExampleConfig";
+
+  function namedObjects(): KubeObjectData[] {
+    const objects = structuredClone(fixtureSet("machine-pools")) as any[];
+    const [pool] = objects.filter((object) => object.kind === "MachinePool");
+    const [infrastructure] = objects.filter((object) => object.kind === "DevMachinePool");
+    const failed = { type: "Checked", status: "False", reason: "R", lastTransitionTime: "2025-12-31T23:59:00Z" };
+
+    objects.find((object) => object.kind === "Cluster").spec.paused = true;
+    infrastructure.status.conditions.push(failed);
+    pool.spec.template.spec.bootstrap.configRef = {
+      apiGroup: "bootstrap.cluster.x-k8s.io",
+      kind: "ExampleConfig",
+      name: "example",
+    };
+    objects.push({
+      apiVersion: "bootstrap.cluster.x-k8s.io/v1beta2",
+      kind: "ExampleConfig",
+      metadata: { ...infrastructure.metadata, name: "example" },
+      spec: {},
+      // The field of its contract, which the model reads for its role alone: it is no longer provisioning.
+      status: {
+        initialization: { dataSecretCreated: true },
+        conditions: [{ ...failed, type: "Ready", status: "True" }, failed],
+      },
+    });
+    return objects;
+  }
+
+  const ROLES = [
+    ["infrastructure-machine-pool", INFRASTRUCTURE],
+    ["bootstrap-config", CONFIG],
+  ] as const;
+
+  it.each(ROLES)(
+    "gives an object of a provider that the pool names, %s, the result of its node in the tree",
+    (role, id) => {
+      const objects = namedObjects();
+      const read = treeSourceOf(objects, { providers: READ_NO_DEPLOYMENT });
+      const index = indexTree(read.clusters, read.objects);
+      const pool = poolOf(objects);
+      const outcome = buildTree(index, pool.metadata.namespace ?? "", pool.spec.clusterName ?? "");
+
+      if (outcome.state !== "found") throw new Error(outcome.state);
+
+      const object = objects.find((each) => id.endsWith(`/${each.kind}`)) as KubeObjectData;
+      const node = evaluateTree(outcome.tree, index, CAPTURE, new StatusMemo()).get(`${id}/${object.metadata.name}`);
+      // The same reads as those of the page of the MachinePools, which holds the Clusters among them.
+      const page = indexContext({ ...read.objects, clusters: read.clusters });
+      const memo = new StatusMemo();
+      const row = machinePoolRowOf(page, pool, CAPTURE, memo);
+      const resolution = resolved(id) as Extract<ResolvedReference, { state: "resolved" }>;
+      const part = poolObjectPartOf(page, row, object, resolution, role, CAPTURE, memo);
+
+      expect(node).toBeDefined();
+      expect(part).toEqual({ object, status: node?.status, pending: false });
+      expect(part.status.health).toMatchObject({ health: "Degraded", issues: [{ condition: { type: "Checked" } }] });
+      expect(part.status.freshness.map(({ cause }) => cause)).toEqual(["Paused"]);
+    },
+  );
+
+  it.each([
+    ["cluster", ["infrastructure-machine-pool", "bootstrap-config"]],
+    ["healthChecks", ["infrastructure-machine-pool", "bootstrap-config"]],
+    ["controllers", ["infrastructure-machine-pool", "bootstrap-config"]],
+    // The model takes the Machines for a bootstrap config alone, whose owner a Machine can be.
+    ["machines", ["bootstrap-config"]],
+  ] as const)("keeps that result pending while the %s that the model takes for its role load", (input, waiting) => {
+    const objects = namedObjects();
+    const key = { cluster: CLUSTERS, healthChecks: KEYS.healthChecks, machines: KEYS.machines, controllers: "" }[input];
+    const index = indexContext(
+      poolObjects(objects, readsOf(namespacesOf(objects), { keys: EVERY_KEY.filter((each) => each !== key) }), {
+        providers:
+          input === "controllers" ? providersOf(source("deployments", [], { state: "pending" })) : READ_NO_DEPLOYMENT,
+      }),
+    );
+    const memo = new StatusMemo();
+    const row = machinePoolRowOf(index, poolOf(objects), CAPTURE, memo);
+    const pending = ROLES.filter(([role, id]) => {
+      const object = objects.find((each) => id.endsWith(`/${each.kind}`)) as KubeObjectData;
+      const resolution = resolved(id) as Extract<ResolvedReference, { state: "resolved" }>;
+
+      return poolObjectPartOf(index, row, object, resolution, role, CAPTURE, memo).pending;
+    }).map(([role]) => role);
+
+    expect(row.inputs[input]).toBe("pending");
+    expect(pending).toEqual(waiting);
+  });
+
+  it("gives the model no Cluster for it while the view did not read that of the pool, which the model then notes", () => {
+    const objects = namedObjects();
+    const index = indexContext(
+      poolObjects(objects, readsOf(namespacesOf(objects), { keys: EVERY_KEY, filter: ["elsewhere"] })),
+    );
+    const memo = new StatusMemo();
+    const row = machinePoolRowOf(index, poolOf(objects), CAPTURE, memo);
+
+    for (const [role, id] of ROLES) {
+      const object = objects.find((each) => id.endsWith(`/${each.kind}`)) as KubeObjectData;
+      const resolution = resolved(id) as Extract<ResolvedReference, { state: "resolved" }>;
+      const { status, pending } = poolObjectPartOf(index, row, object, resolution, role, CAPTURE, memo);
+
+      expect(pending).toBe(false);
+      expect(status.notes).toContainEqual({ code: "input-not-given", input: "cluster" });
+      expect(status.freshness).toEqual([]);
+    }
   });
 });

@@ -114,18 +114,20 @@ export function PageState({
   );
 }
 
-// The chip of the filter by Cluster, in the header of the list (SPEC-0008, P2): a button, which a click removes, and
-// Enter and Space as they press any button, with the Cluster in its words and what it does in its label. It tells the
-// page whether it held the focus, so that the page keeps the focus in the header when the chip leaves. Its click goes
-// on to the host as any click in the header does, so that details open over the list close on it as on a click
-// outside them.
-export function ClusterChip({
-  cluster,
+// The chip of a filter, in the header of the list (SPEC-0008, P2; SPEC-0009, P10): a button, which a click removes, and
+// Enter and Space as they press any button, with what the filter keeps in its words and what it does in its label. It
+// tells the page whether it held the focus, so that the page keeps the focus in the header when the chip leaves. Its
+// click goes on to the host as any click in the header does, so that details open over the list close on it as on a
+// click outside them.
+export function FilterChip({
+  text,
+  label,
   onRemove,
   testId,
   classes,
 }: {
-  cluster: string;
+  text: string;
+  label: string;
   onRemove: (focused: boolean) => void;
   testId: string;
   classes: { readonly chip: string; readonly chipText: string };
@@ -135,13 +137,21 @@ export function ClusterChip({
       type="button"
       className={classes.chip}
       data-testid={testId}
-      aria-label={`Remove the filter by Cluster ${cluster}`}
+      aria-label={label}
       onClick={(event) => onRemove(document.activeElement === event.currentTarget)}
     >
-      <span className={classes.chipText}>{`Cluster ${cluster}`}</span>
+      <span className={classes.chipText}>{text}</span>
       <Icon small material="close" />
     </button>
   );
+}
+
+// The chip of the filter by Cluster, with the Cluster in its words (SPEC-0008, P2).
+export function ClusterChip({
+  cluster,
+  ...chip
+}: { cluster: string } & Omit<Parameters<typeof FilterChip>[0], "text" | "label">) {
+  return <FilterChip text={`Cluster ${cluster}`} label={`Remove the filter by Cluster ${cluster}`} {...chip} />;
 }
 
 // What the list says in the place of its rows when it is ready with none (SPEC-0008, "The states that are not the

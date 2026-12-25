@@ -90,6 +90,7 @@ import {
 } from "./clusters-page-v1beta2";
 import styles from "./overview-page.module.scss";
 import { MACHINES_PAGE, TREE_PAGE } from "./page-ids";
+import { poolDoors } from "./view-doors";
 
 import type { ReactNode } from "react";
 
@@ -1325,6 +1326,9 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
     openTree,
     openMachine,
     openMachines,
+    // The doors to the MachinePools, from the row List of the details, and to the Machines of an owner, as every view
+    // of the extension makes them (`view-doors.ts`; SPEC-0010, P3, "The page and its sidebar entry").
+    ...poolDoors(extension),
   };
   // The name that opened the details gets the focus back as they close (P11; SPEC-0004, P15); details that a row of the
   // list opened, with no name pressed, give it to the name in that row, searched in the list before the rest of the

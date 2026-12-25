@@ -1391,8 +1391,10 @@ export async function followReferences(
     // What a reference opens, each by what shows it: the details of the host, for a link, with their title or the
     // words of a load that failed; the details of a Cluster by their title; a node by the row that the tree makes
     // active; the tree by its rows; the details of a Machine by their title (SPEC-0008, "Changes to the approved
-    // specs"); and the page of the Clusters, or that of the Machines with its filter (SPEC-0008, P2), by the address.
-    // A wait that ends with nothing is judged as it is.
+    // specs"), and those of a MachinePool (SPEC-0010, P14); and, by the address, the page of the Clusters, that of the
+    // Machines with its filter by a Cluster (SPEC-0008, P2) or by an owner (SPEC-0009, P10), and that of the
+    // MachinePools with its filter (SPEC-0010, "The page and its sidebar entry"). A wait that ends with nothing is
+    // judged as it is.
     await until(`the reference "${reference.text}" to open what it names`, async () => {
       const shown = await readOpened(target.frame, 0);
       const moved = (await target.frame.evaluate(() => window.location.href)) !== address;
@@ -1406,6 +1408,8 @@ export async function followReferences(
           return moved && shown.title.startsWith("Cluster: ");
         case "machine":
           return moved && shown.title.startsWith("Machine: ");
+        case "machine-pool":
+          return moved && shown.title.startsWith("MachinePool: ");
         case "node":
           return moved && shown.activeRow !== undefined;
         case "tree":
@@ -1544,8 +1548,9 @@ export async function userDataOf(window: Page): Promise<string> {
 // button of the name of each row of the page of the Clusters, the `TextButton` of the details, the panel and the details
 // of a node, the buttons that say what they open, and the element of the tree, one stop, whose focus the row of its
 // active node draws; on the page of the Machines the button of the name of each row, the link of its Cluster and the
-// chip of the filter by Cluster (SPEC-0008, "Keyboard and focus"), and in the details of a Machine the buttons that say
-// what they open, "More" and the copy of the provider ID, each a button of the extension.
+// chips of the filter by Cluster (SPEC-0008, "Keyboard and focus") and of that by owner (SPEC-0009, P10), and in the
+// details of a Machine the buttons that say what they open, "More" and the copy of the provider ID, each a button of
+// the extension.
 function keyboardControlsOf(entry: Entry): string {
   switch (entry.place) {
     case "clusters":
@@ -1553,7 +1558,7 @@ function keyboardControlsOf(entry: Entry): string {
     case "cluster-tree":
       return '[data-testid="capi-tree"]';
     case "machines":
-      return '[data-testid="capi-machine-name"] button, [data-testid="capi-machine-cluster-link"], [data-testid="capi-machines-cluster-chip"]';
+      return '[data-testid="capi-machine-name"] button, [data-testid="capi-machine-cluster-link"], [data-testid="capi-machines-cluster-chip"], [data-testid="capi-machines-owner-chip"]';
     case "machine-details":
       return 'button[data-capi-opens], [data-testid="capi-machine-more"], [data-testid="capi-machine-copy-provider-id"]';
     case "sidebar":

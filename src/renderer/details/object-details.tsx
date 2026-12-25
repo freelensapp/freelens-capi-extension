@@ -14,7 +14,9 @@
 //
 // The node of a Machine shows, in the place of its status, of the facts of its kind and of its conditions, the sections
 // that every view of a Machine shares, those of `machine-details.tsx`, with the links of the tree; its metadata and its
-// place stay those of the node (SPEC-0008, P1; SPEC-0005, P17).
+// place stay those of the node (SPEC-0008, P1; SPEC-0005, P17). The node of a MachinePool shows those that every view of
+// a MachinePool shares the same way, those of `machine-pool-details.tsx`, the row Topology, which is the pool's own,
+// after the rows of its place (SPEC-0010, P1).
 
 import { Renderer } from "@freelensapp/extensions";
 import styles from "./cluster-details.module.scss";
@@ -31,6 +33,7 @@ import {
   TextButton,
 } from "./cluster-details-v1beta2";
 import { NodeMachineSections } from "./machine-details";
+import { NodeMachinePoolSections } from "./machine-pool-details";
 import { NodeStatusView } from "./node-status";
 
 import type { Fact, NodeDetails } from "../../common/views/node-details";
@@ -233,6 +236,8 @@ export interface ObjectDetailsProps {
   // What the shared sections of a Machine take of the read of the tree (SPEC-0008, P1): given by the drawer of the
   // tree, which has that read. With none, the node of a Machine shows its status and its conditions as any node.
   readonly machine?: TreeMachineContext;
+  // The same, for the shared sections of a MachinePool (SPEC-0010, P1).
+  readonly machinePool?: TreeMachineContext;
   readonly host: ViewHost;
   // What the names in a message open.
   readonly links: MessageLinks;
@@ -248,11 +253,14 @@ export function ObjectDetails({
   links,
   openNode,
   machine,
+  machinePool,
   providers = { lines: [], readOnce: undefined },
 }: ObjectDetailsProps) {
   const resetKey = details.node.form === "object" ? details.node.object : details.node;
   // The node of a Machine that the tree read and evaluated, with the context of the tree for its shared sections.
   const ofMachine = details.machine !== undefined && machine !== undefined ? details.machine : undefined;
+  // The node of a MachinePool, the same way.
+  const ofPool = details.machinePool !== undefined && machinePool !== undefined ? details.machinePool : undefined;
 
   return (
     <div className={styles.details} data-testid="capi-node-details">
@@ -272,6 +280,18 @@ export function ObjectDetails({
           key={details.node.id}
           machine={ofMachine}
           context={machine}
+          host={host}
+          links={links}
+          openNode={openNode}
+          providers={providers}
+        />
+      ) : ofPool !== undefined && machinePool !== undefined ? (
+        // Those that every view of a MachinePool shares, after the rows of the place of the node, keyed the same way
+        // (SPEC-0010, P1).
+        <NodeMachinePoolSections
+          key={details.node.id}
+          machinePool={ofPool}
+          context={machinePool}
           host={host}
           links={links}
           openNode={openNode}

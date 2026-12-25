@@ -170,3 +170,73 @@ export const MACHINE_POOL_WORDS = {
   machinesNotRead: "Not read, so not given to the status model: its Machines.",
   featureGate: "MachinePools need the feature gate MachinePool of Cluster API, which is on by default.",
 } as const;
+
+// The words of the details that the kinds with replicas share (SPEC-0010, P1, P2, "Words"; DESIGN.md, "Words"): the row
+// Topology of the section Place, and why it holds no name; a version wanted that no field sets; and the rows of the
+// template of the Machines, with the words of an unset limit of the Node deletion, by the kind that takes them, and of
+// the annotation that the extension never shows (DESIGN.md, "What the details never show"). The limits themselves, and
+// what follows the taints, are the words of the details of a Machine above.
+export const REPLICA_DETAIL_WORDS = {
+  managedByTopology: "managed by the topology of its Cluster",
+  notManagedByTopology: "Not managed by a topology",
+  noTopologyLabel: (label: string) => `It carries no label ${label}, which holds its name in the topology.`,
+  noVersionWanted: "Not set: its spec wants no version.",
+  failureDomain: "Failure domain",
+  minReady: "Min ready",
+  nodeDrain: "Node drain",
+  volumeDetach: "Volume detach",
+  nodeDeletion: "Node deletion",
+  nodeDeletionOfMachine: "not set: a Machine takes 10s when it is created",
+  nodeDeletionOfPool: "not set: no limit for this MachinePool, whose webhook sets 10s when it admits it",
+  readinessGates: "Readiness gates",
+  taints: "Taints",
+  labels: "Labels",
+  annotations: "Annotations",
+  heldAnnotation: (key: string) =>
+    `${key}: held, and not shown, since it copies the spec of the object as it was applied`,
+} as const;
+
+// The words of the details of a MachinePool (SPEC-0010, "The details", "Words"; DESIGN.md, "Words"): what the project
+// counts in each of its counters, by what its infrastructure pool says (P4); the line of a pool that is deleting, and
+// the flag Provisioned that reads No, which names no release (decided while implementing, under the delegation for M2);
+// the four sentences of a pool with no Node reference, and "Show <n> more" (P8); the three sentences of a pool with no
+// Machine, each with what follows from it, the kind of the Machines that its provider keeps, and what the count counts
+// (P9); a pool whose bootstrap data the user gave; and the row Failure domains, of its own spec (P2).
+export const MACHINE_POOL_DETAIL_WORDS = {
+  countsDesired: "The replicas that this MachinePool is asked.",
+  countsCurrent: "The count that its infrastructure pool reports.",
+  countsReadyMachines: "The Machines of this MachinePool whose Ready is True.",
+  countsAvailableMachines: "The Machines of this MachinePool whose Available is True.",
+  countsUpToDateMachines:
+    "The Machines of this MachinePool whose UpToDate is True, which is every Machine that is not deleting.",
+  copiesCurrent: (counter: string) =>
+    `Its provider keeps no Machines for this MachinePool: ${counter} copies Current, whatever the readiness of the Nodes.`,
+  copiesDesired: "Its provider keeps no Machines for this MachinePool: Up to date copies Desired.",
+  asItWas:
+    "This MachinePool is deleting: its counters, its versions and its Nodes are as they were when the deletion started.",
+  noNodesDeleting: "No Node references: none was written before the deletion started.",
+  noNodesAsked: "No Node references: this MachinePool is asked 0 replicas.",
+  noNodesNoProviderID: "No Node references yet. This MachinePool lists no provider ID.",
+  noNodesOfProviderIDs: (count: number) =>
+    `No Node references yet. None of its ${count} provider IDs has a Node reference.`,
+  showMore: (count: number) => `Show ${count} more`,
+  machinesNone: "None: its provider keeps no Machines for this pool.",
+  machinesNoneNote:
+    "Its ready and available counters copy the count of its provider, whatever the readiness of its Nodes.",
+  machinesNoneUnknown:
+    "While the pool is asked replicas, the status model cannot read its health from Machines, and says Unknown.",
+  machinesNotYet: (kind: string) => `None yet: its provider keeps Machines for this pool, as ${kind}.`,
+  machinesNotYetNote:
+    "Its Ready, its Available and its Up to date count its Machines, none yet, and read 0 whatever its Current, which is the count of its provider.",
+  machinesNotKnown: "None found. Whether its provider keeps Machines is not known.",
+  machinesKeptAs: (kind: string) => `kept by its provider as ${kind}`,
+  machinesOutside: "Not read. The Machines of this namespace are not read: it is not selected in the namespace filter.",
+  machinesCounted:
+    "The Machines that this MachinePool controls, by their owner references. A Machine that carries the labels of the pool and has no controller is in the counters of the controller, and not in this count.",
+  userDataSecret: (name: string) =>
+    `No bootstrap config: its bootstrap data are in the Secret ${name}, which the view does not read.`,
+  notProvisioned:
+    "The flag may follow the readiness of the infrastructure pool: No can also mean that it is not ready now.",
+  noStatus: "This MachinePool has no status yet.",
+  failureDomains: "Failure domains",
+} as const;

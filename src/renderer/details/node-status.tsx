@@ -6,10 +6,11 @@
 // The Status section of the details of a node of the tree of a Cluster (SPEC-0005, P17), as the details of a Cluster
 // show theirs: the health, what it rests on and the source of its tone, the activities, the marks of freshness, the
 // condition that sums the object up with its message nested, the issues, the notes of the model with the lines of the
-// read of the providers after them (SPEC-0006, P20), the phase and the deprecated failure fields. The details of a
-// Machine show the same section wherever they open, over the list of the page of the Machines, in the panel in the
-// details of the host and in the tree of its Cluster (SPEC-0008, "The details", 2; P1), so it stands in a module of its
-// own, which the details of a node and those of a Machine both render.
+// read of the providers after them (SPEC-0006, P20), the deprecated conditions of a MachinePool that are `False`
+// (SPEC-0010, P15), the phase and the deprecated failure fields. The details of a Machine show the same section
+// wherever they open, over the list of the page of the Machines, in the panel in the details of the host and in the tree
+// of its Cluster (SPEC-0008, "The details", 2; P1), and those of a MachinePool in the same three places (SPEC-0010, "The
+// details", 2; P1), so it stands in a module of its own, which the details of a node and those of the two kinds render.
 
 import { Renderer } from "@freelensapp/extensions";
 import { NOT_APPLICABLE } from "../../common/views/tree-cells";
@@ -29,8 +30,12 @@ import {
   ToneRow,
 } from "./cluster-details-v1beta2";
 
+import type { ReactNode } from "react";
+
+import type { ConditionView } from "../../common/views/cluster-details";
 import type { NodeActivity, NodePause, NodeStatusSection } from "../../common/views/node-details";
 import type { ProvidersLine } from "../../common/views/providers";
+import type { WordsCell } from "../../common/views/tree-cells";
 import type { MessageLinks } from "./cluster-details-v1beta2";
 
 const {
@@ -70,6 +75,63 @@ function ActivityRow({ activity, links }: { activity: NodeActivity; links: Messa
   );
 }
 
+// What the health rests on: its words, or N/A with why in its tooltip; and, while the read of what the counters of a
+// MachinePool count is pending, the spinner of the host in the place of their word, between the numbers and
+// "available", or of the whole sentence of its note (SPEC-0010, P4).
+function RestsOn({ cell: { text, tooltip, pending } }: { cell: WordsCell }) {
+  if (pending !== undefined) {
+    return (
+      <>
+        {pending.before === "" ? null : `${pending.before} `}
+        <Pending />
+        {pending.after === "" ? null : ` ${pending.after}`}
+      </>
+    );
+  }
+  if (text !== "N/A" || tooltip.length === 0) return <>{text}</>;
+  return (
+    <WithTooltip tooltip={tooltip.map((line) => <div key={line.text}>{line.text}</div>)} expandable={false}>
+      {text}
+    </WithTooltip>
+  );
+}
+
+// The notes of the model while the first of them, that a MachinePool has no Machines, waits for the read that gives its
+// words: the spinner of the host in its place, before the others (SPEC-0010, P4).
+function PendingNotes({ notes }: { notes: readonly string[] }) {
+  return (
+    <DrawerItem name="Notes" data-testid="capi-details-notes">
+      <div data-testid="capi-details-note-pending">
+        <Pending />
+      </div>
+      {notes.map((note) => (
+        <p key={note} className={styles.note}>
+          {note}
+        </p>
+      ))}
+    </DrawerItem>
+  );
+}
+
+// A condition of the deprecated status of a MachinePool that is `False`, with its status, its reason and its message as
+// written and the label "deprecated", and no weight, since nothing weighs it (SPEC-0010, P15; SPEC-0001, A5).
+function DeprecatedConditionRow({ view, links }: { view: ConditionView; links: MessageLinks }) {
+  const { condition } = view;
+
+  return (
+    <DrawerItem
+      name={condition.type}
+      className={styles.condition}
+      data-testid={`capi-details-deprecated-${condition.type}`}
+    >
+      {`${condition.status ?? "N/A"}, ${condition.reason ?? "N/A"}`}
+      <Deprecated />
+      <Since since={view.since} />
+      <Lines lines={view.lines} links={links} />
+    </DrawerItem>
+  );
+}
+
 // The status of the node, as the details of a Cluster show theirs (P17), with the lines of the read of the providers
 // after its notes and the time of a read of them that is not followed (SPEC-0006, P20).
 export function NodeStatusView({
@@ -77,12 +139,17 @@ export function NodeStatusView({
   links,
   providers,
   testId = "capi-node-section-status",
+  renderMachine,
 }: {
   status: NodeStatusSection;
   links: MessageLinks;
   providers: ProvidersOfNode;
-  // The test id of the section: that of a node of the tree, or that of the Status of the details of a Machine.
+  // The test id of the section: that of a node of the tree, or that of the Status of the details of a Machine or of a
+  // MachinePool.
   testId?: string;
+  // How the name of a Machine among the issues is drawn, a button that opens it for a MachinePool (SPEC-0010, P9); with
+  // none, the name is text.
+  renderMachine?: (name: string) => ReactNode;
 }) {
   const { health, summary } = status;
 
@@ -103,7 +170,7 @@ export function NodeStatusView({
       </DrawerItem>
       {status.pending ? null : (
         <DrawerItem name="Rests on" data-testid="capi-details-rests-on">
-          {status.restsOn.text}
+          <RestsOn cell={status.restsOn} />
         </DrawerItem>
       )}
       {status.pending ? null : <ToneRow status={status} />}
@@ -149,8 +216,14 @@ export function NodeStatusView({
           <Lines lines={summary.lines} links={links} />
         </DrawerItem>
       )}
-      {status.pending ? null : <IssuesRow issues={status.issues} />}
-      {status.pending ? null : <NotesRow notes={status.notes} lines={providers.lines} />}
+      {status.pending ? null : <IssuesRow issues={status.issues} renderMachine={renderMachine} />}
+      {status.pending || status.notePending === undefined ? null : <PendingNotes notes={status.notes} />}
+      {status.pending ? null : (
+        <NotesRow notes={status.notePending === undefined ? status.notes : []} lines={providers.lines} />
+      )}
+      {(status.deprecatedConditions ?? []).map((view) => (
+        <DeprecatedConditionRow key={view.condition.type} view={view} links={links} />
+      ))}
       {status.phase === undefined ? null : (
         <DrawerItem name="Phase" data-testid="capi-details-phase">
           {status.phase.written}

@@ -432,9 +432,12 @@ export function machinePageKinds(
 // - the Machines, of which the model of a pool takes those that the pool controls (SPEC-0003, P10);
 // - the MachineHealthChecks, for the threshold of the tone of those Machines;
 // - the kinds of a provider that the pools read name, each at the version of its contract (SPEC-0004, P3): the
-//   infrastructure pool of each, whose one field of SPEC-0010, P6 gives the word of the counters. No bootstrap config
-//   is among them until the second pull request of the spec shows one (SPEC-0010, "Pull requests", 1, 2), and never a
-//   KubeadmConfig, which the tree alone lists (SPEC-0010, P11; decided by the maintainer on 2026-12-08).
+//   infrastructure pool of each, whose one field of SPEC-0010, P6 gives the word of the counters, and the bootstrap
+//   config of a provider that one names, which its details link with its mark and its issues (SPEC-0010, P11, P15),
+//   never a KubeadmConfig, which the tree alone lists (decided by the maintainer on 2026-12-08).
+//
+// No cell of the list and no model of a pool takes a bootstrap config: the notice of one that the page holds back says
+// what the details leave out, by the value of `KindFeeds` that it takes here.
 //
 // It names no MachineSet, no MachineDeployment, no control plane and no ClusterClass, which no rule of the model of a
 // pool reads (SPEC-0003, "What it takes and returns").
@@ -445,6 +448,7 @@ export interface MachinePoolPageKinds {
   readonly clusters: ReadKind;
   readonly machines: ReadKind;
   readonly healthChecks: ReadKind;
+  // The infrastructure pools, then the bootstrap configs, by `group/kind`.
   readonly objects: ReadonlyMap<string, ProviderKind>;
   readonly readKinds: readonly ReadKind[];
   readonly stores: readonly PageStore[];
@@ -457,13 +461,16 @@ export function machinePoolPageKinds(
   poolStore: PageStore,
   definitions: DefinitionReads,
 ): MachinePoolPageKinds {
-  // The kinds of infrastructure pool that the references of the pools name, each once, by `group/kind`; no bootstrap
-  // config, a KubeadmConfig or that of another provider (SPEC-0010, P11, "Pull requests", 1).
-  const references = new Map<string, ContractReference>();
+  // The kinds that the references of the pools name, each once, by `group/kind`, apart by what they feed: the
+  // infrastructure pools, and the bootstrap configs of a provider, the KubeadmConfig left out (SPEC-0010, P11).
+  const infrastructures = new Map<string, ContractReference>();
+  const configs = new Map<string, ContractReference>();
 
   for (const pool of items) {
-    for (const { reference } of machinePoolObjectReferencesOf(pool)) {
-      references.set(`${reference.apiGroup}/${reference.kind}`, reference);
+    for (const { reference, role } of machinePoolObjectReferencesOf(pool)) {
+      const named = role === "bootstrap-config" ? configs : infrastructures;
+
+      named.set(`${reference.apiGroup}/${reference.kind}`, reference);
     }
   }
 
@@ -474,11 +481,17 @@ export function machinePoolPageKinds(
       : clustersKind(clusterStore, "pool-clusters");
   const machines = modelKind(Machine, "Machines", "pool-machines");
   const healthChecks = modelKind(MachineHealthCheck, "MachineHealthChecks", "health-checks");
-  const objects = providerKinds([...references.values()], definitions, "pool-objects");
+  // A kind that the pools name by both fields is read once, as an infrastructure pool, whose field gives the word of
+  // the counters (SPEC-0010, P6).
+  const configsAlone = [...configs].flatMap(([id, reference]) => (infrastructures.has(id) ? [] : [reference]));
+  const objects = new Map([
+    ...providerKinds([...infrastructures.values()], definitions, "pool-objects"),
+    ...providerKinds(configsAlone, definitions, "pool-configs"),
+  ]);
   const readKinds = [clusters, machines, healthChecks, ...objects.values()];
 
   return {
-    referenceIds: [...references.keys()].sort(),
+    referenceIds: [...objects.keys()].sort(),
     clusters,
     machines,
     healthChecks,

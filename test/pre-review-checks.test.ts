@@ -578,6 +578,116 @@ describe("what a reference opened (P10; F17)", () => {
     ]);
   });
 
+  // The three words that SPEC-0010 brings to the grammar of SPEC-0009, P10: each a page, the parameter of the word at
+  // its value, and no other parameter of that page.
+  it("hold on the MachinePool that a button named, at its details on the page of the MachinePools, and fail on another, on another page, on another parameter and on a filter beside the details (SPEC-0010, P14)", () => {
+    const address = "freelens-capi-machine-pools/freelens-capi-machine-pools-mp-0-s48vb";
+    const text = "freelens-capi-machine-pools-mp-0-s48vb";
+    const button = { tag: "button" as const, text, opens: `machine-pool:${address}` };
+    const pool: Opened = {
+      page: "machine-pools",
+      params: { details: address, kubeDetails: "" },
+      title: `MachinePool: ${text}`,
+      states: [],
+      notFound: 0,
+    };
+    const problem = (page: string, title: string, details: string, filter = "none") =>
+      `${WHERE}: the reference "${text}" opened ${page} "${title}" at ${details} with the filter ${filter}, not the MachinePool ${address}`;
+
+    expect(opensOf(button.opens)).toEqual({ what: "machine-pool", target: address });
+    expect(openedProblems(WHERE, button, pool)).toEqual([]);
+    // A parameter with an empty value, which the host leaves in an address, is no filter.
+    expect(openedProblems(WHERE, button, { ...pool, params: { details: address, cluster: "" } })).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...pool, params: { details: "a/b" }, title: "MachinePool: b" })).toEqual([
+      problem("machine-pools", "MachinePool: b", "a/b"),
+    ]);
+    // A pool of the same name in another namespace: the title alone does not tell it.
+    expect(openedProblems(WHERE, button, { ...pool, params: { details: `a/${text}` } })).toEqual([
+      problem("machine-pools", `MachinePool: ${text}`, `a/${text}`),
+    ]);
+    // Its node in the tree, which a reference to a pool opened before, and the page of another kind.
+    expect(openedProblems(WHERE, button, { ...pool, page: "cluster-tree" })).toEqual([
+      problem("cluster-tree", `MachinePool: ${text}`, address),
+    ]);
+    expect(openedProblems(WHERE, button, { ...pool, page: "machines" })).toEqual([
+      problem("machines", `MachinePool: ${text}`, address),
+    ]);
+    // The value in another parameter, with no details open.
+    expect(openedProblems(WHERE, button, { ...pool, params: { cluster: address }, title: "" })).toEqual([
+      problem("machine-pools", "", "none", address),
+    ]);
+    expect(openedProblems(WHERE, button, { ...pool, params: { details: address, cluster: "a/b" } })).toEqual([
+      problem("machine-pools", `MachinePool: ${text}`, address, "a/b"),
+    ]);
+    // The details that are open, with the title of another kind of that name.
+    expect(openedProblems(WHERE, button, { ...pool, title: `Machine: ${text}` })).toEqual([
+      problem("machine-pools", `Machine: ${text}`, address),
+    ]);
+    expect(openedProblems(WHERE, button, { ...pool, states: ["capi-details-not-found"] })).toEqual([
+      `${WHERE}: the reference "${text}" opened the state capi-details-not-found`,
+    ]);
+  });
+
+  it("hold on the page of the MachinePools with the filter by the Cluster that a button named, and fail on another Cluster, on another page, on another parameter and on details over the list (SPEC-0010, The page and its sidebar entry)", () => {
+    const cluster = "freelens-capi-machine-pools/freelens-capi-machine-pools";
+    const button = { tag: "button" as const, text: "1 MachinePool", opens: `machine-pools:${cluster}` };
+    const page: Opened = {
+      page: "machine-pools",
+      params: { cluster, kubeDetails: "" },
+      title: "",
+      states: [],
+      notFound: 0,
+    };
+    const problem = (opened: string, filter: string, details: string) =>
+      `${WHERE}: the reference "1 MachinePool" opened ${opened} with the filter ${filter} and the details ${details}, not the MachinePools of the Cluster ${cluster}`;
+
+    expect(opensOf(button.opens)).toEqual({ what: "machine-pools", target: cluster });
+    expect(openedProblems(WHERE, button, page)).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...page, params: { cluster, details: "" } })).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...page, params: { cluster: "a/b" } })).toEqual([
+      problem("machine-pools", "a/b", "none"),
+    ]);
+    // The page of the Machines with the same parameter is not the list of the MachinePools.
+    expect(openedProblems(WHERE, button, { ...page, page: "machines" })).toEqual([
+      problem("machines", cluster, "none"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, params: {} })).toEqual([problem("machine-pools", "none", "none")]);
+    expect(openedProblems(WHERE, button, { ...page, params: { details: cluster } })).toEqual([
+      problem("machine-pools", "none", cluster),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, params: { cluster, details: "a/b" } })).toEqual([
+      problem("machine-pools", cluster, "a/b"),
+    ]);
+  });
+
+  it("hold on the page of the Machines with the filter by the owner that a button named, and fail on another owner, on another page, on another parameter, on the filter by a Cluster beside it and on details over the list (SPEC-0009, P10; SPEC-0010, P3, P9)", () => {
+    const owner = "cluster.x-k8s.io/MachinePool/freelens-capi-machine-pools/freelens-capi-machine-pools-mp-0-s48vb";
+    const button = { tag: "button" as const, text: "1 Machine: 1 Unhealthy", opens: `owner:${owner}` };
+    const page: Opened = { page: "machines", params: { owner, kubeDetails: "" }, title: "", states: [], notFound: 0 };
+    const problem = (opened: string, of: string, filter = "none", details = "none") =>
+      `${WHERE}: the reference "1 Machine: 1 Unhealthy" opened ${opened} with the owner ${of}, the filter ${filter} and the details ${details}, not the Machines of the owner ${owner}`;
+
+    expect(opensOf(button.opens)).toEqual({ what: "owner", target: owner });
+    expect(openedProblems(WHERE, button, page)).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...page, params: { owner, cluster: "", details: "" } })).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...page, params: { owner: "cluster.x-k8s.io/MachinePool/a/b" } })).toEqual([
+      problem("machines", "cluster.x-k8s.io/MachinePool/a/b"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, page: "machine-pools" })).toEqual([
+      problem("machine-pools", owner),
+    ]);
+    // The Machines of the Cluster of the owner are not those of the owner.
+    expect(openedProblems(WHERE, button, { ...page, params: { cluster: "a/b" } })).toEqual([
+      problem("machines", "none", "a/b"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, params: { owner, cluster: "a/b" } })).toEqual([
+      problem("machines", owner, "a/b"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...page, params: { owner, details: "a/b" } })).toEqual([
+      problem("machines", owner, "none", "a/b"),
+    ]);
+  });
+
   it("hold on the node of a KubeadmConfig that a button of the details of a Machine named, in the tree of its Cluster, and fail on the details of the host, kept open or opened, and on another node (SPEC-0008, Notes and deviations)", () => {
     // The button that the section Bootstrap of the details of a Machine draws for its KubeadmConfig, from the page of the
     // Machines, from the panel in the details of the host and from the tree: what it opens is a node of the tree.
