@@ -122,6 +122,20 @@ export const REPLICA_WORDS = {
     `Autoscaler bounds: ${min ?? "N/A"} to ${max ?? "N/A"}`,
   autoscalerBoundsNote:
     "The bounds are those that the annotations of the object give to an autoscaler. The view does not read whether one runs.",
+  notRead: "Not read.",
+  notWritten: "not written yet",
+  notSet: "not set",
+} as const;
+
+// The words of the view of the MachineDeployments (SPEC-0009, "Words"; DESIGN.md, "Words"): the column Up to date (P2);
+// "Current MachineSet", over the message of its Scaling up in the tooltip of that column (P2) and under the MachineSets
+// of the details (P9); "paused by spec.paused" (P6, P9); and the tooltip of the Condition of a MachineDeployment that is
+// deleting and whose `Deleting` has no message ("The lists", Condition).
+export const MACHINE_DEPLOYMENT_WORDS = {
+  upToDate: "Up to date",
+  currentMachineSet: "Current MachineSet",
+  rolloutPaused: "paused by spec.paused",
+  deleting: "No health: the MachineDeployment is deleting",
 } as const;
 
 // The words of the view of the MachinePools (SPEC-0010, "Words"; DESIGN.md, "Words"): the column Nodes; "set outside

@@ -16,15 +16,17 @@
 // which a model never types. The whole types of each come with the spec of its own view, in M2, which replaces them:
 // the Machine has its view and its model of its own, `../machine/machine-v1beta2.ts`, whole from the schema and listed
 // in `customResources` (SPEC-0008, "The model of a Machine"), and stays the first of the models of the context, since
-// the status model still reads the Machines as the context of a Cluster; so has the MachinePool,
-// `../machine-pool/machine-pool-v1beta2.ts` (SPEC-0010, "The model of a MachinePool"), which stays among the models of
-// the context for the same reason, as a part of a Cluster.
+// the status model still reads the Machines as the context of a Cluster; so have the MachinePool,
+// `../machine-pool/machine-pool-v1beta2.ts` (SPEC-0010, "The model of a MachinePool"), and the MachineDeployment,
+// `../machine-deployment/machine-deployment-v1beta2.ts` (SPEC-0009, "The models of the two kinds"), which stay among the
+// models of the context for the same reason, as parts of a Cluster.
 //
 // None of the models of this module is in `customResources`: they have no page, and there they would leave the Custom
 // Resources tree of the host with nothing in their place (AGENTS.md, "CRD KubeObject Pattern").
 
 import { Renderer } from "@freelensapp/extensions";
 import { Machine } from "../machine/machine-v1beta2";
+import { MachineDeployment } from "../machine-deployment/machine-deployment-v1beta2";
 import { MachinePool } from "../machine-pool/machine-pool-v1beta2";
 
 import type {
@@ -34,7 +36,6 @@ import type {
   IPAddressClaimObject,
   KubeadmConfigObject,
   KubeadmControlPlaneObject,
-  MachineDeploymentObject,
   MachineHealthCheckObject,
   MachineSetObject,
   OperatorProviderObject,
@@ -56,11 +57,10 @@ type StatusOf<T extends { readonly status?: unknown }> = NonNullable<T["status"]
 // that SPEC-0001, A3 never reads (R3.35, R3.36).
 type NoFields = Readonly<Record<never, never>>;
 
-// The spec of a MachineSet and of a MachineDeployment: the fields of the status model, and the template of their
-// Machines, its metadata and the whole spec of a Machine (SPEC-0008, "The model of a Machine"; SPEC-0010, "The model of
-// a MachinePool"), of which the tree follows the references and the version (SPEC-0005, P6;
-// api/core/v1beta2/machineset_types.go:100; api/core/v1beta2/machinedeployment_types.go:277). A MachinePool carries the
-// same template, in its own model.
+// The spec of a MachineSet: the fields of the status model, and the template of its Machines, its metadata and the whole
+// spec of a Machine (SPEC-0008, "The model of a Machine"; SPEC-0010, "The model of a MachinePool"), of which the tree
+// follows the references and the version (SPEC-0005, P6; api/core/v1beta2/machineset_types.go:100). A MachinePool and a
+// MachineDeployment carry the same template, each in its own model.
 interface WithTemplate {
   template: MachineTemplateSpec;
 }
@@ -87,29 +87,6 @@ export class MachineSet extends Renderer.K8sApi.LensExtensionKubeObject<
 
 export class MachineSetApi extends Renderer.K8sApi.KubeApi<MachineSet> {}
 export class MachineSetStore extends Renderer.K8sApi.KubeObjectStore<MachineSet, MachineSetApi> {}
-
-export class MachineDeployment extends Renderer.K8sApi.LensExtensionKubeObject<
-  Metadata,
-  StatusOf<MachineDeploymentObject>,
-  MachineDeploymentObject["spec"] & WithTemplate
-> {
-  declare kind: "MachineDeployment";
-  declare apiVersion: "cluster.x-k8s.io/v1beta2";
-
-  static readonly kind = "MachineDeployment";
-  static readonly namespaced = true;
-  static readonly apiBase = "/apis/cluster.x-k8s.io/v1beta2/machinedeployments";
-
-  static readonly crd: CRD = {
-    apiVersions: ["cluster.x-k8s.io/v1beta2"],
-    plural: "machinedeployments",
-    singular: "machinedeployment",
-    shortNames: ["md"],
-  };
-}
-
-export class MachineDeploymentApi extends Renderer.K8sApi.KubeApi<MachineDeployment> {}
-export class MachineDeploymentStore extends Renderer.K8sApi.KubeObjectStore<MachineDeployment, MachineDeploymentApi> {}
 
 // The template of the Machines of a KubeadmControlPlane, of which the tree follows the reference to the template of its
 // infrastructure machines, the field of the contract of a control plane at v1beta2 (SPEC-0005, P6;
@@ -685,7 +662,8 @@ export class ClusterctlProvider
 }
 
 // The models of the context, in the order in which "What the view reads" of SPEC-0004 lists them, the Machine first,
-// from its own module (SPEC-0008), and the MachinePool from its own (SPEC-0010).
+// from its own module (SPEC-0008), the MachineDeployment from its own (SPEC-0009), and the MachinePool from its own
+// (SPEC-0010).
 export const CONTEXT_MODELS = [
   Machine,
   MachineSet,

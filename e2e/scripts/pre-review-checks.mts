@@ -455,6 +455,13 @@ export function opensOf(value: string): { readonly what: string; readonly target
   return at === -1 ? { what: value, target: "" } : { what: value.slice(0, at), target: value.slice(at + 1) };
 }
 
+// The pages that a button of the details of a Cluster opens with the filter by that Cluster, and what their lists hold
+// (SPEC-0008, P2; SPEC-0009, P10): the button says the id of the page in its attribute, with the address of the Cluster.
+const LISTS_OF_A_CLUSTER: ReadonlyMap<string, string> = new Map([
+  ["machines", "Machines"],
+  ["machine-deployments", "MachineDeployments"],
+]);
+
 // The name of the object that a link of the details names: the last part of the address of its details in the host.
 export function linkedName(kubeDetails: string): string {
   return (
@@ -510,7 +517,17 @@ export function openedProblems(where: string, reference: Reference, opened: Open
   }
 
   const { what, target } = opensOf(reference.opens);
+  const listed = LISTS_OF_A_CLUSTER.get(what);
   const opens = (() => {
+    // The page of a kind with the filter by that Cluster, by its parameter, and no details over its list, by theirs
+    // (SPEC-0008, P2; SPEC-0009, P10).
+    if (listed !== undefined) {
+      return opened.page === what && opened.params.cluster === target && (opened.params.details ?? "") === ""
+        ? []
+        : [
+            `${name} opened ${opened.page} with the filter ${opened.params.cluster ?? "none"} and the details ${opened.params.details || "none"}, not the ${listed} of the Cluster ${target}`,
+          ];
+    }
     switch (what) {
       case "cluster":
         return opened.page === "clusters" &&
@@ -558,14 +575,6 @@ export function openedProblems(where: string, reference: Reference, opened: Open
           ? []
           : [
               `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details ?? "none"}, not the Machine ${target}`,
-            ];
-      // The page of the Machines with the filter by that Cluster, by its parameter, and no details over its list, by
-      // theirs (SPEC-0008, P2).
-      case "machines":
-        return opened.page === "machines" && opened.params.cluster === target && (opened.params.details ?? "") === ""
-          ? []
-          : [
-              `${name} opened ${opened.page} with the filter ${opened.params.cluster ?? "none"} and the details ${opened.params.details || "none"}, not the Machines of the Cluster ${target}`,
             ];
       default:
         return [`${name} says that it opens "${reference.opens}", which is nothing that a button of the details opens`];

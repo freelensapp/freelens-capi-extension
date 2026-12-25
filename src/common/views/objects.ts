@@ -51,6 +51,13 @@ export function labelOf(object: KubeObjectData, key: string): string | undefined
   return labels !== undefined && Object.hasOwn(labels, key) ? textOf(labels[key]) : undefined;
 }
 
+// The value of an annotation of an object, when it is text.
+export function annotationOf(object: KubeObjectData, key: string): string | undefined {
+  const annotations = fieldsOf(metadataOf(object)?.annotations);
+
+  return annotations !== undefined && Object.hasOwn(annotations, key) ? textOf(annotations[key]) : undefined;
+}
+
 // What identifies the version of an object that a view read: its `uid` and its `resourceVersion`. The objects of the
 // fixtures, which the unit tests read, have neither, and are told apart by their kind, namespace and name.
 export function versionOf(object: KubeObjectData): string {

@@ -2485,6 +2485,125 @@ Decided while implementing the files of P14, under the delegation for M2:
   and the tree draws the new MachineSet under `OnDelete` before the old one, by
   their names.
 
+The second pull request: the model of MachineDeployment, with
+`MachineNamingSpec` in `types.ts`, its page, its sidebar entry, its list with
+its columns, sorts and search (P2, P3, P6), the filter by Cluster with its door
+from the details of a Cluster (P5) and its state of P15, the reads of the page
+with the templates of P12 and the read of the providers, the states that are not
+the happy one, and the minimal drawer, with the row of the README and its
+"Permissions", AGENTS.md, ARCHITECTURE.md and DESIGN.md, and the page and its
+entry in `PENDING_VIEWS`. Decided while implementing, and not by the maintainer,
+under the delegation for M2, each for the review of the milestone:
+
+- **One module for the cells of the kinds with replicas.** The counters, the
+  text of one of them and the desired, as `2/3`, who sets the replicas from the
+  topology with the bounds of an autoscaler (P8), the version wanted with those
+  reported (P3) and the Cluster are in `src/common/views/replica-cells.ts`, for
+  the lists of the MachineDeployments and of the MachinePools, and for that of
+  the MachineSets with the third pull request. They move there from
+  `src/common/views/machine-pool-cells.ts`, which keeps the names that it
+  exported and what a pool alone has; its unit file stays as it was. The cases
+  of P3 and of P8 for a MachineDeployment are in `replica-cells.test.ts`, which
+  "Tests", "Unit" does not name. The module of SPEC-0010, P2 is another one, for
+  sections of the details, and comes with the second pull request of SPEC-0010.
+  "Not read.", "not written yet" and "not set" are in `REPLICA_WORDS`, since the
+  cells of both kinds say them.
+- **One shell for the minimal details.**
+  `src/renderer/details/kind-details-drawer.tsx` takes from the drawer of the
+  MachinePools what the details of both kinds share: the title, the words of
+  each state of the address, the metadata of the host with the owners as text,
+  the focus given back, and the object kept once it is not there any more. Each
+  kind gives it its sections. It moves now, although the second pull request of
+  SPEC-0010 changes the sections of that drawer, so that `main` holds one shell
+  and no copy of it. The Status section of a MachineDeployment is the one of a
+  node of the tree and of a Machine (`src/renderer/details/node-status.tsx`),
+  with `Available` as the condition that stands for a MachineDeployment that is
+  deleting, to which the model gives no health. Until the fourth pull request
+  the page publishes no reads, and the details of a MachineDeployment outside
+  the namespaces of the filter read nothing and say that its namespace is not
+  selected. The states of the shell and their words are cases of the pages, and
+  the one of its error boundary, which keeps in the details an error of the
+  sections of a kind, is in `kind-details-drawer.test.tsx`, which "Tests",
+  "Unit" does not name either.
+- **What else the lists and their rows share.** SPEC-0010, "Notes and
+  deviations", leaves to this pull request the filter of a list by
+  `spec.clusterName`, the view of the Cluster column and the customizer of the
+  header. `src/renderer/pages/kind-list.tsx` also takes what a third and a
+  fourth list would copy: the model that a page keeps of its reads for its mount
+  (`KindListModel`), what the page does with them from its effects
+  (`useKindListReads`), and the views of the activities and of the health. In
+  `src/common/views/context.ts` one function gives the row of a Machine, of a
+  MachineDeployment and of a MachinePool its context, and one finds the
+  MachineSets that a MachineDeployment controls and their Machines, for its row
+  and for the parts of its Cluster. The pages of the Machines and of the
+  MachinePools change no behavior, no word and no test id, and their unit files
+  stay as they were; in the tooltip of the activities of a pool each line has
+  one `div` around it, no longer two.
+- **The filter by Cluster, a module of its own.** The rule of P5 is in
+  `src/common/views/cluster-filter.ts`, for the rows under the chip and for the
+  number of the door, so its cases are in `cluster-filter.test.ts`, and those of
+  its words in the unit file of the page, where "Tests", "Unit" gives them all
+  to `machine-deployment-cells.test.ts`.
+- **The door from the details of a Cluster.** It follows the link to the
+  Machines on the same line, after a comma, and opens the page with the
+  parameter `cluster` alone, through the navigation of the extension. A cluster
+  that does not serve the kind gives the door no number, as a kind that the view
+  did not read. For one MachineDeployment it reads "1 MachineDeployment", with
+  the label "Open the 1 MachineDeployment of Cluster <name>".
+- **The templates of the providers, read and not shown yet.** Their stores are
+  dependent stores of the list from this pull request, as "Pull requests", 2
+  asks, and the links that need them come with the fourth. So the notice of a
+  kind of them that could not be read says the message of the answer and, for a
+  refusal, the permission, and nothing that the list leaves out, since no cell
+  shows a template.
+- **Up to date while a row still loads.** The cell keeps its counters, and its
+  tooltip says nothing of the model until every input of the row is there.
+- **The current MachineSet, evaluated under Rolling out alone.** The row asks
+  the model for the first MachineSet that reads Current (P2) only while the
+  model gives its MachineDeployment that activity, the one case in which the
+  list shows it.
+- **What the search of the list leaves out.** Who sets the replicas and the
+  bounds of the autoscaler, which P6 does not name, and which SPEC-0010, P13
+  matches for a MachinePool; and, while an input of a row still loads, the words
+  of its three columns of state.
+- **The words of the notices.** Without the Clusters the notice says what that
+  of the page of the MachinePools says: "their pause is not read, the Cluster
+  column is text, and who sets their replicas reads Not read where it needs the
+  topology". Without the MachineSets it says "their activities read Unknown
+  where their Machines count, never Idle, since their Machines are found through
+  their MachineSets". Without the Machines and without the MachineHealthChecks
+  it has the words of the page of the Clusters
+  (`src/common/views/read-state.ts`).
+- **A deleting MachineDeployment whose `Deleting` has no message.** "The lists"
+  gives the tooltip of its Condition the first line of that message; with none
+  it says "No health: the MachineDeployment is deleting".
+- **The order of the registrations.** The page, its entry, `customResources` and
+  `PENDING_VIEWS` follow the order of the sidebar, the MachineDeployments before
+  the MachinePools, and the root entry has five children until the third pull
+  request.
+- **The widths of the list.** Written by the method of the lists of the Machines
+  and of the MachinePools (SPEC-0008 and SPEC-0010, "Notes and deviations", the
+  widths of the list), and not measured yet, which "The lists" asks of this pull
+  request, in Freelens 2.1.0 on the fixtures: the bases add up to 63.25em, where
+  a row has 63.3em at 1280 px, and the minimums to 44.5em, where a row has 45em
+  at 1024 px (`src/renderer/pages/machine-deployments-page.module.scss`). Up to
+  date is the column that no other list has. This note records the measure when
+  it is made.
+- **What the unit cases cannot show.** No fixture set holds a rollout with a
+  Scaling up of the current MachineSet: in `scaling-up-held` the MachineSet has
+  `ScalingUp` `True` and its MachineDeployment `RollingOut` `False`, and no
+  other MachineSet of the sets has `ScalingUp` `True`. So the message under
+  "Current MachineSet" (P2) is proved on objects that the test completes, and
+  the seventh pull request decides how a session in Freelens shows it. The
+  sessions that this pull request changes, the five children of the root entry
+  and the Custom Resources tree with no entry for the MachineDeployments, are
+  type-checked and not run before it: CI runs them.
+- **The documents.** The table "Supported APIs" of the README says "a page with
+  their list and details", the details being the minimal drawer until the fourth
+  pull request. Its "Permissions" says that the page never lists the
+  KubeadmConfigTemplates, and leaves to that pull request, as "Pull requests", 4
+  does, that the tree alone lists them.
+
 For the review of M2, three points that this spec does not settle:
 
 - The pause of a MachineDeployment or of a MachineSet, and of the rollouts of a

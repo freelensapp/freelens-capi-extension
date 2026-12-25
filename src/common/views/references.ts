@@ -268,6 +268,15 @@ export function templateReferencesOf(owner: KubeObjectData): FollowedReference[]
   });
 }
 
+// The templates of a provider that a MachineDeployment or a MachineSet names, whose objects its page reads (SPEC-0009,
+// "What the view reads", "The reads"): that of the infrastructure machines and that of the bootstrap objects of its
+// Machines, each through its definition at the version of its contract. A template of Cluster API, the
+// KubeadmConfigTemplate, is never among them: the tree alone lists the kind, whose spec can hold the password of a
+// user, and the details open it at its node there (SPEC-0009, P11, P12; SPEC-0001, A3, R3.35).
+export function providerTemplateReferencesOf(owner: KubeObjectData): FollowedReference[] {
+  return templateReferencesOf(owner).filter(({ reference }) => !isClusterApiKind(reference.apiGroup, reference.kind));
+}
+
 // The reference of a control plane to the template of its Machines, by the field that its contract names
 // (internal/contract/controlplane.go:466-477; SPEC-0005, P6): at `v1beta2`, `spec.machineTemplate.spec.infrastructureRef`,
 // a reference of the contract; at `v1beta1`, `spec.machineTemplate.infrastructureRef`, an object reference. A kind of
