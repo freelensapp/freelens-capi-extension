@@ -519,7 +519,8 @@ describe("the Status section (SPEC-0010, The details, 2; P4, P9, P15)", () => {
 
   it("holds that spinner, the other notes and the lines of the read of the providers in one row, the lines last", () => {
     const { row, details } = detailsOf(viewOf(WITHOUT_MACHINES, undefined, PENDING));
-    const line = { id: "providers:held", text: "The providers could not be read.", messages: [], lines: [] } as const;
+    const text = "The providers could not be read.";
+    const line = { id: "providers:held", text, messages: [], lines: [], at: undefined } as const;
 
     render(
       <MachinePoolSections

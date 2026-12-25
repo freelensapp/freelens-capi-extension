@@ -690,7 +690,7 @@ describe("Machines (The details, 6; P9)", () => {
     expect(
       counts((result) => ({
         ...result,
-        status: { ...result.status, health: { health: "Healthy", restsOn: { form: "status" }, issues: [] } },
+        status: { ...result.status, health: { health: "Healthy", restsOn: { form: "none" }, issues: [] } },
       })),
     ).toBe("2 Machines: 1 Unhealthy, 1 Healthy");
     // A node that waits for an input of the model: the spinner in the place of the counts.

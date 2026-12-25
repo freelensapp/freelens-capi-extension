@@ -1441,7 +1441,7 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
     const source = sourceOf(view);
     const object = source.machines().items.find((item) => item.metadata.name === machine) as unknown as Machine;
     const [owner] = object.metadata.ownerReferences ?? [];
-    const other = { ...owner, apiVersion: "other.example/v1", controller: false, uid: "another" };
+    const other = { ...owner, namespace: pools, apiVersion: "other.example/v1", controller: false, uid: "another" };
 
     vi.spyOn(object, "getOwnerRefs").mockReturnValue([other]);
     render(<MachineView source={source} namespace={pools} name={machine} host={hostOf()} metadata={true} />);
