@@ -139,7 +139,7 @@ export interface KindReads {
   readonly loadHold: Hold | undefined;
   // A refresh that failed, the reload of a watch after a 410, holds the kind back in the namespaces of its last load,
   // until a load of the kind ends, or the reload, which the store tries again on its own, works (P25, P26). The two
-  // holds are apart: a refresh that fails, or that works, leaves the hold of a load as it is.
+  // holds are apart: the reload of a watch, whether it fails or works, leaves the hold of a load as it is.
   readonly refreshHold: Hold | undefined;
 }
 
@@ -339,8 +339,8 @@ export function reduceReads(state: ReadsState, event: ReadEvent): ReadsState {
       // The reload read again what it could not: it releases the hold of that refresh and ends its notice (P25). It
       // does not release the hold of a load: the adapter follows only the errors of its own subscription, and that of
       // a load is none of them. So a namespace that the frame listed before, and whose list then failed in a load,
-      // stays held back even after a reload of its watch has read it, until the next load of the kind has ended
-      // (SPEC-0004, "Notes and deviations").
+      // stays held back even after a reload of its watch has read it, until a load of the kind ends with no failure
+      // (P25; SPEC-0004, "Notes and deviations").
       return kindOf(state, event.kind).refreshHold === undefined
         ? state
         : withKind(state, event.kind, (reads) => ({ ...reads, refreshHold: undefined }));
