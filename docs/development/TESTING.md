@@ -1632,10 +1632,11 @@ a GB held as it started. The counts, by configuration:
   refused requests: they were not refused as they were made.
 - With the files in `/tmp`, another tmpfs of 13 GB (the switch
   `--disable-dev-shm-usage` of Chromium): loads 4, 8, 12, 16 and 21 of a whole
-  run refused, the first two while `/dev/shm` was filled in the same way, and
-  loads 4, 8, 12 and 16 of the part of another. In the samples of that part
-  loads 3, 7, 11, 15 and 19 rendered and held 7.3 GB, loads 4, 8, 12, 16 and 20
-  filled the 13 GB, and the other ten held 1.2 to 1.4 GB at their peak.
+  run refused, each load made again counted as one, the first two while
+  `/dev/shm` was filled in the same way, and loads 4, 8, 12 and 16 of the part
+  of another. In the samples of that part loads 3, 7, 11, 15 and 19 rendered and
+  held 7.3 GB, loads 4, 8, 12, 16 and 20 filled the 13 GB, and the other ten
+  held 1.2 to 1.4 GB at their peak.
 - That configuration with the garbage of the renderer collected before each
   reload: four whole runs, 96 loads, none refused, and 0.9 to 1.4 GB at the peak
   of each of the 14 loads sampled.
@@ -1663,10 +1664,12 @@ with the first. The load does without it: a collection that fails, or that does
 not end in ten seconds, is said in the log and fails no case. A refused load is
 still made again (AGENTS.md, "Workflows"), for the loads that the collection
 does not reach and for a machine that has little shared memory for another
-reason, and it says in the log of its session how much `/dev/shm` of the machine
-of the tests had free at the least (`SharedMemoryWatch` of
-`integration/__tests__/frame-recovery.ts`, read every 250 ms). So does a frame
-that rendered with less than 1 GiB free there: its pages can meet refusals next.
+reason. Each load, refused or not, says in the log of its session how much
+`/dev/shm` of the machine of the tests had free at the least
+(`SharedMemoryWatch` of `integration/__tests__/frame-recovery.ts`, read every
+250 ms): so the log of a run holds the measure of its runner, and shows a load
+that kept its buffers, whose pages, or the load after it, can meet refusals
+next.
 
 What the sessions forgive: the refusals of the modules of a load that a helper
 made again and that then rendered, and of the waits between the loads. A module

@@ -108,8 +108,8 @@ describe("attemptWithin", () => {
   });
 });
 
-// The shared memory that a load of a frame saw free, which a refused load says in the log (TESTING.md, "The refused
-// loads of a frame").
+// The shared memory that a load of a frame saw free, which the load says in the log (TESTING.md, "The refused loads of
+// a frame").
 describe("SharedMemoryWatch", () => {
   const MB = 1024 * 1024;
 
@@ -128,24 +128,6 @@ describe("SharedMemoryWatch", () => {
     expect(watch.describe()).toBe(
       "/dev/shm of the machine of the tests went down to 12 MB free of 8000 MB in the samples of the load",
     );
-  });
-
-  it("says whether a sample saw less free than a number of bytes, and not so at that number or where nothing was read", () => {
-    const readings = [
-      { free: 900 * MB, total: 8000 * MB },
-      { free: 400 * MB, total: 8000 * MB },
-    ];
-    const watch = new SharedMemoryWatch(() => readings.shift());
-
-    watch.sample();
-
-    expect(watch.sawLessThan(900 * MB)).toBe(false);
-
-    watch.sample();
-
-    expect(watch.sawLessThan(900 * MB)).toBe(true);
-    expect(watch.sawLessThan(400 * MB)).toBe(false);
-    expect(new SharedMemoryWatch(() => undefined).sawLessThan(900 * MB)).toBe(false);
   });
 
   it("says that it was not read where the machine has none to read, and skips a reading that gives nothing", () => {

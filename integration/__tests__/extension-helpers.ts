@@ -1089,15 +1089,13 @@ function sharedMemory() {
   }
 }
 
-// A frame that rendered with less shared memory left than this holds the buffers of its answers, or its machine is
-// short of it: the requests of its pages can be refused next (TESTING.md, "The refused loads of a frame").
-const littleSharedMemory = 1024 * 1024 * 1024;
-
-/** Says in the log of the session that a frame rendered with little shared memory left; it changes nothing. */
-function sayLittleSharedMemory(memory: SharedMemoryWatch) {
-  if (memory.sawLessThan(littleSharedMemory)) {
-    console.log(`the frame rendered with little shared memory left: ${memory.describe()}`);
-  }
+/**
+ * Says in the log of the session how much shared memory a load that rendered left free at the least, as a refused load
+ * says it: so the log of each run holds the measure of its machine, and shows a load that kept its buffers before the
+ * next one is refused (TESTING.md, "The refused loads of a frame").
+ */
+function sayRendered(memory: SharedMemoryWatch) {
+  console.log(`the frame rendered: ${memory.describe()}`);
 }
 
 /**
@@ -1137,7 +1135,7 @@ async function untilFrameRenders(
   address: string,
 ) {
   const deadline = Date.now() + clusterTimeout.timeout;
-  // What `/dev/shm` of the machine of the tests has free while the frame loads, which a refused load says in the log.
+  // What `/dev/shm` of the machine of the tests has free while the frame loads, which the load says in the log.
   const memory = new SharedMemoryWatch(sharedMemory);
   const rendered = () =>
     frame
@@ -1150,7 +1148,7 @@ async function untilFrameRenders(
     memory.sample();
 
     if (await rendered()) {
-      sayLittleSharedMemory(memory);
+      sayRendered(memory);
 
       return;
     }
@@ -1276,7 +1274,7 @@ async function loadAgainAfterRefusals(
       memory.sample();
 
       if (await rendered()) {
-        sayLittleSharedMemory(memory);
+        sayRendered(memory);
         session.leaveOutRefusedModuleLoads(refused);
 
         return;

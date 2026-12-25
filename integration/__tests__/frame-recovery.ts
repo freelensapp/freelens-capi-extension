@@ -87,8 +87,8 @@ export async function attemptWithin(step: () => Promise<unknown>, limit: number)
 
 // Chromium gives each answer of the network a buffer of shared memory, which on Linux it takes whole from `/dev/shm`
 // as the answer starts, and it fails the request with `net::ERR_INSUFFICIENT_RESOURCES` when it cannot have one
-// (TESTING.md, "The refused loads of a frame"). So a load of a frame is watched for what that folder has free, and a
-// refused load says the least that it saw: with no app, on a reader that the helpers give.
+// (TESTING.md, "The refused loads of a frame"). So a load of a frame is watched for what that folder has free, and says
+// the least that it saw, refused or not: with no app, on a reader that the helpers give.
 
 /** What `/dev/shm` of the machine of the tests has, in bytes: what is free and what there is in all. */
 export interface SharedMemory {
@@ -109,11 +109,6 @@ export class SharedMemoryWatch {
     if (now !== undefined && (this.least === undefined || now.free < this.least.free)) {
       this.least = now;
     }
-  }
-
-  /** Whether a sample saw less free shared memory than a number of bytes. */
-  sawLessThan(bytes: number): boolean {
-    return this.least !== undefined && this.least.free < bytes;
   }
 
   /**

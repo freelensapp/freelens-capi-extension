@@ -2299,9 +2299,9 @@ when Chromium refuses modules of that load too, three loads in all
 (`loadAgainAfterRefusals` of `extension-helpers.ts`); once it rendered, they
 leave out of the errors the refusals of the loads before and of the waits. A
 refusal of any other request, and one of a frame that rendered without another
-load, counts. A refused load says in the log how much shared memory the machine
-of the tests had free at the least. Each case of the restricted session reports
-the errors that no check before its own had (`newErrors`), so an error fails one
+load, counts. Each load says in the log how much shared memory the machine of
+the tests had free at the least. Each case of the restricted session reports the
+errors that no check before its own had (`newErrors`), so an error fails one
 case, or the end of the session, and not every case after it.
 
 The list of the host for a custom resource keys its columns by the names of

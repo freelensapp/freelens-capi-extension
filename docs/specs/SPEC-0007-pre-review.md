@@ -4867,12 +4867,12 @@ while the buffers of the load before it are still held. So `reloadClusterFrame` 
 before each reload (`HeapProfiler.collectGarbage`), a step that the load does without: when it fails, or does not end in
 ten seconds, the log says so and the load goes on (`attemptWithin` of `frame-recovery.ts`). The wait and the second load
 above stay under it, with the same collection before each load made again, not measured, since no load was refused in
-the runs with the first. A refused load, and a frame that rendered with less than 1 GiB free in `/dev/shm`, say in the
-log what was free there (`SharedMemoryWatch` of `frame-recovery.ts`). The four modules that every load asks outside the
-folders of the dev server are modules of a load too (`isRefusedModuleLoad`): one refusal of `/register-injectables.ts`,
-in a load that was made again, had failed eleven cases of the scheduled run and seven of that of the pull request. Each
-case of the restricted session reports the errors that no check before its own had (`reported-errors.ts`; SPEC-0008,
-"Notes and deviations"). The unit cases of these functions were each seen failing under a mutation.
+the runs with the first. Each load, refused or not, says in the log what was free in `/dev/shm` at the least
+(`SharedMemoryWatch` of `frame-recovery.ts`). The four modules that every load asks outside the folders of the dev
+server are modules of a load too (`isRefusedModuleLoad`): one refusal of `/register-injectables.ts`, in a load that was
+made again, had failed eleven cases of the scheduled run and seven of that of the pull request. Each case of the
+restricted session reports the errors that no check before its own had (`reported-errors.ts`; SPEC-0008, "Notes and
+deviations"). The unit cases of these functions were each seen failing under a mutation.
 
 The fifth pull request of this spec: what the look at the screenshots that the fourth changed or added showed, on the
 run of the workflow of the pass on the fourth pull request, 47208569062, the tree of `338dd54`. Every file that the first
