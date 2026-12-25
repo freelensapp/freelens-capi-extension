@@ -19,13 +19,22 @@
   }
 }
 
-// The marks of a row, side by side; a row of the details may take two lines, unlike a cell of the list.
+// The marks of a row, side by side; a row of the details may take two lines, unlike a cell of the list, and a mark that
+// the row does not hold is cut with an ellipsis.
 .marks {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 0.25em;
   align-items: center;
+  max-width: 100%;
+  min-width: 0;
   vertical-align: middle;
+}
+
+// The gap parts them, in the place of the margin that a mark takes after another in a cell of one line, which would
+// indent the marks of a second line: the class twice and `:not` outweigh that rule in whichever order the two load.
+.marks.marks > :not(:first-child) {
+  margin-left: 0;
 }
 
 // A Cluster named in a message, a button that opens its details: underlined, as the links of the details are.
@@ -95,6 +104,14 @@
   }
 }
 
+// The boxes of a value, a text with its tooltip or a mark, stand at the middle of their line, where their words line up
+// with the text beside them. The host draws each as a box of the line that cuts what overflows, and such a box stands
+// on the baseline by the bottom edge of its margin, not by its words (CSS 2.1, 10.8.1): on the baseline, its words rise
+// above the text beside it and its row grows taller than the others. A box that is not of a line does not take the rule.
+.details :global(.DrawerItem) > :global(.value) div {
+  vertical-align: middle;
+}
+
 // The labels of the conditions wrap in the column that the host gives the labels of its items, 30% of the row unless a
 // label is longer (drawer-item.scss): between the words of a name, where the view puts a chance to break, and
 // anywhere in a word that the column does not hold. Without it, a long name of the closed set, such as
@@ -105,29 +122,47 @@
   overflow-wrap: anywhere;
 }
 
-// The nested table of the parts: the kind and the name give their room first, the marks of state keep theirs.
+// The nested table of the parts: the kind and the name give their room first, the marks of state keep theirs. The host
+// gives the cells of a table one width, with a rule that weighs more than a class alone (`.Table.autoSize .TableCell`,
+// freelens:table.scss:10-14 at v2.2.0), so the width of a column names its table and its cell too. The numbers are in em
+// of the font of the table, 14 px, 660 px wide in the details as they open.
 .table {
   margin: 0.5em 0;
-}
 
-.kind {
-  flex: 1 1 8em;
-  min-width: 0;
-}
+  // 10.5em holds `MachineDeployment`, the longest kind of a part.
+  :global(.TableCell).kind {
+    flex: 0 2 10.5em;
+    min-width: 4em;
+  }
 
-.partName {
-  flex: 2 1 10em;
-  min-width: 0;
-}
+  // A row of the details may take two lines, unlike a row of a list: a name that the column does not hold wraps, whole.
+  :global(.TableCell).partName {
+    flex: 1 1 10em;
+    min-width: 5em;
 
-.health {
-  flex: 0 0 8em;
-}
+    > div {
+      white-space: normal;
+      word-break: normal;
+      overflow-wrap: anywhere;
+    }
 
-.activity {
-  flex: 1 0 10em;
-}
+    button {
+      text-align: start;
+    }
+  }
 
-.replicas {
-  flex: 0 0 5em;
+  // 7em holds the widest word of the health, "Unhealthy", in its badge.
+  :global(.TableCell).health {
+    flex: 0 0 7em;
+  }
+
+  // 10.5em, with what the row has left, hold an activity with its time, such as "Scaling down 12m30s".
+  :global(.TableCell).activity {
+    flex: 1 0 10.5em;
+  }
+
+  // 5.5em holds the title of the column, "Available".
+  :global(.TableCell).replicas {
+    flex: 0 0 5.5em;
+  }
 }
