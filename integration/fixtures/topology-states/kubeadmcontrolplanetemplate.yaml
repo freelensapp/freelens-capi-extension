@@ -1,0 +1,72 @@
+apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+kind: KubeadmControlPlaneTemplate
+metadata:
+  creationTimestamp: "2025-12-31T23:48:25Z"
+  name: topology-full-control-plane
+  namespace: freelens-capi-topology-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: ClusterClass
+    name: topology-call-failed
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: ClusterClass
+    name: topology-conflict
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: ClusterClass
+    name: topology-full
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: ClusterClass
+    name: topology-older-generation
+spec:
+  template:
+    spec:
+      kubeadmConfigSpec:
+        clusterConfiguration:
+          apiServer:
+            certSANs:
+            - localhost
+            - 127.0.0.1
+            - 0.0.0.0
+            - host.docker.internal
+        initConfiguration:
+          nodeRegistration:
+            kubeletExtraArgs:
+            - name: eviction-hard
+              value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%
+        joinConfiguration:
+          nodeRegistration:
+            kubeletExtraArgs:
+            - name: eviction-hard
+              value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%
+---
+apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+kind: KubeadmControlPlaneTemplate
+metadata:
+  creationTimestamp: "2025-12-31T23:48:25Z"
+  name: topology-old-reference-control-plane
+  namespace: freelens-capi-topology-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: ClusterClass
+    name: topology-old-reference
+spec:
+  template:
+    spec:
+      kubeadmConfigSpec:
+        clusterConfiguration:
+          apiServer:
+            certSANs:
+            - localhost
+            - 127.0.0.1
+            - 0.0.0.0
+            - host.docker.internal
+        initConfiguration:
+          nodeRegistration:
+            kubeletExtraArgs:
+            - name: eviction-hard
+              value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%
+        joinConfiguration:
+          nodeRegistration:
+            kubeletExtraArgs:
+            - name: eviction-hard
+              value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%

@@ -1,0 +1,230 @@
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachineTemplate
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: DevMachineTemplate.infrastructure.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: topology-pending-control-plane
+  creationTimestamp: "2025-12-31T23:59:40Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-pending
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-pending-l8dkr
+  namespace: freelens-capi-topology-pending
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-topology-pending
+spec:
+  template:
+    spec:
+      backend:
+        docker:
+          customImage: kindest/node:v1.37.0
+          extraMounts:
+          - containerPath: /var/run/docker.sock
+            hostPath: /var/run/docker.sock
+status:
+  capacity:
+    cpu: "4"
+    memory: 8Gi
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachineTemplate
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: DevMachineTemplate.infrastructure.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: topology-pending-default-worker-machinetemplate
+  creationTimestamp: "2025-12-31T23:48:24Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-pending
+    topology.cluster.x-k8s.io/deployment-name: md-0
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-pending-md-0-f6skm
+  namespace: freelens-capi-topology-pending
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-topology-pending
+spec:
+  template:
+    spec:
+      backend:
+        docker:
+          customImage: kindest/node:v1.36.4
+          extraMounts:
+          - containerPath: /var/run/docker.sock
+            hostPath: /var/run/docker.sock
+status:
+  capacity:
+    cpu: "4"
+    memory: 8Gi
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachineTemplate
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: DevMachineTemplate.infrastructure.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: topology-pending-default-worker-machinetemplate
+  creationTimestamp: "2025-12-31T23:48:24Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-pending
+    topology.cluster.x-k8s.io/deployment-name: md-1
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-pending-md-1-t9hks
+  namespace: freelens-capi-topology-pending
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-topology-pending
+spec:
+  template:
+    spec:
+      backend:
+        docker:
+          customImage: kindest/node:v1.36.4
+          extraMounts:
+          - containerPath: /var/run/docker.sock
+            hostPath: /var/run/docker.sock
+status:
+  capacity:
+    cpu: "4"
+    memory: 8Gi
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachineTemplate
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: DevMachineTemplate.infrastructure.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: topology-pending-default-worker-machinetemplate
+  creationTimestamp: "2025-12-31T23:48:24Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-pending
+    topology.cluster.x-k8s.io/deployment-name: md-2
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-pending-md-2-p7fvh
+  namespace: freelens-capi-topology-pending
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-topology-pending
+spec:
+  template:
+    spec:
+      backend:
+        docker:
+          customImage: kindest/node:v1.36.4
+          extraMounts:
+          - containerPath: /var/run/docker.sock
+            hostPath: /var/run/docker.sock
+status:
+  capacity:
+    cpu: "4"
+    memory: 8Gi
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachineTemplate
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: DevMachineTemplate.infrastructure.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: topology-pending-default-worker-machinetemplate
+  creationTimestamp: "2025-12-31T23:48:24Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-pending
+    topology.cluster.x-k8s.io/deployment-name: md-3
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-pending-md-3-b6vfp
+  namespace: freelens-capi-topology-pending
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-topology-pending
+spec:
+  template:
+    spec:
+      backend:
+        docker:
+          customImage: kindest/node:v1.36.4
+          extraMounts:
+          - containerPath: /var/run/docker.sock
+            hostPath: /var/run/docker.sock
+status:
+  capacity:
+    cpu: "4"
+    memory: 8Gi
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachineTemplate
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: DevMachineTemplate.infrastructure.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: topology-pending-default-worker-machinetemplate
+  creationTimestamp: "2025-12-31T23:48:24Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-pending
+    topology.cluster.x-k8s.io/deployment-name: md-4
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-pending-md-4-x2pmf
+  namespace: freelens-capi-topology-pending
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-topology-pending
+spec:
+  template:
+    spec:
+      backend:
+        docker:
+          customImage: kindest/node:v1.36.4
+          extraMounts:
+          - containerPath: /var/run/docker.sock
+            hostPath: /var/run/docker.sock
+status:
+  capacity:
+    cpu: "4"
+    memory: 8Gi
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachineTemplate
+metadata:
+  creationTimestamp: "2025-12-31T23:48:23Z"
+  name: topology-pending-control-plane
+  namespace: freelens-capi-topology-pending
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: ClusterClass
+    name: topology-pending
+spec:
+  template:
+    spec:
+      backend:
+        docker:
+          extraMounts:
+          - containerPath: /var/run/docker.sock
+            hostPath: /var/run/docker.sock
+status:
+  capacity:
+    cpu: "4"
+    memory: 8Gi
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachineTemplate
+metadata:
+  creationTimestamp: "2025-12-31T23:48:23Z"
+  name: topology-pending-default-worker-machinetemplate
+  namespace: freelens-capi-topology-pending
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: ClusterClass
+    name: topology-pending
+spec:
+  template:
+    spec:
+      backend:
+        docker:
+          extraMounts:
+          - containerPath: /var/run/docker.sock
+            hostPath: /var/run/docker.sock
+status:
+  capacity:
+    cpu: "4"
+    memory: 8Gi

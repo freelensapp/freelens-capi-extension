@@ -1,0 +1,486 @@
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachine
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: DevMachineTemplate.infrastructure.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: freelens-capi-topology-states-4hvnc
+    example.com/maintenance-window: weekend
+  creationTimestamp: "2025-12-31T23:58:03Z"
+  finalizers:
+  - dockermachine.infrastructure.cluster.x-k8s.io
+  generation: 2
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-states
+    cluster.x-k8s.io/control-plane: ""
+    cluster.x-k8s.io/control-plane-name: freelens-capi-topology-states-7wq2k
+    example.com/tier: control-plane
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-states-7wq2k-m9tgf
+  namespace: freelens-capi-topology-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-topology-states-7wq2k-m9tgf
+spec:
+  backend:
+    docker:
+      extraMounts:
+      - containerPath: /var/run/docker.sock
+        hostPath: /var/run/docker.sock
+  providerID: docker:////freelens-capi-topology-states-7wq2k-m9tgf
+status:
+  addresses:
+  - address: freelens-capi-topology-states-7wq2k-m9tgf
+    type: Hostname
+  - address: 172.19.0.21
+    type: InternalIP
+  - address: 172.19.0.21
+    type: ExternalIP
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:58:30Z"
+    message: ""
+    observedGeneration: 2
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:58:30Z"
+    message: ""
+    observedGeneration: 2
+    reason: Completed
+    status: "True"
+    type: BootstrapCompleted
+  - lastTransitionTime: "2025-12-31T23:58:11Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: CGroupsReady
+  - lastTransitionTime: "2025-12-31T23:58:10Z"
+    message: ""
+    observedGeneration: 1
+    reason: Provisioned
+    status: "True"
+    type: ContainerProvisioned
+  - lastTransitionTime: "2025-12-31T23:58:11Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: PreLoadedImagesReady
+  - lastTransitionTime: "2025-12-31T23:58:07Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  failureDomain: fd4
+  initialization:
+    provisioned: true
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachine
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: DevMachineTemplate.infrastructure.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: freelens-capi-topology-states-md-0-2bkvx
+    example.com/maintenance-window: weekend
+  creationTimestamp: "2025-12-31T23:48:34Z"
+  finalizers:
+  - dockermachine.infrastructure.cluster.x-k8s.io
+  generation: 2
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-states
+    cluster.x-k8s.io/deployment-name: freelens-capi-topology-states-md-0-rz8kw
+    cluster.x-k8s.io/set-name: freelens-capi-topology-states-md-0-rz8kw-5xcjq
+    example.com/tier: general
+    machine-template-hash: 2415169798-5xcjq
+    topology.cluster.x-k8s.io/deployment-name: md-0
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-states-md-0-rz8kw-5xcjq-nh64b
+  namespace: freelens-capi-topology-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-topology-states-md-0-rz8kw-5xcjq-nh64b
+spec:
+  backend:
+    docker:
+      bootstrapTimeout: 10m0s
+      extraMounts:
+      - containerPath: /var/run/docker.sock
+        hostPath: /var/run/docker.sock
+  providerID: docker:////freelens-capi-topology-states-md-0-rz8kw-5xcjq-nh64b
+status:
+  addresses:
+  - address: freelens-capi-topology-states-md-0-rz8kw-5xcjq-nh64b
+    type: Hostname
+  - address: 172.19.0.12
+    type: InternalIP
+  - address: 172.19.0.12
+    type: ExternalIP
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:49:22Z"
+    message: ""
+    observedGeneration: 2
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:49:22Z"
+    message: ""
+    observedGeneration: 2
+    reason: Completed
+    status: "True"
+    type: BootstrapCompleted
+  - lastTransitionTime: "2025-12-31T23:49:20Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: CGroupsReady
+  - lastTransitionTime: "2025-12-31T23:49:13Z"
+    message: ""
+    observedGeneration: 1
+    reason: Provisioned
+    status: "True"
+    type: ContainerProvisioned
+  - lastTransitionTime: "2025-12-31T23:49:20Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: PreLoadedImagesReady
+  - lastTransitionTime: "2025-12-31T23:48:37Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  failureDomain: fd6
+  initialization:
+    provisioned: true
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachine
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: DevMachineTemplate.infrastructure.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: freelens-capi-topology-states-md-0-2bkvx
+    example.com/maintenance-window: weekend
+  creationTimestamp: "2025-12-31T23:59:17Z"
+  finalizers:
+  - dockermachine.infrastructure.cluster.x-k8s.io
+  generation: 2
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-states
+    cluster.x-k8s.io/deployment-name: freelens-capi-topology-states-md-0-rz8kw
+    cluster.x-k8s.io/set-name: freelens-capi-topology-states-md-0-rz8kw-tv2md
+    example.com/tier: general
+    machine-template-hash: 3346579637-tv2md
+    topology.cluster.x-k8s.io/deployment-name: md-0
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-states-md-0-rz8kw-tv2md-w7fzp
+  namespace: freelens-capi-topology-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-topology-states-md-0-rz8kw-tv2md-w7fzp
+spec:
+  backend:
+    docker:
+      bootstrapTimeout: 10m0s
+      extraMounts:
+      - containerPath: /var/run/docker.sock
+        hostPath: /var/run/docker.sock
+  providerID: docker:////freelens-capi-topology-states-md-0-rz8kw-tv2md-w7fzp
+status:
+  addresses:
+  - address: freelens-capi-topology-states-md-0-rz8kw-tv2md-w7fzp
+    type: Hostname
+  - address: 172.19.0.15
+    type: InternalIP
+  - address: 172.19.0.15
+    type: ExternalIP
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:59:21Z"
+    message: |-
+      * BootstrapCompleted: Running boostrap command [ /bin/sh -c echo started > /run/cluster-api/capd.bootstrap.started && kubeadm join --ignore-preflight-errors=SystemVerification,Swap,FileContent--proc-sys-net-bridge-bridge-nf-call-iptables --config /run/kubeadm/kubeadm-join-config.yaml  && echo success > /run/cluster-api/bootstrap-success.complete ] (8 of 8)
+    observedGeneration: 2
+    reason: NotReady
+    status: "False"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:59:21Z"
+    message: |-
+      Running boostrap command [ /bin/sh -c echo started > /run/cluster-api/capd.bootstrap.started && kubeadm join --ignore-preflight-errors=SystemVerification,Swap,FileContent--proc-sys-net-bridge-bridge-nf-call-iptables --config /run/kubeadm/kubeadm-join-config.yaml  && echo success > /run/cluster-api/bootstrap-success.complete ] (8 of 8)
+    observedGeneration: 2
+    reason: NotReady
+    status: "False"
+    type: BootstrapCompleted
+  - lastTransitionTime: "2025-12-31T23:59:30Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: CGroupsReady
+  - lastTransitionTime: "2025-12-31T23:59:23Z"
+    message: ""
+    observedGeneration: 1
+    reason: Provisioned
+    status: "True"
+    type: ContainerProvisioned
+  - lastTransitionTime: "2025-12-31T23:59:30Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: PreLoadedImagesReady
+  - lastTransitionTime: "2025-12-31T23:59:20Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  failureDomain: fd6
+  initialization:
+    provisioned: true
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachine
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: DevMachineTemplate.infrastructure.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: freelens-capi-topology-states-md-1-9fdrl
+    example.com/maintenance-window: any-night
+  creationTimestamp: "2025-12-31T23:48:34Z"
+  finalizers:
+  - dockermachine.infrastructure.cluster.x-k8s.io
+  generation: 2
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-states
+    cluster.x-k8s.io/deployment-name: freelens-capi-topology-states-md-1-jd5hr
+    cluster.x-k8s.io/set-name: freelens-capi-topology-states-md-1-jd5hr-c8wtn
+    example.com/tier: batch
+    machine-template-hash: 319019575-c8wtn
+    topology.cluster.x-k8s.io/deployment-name: md-1
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-states-md-1-jd5hr-c8wtn-4vqgz
+  namespace: freelens-capi-topology-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-topology-states-md-1-jd5hr-c8wtn-4vqgz
+spec:
+  backend:
+    docker:
+      bootstrapTimeout: 10m0s
+      extraMounts:
+      - containerPath: /var/run/docker.sock
+        hostPath: /var/run/docker.sock
+  providerID: docker:////freelens-capi-topology-states-md-1-jd5hr-c8wtn-4vqgz
+status:
+  addresses:
+  - address: freelens-capi-topology-states-md-1-jd5hr-c8wtn-4vqgz
+    type: Hostname
+  - address: 172.19.0.14
+    type: InternalIP
+  - address: 172.19.0.14
+    type: ExternalIP
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:49:22Z"
+    message: ""
+    observedGeneration: 2
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:49:22Z"
+    message: ""
+    observedGeneration: 2
+    reason: Completed
+    status: "True"
+    type: BootstrapCompleted
+  - lastTransitionTime: "2025-12-31T23:49:20Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: CGroupsReady
+  - lastTransitionTime: "2025-12-31T23:49:13Z"
+    message: ""
+    observedGeneration: 1
+    reason: Provisioned
+    status: "True"
+    type: ContainerProvisioned
+  - lastTransitionTime: "2025-12-31T23:49:20Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: PreLoadedImagesReady
+  - lastTransitionTime: "2025-12-31T23:48:37Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  failureDomain: fd7
+  initialization:
+    provisioned: true
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachine
+metadata:
+  creationTimestamp: "2025-12-31T23:59:17Z"
+  finalizers:
+  - dockermachine.infrastructure.cluster.x-k8s.io
+  generation: 2
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-states
+    cluster.x-k8s.io/pool-name: freelens-capi-topology-states-mp-0-h2sgt
+  name: worker-5tmpgw
+  namespace: freelens-capi-topology-states
+  ownerReferences:
+  - apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+    kind: DevMachinePool
+    name: freelens-capi-topology-states-mp-0-q4wcf
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: worker-5tmpgw
+spec:
+  backend:
+    docker:
+      extraMounts:
+      - containerPath: /var/run/docker.sock
+        hostPath: /var/run/docker.sock
+  providerID: docker:////freelens-capi-topology-states-worker-5tmpgw
+status:
+  addresses:
+  - address: freelens-capi-topology-states-worker-5tmpgw
+    type: Hostname
+  - address: 172.19.0.22
+    type: InternalIP
+  - address: 172.19.0.22
+    type: ExternalIP
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:59:25Z"
+    message: ""
+    observedGeneration: 2
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:59:25Z"
+    message: ""
+    observedGeneration: 2
+    reason: Completed
+    status: "True"
+    type: BootstrapCompleted
+  - lastTransitionTime: "2025-12-31T23:59:23Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: CGroupsReady
+  - lastTransitionTime: "2025-12-31T23:59:22Z"
+    message: ""
+    observedGeneration: 1
+    reason: Provisioned
+    status: "True"
+    type: ContainerProvisioned
+  - lastTransitionTime: "2025-12-31T23:59:23Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: PreLoadedImagesReady
+  - lastTransitionTime: "2025-12-31T23:59:20Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  initialization:
+    provisioned: true
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachine
+metadata:
+  creationTimestamp: "2025-12-31T23:49:08Z"
+  finalizers:
+  - dockermachine.infrastructure.cluster.x-k8s.io
+  generation: 2
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-states
+    cluster.x-k8s.io/pool-name: freelens-capi-topology-states-mp-0-h2sgt
+  name: worker-k9djxr
+  namespace: freelens-capi-topology-states
+  ownerReferences:
+  - apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+    kind: DevMachinePool
+    name: freelens-capi-topology-states-mp-0-q4wcf
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: worker-k9djxr
+spec:
+  backend:
+    docker:
+      extraMounts:
+      - containerPath: /var/run/docker.sock
+        hostPath: /var/run/docker.sock
+  providerID: docker:////freelens-capi-topology-states-worker-k9djxr
+status:
+  addresses:
+  - address: freelens-capi-topology-states-worker-k9djxr
+    type: Hostname
+  - address: 172.19.0.17
+    type: InternalIP
+  - address: 172.19.0.17
+    type: ExternalIP
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:49:16Z"
+    message: ""
+    observedGeneration: 2
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:49:16Z"
+    message: ""
+    observedGeneration: 2
+    reason: Completed
+    status: "True"
+    type: BootstrapCompleted
+  - lastTransitionTime: "2025-12-31T23:49:14Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: CGroupsReady
+  - lastTransitionTime: "2025-12-31T23:49:13Z"
+    message: ""
+    observedGeneration: 1
+    reason: Provisioned
+    status: "True"
+    type: ContainerProvisioned
+  - lastTransitionTime: "2025-12-31T23:49:14Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: PreLoadedImagesReady
+  - lastTransitionTime: "2025-12-31T23:49:11Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  initialization:
+    provisioned: true

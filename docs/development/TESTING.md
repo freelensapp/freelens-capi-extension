@@ -293,6 +293,12 @@ state, so that the fixtures of every state can be on the first tier at once.
 | `remediation`                   | `freelens-capi-remediation`           | Both workers marked for remediation with `maxInFlight` 1: one remediated, its deletion held by a hook of the scripts, the other deferred              |
 | `no-status`                     | `freelens-capi-no-status`             | One or two objects of each kind but the Docker kinds, as a user writes them, in a server-side dry run of their creation, the claim naming its Cluster |
 | `rollout-states`                | `freelens-capi-rollout-states`        | Three MachineDeployments: `clusterctl alpha rollout restart` of one under `OnDelete`, one paused, then asked to roll out, one with percentages        |
+| `topology-states`               | `freelens-capi-topology-states`       | Written by hand (SPEC-0012, P15): five ClusterClasses, each in a state of its own, and a topology of the first at one step of an upgrade of two       |
+| `topology-failed`               | `freelens-capi-topology-failed`       | Written by hand (SPEC-0012, P15): a topology that is not reconciled, since its ClusterClass names a template that is not there                        |
+| `topology-hook-blocked`         | `freelens-capi-topology-hook-blocked` | Written by hand (SPEC-0012, P15): a topology whose upgrade does not start, blocked by a hook that an annotation holds                                 |
+| `topology-deferred`             | `freelens-capi-topology-deferred`     | Written by hand (SPEC-0012, P15): a topology whose upgrade two of its three MachineDeployments defer, for an annotation on one                        |
+| `topology-pending`              | `freelens-capi-topology-pending`      | Written by hand (SPEC-0012, P15): a topology whose five MachineDeployments wait for their control plane to upgrade                                    |
+| `topology-shared-class`         | `freelens-capi-topology-shared-class` | Written by hand (SPEC-0012, P15): a topology at rest whose ClusterClass is in the namespace of `topology-states`                                      |
 
 The nine states of a Cluster with a KamajiControlPlane are states of the
 fixtures as these are, captured from the provider on a cluster of their own
@@ -436,17 +442,64 @@ passes the schema and the rules of the definitions on the round trip, which
 proves its form, not that a controller would write it: a change to it is
 reviewed against those lines.
 
+The six sets of a managed topology are written by hand as well (SPEC-0012,
+P15), each one Cluster in a namespace of its own, for states of a ClusterClass
+and of an upgrade that the sets above do not hold, some of which the real
+project of the scripts reaches only with a runtime extension, an old version of
+a template or an upgrade of two steps:
+
+- `topology-states` holds five ClusterClasses, where every other set holds one
+  or none: `topology-full`, with every part that the details of a class show;
+  `topology-conflict`, two of whose variables have conflicting schemas;
+  `topology-call-failed`, whose extension answered with an error;
+  `topology-old-reference`, which names a template at an old version; and
+  `topology-older-generation`, whose controller has not read its last change.
+  Its Cluster names the first, in an upgrade from `v1.35.2` through `v1.36.4` to
+  `v1.37.0`: the control plane has taken the first step and waits for the
+  workers, a MachineDeployment and the MachinePool take it, and a second
+  MachineDeployment defers it, by an annotation.
+- `topology-failed` holds a class changed to name a template that is not there,
+  so its controller does not observe the change, and the topology of its Cluster
+  is not reconciled for that.
+- `topology-hook-blocked` holds an upgrade that does not start while an
+  annotation of its Cluster holds the hook before it.
+- `topology-deferred` holds an upgrade that the control plane and the first of
+  three MachineDeployments have taken: an annotation on the second holds it and
+  the third.
+- `topology-pending` holds the moment of `upgrading` with five
+  MachineDeployments, which wait for the control plane: the message of the
+  topology names three and counts two more.
+- `topology-shared-class` holds a Cluster at rest and no class: its topology
+  names `topology-full` in the namespace of `topology-states`, so on the first
+  tier it goes with that set, and a unit test that reads it alone takes the
+  class through `fixtureSetWithClass` of `test/fixture-sets.ts`.
+
+`topology-pending` starts from the set of `upgrading`, `topology-states` has the
+shape of the objects of the sets that its README names, and the others start
+from `healthy`, all with names of their own and without the ClusterResourceSet,
+its binding and the label that it selects. The README of each names the lines of
+the sources of the release that write each condition and each counter, the
+feature gates that its state depends on, and where its times come from. The
+texts of a variable and of a patch that no view may show start with
+`never-shown-` in `topology-states`, each with the name of its place (SPEC-0012,
+"Safety"). `test/fixture-coherence.ts` checks on the six what the objects of a
+set say of each other: the counters and the versions that an owner adds up, the
+messages that one object repeats from another, and the times. A new capture of
+the sets that they start from does not change them, and a change to one is
+reviewed against the lines of its README, as a change to `machine-states` is.
+
 ### On the first tier
 
 `pnpm e2e:fixtures:up <state>...`, or `all`, applies the sets to the cluster of
 the definitions, each one in place of what its namespace held: the objects
 first, each owner before the objects it owns, which take its identifier; then
 the changes to a spec that give an object the generation of its file, one field
-set and unset, `spec.paused` of a Cluster, `spec.minReadySeconds` of a Machine,
+set and unset, `spec.paused` of a Cluster, `spec.kubernetesVersions` of a
+ClusterClass, `spec.minReadySeconds` of a Machine,
 `spec.backend.docker.bootstrapTimeout` of a DevMachine, `spec.dataStoreSchema` of
 a KamajiControlPlane or `spec.dataStoreOverrides` of a TenantControlPlane, the
-kinds that need them (SPEC-0028, P8); then the status of each object, through
-the status subresource; then the
+kinds that need them (SPEC-0012, P15; SPEC-0028, P8); then the status of each
+object, through the status subresource; then the
 deletion of each deleting object. Every time moves from `CAPTURE_TIME` to the
 moment of the run. A time inside a text moves with them only after the words
 that a shift knows, each matched by its own words alone: those of the probes of
@@ -621,15 +674,15 @@ of the host on the fixtures of every state (SPEC-0008, "Tests", "In Freelens,
 on the definitions and the fixtures"; `AGENTS.md`, "Workflows", says what each
 of its cases checks). It expects what
 `integration/__tests__/machine-expectations.ts` writes by hand: the default
-order of the 57 Machines of the 24 sets that hold some, the rows of the sets
-whose Machines it opens, `healthy`, `machine-without-node`, `provisioning`,
-`deleting`, `machine-states` and `rollout-states`, and, of the details, the
-tone of the time left of the certificates, the state of each stage of a
-deletion and the lines of the Pods that hold a drain; the Cluster and the Role
-of every row it compares with the Machines that it reads back from the cluster
-through the scripts, every other cell of every row, 57 of 24 sets, the Status
-among them, with what the model and the cells give the objects read back, in
-one `kubectl get` of the kinds of the rows (`modelRows` of
+order of the 80 Machines of the 30 sets that hold some, the rows of twelve of
+these sets, `healthy`, `machine-without-node`, `provisioning`, `deleting`,
+`machine-states`, `rollout-states` and the six of a managed topology, and, of
+the details, the tone of the time left of the certificates, the state of each
+stage of a deletion and the lines of the Pods that hold a drain; the Cluster and
+the Role of every row it compares with the Machines that it reads back from the
+cluster through the scripts, every other cell of every row, 80 of 30 sets, the
+Status among them, with what the model and the cells give the objects read back,
+in one `kubectl get` of the kinds of the rows (`modelRows` of
 `machines-checks.ts`), and the sections that the details of a Machine show with
 those that the file of the Machine gives it by the rules of SPEC-0008, "The
 details".
@@ -982,9 +1035,10 @@ outside the window. P12 lists those screenshots.
   its version. The places, eight with the two of the Machines, share 15 minutes
   of the 25 of the step, 13 while they were six, each a minute and a share by
   its number of entries, each limit more than one and a half times what the
-  place took in the last run measured, which had 95 entries, two fewer than the
-  97 of the walk since the set `rollout-states`, until a run with the 97 is
-  measured (SPEC-0009, "Notes and deviations"), 243 seconds for the eight
+  place took in the last run measured, which had 95 entries, fourteen fewer than
+  the 109 of the walk since the set `rollout-states` and the six of a managed
+  topology, until a run with the 109 is measured (SPEC-0009, "Notes and
+  deviations"; SPEC-0012, "Notes and deviations"), 243 seconds for the eight
   together on a workstation; with them the other sessions of the step
   have 600 seconds, which is why the restricted session runs in a step of its
   own ("Continuous integration"): a place opens no entry once it

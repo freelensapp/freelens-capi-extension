@@ -122,6 +122,9 @@ interface ExpectedRow {
   health: string;
   tones: string[];
   activities: string[];
+  // The words of its activities that are Blocked, each in the tone of a warning (SPEC-0003, P31); every other is
+  // Progressing.
+  blocked?: string[];
   stale: boolean;
   poolsUnknown: number;
 }
@@ -131,8 +134,9 @@ const IN_FLIGHT = ["info", "warning"];
 // The minutes after the apply of the fixtures within which step 1 holds.
 const WINDOW_MINUTES = 25;
 
-// The tones of each activity of the fixtures, every one Progressing: one in flight in the tone of progress within its
-// threshold and of a warning past it, Deleting in that of a deletion within its threshold (SPEC-0003, P31).
+// The tones of each activity of the fixtures that is Progressing: one in flight in the tone of progress within its
+// threshold and of a warning past it, Deleting in that of a deletion within its threshold; one that is Blocked is in the
+// tone of a warning (SPEC-0003, P31).
 const ACTIVITY_TONES: Record<string, string[]> = {
   Idle: ["info"],
   Unknown: ["vague"],
@@ -320,6 +324,63 @@ const EXPECTED: ExpectedRow[] = [
     poolsUnknown: 0,
   },
   { state: "kamaji-deleting", health: "N/A", tones: [], activities: ["Deleting"], stale: false, poolsUnknown: 0 },
+  // The sets of SPEC-0012, P15, by the rows of `src/common/status/fixtures.test.ts`. `topology-states`: one step of an
+  // upgrade in one MachineDeployment and one MachinePool, Degraded from the new Machine of the first, which has no Node.
+  {
+    state: "topology-states",
+    health: "Degraded",
+    tones: IN_FLIGHT,
+    activities: ["Provisioning", "Upgrading", "Rolling out", "Scaling down"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  // Its ClusterClass is the one of the set above, in the namespace of that set.
+  {
+    state: "topology-shared-class",
+    health: "Healthy",
+    tones: ["ok"],
+    activities: ["Idle"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  // Its topology cannot be reconciled, for its class: Unhealthy in the tone of its health, since nothing is in progress.
+  {
+    state: "topology-failed",
+    health: "Unhealthy",
+    tones: ["error"],
+    activities: ["Idle"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  // The two whose upgrade waits for a user, Healthy: one for a hook that an annotation holds, one for the
+  // MachineDeployments that an annotation defers.
+  {
+    state: "topology-hook-blocked",
+    health: "Healthy",
+    tones: ["ok"],
+    activities: ["Upgrading"],
+    blocked: ["Upgrading"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  {
+    state: "topology-deferred",
+    health: "Healthy",
+    tones: ["ok"],
+    activities: ["Upgrading"],
+    blocked: ["Upgrading"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  // As `upgrading`: its control plane upgrades, and its five MachineDeployments wait.
+  {
+    state: "topology-pending",
+    health: "Degraded",
+    tones: IN_FLIGHT,
+    activities: ["Provisioning", "Upgrading", "Rolling out", "Scaling down"],
+    stale: false,
+    poolsUnknown: 0,
+  },
 ];
 
 type Fields = Record<string, unknown>;
@@ -1037,13 +1098,16 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
       if (expected.tones.length) {
         expect(expected.tones, expected.state).toContain(await health.getAttribute("data-tone"));
       }
-      // Every activity of the fixtures is Progressing, which the mark leaves unsaid: its state is empty.
+      // Every activity of the fixtures is Progressing, which the mark leaves unsaid, its state empty, but those that the
+      // row names Blocked.
       expect(
         activities.map(({ word, state }) => [word, state]),
         expected.state,
-      ).toEqual(expected.activities.map((word) => [word, ""]));
-      for (const { word, tone } of activities) {
-        expect(activityTones(word ?? ""), `${expected.state}: ${word}`).toContain(tone);
+      ).toEqual(expected.activities.map((word) => [word, expected.blocked?.includes(word) ? "Blocked" : ""]));
+      for (const { word, state, tone } of activities) {
+        expect(state === "Blocked" ? ["warning"] : activityTones(word ?? ""), `${expected.state}: ${word}`).toContain(
+          tone,
+        );
       }
       expect(await row.getByTestId("capi-cluster-stale").count(), expected.state).toBe(expected.stale ? 1 : 0);
       expect(await row.getByText(/MachinePools? of unknown health/).count(), expected.state).toBe(

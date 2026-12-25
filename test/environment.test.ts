@@ -1498,6 +1498,12 @@ describe("the command line", () => {
     [["capture", "constructor"], /constructor is not a state of the fixtures that the scripts capture/],
     [["capture", "machine-pool-without-machines"], /is not a state of the fixtures that the scripts capture/],
     [["capture", "machine-states"], /is not a state of the fixtures that the scripts capture/],
+    [["capture", "topology-states"], /is not a state of the fixtures that the scripts capture/],
+    [["capture", "topology-failed"], /is not a state of the fixtures that the scripts capture/],
+    [["capture", "topology-hook-blocked"], /is not a state of the fixtures that the scripts capture/],
+    [["capture", "topology-deferred"], /is not a state of the fixtures that the scripts capture/],
+    [["capture", "topology-pending"], /is not a state of the fixtures that the scripts capture/],
+    [["capture", "topology-shared-class"], /is not a state of the fixtures that the scripts capture/],
     [["fixtures-up", "toString"], /toString is not a state of the fixtures: /],
     [["fixtures-down", "paused", "all"], /all is not a state of the fixtures/],
   ])("refuses %j", (argv, error) => {
@@ -2137,6 +2143,27 @@ describe("the apply of a fixture", () => {
     });
   });
 
+  it.each([
+    [2, undefined, ["v1.37.0"], [null]],
+    [2, ["v1.36.4", "v1.37.0"], undefined, [["v1.36.4", "v1.37.0"]]],
+    [3, ["v1.36.4", "v1.37.0"], ["v1.36.4", "v1.37.0"], [null, ["v1.36.4", "v1.37.0"]]],
+  ])(
+    "changes the versions of a ClusterClass of generation %i that lists %j, to give it its generation and leave it its own list (SPEC-0012, P15)",
+    (generation, versions, created, changes) => {
+      const fixture = fixtureObject("ClusterClass", "workload", undefined, {
+        metadata: { name: "workload", generation },
+        spec: { variables: [], ...(versions === undefined ? {} : { kubernetesVersions: versions }) },
+      });
+      const plan = applyPlan(fixture, 0);
+
+      expect(plan.create.spec).toEqual({
+        variables: [],
+        ...(created === undefined ? {} : { kubernetesVersions: created }),
+      });
+      expect(plan.changes).toEqual(changes.map((kubernetesVersions) => ({ spec: { kubernetesVersions } })));
+    },
+  );
+
   it("refuses a generation that the scripts cannot give an object on the first tier", () => {
     expect(() =>
       applyPlan(
@@ -2431,7 +2458,16 @@ describe("the states of the fixtures", () => {
   });
 
   it("hold with no capture the sets written by hand alone, which a capture of every state leaves out", () => {
-    expect(HAND_WRITTEN_STATES).toEqual(["machine-pool-without-machines", "machine-states"]);
+    expect(HAND_WRITTEN_STATES).toEqual([
+      "machine-pool-without-machines",
+      "machine-states",
+      "topology-states",
+      "topology-failed",
+      "topology-hook-blocked",
+      "topology-deferred",
+      "topology-pending",
+      "topology-shared-class",
+    ]);
     expect(FIXTURE_STATES.filter((state) => !state.capture).map((state) => state.name)).toEqual(HAND_WRITTEN_STATES);
     for (const name of HAND_WRITTEN_STATES) {
       expect(statesOf(["all"]).map((state) => state.name)).toContain(name);
@@ -3520,6 +3556,47 @@ describe("the fixture sets of the repository", () => {
     );
 
     expect(found).toEqual([]);
+  });
+
+  it("holds in topology-states each text that no view may show, at the place that the text names, in the class topology-full and in its Cluster (SPEC-0012, P15)", () => {
+    const objects = readFixtureSet(join(setsFolder, "topology-states"));
+    // Each marked text of the spec of an object with its place: the keys on the way to it, with no position in a list.
+    const marks = (value: unknown, place: string): string[] => {
+      if (typeof value === "string") {
+        return [...value.matchAll(/never-shown-[a-z-]+/g)].map(([text]) => `${text}: ${place}`);
+      }
+      return Object.entries(value ?? {}).flatMap(([key, item]) =>
+        marks(item, Array.isArray(value) ? place : `${place}.${key}`),
+      );
+    };
+    const marksOf = (kind: string, name: string) => {
+      const object = objects.find((each) => each.kind === kind && each.metadata.name === name);
+
+      return [...new Set(marks(object?.spec, "spec"))].sort();
+    };
+
+    expect(marksOf("ClusterClass", "topology-full")).toEqual([
+      "never-shown-default: spec.variables.schema.openAPIV3Schema.default",
+      "never-shown-enabled-if: spec.patches.enabledIf",
+      "never-shown-enum-entry: spec.variables.schema.openAPIV3Schema.enum",
+      "never-shown-example: spec.variables.schema.openAPIV3Schema.example",
+      "never-shown-handler: spec.patches.external.discoverVariablesExtension",
+      "never-shown-handler: spec.patches.external.generatePatchesExtension",
+      "never-shown-handler: spec.patches.external.validateTopologyExtension",
+      "never-shown-patch-description: spec.patches.description",
+      "never-shown-patch-template: spec.patches.definitions.jsonPatches.valueFrom.template",
+      "never-shown-patch-value: spec.patches.definitions.jsonPatches.value",
+      "never-shown-schema-description: spec.variables.schema.openAPIV3Schema.description",
+      "never-shown-setting: spec.patches.external.settings.policy-source",
+      "never-shown-validation-message: spec.variables.schema.openAPIV3Schema.x-kubernetes-validations.message",
+      "never-shown-validation-rule: spec.variables.schema.openAPIV3Schema.x-kubernetes-validations.rule",
+      "never-shown-variable-metadata: spec.variables.deprecatedV1Beta1Metadata.labels.example.com/origin",
+      "never-shown-variable-metadata: spec.variables.schema.openAPIV3Schema.x-metadata.annotations.example.com/origin",
+    ]);
+    expect(marksOf("Cluster", "freelens-capi-topology-states")).toEqual([
+      "never-shown-override-value: spec.topology.workers.machineDeployments.variables.overrides.value",
+      "never-shown-variable-value: spec.topology.variables.value",
+    ]);
   });
 
   it("holds a set for each state and nothing else", () => {

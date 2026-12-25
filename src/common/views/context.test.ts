@@ -1,5 +1,6 @@
+import { isDeepStrictEqual } from "node:util";
 import { describe, expect, it } from "vitest";
-import { CAPTURE, fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
+import { CAPTURE, fixtureSet, fixtureSetWithClass, ofKind, STATES } from "../../../test/fixture-sets";
 import {
   operatorObject,
   providerDeployment,
@@ -150,7 +151,7 @@ function partNames(statuses: readonly { readonly object: { readonly name: string
 
 describe("the context of each Cluster of the fixtures (SPEC-0003, What it takes and returns)", () => {
   it.each(STATES)("gives the Cluster of %s what the model takes, found as the project finds it", (state) => {
-    const objects = fixtureSet(state);
+    const objects = fixtureSetWithClass(state);
     const reads = readsOf(namespacesOf(objects));
     const index = indexContext(objectsOf(objects, reads));
 
@@ -174,11 +175,49 @@ describe("the context of each Cluster of the fixtures (SPEC-0003, What it takes 
           ofKind<KubeObject>(objects, "MachineHealthCheck").filter((check) => check.metadata.namespace === namespace),
         ),
       );
-      expect(context.clusterClass?.metadata.name).toBe(classRef?.name);
+      // The model reads of a class its gates alone, and of none when the Cluster has gates of its own (R2.21).
+      expect(context.clusterClass?.metadata.name).toBe(
+        cluster.spec.availabilityGates === undefined ? classRef?.name : undefined,
+      );
       expect(context.controllers).toEqual({});
       expect(Object.values(inputs).every((input) => input === "given")).toBe(true);
     }
   });
+
+  it("finds the class of topology-shared-class where the topology of its Cluster names it, in the set of topology-states (SPEC-0012, P15)", () => {
+    const files = fixtureSet("topology-shared-class");
+    const objects = fixtureSetWithClass("topology-shared-class");
+    const [cluster] = ofKind<ClusterObject>(files, "Cluster");
+    const [clusterClass, ...others] = objects.filter(
+      (object) => !files.some((file) => isDeepStrictEqual(file, object)),
+    );
+
+    expect(ofKind(files, "ClusterClass")).toEqual([]);
+    expect(cluster.spec.topology?.classRef).toEqual({
+      name: "topology-full",
+      namespace: "freelens-capi-topology-states",
+    });
+    expect(others).toEqual([]);
+    expect(clusterClass).toMatchObject({
+      kind: "ClusterClass",
+      metadata: { name: "topology-full", namespace: "freelens-capi-topology-states" },
+    });
+
+    // The context finds it there too, for a Cluster with no gates of its own.
+    const { availabilityGates: _, ...spec } = cluster.spec;
+    const index = indexContext(objectsOf(objects, readsOf(namespacesOf(objects))));
+
+    expect(clusterContextOf(index, { ...cluster, spec }, CAPTURE, new StatusMemo()).context.clusterClass).toBe(
+      clusterClass,
+    );
+  });
+
+  it.each(STATES.filter((state) => state !== "topology-shared-class"))(
+    "reads the files of %s alone, whose Cluster names no class of another namespace",
+    (state) => {
+      expect(fixtureSetWithClass(state)).toEqual(fixtureSet(state));
+    },
+  );
 
   it.each([
     ["kamaji-provisioning", "Unknown"],

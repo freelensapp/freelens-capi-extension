@@ -1,0 +1,155 @@
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KubeadmConfig
+metadata:
+  annotations:
+    example.com/maintenance-window: weekend
+    machine.cluster.x-k8s.io/certificates-expiry: "2026-12-31T23:48:48Z"
+  creationTimestamp: "2025-12-31T23:48:33Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-shared-class
+    cluster.x-k8s.io/control-plane: ""
+    cluster.x-k8s.io/control-plane-name: freelens-capi-topology-shared-class-b6njv
+    example.com/tier: control-plane
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-shared-class-b6njv-l4zhm
+  namespace: freelens-capi-topology-shared-class
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-topology-shared-class-b6njv-l4zhm
+spec:
+  clusterConfiguration:
+    apiServer:
+      certSANs:
+      - localhost
+      - 127.0.0.1
+      - 0.0.0.0
+      - host.docker.internal
+    controlPlaneEndpoint: 172.19.0.19:6443
+  initConfiguration:
+    nodeRegistration:
+      kubeletExtraArgs:
+      - name: eviction-hard
+        value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:48:37Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:48:37Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: CertificatesAvailable
+  - lastTransitionTime: "2025-12-31T23:48:37Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: DataSecretAvailable
+  - lastTransitionTime: "2025-12-31T23:48:36Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  dataSecretName: freelens-capi-topology-shared-class-b6njv-l4zhm
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:48:37Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:48:37Z"
+        status: "True"
+        type: CertificatesAvailable
+      - lastTransitionTime: "2025-12-31T23:48:37Z"
+        status: "True"
+        type: DataSecretAvailable
+  initialization:
+    dataSecretCreated: true
+  observedGeneration: 1
+---
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KubeadmConfig
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: KubeadmConfigTemplate.bootstrap.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: freelens-capi-topology-shared-class-md-0-mf5zb
+    example.com/maintenance-window: weekend
+  creationTimestamp: "2025-12-31T23:48:34Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-shared-class
+    cluster.x-k8s.io/deployment-name: freelens-capi-topology-shared-class-md-0-p7cvg
+    cluster.x-k8s.io/set-name: freelens-capi-topology-shared-class-md-0-p7cvg-d9qtx
+    example.com/tier: general
+    machine-template-hash: 538834303-d9qtx
+    topology.cluster.x-k8s.io/deployment-name: md-0
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-shared-class-md-0-p7cvg-d9qtx-2gwkr
+  namespace: freelens-capi-topology-shared-class
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: Machine
+    name: freelens-capi-topology-shared-class-md-0-p7cvg-d9qtx-2gwkr
+spec:
+  joinConfiguration:
+    discovery:
+      bootstrapToken:
+        apiServerEndpoint: 172.19.0.19:6443
+        caCertHashes:
+        - sha256:2b80deb7e80213f3b9e362a9835039a4008528e99f34671c7907e02fcbc19b6d
+    nodeRegistration:
+      kubeletExtraArgs:
+      - name: eviction-hard
+        value: nodefs.available<0%,nodefs.inodesFree<0%,imagefs.available<0%
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:49:05Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:49:05Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: CertificatesAvailable
+  - lastTransitionTime: "2025-12-31T23:49:05Z"
+    message: ""
+    observedGeneration: 1
+    reason: Available
+    status: "True"
+    type: DataSecretAvailable
+  - lastTransitionTime: "2025-12-31T23:48:36Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  dataSecretName: freelens-capi-topology-shared-class-md-0-p7cvg-d9qtx-2gwkr
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:49:05Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:49:05Z"
+        status: "True"
+        type: CertificatesAvailable
+      - lastTransitionTime: "2025-12-31T23:49:05Z"
+        status: "True"
+        type: DataSecretAvailable
+  initialization:
+    dataSecretCreated: true
+  observedGeneration: 1

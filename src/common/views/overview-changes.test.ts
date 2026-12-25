@@ -357,20 +357,22 @@ describe("eight rows, then the count", () => {
     const { rows, more } = changeRows(clusters);
 
     expect(CHANGE_ROWS_SHOWN).toBe(8);
-    // Every row in the tone of progress at the capture, so by its start, the oldest first: the Scaling up and the
+    // The two Upgrading of SPEC-0012, P15 that are Blocked first, in the tone of a warning, the oldest of them first;
+    // then every row in the tone of progress at the capture, so by its start, the oldest first: the Scaling up and the
     // Provisioning of `machine-states`, whose control plane has scaled up since its first status and whose Machines
-    // are the oldest of the sets, and its Rolling out among the others.
+    // are the oldest of the sets that provision, and its Rolling out after the Upgrading of `topology-states`.
     expect(rows.map((row) => `${row.cluster.name} ${row.activity}`)).toEqual([
+      "freelens-capi-topology-deferred Upgrading",
+      "freelens-capi-topology-hook-blocked Upgrading",
       "freelens-capi-machine-states Scaling up",
       "freelens-capi-machine-states Provisioning",
       "freelens-capi-kamaji-not-ready Provisioning",
       "freelens-capi-kamaji-sleeping Provisioning",
+      "freelens-capi-topology-states Upgrading",
       "freelens-capi-machine-states Rolling out",
-      "freelens-capi-machine-pools Provisioning",
-      "freelens-capi-pool-without-machines Provisioning",
-      "freelens-capi-remediation Provisioning",
     ]);
-    expect(more).toBe(23);
+    expect(rows.map((row) => row.state)).toEqual(["Blocked", "Blocked", ...Array(6).fill("Progressing")]);
+    expect(more).toBe(33);
   });
 
   it("counts none when the rows fit", () => {

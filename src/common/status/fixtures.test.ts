@@ -14,12 +14,15 @@
 // - Every row but those of `provisioning` is read after the 30 minutes of its Cluster: when the capture falls within
 //   them, the case moves the creation of the Cluster back by 30 minutes, the one field it changes. A view that reads
 //   a set applied with its times moved to the present, as the sessions of SPEC-0004 do, reads it within those 30
-//   minutes, where the floor of P2 keeps every activity of the Cluster in the tone of progress.
+//   minutes, where the floor of P2 keeps every activity of the Cluster that is Progressing, Deleting and Paused apart,
+//   in the tone of progress; one that is Blocked, as the Upgrading of `topology-hook-blocked` and of
+//   `topology-deferred`, has that of a warning at any time.
 
 import { readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CAPTURE_TIME, FIXTURES_FOLDER, isTime, readFixtureSet } from "../../../e2e/scripts/fixtures.mts";
+import { fixtureSetWithClass, ofKind } from "../../../test/fixture-sets";
 import {
   ADDONS,
   BOOTSTRAP,
@@ -35,11 +38,12 @@ import {
   ROLES,
   readStatus,
 } from "../../../test/status-views";
+import { statusOf } from "./index";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { Condition, StatusReading } from "../../../test/status-views";
 import type { Activity } from "./activity";
-import type { ObjectStatus } from "./index";
+import type { KubeObjectData, ObjectStatus, StatusContext } from "./index";
 
 const SECOND = 1000;
 // The thresholds of D2: one Machine, which a MachineHealthCheck of these sets leaves at 600 seconds; a deletion; the
@@ -187,6 +191,13 @@ const STATES = [
   "kamaji-not-ready",
   "kamaji-paused",
   "kamaji-deleting",
+  // The sets of SPEC-0012, P15, written by hand.
+  "topology-states",
+  "topology-shared-class",
+  "topology-failed",
+  "topology-hook-blocked",
+  "topology-deferred",
+  "topology-pending",
 ];
 
 describe("the fixture sets", () => {
@@ -1227,6 +1238,712 @@ describe("With a managed topology, upgrading", () => {
       marks: [],
       notes: [],
     });
+  });
+});
+
+// The sets of SPEC-0012, P15, written by hand, each a Cluster with a managed topology: what their cases share.
+
+// The label by which a MachineDeployment says its name in the topology of its Cluster.
+const DEPLOYMENT_NAME = "topology.cluster.x-k8s.io/deployment-name";
+
+function deploymentNamed(set: ObjectSet, inTopology: string): KubeObject {
+  const found = set
+    .ofKind("MachineDeployment")
+    .filter((each) => each.metadata.labels?.[DEPLOYMENT_NAME] === inTopology);
+
+  expect(found.map(name), `${set.label} has one ${inTopology}`).toHaveLength(1);
+  return found[0];
+}
+
+// An owner of Machines with all that it controls: its MachineSets and their Machines, or its own Machines.
+function withParts(set: ObjectSet, owner: KubeObject): KubeObject[] {
+  return [
+    owner,
+    ...set.controlledBy(owner, "MachineSet").flatMap((each) => withParts(set, each)),
+    ...set.controlledBy(owner, "Machine"),
+  ];
+}
+
+// The version that an owner of Machines wants of them, or that a Machine wants.
+function versionOf(object: KubeObject): unknown {
+  return path(object, "spec", "version") ?? path(object, "spec", "template", "spec", "version");
+}
+
+// The lines of the condition by which the project says how far a topology is, without their indentation.
+function topologyLines(cluster: KubeObject): string[] {
+  return (conditionOf(cluster, "TopologyReconciled")?.message ?? "").split("\n").map((line) => line.trim());
+}
+
+// Objects at rest: no condition of an activity `True`, none deleting, Healthy and Idle in the tone of their health, at
+// the capture and past the thresholds.
+function expectAtRest(set: ObjectSet, objects: readonly KubeObject[], notes: readonly string[] = []): void {
+  expect(objects.length, `objects of ${set.label}`).toBeGreaterThan(0);
+  for (const object of objects) {
+    expectNoActivityCondition(object);
+    expect(object.metadata.deletionTimestamp, `${name(object)} is not deleting`).toBeUndefined();
+    for (const now of [CAPTURE, PAST]) {
+      expect(read(set.statusOf(object, now)), `${name(object)} at ${offset(now)}`).toEqual({
+        health: "Healthy",
+        issues: [],
+        tone: "health",
+        activities: ["Idle"],
+        marks: [],
+        notes,
+      });
+    }
+  }
+}
+
+// The generation of a ClusterClass, which the files leave out when it is the 1 that an apply gives, and the one that its
+// controller observed.
+function generationsOf(clusterClass: KubeObject): unknown[] {
+  return [clusterClass.metadata.generation ?? 1, path(clusterClass, "status", "observedGeneration")];
+}
+
+// A ClusterClass at rest by its conditions, as four of the five that these Clusters name.
+function expectClassAtRest(set: ObjectSet, clusterClass: KubeObject): void {
+  expectCondition(clusterClass, "VariablesReady", "True", "VariablesReady");
+  expectCondition(clusterClass, "RefVersionsUpToDate", "True", "RefVersionsUpToDate");
+  expect(generationsOf(clusterClass)).toEqual([1, 1]);
+  expectAtRest(set, [clusterClass]);
+}
+
+describe("With a managed topology, at one step of an upgrade of two, written by hand (SPEC-0012, P15)", () => {
+  const set = fixture("topology-states");
+  const cluster = only(set, "Cluster");
+  const controlPlane = only(set, "KubeadmControlPlane", CONTROL_PLANE);
+  const rolling = deploymentNamed(set, "md-0");
+  const deferred = deploymentNamed(set, "md-1");
+  const pool = only(set, "MachinePool");
+  const REVISION = "machinedeployment.clusters.x-k8s.io/revision";
+  const isNew = (each: KubeObject) =>
+    each.metadata.annotations?.[REVISION] === rolling.metadata.annotations?.[REVISION];
+  const [newSet] = set.controlledBy(rolling, "MachineSet").filter(isNew);
+  const [oldSet] = set.controlledBy(rolling, "MachineSet").filter((each) => !isNew(each));
+  const [starting] = set.controlledBy(newSet, "Machine");
+  const isDeleting = (each: KubeObject) => each.metadata.deletionTimestamp !== undefined;
+  const [draining] = set.controlledBy(pool, "Machine").filter(isDeleting);
+  const [replacement] = set.controlledBy(pool, "Machine").filter((each) => !isDeleting(each));
+  const classNamed = (className: string) => {
+    const found = set.named("ClusterClass", className);
+
+    expect(found, className).toBeDefined();
+    return found as KubeObject;
+  };
+
+  // The first of the two steps, v1.36.4, done by the control plane, under way in the first MachineDeployment and in the
+  // MachinePool, and deferred by an annotation in the second MachineDeployment, which its line says with the reason of
+  // an upgrade under way.
+  function clusterHas() {
+    expectReachable(cluster);
+    expect(path(cluster, "spec", "topology", "version")).toBe("v1.37.0");
+    expect([controlPlane, rolling, deferred, pool].map(versionOf)).toEqual([
+      "v1.36.4",
+      "v1.36.4",
+      "v1.35.2",
+      "v1.36.4",
+    ]);
+    expectCondition(cluster, "TopologyReconciled", "False", "ClusterUpgrading");
+    expect(topologyLines(cluster)).toEqual([
+      "Cluster is upgrading to v1.37.0",
+      "* KubeadmControlPlane pending upgrade to version v1.37.0",
+      `* ${name(rolling)} upgrading to version v1.36.4 (v1.37.0 pending)`,
+      `* ${name(deferred)} upgrade to version v1.36.4 deferred using defer-upgrade or hold-upgrade-sequence annotations`,
+      `* ${name(pool)} upgrading to version v1.36.4 (v1.37.0 pending)`,
+    ]);
+    for (const type of ["Available", "ControlPlaneMachinesReady", "RollingOut", "ScalingDown"]) {
+      expectCondition(cluster, type, "True");
+    }
+    for (const type of ["WorkerMachinesReady", "WorkerMachinesUpToDate"]) expectCondition(cluster, type, "False");
+    // It has no gates of its own, so that of its class holds, which it writes (SPEC-0001, R2.21).
+    expect(path(cluster, "spec", "availabilityGates")).toBeUndefined();
+    expect(path(classNamed("topology-full"), "spec", "availabilityGates")).toEqual([
+      { conditionType: "example.com/BackupsReady", polarity: "Positive" },
+    ]);
+    expectCondition(cluster, "example.com/BackupsReady", "True");
+  }
+
+  function rolloutHas() {
+    clusterHas();
+    for (const type of ["Available", "RollingOut", "ScalingDown"]) expectCondition(rolling, type, "True");
+    for (const type of ["ScalingUp", "MachinesReady", "MachinesUpToDate"]) expectCondition(rolling, type, "False");
+    expect(versionOf(oldSet)).toBe("v1.35.2");
+    expect(versionOf(newSet)).toBe("v1.36.4");
+    expectCondition(newSet, "MachinesReady", "False", "NotReady");
+    expectNoActivityCondition(newSet);
+    expectMachineStarting(starting, false);
+  }
+
+  const provisioning = () => `Provisioning Progressing since ${offset(created(starting))}`;
+
+  it("the Cluster: Degraded from WorkerMachinesReady, Provisioning through its MachineDeployment, Upgrading, Progressing though its message names a deferred MachineDeployment (P18), Rolling out and Scaling down, in the tone of progress at the capture and of a warning past the thresholds", () => {
+    clusterHas();
+    for (const [now, tone] of [
+      [CAPTURE, `progress by Scaling down until ${offset(transition(cluster, "ScalingDown") + DELETION)}`],
+      [PAST, "warning by Scaling down"],
+    ] as const) {
+      expect(read(set.statusOf(cluster, now)), offset(now)).toEqual({
+        health: "Degraded",
+        issues: ["WorkerMachinesReady"],
+        tone,
+        activities: [
+          provisioning(),
+          `Upgrading Progressing since ${offset(transition(cluster, "TopologyReconciled"))}`,
+          `Rolling out Progressing since ${offset(transition(cluster, "RollingOut"))}`,
+          `Scaling down Progressing since ${offset(transition(cluster, "ScalingDown"))}`,
+        ],
+        marks: [],
+        notes: [],
+      });
+    }
+  });
+
+  it("its KubeadmControlPlane, which waits for the next step, and its Machine: Healthy and Idle", () => {
+    clusterHas();
+    expect(path(controlPlane, "status", "versions")).toEqual([{ replicas: 1, version: "v1.36.4" }]);
+    expectCondition(controlPlane, "Available", "True");
+    expectCondition(controlPlane, "MachinesUpToDate", "True");
+    expectAtRest(set, withParts(set, controlPlane));
+  });
+
+  it("the MachineDeployment that the step upgrades: Degraded from MachinesReady, Provisioning through its new Machine, Rolling out and Scaling down, in the tone of progress at the capture and of a warning past the thresholds", () => {
+    rolloutHas();
+    for (const [now, tone] of [
+      [CAPTURE, `progress by Scaling down until ${offset(transition(rolling, "ScalingDown") + DELETION)}`],
+      [PAST, "warning by Scaling down"],
+    ] as const) {
+      expect(read(set.statusOf(rolling, now)), offset(now)).toEqual({
+        health: "Degraded",
+        issues: ["MachinesReady"],
+        tone,
+        activities: [
+          provisioning(),
+          `Rolling out Progressing since ${offset(transition(rolling, "RollingOut"))}`,
+          `Scaling down Progressing since ${offset(transition(rolling, "ScalingDown"))}`,
+        ],
+        marks: [],
+        notes: [],
+      });
+    }
+  });
+
+  it("its new MachineSet and the Machine of it, which has no Node yet: Unhealthy and Provisioning, past the threshold too", () => {
+    rolloutHas();
+    expectCondition(starting, "InfrastructureReady", "False", "NotReady");
+    expectCondition(starting, "Ready", "False", "NotReady");
+    for (const [object, issues] of [
+      [newSet, ["MachinesReady"]],
+      [starting, ["Available", "InfrastructureReady"]],
+    ] as const) {
+      for (const [now, tone] of [
+        [CAPTURE, `progress by Provisioning until ${offset(created(starting) + MACHINE)}`],
+        [PAST, "warning by Provisioning"],
+      ] as const) {
+        expect(read(set.statusOf(object, now)), `${name(object)} at ${offset(now)}`).toEqual({
+          health: "Unhealthy",
+          issues,
+          tone,
+          activities: [provisioning()],
+          marks: [],
+          notes: [],
+        });
+      }
+    }
+  });
+
+  it("its old MachineSet and the Machine of it: Healthy and Idle, with the note that their Machines differ from the spec (P4)", () => {
+    rolloutHas();
+    const machines = set.controlledBy(oldSet, "Machine");
+
+    expectCondition(oldSet, "MachinesUpToDate", "False", "NotUpToDate");
+    for (const machine of machines) expectCondition(machine, "UpToDate", "False", "NotUpToDate");
+    expectAtRest(set, [oldSet, ...machines], ["machines-differ-from-spec"]);
+  });
+
+  it("the MachineDeployment that an annotation defers, its MachineSet and its Machine, at the version before the step: Healthy and Idle, with no note", () => {
+    clusterHas();
+    const entries = path(cluster, "spec", "topology", "workers", "machineDeployments") as unknown[];
+
+    expect(entries.map((entry) => path(entry, "metadata", "annotations"))).toEqual([
+      undefined,
+      { "topology.cluster.x-k8s.io/defer-upgrade": "" },
+    ]);
+    expectCondition(deferred, "MachinesUpToDate", "True");
+    expectAtRest(set, withParts(set, deferred));
+  });
+
+  // The Machines of a MachinePool that surges by one: the new one ready, the old one draining, so its replicas are above
+  // those of its spec, a scale whose start the project does not write (P20, P34).
+  function poolHas() {
+    expect(path(pool, "spec", "replicas")).toBe(1);
+    for (const [counter, count] of [
+      ["replicas", 2],
+      ["readyReplicas", 1],
+      ["availableReplicas", 1],
+      ["upToDateReplicas", 1],
+    ] as const) {
+      expect(path(pool, "status", counter), counter).toBe(count);
+    }
+    expect(versionOf(replacement)).toBe("v1.36.4");
+    expectCondition(replacement, "Ready", "True");
+    expect(versionOf(draining)).toBe("v1.35.2");
+    expectCondition(draining, "Deleting", "True", "DrainingNode");
+    expect(CAPTURE - deleted(draining)).toBeLessThan(DELETION);
+  }
+
+  it("the MachinePool, which the step upgrades too: Healthy, Scaling down with no start, past its threshold at once, and Unknown", () => {
+    poolHas();
+    for (const now of [CAPTURE, PAST]) {
+      const status = set.statusOf(pool, now);
+
+      expect(read(status), offset(now)).toEqual({
+        health: "Healthy",
+        issues: [],
+        tone: "health",
+        activities: ["Scaling down Progressing", "Unknown"],
+        marks: [],
+        notes: [],
+      });
+      expect(activitiesOf(status).map((activity) => activity.tone)).toEqual(["warning"]);
+    }
+  });
+
+  it("its two Machines: the new one Healthy and Idle, the old one deleting, with no health, in the tone of a deletion and past its threshold of a warning", () => {
+    poolHas();
+    expectAtRest(set, [replacement]);
+    for (const [now, tone] of [
+      [CAPTURE, "terminated"],
+      [PAST, "warning"],
+    ] as const) {
+      const status = set.statusOf(draining, now);
+
+      expect(read(status), offset(now)).toEqual({
+        health: "none: deleting",
+        issues: [],
+        tone: "health",
+        activities: [`Deleting Progressing since ${offset(deleted(draining))}`],
+        marks: [],
+        notes: [],
+      });
+      expect(activitiesOf(status).map((activity) => activity.tone)).toEqual([tone]);
+    }
+  });
+
+  it("its five ClusterClasses, the first the one that the Cluster names: Healthy; Unhealthy for a conflict of variables; Unhealthy for an extension that does not answer, stale; Degraded for an old version of a template (P8); and Healthy, stale", () => {
+    expect(path(cluster, "spec", "topology", "classRef")).toEqual({ name: "topology-full" });
+    expect(set.ofKind("ClusterClass")).toHaveLength(5);
+    expectClassAtRest(set, classNamed("topology-full"));
+
+    const conflict = classNamed("topology-conflict");
+    const callFailed = classNamed("topology-call-failed");
+    const oldReference = classNamed("topology-old-reference");
+    const olderGeneration = classNamed("topology-older-generation");
+
+    expectCondition(conflict, "VariablesReady", "False", "VariableDiscoveryFailed");
+    expect(conditionOf(conflict, "VariablesReady")?.message).toContain("have conflicting schemas");
+    expectCondition(callFailed, "VariablesReady", "False", "VariableDiscoveryFailed");
+    expect(conditionOf(callFailed, "VariablesReady")?.message).toContain("failed to call extension handler");
+    expectCondition(oldReference, "RefVersionsUpToDate", "False", "RefVersionsNotUpToDate");
+    for (const each of [conflict, callFailed, olderGeneration]) expectCondition(each, "RefVersionsUpToDate", "True");
+    for (const each of [oldReference, olderGeneration]) expectCondition(each, "VariablesReady", "True");
+    expect([conflict, oldReference].map(generationsOf)).toEqual([
+      [1, 1],
+      [1, 1],
+    ]);
+    expect([callFailed, olderGeneration].map(generationsOf)).toEqual([
+      [2, 1],
+      [2, 1],
+    ]);
+    for (const [clusterClass, health, issues, marks] of [
+      [conflict, "Unhealthy", [], []],
+      [callFailed, "Unhealthy", [], ["Older generation"]],
+      [oldReference, "Degraded", ["RefVersionsUpToDate"], []],
+      [olderGeneration, "Healthy", [], ["Older generation"]],
+    ] as const) {
+      for (const now of [CAPTURE, PAST]) {
+        expect(read(set.statusOf(clusterClass, now)), `${name(clusterClass)} at ${offset(now)}`).toEqual({
+          health,
+          issues,
+          tone: "health",
+          activities: ["Idle"],
+          marks,
+          notes: [],
+        });
+      }
+    }
+  });
+});
+
+describe("With a managed topology, its class in another namespace, written by hand (SPEC-0012, P15)", () => {
+  const set = fixture("topology-shared-class");
+  const cluster = only(set, "Cluster");
+  const [clusterClass] = ofKind(fixtureSetWithClass("topology-shared-class"), "ClusterClass");
+
+  // Its class, which the set of another namespace holds, has a gate that this Cluster does not write; the Cluster has one
+  // of its own, which holds in the place of those of its class (SPEC-0001, R2.21).
+  function clusterHas() {
+    expectReachable(cluster);
+    expect(set.ofKind("ClusterClass")).toEqual([]);
+    expect(path(cluster, "spec", "topology", "classRef")).toEqual({
+      name: "topology-full",
+      namespace: "freelens-capi-topology-states",
+    });
+    expect(clusterClass.metadata).toMatchObject({ name: "topology-full", namespace: "freelens-capi-topology-states" });
+    expect(path(clusterClass, "spec", "availabilityGates")).toEqual([
+      { conditionType: "example.com/BackupsReady", polarity: "Positive" },
+    ]);
+    expectNoCondition(cluster, "example.com/BackupsReady");
+    expect(path(cluster, "spec", "availabilityGates")).toEqual([
+      { conditionType: "example.com/NetworkReady", polarity: "Positive" },
+    ]);
+    expectCondition(cluster, "example.com/NetworkReady", "True");
+    expectCondition(cluster, "TopologyReconciled", "True", "ReconcileSucceeded");
+    for (const type of ["Available", "ControlPlaneMachinesReady", "WorkerMachinesReady"]) {
+      expectCondition(cluster, type, "True");
+    }
+  }
+
+  it("the Cluster, its control plane and its workers: Healthy and Idle", () => {
+    clusterHas();
+    expectAtRest(set, [
+      cluster,
+      ...withParts(set, only(set, "KubeadmControlPlane", CONTROL_PLANE)),
+      ...withParts(set, deploymentNamed(set, "md-0")),
+    ]);
+  });
+
+  it("the Cluster, with its class and without it: one result, with no note, which it has only without gates of its own", () => {
+    clusterHas();
+    for (const now of [CAPTURE, PAST]) {
+      const context = set.contextOf(cluster, now);
+      const evaluated = (object: KubeObject, given: object = {}) =>
+        statusOf(object as unknown as KubeObjectData, { ...context, ...given } as StatusContext);
+      const ungated = { ...cluster, spec: { ...cluster.spec, availabilityGates: undefined } };
+
+      expect(context).not.toHaveProperty("clusterClass");
+      expect(evaluated(cluster, { clusterClass })).toEqual(evaluated(cluster));
+      expect(read(evaluated(cluster)).notes).toEqual([]);
+      expect(read(evaluated(ungated)).notes).toEqual(["input-not-given: clusterClass"]);
+      expect(read(evaluated(ungated, { clusterClass })).notes).toEqual([]);
+    }
+  });
+});
+
+describe("With a managed topology that cannot be reconciled, written by hand (SPEC-0012, P15)", () => {
+  const set = fixture("topology-failed");
+  const cluster = only(set, "Cluster");
+  const clusterClass = only(set, "ClusterClass");
+  const FAILURE =
+    "ClusterClass is not successfully reconciled: ClusterClass.status.observedGeneration must be 2, but is 1";
+
+  // The class changed to name a template that is not there: its controller, which finds none, does not observe the new
+  // generation, and the topology of the Cluster waits for it.
+  function clusterHas() {
+    expectReachable(cluster);
+    expectCondition(cluster, "TopologyReconciled", "False", "ReconcileFailed");
+    expect(topologyLines(cluster)).toEqual([FAILURE]);
+    expectCondition(cluster, "Available", "False", "NotAvailable");
+    expect(conditionOf(cluster, "Available")?.message).toBe(`* TopologyReconciled: ${FAILURE}`);
+    expectNoActivityCondition(cluster);
+    for (const type of [
+      "ControlPlaneAvailable",
+      "WorkersAvailable",
+      "ControlPlaneMachinesReady",
+      "WorkerMachinesReady",
+    ]) {
+      expectCondition(cluster, type, "True");
+    }
+    const [worker] = path(clusterClass, "spec", "workers", "machineDeployments") as unknown[];
+    const template = path(worker, "infrastructure", "templateRef", "name");
+
+    expect(template).toEqual(expect.any(String));
+    expect(set.objects.map((object) => object.metadata.name)).not.toContain(template);
+    expect(generationsOf(clusterClass)).toEqual([2, 1]);
+    expectCondition(clusterClass, "RefVersionsUpToDate", "Unknown", "InternalError");
+    expectCondition(clusterClass, "VariablesReady", "True");
+  }
+
+  it("the Cluster: Unhealthy, with the issue TopologyReconciled, and Idle, in the tone of its health: nothing is in progress", () => {
+    clusterHas();
+    for (const now of [CAPTURE, PAST]) {
+      expect(read(set.statusOf(cluster, now)), offset(now)).toEqual({
+        health: "Unhealthy",
+        issues: ["TopologyReconciled"],
+        tone: "health",
+        activities: ["Idle"],
+        marks: [],
+        notes: [],
+      });
+    }
+  });
+
+  it("its ClusterClass: Healthy with the mark Older generation, its RefVersionsUpToDate, Unknown, no issue (P8)", () => {
+    clusterHas();
+    for (const now of [CAPTURE, PAST]) {
+      expect(read(set.statusOf(clusterClass, now)), offset(now)).toEqual({
+        health: "Healthy",
+        issues: [],
+        tone: "health",
+        activities: ["Idle"],
+        marks: ["Older generation"],
+        notes: [],
+      });
+    }
+  });
+
+  it("its control plane and its workers, as they were: Healthy and Idle", () => {
+    clusterHas();
+    expectAtRest(set, [
+      ...withParts(set, only(set, "KubeadmControlPlane", CONTROL_PLANE)),
+      ...withParts(set, deploymentNamed(set, "md-0")),
+    ]);
+  });
+});
+
+// A Cluster whose upgrade waits for a user: Healthy, its Upgrading Blocked since the transition of `TopologyReconciled`,
+// in the tone of a warning at any time, since what waits for a user has no threshold (P31).
+function expectUpgradeBlocked(set: ObjectSet, cluster: KubeObject): void {
+  for (const now of [CAPTURE, PAST]) {
+    const status = set.statusOf(cluster, now);
+
+    expect(read(status), offset(now)).toEqual({
+      health: "Healthy",
+      issues: [],
+      tone: "health",
+      activities: [`Upgrading Blocked since ${offset(transition(cluster, "TopologyReconciled"))}`],
+      marks: [],
+      notes: [],
+    });
+    expect(activitiesOf(status).map((activity) => activity.tone)).toEqual(["warning"]);
+  }
+}
+
+describe("With a managed topology whose upgrade a hook blocks, written by hand (SPEC-0012, P15)", () => {
+  const set = fixture("topology-hook-blocked");
+  const cluster = only(set, "Cluster");
+  const controlPlane = only(set, "KubeadmControlPlane", CONTROL_PLANE);
+  const deployment = deploymentNamed(set, "md-0");
+  const HOOK = "before-upgrade.hook.cluster.cluster.x-k8s.io/maintenance-window";
+
+  // The hook before the upgrade held by an annotation that a user sets, with every part still at the older version.
+  function clusterHas() {
+    expectReachable(cluster);
+    expect(path(cluster, "spec", "topology", "version")).toBe("v1.37.0");
+    expect([controlPlane, deployment].map(versionOf)).toEqual(["v1.36.4", "v1.36.4"]);
+    expect(cluster.metadata.annotations).toEqual({ [HOOK]: "" });
+    expectCondition(cluster, "TopologyReconciled", "False", "ClusterUpgrading");
+    expect(topologyLines(cluster)).toEqual([
+      "Cluster is upgrading to v1.37.0",
+      `* Following hooks are blocking upgrade: BeforeClusterUpgrade: annotation ${HOOK} is set`,
+      "* KubeadmControlPlane pending upgrade to version v1.37.0",
+      `* ${name(deployment)} pending upgrade to version v1.37.0`,
+    ]);
+    for (const type of ["Available", "ControlPlaneMachinesReady", "WorkerMachinesReady"]) {
+      expectCondition(cluster, type, "True");
+    }
+    expectNoActivityCondition(cluster);
+  }
+
+  it("the Cluster: Healthy, Upgrading, Blocked by the hook in its message, in the tone of a warning from the capture (P18)", () => {
+    clusterHas();
+    expectUpgradeBlocked(set, cluster);
+  });
+
+  it("the same Cluster once no hook is in its message, the one line that the case takes away: Upgrading, Progressing", () => {
+    clusterHas();
+    const conditions = path(cluster, "status", "conditions") as Condition[];
+    const released = {
+      ...cluster,
+      status: {
+        ...cluster.status,
+        conditions: conditions.map((condition) =>
+          condition.type === "TopologyReconciled"
+            ? {
+                ...condition,
+                message: topologyLines(cluster)
+                  .filter((line) => !line.includes("hooks"))
+                  .join("\n"),
+              }
+            : condition,
+        ),
+      },
+    };
+    const [upgrading] = activitiesOf(set.with(cluster, released).statusOf(released, CAPTURE));
+
+    expect(upgrading).toMatchObject({ name: "Upgrading", state: "Progressing", tone: "progress" });
+  });
+
+  it("its control plane and its workers, at the older version, and its ClusterClass: Healthy and Idle", () => {
+    clusterHas();
+    expectAtRest(set, [...withParts(set, controlPlane), ...withParts(set, deployment)]);
+    expectClassAtRest(set, only(set, "ClusterClass"));
+  });
+});
+
+describe("With a managed topology whose upgrade is deferred, written by hand (SPEC-0012, P15)", () => {
+  const set = fixture("topology-deferred");
+  const cluster = only(set, "Cluster");
+  const controlPlane = only(set, "KubeadmControlPlane", CONTROL_PLANE);
+  const deployments = ["md-0", "md-1", "md-2"].map((each) => deploymentNamed(set, each));
+
+  // The annotation on the second of the three holds it and the one after it, once the others are at the new version.
+  function clusterHas() {
+    expectReachable(cluster);
+    const entries = path(cluster, "spec", "topology", "workers", "machineDeployments") as unknown[];
+
+    expect(entries.map((entry) => path(entry, "metadata", "annotations"))).toEqual([
+      undefined,
+      { "topology.cluster.x-k8s.io/hold-upgrade-sequence": "" },
+      undefined,
+    ]);
+    expect([controlPlane, ...deployments].map(versionOf)).toEqual(["v1.37.0", "v1.37.0", "v1.36.4", "v1.36.4"]);
+    expectCondition(cluster, "TopologyReconciled", "False", "MachineDeploymentsUpgradeDeferred");
+    expect(topologyLines(cluster)).toEqual([
+      "Cluster is upgrading to v1.37.0",
+      `* MachineDeployments ${deployments
+        .slice(1)
+        .map((each) => each.metadata.name)
+        .join(", ")} upgrade to version v1.37.0 deferred using defer-upgrade or hold-upgrade-sequence annotations`,
+    ]);
+    for (const type of ["Available", "ControlPlaneMachinesReady", "WorkerMachinesReady", "WorkerMachinesUpToDate"]) {
+      expectCondition(cluster, type, "True");
+    }
+    expectNoActivityCondition(cluster);
+  }
+
+  it("the Cluster: Healthy, Upgrading, Blocked for its deferred reason, in the tone of a warning from the capture (P18)", () => {
+    clusterHas();
+    expectUpgradeBlocked(set, cluster);
+  });
+
+  it("its control plane and its three MachineDeployments, two of them at the older version, and its ClusterClass: Healthy and Idle", () => {
+    clusterHas();
+    expectAtRest(
+      set,
+      [controlPlane, ...deployments].flatMap((each) => withParts(set, each)),
+    );
+    expectClassAtRest(set, only(set, "ClusterClass"));
+  });
+});
+
+describe("With a managed topology whose five MachineDeployments wait for their control plane, written by hand (SPEC-0012, P15)", () => {
+  const set = fixture("topology-pending");
+  const cluster = only(set, "Cluster");
+  const controlPlane = only(set, "KubeadmControlPlane", CONTROL_PLANE);
+  const deployments = ["md-0", "md-1", "md-2", "md-3", "md-4"].map((each) => deploymentNamed(set, each));
+  const [starting] = set.controlledBy(controlPlane, "Machine").filter((each) => !hasNode(each));
+  const [behind] = set.controlledBy(controlPlane, "Machine").filter(hasNode);
+
+  // The control plane at the one step of the upgrade, as that of `upgrading`, and the message that names three of the
+  // five that wait and counts the others.
+  function clusterHas() {
+    expectReachable(cluster);
+    expect(path(cluster, "spec", "topology", "version")).toBe("v1.37.0");
+    expect([controlPlane, ...deployments].map(versionOf)).toEqual(["v1.37.0", ...Array(5).fill("v1.36.4")]);
+    expectCondition(cluster, "TopologyReconciled", "False", "ClusterUpgrading");
+    expect(topologyLines(cluster)).toEqual([
+      "Cluster is upgrading to v1.37.0",
+      "* KubeadmControlPlane upgrading to version v1.37.0",
+      `* MachineDeployments ${deployments
+        .slice(0, 3)
+        .map((each) => each.metadata.name)
+        .join(", ")}, ... (2 more) pending upgrade to version v1.37.0`,
+    ]);
+    for (const type of ["Available", "WorkerMachinesReady", "RollingOut", "ScalingDown"]) {
+      expectCondition(cluster, type, "True");
+    }
+    for (const type of ["ControlPlaneMachinesReady", "ControlPlaneMachinesUpToDate"]) {
+      expectCondition(cluster, type, "False");
+    }
+    expectMachineStarting(starting, false);
+  }
+
+  function controlPlaneHas() {
+    clusterHas();
+    expect(path(controlPlane, "status", "versions")).toEqual([
+      { replicas: 1, version: "v1.36.4" },
+      { replicas: 1, version: "v1.37.0" },
+    ]);
+    for (const type of ["Available", "RollingOut", "ScalingDown"]) expectCondition(controlPlane, type, "True");
+    for (const type of ["MachinesReady", "MachinesUpToDate"]) expectCondition(controlPlane, type, "False");
+    // The new Machine has no Node yet, so its etcd member and its components are not known, which is no issue.
+    for (const type of ["EtcdClusterHealthy", "ControlPlaneComponentsHealthy"]) {
+      expectCondition(controlPlane, type, "Unknown", "HealthUnknown");
+    }
+  }
+
+  const provisioning = () => `Provisioning Progressing since ${offset(created(starting))}`;
+
+  it("the Cluster: Degraded from ControlPlaneMachinesReady, Provisioning through its control plane, Upgrading, Progressing, Rolling out and Scaling down, in the tone of progress at the capture and of a warning past the thresholds", () => {
+    clusterHas();
+    for (const [now, tone] of [
+      [CAPTURE, `progress by Scaling down until ${offset(transition(cluster, "ScalingDown") + DELETION)}`],
+      [PAST, "warning by Scaling down"],
+    ] as const) {
+      expect(read(set.statusOf(cluster, now)), offset(now)).toEqual({
+        health: "Degraded",
+        issues: ["ControlPlaneMachinesReady"],
+        tone,
+        activities: [
+          provisioning(),
+          `Upgrading Progressing since ${offset(transition(cluster, "TopologyReconciled"))}`,
+          `Rolling out Progressing since ${offset(transition(cluster, "RollingOut"))}`,
+          `Scaling down Progressing since ${offset(transition(cluster, "ScalingDown"))}`,
+        ],
+        marks: [],
+        notes: [],
+      });
+    }
+  });
+
+  it("its KubeadmControlPlane: Degraded from MachinesReady, Provisioning, Upgrading with no start (P34), Rolling out and Scaling down, in the same tones", () => {
+    controlPlaneHas();
+    for (const [now, tone] of [
+      [CAPTURE, `progress by Scaling down until ${offset(transition(controlPlane, "ScalingDown") + DELETION)}`],
+      [PAST, "warning by Scaling down"],
+    ] as const) {
+      expect(read(set.statusOf(controlPlane, now)), offset(now)).toEqual({
+        health: "Degraded",
+        issues: ["MachinesReady"],
+        tone,
+        activities: [
+          provisioning(),
+          "Upgrading Progressing",
+          `Rolling out Progressing since ${offset(transition(controlPlane, "RollingOut"))}`,
+          `Scaling down Progressing since ${offset(transition(controlPlane, "ScalingDown"))}`,
+        ],
+        marks: [],
+        notes: [],
+      });
+    }
+  });
+
+  it("the two Machines of its control plane: the new one, with no Node yet, Unhealthy and Provisioning, past its threshold too; the first one Healthy and Idle, with the note that it differs from the spec (P4)", () => {
+    controlPlaneHas();
+    for (const [now, tone] of [
+      [CAPTURE, `progress by Provisioning until ${offset(created(starting) + MACHINE)}`],
+      [PAST, "warning by Provisioning"],
+    ] as const) {
+      expect(read(set.statusOf(starting, now)), offset(now)).toEqual({
+        health: "Unhealthy",
+        issues: ["Available", "InfrastructureReady"],
+        tone,
+        activities: [provisioning()],
+        marks: [],
+        notes: [],
+      });
+    }
+    expectCondition(behind, "UpToDate", "False", "NotUpToDate");
+    expectAtRest(set, [behind], ["machines-differ-from-spec"]);
+  });
+
+  it("its five MachineDeployments, their MachineSets and their Machines, and its ClusterClass: Healthy and Idle", () => {
+    clusterHas();
+    const waiting = deployments.flatMap((each) => withParts(set, each));
+
+    expect(waiting).toHaveLength(15);
+    expectAtRest(set, waiting);
+    expectClassAtRest(set, only(set, "ClusterClass"));
   });
 });
 

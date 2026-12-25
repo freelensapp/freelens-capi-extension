@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { observable, runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations";
-import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
+import { CAPTURE, fixtureSet, fixtureSetWithClass } from "../../../test/fixture-sets";
 import { Common, host, Renderer } from "../../../test/freelens-extensions";
 import {
   APIS,
@@ -67,14 +67,15 @@ interface View {
   readonly context: ContextIndex;
 }
 
-// The tree of the Cluster of a state, from its objects as the stores of the host hold them, with the change of the case
-// and the read of the TenantControlPlanes that it gives, none by default.
+// The tree of the Cluster of a state, from its objects as the stores of the host hold them, the class that it names in
+// another namespace with them, with the change of the case and the read of the TenantControlPlanes that it gives, none by
+// default.
 function stateView(
   state: string,
   change: (objects: Writable[]) => void = () => undefined,
   tenants?: TreeSourceOptions["tenants"],
 ): View {
-  const objects = structuredClone(fixtureSet(state)) as unknown as Writable[];
+  const objects = structuredClone(fixtureSetWithClass(state)) as unknown as Writable[];
   const name = TREE_CLUSTERS[state];
 
   change(objects);

@@ -2478,7 +2478,10 @@ Decided while implementing the files of P14, under the delegation for M2:
   share and `timeout 1500` (Tests, "In Freelens, on the definitions and the
   fixtures"). Those minutes are 15 since SPEC-0008, `PLACES_SECONDS` of that
   file, where Tests, "In Freelens, on the definitions and the fixtures", "Pull
-  requests" and "Changes to the approved specs" say 13.
+  requests" and "Changes to the approved specs" say 13. The six sets of
+  SPEC-0012, P15 bring the walk to 109 entries, with the limits that SPEC-0012,
+  "Notes and deviations" gives: a run with the 109 takes the place there of a
+  run with the 97.
 - The session of the Machines opens the rows of the set, its six Machines, the
   three of the two old MachineSets with the mark Not up to date at the version
   wanted (`EXPECTED_MACHINES` of `integration/__tests__/machine-expectations.ts`),

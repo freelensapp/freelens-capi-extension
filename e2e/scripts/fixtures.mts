@@ -488,13 +488,20 @@ export function creationLevels<Item extends KubeObject>(objects: readonly Item[]
 // A field that the first tier can change back and forth to give an object a generation above 1, which the API
 // server sets on creation and raises with each change of the spec, by kind: an optional field that no rule of
 // the definition keeps from changing and that the schema does not default, which the scripts set to a value
-// that the schema accepts, or unset. The captures need one for these kinds alone, and an apply refuses a set
+// that the schema accepts, or unset. The sets need one for these kinds alone, and an apply refuses a set
 // that needs one for another.
 const GENERATION_TOGGLES: Record<string, { path: string[]; other: (value: unknown) => unknown }> = {
   "cluster.x-k8s.io/Cluster": { path: ["spec", "paused"], other: (value) => (value === true ? undefined : true) },
   "cluster.x-k8s.io/Machine": {
     path: ["spec", "minReadySeconds"],
     other: (value) => (value === undefined ? 0 : undefined),
+  },
+  // A ClusterClass whose `status.observedGeneration` is behind its generation, as before its controller reads a change
+  // and as long as the last one fails (SPEC-0012, P15): the schema of `spec.kubernetesVersions` is a list, with no rule
+  // and no default (core/config/crd/bases/cluster.x-k8s.io_clusterclasses.yaml:3349-3362).
+  "cluster.x-k8s.io/ClusterClass": {
+    path: ["spec", "kubernetesVersions"],
+    other: (value) => (value === undefined ? ["v1.37.0"] : undefined),
   },
   // The development provider writes the provider ID of a DevMachine into its spec once it has created it.
   "infrastructure.cluster.x-k8s.io/DevMachine": {

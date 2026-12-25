@@ -585,6 +585,18 @@ fixtures, and the jobs of CI of the two tiers.
   `spec.paused` a patch set, and the third at rest with percentages and the
   bounds of the autoscaler, with its row in the table of the states of
   TESTING.md, "The fixtures" (SPEC-0009, "Changes to the approved specs").
+- Amended by SPEC-0012, while implementing P15: six more sets written by hand,
+  `topology-states`, `topology-failed`, `topology-hook-blocked`,
+  `topology-deferred`, `topology-pending` and `topology-shared-class`, each of
+  one Cluster with a managed topology in a namespace of its own, which a
+  capture of every state leaves out (`HAND_WRITTEN_STATES` of the scripts), with
+  their rows in the table of the states of TESTING.md, "The fixtures". The first
+  holds five ClusterClasses, and the last none, its Cluster naming a class of
+  the first in the namespace of that set. And one more kind whose generation the
+  first tier raises, a ClusterClass, with a change of `spec.kubernetesVersions`,
+  set and unset: three classes of these sets have the generation of a change
+  that their controller did not observe (SPEC-0012, "Changes to the approved
+  specs" and "Notes and deviations").
 - Decided by the maintainer on 2026-12-23, amending "CI" above and what later
   specs say of when a suite runs. The hosted runners are shared by every
   repository of the organization, twenty jobs at a time, and the long suites

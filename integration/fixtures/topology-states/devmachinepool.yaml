@@ -1,0 +1,51 @@
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachinePool
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: DevMachinePoolTemplate.infrastructure.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: topology-full-default-worker-machinepooltemplate
+  creationTimestamp: "2025-12-31T23:48:27Z"
+  finalizers:
+  - dockermachinepool.infrastructure.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-states
+    topology.cluster.x-k8s.io/owned: ""
+    topology.cluster.x-k8s.io/pool-name: mp-0
+  name: freelens-capi-topology-states-mp-0-q4wcf
+  namespace: freelens-capi-topology-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-topology-states
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: MachinePool
+    name: freelens-capi-topology-states-mp-0-h2sgt
+spec:
+  backend:
+    docker:
+      extraMounts:
+      - containerPath: /var/run/docker.sock
+        hostPath: /var/run/docker.sock
+  providerID: dev:////freelens-capi-topology-states-dmp-freelens-capi-topology-states-mp-0-q4wcf
+  providerIDList:
+  - docker:////freelens-capi-topology-states-worker-5tmpgw
+  - docker:////freelens-capi-topology-states-worker-k9djxr
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:49:14Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: Ready
+  - lastTransitionTime: "2025-12-31T23:49:14Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: ReplicasReady
+  infrastructureMachineKind: DevMachine
+  ready: true
+  replicas: 2

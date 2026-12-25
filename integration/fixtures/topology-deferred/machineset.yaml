@@ -1,0 +1,377 @@
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineSet
+metadata:
+  annotations:
+    cluster.x-k8s.io/disable-machine-create: "false"
+    machinedeployment.clusters.x-k8s.io/desired-replicas: "1"
+    machinedeployment.clusters.x-k8s.io/max-replicas: "2"
+    machinedeployment.clusters.x-k8s.io/revision: "2"
+  creationTimestamp: "2025-12-31T23:53:32Z"
+  finalizers:
+  - cluster.x-k8s.io/machineset
+  - machineset.topology.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-deferred
+    cluster.x-k8s.io/deployment-name: freelens-capi-topology-deferred-md-0-t5lqx
+    machine-template-hash: 442582244-gw8nd
+    topology.cluster.x-k8s.io/deployment-name: md-0
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-deferred-md-0-t5lqx-gw8nd
+  namespace: freelens-capi-topology-deferred
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: MachineDeployment
+    name: freelens-capi-topology-deferred-md-0-t5lqx
+spec:
+  clusterName: freelens-capi-topology-deferred
+  replicas: 1
+  selector:
+    matchLabels:
+      cluster.x-k8s.io/cluster-name: freelens-capi-topology-deferred
+      machine-template-hash: 442582244-gw8nd
+      topology.cluster.x-k8s.io/deployment-name: md-0
+      topology.cluster.x-k8s.io/owned: ""
+  template:
+    metadata:
+      labels:
+        cluster.x-k8s.io/cluster-name: freelens-capi-topology-deferred
+        machine-template-hash: 442582244-gw8nd
+        topology.cluster.x-k8s.io/deployment-name: md-0
+        topology.cluster.x-k8s.io/owned: ""
+    spec:
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: KubeadmConfigTemplate
+          name: freelens-capi-topology-deferred-md-0-c9pjs
+      clusterName: freelens-capi-topology-deferred
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: DevMachineTemplate
+        name: freelens-capi-topology-deferred-md-0-v7mbt
+      version: v1.37.0
+status:
+  availableReplicas: 1
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:53:34Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotRemediating
+    status: "False"
+    type: Remediating
+  - lastTransitionTime: "2025-12-31T23:53:34Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingDown
+    status: "False"
+    type: ScalingDown
+  - lastTransitionTime: "2025-12-31T23:53:35Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingUp
+    status: "False"
+    type: ScalingUp
+  - lastTransitionTime: "2025-12-31T23:54:10Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: MachinesReady
+  - lastTransitionTime: "2025-12-31T23:53:34Z"
+    message: ""
+    observedGeneration: 1
+    reason: UpToDate
+    status: "True"
+    type: MachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:53:33Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:53:34Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      availableReplicas: 1
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:54:10Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:53:35Z"
+        status: "True"
+        type: MachinesCreated
+      - lastTransitionTime: "2025-12-31T23:53:38Z"
+        status: "True"
+        type: MachinesReady
+      - lastTransitionTime: "2025-12-31T23:54:10Z"
+        status: "True"
+        type: Resized
+      fullyLabeledReplicas: 1
+      readyReplicas: 1
+  observedGeneration: 1
+  readyReplicas: 1
+  replicas: 1
+  selector: cluster.x-k8s.io/cluster-name=freelens-capi-topology-deferred,machine-template-hash=442582244-gw8nd,topology.cluster.x-k8s.io/deployment-name=md-0,topology.cluster.x-k8s.io/owned=
+  upToDateReplicas: 1
+  versions:
+  - replicas: 1
+    version: v1.37.0
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineSet
+metadata:
+  annotations:
+    cluster.x-k8s.io/disable-machine-create: "false"
+    machinedeployment.clusters.x-k8s.io/desired-replicas: "1"
+    machinedeployment.clusters.x-k8s.io/max-replicas: "2"
+    machinedeployment.clusters.x-k8s.io/revision: "1"
+  creationTimestamp: "2025-12-31T23:48:30Z"
+  finalizers:
+  - cluster.x-k8s.io/machineset
+  - machineset.topology.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-deferred
+    cluster.x-k8s.io/deployment-name: freelens-capi-topology-deferred-md-1-h4dxw
+    machine-template-hash: 1295190669-z6rqk
+    topology.cluster.x-k8s.io/deployment-name: md-1
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-deferred-md-1-h4dxw-z6rqk
+  namespace: freelens-capi-topology-deferred
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: MachineDeployment
+    name: freelens-capi-topology-deferred-md-1-h4dxw
+spec:
+  clusterName: freelens-capi-topology-deferred
+  replicas: 1
+  selector:
+    matchLabels:
+      cluster.x-k8s.io/cluster-name: freelens-capi-topology-deferred
+      machine-template-hash: 1295190669-z6rqk
+      topology.cluster.x-k8s.io/deployment-name: md-1
+      topology.cluster.x-k8s.io/owned: ""
+  template:
+    metadata:
+      labels:
+        cluster.x-k8s.io/cluster-name: freelens-capi-topology-deferred
+        machine-template-hash: 1295190669-z6rqk
+        topology.cluster.x-k8s.io/deployment-name: md-1
+        topology.cluster.x-k8s.io/owned: ""
+    spec:
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: KubeadmConfigTemplate
+          name: freelens-capi-topology-deferred-md-1-b2tvg
+      clusterName: freelens-capi-topology-deferred
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: DevMachineTemplate
+        name: freelens-capi-topology-deferred-md-1-x5fjm
+      version: v1.36.4
+status:
+  availableReplicas: 1
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:48:32Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotRemediating
+    status: "False"
+    type: Remediating
+  - lastTransitionTime: "2025-12-31T23:48:32Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingDown
+    status: "False"
+    type: ScalingDown
+  - lastTransitionTime: "2025-12-31T23:48:35Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingUp
+    status: "False"
+    type: ScalingUp
+  - lastTransitionTime: "2025-12-31T23:49:39Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: MachinesReady
+  - lastTransitionTime: "2025-12-31T23:48:32Z"
+    message: ""
+    observedGeneration: 1
+    reason: UpToDate
+    status: "True"
+    type: MachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:48:31Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:48:32Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      availableReplicas: 1
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:49:39Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:48:35Z"
+        status: "True"
+        type: MachinesCreated
+      - lastTransitionTime: "2025-12-31T23:49:06Z"
+        status: "True"
+        type: MachinesReady
+      - lastTransitionTime: "2025-12-31T23:49:39Z"
+        status: "True"
+        type: Resized
+      fullyLabeledReplicas: 1
+      readyReplicas: 1
+  observedGeneration: 1
+  readyReplicas: 1
+  replicas: 1
+  selector: cluster.x-k8s.io/cluster-name=freelens-capi-topology-deferred,machine-template-hash=1295190669-z6rqk,topology.cluster.x-k8s.io/deployment-name=md-1,topology.cluster.x-k8s.io/owned=
+  upToDateReplicas: 1
+  versions:
+  - replicas: 1
+    version: v1.36.4
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineSet
+metadata:
+  annotations:
+    cluster.x-k8s.io/disable-machine-create: "false"
+    machinedeployment.clusters.x-k8s.io/desired-replicas: "1"
+    machinedeployment.clusters.x-k8s.io/max-replicas: "2"
+    machinedeployment.clusters.x-k8s.io/revision: "1"
+  creationTimestamp: "2025-12-31T23:48:30Z"
+  finalizers:
+  - cluster.x-k8s.io/machineset
+  - machineset.topology.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-topology-deferred
+    cluster.x-k8s.io/deployment-name: freelens-capi-topology-deferred-md-2-r9gpz
+    machine-template-hash: 4200493249-l7csb
+    topology.cluster.x-k8s.io/deployment-name: md-2
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-topology-deferred-md-2-r9gpz-l7csb
+  namespace: freelens-capi-topology-deferred
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    blockOwnerDeletion: true
+    controller: true
+    kind: MachineDeployment
+    name: freelens-capi-topology-deferred-md-2-r9gpz
+spec:
+  clusterName: freelens-capi-topology-deferred
+  replicas: 1
+  selector:
+    matchLabels:
+      cluster.x-k8s.io/cluster-name: freelens-capi-topology-deferred
+      machine-template-hash: 4200493249-l7csb
+      topology.cluster.x-k8s.io/deployment-name: md-2
+      topology.cluster.x-k8s.io/owned: ""
+  template:
+    metadata:
+      labels:
+        cluster.x-k8s.io/cluster-name: freelens-capi-topology-deferred
+        machine-template-hash: 4200493249-l7csb
+        topology.cluster.x-k8s.io/deployment-name: md-2
+        topology.cluster.x-k8s.io/owned: ""
+    spec:
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: KubeadmConfigTemplate
+          name: freelens-capi-topology-deferred-md-2-k6nqt
+      clusterName: freelens-capi-topology-deferred
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: DevMachineTemplate
+        name: freelens-capi-topology-deferred-md-2-m2xjf
+      version: v1.36.4
+status:
+  availableReplicas: 1
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:48:32Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotRemediating
+    status: "False"
+    type: Remediating
+  - lastTransitionTime: "2025-12-31T23:48:32Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingDown
+    status: "False"
+    type: ScalingDown
+  - lastTransitionTime: "2025-12-31T23:48:35Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotScalingUp
+    status: "False"
+    type: ScalingUp
+  - lastTransitionTime: "2025-12-31T23:49:43Z"
+    message: ""
+    observedGeneration: 1
+    reason: Ready
+    status: "True"
+    type: MachinesReady
+  - lastTransitionTime: "2025-12-31T23:48:32Z"
+    message: ""
+    observedGeneration: 1
+    reason: UpToDate
+    status: "True"
+    type: MachinesUpToDate
+  - lastTransitionTime: "2025-12-31T23:48:31Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  - lastTransitionTime: "2025-12-31T23:48:32Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotDeleting
+    status: "False"
+    type: Deleting
+  deprecated:
+    v1beta1:
+      availableReplicas: 1
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:49:43Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:48:35Z"
+        status: "True"
+        type: MachinesCreated
+      - lastTransitionTime: "2025-12-31T23:49:06Z"
+        status: "True"
+        type: MachinesReady
+      - lastTransitionTime: "2025-12-31T23:49:43Z"
+        status: "True"
+        type: Resized
+      fullyLabeledReplicas: 1
+      readyReplicas: 1
+  observedGeneration: 1
+  readyReplicas: 1
+  replicas: 1
+  selector: cluster.x-k8s.io/cluster-name=freelens-capi-topology-deferred,machine-template-hash=4200493249-l7csb,topology.cluster.x-k8s.io/deployment-name=md-2,topology.cluster.x-k8s.io/owned=
+  upToDateReplicas: 1
+  versions:
+  - replicas: 1
+    version: v1.36.4

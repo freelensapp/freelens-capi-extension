@@ -48,7 +48,7 @@ import { TREE_CLUSTERS } from "../integration/__tests__/tree-expectations";
 import { statusOf } from "../src/common/status/index";
 import { buildTree, indexTree } from "../src/common/views/cluster-tree";
 import { MACHINE_WORDS } from "../src/common/views/words";
-import { fixtureSet, ofKind } from "./fixture-sets";
+import { fixtureSet, fixtureSetWithClass, ofKind } from "./fixture-sets";
 import { treeSourceOf } from "./tree-sources";
 
 import type { Entry, NotOpened, TreeRowPlace } from "../e2e/scripts/pre-review-catalog.mts";
@@ -342,7 +342,9 @@ const DEMO_FIXTURES: Readonly<Record<string, string>> = { "demo-md": "healthy", 
 // The nodes of the objects of the tree of the Cluster of a state of the fixtures, in the order of the tree.
 function objectNodesOf(state: string): ObjectNode[] {
   const name = TREE_CLUSTERS[state];
-  const source = treeSourceOf(fixtureSet(state) as unknown as KubeObjectData[], { cluster: { namespace: name, name } });
+  const source = treeSourceOf(fixtureSetWithClass(state) as unknown as KubeObjectData[], {
+    cluster: { namespace: name, name },
+  });
   const outcome = buildTree(indexTree(source.clusters, source.objects), name, name);
   const nodes: ObjectNode[] = [];
   const walk = (node: TreeNode) => {
@@ -359,7 +361,9 @@ function objectNodesOf(state: string): ObjectNode[] {
 // with the id of its node and its level, from 1 for the Cluster, as the walk reads them in the frame.
 function rowsOf(state: string): TreeRowPlace[] {
   const name = TREE_CLUSTERS[state];
-  const source = treeSourceOf(fixtureSet(state) as unknown as KubeObjectData[], { cluster: { namespace: name, name } });
+  const source = treeSourceOf(fixtureSetWithClass(state) as unknown as KubeObjectData[], {
+    cluster: { namespace: name, name },
+  });
   const outcome = buildTree(indexTree(source.clusters, source.objects), name, name);
   const rows: TreeRowPlace[] = [];
   const walk = (node: TreeNode, level: number) => {
@@ -876,7 +880,7 @@ describe("the kinds of the nodes of the demo (P7)", () => {
   // The kinds of the objects of the tree of the Cluster of a state of the fixtures, each once, in the order of the tree.
   function kindsOfTree(state: string): string[] {
     const name = TREE_CLUSTERS[state];
-    const source = treeSourceOf(fixtureSet(state) as unknown as KubeObjectData[], {
+    const source = treeSourceOf(fixtureSetWithClass(state) as unknown as KubeObjectData[], {
       cluster: { namespace: name, name },
     });
     const outcome = buildTree(indexTree(source.clusters, source.objects), name, name);

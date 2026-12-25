@@ -317,6 +317,10 @@ src/
 test/freelens-extensions.ts      # Runtime stub of @freelensapp/extensions for Vitest
 test/status-objects.ts           # The objects of the fixtures of SPEC-0002 that the unit tests of the model start from
 test/fixture-sets.ts             # The fixtures of SPEC-0002, read from their files for the unit tests of the views
+test/fixture-coherence.ts        # What the objects of one set say of each other, their counters and the words and the
+                                 #   times that they repeat, held against the lines of the controllers (SPEC-0012, P15)
+test/fixture-coherence.test.ts   # Unit tests of it: on captured sets, on the six of a managed topology, and on a set
+                                 #   with one thing wrong for each rule
 test/host-stores.ts              # Stores and APIs of the host on the stub, for the unit tests of the pages
 test/status-views.ts             # The model read with the context that a view builds from a set of objects
 test/provider-sources.ts         # What the read of the providers holds, as plain data, for the unit tests (SPEC-0006)
@@ -1839,13 +1843,13 @@ logged by either process:
   the Kamaji extension. On the page of the Machines, with the namespaces of
   every state selected, it checks the titles of the ten columns, the rows in the
   default order of the list, `DEFAULT_ORDER` of `machine-expectations.ts`, the
-  rows of the sets whose Machines it opens against `EXPECTED_MACHINES`, written
-  by hand, the Role, the Node with its mark Gone, the Version with its mark, the
+  rows of the sets that `EXPECTED_MACHINES` writes by hand against it, the Role,
+  the Node with its mark Gone, the Version with its mark, the
   word of the Condition and the activities, each in a tone that its word
   allows, with the Status that `EXPECTED_STATUSES` writes for it, a table of
   its own, by state and name, each with its Cluster a link; every row of every
   set that holds
-  Machines, 57 of 24, its Node, its Version, the word of its Condition, its
+  Machines, 80 of 30, its Node, its Version, the word of its Condition, its
   activities and its Status, against what the model and the cells give its
   Machine on the objects that the session reads back through the scripts, in
   one `kubectl get` of the kinds of the rows, at either of the two moments
@@ -2382,7 +2386,7 @@ told by what it opens. The session of the Machines decides with
 `machines-checks.ts`, which also gives it the rows that the model and the cells
 of `src/common/views/` give the objects read back from the cluster
 (`modelRows`), and expects what `machine-expectations.ts` writes by
-hand: the names of the set of P9, the rows of the sets whose Machines it opens,
+hand: the names of the set of P9, the rows of the sets of `EXPECTED_MACHINES`,
 their Statuses, in a table of their own,
 the default order of the list, and, of the details, the tone of the time left
 of the certificates, the state of each stage of a deletion and the lines of the

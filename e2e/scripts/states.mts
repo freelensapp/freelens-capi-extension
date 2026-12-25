@@ -7,10 +7,11 @@
 // its workload cluster, and how the real project is brought into each one to capture it. A capture makes a
 // workload cluster of its own in its namespace, from a template of the release or from objects of the scripts,
 // brings it into its state by what a user or the project does, and takes the objects of the namespace once
-// they hold the state and stop changing; the command that runs it then deletes the cluster. Two states are
-// written by hand: one from SPEC-0001 R2.66 to R2.69, since the development provider cannot show it, and one
-// from the lines of the controllers of the release, the states of a Machine of SPEC-0008, P9, which no moment
-// of the real project holds together.
+// they hold the state and stop changing; the command that runs it then deletes the cluster. Some states are
+// written by hand: one from SPEC-0001 R2.66 to R2.69, since the development provider cannot show it, and the
+// others from the lines of the controllers of the release: the states of a Machine of SPEC-0008, P9, which no
+// moment of the real project holds together, and the states of a ClusterClass and of a managed topology of
+// SPEC-0012, P15, some of which take a runtime extension, an old version of a template or an upgrade of two steps.
 
 import { setTimeout as delay } from "node:timers/promises";
 import { ensure } from "./checks.mts";
@@ -1321,6 +1322,42 @@ export const FIXTURE_STATES: readonly FixtureState[] = [
     },
   },
   {
+    name: "topology-states",
+    namespace: "freelens-capi-topology-states",
+    title: "The states of a ClusterClass, and a managed topology in an upgrade of two steps, written by hand",
+    how: "",
+  },
+  {
+    name: "topology-failed",
+    namespace: "freelens-capi-topology-failed",
+    title: "A managed topology whose reconcile fails for its ClusterClass, written by hand",
+    how: "",
+  },
+  {
+    name: "topology-hook-blocked",
+    namespace: "freelens-capi-topology-hook-blocked",
+    title: "A managed topology whose upgrade a hook blocks, written by hand",
+    how: "",
+  },
+  {
+    name: "topology-deferred",
+    namespace: "freelens-capi-topology-deferred",
+    title: "A managed topology whose MachineDeployments defer their upgrade, written by hand",
+    how: "",
+  },
+  {
+    name: "topology-pending",
+    namespace: "freelens-capi-topology-pending",
+    title: "A managed topology of five MachineDeployments pending an upgrade, written by hand",
+    how: "",
+  },
+  {
+    name: "topology-shared-class",
+    namespace: "freelens-capi-topology-shared-class",
+    title: "A managed topology whose ClusterClass is in another namespace, written by hand",
+    how: "",
+  },
+  {
     name: "no-status",
     namespace: "freelens-capi-no-status",
     title: "Objects with no status",
@@ -1347,9 +1384,20 @@ export const FIXTURE_STATES: readonly FixtureState[] = [
 ];
 
 // The states whose sets are written by hand, which have no capture: the MachinePool whose provider keeps no Machines
-// (SPEC-0001, R2.66 to R2.69), and the states of a Machine that no capture of the real project can hold together
-// (SPEC-0008, P9).
-export const HAND_WRITTEN_STATES: readonly string[] = ["machine-pool-without-machines", "machine-states"];
+// (SPEC-0001, R2.66 to R2.69), the states of a Machine that no capture of the real project can hold together
+// (SPEC-0008, P9), and the states of a ClusterClass and of a managed topology (SPEC-0012, P15), some of which take a
+// runtime extension, an old version of a template or an upgrade of two steps. The Cluster of `topology-shared-class`
+// names a class of `topology-states`, and its own set holds none.
+export const HAND_WRITTEN_STATES: readonly string[] = [
+  "machine-pool-without-machines",
+  "machine-states",
+  "topology-states",
+  "topology-failed",
+  "topology-hook-blocked",
+  "topology-deferred",
+  "topology-pending",
+  "topology-shared-class",
+];
 
 // A paragraph of Markdown in lines of at most 80 columns.
 export function paragraph(text: string): string {
