@@ -3614,6 +3614,13 @@ these were decided while implementing it:
   pull request names; for a pull request from a fork, the way of the kit stays,
   a branch made for it and deleted after (SPEC-0007, P4). The views and the
   sessions of this spec change nothing.
+- Amended on 2026-12-25 (SPEC-0002, "Notes and deviations", a decision of the
+  maintainer), for the README of a set (P6; "Tests"): each Kamaji set keeps the
+  versions that wrote it when the pins move. The move to the latest `v1.15.x`
+  of Cluster API captures none of the nine again, since the definitions of
+  `v1.15.1` take them as they are. The unit test of their READMEs takes the
+  versions from each README in the place of the pins, as it takes the run that
+  captured the set, with the pull request of the move, and not before it.
 
 The first revision of this draft took the facts of the first probe of the
 provider, L1 to L20, and of the probe of the host, H1 to H11, and the two

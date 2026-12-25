@@ -84,7 +84,8 @@ Excluded:
   takes as an input the availability of controllers defined here.
 - The events of the objects (SPEC-0017).
 - What `v1.15` changes (R1.29 to R1.33), reasons and messages included: the
-  drift watch at the start of a milestone brings it in.
+  drift watch at the start of a milestone brings it in; as amended on
+  2026-12-25, it enters inside M2 ("Notes and deviations").
 
 ## Design
 
@@ -2666,3 +2667,10 @@ second, and reads `src/common/parsers/` too.
   the test loads: those paths start the job of the fixtures alone. A change to
   the status model that S7 proves has that workflow started by hand on its branch
   (TESTING.md, "What runs when"). The test does not change.
+- Decided by the maintainer on 2026-12-25, amending "Scope" above, which left
+  what `v1.15` changes to the drift watch at the start of a milestone: it enters
+  inside M2. The test environment and the extension move to the latest `v1.15.x`
+  after the last pull request of SPEC-0012 and before the first code of
+  SPEC-0013 ([ROADMAP.md](../development/ROADMAP.md), "Changes of scope"). No
+  rule of the model changes with this note: what that release asks of one, its
+  reasons and its messages included, comes with the pull request that brings it.

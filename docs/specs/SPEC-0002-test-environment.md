@@ -673,3 +673,20 @@ fixtures, and the jobs of CI of the two tiers.
   `controlplane.cluster.x-k8s.io/remediation-for` of a Machine
   (`REMEDIATION_TIME_WORDS`), as after the words of the drain, every other time
   inside a text still refused.
+- Decided by the maintainer on 2026-12-25, amending "Tests" above, where the
+  README of each captured set is the one that the scripts write: each fixture
+  set names the release of Cluster API that wrote it, and one written by hand
+  the release that it was written from. A move of the pins captures again only
+  the sets that the definitions of the new release refuse, and the others stay,
+  as proof that the extension still reads what the release before wrote. For
+  `v1.15.1` they are two, for `status.ready` of a DevMachinePool, a field that
+  its definition no longer has: `machine-pools`, captured again, and
+  `machine-pool-without-machines`, written again from it. Today the scripts
+  write the versions of the pins in the README of a captured set, and
+  `test/environment.test.ts` asks them of it, so that a move of the pins would
+  ask for every captured set again; and the README of
+  `machine-pool-without-machines` names no release. The scripts, that test,
+  which then takes the release from the README of each set and accepts that of
+  the pins or an earlier one, and that README change with the pull request of
+  the move, and not before it ([ROADMAP.md](../development/ROADMAP.md), "Changes
+  of scope").
