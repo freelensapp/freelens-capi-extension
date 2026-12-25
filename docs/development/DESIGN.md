@@ -419,8 +419,8 @@ variable (SPEC-0006, P4, P16).
   current MachineSet while the model gives it that activity, since the checks
   that hold a rollout are written there alone; under Rollout paused, the lines
   of its message after the first; with neither, the note of the model that the
-  Machines differ from the spec; and nothing when the model returns none of
-  the three (SPEC-0009, P2; SPEC-0003, P4).
+  Machines differ from the spec; and nothing more when the model returns none
+  of the three (SPEC-0009, P2; SPEC-0003, P4).
 - The counters of a MachineDeployment count Machines, by its kind, and its
   Version column is that of a MachinePool, the version wanted alone while
   `status.versions` holds no other, and "wanted <a>, reported <b>" when it

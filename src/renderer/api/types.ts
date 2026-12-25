@@ -163,8 +163,8 @@ export interface MachineTemplateSpec {
 }
 
 // How a MachineDeployment and a MachineSet name their Machines (api/core/v1beta2/machinedeployment_types.go:386-411,
-// 285; api/core/v1beta2/machineset_types.go:105; SPEC-0009, "The model of a MachineDeployment"): the pattern of the
-// name, with the variables of the project as written.
+// 285; api/core/v1beta2/machineset_types.go:105; SPEC-0009, "The models of the two kinds"): the pattern of the name,
+// with the variables of the project as written.
 export interface MachineNamingSpec {
   template?: string;
 }

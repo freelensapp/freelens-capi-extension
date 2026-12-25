@@ -32,8 +32,9 @@ function numberOf(revision: string): bigint | undefined {
   return /^[+-]?\d+$/.test(revision) ? BigInt(revision.replace(/^\+/, "")) : undefined;
 }
 
-// The MachineSets with the highest revision first, by number and never by text, those with no number last, then by the
-// name (P9). The creation time takes no part: MachineSets restored together have the same one.
+// The MachineSets with the highest revision first (P9), by number and never by text, those with no number last (P4),
+// then by the name, as "The lists" orders them. The creation time takes no part: MachineSets restored together have the
+// same one.
 export function byRevision<Set extends KubeObjectData>(sets: readonly Set[]): Set[] {
   return sets
     .map((set) => ({ set, number: numberOf(revisionOf(set)), name: nameOf(set) ?? "" }))

@@ -538,22 +538,23 @@ the links to them come with the fourth pull request of SPEC-0009. The page lists
 no KubeadmConfigTemplate and no KubeadmConfig, since it takes its references
 from `providerTemplateReferencesOf` of `src/common/views/references.ts`, which
 leaves out every kind of Cluster API; the cases of its reads prove it, and
-`src/renderer/read-only.test.ts` checks it in the module of the page, in that of
-its drawer, in that of the shell of the drawers and in
-`machineDeploymentPageKinds`. It holds no store of a MachinePool, a control
-plane or a ClusterClass, which no rule of the model of a MachineDeployment
-reads, and it holds the read of the providers. `machineDeploymentRowOf` of
+`src/renderer/read-only.test.ts` checks it in the module of the page, in
+`kind-list.tsx`, in the module of its drawer, in that of the shell of the
+drawers, and in `machineDeploymentPageKinds` and `providerKinds` of
+`page-stores.ts`. It holds no store of a MachinePool, a control plane or a
+ClusterClass, which no rule of the model of a MachineDeployment reads, and it
+holds the read of the providers. `machineDeploymentRowOf` of
 `src/common/views/context.ts` finds the MachineSets that a MachineDeployment
 controls and their Machines by their owner references, with the function that
 gives a Cluster its parts, so that a MachineDeployment reads the same on its
 page as in its Cluster, once the page read that Cluster; while the MachineSets
 or the Machines still load or could not be read, the model is not given its
 Machines, never given none, so that its activity never reads Idle (SPEC-0003,
-P1). Until the fourth pull request of
-SPEC-0009 the details of a MachineDeployment are a drawer with the metadata of
-the host and the Status section of the row of the page, the page publishes no
-reads, and a MachineDeployment outside the namespaces of the filter is read by
-no store of its own: its drawer says that its namespace is not selected.
+P1). Until the fourth pull request of SPEC-0009 the details of a
+MachineDeployment are a drawer with the metadata of the host and the Status
+section of the row of the page, the page publishes no reads, and a
+MachineDeployment outside the namespaces of the filter is read by no store of
+its own: its drawer says that its namespace is not selected.
 
 The page of the MachinePools reads through the stores of the host too, as
 dependent stores of its list (`machinePoolPageKinds` of
