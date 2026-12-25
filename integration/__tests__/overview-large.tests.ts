@@ -23,8 +23,8 @@
 //    GET, a list or a watch.
 //
 // Its end, also when a step failed, deletes the namespace of the set through the scripts, records how long that takes,
-// and checks that it is gone. It runs in a step of its own of the integration workflow, after the step of the tests,
-// through `vitest.integration-large.config.ts`, as the sessions of the real tier have theirs.
+// and checks that it is gone. It runs in a step of its own of the full scope of the integration workflow, after the
+// step of the tests, through `vitest.integration-large.config.ts`, as the sessions of the real tier have theirs.
 
 import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

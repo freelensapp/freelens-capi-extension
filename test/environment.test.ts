@@ -6353,21 +6353,7 @@ describe("the names of the errors of the environment of the scripts", () => {
 // walks that its first job reads from the inputs of a dispatch, run as the shell of a runner runs that step, the jobs
 // that walk them and the steps that they leave out, what each job uploads and for how long, and the last job.
 const PRE_REVIEW_WORKFLOW = ".github/workflows/pre-review.yaml";
-// What starts it on a pull request: the workflow and the command, its entry, what it decides, its report, its reporter
-// and what it runs that a case can call (P1, P4).
-const PRE_REVIEW_PATHS = [
-  ".github/workflows/pre-review.yaml",
-  "e2e/scripts/pre-review.mts",
-  "e2e/scripts/pre-review-command.mts",
-  "e2e/scripts/pre-review-report.mts",
-  "e2e/scripts/pre-review-reporter.mts",
-  "e2e/scripts/pre-review-run.mts",
-];
 const FULL_PASS_THEMES = "freelens:dark freelens:light high-contrast:dark high-contrast:light";
-// The group of a run: one for each pull request, whose new push cancels the run that still runs for it, and one for each
-// dispatched run, which no other run cancels (P4).
-const PRE_REVIEW_GROUP =
-  "${{ github.event_name == 'pull_request' && format('pre-review-pr-{0}', github.event.pull_request.number) || format('pre-review-run-{0}', github.run_id) }}";
 
 // The items of a sequence under a key, `- item` on lines of their own, unquoted.
 function sequenceOf(key: WorkflowKey | undefined): string[] {
@@ -6392,7 +6378,7 @@ function scriptOf(step: Map<string, WorkflowKey> | undefined): string {
 }
 
 // The env of a step as the workflow writes it, each expression `${{ ... }}` of a value given its value in the run, and
-// one that the run does not give empty, as a runner gives an input that a pull request does not have.
+// one that the run does not give empty, as a runner gives an input left empty.
 function stepEnvOf(
   step: Map<string, WorkflowKey> | undefined,
   expressions: Readonly<Record<string, string>>,
@@ -6406,8 +6392,8 @@ function stepEnvOf(
 }
 
 // The walks that the first job reads, its step run by bash as a runner runs it (`bash -e -o pipefail`), with the inputs
-// of a dispatch, or none, as on a pull request, given to the step through its own env, as the workflow writes it; its
-// outputs as it writes them to GITHUB_OUTPUT.
+// of a dispatch, or none, as when they are left empty, given to the step through its own env, as the workflow writes
+// it; its outputs as it writes them to GITHUB_OUTPUT.
 function preReviewWalks(
   text: string,
   inputs: { themes?: string; clusters?: string; walkOnly?: boolean } = {},
@@ -6577,21 +6563,11 @@ function preReviewWorkflowProblems(text: string): string[] {
   const problems: string[] = [];
   const on = workflowKeys(top.get("on")?.block ?? []);
 
-  // When it runs: dispatched, and on a pull request of its own paths; never on a push, a tag or a schedule (P4).
+  // When it runs: dispatched, and never on a pull request, a push, a tag or a schedule (P4, "Notes and deviations").
   for (const trigger of on.keys()) {
-    if (trigger !== "pull_request" && trigger !== "workflow_dispatch") problems.push(`it starts on ${trigger}`);
+    if (trigger !== "workflow_dispatch") problems.push(`it starts on ${trigger}`);
   }
-  for (const trigger of ["pull_request", "workflow_dispatch"]) {
-    if (!on.has(trigger)) problems.push(`it does not start on ${trigger}`);
-  }
-
-  const pullRequest = workflowKeys(on.get("pull_request")?.block ?? []);
-  const paths = sequenceOf(pullRequest.get("paths"));
-
-  if (pullRequest.has("tags") || pullRequest.has("tags-ignore")) problems.push("its pull requests name tags");
-  if (paths.join(" ") !== PRE_REVIEW_PATHS.join(" ")) {
-    problems.push(`its pull requests are those that change ${paths.join(", ") || "anything"}`);
-  }
+  if (!on.has("workflow_dispatch")) problems.push("it does not start on workflow_dispatch");
 
   const inputs = workflowKeys(workflowKeys(on.get("workflow_dispatch")?.block ?? []).get("inputs")?.block ?? []);
   const input = (name: string) => workflowKeys(inputs.get(name)?.block ?? []);
@@ -6614,11 +6590,8 @@ function preReviewWorkflowProblems(text: string): string[] {
 
   if (permissions.join(" ") !== "contents: read") problems.push(`its permissions are ${permissions.join(" ")}`);
 
-  const concurrency = workflowKeys(top.get("concurrency")?.block ?? []);
-
-  if (concurrency.get("group")?.value !== PRE_REVIEW_GROUP || concurrency.get("cancel-in-progress")?.value !== "true") {
-    problems.push(`its runs are in the group ${concurrency.get("group")?.value ?? "of no concurrency"}`);
-  }
+  // Each run was asked by someone, so none cancels another.
+  if (top.has("concurrency")) problems.push("its runs are in a group");
 
   // The release of Freelens of the matrix of the integration tests (P17).
   const integration = readFileSync(join(root, ".github/workflows/integration-tests.yaml"), "utf8");
@@ -6781,11 +6754,11 @@ function preReviewWorkflowProblems(text: string): string[] {
     }
   }
 
-  // The walks of the full pass, as a pull request asks them: eight, in seven jobs, `--sizes all` for the first of each
-  // cluster alone, by the default of the first form on the cluster of the definitions (P4, P12).
+  // The walks of the full pass, as a run with no input asks them: eight, in seven jobs, `--sizes all` for the first of
+  // each cluster alone, by the default of the first form on the cluster of the definitions (P4, P12).
   const full = preReviewWalks(text);
 
-  if (full.status !== 0) problems.push(`the walks of a pull request are not read: ${full.stdout.trim()}`);
+  if (full.status !== 0) problems.push(`the walks of the full pass are not read: ${full.stdout.trim()}`);
   else if (
     walksOfRun(full.outputs).join("; ") !==
     [
@@ -6798,12 +6771,12 @@ function preReviewWorkflowProblems(text: string): string[] {
       "demo high-contrast:light base",
     ].join("; ")
   ) {
-    problems.push(`a pull request walks ${walksOfRun(full.outputs).join("; ")}`);
+    problems.push(`the full pass walks ${walksOfRun(full.outputs).join("; ")}`);
   } else if (
     full.outputs.asked !==
     "--theme freelens:dark --theme freelens:light --theme high-contrast:dark --theme high-contrast:light --cluster definitions --cluster demo"
   ) {
-    problems.push(`a pull request asks the third form for ${full.outputs.asked}`);
+    problems.push(`the full pass asks the third form for ${full.outputs.asked}`);
   }
 
   // Each job of the walks runs only when the run asks a walk of it: its `if:`, read as a comparison of an output of the
@@ -6832,7 +6805,7 @@ function preReviewWorkflowProblems(text: string): string[] {
   }
   for (const job of ["first-form", "walk-definitions", "walk-demo"]) {
     if (full.status === 0 && !runsWith(job, full.outputs))
-      problems.push(`the job ${job} does not run on a pull request`);
+      problems.push(`the job ${job} does not run in the full pass`);
   }
   return problems;
 }
@@ -6840,7 +6813,7 @@ function preReviewWorkflowProblems(text: string): string[] {
 describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", () => {
   const workflow = readFileSync(join(root, PRE_REVIEW_WORKFLOW), "utf8");
 
-  it("runs dispatched and on a pull request of its own paths, walks the full pass in seven jobs, the walks of freelens on the cluster of the definitions in the one of the first form, and keeps its report 30 days", () => {
+  it("runs only when it is dispatched, walks the full pass in seven jobs, the walks of freelens on the cluster of the definitions in the one of the first form, and keeps its report 30 days", () => {
     expect(preReviewWorkflowProblems(workflow)).toEqual([]);
   });
 
@@ -7064,7 +7037,7 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
     [
       "a push",
       (text: string) =>
-        text.replace("on:\n  pull_request:", "on:\n  push:\n    branches:\n      - main\n  pull_request:"),
+        text.replace("on:\n  workflow_dispatch:", "on:\n  push:\n    branches:\n      - main\n  workflow_dispatch:"),
       /it starts on push/,
     ],
     [
@@ -7079,9 +7052,13 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
       /it starts on workflow_call; it does not start on workflow_dispatch/,
     ],
     [
-      "a pull request of any path",
-      (text: string) => text.replace("      - e2e/scripts/pre-review-reporter.mts\n", "      - e2e/**\n"),
-      /its pull requests are those that change .*e2e\/\*\*/,
+      "a pull request of its own path",
+      (text: string) =>
+        text.replace(
+          "on:\n  workflow_dispatch:",
+          "on:\n  pull_request:\n    paths:\n      - .github/workflows/pre-review.yaml\n  workflow_dispatch:",
+        ),
+      /it starts on pull_request/,
     ],
     [
       "a dispatch that walks less by default",
@@ -7137,8 +7114,8 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
     ],
     [
       "one group for every run",
-      (text: string) => text.replace(`  group: ${PRE_REVIEW_GROUP}`, "  group: pre-review"),
-      /its runs are in the group pre-review/,
+      (text: string) => text.replace("\nenv:\n", "\nconcurrency:\n  group: pre-review\n\nenv:\n"),
+      /its runs are in a group/,
     ],
     [
       "a job of the first form with no condition",
@@ -7278,7 +7255,7 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
     [
       "the sizes in every walk of a cluster",
       (text: string) => text.replace('elif [ "${theme}" = "${ordered[0]}" ]; then', "elif true; then"),
-      /a pull request walks .*definitions high-contrast:dark all; definitions high-contrast:light all/,
+      /the full pass walks .*definitions high-contrast:dark all; definitions high-contrast:light all/,
     ],
     [
       "the walks of freelens in jobs of a walk",
@@ -7287,17 +7264,792 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
           'if [ "${theme%%:*}" = freelens ]; then\n                first=',
           'if [ "${theme%%:*}" = none ]; then\n                first=',
         ),
-      /a pull request walks definitions freelens:dark all; definitions freelens:light base/,
+      /the full pass walks definitions freelens:dark all; definitions freelens:light base/,
     ],
     [
       "a third form asked for no cluster",
       (text: string) => text.replace('then asked="${asked} --cluster demo"; fi', "then :; fi"),
-      /a pull request asks the third form for .* --cluster definitions$/,
+      /the full pass asks the third form for .* --cluster definitions$/,
     ],
   ])("is refused with %s", (_case, change, error) => {
     const changed = change(workflow);
 
     expect(changed).not.toBe(workflow);
     expect(preReviewWorkflowProblems(changed).join("; ")).toMatch(error);
+  });
+});
+
+// The seconds from the apply of the fixtures in which their rows and their marks hold (SPEC-0004, "Notes and
+// deviations"), which the sessions of the Clusters and of the Machines read.
+const FIXTURE_WINDOW_SECONDS = 25 * 60;
+
+// The problems of the short scope of the integration tests, read as a file (SPEC-0002, "Notes and deviations"): the
+// steps that leave it alone in the full scope, the walk that its step of the tests leaves out, and its limits, which
+// must end its last session inside the window of the fixtures and its job after them.
+function shortScopeProblems(text: string): string[] {
+  const lines = text.split("\n");
+  const jobs = workflowKeys(lines.slice(lines.indexOf("jobs:") + 1));
+  const job = jobs.get("test-integration")?.block ?? [];
+  const steps = new Map(workflowSteps(job).map((step) => [step.get("name")?.value, step]));
+  const problems: string[] = [];
+  const full = "needs.night.outputs.scope == 'full'";
+
+  for (const name of [
+    "Apply the fixtures of every state again",
+    "Run the restricted session",
+    "Run the session of the large management cluster",
+  ]) {
+    if (steps.get(name)?.get("if")?.value !== `\${{ !cancelled() && ${full} }}`) {
+      problems.push(`the short scope runs the step ${name}`);
+    }
+  }
+  if (
+    !scriptOf(steps.get("Run integration tests")).includes(
+      "${{ needs.night.outputs.scope == 'short' && '--exclude integration/__tests__/pre-review.tests.ts' || '' }}",
+    )
+  ) {
+    problems.push("the short scope runs the walk of the pass");
+  }
+
+  // The seconds of a step in the short scope, from the limit that its command starts with.
+  const limitOf = (name: string): number => {
+    const script = scriptOf(steps.get(name));
+    const limit =
+      /^timeout \$\{\{ needs\.night\.outputs\.scope == 'short' && (\d+) \|\| \d+ \}\} /.exec(script) ??
+      /^timeout \$\{\{ needs\.night\.outputs\.scope == 'full' && \d+ \|\| (\d+) \}\} /.exec(script);
+
+    return limit === null ? Number.POSITIVE_INFINITY : Number(limit[1]);
+  };
+  const seconds = [
+    "Apply the fixtures of every state",
+    "Run integration tests",
+    "Run the session of the Machines",
+  ].reduce((sum, name) => sum + limitOf(name), 0);
+  const minutes = /^ {4}timeout-minutes: \$\{\{ needs\.night\.outputs\.scope == 'full' && 120 \|\| (\d+) \}\}$/m.exec(
+    job.join("\n"),
+  );
+
+  if (!(seconds + 60 <= FIXTURE_WINDOW_SECONDS)) {
+    problems.push(`the short scope may read the fixtures ${seconds} seconds after the start of their apply`);
+  }
+  if (minutes === null || Number(minutes[1]) * 60 < seconds) problems.push("the job of the short scope ends too early");
+  return problems;
+}
+
+// The workflows whose first job is the gate of their runs of the schedule, each with the minute and the hour of the two
+// entries of its schedule (TESTING.md, "What runs when") and the job that the gate alone holds back: it runs when the
+// gate says so, and on no other condition.
+const GATED_WORKFLOWS: Readonly<Record<string, { time: string; held: string }>> = {
+  "integration-tests.yaml": { time: "47 6", held: "test-integration" },
+  "test-environment.yaml": { time: "17 7", held: "fixtures" },
+};
+
+// The commit and the id of the run of the cases of the gate.
+const GATE_COMMIT = "0123456789abcdef0123456789abcdef01234567";
+const GATE_RUN_ID = "20000000002";
+
+// The gate of a workflow, its step `decide`, with the name and the lines of the job that holds it.
+function gateOf(text: string): { name: string; job: WorkflowKey; step: Map<string, WorkflowKey> } | undefined {
+  const lines = text.split("\n");
+
+  for (const [name, job] of workflowKeys(lines.slice(lines.indexOf("jobs:") + 1))) {
+    const step = workflowSteps(job.block).find((each) => each.get("id")?.value === "decide");
+
+    if (step !== undefined) return { name, job, step };
+  }
+  return undefined;
+}
+
+// The gate run by bash as a runner runs a step that names no shell (`bash -e`): the script itself, taken from the
+// workflow file, under a `gh` of the test in the place of the real one, a function of the shell that writes its
+// arguments to a file, one on a line, fails with no token, as the real one does in a run, and then does what the case
+// gives it: it prints the word that the filter of the request makes the real one print, how the run of the schedule
+// just before this one on the commit ended, its status when it has not ended, or none when there is no such run, or
+// something else, or nothing, or it fails. A `date` and a `git` of the test stand in the same way for the clock and
+// for git, which the gate does not read, and write their names to another file. The step takes its env from the
+// workflow as written, the token and the entry of the schedule that started the run, empty in a run that no entry
+// started, and the variables of the runner from the case.
+function gateRun(
+  workflow: string,
+  text: string,
+  run: { event: string; schedule?: string; gh: string },
+): { status: number | null; run: string | undefined; requests: string[]; others: string[]; stdout: string } {
+  const gate = gateOf(text);
+  const made = folder();
+  const read = (name: string) => (existsSync(join(made, name)) ? readFileSync(join(made, name), "utf8") : "");
+
+  writeFileSync(
+    join(made, "step.sh"),
+    [
+      "gh() {",
+      `  printf '%s\\n' "$@" >> "\${GH_REQUESTS}"`,
+      `  [ -n "\${GH_TOKEN}" ] || return 4`,
+      `  ${run.gh}`,
+      "}",
+      `date() { echo date >> "\${GATE_OTHERS}"; }`,
+      `git() { echo git >> "\${GATE_OTHERS}"; }`,
+      scriptOf(gate?.step),
+      "",
+    ].join("\n"),
+  );
+
+  const result = spawnSync("bash", ["-e", join(made, "step.sh")], {
+    encoding: "utf8",
+    env: {
+      PATH: process.env.PATH,
+      GITHUB_OUTPUT: join(made, "output"),
+      GITHUB_EVENT_NAME: run.event,
+      GITHUB_REPOSITORY: "freelensapp/freelens-capi-extension",
+      GITHUB_WORKFLOW_REF: `freelensapp/freelens-capi-extension/.github/workflows/${workflow}@refs/heads/main`,
+      GITHUB_SHA: GATE_COMMIT,
+      GITHUB_RUN_ID: GATE_RUN_ID,
+      GH_REQUESTS: join(made, "requests"),
+      GATE_OTHERS: join(made, "others"),
+      ...stepEnvOf(gate?.step, { "github.token": "token-of-the-test", "github.event.schedule": run.schedule ?? "" }),
+    },
+  });
+
+  return {
+    status: result.status,
+    run: /^run=(.*)$/m.exec(read("output"))?.[1],
+    requests: read("requests").split("\n").filter(Boolean),
+    others: read("others").split("\n").filter(Boolean),
+    stdout: result.stdout.trim(),
+  };
+}
+
+// The jobs that a job needs, written as one name on the line of the key, as a list in brackets there, or as items on
+// lines of their own.
+function neededBy(job: WorkflowKey): string[] {
+  const needs = workflowKeys(job.block).get("needs");
+
+  if (needs === undefined) return [];
+  if (needs.value === "needs:") return sequenceOf(needs);
+  return needs.value
+    .replace(/^\[(.*)\]$/, "$1")
+    .split(",")
+    .map((name) => name.trim().replace(/^(["'])(.*)\1$/, "$2"))
+    .filter(Boolean);
+}
+
+// The problems of the gate of a workflow of the long suites, read as a file (SPEC-0002, "Notes and deviations"): the
+// two entries of its schedule, at the minute and the hour given, that of every day but Monday and that of Monday, which
+// the gate knows by its last field; the permission of the job of the gate, which replaces those of the workflow and
+// lets it read the runs, and nothing else, since the job checks nothing out; a job with no condition and a step with
+// nothing but its name, its id, its script and its env, since a gate that is skipped gives no answer, and with no
+// answer the jobs that it holds back do not run, whatever started the run; its script in a literal block, `run: |`,
+// which the cases run as it is written: a runner gets a folded block, `run: >`, with its lines joined, another script;
+// the two variables that the step gives its script, the token of `gh` and the entry that started the run; what the
+// gate decided, which its job gives, which every other job reads, needing that job, since a job is given the answers
+// of the jobs that it needs alone, and which alone is the condition of the job given; no job with
+// `continue-on-error`, that of the gate included, since a run whose job failed would end in success, and the gate of
+// the next run of the schedule reads how this one ended; and no `defaults`, of the workflow or of a job, which may
+// give the steps another shell than the `bash -e` under which the cases run their scripts.
+function gateProblems(text: string, { time, held }: { time: string; held: string }): string[] {
+  const lines = text.split("\n");
+  const entries = sequenceOf(workflowKeys(workflowKeys(lines).get("on")?.block ?? []).get("schedule")).map((entry) =>
+    entry.replace(/^cron: /, "").replace(/^(["'])(.*)\1$/, "$2"),
+  );
+  const jobs = workflowKeys(lines.slice(lines.indexOf("jobs:") + 1));
+  const gate = gateOf(text);
+  const problems: string[] = [];
+
+  if (entries.join("; ") !== `${time} * * 0,2-6; ${time} * * 1`) {
+    problems.push(`the entries of its schedule are ${entries.join("; ") || "none"}`);
+  }
+  if (workflowKeys(lines).has("defaults")) problems.push("the workflow gives its steps defaults");
+  if (gate === undefined) return [...problems, "it has no gate"];
+
+  const keys = workflowKeys(gate.job.block);
+  const granted = keys.get("permissions");
+  const permissions = [
+    granted?.value.replace(/^permissions:$/, "") ?? "",
+    ...(granted?.block ?? []).filter(meaningful).map((line) => line.trim()),
+  ].filter(Boolean);
+  const more = [...gate.step]
+    .filter(([key]) => !["name", "id", "run", "env"].includes(key))
+    .map(([key, { value }]) => (key.startsWith(UNREADABLE) ? value : key));
+  const env = workflowKeys(gate.step.get("env")?.block ?? []);
+  const condition = workflowKeys(jobs.get(held)?.block ?? []).get("if")?.value;
+
+  if (permissions.join(" ") !== "actions: read") {
+    problems.push(`the job ${gate.name} has the permissions ${permissions.join(" ") || "of the workflow"}`);
+  }
+  if (keys.has("if")) problems.push(`the job ${gate.name} has a condition`);
+  if (more.length > 0) {
+    problems.push(`the gate has more than its name, its id, its script and its env: ${more.join(", ")}`);
+  }
+  if (gate.step.get("run")?.value !== "|") problems.push("the script of the gate is not a literal block");
+  if (env.get("GH_TOKEN")?.value !== "${{ github.token }}") problems.push("the gate gives gh no token of the run");
+  if (env.get("SCHEDULE")?.value !== "${{ github.event.schedule }}") {
+    problems.push("the gate does not read the entry that started the run");
+  }
+  if (workflowKeys(keys.get("outputs")?.block ?? []).get("run")?.value !== "${{ steps.decide.outputs.run }}") {
+    problems.push(`the job ${gate.name} does not give what the gate decided`);
+  }
+  for (const [name, job] of jobs) {
+    const reads = job.block.some((line) => meaningful(line) && line.includes(`needs.${gate.name}.outputs.run`));
+
+    if (workflowKeys(job.block).has("continue-on-error")) {
+      problems.push(`the job ${name} lets the run pass when it fails`);
+    }
+    if (workflowKeys(job.block).has("defaults")) problems.push(`the job ${name} gives its steps defaults`);
+    if (name !== gate.name && !neededBy(job).includes(gate.name)) {
+      problems.push(`the job ${name} does not need the job ${gate.name}`);
+    }
+    if (name !== gate.name && !reads) problems.push(`the job ${name} does not read what the gate decided`);
+  }
+  if (condition !== `\${{ needs.${gate.name}.outputs.run == 'true' }}`) {
+    problems.push(`the condition of the job ${held} is ${condition ?? "none"}`);
+  }
+  return problems;
+}
+
+// The last job of the integration workflow, the check that the branch rules require, with the lines of its job and
+// its one step, which reads how the job of the gate ended, what the gate decided and how the matrix ended.
+function requiredCheckOf(text: string): { job: WorkflowKey | undefined; step: Map<string, WorkflowKey> | undefined } {
+  const lines = text.split("\n");
+  const job = workflowKeys(lines.slice(lines.indexOf("jobs:") + 1)).get("integration-tests");
+
+  return {
+    job,
+    step: workflowSteps(job?.block ?? []).find((each) => each.get("name")?.value === "Check the result of the matrix"),
+  };
+}
+
+// The status with which that check ends: its script run by bash as a runner runs a step that names no shell
+// (`bash -e`), taken from the workflow file, with the env of its step as written, given how the job of the gate ended,
+// what the gate decided, nothing when it gave no answer, and how the matrix ended.
+function requiredCheckRun(text: string, run: { night: string; run: string; result: string }): number | null {
+  const { step } = requiredCheckOf(text);
+  const made = folder();
+
+  writeFileSync(join(made, "step.sh"), `${scriptOf(step)}\n`);
+  return spawnSync("bash", ["-e", join(made, "step.sh")], {
+    encoding: "utf8",
+    env: {
+      PATH: process.env.PATH,
+      ...stepEnvOf(step, {
+        "needs.night.result": run.night,
+        "needs.night.outputs.run": run.run,
+        "needs.test-integration.result": run.result,
+      }),
+    },
+  }).status;
+}
+
+// The problems of that check, read as a file: its step, with nothing but its name, its script and its env, since a
+// step under a condition may be skipped, one with `continue-on-error` passes when its script fails, and one that names
+// a shell may not stop at the first command that fails, as `bash -e` does; its script in a literal block, `run: |`,
+// which the cases run as it is written, where a runner gets a folded block, `run: >`, with its lines joined; the jobs
+// that it needs, that of the gate and the matrix, whose results it is given; and its condition, under which it runs
+// whatever those jobs did: with no such condition a job is skipped when one that it needs failed or was skipped.
+function requiredCheckProblems(text: string): string[] {
+  const { job, step } = requiredCheckOf(text);
+  const problems: string[] = [];
+
+  if (job === undefined) return ["the workflow has no job integration-tests"];
+  if (step === undefined) problems.push("the job has no step that checks the result of the matrix");
+
+  const more = [...(step ?? [])]
+    .filter(([key]) => !["name", "run", "env"].includes(key))
+    .map(([key, { value }]) => (key.startsWith(UNREADABLE) ? value : key));
+
+  if (more.length > 0) problems.push(`its step has more than its name, its script and its env: ${more.join(", ")}`);
+  if (step !== undefined && step.get("run")?.value !== "|") {
+    problems.push("the script of its step is not a literal block");
+  }
+
+  const needed = neededBy(job);
+  const condition = workflowKeys(job.block)
+    .get("if")
+    ?.value.replace(/^\$\{\{\s*(.*?)\s*\}\}$/, "$1");
+
+  for (const name of ["night", "test-integration"]) {
+    if (!needed.includes(name)) problems.push(`the job does not need the job ${name}`);
+  }
+  if (condition !== "always()") problems.push(`the condition of the job is ${condition ?? "none"}`);
+  return problems;
+}
+
+// A case of the gate: the event of the run, the days of the entry that started it, none in a run that names no entry,
+// and what the `gh` of the test does; then whether the gate lets the rest run, whether it asked `gh`, and what it says.
+type GateCase = [string, { event: string; days?: string; gh: string }, { run: string; asked: boolean; says: string }];
+
+describe("the workflows of the long suites", () => {
+  const workflowOf = (name: string) => readFileSync(join(root, ".github/workflows", name), "utf8");
+  const integration = workflowOf("integration-tests.yaml");
+
+  it("keep the last session of the short scope inside the window of the fixtures, with no walk, no restricted session and no large management cluster", () => {
+    expect(shortScopeProblems(integration)).toEqual([]);
+  });
+
+  it.each([
+    [
+      "a longer step of the tests",
+      (text: string) => text.replace("'full' && 1500 || 840 }}", "'full' && 1500 || 960 }}"),
+      /may read the fixtures 1560 seconds after/,
+    ],
+    [
+      "an apply with no limit",
+      (text: string) =>
+        text.replace(
+          "run: timeout ${{ needs.night.outputs.scope == 'short' && 180 || 0 }} pnpm e2e:fixtures:up all",
+          "run: pnpm e2e:fixtures:up all",
+        ),
+      /may read the fixtures Infinity seconds after/,
+    ],
+    [
+      "a shorter job",
+      (text: string) => text.replace("'full' && 120 || 30 }}", "'full' && 120 || 20 }}"),
+      /the job of the short scope ends too early/,
+    ],
+    [
+      "the walk",
+      (text: string) => text.replace("--exclude integration/__tests__/pre-review.tests.ts", ""),
+      /the short scope runs the walk/,
+    ],
+    [
+      "the restricted session",
+      (text: string) =>
+        text.replace(
+          "- name: Run the restricted session\n        if: ${{ !cancelled() && needs.night.outputs.scope == 'full' }}",
+          "- name: Run the restricted session\n        if: ${{ !cancelled() }}",
+        ),
+      /the short scope runs the step Run the restricted session/,
+    ],
+  ])("are refused with %s in the short scope", (_case, change, error) => {
+    const changed = change(integration);
+
+    expect(changed).not.toBe(integration);
+    expect(shortScopeProblems(changed).join("; ")).toMatch(error);
+  });
+
+  it("run the real project at night and by hand alone, never on a push or on a pull request", () => {
+    const text = workflowOf("test-environment.yaml");
+    const lines = text.split("\n");
+    const jobs = workflowKeys(lines.slice(lines.indexOf("jobs:") + 1));
+
+    expect(workflowKeys(jobs.get("real-project")?.block ?? []).get("if")?.value).toBe(
+      "${{ needs.night.outputs.run == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}",
+    );
+  });
+
+  it("gate the runs of their schedule by the commit: two entries at one hour, that of every day but Monday and that of Monday, a first job that may read the runs and nothing else, that job and its step under no condition, its script a literal block, given the token and the entry that started the run, every other job needing that job and reading what it decided, the job that it holds back running when it says so and on no other condition, no job that lets the run pass when it fails, and no defaults for the steps, of the workflow or of a job", () => {
+    for (const [name, gated] of Object.entries(GATED_WORKFLOWS)) {
+      expect({ name, problems: gateProblems(workflowOf(name), gated) }).toEqual({ name, problems: [] });
+    }
+  });
+
+  it.each([
+    [
+      "one entry for every day",
+      (text: string) =>
+        text.replace("    - cron: 47 6 * * 0,2-6\n    - cron: 47 6 * * 1\n", "    - cron: 47 6 * * *\n"),
+      /the entries of its schedule are 47 6 \* \* \*$/,
+    ],
+    [
+      "an entry of Monday at another hour",
+      (text: string) => text.replace("    - cron: 47 6 * * 1\n", "    - cron: 47 5 * * 1\n"),
+      /the entries of its schedule are 47 6 \* \* 0,2-6; 47 5 \* \* 1$/,
+    ],
+    [
+      "an entry of the other days that starts a run on Monday too",
+      (text: string) => text.replace("    - cron: 47 6 * * 0,2-6\n", "    - cron: 47 6 * * *\n"),
+      /the entries of its schedule are 47 6 \* \* \*; 47 6 \* \* 1$/,
+    ],
+    [
+      "no entry of Monday",
+      (text: string) => text.replace("    - cron: 47 6 * * 1\n", ""),
+      /the entries of its schedule are 47 6 \* \* 0,2-6$/,
+    ],
+    [
+      "a job of the gate with no permission of its own",
+      (text: string) => text.replace("    permissions:\n      actions: read\n\n", ""),
+      /the job night has the permissions of the workflow/,
+    ],
+    [
+      "a permission to write",
+      (text: string) =>
+        text.replace("    permissions:\n      actions: read\n", "    permissions:\n      actions: write\n"),
+      /the job night has the permissions actions: write/,
+    ],
+    [
+      "no token for gh",
+      (text: string) => text.replace("          GH_TOKEN: ${{ github.token }}\n", ""),
+      /the gate gives gh no token of the run/,
+    ],
+    [
+      "no entry given to the script",
+      (text: string) => text.replace("          SCHEDULE: ${{ github.event.schedule }}\n", ""),
+      /the gate does not read the entry that started the run/,
+    ],
+    [
+      "an output that is not what the gate decided",
+      (text: string) => text.replace("      run: ${{ steps.decide.outputs.run }}\n", "      run: true\n"),
+      /the job night does not give what the gate decided/,
+    ],
+    [
+      "tests that run whatever the gate decided",
+      (text: string) =>
+        text.replace("    needs: night\n    if: ${{ needs.night.outputs.run == 'true' }}\n", "    needs: night\n"),
+      /the job test-integration does not read what the gate decided/,
+    ],
+    [
+      "tests that do not need the job of the gate",
+      (text: string) =>
+        text.replace(
+          "    needs: night\n    if: ${{ needs.night.outputs.run == 'true' }}\n",
+          "    if: ${{ needs.night.outputs.run == 'true' }}\n",
+        ),
+      /^the job test-integration does not need the job night$/,
+    ],
+    [
+      "a last job that does not need the job of the gate",
+      (text: string) =>
+        text.replace("    needs:\n      - night\n      - test-integration\n", "    needs:\n      - test-integration\n"),
+      /^the job integration-tests does not need the job night$/,
+    ],
+    [
+      "tests that run when the gate says no",
+      (text: string) =>
+        text.replace(
+          "    if: ${{ needs.night.outputs.run == 'true' }}\n",
+          "    if: ${{ needs.night.outputs.run == 'false' }}\n",
+        ),
+      /^the condition of the job test-integration is \$\{\{ needs\.night\.outputs\.run == 'false' \}\}$/,
+    ],
+    [
+      "a step of the gate that a run started by hand skips",
+      (text: string) =>
+        text.replace("        id: decide\n", "        id: decide\n        if: github.event_name == 'schedule'\n"),
+      /^the gate has more than its name, its id, its script and its env: if$/,
+    ],
+    [
+      "a job of the gate that a run started by hand skips",
+      (text: string) =>
+        text.replace("    name: reason to run\n", "    name: reason to run\n    if: github.event_name == 'schedule'\n"),
+      /^the job night has a condition$/,
+    ],
+    [
+      "a script of the gate in a folded block",
+      (text: string) => text.replace("        id: decide\n        run: |\n", "        id: decide\n        run: >\n"),
+      /^the script of the gate is not a literal block$/,
+    ],
+    [
+      "a job of the gate that lets the run pass when it fails",
+      (text: string) =>
+        text.replace("    name: reason to run\n", "    name: reason to run\n    continue-on-error: true\n"),
+      /^the job night lets the run pass when it fails$/,
+    ],
+    [
+      "tests that let the run pass when they fail",
+      (text: string) =>
+        text.replace(
+          "    needs: night\n    if: ${{ needs.night.outputs.run == 'true' }}\n",
+          "    needs: night\n    if: ${{ needs.night.outputs.run == 'true' }}\n    continue-on-error: true\n",
+        ),
+      /^the job test-integration lets the run pass when it fails$/,
+    ],
+    [
+      "a last job that lets the run pass when it fails",
+      (text: string) =>
+        text.replace(
+          "      - test-integration\n    if: always()\n",
+          "      - test-integration\n    if: always()\n    continue-on-error: true\n",
+        ),
+      /^the job integration-tests lets the run pass when it fails$/,
+    ],
+    [
+      "a default shell for the steps of the job of the gate",
+      (text: string) =>
+        text.replace(
+          "    name: reason to run\n",
+          "    name: reason to run\n    defaults:\n      run:\n        shell: bash {0}\n",
+        ),
+      /^the job night gives its steps defaults$/,
+    ],
+    [
+      "a default shell for the step of the last job",
+      (text: string) =>
+        text.replace(
+          "      - test-integration\n    if: always()\n",
+          "      - test-integration\n    if: always()\n    defaults:\n      run:\n        shell: bash {0}\n",
+        ),
+      /^the job integration-tests gives its steps defaults$/,
+    ],
+    [
+      "a default shell for every step of the workflow",
+      (text: string) =>
+        text.replace(
+          "permissions:\n  contents: read\n",
+          "permissions:\n  contents: read\n\ndefaults:\n  run:\n    shell: bash {0}\n",
+        ),
+      /^the workflow gives its steps defaults$/,
+    ],
+    ["a step that decides under no id", (text: string) => text.replace("        id: decide\n", ""), /it has no gate/],
+  ])("are refused at their gate with %s", (_case, change, error) => {
+    const changed = change(integration);
+
+    expect(changed).not.toBe(integration);
+    expect(gateProblems(changed, GATED_WORKFLOWS["integration-tests.yaml"]).join("; ")).toMatch(error);
+  });
+
+  it("hold the same gate, and no other workflow has one", () => {
+    const at = join(root, ".github/workflows");
+    const gates = readdirSync(at)
+      .map((name) => ({ name, gate: gateOf(readFileSync(join(at, name), "utf8")) }))
+      .filter(({ gate }) => gate !== undefined);
+
+    expect(gates.map(({ name }) => name).sort()).toEqual(Object.keys(GATED_WORKFLOWS).sort());
+    expect(new Set(gates.map(({ gate }) => scriptOf(gate?.step))).size).toBe(1);
+  });
+
+  // What the gate says of the run of the schedule just before this one on the commit, the word that `gh` gave it, and
+  // of what it decided.
+  const last = (word: string, run: boolean) =>
+    `The last earlier run of the schedule on ${GATE_COMMIT}: ${word}: run=${run}`;
+  const unread = "The earlier runs of the schedule could not be read: run=true";
+  const cases: GateCase[] = [
+    [
+      "run in a run of the schedule when no earlier one ran on the commit",
+      { event: "schedule", days: "0,2-6", gh: "echo none" },
+      { run: "true", asked: true, says: last("none", true) },
+    ],
+    [
+      "do not run when the run of the schedule just before on the commit ended in success",
+      { event: "schedule", days: "0,2-6", gh: "echo success" },
+      { run: "false", asked: true, says: last("success", false) },
+    ],
+    // Every other way in which a run ends.
+    ...["failure", "cancelled", "timed_out", "skipped", "neutral", "action_required", "stale", "startup_failure"].map(
+      (how): GateCase => [
+        `run when the run of the schedule just before on the commit ended in ${how}`,
+        { event: "schedule", days: "0,2-6", gh: `echo ${how}` },
+        { run: "true", asked: true, says: last(how, true) },
+      ],
+    ),
+    // Every status of a run that has not ended: it is still going, or it waits.
+    ...["in_progress", "queued", "waiting", "requested", "pending"].map(
+      (status): GateCase => [
+        `run when the run of the schedule just before on the commit has not ended and is ${status}`,
+        { event: "schedule", days: "0,2-6", gh: `echo ${status}` },
+        { run: "true", asked: true, says: last(status, true) },
+      ],
+    ),
+    [
+      "run when gh prints nothing",
+      { event: "schedule", days: "0,2-6", gh: ":" },
+      { run: "true", asked: true, says: last("", true) },
+    ],
+    // What is not success: a word that begins as success does, the same word in other letters, the status of a run that
+    // has ended, the null of a filter that gives no word, and a page in the place of an answer of the API.
+    ...["successful", "Success", "completed", "null", "<!doctype html>"].map(
+      (word): GateCase => [
+        `run when gh prints ${word}, which is not success`,
+        { event: "schedule", days: "0,2-6", gh: `echo '${word}'` },
+        { run: "true", asked: true, says: last(word, true) },
+      ],
+    ),
+    [
+      "run when the entry of Monday started the run, whatever gh would print, and do not call gh",
+      { event: "schedule", days: "1", gh: "echo success" },
+      { run: "true", asked: false, says: "The entry of Monday started the run: run=true" },
+    ],
+    [
+      "decide by the run just before in a run of the schedule that names no entry, and do not take it for one of the entry of Monday",
+      { event: "schedule", gh: "echo success" },
+      { run: "false", asked: true, says: last("success", false) },
+    ],
+    [
+      "run when they are started by hand, and do not call gh",
+      { event: "workflow_dispatch", gh: "echo success" },
+      { run: "true", asked: false, says: "" },
+    ],
+    [
+      "run on a push, and do not call gh",
+      { event: "push", gh: "echo success" },
+      { run: "true", asked: false, says: "" },
+    ],
+    [
+      "run on a pull request, and do not call gh",
+      { event: "pull_request", gh: "echo success" },
+      { run: "true", asked: false, says: "" },
+    ],
+    [
+      "run when gh fails",
+      { event: "schedule", days: "0,2-6", gh: `echo '{"message":"Not Found"}'; return 1` },
+      { run: "true", asked: true, says: unread },
+    ],
+    [
+      "run when gh fails after it printed success",
+      { event: "schedule", days: "0,2-6", gh: "echo success; return 1" },
+      { run: "true", asked: true, says: unread },
+    ],
+  ];
+
+  it.each(cases)("%s", (_case, run, expected) => {
+    for (const [name, { time }] of Object.entries(GATED_WORKFLOWS)) {
+      const schedule = run.days === undefined ? undefined : `${time} * * ${run.days}`;
+      const ran = gateRun(name, workflowOf(name), { event: run.event, schedule, gh: run.gh });
+
+      expect({ name, status: ran.status, run: ran.run, asked: ran.requests.length > 0, says: ran.stdout }).toEqual({
+        name,
+        status: 0,
+        ...expected,
+      });
+    }
+  });
+
+  it("ask the Actions API for the runs of the schedule of their own file on the commit, a hundred a page, and take from those before the run itself how the last one ended, or its status when it has not ended, or none", () => {
+    for (const [name, { time }] of Object.entries(GATED_WORKFLOWS)) {
+      const ran = gateRun(name, workflowOf(name), {
+        event: "schedule",
+        schedule: `${time} * * 0,2-6`,
+        gh: "echo none",
+      });
+
+      expect({ name, requests: ran.requests }).toEqual({
+        name,
+        requests: [
+          "api",
+          `repos/freelensapp/freelens-capi-extension/actions/workflows/${name}/runs?event=schedule&head_sha=${GATE_COMMIT}&per_page=100`,
+          "--jq",
+          `[.workflow_runs[] | select(.id < ${GATE_RUN_ID})] | max_by(.id) | .conclusion // .status // "none"`,
+        ],
+      });
+    }
+  });
+
+  it("ask for the runs in every status, naming none, so that a run that is still going or waiting is read", () => {
+    for (const [name, { time }] of Object.entries(GATED_WORKFLOWS)) {
+      const ran = gateRun(name, workflowOf(name), {
+        event: "schedule",
+        schedule: `${time} * * 0,2-6`,
+        gh: "echo in_progress",
+      });
+
+      expect({
+        name,
+        asked: ran.requests.length > 0,
+        status: ran.requests.filter((each) => each.includes("status=")),
+      }).toEqual({ name, asked: true, status: [] });
+    }
+  });
+
+  it("read no clock and no git, whatever started the run and whatever gh answers", () => {
+    for (const [name, { time }] of Object.entries(GATED_WORKFLOWS)) {
+      for (const run of [
+        { event: "schedule", schedule: `${time} * * 0,2-6`, gh: "echo none" },
+        { event: "schedule", schedule: `${time} * * 0,2-6`, gh: "echo success" },
+        { event: "schedule", schedule: `${time} * * 0,2-6`, gh: "echo in_progress" },
+        { event: "schedule", schedule: `${time} * * 0,2-6`, gh: "return 1" },
+        { event: "schedule", schedule: `${time} * * 1`, gh: "echo success" },
+        { event: "workflow_dispatch", gh: "echo success" },
+      ]) {
+        const ran = gateRun(name, workflowOf(name), run);
+
+        expect({ name, run, status: ran.status, others: ran.others }).toEqual({ name, run, status: 0, others: [] });
+      }
+    }
+  });
+
+  it("need the gate and the matrix in the last job of the integration workflow, the check that the branch rules require, which runs whatever they did, in a step with nothing but its name, its script, a literal block, and its env", () => {
+    expect(requiredCheckProblems(integration)).toEqual([]);
+  });
+
+  it.each([
+    [
+      "a last job that is skipped when the matrix failed or was skipped",
+      (text: string) => text.replace("      - test-integration\n    if: always()\n", "      - test-integration\n"),
+      /^the condition of the job is none$/,
+    ],
+    [
+      "a last job that runs only when the jobs before it succeeded",
+      (text: string) =>
+        text.replace("      - test-integration\n    if: always()\n", "      - test-integration\n    if: success()\n"),
+      /^the condition of the job is success\(\)$/,
+    ],
+    [
+      "a last job that does not need the matrix",
+      (text: string) => text.replace("    needs:\n      - night\n      - test-integration\n", "    needs: night\n"),
+      /^the job does not need the job test-integration$/,
+    ],
+    [
+      "a last job that does not need the job of the gate",
+      (text: string) =>
+        text.replace("    needs:\n      - night\n      - test-integration\n", "    needs: [test-integration]\n"),
+      /^the job does not need the job night$/,
+    ],
+    [
+      "a last job with no step that checks the result",
+      (text: string) => text.replace("      - name: Check the result of the matrix\n", "      - name: Pass\n"),
+      /^the job has no step that checks the result of the matrix$/,
+    ],
+    [
+      "a step that passes when its script fails",
+      (text: string) =>
+        text.replace(
+          "      - name: Check the result of the matrix\n",
+          "      - name: Check the result of the matrix\n        continue-on-error: true\n",
+        ),
+      /^its step has more than its name, its script and its env: continue-on-error$/,
+    ],
+    [
+      "a step that a run of the schedule skips",
+      (text: string) =>
+        text.replace(
+          "      - name: Check the result of the matrix\n",
+          "      - name: Check the result of the matrix\n        if: github.event_name != 'schedule'\n",
+        ),
+      /^its step has more than its name, its script and its env: if$/,
+    ],
+    [
+      "a step whose shell does not stop at the first command that fails",
+      (text: string) =>
+        text.replace(
+          "      - name: Check the result of the matrix\n",
+          "      - name: Check the result of the matrix\n        shell: bash {0}\n",
+        ),
+      /^its step has more than its name, its script and its env: shell$/,
+    ],
+    [
+      "a script of its step in a folded block",
+      (text: string) =>
+        text.replace(
+          "      - name: Check the result of the matrix\n        run: |\n",
+          "      - name: Check the result of the matrix\n        run: >\n",
+        ),
+      /^the script of its step is not a literal block$/,
+    ],
+  ])("are refused at the check that the branch rules require with %s", (_case, change, error) => {
+    const changed = change(integration);
+
+    expect(changed).not.toBe(integration);
+    expect(requiredCheckProblems(changed).join("; ")).toMatch(error);
+  });
+
+  it.each([
+    ["every job of the matrix succeeded", { night: "success", run: "true", result: "success" }],
+    ["the gate skipped the matrix in a run of the schedule", { night: "success", run: "false", result: "skipped" }],
+  ])("pass the check that the branch rules require when %s", (_case, run) => {
+    expect(requiredCheckRun(integration, run)).toBe(0);
+  });
+
+  it.each([
+    ["a job of the matrix failed", { night: "success", run: "true", result: "failure" }],
+    ["a job of the matrix was cancelled", { night: "success", run: "true", result: "cancelled" }],
+    ["the matrix was skipped in a run that the gate let through", { night: "success", run: "true", result: "skipped" }],
+    ["the matrix failed in a run that the gate stopped", { night: "success", run: "false", result: "failure" }],
+    ["the matrix succeeded in a run that the gate stopped", { night: "success", run: "false", result: "success" }],
+    ["the gate gave no answer", { night: "success", run: "", result: "skipped" }],
+    ["the job of the gate failed and gave no answer", { night: "failure", run: "", result: "skipped" }],
+    ["the job of the gate failed after it stopped the run", { night: "failure", run: "false", result: "skipped" }],
+    [
+      "the job of the gate was cancelled after it stopped the run",
+      { night: "cancelled", run: "false", result: "skipped" },
+    ],
+  ])("fail the check that the branch rules require when %s", (_case, run) => {
+    expect(requiredCheckRun(integration, run)).toBe(1);
   });
 });

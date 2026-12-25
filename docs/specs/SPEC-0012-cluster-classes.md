@@ -3146,3 +3146,14 @@ For the review of M2:
   of a control plane (SPEC-0011, P10).
 - Whether the tree gains a door from the node of a class to the page of the
   class, which no approved rule gives it (P7).
+
+Amended on 2026-12-23 (SPEC-0002, "Notes and deviations", which keeps the
+decision of the maintainer apart from what was decided while implementing it), as
+SPEC-0009 is: a pull request of this spec that reads the time of the walk, of
+the restricted session or of the step of the tests with the walk reads it in a
+run of the full scope of `integration-tests.yaml` started by hand on its
+branch, and what it runs on the real project in a run of
+`test-environment.yaml` started the same way. A new session goes to the short
+scope only if that scope stays within about ten minutes with it, and inside the
+window of its one apply; else it goes to the full scope (TESTING.md, "What runs
+when"). The other sentences of this spec stay as approved.

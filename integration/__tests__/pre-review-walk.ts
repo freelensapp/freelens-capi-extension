@@ -1198,12 +1198,12 @@ export async function checkEntry(
         ...partsProblems([...parts.values()]).map((problem) => `${where}: ${problem}`),
       ]);
     }
-    // The tooltip of each cell that is cut, at the small size of P12, in the suite of a pull request as under the
+    // The tooltip of each cell that is cut, at the small size of P12, in the integration workflow as under the
     // command: the window is made that wide for the entry, once, and given back after, the resize of a column being
-    // the one check that the suite leaves out (P10). Each cell is judged as its window of rows is drawn, and a cell
-    // that is cut is hovered on the element that cuts it, as the sessions read a tooltip (`tooltipLines`); a cell
-    // with none is a cell with an empty tooltip. The rule counts the cells that it judged, and writes under
-    // "Measured" how many were cut.
+    // the one check that the workflow leaves out (P10). Each cell is judged as its window of rows is drawn, and a cell
+    // that is cut is hovered on the element that cuts it, as the sessions read a tooltip (`tooltipLines`); a cell with
+    // none is a cell with an empty tooltip. The rule counts the cells that it judged, and writes under "Measured" how
+    // many were cut.
     if (has("tooltips")) {
       const window = target.session.window;
       const size = window.viewportSize() ?? { width: options.width, height: 900 };
@@ -1857,7 +1857,7 @@ export async function expandRootEntry(frame: Frame): Promise<void> {
 
 // The records of a walk under the command (P13): the file that `TEST_PRE_REVIEW_RECORDS` names, in the folder of the
 // theme, with the variable the walk knows that it runs under the command, which photographs and makes the check of the
-// resize; none in the suite of a pull request.
+// resize; none in the integration workflow.
 export function recordsFile(): string | undefined {
   return process.env.TEST_PRE_REVIEW_RECORDS || undefined;
 }

@@ -16,8 +16,8 @@
 //    case fails at its end with every problem. It asserts the value of no mark: those belong to the sessions of the
 //    views.
 // 3. The resize of a column, the screenshots and the sizes run under the command of the pass alone, `pnpm pre-review`,
-//    with the records of the walk: in the suite of a pull request the walk takes none, in the theme of its profile, at
-//    1280 by 900 (P4, P10, P12, P13).
+//    with the records of the walk: in the integration workflow, whose full scope runs the walk (SPEC-0007, "Notes and
+//    deviations"), it takes none, in the theme of its profile, at 1280 by 900 (P4, P10, P12, P13).
 // 4. Last, the check of "Safety": no request of the frames that is not a GET, to any group and on any path of the host
 //    of the frame, but `POST /api/metrics` (`writesOfAnyGroup`), and every object of the fixtures at the version that
 //    it had before the walk.
@@ -72,22 +72,23 @@ const VIEWPORT = { width: 1280, height: 900 };
 // The minutes after the apply of the fixtures within which the marks of a state in flight hold (P6; R9).
 const WINDOW_MINUTES = 25;
 
-// The limits of the places fit the step of the tests of the integration workflow together (P4; F7). The step has 1500
-// seconds, which is also the window of the marks of the fixtures, so it cannot grow. It took 931 of them in CI before
-// the Machines of SPEC-0008, 206 of them the places of the walk, and 890 on a workstation with the cases and the
-// entries of the Machines, 243 of them the places and 311 the cases of the restricted session. The places share 15
-// minutes, each a minute and a share of the rest by its number of entries, eight places and 103 entries since the set
-// `rollout-states` and the three sets of a control plane added their details and their trees, two entries each
-// (SPEC-0009, P14; SPEC-0011, P16): the page of the Clusters 72 s, where that run, with 95 entries, took 15; the
-// details of a Cluster 186, where it took 45 for 27 entries; the panel 80, 20; the tree 206, 78, and 87 in CI, for 32;
-// the details of a node 96, 12; the overview 76, 20; the page of the Machines 76, 34; the details of a Machine 104, 20:
-// each more than one and a half times its measure, with the time of one entry more for each that its place gains. The
-// limits rest on that run with 95 entries until a run with the 103 is measured, whose seconds for each place this
-// comment then records (SPEC-0009, "Notes and deviations"; SPEC-0011, "Notes and deviations"). With 900 seconds for the
-// places, the sessions before and after the walk must end within 600, which those of the step no longer did together,
-// 725 in CI before the cases 16 to 19 of the restricted session: that session, the longest of them, runs in a step of
-// its own of the workflow, which leaves it out of this one, and the session of the Machines in another (SPEC-0008,
-// "Notes and deviations"; docs/development/TESTING.md, "Continuous integration").
+// The limits of the places fit the step of the tests of the integration workflow together (P4; F7), in its full scope,
+// the one that runs the walk. The step has 1500 seconds, which is also the window of the marks of the fixtures, so it
+// cannot grow. It took 931 of them in CI before the Machines of SPEC-0008, 206 of them the places of the walk, and 890
+// on a workstation with the cases and the entries of the Machines, 243 of them the places and 311 the cases of the
+// restricted session. The places share 15 minutes, each a minute and a share of the rest by its number of entries,
+// eight places and 103 entries since the set `rollout-states` and the three sets of a control plane added their details
+// and their trees, two entries each (SPEC-0009, P14; SPEC-0011, P16): the page of the Clusters 72 s, where that run,
+// with 95 entries, took 15; the details of a Cluster 186, where it took 45 for 27 entries; the panel 80, 20; the tree
+// 206, 78, and 87 in CI, for 32; the details of a node 96, 12; the overview 76, 20; the page of the Machines 76, 34;
+// the details of a Machine 104, 20: each more than one and a half times its measure, with the time of one entry more
+// for each that its place gains. The limits rest on that run with 95 entries until a run with the 103 is measured,
+// whose seconds for each place this comment then records (SPEC-0009, "Notes and deviations"; SPEC-0011, "Notes and
+// deviations"). With 900 seconds for the places, the sessions before and after the walk must end within 600, which
+// those of the step no longer did together, 725 in CI before the cases 16 to 19 of the restricted session: that
+// session, the longest of them, runs in a step of its own of the workflow, which leaves it out of this one, and the
+// session of the Machines in another (SPEC-0008, "Notes and deviations"; docs/development/TESTING.md, "Continuous
+// integration").
 const PLACES_SECONDS = 15 * 60;
 
 // The seconds that one entry may still take once its place stops opening entries: the longest wait of the readers of

@@ -1,15 +1,16 @@
 name: Test environment
 
-# The two tiers of the test environment (docs/development/TESTING.md): the fixtures on the definitions alone,
-# read back as their files, and the real project, brought up, checked, brought up again, tried by the tests of
-# the real tier and by the sessions of the real tier in Freelens dev, on each release of Freelens of the integration
-# tests, and taken down. They run when what they run changes, on main, and every night, when an image that a pinned
-# manifest names by its tag may have moved. What they run includes the main process and the shared modules,
-# src/main and src/common, which the tests and the sessions of the real tier load, the view, src/renderer, and the
-# build that makes the extension that the sessions install, vite.config.mjs and build, the unit tests of the sources
-# left out, and the sessions of the real tier and what they import (SPEC-0004, P33, "Notes and deviations"). The paths
-# start both jobs of the workflow, the fixtures too. Nothing of the private state of the scripts, a kubeconfig above
-# all, leaves the runner.
+# The two tiers of the test environment (docs/development/TESTING.md): the fixtures on the definitions alone, read back
+# as their files, and the real project, brought up, checked, brought up again, tried by the tests of the real tier and
+# by the sessions of the real tier in Freelens dev, on each release of Freelens of the integration tests, and taken
+# down. The fixtures run on every push to main, on a pull request that changes a path below, at night and when the
+# workflow is started by hand. The real project, about a quarter of an hour, runs at night on main, when an image that a
+# pinned manifest names by its tag may have moved too, and when the workflow is started by hand, never on a push or on a
+# pull request: the repositories of the organization share the hosted runners, twenty jobs at a time
+# (docs/development/TESTING.md, "What runs when"; SPEC-0004, P33, "Notes and deviations"). The paths were chosen for
+# both jobs: the sources, src/main, src/common and src/renderer, the build and the sessions of the real tier are what
+# the real project runs, so a pull request that starts this workflow through them is one whose branch may need the real
+# project, started by hand. Nothing of the private state of the scripts, a kubeconfig above all, leaves the runner.
 
 on:
   push:
@@ -60,15 +61,73 @@ on:
       - vitest.integration-real-project.config.ts
       - vitest.real-project.config.ts
   schedule:
-    - cron: 17 3 * * *
+    - cron: 17 7 * * 0,2-6
+    - cron: 17 7 * * 1
   workflow_dispatch: {}
 
 permissions:
   contents: read
 
 jobs:
+  # The gate: for a run of the schedule it decides whether the jobs whose
+  # condition reads its answer run. The schedule has two entries. A run that
+  # the entry of Monday started always runs them, for what changes outside the
+  # repository. A run that the other entry started skips them only when the
+  # run of the schedule of this workflow just before it on the same commit,
+  # the one with the highest id below its own, has ended in success. So a run
+  # that did not succeed is followed by one that tries again, and a run that
+  # is still going or waiting has not succeeded. The gate asks the Actions API
+  # what was tried and reads no clock, because GitHub starts a scheduled run
+  # later than its entry, by hours on some days. It reads only the runs before
+  # this one, `.id <` its id, so a run started again does not read the runs
+  # that came after it. A run that skipped the jobs ends in success: it
+  # skipped them because the run just before it had ended in success. When the
+  # request to the API fails, the jobs run. The gate holds back no run started
+  # by hand, and no run of a push or of a pull request.
+  night:
+    name: reason to run
+
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 5
+
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+
+    # What the gate needs, to read the runs. It replaces the permissions of the
+    # workflow for this job, which checks nothing out.
+    permissions:
+      actions: read
+
+    steps:
+      - name: Decide
+        id: decide
+        run: |
+          run=true
+          if [ "${GITHUB_EVENT_NAME}" = schedule ]; then
+            if [ "${SCHEDULE##* }" = 1 ]; then
+              echo "The entry of Monday started the run: run=${run}"
+            else
+              file="${GITHUB_WORKFLOW_REF%@*}"
+              if last=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${file##*/}/runs?event=schedule&head_sha=${GITHUB_SHA}&per_page=100" --jq "[.workflow_runs[] | select(.id < ${GITHUB_RUN_ID})] | max_by(.id) | .conclusion // .status // \"none\""); then
+                if [ "${last}" = success ]; then
+                  run=false
+                fi
+                echo "The last earlier run of the schedule on ${GITHUB_SHA}: ${last}: run=${run}"
+              else
+                echo "The earlier runs of the schedule could not be read: run=${run}"
+              fi
+            fi
+          fi
+          echo "run=${run}" >> "${GITHUB_OUTPUT}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCHEDULE: ${{ github.event.schedule }}
+
   fixtures:
     name: test environment fixtures
+
+    needs: night
+    if: ${{ needs.night.outputs.run == 'true' }}
 
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -90,8 +149,8 @@ jobs:
         shell: bash
         run: echo "pnpm_cache_dir=$(pnpm store path)" >> ${GITHUB_ENV}
 
-      # The job of the real project saves this cache, under the same key: restored alone here, so that the two jobs,
-      # which run side by side, do not both save it.
+      # The job of the real project saves this cache, under the same key, at night and in a run started by hand: restored
+      # alone here, so that the two jobs, which run side by side there, do not both save it.
       - name: Use pnpm cache
         uses: actions/cache/restore@v6
         with:
@@ -144,6 +203,10 @@ jobs:
   real-project:
     name: "test environment real project with Freelens ${{ matrix.freelens_version }}"
 
+    # At night and in a run started by hand alone.
+    needs: night
+    if: ${{ needs.night.outputs.run == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+
     # One job for each release of Freelens of the integration tests (integration-tests.yaml), each with the real
     # project of its own, its tests of the real tier, and Freelens dev at its release, built as the integration tests
     # build it, for the sessions of the real tier (SPEC-0004, P33).
@@ -159,13 +222,6 @@ jobs:
     # and 22 when its sessions waited their polls of 10 minutes.
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-
-    # A new push to a pull request cancels the jobs of the real project that still run for it, each release in a group
-    # of its own, so that the jobs of a run do not cancel each other. The runs of main and of the night each have
-    # groups of their own, and none is cancelled.
-    concurrency:
-      group: ${{ github.event_name == 'pull_request' && format('test-environment-real-project-pr-{0}-{1}', github.event.pull_request.number, matrix.freelens_version) || format('test-environment-real-project-run-{0}-{1}', github.run_id, matrix.freelens_version) }}
-      cancel-in-progress: true
 
     env:
       DO_NOT_TRACK: "1"

@@ -2509,3 +2509,16 @@ For the review of M2, three points that this spec does not settle:
   resources, the root hold a few groups of the domain (kit, `docs/design.md`,
   "Navigation"). SPEC-0008, P10 stands until that review, or until the spec
   that passes the handful proposes the groups.
+
+Amended on 2026-12-23 (SPEC-0002, "Notes and deviations", which keeps the
+decision of the maintainer apart from what was decided while implementing it): the
+walk, the restricted session and the sessions of the real tier run at night on
+`main` and when they are started by hand, no longer on a pull request. So a
+pull request of this spec that reads the time of a place of the walk or of a
+step of those sessions reads it in a run of the full scope of
+`integration-tests.yaml` started by hand on its branch, and the session on the
+real project in a run of `test-environment.yaml` started the same way. A new
+session in Freelens goes to the short scope only if that scope stays within
+about ten minutes with it, and inside the window of its one apply; else it goes
+to the full scope (TESTING.md, "What runs when"). The other sentences of this
+spec stay as approved.

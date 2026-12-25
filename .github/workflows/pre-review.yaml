@@ -9,23 +9,14 @@ name: Pre-review pass
 # the second form, against Freelens dev that the job started with the theme of the walk in its profile. Every job uploads
 # the folder of its walks whatever they did, and the last job writes the report from those folders with the third form,
 # given the walks that the run asked, and keeps the report and the screenshots as an artifact for 30 days (P13). It runs
-# when it is dispatched, with the themes, the clusters and whether to leave out the sessions of the views beside the
-# walks, the full pass by default, and on a pull request that changes it or the command; never on a push, a tag or a
-# schedule. It writes to the cluster of the definitions alone, through the scripts, and to the demo cluster nothing
+# only when it is dispatched, with the themes, the clusters and whether to leave out the sessions of the views beside
+# the walks, the full pass by default; never on a pull request, a push, a tag or a schedule, since its seven jobs hold
+# the hosted runners that the repositories of the organization share for about 40 minutes (SPEC-0007, "Notes and
+# deviations"). It writes to the cluster of the definitions alone, through the scripts, and to the demo cluster nothing
 # ("Safety"). No artifact holds the private state of the scripts, a profile or a main log; the log of a job prints the
 # main log of Freelens dev and the profile that it seeds, with its paths, as the workflows of its models do.
 
 on:
-  pull_request:
-    branches:
-      - "**"
-    paths:
-      - .github/workflows/pre-review.yaml
-      - e2e/scripts/pre-review.mts
-      - e2e/scripts/pre-review-command.mts
-      - e2e/scripts/pre-review-report.mts
-      - e2e/scripts/pre-review-reporter.mts
-      - e2e/scripts/pre-review-run.mts
   workflow_dispatch:
     inputs:
       themes:
@@ -43,12 +34,6 @@ on:
 
 permissions:
   contents: read
-
-# A new push to a pull request cancels the run that still runs for it; a dispatched run has a group of its own, and none
-# is cancelled.
-concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('pre-review-pr-{0}', github.event.pull_request.number) || format('pre-review-run-{0}', github.run_id) }}
-  cancel-in-progress: true
 
 env:
   # The release of Freelens of the pass, the one of the matrix of the integration tests, by its tag (P17).
@@ -69,8 +54,8 @@ jobs:
       asked: ${{ steps.walks.outputs.asked }}
 
     steps:
-      # The inputs of a dispatch, or the full pass on a pull request, which has none (P4). This step and those of the last
-      # job run with `shell: bash`, which sets pipefail, as their unit cases run them. The themes in the order of the
+      # The inputs of the dispatch, or the full pass where one is left empty (P4). This step and those of the last job
+      # run with `shell: bash`, which sets pipefail, as their unit cases run them. The themes in the order of the
       # command, each name in the order in which it was first given, its dark variant before its light one (P2): the
       # walks of freelens on the cluster of the definitions go to the job of the first form, every other to a job of a
       # walk. The first walk that the run asks of each cluster takes the small and the large sizes, and every other the
@@ -986,7 +971,7 @@ jobs:
     name: pre-review report
 
     # Whatever the walks did (P4): a walk that was asked and that no folder holds is a walk that the environment failed.
-    # Not in a cancelled run, which a new push to its pull request replaces.
+    # Not in a cancelled run.
     needs:
       - walks
       - first-form

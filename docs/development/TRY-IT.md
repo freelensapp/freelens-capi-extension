@@ -487,10 +487,10 @@ opened", the states that no walk reaches, with the test that proves each;
 the marks; "For human judgment", what the review looks at; and "Decisions
 under the delegation", the decisions of the specs of the milestone approved
 under the delegation, each with the link to its spec, for the maintainer to
-confirm. For the review of a milestone the pass runs in CI, and its report and
-its screenshots are an artifact of that run, kept 30 days, which is brought to
-the maintainer at the review of M1 on a private page; the review then follows
-the walks above with the report in hand.
+confirm. For the review of a milestone the pass runs in CI, in a run started by
+hand, and its report and its screenshots are an artifact of that run, kept 30
+days, which is brought to the maintainer at the review of M1 on a private page;
+the review then follows the walks above with the report in hand.
 
 ## Take it down
 

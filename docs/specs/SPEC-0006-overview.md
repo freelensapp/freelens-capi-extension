@@ -5006,3 +5006,12 @@ of the themes with the table of "Why" as it is now.
   the planted write of the session of the overview failed where it should, in
   the run of the branch of those screenshots. The spec has no other manual
   check.
+- Amended on 2026-12-23 (SPEC-0002, "Notes and deviations", which keeps the
+  decision of the maintainer apart from what was decided while implementing it),
+  for P17 and P19: the session of the large management cluster keeps its step of its
+  own, in the full scope of the integration workflow alone, at night and by hand;
+  so do the cases of the overview with a restricted identity; the session of the
+  overview and that of the controllers run in both scopes; and
+  `overview-real.tests.ts` runs in the job of the real project at night and by
+  hand, no longer on a pull request that changes one of its paths. The view and
+  the sessions of this spec change nothing.

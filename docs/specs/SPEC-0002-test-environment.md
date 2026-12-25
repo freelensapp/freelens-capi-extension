@@ -108,7 +108,8 @@ the pre-review pass, which has a spec of its own at the end of M1.
 - **CI.** The integration workflow of the template applies the definitions
   and the fixtures to its kind cluster. A job with the real project runs when
   the scripts of the environment, the pins or the toolchain change, on
-  `main`, and every night.
+  `main`, and every night; as amended on 2026-12-23, at night and by hand
+  alone ("Notes and deviations").
 - **Safety.** The scripts write only to the kind cluster they created and to
   the containers of its workload clusters. They refuse a context whose API
   server is not local. Downloads are checked against their pinned digests
@@ -584,6 +585,83 @@ fixtures, and the jobs of CI of the two tiers.
   `spec.paused` a patch set, and the third at rest with percentages and the
   bounds of the autoscaler, with its row in the table of the states of
   TESTING.md, "The fixtures" (SPEC-0009, "Changes to the approved specs").
+- Decided by the maintainer on 2026-12-23, amending "CI" above and what later
+  specs say of when a suite runs. The hosted runners are shared by every
+  repository of the organization, twenty jobs at a time, and the long suites
+  started on every push to `main` and on pull requests, those of the bots
+  included, and held them for 15 to 40 minutes a run. So:
+  - on a pull request and on a push to `main` only short tests run: the unit
+    tests, and a short test in Freelens on a kind cluster with the definitions
+    and the fixtures, about ten minutes at most;
+  - the suites that need the real project, and the long sessions, run at night
+    on `main` and when someone starts them by hand: before a release, and on the
+    branch of an update of Cluster API before it is merged;
+  - the pass before a milestone review runs in its workflow only when it is
+    started by hand (SPEC-0007, P4).
+- Decided while implementing on 2026-12-23, and not by the maintainer, to apply
+  the decision above:
+  - `integration-tests.yaml` keeps one file and one required check, "integration
+    tests", with two scopes. The short scope, on a pull request and on a push to
+    `main`, is every session of `pnpm test:integration` but the walk of the pass
+    and the restricted session, then the session of the Machines. The full
+    scope, at night and by hand unless the input `scope` asks for the short one,
+    is every session, in the order and under the limits that it had. The walk,
+    the second apply of the fixtures, the restricted session and the session of
+    the large management cluster are what the short scope leaves out, since they
+    took 19.3 of the 30.6 minutes of a run: 5.6, 3.6, 7.8 and 2.3;
+  - the short scope applies the fixtures once, so its last session reads them
+    inside the 25 minutes that their rows hold by the limits of its steps: 180,
+    840 and 420 seconds, 1440 of 1500 from the start of the apply. A unit case
+    holds the sum (`test/environment.test.ts`);
+  - `test-environment.yaml` keeps its job of the fixtures on a push to `main` and
+    on the pull requests that its paths select, and runs its job of the real
+    project at night and by hand alone, so its concurrency group, which only a
+    pull request used, is gone;
+  - the entries of the schedules are at 06:47 and at 07:17 UTC, two in each
+    workflow, one for Monday and one for the other days. GitHub starts a
+    scheduled run later than its entry, by hours on some days, so the hour of an
+    entry is when a run is due and not when it starts, and a first job, which
+    decides for a run of the schedule whether the rest of the workflow runs,
+    reads no clock. A run that the entry of Monday started always runs the rest,
+    for what changes outside the repository. A run that the other entry started
+    skips the rest only when the run of the schedule of the same workflow just
+    before it on the same commit, the one with the highest id below its own, has
+    ended in success, which the job asks the Actions API of GitHub. In every
+    other case the rest runs: with no such run, with one that failed, was
+    cancelled, timed out or ended in any other way, with one that is still going
+    or waiting, and when the request to the API fails. So a commit of `main` is
+    tried by the first run of the schedule that sees it, whenever that run
+    starts. After a run of the schedule that did not succeed, the next one runs
+    the rest again, and so on until one succeeds or `main` moves, also after a
+    run of the entry of Monday that failed on a commit that had passed. While
+    the last run of the schedule on a commit has ended in success, the runs of
+    the other entry skip the rest, each short and green, and the entry of Monday
+    still runs it. A run that skipped the rest ends in success, and it skipped
+    because the run just before it had ended in success. So, as long as nobody
+    starts an old run again, a row of successes starts with a run that ran the
+    rest. A run that is still going, or waiting for a runner, has not succeeded,
+    so a run that starts in the meantime runs the rest. The list that the job
+    asks can lack a run created in the last few seconds: a run may then not see
+    one created a few seconds before it, and reads the one before that. When the
+    request does not return within the limit of the job, 5 minutes, the job is
+    stopped: the rest does not run in that run, which does not end in success,
+    so the next run of the schedule tries again. Only the runs before a run are
+    read, so one that is started again does not read the runs that came after
+    it. Only runs of the schedule are read, so a run started by hand, which
+    always runs the rest, is not counted either way (TESTING.md, "What runs
+    when"). Start again the last run of the schedule, not an older one: a run
+    reads only the run just before it. Unit cases run the script of the first
+    job with a `gh` of their own (`test/environment.test.ts`);
+  - the long suites are due by hand as well on the branch of an update of the
+    operator of Cluster API or of a component of the test environment, and
+    before the merge of a change to what only they prove (TESTING.md, "What runs
+    when");
+  - this departs from the kit (`docs/testing.md`, "What runs when"), which runs
+    on a pull request the suites that the changed files reach, and every suite on
+    `main`: a fault that only the long suites find shows with the first run of
+    the schedule after the merge, unless they were started by hand on the
+    branch. TESTING.md, "What runs when", says when that is due, and how to run
+    them on a workstation.
 - Amended by SPEC-0011, while implementing P16: three more sets written by
   hand, `control-plane-remediating`, `control-plane-single` and
   `control-plane-external-etcd`, each of one Cluster in a namespace of its

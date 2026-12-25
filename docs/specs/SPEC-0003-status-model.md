@@ -2654,3 +2654,10 @@ second, and reads `src/common/parsers/` too.
   MachineDeployments, their MachineSets and their Machines, with
   `src/common/status/fixtures.test.ts`; no rule changes, and the rows read the
   rules as they are (SPEC-0009, "Changes to the approved specs").
+- Amended on 2026-12-23 (SPEC-0002, "Notes and deviations", which keeps the
+  decision of the maintainer apart from what was decided while implementing it):
+  the job of the real project, which runs S7, runs at night on `main` and when it
+  is started by hand, and no longer on a pull request that changes the code that
+  the test loads: those paths start the job of the fixtures alone. A change to
+  the status model that S7 proves has that workflow started by hand on its branch
+  (TESTING.md, "What runs when"). The test does not change.

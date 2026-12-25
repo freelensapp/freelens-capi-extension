@@ -2224,3 +2224,20 @@ in a light theme; the others ran after it ("The planted runs", above).
   check of Safety on `727f061` and the eleven others on `main` at `473fb1a`.
   The manual checks of "Tests", "At the review of M2", stay with that review.
   The spec has no other manual check.
+- Amended on 2026-12-23 (SPEC-0002, "Notes and deviations", which keeps the
+  decision of the maintainer apart from what was decided while implementing it):
+  the session of the Machines keeps its step of its own in both scopes of the
+  integration workflow. The second apply of the fixtures before it is in the full
+  scope alone. In the short scope, on a pull request and on a push to `main`,
+  the session reads the one apply, whose rows hold for the same 25 minutes: the
+  apply has a limit of 180 seconds there, the step of the tests, without the
+  walk, 840, and this session 420, 1440 of the 1500 from the start of the apply.
+  The session is expected to need no apply of its own for what it reads, since
+  the sessions before it undo what they write on the fixtures; no run had shown
+  it when this was written. A step of the tests that its limit cuts may leave
+  them as it changed them, and the session may then fail as well, in a run that
+  is red already. In five runs of December 2026 its step took 36 to 65 seconds
+  in CI, the measure that the note on its step awaited, and the restricted
+  session 326 to 477. The restricted session, its cases 16 to 19 among them, and
+  the entries of the Machines in the walk run in the full scope alone, and
+  `machines-real.tests.ts` in the job of the real project at night and by hand.
