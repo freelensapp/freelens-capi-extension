@@ -80,7 +80,7 @@ objects so:
   That nothing of the control plane sets the condition back is an inference of
   SPEC-0011, fact 6, from those lines, and not a line that says so. The
   deprecated `EtcdClusterHealthy` stays `True`
-  (`workload_cluster_conditions.go:55-57`).
+  (`workload_cluster_conditions.go:56-58`).
 - Every other condition and counter is the one of `healthy`.
 
 ## The times
@@ -95,8 +95,11 @@ MachineDeployment, the Cluster has its `WorkersAvailable` and its
 `WorkerMachinesReady` from its first status, the time of its
 `WorkerMachinesUpToDate`, `23:48:29`; its `Available` turns `True` with the
 last of its gates, `ControlPlaneAvailable`, at `23:49:30`
-(`cluster_controller_status.go:1167-1225`); and its `ScalingUp` aggregates the
-control plane alone, `False` with it at `23:48:34`
+(`cluster_controller_status.go:1167-1225`); its `RollingOut` and its
+`ScalingDown` are `False` from that first status too, when no part reports
+either yet, and its control plane, which does later, has them `False`
+(`cluster_controller_status.go:905-927`, `1053-1081`); and its `ScalingUp`
+aggregates the control plane alone, `False` with it at `23:48:34`
 (`cluster_controller_status.go:962-1000`). On the cluster of the definitions
 the API server writes the creation of every object at the apply.
 

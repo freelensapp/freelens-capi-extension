@@ -78,14 +78,13 @@ const WINDOW_MINUTES = 25;
 // on a workstation with the cases and the entries of the Machines, 243 of them the places and 311 the cases of the
 // restricted session. The places share 15 minutes, each a minute and a share of the rest by its number of entries,
 // eight places and 103 entries since the set `rollout-states` and the three sets of a control plane added their details
-// and their trees, two entries each (SPEC-0009, P14; SPEC-0011, P16): the page of the Clusters 72 s, where that run,
-// with 95 entries, took 15; the details of a Cluster 186, where it took 45 for 27 entries; the panel 80, 20; the tree
-// 206, 78, and 87 in CI, for 32; the details of a node 96, 12; the overview 76, 20; the page of the Machines 76, 34;
-// the details of a Machine 104, 20: each more than one and a half times its measure, with the time of one entry more
-// for each that its place gains. The limits rest on that run with 95 entries until a run with the 103 is measured,
-// whose seconds for each place this comment then records (SPEC-0009, "Notes and deviations"; SPEC-0011, "Notes and
-// deviations"). With 900 seconds for the places, the sessions before and after the walk must end within 600, which
-// those of the step no longer did together, 725 in CI before the cases 16 to 19 of the restricted session: that
+// and their trees, two entries each (SPEC-0009, P14; SPEC-0011, P16). Two runs in CI measured the 103, in December
+// 2026, 242 seconds for the eight places together and 334: the page of the Clusters 72 s, where they took 15 and 23;
+// the details of a Cluster 186, 40 and 66; the panel 80, 17 and 29; the tree 206, 84 and 98; the details of a node 96,
+// 11 and 17; the overview 76, 23 and 27; the page of the Machines 76, 36 and 47; the details of a Machine 104, 16 and
+// 27: each limit more than one and a half times the slower (SPEC-0011, "Notes and deviations"). The step took 521 and
+// 746 seconds in them. With 900 seconds for the places, the sessions before and after the walk must end within 600,
+// which those of the step no longer did together, 725 in CI before the cases 16 to 19 of the restricted session: that
 // session, the longest of them, runs in a step of its own of the workflow, which leaves it out of this one, and the
 // session of the Machines in another (SPEC-0008, "Notes and deviations"; docs/development/TESTING.md, "Continuous
 // integration").

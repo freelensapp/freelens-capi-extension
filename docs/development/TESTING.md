@@ -659,11 +659,11 @@ of the host on the fixtures of every state (SPEC-0008, "Tests", "In Freelens,
 on the definitions and the fixtures"; `AGENTS.md`, "Workflows", says what each
 of its cases checks). It expects what
 `integration/__tests__/machine-expectations.ts` writes by hand: the default
-order of the 62 Machines of the 27 sets that hold some, the rows of the sets
-whose Machines it opens, `healthy`, `machine-without-node`, `provisioning`,
-`deleting`, `machine-states`, `control-plane-remediating`,
-`control-plane-single`, `control-plane-external-etcd` and `rollout-states`, and,
-of the details, the tone of the time left of the certificates, the state of each
+order of the 62 Machines of the 27 sets that hold some, the rows of nine of
+these sets, `healthy`, `machine-without-node`, `provisioning`, `deleting`,
+`machine-states`, `control-plane-remediating`, `control-plane-single`,
+`control-plane-external-etcd` and `rollout-states`, and, of the details, the
+tone of the time left of the certificates, the state of each
 stage of a deletion and the lines of the Pods that hold a drain; the Cluster and
 the Role of every row it compares with the Machines that it reads back from the
 cluster through the scripts, every other cell of every row, 62 of 27 sets, the
@@ -1021,15 +1021,13 @@ outside the window. P12 lists those screenshots.
   its version. The places, eight with the two of the Machines, share 15 minutes
   of the 25 of the step, 13 while they were six, each a minute and a share by
   its number of entries, each limit more than one and a half times what the
-  place took in the last run measured, which had 95 entries, eight fewer than
-  the 103 of the walk since the set `rollout-states` and the three sets of a
-  control plane, until a run with the 103 is measured (SPEC-0009, "Notes and
-  deviations"; SPEC-0011, "Notes and deviations"), 243 seconds for the eight
-  together on a workstation; with them the other sessions of the step
+  place took in the slower of the two runs in CI that measured the 103 entries
+  of the walk, 334 seconds for the eight together, and 242 in the other
+  (SPEC-0011, "Notes and deviations"); with them the other sessions of the step
   have 600 seconds, which is why the restricted session runs in a step of its
-  own ("Continuous integration"): a place opens no entry once it
-  is 30 seconds from its limit, names those that it did not open, and fails,
-  and one place at a time drives the frame.
+  own ("Continuous integration"): a place opens no entry once it is 30 seconds
+  from its limit, names those that it did not open, and fails, and one place at
+  a time drives the frame.
   In the integration workflow, whose full scope alone runs it ("What runs
   when"), it runs in the theme of the profile, at 1280 by 900, the window 1024
   px wide for the rule of the tooltips of an entry and given back after, and
@@ -1458,7 +1456,13 @@ keeps the limits that the next section gives, and 120 minutes for its job.
   72 of them, and reads the sets of `healthy` and of `paused`, which hold no
   mark of the window. Its limit is more than one and a half times those 311
   seconds, and the 326 to 477 that the step took in five runs in CI, in
-  December 2026. After it, another step runs the session of the large management
+  December 2026. With the three sets of SPEC-0011 and the 103 entries of the
+  walk, two runs of that month took 521 and 746 seconds for the step of the
+  tests, of its 1500, 38 and 59 for the session of the Machines, of its 900,
+  369 and 509 for the restricted session, of its 900, the 509 with a case that
+  failed, and 87 and 138 for the session of the large management cluster, of its
+  2100 (SPEC-0011, "Notes and deviations"). After the restricted session,
+  another step runs the session of the large management
   cluster ("The large management cluster of the session of the overview") under
   `timeout 2100`, the 25 minutes of the hooks of the session, which apply and
   remove its 3,607 objects, with the start of the app and the session, which its

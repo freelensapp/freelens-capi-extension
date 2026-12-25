@@ -1839,8 +1839,8 @@ logged by either process:
   the Kamaji extension. On the page of the Machines, with the namespaces of
   every state selected, it checks the titles of the ten columns, the rows in the
   default order of the list, `DEFAULT_ORDER` of `machine-expectations.ts`, the
-  rows of the sets whose Machines it opens against `EXPECTED_MACHINES`, written
-  by hand, the Role, the Node with its mark Gone, the Version with its mark, the
+  rows of the sets that `EXPECTED_MACHINES` writes by hand against it, the Role,
+  the Node with its mark Gone, the Version with its mark, the
   word of the Condition and the activities, each Progressing in a tone that its
   word allows, or Blocked in the tone of a warning where the expectation names
   it so, with the Status that `EXPECTED_STATUSES` writes for it, a table of
@@ -2383,7 +2383,7 @@ told by what it opens. The session of the Machines decides with
 `machines-checks.ts`, which also gives it the rows that the model and the cells
 of `src/common/views/` give the objects read back from the cluster
 (`modelRows`), and expects what `machine-expectations.ts` writes by
-hand: the names of the set of P9, the rows of the sets whose Machines it opens,
+hand: the names of the set of P9, the rows of the sets of `EXPECTED_MACHINES`,
 their Statuses, in a table of their own,
 the default order of the list, and, of the details, the tone of the time left
 of the certificates, the state of each stage of a deletion and the lines of the

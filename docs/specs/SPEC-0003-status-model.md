@@ -1579,9 +1579,12 @@ its Cluster: when the capture falls within them, the case moves the
 creation of the Cluster back by 30 minutes, the one field it changes. A
 view that reads a set applied with its times moved to the present, as the
 sessions of SPEC-0004 do, reads it within those 30 minutes, where the floor
-of P2 keeps every activity whose start the project wrote within its
-threshold, and with it the tone of progress: the rows say what the sets
-give after them. Each state names its folder of `integration/fixtures/`.
+of P2 keeps every activity that is Progressing, Deleting and a pause apart,
+and whose start the project wrote, within its threshold, and with it the
+tone of progress, while one that is Blocked, as the Remediating of
+`control-plane-single`, has the tone of a warning whatever its start (P31):
+the rows say what the sets give after them. Each state names its folder of
+`integration/fixtures/`.
 
 | State of the fixture                                                                  | Object                                                                                              | The fixture has                                                                                                                                                                                                                                                                                                                                                                                | Health                                                                                                                           | Tone of the health                                                                                                                                                                                             | Activities                                                                                                                                                                                                                                                                                                             | Marks and notes                                                                                                                                      |
 | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2405,8 +2408,10 @@ second, and reads `src/common/parsers/` too.
     missing. The Cluster of `paused` was paused with nothing in flight, so
     Paused is all it does; a Cluster paused during a rollout shows its other
     activities Blocked with no feature of the project turned on, and no row
-    shows a Blocked activity, which the views say (SPEC-0004). The scripts can
-    capture it as they capture `paused`, from the Cluster of `rolling-out`.
+    shows an activity that a pause blocks, which the views say (SPEC-0004):
+    what is Blocked in the rows is the Remediating of `control-plane-single`,
+    for a remediation that cannot be started (P21). The scripts can capture it
+    as they capture `paused`, from the Cluster of `rolling-out`.
   - A Healthy MachineDeployment that scales down: not needed by the views, and
     not a state that the sets can hold: the Machine that it deletes turns
     `Ready` `False` within a second of its deletion, as `scaling-down` shows,
