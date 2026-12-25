@@ -35,7 +35,7 @@ import { UNREAD_WORDS } from "../../common/views/cluster-details";
 import { objectAddressOf } from "../../common/views/details-address";
 import { controlPlaneStatusSection } from "../../common/views/node-details";
 import { providersLines } from "../../common/views/providers";
-import { namespaceRead, readOnceAt } from "../../common/views/read-state";
+import { isLoaded, namespaceRead, readOnceAt } from "../../common/views/read-state";
 import { isKubeadmControlPlane } from "../../common/views/references";
 import { KubeadmControlPlane } from "../api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { storeKey } from "../reads/page-reads";
@@ -102,16 +102,20 @@ export interface ControlPlanePageReads {
 // Why the page shows no object of a kind that it reads in a namespace: still loading, not selected in the filter, or
 // held back; undefined for a namespace that it read. A load that fails in one namespace holds the kind back in every
 // namespace of the load, and empties those whose list failed alone, and the reload of a watch that fails empties none,
-// so an object of the kind in the store proves that its namespace was read (SPEC-0004, P25, "Notes and deviations"). A
-// kind with no store has nothing to read.
+// so an object of the kind in the store proves that its namespace was read (SPEC-0004, P25, "Notes and deviations"),
+// while the page counts that namespace as loaded, as it does for the rows: the store keeps the objects of a namespace
+// that the filter drops too, over which the hold lasts until the next load of the kind ends. A kind with no store has
+// nothing to read.
 function notReadYet(index: ContextIndex, kind: ReadKind, namespace: string): ControlPlaneDrawerState | undefined {
   if (kind.store === undefined) return undefined;
 
-  const read = namespaceRead(index.objects.reads, storeKey(kind.store), namespace).state;
+  const { reads } = index.objects;
+  const key = storeKey(kind.store);
+  const read = namespaceRead(reads, key, namespace).state;
 
   if (read === "outside") return { state: "outside", namespace };
   if (read === "held") {
-    const proven = kind.store.items.some((item) => item.getNs() === namespace);
+    const proven = isLoaded(reads, key, namespace) && kind.store.items.some((item) => item.getNs() === namespace);
 
     return proven ? undefined : { state: "held", of: kind, namespace };
   }

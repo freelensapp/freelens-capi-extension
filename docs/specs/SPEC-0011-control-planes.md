@@ -3308,13 +3308,16 @@ milestone:
   is not there any more: what it showed is kept until the details close.", or,
   when its Cluster stops naming it, "No Cluster that the view read names this
   <Kind> any more: what it showed is kept until the details close.". The
-  sentence on a load that failed is said while the store of the kind holds no
-  object of the namespace: one that it holds proves that the namespace was read,
-  and the details then say which of the cases of P7 the address is. The sentence
-  on a cluster that does not serve the KubeadmControlPlanes is said also when
-  the definitions could not be read, as the page says of the Clusters then
-  (SPEC-0004, P20): the host registers the kinds that the discovery of the
-  cluster lists.
+  sentence on a load that failed is said unless the store of the kind holds an
+  object of the namespace and the page counts the namespace as loaded, which
+  together prove that it was read: the details then say which of the cases of P7
+  the address is. The store of the host keeps the objects of a namespace that
+  the filter drops, so the details of a control plane of such a namespace say
+  that sentence while a hold over it lasts, until the next load of the kind
+  ends, and then that the namespace is not selected. The sentence on a cluster
+  that does not serve the KubeadmControlPlanes is said also when the definitions
+  could not be read, as the page says of the Clusters then (SPEC-0004, P20): the
+  host registers the kinds that the discovery of the cluster lists.
 - **A Cluster whose reference names another kind of Cluster API.** The API
   server takes any kind in `spec.controlPlaneRef` of a Cluster: the definition
   asks for a kind, a name and a group of a valid form, and the webhook for this

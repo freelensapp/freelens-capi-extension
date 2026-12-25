@@ -1047,6 +1047,54 @@ describe("the details of the extension (SPEC-0011, P7, Pull requests, 1; SPEC-00
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
   });
 
+  // The store of the host keeps the objects of a namespace that the filter drops, which the page counts as loaded no
+  // more: they do not prove that it read them, while the hold over that namespace lasts, until the next load ends.
+  it.each([
+    [
+      "KubeadmControlPlane",
+      KUBEADM_ADDRESS,
+      { dropped: HEALTHY, refused: KAMAJI, of: "kubeadmControlPlanes" },
+      refusal("kubeadmcontrolplanes", KAMAJI, GROUP),
+      `The KubeadmControlPlanes of the namespace ${HEALTHY} could not be read, and are held back until a load of them ends well.`,
+    ],
+    [
+      "KamajiControlPlane",
+      KAMAJI_ADDRESS,
+      { dropped: KAMAJI, refused: HEALTHY, of: "clusters" },
+      refusal("clusters", HEALTHY),
+      `The Clusters of the namespace ${KAMAJI}, which name the control planes of other providers, could not be read, and are held back until a load of them ends well.`,
+    ],
+  ] as const)(
+    "never say that a %s is gone once the filter drops its namespace while a refusal in another one holds back what tells it (SPEC-0004, P25)",
+    async (_kind, address, { dropped, refused, of }, failure, words) => {
+      const stores = serving();
+      const store = stores[of];
+
+      if (store === undefined) throw new Error(`The stub serves no ${of}.`);
+      hold(stores, BOTH);
+      store.set(store.items.filter((item) => item.getNs() === dropped));
+      select([HEALTHY, KAMAJI]);
+      render(pageOf(detailsParam(address)));
+      store.failures = [failure];
+      await loadEvery([HEALTHY, KAMAJI]);
+      await loadEvery([HEALTHY, KAMAJI], ["KamajiControlPlane"]);
+
+      expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
+
+      act(() => select([refused]));
+
+      expect(screen.queryByTestId("capi-details-gone")).toBeNull();
+      expect(screen.getByTestId("capi-details-not-read").textContent).toBe(words);
+
+      store.failures = [failure];
+      await loadEvery([refused]);
+
+      expect(screen.getByTestId("capi-details-outside").textContent).toBe(
+        `The namespace ${dropped} is not selected in the namespace filter, so the page has not read it.`,
+      );
+    },
+  );
+
   it("show the error view of the host in the details alone when they throw, leave the list, and show the details of another control plane once it is opened, the boundary being keyed by the address", async () => {
     const metadata = Renderer.Component.KubeObjectMeta.getMockImplementation();
 
