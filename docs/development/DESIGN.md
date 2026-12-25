@@ -120,12 +120,12 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   namespace, their room coming from the Status, whose sentences are cut and
   whole in their tooltip, from the name and from the Cluster (SPEC-0010,
   "Notes and deviations", the widths of the list). The list of the
-  MachineDeployments, of ten columns too, departs from both the same way: its
-  Replicas and its Up to date have the bases of their titles and give their
-  room first after the namespace, as the counters of the MachinePools do, by
-  the method of those two lists and not yet by a measure of its own in the app
-  (SPEC-0009, "Notes and deviations", the widths of the list). Each cell is
-  one line: the marks of a cell sit side by side,
+  MachineDeployments, of ten columns too, departs from both the same way, by a
+  measure of its own in the app, and nothing scrolls sideways in a window
+  1024 px wide: its Replicas and its Up to date have the bases of their titles
+  and give their room first after the namespace, as the counters of the
+  MachinePools do (SPEC-0009, "Notes and deviations", the widths of the list).
+  Each cell is one line: the marks of a cell sit side by side,
   with its notes after them, each part a quarter of an em after the one before
   it, a spinner of a part that waits for its inputs among the notes, all at the
   middle of the line, what does not fit is cut with an ellipsis, and the

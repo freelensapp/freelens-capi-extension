@@ -2649,12 +2649,30 @@ under the delegation for M2, each for the review of the milestone:
   id `up-to-date` and sorts by `upToDate`.
 - **The widths of the list.** Written by the method of the lists of the Machines
   and of the MachinePools (SPEC-0008 and SPEC-0010, "Notes and deviations", the
-  widths of the list), and not measured yet, which "The lists" asks of this pull
-  request, in Freelens 2.1.0 on the fixtures: the bases add up to 63.25em, where
-  a row has 63.3em at 1280 px, and the minimums to 44.5em, where a row has 45em
-  at 1024 px (`src/renderer/pages/machine-deployments-page.module.scss`). Up to
-  date is the column that no other list has. This note records the measure when
-  it is made.
+  widths of the list), then measured on 2026-12-25 in Freelens 2.1.0, as "The
+  lists" asks of this pull request, on the 24 MachineDeployments of the
+  fixtures: in both themes at windows 1280 and 1024 px wide, sorted by Cluster,
+  the default, and in the dark one at 1600 px, sorted by Version. The measure
+  changed no width, and nothing scrolls sideways in the three windows. The bases
+  add up to 63.25em, what a row has at 1280 px, where each column is at its
+  basis; the minimums add up to 44.5em, 7 px under what a row has at 1024 px,
+  where each column is at its minimum but the Activity and the Condition, a
+  little over theirs. At 1280 px every title is whole but Namespace, and so are
+  the counters, the versions, the ages, the word of each health, and "Available"
+  in the Status. At 1024 px the titles Namespace, Replicas and Up to date are
+  cut, and of the counters only those of the MachineDeployment with no status,
+  `N/A/2`; the versions, the ages, Healthy and Unknown are still whole, and
+  Unhealthy, Degraded and "Available" lose their last letters. Of the marks of
+  the Activity, Idle is whole at both, and Unknown at 1280 px. The names, the
+  namespaces and the names of the Clusters are cut at both, whole in their
+  tooltip, as the titles are. The host draws the arrow of the sort over the
+  title of its column, from 31 px before the end of the cell
+  (freelens:table-cell.scss:80-90 and icon.scss:8, the same at `v2.1.0` and at
+  `v2.2.0`), and it covers the end of a title with less room than that beside
+  it: of "Cluster" at 1024 px and of "Version" at 1600 px, and so of "Replicas"
+  and of "Up to date" at 1280 px, when the list is sorted by them, which no
+  measure had. Up to date is the column that no other list has
+  (`src/renderer/pages/machine-deployments-page.module.scss`).
 - **What the unit cases cannot show.** No fixture set holds a rollout with a
   Scaling up of the current MachineSet: in `scaling-up-held` the MachineSet has
   `ScalingUp` `True` and its MachineDeployment `RollingOut` `False`, and no

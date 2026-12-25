@@ -26,80 +26,106 @@
   // runs into the next row. What does not fit is cut with an ellipsis by the badge that holds it, and its tooltip
   // carries it whole. So is a title of the head (see below), rather than kept whole by the minimum of its column.
   //
-  // These widths wait for their own measure in Freelens. They follow the method of the lists of the Machines and of the
-  // MachinePools, whose numbers were measured there (`machines-page.module.scss`, `machine-pools-page.module.scss`), in
-  // em of the font of the list, 14 px: a row has for its ten columns 63.3em in a window 1280 px wide, and 45em in one
-  // 1024 px wide. The bases add up to 63.25em, so that each column is at about its basis at 1280 px, and the minimums
-  // to 44.5em, so that nothing scrolls sideways at 1024 px. Every column but the Age shrinks, the columns of state less
-  // than those of the domain, down to a minimum that keeps the first word of their first mark (SPEC-0004, P7). The
-  // Replicas and the Up to date, whose values are short, have the bases of their titles, and give their room first
-  // after the namespace; the room of the title "Up to date" comes from the name, from the Cluster and from the Status.
+  // The numbers are in em of the font of the list, 14 px, and were measured in Freelens 2.1.0 on the 24
+  // MachineDeployments of the fixtures, in windows 1280 and 1024 px wide with the list sorted by Cluster, its default,
+  // and in one 1600 px wide with the list sorted by Version: nothing scrolls sideways in the three. The method is that
+  // of the lists of the Machines and of the MachinePools (`machines-page.module.scss`,
+  // `machine-pools-page.module.scss`): a row has for its ten columns 886 px, 63.3em, in a window 1280 px wide, and
+  // 630 px, 45em, in one 1024 px wide. The bases add up to 63.25em, and each column is at its basis at 1280 px; the
+  // minimums add up to 44.5em, and at 1024 px each column is at its minimum but the Activity and the Condition, a
+  // little over theirs. The widths below are those of the cells of a row: the head has no scrollbar, and shares 16 px
+  // more among its cells, up to 7 px in one.
+  //
+  // Every column but the Age shrinks, the columns of state less than those of the domain, down to a minimum that keeps
+  // the start of what they show (SPEC-0004, P7). The Replicas and the Up to date, whose values are short, have the
+  // bases of their titles, and give their room first after the namespace; the room of the title "Up to date" comes from
+  // the name, from the Cluster and from the Status.
+  //
+  // At 1280 px every title is whole but "Namespace"; at 1024 px "Namespace", "Replicas" and "Up to date" are cut. The
+  // host draws the arrow of the sort over the title of its column, from 31 px before the end of the cell, and it covers
+  // the end of a title with less room than that beside it: of "Cluster" at 1024 px and of "Version" at 1600 px, and so
+  // of "Replicas" and of "Up to date" at 1280 px, with 20 px and 16 px, when the list is sorted by them, which no
+  // measure had.
   :global(.Table) :global(.TableCell) {
     white-space: nowrap;
     overflow: hidden;
 
-    // A name of a MachineDeployment is longer than its column in all but the widest windows, and is cut, whole in its
-    // tooltip. It takes three parts of the room of a wide window.
+    // 8em, 112 px at 1280 px, holds the first 14 characters of a name; a name of a MachineDeployment, such as
+    // `freelens-capi-healthy-md-0-m9x7h`, is longer, and is cut, whole in its tooltip. At its minimum, 5em, 70 px at
+    // 1024 px, it shows 7. It takes three parts of the room of a wide window: 189 px at 1600 px, 24 to 27 characters,
+    // where the names of the 24 rows are still cut.
     &.name {
       flex: 3 1 8em;
       min-width: 5em;
     }
 
-    // As in the two other lists: it gives its room first, twice as fast as the name, since the namespace filter of the
+    // 4.5em, 63 px, holds 6 characters of a namespace, its title cut, as in the two other lists. It gives its room
+    // first, twice as fast as the name, down to 2.75em, 39 px at 1024 px, 2 characters: the namespace filter of the
     // host says which namespaces the list reads.
     &.namespace {
       flex: 1 2 4.5em;
       min-width: 2.75em;
     }
 
-    // The name of a Cluster, cut as the name is, its link with an ellipsis.
+    // 9em, 126 px, holds 15 to 17 characters of the name of a Cluster, such as `freelens-capi-rollout-states`, which is
+    // cut, whole in its tooltip; at its minimum, 4.75em, 67 px at 1024 px, it shows 6, its link cut with an ellipsis.
     &.cluster {
       flex: 2 1 9em;
       min-width: 4.75em;
     }
 
-    // The basis of the MachinePools, for the title "Replicas" with its sort arrow; the values, such as `N/A/1`, need
-    // less. It shrinks one and a half times as fast as the name.
+    // 5.75em, 81 px, the basis of the MachinePools, holds the title "Replicas" whole, and the values whole, which need
+    // less: `N/A/2`, 55 px. It shrinks one and a half times as fast as the name, down to 3.5em, 49 px at 1024 px, where
+    // its title is cut and so is `N/A/2`, one value of the 24, its counters in words in the tooltip.
     &.replicas {
       flex: 0.5 1.5 5.75em;
       min-width: 3.5em;
     }
 
-    // Half an em more than the Replicas, for the longer title "Up to date"; its values have the length of theirs, and
-    // it shrinks as they do.
+    // 6.25em, 88 px, half an em more than the Replicas, holds the longer title "Up to date" whole; its values have the
+    // length of theirs, and it shrinks as they do, down to the same 49 px at 1024 px, where its title and one value of
+    // the 24 are cut.
     &.upToDate {
       flex: 0.5 1.5 6.25em;
       min-width: 3.5em;
     }
 
-    // As in the two other lists: a version such as `v1.37.0` whole at the basis and at the minimum. "wanted v1.37.0,
-    // reported v1.36.4" is cut, whole in the tooltip (SPEC-0009, P3).
+    // 5em, 70 px, holds a version such as `v1.37.0` whole, and so does its minimum, 4.75em, 67 px at 1024 px: it
+    // shrinks a quarter as fast as the name. "wanted v1.37.0, reported v1.36.4", about 33 characters, which no row of
+    // the measure had, is cut, whole in the tooltip (SPEC-0009, P3).
     &.version {
       flex: 0.5 0.25 5em;
       min-width: 4.75em;
     }
 
-    // As in the two other lists: the first mark, with the marks of the cell whole in its tooltip.
+    // 7.25em, 102 px, holds the first mark of the cell, "Idle" and "Unknown" whole, and about 9 characters of a longer
+    // one, such as "Provisioning", or of one with a duration; the marks after it are cut, and the tooltip carries them
+    // all. It shrinks half as fast as the name: at 1024 px, 76 px, over its minimum, 5.25em, "Idle" is still whole, and
+    // any other first mark shows 4 to 6 characters.
     &.activity {
       flex: 1 0.5 7.25em;
       min-width: 5.25em;
     }
 
-    // As in the two other lists: it shrinks a quarter as fast as the name, so that the word of a health stays whole.
+    // 7.25em, 102 px, holds the word of a health whole, with "stale" after it cut. It shrinks a quarter as fast as the
+    // name: at 1024 px, 89 px, over its minimum, 6em, "Healthy" and "Unknown" are still whole, and "Unhealthy" and
+    // "Degraded" lose their last two letters.
     &.condition {
       flex: 1 0.25 7.25em;
       min-width: 6em;
     }
 
-    // The room of about nine characters, those of "Available", the word of an object that is available. A longer
-    // message is cut, whole in the tooltip. It takes three parts of the room of a wide window, as the name does.
+    // 5.75em, 81 px, holds "Available", the word of an object that is available, whole; a longer message is cut after 8
+    // or 9 characters, whole in the tooltip. At its minimum, 4.5em, 63 px at 1024 px, it shows 6 characters, and
+    // "Available" is cut too. It takes three parts of the room of a wide window, as the name does: 157 px at 1600 px,
+    // 22 characters.
     &.status {
       flex: 3 1 5.75em;
       min-width: 4.5em;
     }
 
-    // As in the two other lists: the compact age of the host, such as `7m18s`, whole in a column that neither grows nor
-    // shrinks, so that the age needs no click to expand.
+    // 4.5em, 63 px, holds the compact age of the host, such as `3m26s`, whole at the three widths measured: the column
+    // neither grows nor shrinks, so that the age never needs its click to expand.
     &.age {
       flex: 0 0 4.5em;
       min-width: 4.5em;
