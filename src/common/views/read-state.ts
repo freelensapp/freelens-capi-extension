@@ -98,7 +98,18 @@ export type KindFeeds =
   // The infrastructure pools of a provider that the MachinePools of their page name (SPEC-0010, "The reads"): no
   // model takes them, and the view reads of an infrastructure pool the one field that says what the counters of its
   // pool count (SPEC-0010, P4, P6).
-  | "pool-objects";
+  | "pool-objects"
+  // The Clusters as the context of the MachineDeployments of their page (SPEC-0009, "What the view reads"): the
+  // `cluster` of the model of a MachineDeployment, its pause, the link of the Cluster column, and the entry of the
+  // topology that sets its replicas (SPEC-0009, P8).
+  | "deployment-clusters"
+  // The MachineSets as the context of the MachineDeployments of their page: the way from a MachineDeployment to the
+  // Machines that its model takes, those of the MachineSets that it controls, with the revision of each, which tells
+  // the current one (SPEC-0009, P2, P9).
+  | "deployment-sets"
+  // The templates of a provider that the MachineDeployments of their page name (SPEC-0009, "The reads", P12): no model
+  // takes them, and no cell of the list shows one.
+  | "deployment-templates";
 
 interface RunningLoad {
   readonly id: number;
@@ -472,6 +483,10 @@ function refusalLine(descriptor: KindDescriptor, failures: readonly ReadFailure[
     : [];
 }
 
+// What a kind with replicas is without its Clusters, a MachinePool (SPEC-0010) and a MachineDeployment (SPEC-0009, P8).
+const REPLICAS_CLUSTERS_WORDS =
+  "their pause is not read, the Cluster column is text, and who sets their replicas reads Not read where it needs the topology";
+
 const FEEDS_WORDS: Record<
   Exclude<
     KindFeeds,
@@ -487,6 +502,7 @@ const FEEDS_WORDS: Record<
     | "machine-no-section"
     | "machine-control-planes"
     | "pool-objects"
+    | "deployment-templates"
   >,
   string
 > = {
@@ -500,16 +516,20 @@ const FEEDS_WORDS: Record<
   "cluster-class": "the availability gates of their ClusterClass are not read",
   controllers: "the availability of the controllers of their providers is not known",
   // SPEC-0010, "The states that are not the happy one", Restricted: with the Clusters refused, and with the Machines.
-  "pool-clusters":
-    "their pause is not read, the Cluster column is text, and who sets their replicas reads Not read where it needs the topology",
+  "pool-clusters": REPLICAS_CLUSTERS_WORDS,
   "pool-machines": "their Condition and their Activity read Unknown, with the note that their Machines were not read",
+  // SPEC-0009, "The states that are not the happy one", Restricted: with the Clusters refused, and with the MachineSets.
+  "deployment-clusters": REPLICAS_CLUSTERS_WORDS,
+  "deployment-sets":
+    "their activities read Unknown where their Machines count, never Idle, since their Machines are found through their MachineSets",
 };
 
 // What a kind that cannot be read leaves out of a list and of the model, as its value of `KindFeeds` says (P25), for
 // the rows named by their noun, the Clusters or the Machines (SPEC-0008, "The states that are not the happy one"):
 // nothing more for the kind of the rows, whose notice says it, nothing for the kinds that the tree of a Cluster alone
 // reads, whose notices are those of the tree (`treeNotices`), and nothing for the objects of P8 of the Machines, whose
-// links the details show, and for the MachineDeployments of the Machines, which no section of their details reads.
+// links the details show, for the MachineDeployments of the Machines, which no section of their details reads, and for
+// the templates of a provider that the MachineDeployments name, which no cell of their list shows (SPEC-0009, P12).
 // The owners of the Machines and the control planes of their Clusters feed no model of a
 // Machine: their notice says which sections of the details of a Machine read them, Place for an owner, and Place, the
 // certificates and Deletion for a control plane (SPEC-0008, "The details", 3, 6, 7; P5, P6). The objects of a provider
@@ -525,6 +545,7 @@ function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
     case "inventory":
     case "machine-objects":
     case "machine-no-section":
+    case "deployment-templates":
       return "";
     case "infrastructure":
       return `Until they can be read, the details of the ${noun} of those namespaces show their infrastructure cluster as text, with no health.`;

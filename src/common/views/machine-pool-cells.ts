@@ -10,36 +10,40 @@
 // the counters and the sentence of a note, never a health. The counters, the Node references and the versions are
 // facts of the spec and the status of the pool, and the words are those of the project as written (SPEC-0010,
 // "Words"), never reworded. The functions of P6, of P7 and of P16 are here too, which the sections of the details call
-// from the second pull request of the spec.
+// from the second pull request of the spec. What a pool has as every kind with replicas has it, the answer of the
+// topology and the bounds of an autoscaler, the counters, the version and the Cluster, comes from `replica-cells.ts`,
+// which the MachineDeployments share (SPEC-0009, P3, P8); what a pool alone has is here.
 
-import { activityCell, countIn, healthCell } from "./cluster-cells";
-import { clusterLinkWords } from "./machine-cells";
-import { countOf, fieldsOf, labelOf, listOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
-import { MACHINE_POOL_WORDS, MACHINE_WORDS, REPLICA_WORDS } from "./words";
+import { activityCell, healthCell } from "./cluster-cells";
+import { annotationOf, countOf, fieldsOf, listOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
+import {
+  countersOf,
+  fractionOf,
+  NOT_WRITTEN,
+  clusterCell as replicaClusterCell,
+  replicasSetByTopology,
+  versionCell as replicaVersionCell,
+} from "./replica-cells";
+import { MACHINE_POOL_WORDS } from "./words";
 
 import type { KubeObjectData, Note, ObjectStatus } from "../status/index";
 import type { ActivityCell, CountedUnit, HealthCell } from "./cluster-cells";
 import type { MachineClusterInput, MachinePoolRow } from "./context";
-import type { ClusterCell } from "./machine-cells";
+import type { ReplicaClusterCell, ReplicasSetBy, ReplicaVersionCell, TopologyWorkers } from "./replica-cells";
 
-// A name that sorts after every name, for a cell with none (SPEC-0004, P28).
-const LAST = "\uffff";
+export type { ReplicasSetBy } from "./replica-cells";
 
 // The annotation that says that something outside Cluster API sets the replicas of a MachinePool, unless its value is
-// "false" (SPEC-0010, P7, fact 5; SPEC-0003, P20), the labels that a topology gives the pools that it owns (SPEC-0001,
-// R4.50 to R4.52), and the two annotations of the bounds of an autoscaler (api/core/v1beta2/common_types.go:195, 205).
+// "false" (SPEC-0010, P7, fact 5; SPEC-0003, P20).
 const REPLICAS_MANAGED_BY = "cluster.x-k8s.io/replicas-managed-by";
-const TOPOLOGY_OWNED = "topology.cluster.x-k8s.io/owned";
-const TOPOLOGY_POOL_NAME = "topology.cluster.x-k8s.io/pool-name";
-const AUTOSCALER_MIN = "cluster.x-k8s.io/cluster-api-autoscaler-node-group-min-size";
-const AUTOSCALER_MAX = "cluster.x-k8s.io/cluster-api-autoscaler-node-group-max-size";
 
-// The value of an annotation of an object, when the object holds it as text.
-function annotationOf(object: KubeObjectData, key: string): string | undefined {
-  const annotations = fieldsOf(metadataOf(object)?.annotations);
-
-  return annotations !== undefined && Object.hasOwn(annotations, key) ? textOf(annotations[key]) : undefined;
-}
+// The workers of the MachinePools of a topology, with the label that names the entry of a pool (SPEC-0001, R4.50 to
+// R4.52; api/core/v1beta2/common_types.go:69).
+const MACHINE_POOL_WORKERS: TopologyWorkers = {
+  kind: "MachinePool",
+  list: "machinePools",
+  nameLabel: "topology.cluster.x-k8s.io/pool-name",
+};
 
 // The field of P6
 
@@ -131,119 +135,38 @@ function noMachinesWords(answer: MachineKindAnswer): readonly string[] | undefin
 
 // Who sets the replicas (P7)
 
-// Who sets `spec.replicas` of a pool (SPEC-0010, P7): the answers, that of the topology first, each a link to the
-// details of the Cluster or text; their text, joined by a comma; the lines of their tooltip; the bounds of an
-// autoscaler; and the words that the search matches (P13). While the Clusters of a pool that a topology owns still
-// load, the answer of the topology is pending: the view says nothing of it, and the spinner of the host stands in its
-// place, never "Not read.", which is an answer.
-export interface ReplicasSetBy {
-  readonly answers: readonly { readonly text: string; readonly cluster: boolean }[];
-  readonly text: string | undefined;
-  readonly tooltip: readonly string[];
-  readonly bounds: { readonly text: string; readonly tooltip: string } | undefined;
-  readonly search: readonly string[];
-  readonly pending: boolean;
-}
-
-interface TopologyAnswer {
-  readonly text: string;
-  readonly cluster: boolean;
-  readonly tooltip: readonly string[];
-  // The topology sets the replicas of the pool.
-  readonly sets: boolean;
-}
-
-// The answer of the topology for a pool that carries `topology.cluster.x-k8s.io/owned` (P7; SPEC-0009, P8): from the
-// item of `spec.topology.workers.machinePools` of its Cluster whose `name` is the label
-// `topology.cluster.x-k8s.io/pool-name` of the pool, whether it sets `replicas`; with no such item, which of the three
-// holds; with the Cluster not read, "Not read." and why, never another answer; "pending" while the Clusters load.
-function topologyAnswer(pool: KubeObjectData, cluster: MachineClusterInput): TopologyAnswer | "pending" | undefined {
-  if (labelOf(pool, TOPOLOGY_OWNED) === undefined) return undefined;
-  if (cluster === "pending") return "pending";
-
-  if (typeof cluster === "string") {
-    const name = textOf(fieldsOf(pool.spec)?.clusterName) ?? "";
-    const why = clusterLinkWords(cluster, name, namespaceOf(pool) ?? "");
-
-    return { text: MACHINE_POOL_WORDS.notRead, cluster: false, tooltip: why === undefined ? [] : [why], sets: false };
-  }
-
-  const none = (why: string): TopologyAnswer => ({
-    text: REPLICA_WORDS.noTopologyEntry,
-    cluster: false,
-    tooltip: [why],
-    sets: false,
-  });
-  const topology = fieldsOf(fieldsOf(cluster.object.spec)?.topology);
-
-  if (topology === undefined) return none("Its Cluster has no topology.");
-
-  const name = labelOf(pool, TOPOLOGY_POOL_NAME);
-
-  if (name === undefined) return none(`The MachinePool carries no label ${TOPOLOGY_POOL_NAME}.`);
-
-  const item = listOf(fieldsOf(topology.workers)?.machinePools)
-    .map(fieldsOf)
-    .find((entry) => textOf(entry?.name) === name);
-
-  if (item === undefined) {
-    return none(`No item of spec.topology.workers.machinePools of its Cluster is named ${name}.`);
-  }
-  return item.replicas === undefined || item.replicas === null
-    ? { text: REPLICA_WORDS.notSetByTopology, cluster: false, tooltip: [], sets: false }
-    : { text: REPLICA_WORDS.setByTopology, cluster: true, tooltip: [], sets: true };
-}
-
+// Who sets `spec.replicas` of a pool (SPEC-0010, P7): the answer of the topology first, from the item of
+// `spec.topology.workers.machinePools` that the label of the pool names, and the bounds of an autoscaler, as every kind
+// with replicas gives them (`replicasSetByTopology`), then the answer that only a pool has, that its replicas are set
+// outside Cluster API.
 export function replicasSetBy(pool: KubeObjectData, cluster: MachineClusterInput): ReplicasSetBy {
-  const topology = topologyAnswer(pool, cluster);
-  const pending = topology === "pending";
-  const answers: { text: string; cluster: boolean }[] = [];
-  const tooltip: string[] = [];
-
-  if (topology !== undefined && topology !== "pending") {
-    answers.push({ text: topology.text, cluster: topology.cluster });
-    tooltip.push(...topology.tooltip);
-  }
-
-  // Any value other than "false", an empty one included, as the project reads the annotation (fact 5), followed by the
-  // value as written when it is not empty.
+  const topology = replicasSetByTopology(pool, cluster, MACHINE_POOL_WORKERS);
   const managedBy = annotationOf(pool, REPLICAS_MANAGED_BY);
 
-  if (managedBy !== undefined && managedBy !== "false") {
-    answers.push({
-      text: managedBy === "" ? MACHINE_POOL_WORDS.setOutside : `${MACHINE_POOL_WORDS.setOutside}: ${managedBy}`,
-      cluster: false,
-    });
-    // Beside a topology that sets the number, the topology writes it whatever the annotation; alone, the number asked
-    // follows what is observed.
-    tooltip.push(
-      topology !== undefined && topology !== "pending" && topology.sets
-        ? MACHINE_POOL_WORDS.setByBothNote
-        : MACHINE_POOL_WORDS.setOutsideNote,
-    );
-  }
+  // Any value other than "false", an empty one included, as the project reads the annotation (fact 5).
+  if (managedBy === undefined || managedBy === "false") return topology;
 
-  const min = annotationOf(pool, AUTOSCALER_MIN);
-  const max = annotationOf(pool, AUTOSCALER_MAX);
-  const bounds =
-    min === undefined && max === undefined
-      ? undefined
-      : { text: REPLICA_WORDS.autoscalerBounds(min, max), tooltip: REPLICA_WORDS.autoscalerBoundsNote };
+  // The value as written after the words, when it is not empty.
+  const outside = managedBy === "" ? MACHINE_POOL_WORDS.setOutside : `${MACHINE_POOL_WORDS.setOutside}: ${managedBy}`;
 
   return {
-    answers,
-    // The answers joined by a comma, that of the topology first (P7): "Not read." leaves its full stop before the
-    // comma.
-    text:
-      answers.length === 0
-        ? undefined
-        : answers
-            .map((answer, index) => (index < answers.length - 1 ? answer.text.replace(/\.$/, "") : answer.text))
-            .join(", "),
-    tooltip,
-    bounds,
-    search: [...answers.map((answer) => answer.text), ...(bounds === undefined ? [] : [bounds.text])],
-    pending,
+    ...topology,
+    answers: [...topology.answers, { text: outside, cluster: false }],
+    // The two joined by a comma, that of the topology first (P7): "Not read." leaves its full stop before the comma.
+    text: topology.text === undefined ? outside : `${topology.text.replace(/\.$/, "")}, ${outside}`,
+    // Beside a topology that sets the number, whose answer alone is a link to its Cluster, the topology writes it
+    // whatever the annotation; alone, the number asked follows what is observed.
+    tooltip: [
+      ...topology.tooltip,
+      topology.answers.some((answer) => answer.cluster)
+        ? MACHINE_POOL_WORDS.setByBothNote
+        : MACHINE_POOL_WORDS.setOutsideNote,
+    ],
+    search: [
+      ...topology.answers.map((answer) => answer.text),
+      outside,
+      ...(topology.bounds === undefined ? [] : [topology.bounds.text]),
+    ],
   };
 }
 
@@ -257,8 +180,6 @@ export interface ReadyNodesRow {
   readonly label: typeof MACHINE_POOL_WORDS.deprecated;
   readonly tooltip: readonly string[];
 }
-
-const NOT_WRITTEN = `N/A, ${MACHINE_POOL_WORDS.notWritten}`;
 
 // The row of P16, for the second case of P4 alone: where the provider keeps Machines, Ready and Available count them
 // already, and where the view does not know the field or its read is pending, it cannot say which case holds. <n> is
@@ -294,36 +215,13 @@ export function readyNodesRow(pool: KubeObjectData, answer: MachineKindAnswer): 
 
 // The cells
 
-// The Cluster of a pool (SPEC-0010, "The list", Cluster): `spec.clusterName`, a link when the view read the Cluster,
-// else text with why in the tooltip, as the same column of the Machines; the sort is the pair of the Cluster and the
-// name (P13), which the callback of the page returns as an array.
-export interface PoolClusterCell extends Omit<ClusterCell, "sort"> {
-  readonly sort: readonly [string, string];
-}
+// The Cluster of a pool (SPEC-0010, "The list", Cluster), as every kind with replicas shows it; its sort is the pair of
+// the Cluster and the name (P13).
+export type PoolClusterCell = ReplicaClusterCell;
 
 export function clusterCell(row: MachinePoolRow): PoolClusterCell {
-  const { pool } = row;
-  const name = textOf(fieldsOf(pool.spec)?.clusterName);
-  const unset = name === undefined || name === "";
-
-  // The schema requires `spec.clusterName`, so the N/A only guards an object stored before a definition that required
-  // it (AGENTS.md, "Adding an API", step 1).
-  return {
-    text: unset ? "N/A" : name,
-    link: typeof row.cluster === "object",
-    tooltip: unset ? "spec.clusterName is not set" : clusterLinkWords(row.cluster, name, namespaceOf(pool) ?? ""),
-    sort: [unset ? LAST : name, nameOf(pool) ?? ""],
-  };
+  return replicaClusterCell(row.pool, row.cluster);
 }
-
-// The counters of a pool, by the fields of the project at `v1beta2`, the desired from the spec (SPEC-0004, P8).
-const COUNTERS = [
-  ["Desired", "spec", "replicas"],
-  ["Current", "status", "replicas"],
-  ["Ready", "status", "readyReplicas"],
-  ["Available", "status", "availableReplicas"],
-  ["Up to date", "status", "upToDateReplicas"],
-] as const;
 
 // The Replicas of a pool (SPEC-0010, "The list", Replicas; P4): the available of the desired, as `2/3`, N/A in the
 // place of a number that is not written; every counter for the tooltip, each with the word of what it counts, or the
@@ -343,17 +241,16 @@ export interface PoolReplicasCell {
 export function replicasCell(row: MachinePoolRow, answer: MachineKindAnswer): PoolReplicasCell {
   const { pool } = row;
   const word = countersWordOf(answer);
-  const counts = COUNTERS.map(([label, part, field]) => ({ label, count: countOf(fieldsOf(pool[part])?.[field]) }));
-  const desired = counts[0].count;
-  const available = counts[3].count;
+  const counts = countersOf(pool, word === "pending" ? "replicas" : word);
+  const [desired, , , available] = counts;
 
   return {
-    text: available === undefined && desired === undefined ? "N/A" : `${available ?? "N/A"}/${desired ?? "N/A"}`,
-    sort: [available ?? Number.POSITIVE_INFINITY, desired ?? Number.POSITIVE_INFINITY],
+    ...fractionOf(available.count, desired.count),
     word,
-    counters: counts.map(({ label, count }) => ({
+    // While the word is pending, the number alone, and the spinner of the host after it.
+    counters: counts.map(({ label, count, value }) => ({
       label,
-      value: count === undefined ? NOT_WRITTEN : word === "pending" ? String(count) : countIn(count, word),
+      value: word === "pending" && count !== undefined ? String(count) : value,
     })),
     line: countersLine(answer),
     setBy: replicasSetBy(pool, row.cluster),
@@ -391,44 +288,13 @@ export function nodesCell(pool: KubeObjectData): PoolNodesCell {
   };
 }
 
-// The version of a pool (SPEC-0010, P5): `spec.template.spec.version`, the version wanted, and, only when
-// `status.versions` holds a version other than it, both, "wanted <a>, reported <b>", the versions reported joined by
-// commas in the order of the status, as written and never sorted again; two versions are compared by their text alone,
-// so a version reported with build metadata always shows both. The count of each is in the tooltip, in the word of P4.
-// It carries no mark of `UpToDate`. N/A with "not set" when no version is wanted. The list sorts on the version wanted,
-// through `versionRanks` of `cluster-cells.ts`.
-export interface PoolVersionCell {
-  readonly text: string;
-  readonly wanted: string | undefined;
-  readonly reported: readonly string[];
-  readonly tooltip: readonly string[];
-}
+// The version of a pool (SPEC-0010, P5), as every kind with replicas shows it: the version wanted, with the versions
+// reported when one differs, each compared by its text and in the order of the status, and the count of each in the
+// tooltip, in the word of P4. The list sorts on the version wanted, through `versionRanks` of `cluster-cells.ts`.
+export type PoolVersionCell = ReplicaVersionCell;
 
 export function versionCell(pool: KubeObjectData, word: CountersWord): PoolVersionCell {
-  const written = textOf(fieldsOf(fieldsOf(fieldsOf(pool.spec)?.template)?.spec)?.version);
-  const wanted = written === undefined || written === "" ? undefined : written;
-  const entries = listOf(fieldsOf(pool.status)?.versions).flatMap((entry) => {
-    const version = textOf(fieldsOf(entry)?.version);
-
-    return version === undefined || version === "" ? [] : [{ version, replicas: countOf(fieldsOf(entry)?.replicas) }];
-  });
-  const reported = entries.map((entry) => entry.version);
-  const differs = reported.some((version) => version !== wanted);
-  const counted = entries.map(({ version, replicas }) =>
-    replicas === undefined ? version : `${version}: ${word === "pending" ? replicas : countIn(replicas, word)}`,
-  );
-
-  return {
-    text:
-      wanted === undefined
-        ? "N/A"
-        : differs
-          ? `${MACHINE_WORDS.wanted} ${wanted}, ${MACHINE_WORDS.reported} ${reported.join(", ")}`
-          : wanted,
-    wanted,
-    reported,
-    tooltip: [`Wanted: ${wanted ?? "not set"}`, `Reported: ${counted.length === 0 ? NOT_WRITTEN : counted.join(", ")}`],
-  };
+  return replicaVersionCell(pool, word);
 }
 
 // The activities of a pool (SPEC-0010, "The list", Activity), as the model gives them: never Idle, since a pool writes

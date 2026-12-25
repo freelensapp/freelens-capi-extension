@@ -586,12 +586,18 @@ describe("the registrations against the catalog (SPEC-0007, P5)", () => {
     ).toEqual(["The view clusterPageMenus gone is listed as pending and is not registered"]);
   });
 
-  it("list as pending the page of the MachinePools and its entry of the sidebar alone, until the third pull request of SPEC-0010, the views of M1 opened by the session of the walk of the demo, and the page of the Machines, its entry of the sidebar and the panel of the Machines by the entries of the pull request of their sessions (SPEC-0008)", () => {
+  it("list as pending the page of the MachineDeployments and its entry of the sidebar, until the seventh pull request of SPEC-0009, and the page of the MachinePools and its entry, until the third pull request of SPEC-0010, alone, the views of M1 opened by the session of the walk of the demo, and the page of the Machines, its entry of the sidebar and the panel of the Machines by the entries of the pull request of their sessions (SPEC-0008)", () => {
     expect(readOf(PENDING_UNTIL)).toBeDefined();
     expect(Object.keys(PENDING_VIEWS)).toEqual([
+      "clusterPages machine-deployments",
+      "clusterPageMenus machine-deployments under cluster-api",
       "clusterPages machine-pools",
       "clusterPageMenus machine-pools under cluster-api",
     ]);
+    expect(PENDING_VIEWS["clusterPages machine-deployments"]).toMatch(/the seventh pull request of SPEC-0009/);
+    expect(PENDING_VIEWS["clusterPageMenus machine-deployments under cluster-api"]).toMatch(
+      /the seventh pull request of SPEC-0009/,
+    );
     expect(PENDING_VIEWS["clusterPages machine-pools"]).toMatch(/the third pull request of SPEC-0010/);
     expect(PENDING_VIEWS["clusterPageMenus machine-pools under cluster-api"]).toMatch(
       /the third pull request of SPEC-0010/,

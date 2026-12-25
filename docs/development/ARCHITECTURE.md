@@ -69,6 +69,24 @@ else:
   names; no KubeadmConfig, no ClusterClass, no infrastructure cluster and no
   TenantControlPlane (SPEC-0008, P7;
   `src/renderer/reads/cluster-namespace-read.ts`);
+- for the page of the MachineDeployments, through the stores of the host as the
+  dependent stores of its list, in the namespaces of the filter, what the
+  status model reads of a MachineDeployment, the Clusters, for its pause, the
+  Cluster of a row and the item of the topology of its Cluster that names the
+  MachineDeployment, which says who sets its replicas (SPEC-0009, P8), the
+  MachineSets that it controls and their Machines, which give its activities,
+  the current MachineSet also what holds a rollout, by the message of its scale
+  up (SPEC-0009, P2), and the MachineHealthChecks, for the threshold of their
+  tone (SPEC-0009, "What the view reads"); and the infrastructure machine
+  templates and the bootstrap templates of a provider that its
+  MachineDeployments name, each kind at the version that the contract label of
+  its definition gives, of which the list shows nothing, for the links that the
+  details show from the fourth pull request of SPEC-0009, and never a
+  KubeadmConfigTemplate, whose list returns, in clear, the content of the files
+  that the spec of each holds (SPEC-0009, P12). The page holds the read of the
+  providers as the page of the Clusters does (SPEC-0006, P20); the sections of
+  the details of a MachineDeployment, and the stores of the details outside the
+  namespaces of the filter (SPEC-0009, P13), come with that pull request;
 - for the page of the MachinePools, through the stores of the host as the
   dependent stores of its list, in the namespaces of the filter, what the
   status model reads of a pool, the Clusters, for its pause, the Cluster of a

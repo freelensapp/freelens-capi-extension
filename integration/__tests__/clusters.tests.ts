@@ -1848,10 +1848,10 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
     240 * 1000,
   );
 
-  // The three kinds with a page of the extension, the Clusters, since SPEC-0008 the Machines and since SPEC-0010 the
-  // MachinePools, are left out of the tree; the MachineSets, which have no page yet, prove that the group itself is
-  // there.
-  it("leaves no entry for the Clusters, the Machines and the MachinePools in the Custom Resources tree of the host (7; A7, R7.13; SPEC-0008; SPEC-0010)", async () => {
+  // The four kinds with a page of the extension, the Clusters, since SPEC-0008 the Machines, since SPEC-0010 the
+  // MachinePools and since SPEC-0009 the MachineDeployments, are left out of the tree; the MachineSets, which have no
+  // page yet, prove that the group itself is there.
+  it("leaves no entry for the Clusters, the Machines, the MachineDeployments and the MachinePools in the Custom Resources tree of the host (7; A7, R7.13; SPEC-0008; SPEC-0009; SPEC-0010)", async () => {
     const cluster = opened();
     const group = "sidebar-item-custom-resource-group-cluster.x-k8s.io";
     const expand = (id: string) =>
@@ -1875,6 +1875,7 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
 
     expect(await cluster.getByTestId(`${group}/clusters`).count()).toBe(0);
     expect(await cluster.getByTestId(`${group}/machines`).count()).toBe(0);
+    expect(await cluster.getByTestId(`${group}/machinedeployments`).count()).toBe(0);
     expect(await cluster.getByTestId(`${group}/machinepools`).count()).toBe(0);
     expect(await session?.errors()).toEqual([]);
   });

@@ -9,6 +9,7 @@ import {
   classCell,
   compareVersions,
   countersCell,
+  flatLinesOf,
   hasMachineTemplate,
   headlineOf,
   healthCell,
@@ -459,6 +460,21 @@ describe("the status (P11)", () => {
     expect(headlineOf(message("* Deleting:"))).toBe("Deleting:");
     expect(headlineOf(message("  * Deleting: Machine m-1"))).toBe("Deleting: Machine m-1");
     expect(headlineOf(message(""))).toBeUndefined();
+  });
+
+  it("lists the lines of a message one after the other, each before those nested under it, as written after its spaces", () => {
+    const message = parseConditionMessage(
+      "* Machine m-1:\n  * NodeHealthy:\n    * Node.Ready: not ready\n* Machine m-2: draining\nand a line with no bullet",
+    ) as Extract<ReturnType<typeof parseConditionMessage>, { state: "read" }>;
+
+    expect(flatLinesOf(message.lines)).toEqual([
+      { indentation: 0, text: "* Machine m-1:" },
+      { indentation: 2, text: "* NodeHealthy:" },
+      { indentation: 4, text: "* Node.Ready: not ready" },
+      { indentation: 0, text: "* Machine m-2: draining" },
+      { indentation: 0, text: "and a line with no bullet" },
+    ]);
+    expect(flatLinesOf([])).toEqual([]);
   });
 
   it("is the reason of Available when its message is empty, and N/A when the Cluster reports none", () => {

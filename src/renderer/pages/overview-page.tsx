@@ -1359,11 +1359,15 @@ const Overview = observer(({ clusterStore, details, showParam, extension, queue 
     void extension.navigate(MACHINES_PAGE, { details: detailsAddressOf(namespace, name) });
   const openMachines = (namespace: string, cluster: string) =>
     void extension.navigate(MACHINES_PAGE, { cluster: detailsAddressOf(namespace, cluster) });
+  // The page of another kind with the filter by a Cluster, from the doors of the Workers of the details (SPEC-0009, P5).
+  const openList: ViewHost["openList"] = (page, namespace, cluster) =>
+    void extension.navigate(page, { cluster: detailsAddressOf(namespace, cluster) });
   const host: ViewHost = {
     openCluster: (namespace, name) => openDetails(namespace, name),
     openTree,
     openMachine,
     openMachines,
+    openList,
   };
   // The name that opened the details gets the focus back as they close (P11; SPEC-0004, P15); details that a row of the
   // list opened, with no name pressed, give it to the name in that row, searched in the list before the rest of the

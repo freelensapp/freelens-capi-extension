@@ -7,13 +7,13 @@ import { parseConditionMessage } from "../parsers/condition-message";
 import { annotationsOf } from "./annotations";
 import { messageLines } from "./cluster-details";
 import { buildTree, evaluateTree, indexTree } from "./cluster-tree";
-import { StatusMemo } from "./context";
-import { machineStatusSection, nodeDetailsOf, subjectNodes } from "./node-details";
+import { indexContext, machineDeploymentRowOf, StatusMemo } from "./context";
+import { machineDeploymentStatusSection, machineStatusSection, nodeDetailsOf, subjectNodes } from "./node-details";
 
 import type { TreeSourceOptions } from "../../../test/tree-sources";
-import type { KubeObjectData } from "../status/index";
+import type { KubeObjectData, MachineDeploymentObject } from "../status/index";
 import type { ClusterTree, NodeStatus, ObjectNode, ReferenceNode } from "./cluster-tree";
-import type { ContextObjects } from "./context";
+import type { ContextObjects, MachineDeploymentRow } from "./context";
 import type { Fact, NodeDetails } from "./node-details";
 import type { ReadFailure } from "./read-state";
 import type { ResolvedReference } from "./references";
@@ -451,6 +451,72 @@ describe("the Status section of a Machine, from its row (SPEC-0008, The details,
     const section = machineStatusSection(rowOf(viewOf(objects, HEALTHY), machine(WORKER)));
 
     expect(section.restsOn.text).toBe("Ready, not written yet");
+    expect(section.summary).toBeUndefined();
+    expect(section.phase).toBeUndefined();
+  });
+});
+
+// The Status section of a MachineDeployment (SPEC-0009, "The details", Status; "Pull requests", 2), which the drawer of
+// its page shows from the row of the list, with `Available` as the condition that sums it up.
+describe("the Status section of a MachineDeployment, from its row (SPEC-0009, The details, Status)", () => {
+  function rowOf(
+    objects: readonly Writable[],
+    change: (deployment: Writable) => void = () => {},
+  ): MachineDeploymentRow {
+    const source = treeSourceOf(objects as unknown as KubeObjectData[]);
+    const deployment = named(objects, "MachineDeployment");
+
+    change(deployment);
+    return machineDeploymentRowOf(
+      indexContext({ ...source.objects, clusters: source.clusters }),
+      deployment as unknown as MachineDeploymentObject,
+      CAPTURE,
+      new StatusMemo(),
+    );
+  }
+
+  it("says what the health rests on, Available as the summary, and the phase as written, with no remark and no time", () => {
+    const section = machineDeploymentStatusSection(rowOf(setOf("healthy")));
+
+    expect(section.pending).toBe(false);
+    expect(section.health.mark).toMatchObject({ word: "Healthy" });
+    expect(section.restsOn).toEqual({ text: "Available: True", tooltip: [] });
+    expect(section.summary).toMatchObject({ type: "Available", status: "True", reason: "Available" });
+    expect(section.activities.map((activity) => activity.name)).toEqual([]);
+    expect(section.phase).toEqual({ written: "Running", deprecated: false, remark: undefined });
+  });
+
+  it("gives each activity of a rollout with its start, and the phase that no column shows", () => {
+    const section = machineDeploymentStatusSection(rowOf(setOf("rolling-out")));
+
+    // Provisioning since the creation of its new Machine, which the model still reads as provisioning.
+    expect(section.activities.map((activity) => [activity.name, activity.since])).toEqual([
+      ["Provisioning", { state: "written", text: "2025-12-31T23:59:40Z" }],
+      ["Rolling out", { state: "written", text: "2025-12-31T23:59:39Z" }],
+      ["Scaling down", { state: "written", text: "2025-12-31T23:59:42Z" }],
+    ]);
+    expect(section.phase?.written).toBe("ScalingDown");
+  });
+
+  it("keeps Available with its message for a deleting MachineDeployment, to which the model gives no health", () => {
+    const section = machineDeploymentStatusSection(rowOf(setOf("deleting")));
+
+    expect(section.health.mark).toBeUndefined();
+    expect(section.health.none).toBe("deleting");
+    expect(section.restsOn.text).toBe("N/A");
+    expect(section.summary).toMatchObject({ type: "Available", status: "False" });
+    expect(section.summary?.lines.map((line) => line.text)).toEqual(["Deletion in progress"]);
+    expect(section.activities.map((activity) => activity.name)).toEqual(["Deleting"]);
+  });
+
+  it("says a condition that is not written yet, and gives no phase where none is reported", () => {
+    const section = machineDeploymentStatusSection(
+      rowOf(setOf("healthy"), (deployment) => {
+        deployment.status = {};
+      }),
+    );
+
+    expect(section.restsOn.text).toBe("Available, not written yet");
     expect(section.summary).toBeUndefined();
     expect(section.phase).toBeUndefined();
   });

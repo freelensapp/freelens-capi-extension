@@ -27,7 +27,9 @@
 // The Machines have the page of their kind (SPEC-0008, "Changes to the approved specs"): the Control plane and the
 // Workers each say how many Machines of the Cluster the view read, for the link that opens that page with the filter
 // by the Cluster (SPEC-0008, P2), and a reference to a Machine, a row of the parts or a name in a message, says that
-// it is one, so that the view opens it at its details on that page, where it is not the tree.
+// it is one, so that the view opens it at its details on that page, where it is not the tree. The MachineDeployments
+// have theirs (SPEC-0009, P5): the Workers say how many of the Cluster the view read, for the door to that page, by the
+// rule that its filter by the Cluster follows (`cluster-filter.ts`).
 
 import { PENDING_HOOKS_ANNOTATION, parseListAnnotation } from "../parsers/list-annotation";
 import {
@@ -38,6 +40,7 @@ import {
   healthCell,
   notWrittenWords,
 } from "./cluster-cells";
+import { isOfCluster } from "./cluster-filter";
 import { holdsOf } from "./cluster-view";
 import { inputStateOf } from "./context";
 import { roleOf } from "./machine-cells";
@@ -667,6 +670,43 @@ function machinesLinksOf(
   };
 }
 
+// A door of the Workers to the page of a kind with the filter by the Cluster, after the link to the Machines (SPEC-0009,
+// P5): the page, by its id (`src/renderer/pages/page-ids.ts`), the kind and its plural, for the words, the Cluster of
+// the filter, and how many objects of the Cluster the view read, those that the page shows under that filter. The count
+// is undefined while the kind is pending or was not read, since the view shows no count that it did not make.
+export interface ListDoor {
+  readonly page: "machine-deployments";
+  readonly kind: string;
+  readonly noun: string;
+  readonly namespace: string;
+  readonly cluster: string;
+  readonly count: number | undefined;
+}
+
+// The doors of the Workers, each left out at 0 once its kind was read, since it would open an empty list (SPEC-0009,
+// P5).
+function listDoorsOf(index: ContextIndex, cluster: ClusterObject): ListDoor[] {
+  const namespace = namespaceOf(cluster) ?? "";
+  const name = nameOf(cluster) ?? "";
+  const { reads, machineDeployments } = index.objects;
+  const count =
+    inputStateOf(reads, machineDeployments.key, namespace) === "given"
+      ? machineDeployments.items.filter((object) => isOfCluster(object, namespace, name)).length
+      : undefined;
+
+  if (count === 0) return [];
+  return [
+    {
+      page: "machine-deployments",
+      kind: "MachineDeployment",
+      noun: "MachineDeployments",
+      namespace,
+      cluster: name,
+      count,
+    },
+  ];
+}
+
 export interface ControlPlaneSection {
   readonly reference: ReferenceView | undefined;
   // The row Tenant of a KamajiControlPlane that the view read, after its object (SPEC-0028, P17); undefined for any
@@ -694,8 +734,10 @@ export interface WorkersSection {
   readonly counters: readonly Counter[] | undefined;
   readonly versions: readonly VersionCount[];
   readonly rows: readonly PartRow[];
-  // The worker Machines of the Cluster on the page of the Machines (SPEC-0008, P2).
+  // The worker Machines of the Cluster on the page of the Machines (SPEC-0008, P2), and the doors to the pages of the
+  // other kinds, after it (SPEC-0009, P5).
   readonly machinesLink: MachinesLink;
+  readonly doors: readonly ListDoor[];
   // The kinds of part that are still loading, or that were not read.
   readonly pending: boolean;
   readonly unread: boolean;
@@ -821,6 +863,7 @@ function workersSection(
   cluster: ClusterObject,
   parts: ClusterParts,
   machinesLink: MachinesLink,
+  doors: readonly ListDoor[],
 ): WorkersSection | undefined {
   const lists = [
     rowsOf(parts.machineDeployments, replicasRow),
@@ -835,7 +878,7 @@ function workersSection(
   const unread = lists.some((list) => list.state === "held" || list.state === "not-read");
 
   if (rows.length === 0 && counters === undefined && versions.length === 0 && !pending && !unread) return undefined;
-  return { counters, versions, rows, machinesLink, pending, unread };
+  return { counters, versions, rows, machinesLink, doors, pending, unread };
 }
 
 function infrastructureSection(
@@ -981,7 +1024,7 @@ export function clusterDetailsOf(
     pending: row.pending,
     status: statusSection(cluster, row.status, row.conditions, failures, row.controllersReadOnce),
     controlPlane: controlPlaneSection(cluster, parts, index, row.conditions, machinesLinks.controlPlane),
-    workers: workersSection(cluster, parts, machinesLinks.workers),
+    workers: workersSection(cluster, parts, machinesLinks.workers, listDoorsOf(index, cluster)),
     infrastructure: infrastructureSection(cluster, parts, index),
     topology: topologySection(cluster),
     network: networkSection(cluster),

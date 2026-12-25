@@ -762,13 +762,15 @@ const TreeContent = observer((props: TreeContentProps) => {
       }
       void extension.navigate(TREE_PAGE, treeParams(clusterNamespace, clusterName, node));
     },
-    // The page of the Machines, which no row of the details of the tree opens: the tree shows the Machines of its
-    // Cluster and keeps its nodes (SPEC-0008, P2, "Changes to the approved specs"; SPEC-0005, P5). The host of a view
-    // names both ways whatever the view uses of them.
+    // The page of the Machines and that of another kind, which no row of the details of the tree opens: the tree shows
+    // the objects of its Cluster and keeps its nodes (SPEC-0008, P2, "Changes to the approved specs"; SPEC-0009, P5;
+    // SPEC-0005, P5). The host of a view names every way whatever the view uses of them.
     openMachine: (machineNamespace, machineName) =>
       void extension.navigate(MACHINES_PAGE, { details: detailsAddressOf(machineNamespace, machineName) }),
     openMachines: (clusterNamespace, clusterName) =>
       void extension.navigate(MACHINES_PAGE, { cluster: detailsAddressOf(clusterNamespace, clusterName) }),
+    openList: (kindPage, clusterNamespace, clusterName) =>
+      void extension.navigate(kindPage, { cluster: detailsAddressOf(clusterNamespace, clusterName) }),
   };
   const subjects = found === undefined ? new Map<string, string>() : subjectNodes(found);
   const links: MessageLinks = {
