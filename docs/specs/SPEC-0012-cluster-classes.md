@@ -3174,7 +3174,10 @@ under the delegation for M2:
   every set (SPEC-0003). The remediation template that the class `batch-worker`
   names, and the MachineHealthCheck of its MachineDeployment with it, is of a
   made-up group, `remediation.example.com`, whose kind no definition of the test
-  environment has, so the set does not hold it.
+  environment has, so the set does not hold it. The rule of validation of its
+  class says its `reason`, `FieldValueInvalid`, which the definition gives as
+  the default, since the check of the fixtures compares what reads back with the
+  file.
 - An apply gives a ClusterClass its generation by a change of
   `spec.kubernetesVersions`, set and unset, as it does by one field of each
   other kind that needs it (`e2e/scripts/fixtures.mts`; TESTING.md, "On the

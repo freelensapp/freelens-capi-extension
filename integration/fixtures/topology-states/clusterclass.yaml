@@ -418,6 +418,7 @@ spec:
         type: string
         x-kubernetes-validations:
         - message: never-shown-validation-message
+          reason: FieldValueInvalid
           rule: self != 'never-shown-validation-rule'
         x-metadata:
           annotations:
@@ -734,6 +735,7 @@ status:
           type: string
           x-kubernetes-validations:
           - message: never-shown-validation-message
+            reason: FieldValueInvalid
             rule: self != 'never-shown-validation-rule'
           x-metadata:
             annotations:
