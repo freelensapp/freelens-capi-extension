@@ -1597,6 +1597,98 @@ the lines of the reporter, cleaned of the paths of the machine, and screenshots
 of the views on the clusters that the scripts made, with synthetic data alone,
 never the profile, its main log or the state folder (SPEC-0007, P13, "Safety").
 
+### The refused loads of a frame
+
+Chromium answers a request of the renderer with
+`net::ERR_INSUFFICIENT_RESOURCES` when it cannot have the buffer of its answer:
+as an answer starts, the network service makes a pipe for its body, a buffer of
+shared memory of 2 MiB that Chromium reserves whole, on Linux as a file of
+`/dev/shm` (`services/network/url_loader.cc`,
+`base/memory/platform_shared_memory_region_posix.cc`, in Chromium 152, the one
+of Electron 44.11.5). It gives the same error to a process that holds 2,700
+loaders in the network service, two for each request of a page
+(`kMaxOutstandingRequestsPerProcess` of `services/network/network_context.h`). A
+load of the frame does not meet that limit: at its peak it holds 565 to 688
+requests there, as the net log of Chromium counts them (`--log-net-log`), about
+half of it.
+
+Measured in December 2026, on a workstation with Linux and 26 GB, with the
+application and the session held to four threads, in the restricted session,
+whose 24 loads of a frame ask 3,489 modules each. The renderer gives the buffers
+back in batches: a load takes the shared memory from about half a GB to 0.9 to
+1.4 GB and back. Some loads give none back: such a load takes 7.3 GB, a file of
+2 MiB for each answer, and renders. When they are still held as the next load
+starts, that one fills a tmpfs of 13 GB in four to five seconds and is refused,
+and the buffers of both come back ten to twelve seconds after it started. Five
+such loads of the samples were each followed by a load that filled the tmpfs;
+another, which held its buffers for 15 seconds, by one that rendered, with half
+a GB held as it started. The counts, by configuration:
+
+- As a session runs, with the files in `/dev/shm`: three whole runs and a part
+  of one, about 85 loads, one refused. The folder, read in two of the whole
+  runs, not in the one with the refusal, held 1.2 GB at the most.
+- The same with `/dev/shm` filled on purpose but for 900 MB: three loads out of
+  three refused, 156 modules and then 18 at the second. The net log held the
+  refused requests: they were not refused as they were made.
+- With the files in `/tmp`, another tmpfs of 13 GB (the switch
+  `--disable-dev-shm-usage` of Chromium): loads 4, 8, 12, 16 and 21 of a whole
+  run refused, each load made again counted as one, the first two while
+  `/dev/shm` was filled in the same way, and loads 4, 8, 12 and 16 of the part
+  of another. In the samples of that part loads 3, 7, 11, 15 and 19 rendered and
+  held 7.3 GB, loads 4, 8, 12, 16 and 20 filled the 13 GB, and the other ten
+  held 1.2 to 1.4 GB at their peak.
+- That configuration with the garbage of the renderer collected before each
+  reload: four whole runs, 96 loads, none refused, and 0.9 to 1.4 GB at the peak
+  of each of the 14 loads sampled.
+
+On the runners of CI the refusals were read in the logs of 46 runs of the
+restricted session of December 2026, none with the collection. The runners have
+two speeds. On the faster, four to five seconds for a load, each of twelve runs
+had four to six loads refused, most of them four loads apart; on the slower,
+eight to eleven seconds, two runs of 34 had one. Most of the refused loads met
+the first refusal about a second after they started and had 226 to 448 of their
+modules refused, which is what a load meets that starts with the 7.3 GB of the
+one before still held, in the 8 GB that a machine of 16 GB gives `/dev/shm` by
+default. That is a reading: neither the memory of a runner nor its shared memory
+was read. The first run with the collection was on a runner of the faster kind,
+by the times of its other sessions: none of its 24 loads was refused, and a load
+took 5.2 seconds at the median. Not known: why the renderer keeps the buffers of
+a load, and why the collection before it stops that.
+
+So the helpers ask the renderer to collect its garbage before they reload the
+frame, and before they navigate it to its address to load it again
+(`collectGarbage` of `integration/__tests__/extension-helpers.ts`:
+`HeapProfiler.collectGarbage` of the protocol of the developer tools, what their
+button does); the second was not measured, since no load was refused in the runs
+with the first. The load does without it: a collection that fails, or that does
+not end in ten seconds, is said in the log and fails no case. A refused load is
+still made again (AGENTS.md, "Workflows"), for the loads that the collection
+does not reach and for a machine that has little shared memory for another
+reason. Each load, refused or not, says in the log of its session how much
+`/dev/shm` of the machine of the tests had free at the least
+(`SharedMemoryWatch` of `integration/__tests__/frame-recovery.ts`, read every
+250 ms): so the log of a run holds the measure of its runner, and shows a load
+that kept its buffers, whose pages, or the load after it, can meet refusals
+next.
+
+What the sessions forgive: the refusals of the modules of a load that a helper
+made again and that then rendered, and of the waits between the loads. A module
+is a request under `/@fs/`, `/@id/`, `/@vite/` or `/node_modules/`,
+`/@react-refresh`, or a TypeScript source at the root of the dev server, of
+which every load asks three, `/index.ts`, `/register-injectables.ts` and
+`/node-env.injectable.ts` (`isRefusedModuleLoad` of `expected-refusals.ts`). The
+bundle of the extension is JavaScript on another host and its reads are under
+`/api-kube/`, so none of its requests is forgiven. A refusal of any other
+request, one of a module in a frame that was not loaded again, and a third load
+that is refused too fail the session.
+
+Each case of the restricted session reports the errors that no check before its
+own had (`newErrors` of the session, `ReportedOnce` of `reported-errors.ts`),
+and the end of the session those that are left, so an error fails one check and
+not every case after it. An error of a case that failed before its check goes to
+the next check, that of a case after it or the end. The other sessions read the
+whole list at each of their checks.
+
 ## The pins
 
 `e2e/environment/pins.json` holds the version of every project that the

@@ -23,7 +23,8 @@ import {
   isRefusedModuleLoad,
 } from "./expected-refusals";
 import { CLUSTER_SIDEBAR, entryBeforeOpening, extensionName, extensionPageAddress } from "./extension-pages";
-import { untilHostAnswers } from "./frame-recovery";
+import { attemptWithin, SharedMemoryWatch, untilHostAnswers } from "./frame-recovery";
+import { errorsOf, ReportedOnce } from "./reported-errors";
 
 import type { Browser, ConsoleMessage, Frame, Locator, Page, Request } from "playwright";
 
@@ -149,6 +150,14 @@ export interface AppSession {
   window: Page;
   /** The errors logged so far, once the messages that arrived are described and decided. */
   errors(): Promise<string[]>;
+  /**
+   * The errors logged so far that no call of `newErrors` before this one gave, once the messages that arrived are
+   * described and decided (`ReportedOnce` of `reported-errors.ts`): the check at the end of a case of a session whose
+   * cases share one application, so that an error fails one check and not every check after it. An error of a case that
+   * failed before its check goes to the next check. It also works once the session stopped collecting, for the errors
+   * logged after the check of the last case that reached one.
+   */
+  newErrors(): Promise<string[]>;
   /** The paths of the requests that the dev file route failed so far, in order, one entry per failure. */
   devFileRouteFailures(): string[];
   /**
@@ -514,20 +523,26 @@ function collectErrors(window: Page) {
   window.on("console", onConsole);
   window.on("pageerror", onPageError);
 
+  // The four lists, what leaves them, read at each check, and the entries that a check of a case has had (`newErrors`).
+  const lists = {
+    logs: errorLogs,
+    badGateways: badGatewayErrors,
+    refusedModuleLoads,
+    workerLoads: workerLoadErrors,
+  };
+  const leftOut = () => ({ failedPaths: devFileRouteFailures, refusedModuleLoads: refusedModuleLoadsLeftOut });
+  const reported = new ReportedOnce();
+
   return {
     errors: () => {
       readMainLog();
 
-      const failedPaths = new Set(devFileRouteFailures);
-      const unexplainedBadGateways = badGatewayErrors
-        .filter(({ path }) => !failedPaths.has(path))
-        .map(({ text }) => text);
-      return [
-        ...errorLogs.filter((text) => text !== undefined),
-        ...unexplainedBadGateways,
-        ...refusedModuleLoads.slice(refusedModuleLoadsLeftOut),
-        ...(failedPaths.size ? [] : workerLoadErrors),
-      ];
+      return errorsOf(lists, leftOut());
+    },
+    newErrors: () => {
+      readMainLog();
+
+      return reported.newErrorsOf(lists, leftOut());
     },
     refusedModuleLoads: () => refusedModuleLoads.length,
     leaveOutRefusedModuleLoads: (count: number) => {
@@ -621,6 +636,11 @@ export async function connectApp(endpoint = cdpUrl): Promise<AppSession> {
         await collector.settle();
 
         return collector.errors();
+      },
+      newErrors: async () => {
+        await collector.settle();
+
+        return collector.newErrors();
       },
       devFileRouteFailures: collector.devFileRouteFailures,
       refusedModuleLoads: collector.refusedModuleLoads,
@@ -1054,6 +1074,31 @@ export async function clusterFrameHost({ window }: AppSession, name: string): Pr
 const pause = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 /**
+ * What `/dev/shm` of the machine that runs the tests has free and in all, and nothing where there is no such folder, as
+ * on macOS and on Windows. It is the shared memory of the application when that runs on the same machine, as in CI, and
+ * not when the session reaches it through a forwarded port, nor under `--disable-dev-shm-usage`, with which Chromium
+ * keeps its files in the temporary folder: so the log names the folder and the machine (`SharedMemoryWatch`).
+ */
+function sharedMemory() {
+  try {
+    const { bavail, blocks, bsize } = fs.statfsSync("/dev/shm");
+
+    return { free: bavail * bsize, total: blocks * bsize };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Says in the log of the session how much shared memory a load that rendered left free at the least, as a refused load
+ * says it: so the log of each run holds the measure of its machine, and shows a load that kept its buffers before the
+ * next one is refused (TESTING.md, "The refused loads of a frame").
+ */
+function sayRendered(memory: SharedMemoryWatch) {
+  console.log(`the frame rendered: ${memory.describe()}`);
+}
+
+/**
  * Whether the host of a frame of a cluster answers a module of the dev server
  * through Chromium, asked from the root window: the request goes where the
  * frame's go, and its refusal is one more refusal of a module, left out with
@@ -1090,6 +1135,8 @@ async function untilFrameRenders(
   address: string,
 ) {
   const deadline = Date.now() + clusterTimeout.timeout;
+  // What `/dev/shm` of the machine of the tests has free while the frame loads, which the load says in the log.
+  const memory = new SharedMemoryWatch(sharedMemory);
   const rendered = () =>
     frame
       .locator(selector)
@@ -1098,12 +1145,16 @@ async function untilFrameRenders(
       .catch(() => false);
 
   for (;;) {
+    memory.sample();
+
     if (await rendered()) {
+      sayRendered(memory);
+
       return;
     }
 
     if (session.refusedModuleLoads() > before.refused) {
-      await loadAgainAfterRefusals(session, frame, selector, before.refused, address, rendered);
+      await loadAgainAfterRefusals(session, frame, selector, before.refused, address, rendered, memory);
 
       return;
     }
@@ -1114,7 +1165,7 @@ async function untilFrameRenders(
       }
 
       console.log("the frame did not render after a failed request of the dev file route: loading it again");
-      await frame.goto(address, { waitUntil: "commit" });
+      await navigateAgain(session, frame, address);
       await frame.waitForSelector(selector, clusterTimeout);
 
       return;
@@ -1122,6 +1173,46 @@ async function untilFrameRenders(
 
     await pause(250);
   }
+}
+
+// The time that a collection of the garbage may take, small beside the two minutes of the load that follows it.
+const collectionLimit = 10 * 1000;
+
+/**
+ * Asks the renderer of the window to collect its garbage, as the developer
+ * tools do, so that it gives back the buffers of shared memory of the answers
+ * that it no longer needs, 2 MiB each. Some loads of the cluster frame keep all
+ * of theirs, and the next load, which starts while they are held, finds the
+ * shared memory of the machine at its end, where Chromium refuses its requests
+ * (docs/development/TESTING.md, "The refused loads of a frame", with the
+ * counts, the configuration of each, and what is not known of the reason). The
+ * load does without it: a collection that fails, or that does not end in its
+ * time, is said in the log and fails nothing, since a refused load is made
+ * again.
+ */
+async function collectGarbage({ window }: AppSession) {
+  const reason = await attemptWithin(async () => {
+    const cdp = await window.context().newCDPSession(window);
+
+    try {
+      await cdp.send("HeapProfiler.collectGarbage");
+    } finally {
+      await cdp.detach().catch(() => undefined);
+    }
+  }, collectionLimit);
+
+  if (reason !== undefined) {
+    console.log(`the garbage of the renderer was not collected before the load: ${reason}`);
+  }
+}
+
+/**
+ * Loads the frame of a cluster again by navigating it to its address, once the
+ * renderer has collected its garbage, as before a reload.
+ */
+async function navigateAgain(session: AppSession, frame: Frame, address: string) {
+  await collectGarbage(session);
+  await frame.goto(address, { waitUntil: "commit" });
 }
 
 /** The loads of a frame whose modules Chromium refused, the first included. */
@@ -1147,8 +1238,10 @@ async function loadAgainAfterRefusals(
   refusedBefore: number,
   address: string,
   rendered: () => Promise<boolean>,
+  firstLoad: SharedMemoryWatch,
 ) {
   let since = refusedBefore;
+  let memory = firstLoad;
 
   for (let load = 2; load <= loadsAfterRefusals; load += 1) {
     // The other refusals of the same load arrive with the first.
@@ -1170,14 +1263,18 @@ async function loadAgainAfterRefusals(
         wait.answered
           ? `its host answered for ${Math.round(wait.waited / 1000)} s`
           : `its host did not answer ten times in a row in ${Math.round(wait.waited / 1000)} s`
-      }: load ${load} of ${loadsAfterRefusals}`,
+      }; ${memory.describe()}: load ${load} of ${loadsAfterRefusals}`,
     );
-    await frame.goto(address, { waitUntil: "commit" });
+    memory = new SharedMemoryWatch(sharedMemory);
+    await navigateAgain(session, frame, address);
 
     const deadline = Date.now() + clusterTimeout.timeout;
 
     while (session.refusedModuleLoads() === refused) {
+      memory.sample();
+
       if (await rendered()) {
+        sayRendered(memory);
         session.leaveOutRefusedModuleLoads(refused);
 
         return;
@@ -1196,7 +1293,7 @@ async function loadAgainAfterRefusals(
   }
 
   throw new Error(
-    `The frame of the cluster did not start in ${loadsAfterRefusals} loads: Chromium refused requests of its modules at each`,
+    `The frame of the cluster did not start in ${loadsAfterRefusals} loads: Chromium refused requests of its modules at each; at the last, ${memory.describe()}`,
   );
 }
 
@@ -1253,6 +1350,8 @@ export async function reloadClusterFrame(session: AppSession, frame: Frame) {
   const address = frame.url();
 
   console.log("load the frame of the cluster again");
+  // Before the document goes: the next load does not start with the buffers of this one still held.
+  await collectGarbage(session);
   await frame.evaluate(() => {
     document.documentElement.dataset.capiReloading = "";
     setTimeout(() => globalThis.location.reload(), 0);

@@ -2197,6 +2197,14 @@ the review of the milestone:
   cases after it too, and the first failure of a run is the one to read. Not
   changed here: recorded, while closing under the delegation for M2, for the
   pull request that next changes that session.
+  Changed on 2026-12-25, decided while implementing under the delegation for M2:
+  each case of the restricted session ends on the errors that no case before it
+  reported, and the end of the session on those that no case had (`newErrors` of
+  the session, `ReportedOnce` of `integration/__tests__/reported-errors.ts`,
+  with its unit cases), so an error fails one case, or the end, and the first
+  failure of a run is no longer the first of a list. A case that fails before
+  its check leaves its errors to the next check. The two planted runs named
+  above were not run again after the change.
 
 Each new or changed unit case of this part was seen failing once, under a
 mutation of the code that it tests, restored after. A check of a session
