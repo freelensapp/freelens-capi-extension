@@ -184,8 +184,9 @@ What follows from these steps, where a time is not that of the step itself:
   (`util/conditions/setter.go:99-110`). The replacement is not `Available` from
   its first status, 537 seconds before the time of the set. Its `Ready` was
   `False` then too, turned `Unknown` once its infrastructure was ready, 511
-  seconds before it, when no condition of its summary was `False` and those of
-  its Node and of its components were `Unknown`
+  seconds before it, when no condition of its summary was an issue, `Deleting`
+  and `Updating` being none while they are `False`, and those of its Node and of
+  its components were `Unknown`
   (`core/reconcilers/machine/machine_controller_status.go:400-407`, `750-819`;
   `pkg/workload_cluster_conditions.go:96-112`, `583-611`), and is `False` again
   from the second of its Node, not yet ready, as on the control plane Machine

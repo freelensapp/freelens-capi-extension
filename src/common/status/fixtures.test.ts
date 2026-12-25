@@ -2019,8 +2019,9 @@ describe("A control plane of three Machines that defers a remediation within its
 
   // A condition keeps its time while its status holds (util/conditions/setter.go:99-110). The replacement is not
   // available from its first status; its `Ready`, `False` then too, is `Unknown` once its infrastructure is ready and
-  // until its Node registers, when no condition of the summary is `False` and those of the Node and of the components
-  // are `Unknown` (core/reconcilers/machine/machine_controller_status.go:400-407, 750-819;
+  // until its Node registers, when no condition of the summary is an issue, `Deleting` and `Updating` being none while
+  // they are `False`, and those of the Node and of the components are `Unknown`
+  // (core/reconcilers/machine/machine_controller_status.go:400-407, 750-819;
   // controlplane/kubeadm/pkg/workload_cluster_conditions.go:96-112, 583-611), so it is `False` again from the second
   // of the Node, that of its phase Running, as on the control plane Machine of the captured set `machine-pools`.
   it("the times of the replacement: not ready again from the second of its Node, and its owners not before it", () => {

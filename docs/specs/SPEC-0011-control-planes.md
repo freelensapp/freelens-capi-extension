@@ -2996,13 +2996,17 @@ Decided while writing, under the delegation for M2:
 - The files that the pull request of the sets touches differ from the list of
   P16, decided while implementing under the delegation for M2. It leaves three
   of the list as they are: `e2e/scripts/sets.mts`, which reads the states from
-  `states.mts`, and `src/common/views/machine-cells.test.ts` with
-  `src/renderer/pages/machines-page-v1beta2.test.tsx`, no case of which reads
-  every set. Of the modules of the sessions it touches five more:
+  `states.mts`; `src/common/views/machine-cells.test.ts`, whose case over every
+  set that holds Machines finds the sets in the folder of the fixtures and
+  writes nothing by hand for one; and
+  `src/renderer/pages/machines-page-v1beta2.test.tsx`, which reads only the
+  sets that it names. Of the modules of the sessions it touches seven more:
   `integration/__tests__/tree-checks.ts` and `machines-checks.ts`, with their
-  unit cases, for an activity that is Blocked, `pre-review.tests.ts` for the
-  limits above, and `clusters-restricted.tests.ts` with `machines-page.ts` for
-  the point below.
+  unit cases, for an activity that is Blocked, and `overview.tests.ts` for the
+  same, the first row of the changes in progress; `machines.tests.ts` for what
+  it says of the rows written by hand; `pre-review.tests.ts` for the limits
+  above; and `clusters-restricted.tests.ts` with `machines-page.ts` for the
+  point below.
 - The list of the Clusters outgrew the window of the restricted session,
   decided while implementing under the delegation for M2: with the three sets
   the cluster of the definitions holds 29 Clusters, the virtual list of the host

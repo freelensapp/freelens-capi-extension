@@ -77,7 +77,7 @@ function healthy(name: string, role: ExpectedMachine["role"]): ExpectedMachine {
   };
 }
 
-// The rows of the sets that are written by hand, by state, each set in the default order of the list. By the
+// The rows that are written by hand, by state, each set in the default order of the list. By the
 // results of SPEC-0003, "The fixtures of SPEC-0002 give these results": on `healthy` every Machine `Ready`; on
 // `machine-without-node` the Machine that no Node reaches, Unknown and Provisioning, beside the two of its Cluster; on
 // `provisioning` both Machines with no Node yet, not `Ready`, Unhealthy and Provisioning; on `deleting` the control
