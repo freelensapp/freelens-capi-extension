@@ -457,8 +457,7 @@ function activityView(node: TreeNode, status: NodeStatus | undefined): ActivityV
 // The counts of the objects under a node, after its own marks (P11): their words, or the spinner while one of them
 // still loads, and the whole of them in the tooltip, which names the node that holds them.
 export type CountsView =
-  | { readonly form: "pending" }
-  | { readonly form: "counts"; readonly text: string; readonly tooltip: string };
+  { readonly form: "pending" } | { readonly form: "counts"; readonly text: string; readonly tooltip: string };
 
 // The cell Condition: its own marks, the word of its health in its tone and the word "stale", and for the Cluster how
 // many of its MachinePools are of unknown health; or the spinner while its inputs load; or words, N/A, "Not read" or
@@ -520,8 +519,7 @@ function conditionView(node: TreeNode, status: NodeStatus | undefined, counts: N
 // The cell Status: the spinner while the inputs of the model of its object load, or its words, the whole of them in
 // the tooltip; an entry applied says when, through the date component of the host.
 export type StatusView =
-  | { readonly form: "pending" }
-  | { readonly form: "words"; readonly words: WordsCell; readonly since?: Time };
+  { readonly form: "pending" } | { readonly form: "words"; readonly words: WordsCell; readonly since?: Time };
 
 function messageTooltip(condition: WeightedCondition): TooltipLine[] {
   const lines: TooltipLine[] = [];

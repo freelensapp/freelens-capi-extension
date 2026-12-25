@@ -466,9 +466,9 @@ export function linkedName(kubeDetails: string): string {
 }
 
 // Whether the title of the details of the host names an object of a name: the host writes it as `<Kind>: <name>`
-// (freelens:packages/core/src/renderer/components/kube-object-details/kube-object-details.tsx:58), whatever the text of
-// the link, which may name the kind before the name, as the details of a node do on the demo; a title of the name alone
-// is taken too.
+// (freelens:packages/core/src/renderer/components/kube-object-details/kube-object-details.tsx:64 at v2.2.0), whatever
+// the text of the link, which may name the kind before the name, as the details of a node do on the demo; a title of
+// the name alone is taken too.
 export function titleNames(title: string, name: string): boolean {
   const trimmed = title.trim();
 

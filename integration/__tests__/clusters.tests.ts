@@ -1532,7 +1532,7 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
   });
 
   it(
-    "shows its panel in the details of the host after their metadata, and follows the Cluster that nothing of the host watches (3; P16, P31)",
+    "shows its panel in the details of the host after their metadata, and both follow the Cluster in a namespace that no list of the host reads (3; P16, P31)",
     async () => {
       const cluster = opened();
       const healthy = clusterOf("healthy");
@@ -1541,7 +1541,7 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
       const panel = hostDetails.getByTestId("capi-cluster-details-view");
       const resourceSection = hostDetails.locator(".CustomResourceDetails");
 
-      // The list of the host of the Clusters with `default` alone selected, so that nothing of the host reads the
+      // The list of the host of the Clusters with `default` alone selected, so that no list of the host reads the
       // namespace of the Cluster, and its details opened from their address.
       await selectNamespaces(cluster, ["default"]);
       await hostLists(cluster, { group: "cluster.x-k8s.io", plural: "clusters" }, "default", []);
@@ -1550,17 +1550,17 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
       await resourceSection.waitFor(viewTimeout);
       expect(await hostSections()).toEqual(["metadata", "panel", "custom resource", "events"]);
 
-      // The annotation that pauses the Cluster reaches the panel, which reads the namespace with stores of its own, with
-      // no reload, while the metadata and the custom resource section of the host keep the Cluster as they first read it.
+      // The annotation that pauses the Cluster reaches with no reload the panel, which reads the namespace with stores of
+      // its own, and the metadata of the host, which shows it as a badge: the host watches the object of its open details
+      // by its name, whatever its lists read, at v2.2.0
+      // (freelens:packages/core/src/renderer/components/kube-object-details/current-kube-object-in-details.injectable.ts:45-87).
       const annotation = hostDetails.locator(`[title^="${PAUSED_ANNOTATION}"]`);
-      const resource = await resourceSection.innerText();
 
       expect(await annotation.count()).toBe(0);
       await withAnnotation("healthy", PAUSED_ANNOTATION, async () => {
         await activityRow(panel, "Paused").waitFor(viewTimeout);
         expect(await panel.getByTestId("capi-details-pause").textContent()).toBe(PAUSE_WORDS.annotation);
-        expect(await annotation.count()).toBe(0);
-        expect(await resourceSection.innerText()).toBe(resource);
+        await annotation.first().waitFor(viewTimeout);
       });
       expect(await session?.errors()).toEqual([]);
     },

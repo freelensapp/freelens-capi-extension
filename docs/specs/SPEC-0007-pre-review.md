@@ -5053,6 +5053,32 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   of the schedule sees (SPEC-0002, "Notes and deviations"), and no longer on every pull request. A pull request that
   changes a view, the catalog, the readers or the checks has the full scope started by hand on its branch before the
   merge (TESTING.md, "What runs when").
+- Decided while implementing the move to Freelens 2.2 on 2026-12-25, under the delegation for M2, for H6, R7, P3, P7,
+  P9, P14 and P16:
+  - a renderer extension of 2.2.0 has twenty fields of registrations: the new one is `customResourceColumns`
+    (freelens:lens-renderer-extension.ts:61-94 at `v2.2.0`), which this extension leaves empty, and the case of P5 reads
+    the twenty from the extension that it built;
+  - the release of Freelens of the pass is one constant, `FREELENS_RELEASE` of `e2e/scripts/pre-review-report.mts`, now
+    `v2.2.0`. The command takes from it which Freelens it admits, the same major with that minor or a later one, and the
+    report says whether the commit of Freelens is the one of its tag, where P14 says `v2.1.0`. A unit case ties it to
+    the release of the matrices of the workflows and to `engines.freelens`;
+  - the four themes of P3 stand: the files of the eight built-in themes are the same at both tags;
+  - the extension wraps none of its registrations, since the host does (R7; SPEC-0001, "Notes and deviations"), so the
+    proofs of the state "A render error" (P7) are the cases of the boundaries inside a view;
+  - the first check of P9, no error of the page, also reads the error views of the host that the frame shows, found by
+    their class, `ErrorBoundary` (freelens:packages/ui-components/error-boundary/src/error-boundary.tsx:96-120 at
+    `v2.2.0`): an error is logged once, as it is caught, while its view stays, so an entry can show one whose error came
+    before it opened. Their reading has a unit test, `pre-review-error-views.test.ts`, on the markup of that file, and a
+    plant, `ERROR_VIEW` ("Seen failing"), which puts such a view in the page of the Clusters and logs no error: it is
+    still to be seen failing in Freelens;
+  - the install of the sessions, written again for the cards of the Extensions page, ends its wait on "Failed to load"
+    too, and fails the check as for Incompatible: what the host could not load is the code of the checkout under review.
+    It does so only for a failure that the host has recorded by then, since the card reads Enabled from the moment the
+    extension is on, before the host has loaded it (freelens:extension-status.ts:17-30; extension-loader.ts:831-837,
+    893-912, at `v2.2.0`). After a later one the install passes, and a frame where the extension did not load never
+    shows its root entry in the sidebar, which the sessions and the walks take for a failure of the environment, without
+    the reason of the host. Before the move, a checkout whose failure was recorded before the wait saw Enabled was
+    such a failure too, once the time for Enabled was out (P16).
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

@@ -3277,3 +3277,14 @@ branch, and what it runs on the real project in a run of
 scope only if that scope stays within about ten minutes with it, and inside the
 window of its one apply; else it goes to the full scope (TESTING.md, "What runs
 when"). The other sentences of this spec stay as approved.
+
+Decided while implementing the move to Freelens 2.2 on 2026-12-25, under the
+delegation for M2, as in SPEC-0009: at `v2.2.0` a reload of a watch that fails
+keeps what the store holds, so the list keeps its rows, under the words of a
+refresh that failed, where "Stale" has a list that the reload emptied, and the
+details read through stores of their own (P14) are expected to say it in their
+Status, as those of a Machine do (SPEC-0004 and SPEC-0008, "Notes and
+deviations"). The error boundary of a section is the one of the host, with a
+string as its key, and the session with the real project runs on 2.2.0
+(SPEC-0001 and SPEC-0002, "Notes and deviations"). The other sentences of this
+spec stay as approved.

@@ -167,15 +167,7 @@ export interface ExtensionConfigObject extends KubeObjectData {
 // Machine (cluster.x-k8s.io_machines.yaml)
 
 export type MachinePhase =
-  | "Pending"
-  | "Provisioning"
-  | "Provisioned"
-  | "Running"
-  | "Updating"
-  | "Deleting"
-  | "Deleted"
-  | "Failed"
-  | "Unknown";
+  "Pending" | "Provisioning" | "Provisioned" | "Running" | "Updating" | "Deleting" | "Deleted" | "Failed" | "Unknown";
 
 export interface MachineObject extends KubeObjectData {
   readonly apiVersion: "cluster.x-k8s.io/v1beta2";

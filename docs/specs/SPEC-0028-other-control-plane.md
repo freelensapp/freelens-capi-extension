@@ -3621,6 +3621,30 @@ these were decided while implementing it:
   `v1.15.1` take them as they are. The unit test of their READMEs takes the
   versions from each README in the place of the pins, as it takes the run that
   captured the set, with the pull request of the move, and not before it.
+- Decided while implementing the move to Freelens 2.2 on 2026-12-25, under the
+  delegation for M2, for K19, K21, H5, H6, H8 and P18, as read in the source of
+  the host at `v2.2.0`; the probe was not made again, and the session of P18
+  shows it in the application:
+  - an extension that is uninstalled is set to disabled in the saved state, as
+    in 2.1.0 (freelens:extension-loader.ts:428-446 at `v2.2.0`), so the list of
+    the enabled extensions still drops it, and P18 needs no disable before the
+    uninstall;
+  - the Kamaji extension of the pin, 2.0.1, declares `^2.0.0`, which admits
+    2.2.0;
+  - the Extensions page shows a card for each extension, no longer a row. The
+    session reads the same facts there: the version from its pill, the status
+    "Enabled", and the mark of a package whose checksum the host checked,
+    `verified`, or `attested` when the signed list of the marketplace also says
+    where it was built, both of which it reports as "verified"
+    (freelens:packages/core/src/renderer/components/extensions/extension-card/:
+    extension-card.tsx:124-220, extension-version-pill.tsx:15-24,
+    extension-provenance.tsx:44-58, use-extension-card.hook.ts:20-32 at
+    `v2.2.0`);
+  - the details of the host follow the tenant by a watch of that one object
+    (SPEC-0004, "Notes and deviations"), so step 5 no longer rests on the store
+    of the page of the Clusters alone; and closing them takes the parameter
+    `kube-details` out of the address
+    (freelens:get-details-url.injectable.ts:24-30 at `v2.2.0`).
 
 The first revision of this draft took the facts of the first probe of the
 provider, L1 to L20, and of the probe of the host, H1 to H11, and the two

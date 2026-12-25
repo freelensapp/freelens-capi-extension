@@ -2249,3 +2249,27 @@ in a light theme; the others ran after it ("The planted runs", above).
   session 326 to 477. The restricted session, its cases 16 to 19 among them, and
   the entries of the Machines in the walk run in the full scope alone, and
   `machines-real.tests.ts` in the job of the real project at night and by hand.
+- Decided while implementing the move to Freelens 2.2 on 2026-12-25, under the
+  delegation for M2. The citations of the host in this entry are at `v2.2.0`:
+  - a reload of the watch of the Machines that fails keeps what the store
+    holds, and the store tries it again until one succeeds
+    (freelens:kube-object.store.ts:749-756, 813-847; SPEC-0004, "Notes and
+    deviations"), where at `v2.1.0` it emptied the namespace. So the list keeps
+    its rows, under the words of a refresh that failed, where "Stale" has a list
+    that the reload emptied. A view of one Machine ("One way into the details")
+    still finds its Machine and shows it as it was last read, and the row
+    Freshness of its Status says that the Machines could not be read again, when
+    and why, until the reload works or a load of them ends, as the details of a
+    Cluster say it of the Clusters (SPEC-0004, P25, P26). The kinds of the
+    context of the Machine stay said in the sections that need them, and the
+    tree says a kind held back in its notices;
+  - a Machine that a view showed, and whose namespace then could not be read, is
+    said in the words of SPEC-0004, P25, as "A Machine that is not there any
+    more", above, decides. The view had said of it that it was not there any
+    more, which only a namespace that was read can tell;
+  - the boundaries of the details and of their sections are the one of the host
+    (SPEC-0001, "Notes and deviations"). That of the drawer keeps the address of
+    the Machine as its key; those of the view and of its sections, keyed by the
+    Machine until now, take its version, a string;
+  - the session with the real project runs on 2.2.0, the one release of its
+    workflow (SPEC-0002, "Notes and deviations").
