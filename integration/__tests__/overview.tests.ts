@@ -36,7 +36,9 @@
 //    filter selects (P3, P10);
 // 8. live, on `healthy`: a status written on a worker Machine through the status subresource moves it to Unhealthy in
 //    the numbers, lists its Cluster with the Machine in its cell Where, and adds a group to "Why", with no reload; the
-//    session undoes it, also when a check failed (P13);
+//    session undoes it, also when a check failed (P13). It writes once the numbers of the Machines and the groups of
+//    "Why" are those of the expectations, the stores loaded again after the choice of the namespaces of step 7, and
+//    when the numbers do not move it logs the version that the store of the host holds and the watches that wait;
 // 9. the details over the overview, from a click on a row: their row Tree opens the tree of the Cluster, a reference
 //    of Cluster API opens the tree at its node, and no door opens the details of the host for an object of Cluster
 //    API (P11; SPEC-0001, A7);
@@ -96,6 +98,7 @@ import {
   whereLinesOfReasons,
   whereOfReasons,
 } from "./overview-expectations";
+import { waitingWatches } from "./request-checks";
 import { partsProblems } from "./tree-checks";
 import { TREE_CLUSTERS } from "./tree-expectations";
 import { detailsOf, rendered, TREE_PAGE, titleOf, tooltipLines, treeOf, until } from "./tree-page";
@@ -1670,7 +1673,18 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       await expect.poll(machinesTitle, viewTimeout).toBe(totalBefore);
       await expect.poll(unhealthyMachines, viewTimeout).toBe(before);
 
-      const reasonsBefore = await reasonRows(overview);
+      // The groups of "Why" before the write are those of the expectations too, read once the part shows them all:
+      // step 7 ends by choosing the namespaces again, the host then loads every store of the list again
+      // (SPEC-0004, P19), and until the load of a kind ends "Why" leaves out the objects that wait for it, and shows
+      // the groups of the others (SPEC-0006, "Notes and deviations"). A read before that counted 3 and 6 groups of 28.
+      let reasonsBefore: string[] = [];
+
+      await expect
+        .poll(async () => {
+          reasonsBefore = await reasonRows(overview);
+          return [...reasonsBefore].sort((one, other) => one.localeCompare(other));
+        }, viewTimeout)
+        .toEqual(mergedReasons(STATES));
 
       expect(LOOKS).not.toContain(id);
       await markFrame();
@@ -1709,7 +1723,34 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
           }),
           "The status of the session",
         );
-        await expect.poll(unhealthyMachines, viewTimeout).toBe(before + 1);
+        try {
+          await expect.poll(unhealthyMachines, viewTimeout).toBe(before + 1);
+        } catch (error) {
+          // What the host held when the panel did not move, so that a run tells a store that the write never
+          // reached, its watch started or not, from a view that did not follow its store.
+          const held = await frame.evaluate(
+            ({ namespace, name }) => {
+              const manager = globalThis.FreelensExtensionApi.Renderer?.K8sApi.apiManager;
+              const api = manager?.getApi(
+                (item) => item.kind === "Machine" && item.apiVersionWithGroup === "cluster.x-k8s.io/v1beta2",
+              );
+              const store = api === undefined ? undefined : manager?.getStore(api);
+
+              return {
+                object: store?.getByName(name, namespace)?.metadata.resourceVersion ?? "(none)",
+                api: api?.getResourceVersion(namespace) ?? "(none)",
+              };
+            },
+            { namespace, name: NOT_READY_WORKER },
+          );
+          const waiting = waitingWatches(recorder?.requests() ?? []);
+          const own = waiting.filter((request) => request.url.includes(`/namespaces/${namespace}/machines?`));
+
+          console.log(
+            `step 8: the panel of the Machines did not move: the write gave the version ${ownWrites.get(key)}, the store of the host holds the Machine at ${held.object} and its API the namespace at ${held.api}; ${waiting.length} watches of the frame wait with no answer, ${own.length} of them of the Machines of ${namespace}`,
+          );
+          throw error;
+        }
         expect(await machinesTitle()).toBe(totalBefore);
         let listed: string[] = [];
 

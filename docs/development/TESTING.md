@@ -66,7 +66,9 @@ first and, in the real tier, the session of the Machines last, is tested by
 of the renderer, those that ask for something of `kamaji.clastix.io` and those
 that read a Secret, is tested by `test/request-checks.test.ts`, with those for
 a kind of Cluster API at `v1beta1` and those for the KubeadmConfigs (SPEC-0008,
-"Safety"), what they leave out of the errors because a step expects it, a
+"Safety"), and with the watches that still wait for their answer, which step 8
+of the session of the overview logs when its write does not show (SPEC-0006,
+"Notes and deviations"), what they leave out of the errors because a step expects it, a
 refusal or a watch that a change of the network aborted, by
 `test/expected-refusals.test.ts`, what they read on the card of an installed
 extension, its version and its provenance, by `test/extension-cards.test.ts`,

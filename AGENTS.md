@@ -346,7 +346,8 @@ test/overview-expectations.test.ts # Unit tests of what the session of the overv
 test/controllers-deployments.test.ts # Unit tests of the Deployments of the session of the controllers (SPEC-0006, P21)
 test/request-checks.test.ts      # Unit tests of what the sessions decide of the requests of the renderer: those of
                                  #   `kamaji.clastix.io` and those that read a Secret (SPEC-0028, "Safety"), those at
-                                 #   `v1beta1` and those for the KubeadmConfigs (SPEC-0008, "Safety")
+                                 #   `v1beta1` and those for the KubeadmConfigs (SPEC-0008, "Safety"), and the
+                                 #   watches that still wait for their answer (SPEC-0006, "Notes and deviations")
 test/definition-fields.test.ts   # Unit tests of what the sessions read of a definition, with a jsonpath and no schema
 test/pre-review-*.test.ts        # Unit tests of the walk of the pass before a milestone review (SPEC-0007): its
                                  #   catalog, the functions that judge what it reads, and that its modules write nothing

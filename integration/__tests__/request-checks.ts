@@ -9,8 +9,9 @@
 // which no view of this extension ever sends; and, for the checks of "Safety" of SPEC-0008, the requests for a kind of
 // Cluster API at `v1beta1` and those for the KubeadmConfigs, which the page of the Machines and the details of a
 // Machine never send. A session reads them in a window of its own, from a moment at which no page of the host is open
-// that asks for them itself, or in several (`requestsWithin`). Its name does not match `*.tests.ts`, so Vitest does not
-// collect it as a session.
+// that asks for them itself, or in several (`requestsWithin`). It also takes the watches that still wait for their
+// answer, which a session reports when a change that it wrote does not show (`waitingWatches`). Its name does not match
+// `*.tests.ts`, so Vitest does not collect it as a session.
 
 /** A request that the renderer sent, as `recordRequests` records it. */
 export interface RecordedRequest {
@@ -18,6 +19,10 @@ export interface RecordedRequest {
   readonly url: string;
   /** The time at which Playwright reported it, in milliseconds since the epoch. */
   readonly at: number;
+  /** The time at which the headers of its response came, which a watch gets as its stream opens; none while it waits. */
+  readonly answered?: number;
+  /** The time at which it failed, as a request that the renderer aborts does. */
+  readonly failed?: number;
 }
 
 /** The group of the kinds of Kamaji, whose TenantControlPlanes the views read while the Kamaji extension is enabled. */
@@ -90,6 +95,21 @@ export function kubeadmConfigRequests<T extends RecordedRequest>(requests: reado
     /\/apis\/bootstrap\.cluster\.x-k8s\.io\/[^/]+\/(?:namespaces\/[^/]+\/)?kubeadmconfigs(?:\/|$)|\/customresourcedefinitions\/kubeadmconfigs\.bootstrap\.cluster\.x-k8s\.io(?:\/|$)/;
 
   return requests.filter((request) => pattern.test(pathOf(request)));
+}
+
+/**
+ * The watches that still wait: sent, with no headers of a response and no failure. The host opens one watch for each
+ * store and namespace that it follows, and a watch that never starts brings no change, so a session that waits for a
+ * change that does not come tells with them a watch that did not start from a view that did not follow its store.
+ */
+export function waitingWatches<T extends RecordedRequest>(requests: readonly T[]): T[] {
+  return requests.filter(
+    (request) =>
+      request.answered === undefined &&
+      request.failed === undefined &&
+      URL.canParse(request.url) &&
+      new URL(request.url).searchParams.get("watch") === "1",
+  );
 }
 
 /** The requests of a list as lines of a report, each with its method and its address. */

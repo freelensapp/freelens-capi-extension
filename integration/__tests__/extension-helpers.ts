@@ -1625,22 +1625,51 @@ export interface SentRequest {
   url: string;
   /** The time at which Playwright reported it, in milliseconds since the epoch. */
   at: number;
+  /**
+   * The time at which Playwright reported the headers of its response, which a watch gets as its stream opens; none
+   * while the request waits.
+   */
+  answered?: number;
+  /** The time at which Playwright reported that it failed, as a request that the renderer aborts does. */
+  failed?: number;
 }
 
 /**
  * Records the requests that the renderer sends, those of the frame of a cluster
- * included, which Playwright reports on the page of the root frame.
+ * included, which Playwright reports on the page of the root frame, and when
+ * each was answered or failed.
  */
 export function recordRequests(window: Page): { requests(): SentRequest[]; stop(): void } {
   const sent: SentRequest[] = [];
+  const records = new WeakMap<object, SentRequest>();
   const onRequest = (request: { method(): string; url(): string }) => {
-    sent.push({ method: request.method(), url: request.url(), at: Date.now() });
+    const record: SentRequest = { method: request.method(), url: request.url(), at: Date.now() };
+
+    records.set(request, record);
+    sent.push(record);
+  };
+  const onResponse = (response: { request(): object }) => {
+    const record = records.get(response.request());
+
+    if (record !== undefined) record.answered ??= Date.now();
+  };
+  const onFailed = (request: object) => {
+    const record = records.get(request);
+
+    if (record !== undefined) record.failed ??= Date.now();
   };
 
   window.on("request", onRequest);
+  window.on("response", onResponse);
+  window.on("requestfailed", onFailed);
 
   return {
-    requests: () => [...sent],
-    stop: () => window.off("request", onRequest),
+    // A copy of each record, as it is now: a later answer changes no list that a check holds.
+    requests: () => sent.map((record) => ({ ...record })),
+    stop: () => {
+      window.off("request", onRequest);
+      window.off("response", onResponse);
+      window.off("requestfailed", onFailed);
+    },
   };
 }

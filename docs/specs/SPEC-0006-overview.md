@@ -5038,3 +5038,55 @@ of the themes with the table of "Why" as it is now.
     of the host in its place, and no error page of the template
     (freelens:packages/ui-components/error-boundary/src/error-boundary.tsx:88-120
     at `v2.2.0`; SPEC-0001, "Notes and deviations").
+
+Step 8 of the session of the overview, after its three failures in about 40 runs
+of the sessions (48426525028, 49058240792 and 51840364863), decided while
+implementing under the delegation for M2:
+
+- **The groups of "Why" before the write.** Twice the step counted 29 groups
+  after its write against 7 and 4 expected: it had read 6 and 3 groups before
+  it. Step 7 ends by choosing the namespaces again, the host then loads every
+  store of the list again (SPEC-0004, P19), and until the load of a kind ends
+  "Why" leaves out the objects that wait for it and shows the groups of the
+  others, with no spinner once the first pass has ended, as the third and the
+  fourth fix rounds above decided for the counts, the list and "Why". The view
+  is left as it is. The step now reads the groups before its write until they
+  are those of the expectations added up over the states, as step 5 compares
+  them, and then writes: it waits for the part, never for a time, and it still
+  fails when the write adds no group or more than one. The field `pending` of
+  the groups (`Reasons` of `overview-reasons.ts`) is never true on the page,
+  which gives `reasonsOf` only the objects that need a look, and one that waits
+  needs none (`needsLook`): whether "Why" should show the spinner while an
+  object waits after a change of the filter is left to the review.
+- **The watch that never starts.** Once the step waited 60 s for the Machines
+  Unhealthy to go from 14 to 15, the write accepted by the cluster. Not a
+  defect of the view, and not one that the session can wait out. The host opens
+  one watch for each store and each namespace that it loaded, when the filter
+  selects some namespaces and not all (freelens:packages/core/src/common/k8s-api/kube-object.store.ts:571-573);
+  every request of a frame shares one HTTP/2 session, on which the browser of
+  the host never opens more than 256 streams, whatever its proxy allows; the
+  session selects the 29 namespaces of the states one by one, and the list
+  gives the layout 10 stores, so the frame asks for 290 watches. Measured on
+  Freelens 2.1.0 in dev, on the fixtures of every state, through the requests
+  that the session records: 45 watches had no answer in each of 43 choices of
+  the 29 namespaces, of two stores that change from one choice to the next, the
+  Machines among them in 4 of 40, all their namespaces in 1; none waited with
+  20 namespaces or with every namespace of the cluster; an object written
+  behind a waiting watch was not in the store of the host 10 s later, one
+  behind an open watch after about 1.2 s; and a GET of one object sent from the
+  frame while watches waited had no answer in 5 s. On Freelens 2.2.0, with 26
+  namespaces, 15 watches waited in each of 3 choices. That the watch of the
+  Machines of `healthy` was among those that waited in the run that failed is
+  not measured: the log of that run does not tell. The step now logs, when the
+  numbers do not move, the version of its write, the version that the store of
+  the host holds for the Machine and for its namespace, and how many watches of
+  the frame wait with no answer, those of the Machines of `healthy` among them
+  (`waitingWatches` of `integration/__tests__/request-checks.ts`, with a unit
+  case seen failing), so that the next such run tells a watch that did not
+  start from a view that did not follow its store. The step is not changed
+  otherwise, and can fail again for this reason. A user meets the same with
+  about 25 namespaces chosen one by one on the overview or on the page of the
+  Clusters, counted from the stores of the page and not measured between 20 and
+  26: some kinds stop following the cluster with no notice, and the frame
+  answers no new request until the filter changes. What the extension does
+  about it, and what is asked of the host, are not decided here.

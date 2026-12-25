@@ -8,6 +8,7 @@ import {
   requestsWithin,
   secretRequests,
   v1beta1Requests,
+  waitingWatches,
 } from "../integration/__tests__/request-checks";
 
 import type { RecordedRequest } from "../integration/__tests__/request-checks";
@@ -189,6 +190,21 @@ describe("the window of a check, and its report", () => {
   it("takes the requests sent between two moments, both included", () => {
     expect(requestsBetween(requests, 2, 4).map((each) => each.at)).toEqual([2, 3, 4]);
     expect(requestsBetween(requests, 6, 9)).toEqual([]);
+  });
+
+  it("takes the watches that still wait, with no answer and no failure, and no list and no watch that started or was aborted", () => {
+    const watch = "/apis/cluster.x-k8s.io/v1beta2/namespaces/freelens-capi-healthy/machines?watch=1&resourceVersion=12";
+    const waiting = request(watch, 1);
+    const sent = [
+      waiting,
+      { ...request(watch, 2), answered: 3 },
+      { ...request(watch, 4), failed: 5 },
+      request("/apis/cluster.x-k8s.io/v1beta2/namespaces/freelens-capi-healthy/machines", 6),
+      request("/apis/cluster.x-k8s.io/v1beta2/namespaces/freelens-capi-healthy/machines?limit=1", 7),
+    ];
+
+    expect(waitingWatches(sent)).toEqual([waiting]);
+    expect(waitingWatches([])).toEqual([]);
   });
 
   it("writes each request on a line, with its method and its address", () => {
