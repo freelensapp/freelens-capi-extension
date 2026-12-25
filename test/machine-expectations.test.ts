@@ -122,10 +122,11 @@ function rowsOf(objects: readonly KubeObject[], now: number): MachineRow[] {
   return [...index.objects.machines.items].map((machine) => machineRowOf(index, machine, now, memo));
 }
 
-// A row as the expectations write it, from the cells of the list.
+// A row as the expectations write it, from the cells of the list, with the words of its activities that are Blocked.
 function written(row: MachineRow): ExpectedMachine {
   const cells = rowCells(row);
   const mark = cells.version.mark?.word;
+  const blocked = cells.activity.marks.filter((activity) => activity.state === "Blocked").map((each) => each.word);
 
   expect(cells.pending, row.machine.metadata.name).toBe(false);
   return {
@@ -138,6 +139,7 @@ function written(row: MachineRow): ExpectedMachine {
     },
     condition: cells.health.mark?.word ?? "N/A",
     activities: cells.activity.marks.map((activity) => activity.word),
+    ...(blocked.length === 0 ? {} : { blocked }),
   };
 }
 
@@ -424,11 +426,11 @@ describe("the default order that the session of the Machines expects (P3)", () =
     CAPTURE,
   );
 
-  it("is the order of the Cluster column over the Machines of every set that holds some, 57 of 24 sets", () => {
-    expect(withMachines).toHaveLength(24);
-    expect(rows).toHaveLength(57);
+  it("is the order of the Cluster column over the Machines of every set that holds some, 62 of 27 sets", () => {
+    expect(withMachines).toHaveLength(27);
+    expect(rows).toHaveLength(62);
     expect([...rows].sort(byClusterColumn).map(addressOf)).toEqual(DEFAULT_ORDER);
-    expect(new Set(DEFAULT_ORDER).size).toBe(57);
+    expect(new Set(DEFAULT_ORDER).size).toBe(62);
   });
 
   it("holds the rows of each set of the expectations together, in the order in which the expectations write them", () => {

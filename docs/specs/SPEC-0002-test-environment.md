@@ -662,3 +662,14 @@ fixtures, and the jobs of CI of the two tiers.
     the schedule after the merge, unless they were started by hand on the
     branch. TESTING.md, "What runs when", says when that is due, and how to run
     them on a workstation.
+- Amended by SPEC-0011, while implementing P16: three more sets written by
+  hand, `control-plane-remediating`, `control-plane-single` and
+  `control-plane-external-etcd`, each of one Cluster in a namespace of its
+  own, which a capture of every state leaves out (`HAND_WRITTEN_STATES` of the
+  scripts), with what they add to the sessions that read every state
+  (SPEC-0011, "Changes to the approved specs"); and one more entry of the times
+  inside a text that a shift moves, the time of a remediation after
+  `"timestamp":"` in the annotation
+  `controlplane.cluster.x-k8s.io/remediation-for` of a Machine
+  (`REMEDIATION_TIME_WORDS`), as after the words of the drain, every other time
+  inside a text still refused.

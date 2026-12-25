@@ -122,6 +122,9 @@ interface ExpectedRow {
   health: string;
   tones: string[];
   activities: string[];
+  // The words of its activities that are Blocked, each in the tone of a warning (SPEC-0003, P31); every other is
+  // Progressing.
+  blocked?: string[];
   stale: boolean;
   poolsUnknown: number;
 }
@@ -131,8 +134,9 @@ const IN_FLIGHT = ["info", "warning"];
 // The minutes after the apply of the fixtures within which step 1 holds.
 const WINDOW_MINUTES = 25;
 
-// The tones of each activity of the fixtures, every one Progressing: one in flight in the tone of progress within its
-// threshold and of a warning past it, Deleting in that of a deletion within its threshold (SPEC-0003, P31).
+// The tones of each activity of the fixtures that is Progressing: one in flight in the tone of progress within its
+// threshold and of a warning past it, Deleting in that of a deletion within its threshold; one that is Blocked is in the
+// tone of a warning (SPEC-0003, P31).
 const ACTIVITY_TONES: Record<string, string[]> = {
   Idle: ["info"],
   Unknown: ["vague"],
@@ -258,6 +262,41 @@ const EXPECTED: ExpectedRow[] = [
   // The set of SPEC-0009, P14, by the rows of `src/common/status/fixtures.test.ts`: Healthy and Idle, its `RollingOut`
   // through parts none of which rolls out, one under `OnDelete` and one whose rollouts are paused.
   { state: "rollout-states", health: "Healthy", tones: ["ok"], activities: ["Idle"], stale: false, poolsUnknown: 0 },
+  // The sets of SPEC-0011, P16, by the rows of `src/common/status/fixtures.test.ts`. `control-plane-single`: Degraded
+  // from the readiness of the one Machine of its control plane, Remediating Blocked, since its control plane cannot
+  // remediate that Machine, and Provisioning through it, created at the apply and not available, which holds within the
+  // 30 minutes of its Cluster from the apply.
+  {
+    state: "control-plane-single",
+    health: "Degraded",
+    tones: IN_FLIGHT,
+    activities: ["Provisioning", "Remediating"],
+    blocked: ["Remediating"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  // `control-plane-remediating`: Degraded from the readiness of the replacement in its control plane, Provisioning
+  // through it, created at the apply and not available, which holds within the 30 minutes of its Cluster from the apply,
+  // Rolling out since the rollout after of its control plane, and Remediating, Progressing while the control plane
+  // defers the remediation within its retry period.
+  {
+    state: "control-plane-remediating",
+    health: "Degraded",
+    tones: IN_FLIGHT,
+    activities: ["Provisioning", "Rolling out", "Remediating"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  // `control-plane-external-etcd`: Healthy and Idle, its control plane with an `EtcdClusterHealthy` `Unknown` that
+  // changes nothing.
+  {
+    state: "control-plane-external-etcd",
+    health: "Healthy",
+    tones: ["ok"],
+    activities: ["Idle"],
+    stale: false,
+    poolsUnknown: 0,
+  },
   // The Kamaji sets of SPEC-0028, by the rows of `src/common/status/fixtures.test.ts` (P1, P9): the activity Unknown,
   // for a control plane that writes none of the conditions of its activities, but while the Cluster is deleting; the
   // Provisioning of the workers of `kamaji-sleeping` and `kamaji-not-ready`, which holds within the 30 minutes of their
@@ -1037,13 +1076,16 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
       if (expected.tones.length) {
         expect(expected.tones, expected.state).toContain(await health.getAttribute("data-tone"));
       }
-      // Every activity of the fixtures is Progressing, which the mark leaves unsaid: its state is empty.
+      // Every activity of the fixtures is Progressing, which the mark leaves unsaid, its state empty, but those that the
+      // row names Blocked.
       expect(
         activities.map(({ word, state }) => [word, state]),
         expected.state,
-      ).toEqual(expected.activities.map((word) => [word, ""]));
-      for (const { word, tone } of activities) {
-        expect(activityTones(word ?? ""), `${expected.state}: ${word}`).toContain(tone);
+      ).toEqual(expected.activities.map((word) => [word, expected.blocked?.includes(word) ? "Blocked" : ""]));
+      for (const { word, state, tone } of activities) {
+        expect(state === "Blocked" ? ["warning"] : activityTones(word ?? ""), `${expected.state}: ${word}`).toContain(
+          tone,
+        );
       }
       expect(await row.getByTestId("capi-cluster-stale").count(), expected.state).toBe(expected.stale ? 1 : 0);
       expect(await row.getByText(/MachinePools? of unknown health/).count(), expected.state).toBe(

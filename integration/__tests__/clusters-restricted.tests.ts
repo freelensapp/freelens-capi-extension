@@ -96,6 +96,7 @@ import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { applyObjects, openDefinitions, removeObjects } from "../../e2e/scripts/commands.mts";
 import { FIXTURES_FOLDER, readFixtureSet } from "../../e2e/scripts/fixtures.mts";
+import { rowCountProblems } from "../../e2e/scripts/pre-review-checks.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
 import { isInside } from "../../e2e/scripts/state.mts";
 import {
@@ -125,9 +126,16 @@ import {
   selectNamespaces,
 } from "./extension-helpers";
 import { EXPECTED_MACHINES } from "./machine-expectations";
-import { MACHINES_PAGE, machineDetailsOf, machineDrawer, machineRows, openMachinesPage } from "./machines-page";
+import {
+  MACHINES_PAGE,
+  machineDetailsOf,
+  machineDrawer,
+  machineRows,
+  openMachinesPage,
+  scrollerOf,
+} from "./machines-page";
 import { EXPECTED_PANELS, parsedGroup } from "./overview-expectations";
-import { expandRootEntry } from "./pre-review-walk";
+import { expandRootEntry, readHeader } from "./pre-review-walk";
 import { kubeadmConfigRequests, requestLines, requestsWithin } from "./request-checks";
 import {
   accessObjects,
@@ -633,9 +641,60 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     return page;
   }
 
-  // The names of the Clusters that the list shows, sorted.
+  // The names of the Clusters that the list shows, sorted: every row, read by scrolling the virtual list of the host
+  // from its top to its end, since the list draws the rows of its window alone, which no longer holds the Clusters of
+  // every state since the sets of SPEC-0011 (29 of them, 28 drawn), and scrolled back to its top at the end. The names
+  // are held against the count that the header of the list states, as the walk of SPEC-0007 holds its rows, and a
+  // difference is one line more of the result: a Cluster listed twice, or a row that was not read.
+  //
+  // The host takes the list away when a search or the filter by namespace leaves it no row
+  // (freelens:packages/core/src/renderer/components/table/table.tsx:274-275), also between two steps of a read. A list
+  // that is gone shows no Cluster and is read so, after a second at most: a locator waits 30 seconds by default for an
+  // element that does not come back, half the minute that a poll of the names has.
   async function listedNames(page: Locator): Promise<string[]> {
-    return (await page.getByTestId("capi-cluster-name").allTextContents()).map((name) => name.trim()).sort();
+    const drawn = async () =>
+      (await page.getByTestId("capi-cluster-name").allTextContents()).map((name) => name.trim());
+    const scroller = scrollerOf(page);
+    // Scrolls the list to its top, or by half its height, waits two frames, in which it draws its window, and says
+    // whether it moved; nothing when the list is gone.
+    const scroll = async (to: "top" | "step"): Promise<boolean | undefined> => {
+      try {
+        return await scroller.evaluate(
+          async (element, how) => {
+            const before = element.scrollTop;
+
+            element.scrollTop = how === "top" ? 0 : before + element.clientHeight / 2;
+
+            const moved = element.scrollTop !== before;
+
+            await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            return moved;
+          },
+          to,
+          { timeout: 1000 },
+        );
+      } catch (error) {
+        if ((await scroller.count()) === 0) return undefined;
+        throw error;
+      }
+    };
+
+    // A list that the host does not draw in a virtual list holds every row at once.
+    if ((await scroller.count()) === 0) return (await drawn()).sort();
+
+    const seen = new Set<string>();
+    let moved = await scroll("top");
+
+    do {
+      if (moved === undefined) return [];
+      for (const name of await drawn()) seen.add(name);
+      moved = await scroll("step");
+    } while (moved !== false);
+    if ((await scroll("top")) === undefined || seen.size === 0) return [];
+
+    const header = await readHeader(opened().frame);
+
+    return [...[...seen].sort(), ...rowCountProblems("the list of the Clusters", seen.size, header)];
   }
 
   // The words of the activities of the row of a Cluster.
