@@ -25,7 +25,8 @@ import type { ReadMachineRow, ReadStage } from "./machines-page";
 
 // What differs between a row of the list and its expectation: the Role, the Node and its mark Gone, the versions and
 // their mark, the word of the Condition, the Status where the expectation gives one, and the activities in their order,
-// each in a tone that its word allows within the window of the session (`activityTones`).
+// each Progressing in a tone that its word allows within the window of the session (`activityTones`), or Blocked in the
+// tone of a warning when the expectation names it so (SPEC-0003, P31), as `marksProblems` of the tree decides.
 export function rowProblems(read: ReadMachineRow, expected: ExpectedMachine): string[] {
   const problems: string[] = [];
   const differs = (what: string, shown: unknown, wanted: unknown) => {
@@ -47,8 +48,15 @@ export function rowProblems(read: ReadMachineRow, expected: ExpectedMachine): st
 
   differs("the activities", words.join(", "), expected.activities.join(", "));
   for (const activity of read.activities) {
-    const tones = activityTones(activity.word);
+    const blocked = expected.blocked?.includes(activity.word) ?? false;
+    const state = blocked ? "Blocked" : "";
+    const tones = blocked ? ["warning"] : activityTones(activity.word);
 
+    if (activity.state !== state) {
+      problems.push(
+        `${expected.name}: the activity ${activity.word} is ${activity.state || "Progressing"}, expected ${state || "Progressing"}`,
+      );
+    }
     if (!tones.includes(activity.tone)) {
       problems.push(
         `${expected.name}: the activity ${activity.word} is in the tone ${JSON.stringify(activity.tone)}, expected one of ${tones.join(", ")}`,
@@ -112,6 +120,7 @@ export function modelRows(objects: readonly KubeObject[], now: number): ModelRow
     const row = machineRowOf(index, machine, now, memo);
     const cells = rowCells(row);
     const mark = cells.version.mark?.word;
+    const blocked = cells.activity.marks.filter((activity) => activity.state === "Blocked").map((each) => each.word);
 
     if (row.pending) throw new Error(`The context holds back an input of the Machine ${machine.metadata.name}`);
     return {
@@ -126,6 +135,7 @@ export function modelRows(objects: readonly KubeObject[], now: number): ModelRow
         },
         condition: cells.health.mark?.word ?? "N/A",
         activities: cells.activity.marks.map((activity) => activity.word),
+        ...(blocked.length === 0 ? {} : { blocked }),
         status: cells.status.text,
       },
     };

@@ -88,6 +88,7 @@ import {
   isTime,
   KAMAJI_RESOURCES,
   PROBE_TIME_WORDS,
+  REMEDIATION_TIME_WORDS,
   readFixtureSet,
   roundTripDifferences,
   secondsBetween,
@@ -1498,6 +1499,9 @@ describe("the command line", () => {
     [["capture", "constructor"], /constructor is not a state of the fixtures that the scripts capture/],
     [["capture", "machine-pool-without-machines"], /is not a state of the fixtures that the scripts capture/],
     [["capture", "machine-states"], /is not a state of the fixtures that the scripts capture/],
+    [["capture", "control-plane-remediating"], /is not a state of the fixtures that the scripts capture/],
+    [["capture", "control-plane-single"], /is not a state of the fixtures that the scripts capture/],
+    [["capture", "control-plane-external-etcd"], /is not a state of the fixtures that the scripts capture/],
     [["fixtures-up", "toString"], /toString is not a state of the fixtures: /],
     [["fixtures-down", "paused", "all"], /all is not a state of the fixtures/],
   ])("refuses %j", (argv, error) => {
@@ -2431,7 +2435,13 @@ describe("the states of the fixtures", () => {
   });
 
   it("hold with no capture the sets written by hand alone, which a capture of every state leaves out", () => {
-    expect(HAND_WRITTEN_STATES).toEqual(["machine-pool-without-machines", "machine-states"]);
+    expect(HAND_WRITTEN_STATES).toEqual([
+      "machine-pool-without-machines",
+      "machine-states",
+      "control-plane-remediating",
+      "control-plane-single",
+      "control-plane-external-etcd",
+    ]);
     expect(FIXTURE_STATES.filter((state) => !state.capture).map((state) => state.name)).toEqual(HAND_WRITTEN_STATES);
     for (const name of HAND_WRITTEN_STATES) {
       expect(statesOf(["all"]).map((state) => state.name)).toContain(name);
@@ -4505,6 +4515,77 @@ describe("the time of the start of a drain inside the messages of core (SPEC-000
     expect(
       JSON.stringify(plan.status).split(`${DRAIN_TIME_WORDS[0]}${shiftTime(deletion.nodeDrainStartTime, 86_400)}):`),
     ).toHaveLength(4);
+  });
+});
+
+describe("the time of a remediation inside the annotation of the Machine that replaced the remediated one (SPEC-0011, P16)", () => {
+  const remediated = "workload-control-plane-x";
+  const at = "2025-12-31T23:50:30Z";
+  const annotation = (time: string) =>
+    `{"machine":"${remediated}",${REMEDIATION_TIME_WORDS[0]}${time}","retryCount":0}`;
+  const KEY = "controlplane.cluster.x-k8s.io/remediation-for";
+  const machine = (): KubeObject =>
+    fixtureObject("Machine", "workload-control-plane-y", undefined, {
+      metadata: { name: "workload-control-plane-y", annotations: { [KEY]: annotation(at) } },
+    });
+
+  it("moves with a shift as the time of the field that the control plane repeats it in", () => {
+    const moved = shiftTimes(machine(), 3600);
+
+    expect(moved.metadata.annotations?.[KEY]).toBe(annotation("2026-01-01T00:50:30Z"));
+    expect(JSON.parse(moved.metadata.annotations?.[KEY] as string)).toEqual({
+      machine: remediated,
+      timestamp: shiftTime(at, 3600),
+      retryCount: 0,
+    });
+    expect(shiftTimes(moved, -3600)).toEqual(machine());
+    expect(timesInsideText(machine())).toEqual([]);
+  });
+
+  it("leaves a time after any other words where it is, which is still a time inside a text", () => {
+    for (const text of [
+      `{"machine":"${remediated}","time":"${at}","retryCount":0}`,
+      `{"machine":"${remediated}", "timestamp": "${at}"}`,
+      // A date that does not exist is no time, after the words of a remediation either.
+      `{${REMEDIATION_TIME_WORDS[0]}2026-02-30T00:00:00Z"}`,
+    ]) {
+      const object = { metadata: { annotations: { [KEY]: text } } };
+
+      expect(timesInsideText(object), text).toEqual([`.metadata.annotations.${KEY}`]);
+      expect(shiftTimes(object, 60).metadata.annotations[KEY], text).toBe(text);
+    }
+  });
+
+  it("is the one time inside a text of the set of a control plane that defers a remediation, and moves with its last remediation", () => {
+    const objects = readFixtureSet(join(root, FIXTURES_FOLDER, "control-plane-remediating"));
+    // Every string of the set that holds the words, wherever it is.
+    const strings = (value: unknown): string[] =>
+      typeof value === "string"
+        ? [value]
+        : Array.isArray(value)
+          ? value.flatMap(strings)
+          : value !== null && typeof value === "object"
+            ? Object.values(value).flatMap(strings)
+            : [];
+    const holders = objects.filter((object) =>
+      strings(object).some((text) => text.includes(REMEDIATION_TIME_WORDS[0])),
+    );
+
+    expect(holders.map((object) => `${object.kind} ${object.metadata.name}`)).toEqual([
+      "Machine freelens-capi-control-plane-remediating-r8m2q-v5j8k",
+    ]);
+
+    const [replacement] = holders;
+    const controlPlane = objects.find((object) => object.kind === "KubeadmControlPlane") as KubeObject;
+    const last = (controlPlane.status as { lastRemediation: { time: string } }).lastRemediation;
+    const value = (object: KubeObject) => JSON.parse(object.metadata.annotations?.[KEY] as string).timestamp;
+
+    expect(value(replacement)).toBe(last.time);
+    expect(value(shiftTimes(replacement, 86_400))).toBe(shiftTime(last.time, 86_400));
+    expect(
+      (shiftTimes(controlPlane, 86_400).status as typeof controlPlane.status & { lastRemediation: { time: string } })
+        .lastRemediation.time,
+    ).toBe(shiftTime(last.time, 86_400));
   });
 });
 

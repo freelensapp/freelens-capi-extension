@@ -1,0 +1,75 @@
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachineTemplate
+metadata:
+  creationTimestamp: "2025-12-31T23:48:26Z"
+  name: freelens-capi-control-plane-external-etcd-control-plane
+  namespace: freelens-capi-control-plane-external-etcd
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: ClusterClass
+    name: freelens-capi-control-plane-external-etcd
+spec:
+  template:
+    spec:
+      backend:
+        docker:
+          extraMounts:
+          - containerPath: /var/run/docker.sock
+            hostPath: /var/run/docker.sock
+status:
+  capacity:
+    cpu: "4"
+    memory: 8Gi
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachineTemplate
+metadata:
+  creationTimestamp: "2025-12-31T23:48:26Z"
+  name: freelens-capi-control-plane-external-etcd-default-worker-machinetemplate
+  namespace: freelens-capi-control-plane-external-etcd
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: ClusterClass
+    name: freelens-capi-control-plane-external-etcd
+spec:
+  template:
+    spec:
+      backend:
+        docker:
+          extraMounts:
+          - containerPath: /var/run/docker.sock
+            hostPath: /var/run/docker.sock
+status:
+  capacity:
+    cpu: "4"
+    memory: 8Gi
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: DevMachineTemplate
+metadata:
+  annotations:
+    cluster.x-k8s.io/cloned-from-groupkind: DevMachineTemplate.infrastructure.cluster.x-k8s.io
+    cluster.x-k8s.io/cloned-from-name: freelens-capi-control-plane-external-etcd-control-plane
+  creationTimestamp: "2025-12-31T23:48:27Z"
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-control-plane-external-etcd
+    topology.cluster.x-k8s.io/owned: ""
+  name: freelens-capi-control-plane-external-etcd-t7c3f
+  namespace: freelens-capi-control-plane-external-etcd
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-control-plane-external-etcd
+spec:
+  template:
+    spec:
+      backend:
+        docker:
+          customImage: kindest/node:v1.37.0
+          extraMounts:
+          - containerPath: /var/run/docker.sock
+            hostPath: /var/run/docker.sock
+status:
+  capacity:
+    cpu: "4"
+    memory: 8Gi
