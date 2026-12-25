@@ -815,8 +815,9 @@ async function uninstallExtension(window: Page, { entry, openMenu }: InstalledEn
  * (freelens:packages/core/src/renderer/components/extensions/extension-status.ts:17-30;
  * freelens:packages/core/src/extensions/extension-loader/extension-loader.ts:831-837,
  * 893-912, at v2.2.0). So the reason is given only for a failure recorded by
- * the time that this reads the card; after a later one the install passes, and
- * the session fails at the first page of the extension that it opens.
+ * the time that this reads the card. After a later one the install passes, and
+ * a frame where the extension did not load never shows its root entry in the
+ * sidebar, which a session waits for (`navigateCluster`).
  */
 async function notEnabled({ entry, status }: InstalledEntry, name = extensionName): Promise<string | undefined> {
   const incompatible = status("Incompatible");
