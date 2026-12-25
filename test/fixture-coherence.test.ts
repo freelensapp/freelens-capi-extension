@@ -113,9 +113,9 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
   });
 
   // The release wrote the words of the captured sets, so a line written by hand says those of one of them. The lines
-  // that no capture holds are here, as their controllers write them, and a line that a new capture no longer holds comes
-  // here too, once it is read in the sources of the release. The cases of the sets hold the messages of the classes
-  // (src/common/status/fixtures.test.ts).
+  // that no capture holds are here, as their controllers write them, and a line that a new capture no longer holds
+  // comes here too, once it is read in the sources of the release. The cases of the sets hold the messages of the
+  // classes (src/common/status/fixtures.test.ts).
   it.each<[string, string[]]>([
     [
       "topology-states",
