@@ -317,8 +317,9 @@ src/
 test/freelens-extensions.ts      # Runtime stub of @freelensapp/extensions for Vitest
 test/status-objects.ts           # The objects of the fixtures of SPEC-0002 that the unit tests of the model start from
 test/fixture-sets.ts             # The fixtures of SPEC-0002, read from their files for the unit tests of the views
-test/fixture-coherence.ts        # What the objects of one set say of each other, their counters and the words and the
-                                 #   times that they repeat, held against the lines of the controllers (SPEC-0012, P15)
+test/fixture-coherence.ts        # What the objects of one set say of each other, their counters, the words and the times
+                                 #   that they repeat and the steps of an upgrade, held against the lines of the
+                                 #   controllers (SPEC-0012, P15)
 test/fixture-coherence.test.ts   # Unit tests of it: on captured sets, on the six of a managed topology, and on a set
                                  #   with one thing wrong for each rule
 test/host-stores.ts              # Stores and APIs of the host on the stub, for the unit tests of the pages

@@ -3199,9 +3199,17 @@ under the delegation for M2:
   of the extension reads.
 - `test/fixture-coherence.ts`, which P15 does not ask, checks what the objects
   of a set say of each other: their counters and versions, the messages and the
-  conditions that they repeat, their owners, names, generations and times. Each
-  of its twelve rules has a case that breaks it. It finds nothing in the six. In
-  the sets before them it finds something in two, which stay as they are: in
+  conditions that they repeat, their owners, names, generations and times, the
+  weight that the development provider writes on the DevMachine of a control
+  plane Machine, and an upgrade: the plans of the Cluster, the versions that the
+  lines of its message name, and the annotation of its step. A plan is held
+  against the versions of the control plane and of the workers, since a plan
+  with a step less can give the same message, whose lines leave out the version
+  that their objects are taking. The annotation follows the hook after the
+  upgrade where the feature gate `RuntimeSDK` is on, which a set shows by a hook
+  that waits or that blocks, and the plans where it is off. Each of its fourteen
+  rules has a case that breaks it. It finds nothing in the six. In the sets
+  before them it finds something in two, which stay as they are: in
   `machine-states`, the `status.versions` of the MachineSet leaves out
   `v1.36.4`, the version of the kubelet of one of its Machines; in
   `scaling-down`, a capture, `currentHealthy` and `remediationsAllowed` of a

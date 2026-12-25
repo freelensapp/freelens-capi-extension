@@ -1246,6 +1246,9 @@ describe("With a managed topology, upgrading", () => {
 // The label by which a MachineDeployment says its name in the topology of its Cluster.
 const DEPLOYMENT_NAME = "topology.cluster.x-k8s.io/deployment-name";
 
+// The annotation by which the controller of the topology says the step of an upgrade that is under way.
+const UPGRADE_STEP = "topology.internal.cluster.x-k8s.io/upgrade-step";
+
 function deploymentNamed(set: ObjectSet, inTopology: string): KubeObject {
   const found = set
     .ofKind("MachineDeployment")
@@ -1272,6 +1275,13 @@ function versionOf(object: KubeObject): unknown {
 // The lines of the condition by which the project says how far a topology is, without their indentation.
 function topologyLines(cluster: KubeObject): string[] {
   return (conditionOf(cluster, "TopologyReconciled")?.message ?? "").split("\n").map((line) => line.trim());
+}
+
+// The versions left to the control plane of a Cluster and to its workers.
+function plansOf(cluster: KubeObject): string[][] {
+  return ["controlPlane", "workers"].map((part) =>
+    ((path(cluster, "status", part, "upgradePlan") ?? []) as { version: string }[]).map(({ version }) => version),
+  );
 }
 
 // Objects at rest: no condition of an activity `True`, none deleting, Healthy and Idle in the tone of their health, at
@@ -1333,10 +1343,16 @@ describe("With a managed topology, at one step of an upgrade of two, written by 
 
   // The first of the two steps, v1.36.4, done by the control plane, under way in the first MachineDeployment and in the
   // MachinePool, and deferred by an annotation in the second MachineDeployment, which its line says with the reason of
-  // an upgrade under way.
+  // an upgrade under way. The Cluster says the step and the hooks that wait, and its user how many take a step at once.
   function clusterHas() {
     expectReachable(cluster);
     expect(path(cluster, "spec", "topology", "version")).toBe("v1.37.0");
+    expect(cluster.metadata.annotations).toEqual({
+      "runtime.cluster.x-k8s.io/pending-hooks": "AfterClusterUpgrade,AfterWorkersUpgrade",
+      "topology.cluster.x-k8s.io/upgrade-concurrency": "2",
+      [UPGRADE_STEP]: "v1.36.4",
+    });
+    expect(plansOf(cluster)).toEqual([["v1.37.0"], ["v1.36.4", "v1.37.0"]]);
     expect([controlPlane, rolling, deferred, pool].map(versionOf)).toEqual([
       "v1.36.4",
       "v1.36.4",
@@ -1540,10 +1556,21 @@ describe("With a managed topology, at one step of an upgrade of two, written by 
     const olderGeneration = classNamed("topology-older-generation");
 
     expectCondition(conflict, "VariablesReady", "False", "VariableDiscoveryFailed");
-    expect(conditionOf(conflict, "VariablesReady")?.message).toContain("have conflicting schemas");
+    const variables = path(conflict, "status", "variables") as { name: string; definitionsConflict?: boolean }[];
+    const inConflict = variables.filter((each) => each.definitionsConflict).map((each) => each.name);
+
+    expect(inConflict).toEqual(["clusterSize", "networkMode"]);
+    expect(conditionOf(conflict, "VariablesReady")?.message).toBe(
+      `VariableDiscovery failed: the following variables have conflicting schemas: ${inConflict.join(",")}`,
+    );
     expectCondition(callFailed, "VariablesReady", "False", "VariableDiscoveryFailed");
-    expect(conditionOf(callFailed, "VariablesReady")?.message).toContain("failed to call extension handler");
+    expect(conditionOf(callFailed, "VariablesReady")?.message).toBe(
+      'VariableDiscovery failed: failed to call DiscoverVariables for patch placement: failed to call extension handler "discover-variables.placement-extension": http call failed: got response with status code 503 != 200: response : "the extension is starting"',
+    );
     expectCondition(oldReference, "RefVersionsUpToDate", "False", "RefVersionsNotUpToDate");
+    expect(conditionOf(oldReference, "RefVersionsUpToDate")?.message).toBe(
+      "The following templateRefs are not using the latest apiVersion:\n* KubeadmControlPlaneTemplate topology-old-reference-control-plane: current: v1beta1, latest: v1beta2",
+    );
     for (const each of [conflict, callFailed, olderGeneration]) expectCondition(each, "RefVersionsUpToDate", "True");
     for (const each of [oldReference, olderGeneration]) expectCondition(each, "VariablesReady", "True");
     expect([conflict, oldReference].map(generationsOf)).toEqual([
@@ -1660,6 +1687,7 @@ describe("With a managed topology that cannot be reconciled, written by hand (SP
     expect(set.objects.map((object) => object.metadata.name)).not.toContain(template);
     expect(generationsOf(clusterClass)).toEqual([2, 1]);
     expectCondition(clusterClass, "RefVersionsUpToDate", "Unknown", "InternalError");
+    expect(conditionOf(clusterClass, "RefVersionsUpToDate")?.message).toBe("Please check controller logs for errors");
     expectCondition(clusterClass, "VariablesReady", "True");
   }
 
@@ -1731,6 +1759,7 @@ describe("With a managed topology whose upgrade a hook blocks, written by hand (
     expect(path(cluster, "spec", "topology", "version")).toBe("v1.37.0");
     expect([controlPlane, deployment].map(versionOf)).toEqual(["v1.36.4", "v1.36.4"]);
     expect(cluster.metadata.annotations).toEqual({ [HOOK]: "" });
+    expect(plansOf(cluster)).toEqual([["v1.37.0"], ["v1.37.0"]]);
     expectCondition(cluster, "TopologyReconciled", "False", "ClusterUpgrading");
     expect(topologyLines(cluster)).toEqual([
       "Cluster is upgrading to v1.37.0",
@@ -1797,6 +1826,8 @@ describe("With a managed topology whose upgrade is deferred, written by hand (SP
       undefined,
     ]);
     expect([controlPlane, ...deployments].map(versionOf)).toEqual(["v1.37.0", "v1.37.0", "v1.36.4", "v1.36.4"]);
+    expect(cluster.metadata.annotations).toEqual({ [UPGRADE_STEP]: "v1.37.0" });
+    expect(plansOf(cluster)).toEqual([[], ["v1.37.0"]]);
     expectCondition(cluster, "TopologyReconciled", "False", "MachineDeploymentsUpgradeDeferred");
     expect(topologyLines(cluster)).toEqual([
       "Cluster is upgrading to v1.37.0",
@@ -1840,6 +1871,8 @@ describe("With a managed topology whose five MachineDeployments wait for their c
     expectReachable(cluster);
     expect(path(cluster, "spec", "topology", "version")).toBe("v1.37.0");
     expect([controlPlane, ...deployments].map(versionOf)).toEqual(["v1.37.0", ...Array(5).fill("v1.36.4")]);
+    expect(cluster.metadata.annotations).toEqual({ [UPGRADE_STEP]: "v1.37.0" });
+    expect(plansOf(cluster)).toEqual([[], ["v1.37.0"]]);
     expectCondition(cluster, "TopologyReconciled", "False", "ClusterUpgrading");
     expect(topologyLines(cluster)).toEqual([
       "Cluster is upgrading to v1.37.0",

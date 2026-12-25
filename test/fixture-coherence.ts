@@ -1,12 +1,14 @@
 // What the objects of one fixture set say of each other, checked as the controllers of the release write it (SPEC-0012,
-// P15): the counters that an object adds up from others, and the words and the times that it repeats. The status of a
-// set captured from the real project agrees by itself; that of a set written by hand agrees only where each number and
-// each line was followed to the object that it comes from.
+// P15): the counters that an object adds up from others, the words and the times that it repeats, and the steps of an
+// upgrade, which a Cluster says in its plans, in a message and in an annotation. The status of a set captured from the
+// real project agrees by itself; that of a set written by hand agrees only where each number and each line was followed
+// to the object that it comes from.
 //
 // Each rule names the lines of the release that it follows, takes a set as one Cluster with what is around it, as every
 // set is, and holds on a set at rest: a capture taken in the middle of a change may hold an object that its controller
 // has not reconciled since, as a MachineHealthCheck, which waits 15 seconds. It sees the sums and the repetitions, not
-// whether the release would write a word at all.
+// whether the release would write a word at all, but for two annotations: the weight of a DevMachine and the step of an
+// upgrade.
 
 import { isDeepStrictEqual } from "node:util";
 import { CAPTURE_TIME, isTime, objectKey } from "../e2e/scripts/fixtures.mts";
@@ -74,6 +76,11 @@ function differing(object: KubeObject, holder: readonly string[], expected: Reco
   });
 }
 
+// The order of two versions, from the older.
+function byVersion(a: string, b: string): number {
+  return a.localeCompare(b, "en", { numeric: true });
+}
+
 // The versions of a list, each once with its replicas added up, from the oldest, or none
 // (internal/util/version/version.go:35-61, 117-161).
 function aggregated(versions: readonly Version[]): Version[] | undefined {
@@ -83,7 +90,7 @@ function aggregated(versions: readonly Version[]): Version[] | undefined {
   if (replicas.size === 0) return undefined;
   return [...replicas]
     .map(([version, count]) => ({ version, replicas: count }))
-    .sort((a, b) => a.version.localeCompare(b.version, "en", { numeric: true }));
+    .sort((a, b) => byVersion(a.version, b.version));
 }
 
 // What a controller counts of Machines: by the conditions of each, and by the version of its kubelet, else of its spec
@@ -239,6 +246,110 @@ function clusterProblems(set: ObjectSet): string[] {
     return [
       ...differing(cluster, ["status", "controlPlane"], { ...total([countersOf(controlPlane)]) }),
       ...differing(cluster, ["status", "workers"], { ...total(workers.map(countersOf)) }),
+    ];
+  });
+}
+
+// The development provider puts the container of a control plane Machine behind the load balancer once it is there, and
+// writes its weight on the DevMachine, 0 as the Machine is deleted; that of a worker has none
+// (test/infrastructure/docker/internal/controllers/backends/docker/dockermachine_backend.go:106-111, 257-294).
+function weightProblems(set: ObjectSet): string[] {
+  return set.objects
+    .filter((object) => object.kind === "DevMachine")
+    .flatMap((each) => {
+      const [machine] = set.machinesOf(each) ?? [];
+      const balanced =
+        machine?.metadata.labels?.["cluster.x-k8s.io/control-plane"] !== undefined &&
+        isTrue(each, "ContainerProvisioned");
+      const weight = machine?.metadata.deletionTimestamp === undefined ? "100" : "0";
+
+      return differing(each, ["metadata", "annotations"], {
+        "devmachine.infrastructure.cluster.x-k8s.io/weight": balanced ? weight : undefined,
+      });
+    });
+}
+
+// Whether the versions of a plan lead from one to another, each later than the one before it and at most so many minors
+// away, the first of them the one that the parts ahead of the others have taken; none lead from a version to itself.
+function leads(plan: readonly string[], from: string, to: string, minors: number, ahead: readonly string[]): boolean {
+  const steps = [from, ...plan];
+  const minorOf = (version: string) => Number(version.split(".")[1]);
+
+  return (
+    steps.at(-1) === to &&
+    plan.every((version, i) => byVersion(version, steps[i]) > 0 && minorOf(version) - minorOf(steps[i]) <= minors) &&
+    ahead.every((version) => version === plan[0])
+  );
+}
+
+// What a line of `TopologyReconciled` says of the versions of a kind: the kind, what its objects do, and the versions.
+const UPGRADE_LINE = /^\s*\* ([A-Z]\w+?)s? (?:.*? )??(pending upgrade|upgrading|upgrade) to version (.+)$/gm;
+
+// The upgrade of a managed topology, in the status of its Cluster, in its message and in its annotation:
+// - a plan leads to the version of the topology, for the control plane from its own, a minor at a time, and for the
+//   workers from the oldest of them, three minors at most at a time. Its first version stays in it until every worker
+//   has it, so those ahead of the oldest are at that one (exp/topology/desiredstate/upgrade_plan.go:48-137, 141-285;
+//   exp/topology/desiredstate/desired_state.go:1159-1177);
+// - a line names the plan of what waits, and for what takes a step or defers it the version of the control plane, with
+//   the rest of the plan for what takes it (core/reconcilers/topology/cluster/status.go:245-264, 282-292, 340-353). A
+//   plan with a step less can give the same line, so the plans are held by the versions of the parts;
+// - the annotation says the step, the version of the control plane, while the hook after the upgrade is still to be
+//   called. With the gate of the hooks off, which a set shows by no hook that waits and none that blocks, it says it
+//   while there is a plan (exp/topology/desiredstate/desired_state.go:768-784).
+function upgradeProblems(set: ObjectSet): string[] {
+  return reporting(set, "Cluster").flatMap((cluster) => {
+    const wanted = path(cluster, "spec", "topology", "version") as string | undefined;
+    const { kind, name } = path(cluster, "spec", "controlPlaneRef") as Reference;
+    const at = path(set.named(kind, name), "spec", "version") as string | undefined;
+
+    if (wanted === undefined || at === undefined) return [];
+
+    const planOf = (part: string) =>
+      ((path(cluster, "status", part, "upgradePlan") ?? []) as { version: string }[]).map(({ version }) => version);
+    const [ofControlPlane, ofWorkers] = [planOf("controlPlane"), planOf("workers")];
+    // With no worker, and with none that asks for a version, there is nothing to plan.
+    const [oldest = wanted, ...ahead] = [
+      ...new Set(
+        [...set.ofKind("MachineDeployment"), ...set.ofKind("MachinePool")].flatMap(
+          (each) => (path(each, "spec", "template", "spec", "version") as string | undefined) ?? [],
+        ),
+      ),
+    ].sort(byVersion);
+    const plans = [
+      { part: "controlPlane", plan: ofControlPlane, from: at, minors: 1, ahead: [] },
+      { part: "workers", plan: ofWorkers, from: oldest, minors: 3, ahead },
+    ];
+    const message = conditionOf(cluster, "TopologyReconciled")?.message ?? "";
+    const lines = [...message.matchAll(UPGRADE_LINE)].flatMap(([line, of, does, versions]) => {
+      const plan = of === kind ? ofControlPlane : ofWorkers;
+      const rest = plan.filter((version) => version !== at);
+      const expected = {
+        "pending upgrade": plan.join(", "),
+        upgrading: rest.length === 0 ? at : `${at} (${rest.join(", ")} pending)`,
+        upgrade: at,
+      }[does];
+
+      return versions.replace(/ deferred using .+$/, "") === expected
+        ? []
+        : [`${nameOf(cluster)}: TopologyReconciled says "${line.trim()}", and should say ${expected || "no version"}`];
+    });
+    const hooks = cluster.metadata.annotations?.["runtime.cluster.x-k8s.io/pending-hooks"]?.split(",");
+    const underWay =
+      hooks === undefined && !message.includes("hooks are blocking upgrade")
+        ? ofControlPlane.length + ofWorkers.length > 0
+        : hooks?.includes("AfterClusterUpgrade") === true;
+
+    return [
+      ...plans
+        .filter((each) => !leads(each.plan, each.from, wanted, each.minors, each.ahead))
+        .map(
+          (each) =>
+            `${nameOf(cluster)}: status.${each.part}.upgradePlan is ${JSON.stringify(each.plan)}, and should lead from ${[each.from, ...each.ahead].join(" by ")} to ${wanted}`,
+        ),
+      ...lines,
+      ...differing(cluster, ["metadata", "annotations"], {
+        "topology.internal.cluster.x-k8s.io/upgrade-step": underWay ? at : undefined,
+      }),
     ];
   });
 }
@@ -520,6 +631,8 @@ const RULES = [
   deploymentProblems,
   poolProblems,
   clusterProblems,
+  weightProblems,
+  upgradeProblems,
   healthCheckProblems,
   generationProblems,
   mirrorProblems,

@@ -15,6 +15,11 @@ const HEALTHY = "freelens-capi-healthy";
 const UPGRADING = "freelens-capi-upgrading";
 const POOLS = "freelens-capi-machine-pools";
 const WITHOUT_MACHINES = "freelens-capi-pool-without-machines";
+const TWO_STEPS = "freelens-capi-topology-states";
+const BLOCKED = "freelens-capi-topology-hook-blocked";
+const WEIGHT = "devmachine.infrastructure.cluster.x-k8s.io/weight";
+const STEP = "topology.internal.cluster.x-k8s.io/upgrade-step";
+const HOOKS = "runtime.cluster.x-k8s.io/pending-hooks";
 
 // The lines of a copy of a set with a change: `of` gives the case the first object of a kind, or the one of a name.
 function linesOf(state: string, change: (of: (kind: string, name?: string) => Writable) => void): string[] {
@@ -35,6 +40,18 @@ function condition(object: Writable, type: string): Writable {
 
 function deprecated(object: Writable, type: string): Writable {
   return object.status.deprecated.v1beta1.conditions.find((each: Writable) => each.type === type);
+}
+
+// Other words in the message of the topology of a Cluster, in the three conditions that hold it.
+function reword(cluster: Writable, words: string, others: string): void {
+  for (const each of [
+    condition(cluster, "TopologyReconciled"),
+    condition(cluster, "Available"),
+    deprecated(cluster, "TopologyReconciled"),
+  ]) {
+    expect(each.message).toContain(words);
+    each.message = each.message.replace(words, others);
+  }
 }
 
 describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
@@ -240,6 +257,151 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
         `Cluster ${HEALTHY}: status.controlPlane.versions is undefined, and should be [{"version":"v1.37.0","replicas":1}]`,
         `Cluster ${HEALTHY}: status.workers.desiredReplicas is 3, and should be 2`,
       ],
+    ],
+    [
+      "a DevMachine of the control plane with no weight behind the load balancer, and one of a worker that has it",
+      "healthy",
+      (of) => {
+        of("DevMachine", `${HEALTHY}-d2lgq-zqlcx`).metadata.annotations[WEIGHT] = undefined;
+        of("DevMachine", `${HEALTHY}-md-0-m9x7h-m5gtb-2xxxg`).metadata.annotations[WEIGHT] = "100";
+      },
+      [
+        `DevMachine ${HEALTHY}-d2lgq-zqlcx: metadata.annotations.${WEIGHT} is undefined, and should be "100"`,
+        `DevMachine ${HEALTHY}-md-0-m9x7h-m5gtb-2xxxg: metadata.annotations.${WEIGHT} is "100", and should be undefined`,
+      ],
+    ],
+    [
+      "the weight of a DevMachine whose container is not there yet, and of one whose Machine is being deleted",
+      "upgrading",
+      (of) => {
+        condition(of("DevMachine", `${UPGRADING}-52g8b-xr8w4`), "ContainerProvisioned").status = "False";
+        of("Machine", `${UPGRADING}-52g8b-2xtlv`).metadata.deletionTimestamp = "2025-12-31T23:59:59Z";
+      },
+      [
+        `DevMachine ${UPGRADING}-52g8b-2xtlv: metadata.annotations.${WEIGHT} is "100", and should be "0"`,
+        `DevMachine ${UPGRADING}-52g8b-xr8w4: metadata.annotations.${WEIGHT} is "100", and should be undefined`,
+      ],
+    ],
+    [
+      "a plan of the workers without the step that some of them have taken, whose message is the same",
+      "topology-states",
+      (of) => {
+        of("Cluster").status.workers.upgradePlan.shift();
+      },
+      [
+        `Cluster ${TWO_STEPS}: status.workers.upgradePlan is ["v1.37.0"], and should lead from v1.35.2 by v1.36.4 to v1.37.0`,
+      ],
+    ],
+    [
+      "a plan that does not end at the version of the topology, and the line that names another",
+      "upgrading",
+      (of) => {
+        of("Cluster").status.workers.upgradePlan = [{ version: "v1.36.9" }];
+      },
+      [
+        `Cluster ${UPGRADING}: status.workers.upgradePlan is ["v1.36.9"], and should lead from v1.36.4 to v1.37.0`,
+        `Cluster ${UPGRADING}: TopologyReconciled says "* MachineDeployment ${UPGRADING}-md-0-82krw pending upgrade to version v1.37.0", and should say v1.36.9`,
+      ],
+    ],
+    [
+      "a plan left after the upgrade, or for workers that ask for no version, and no step for it",
+      "healthy",
+      (of) => {
+        of("MachineDeployment").spec.template.spec.version = undefined;
+        of("Cluster").status.controlPlane.upgradePlan = [{ version: "v1.37.0" }];
+        of("Cluster").status.workers.upgradePlan = [{ version: "v1.37.0" }];
+      },
+      [
+        `Cluster ${HEALTHY}: status.controlPlane.upgradePlan is ["v1.37.0"], and should lead from v1.37.0 to v1.37.0`,
+        `Cluster ${HEALTHY}: status.workers.upgradePlan is ["v1.37.0"], and should lead from v1.37.0 to v1.37.0`,
+        `Cluster ${HEALTHY}: metadata.annotations.${STEP} is undefined, and should be "v1.37.0"`,
+      ],
+    ],
+    [
+      "a plan that skips a minor of the control plane, and one that takes the workers four at once",
+      "topology-hook-blocked",
+      (of) => {
+        of("KubeadmControlPlane").spec.version = "v1.35.2";
+        of("MachineDeployment").spec.template.spec.version = "v1.33.1";
+      },
+      [
+        `Cluster ${BLOCKED}: status.controlPlane.upgradePlan is ["v1.37.0"], and should lead from v1.35.2 to v1.37.0`,
+        `Cluster ${BLOCKED}: status.workers.upgradePlan is ["v1.37.0"], and should lead from v1.33.1 to v1.37.0`,
+      ],
+    ],
+    [
+      "the lines of an upgrade that name other versions than those of the plans and of the step",
+      "topology-states",
+      (of) => {
+        const cluster = of("Cluster");
+
+        reword(
+          cluster,
+          "KubeadmControlPlane pending upgrade to version v1.37.0",
+          "KubeadmControlPlane pending upgrade to version v1.36.4, v1.37.0",
+        );
+        reword(cluster, "upgrade to version v1.36.4 deferred", "upgrade to version v1.37.0 deferred");
+        reword(
+          cluster,
+          "-mp-0-h2sgt upgrading to version v1.36.4 (v1.37.0 pending)",
+          "-mp-0-h2sgt upgrading to version v1.36.4",
+        );
+      },
+      [
+        `Cluster ${TWO_STEPS}: TopologyReconciled says "* KubeadmControlPlane pending upgrade to version v1.36.4, v1.37.0", and should say v1.37.0`,
+        `upgrade to version v1.37.0 deferred using defer-upgrade or hold-upgrade-sequence annotations", and should say v1.36.4`,
+        `Cluster ${TWO_STEPS}: TopologyReconciled says "* MachinePool ${TWO_STEPS}-mp-0-h2sgt upgrading to version v1.36.4", and should say v1.36.4 (v1.37.0 pending)`,
+      ],
+    ],
+    [
+      "a line that counts the last names, and one of the last step that says that another waits",
+      "topology-pending",
+      (of) => {
+        const cluster = of("Cluster");
+
+        reword(
+          cluster,
+          "KubeadmControlPlane upgrading to version v1.37.0",
+          "KubeadmControlPlane upgrading to version v1.37.0 (v1.38.0 pending)",
+        );
+        reword(cluster, "(2 more) pending upgrade to version v1.37.0", "(2 more) pending upgrade to version v1.36.4");
+      },
+      [
+        `says "* KubeadmControlPlane upgrading to version v1.37.0 (v1.38.0 pending)", and should say v1.37.0`,
+        `(2 more) pending upgrade to version v1.36.4", and should say v1.37.0`,
+      ],
+    ],
+    [
+      "a step that is not at the version of the control plane, which the hook after the upgrade waits for",
+      "topology-states",
+      (of) => {
+        of("Cluster").metadata.annotations[STEP] = "v1.37.0";
+      },
+      [`Cluster ${TWO_STEPS}: metadata.annotations.${STEP} is "v1.37.0", and should be "v1.36.4"`],
+    ],
+    [
+      "a step with other hooks than the one after the upgrade",
+      "topology-states",
+      (of) => {
+        of("Cluster").metadata.annotations[HOOKS] = "AfterWorkersUpgrade";
+      },
+      [`Cluster ${TWO_STEPS}: metadata.annotations.${STEP} is "v1.36.4", and should be undefined`],
+    ],
+    [
+      "no step in an upgrade with no hooks",
+      "upgrading",
+      (of) => {
+        of("Cluster").metadata.annotations[STEP] = undefined;
+      },
+      [`Cluster ${UPGRADING}: metadata.annotations.${STEP} is undefined, and should be "v1.37.0"`],
+    ],
+    [
+      "a step of an upgrade that a hook does not let start",
+      "topology-hook-blocked",
+      (of) => {
+        of("Cluster").metadata.annotations[STEP] = "v1.36.4";
+      },
+      [`Cluster ${BLOCKED}: metadata.annotations.${STEP} is "v1.36.4", and should be undefined`],
     ],
     [
       "a MachineHealthCheck that checks other Machines than those that it selects",

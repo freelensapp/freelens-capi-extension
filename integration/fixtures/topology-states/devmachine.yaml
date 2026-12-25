@@ -4,6 +4,7 @@ metadata:
   annotations:
     cluster.x-k8s.io/cloned-from-groupkind: DevMachineTemplate.infrastructure.cluster.x-k8s.io
     cluster.x-k8s.io/cloned-from-name: freelens-capi-topology-states-4hvnc
+    devmachine.infrastructure.cluster.x-k8s.io/weight: "100"
     example.com/maintenance-window: weekend
   creationTimestamp: "2025-12-31T23:58:03Z"
   finalizers:
