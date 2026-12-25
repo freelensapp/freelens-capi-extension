@@ -958,23 +958,30 @@ describe("the details of the extension (SPEC-0009, Pull requests, 2; SPEC-0004, 
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
   });
 
-  it("show the error page in the details alone when they throw, and leave the list", async () => {
+  it("show the error view of the host in the details alone when they throw, leave the list, and show the details of another MachineDeployment once it is opened, the boundary being keyed by the address", async () => {
     const metadata = Renderer.Component.KubeObjectMeta.getMockImplementation();
 
+    if (metadata === undefined) throw new Error("The stub of the metadata of the host draws nothing.");
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    Renderer.Component.KubeObjectMeta.mockImplementation(() => {
-      throw new TypeError("the metadata failed");
+    Renderer.Component.KubeObjectMeta.mockImplementation((props) => {
+      if (props.object.getName() === WORKERS) throw new TypeError("the metadata failed");
+      return metadata(props);
     });
     onTestFinished(() => {
       vi.mocked(console.error).mockRestore();
-      if (metadata !== undefined) Renderer.Component.KubeObjectMeta.mockImplementation(metadata);
+      Renderer.Component.KubeObjectMeta.mockImplementation(metadata);
     });
-    await opened({ details: FIRST });
 
-    expect(
-      within(screen.getByTestId("capi-machine-deployment-details")).getByText("TypeError: the metadata failed"),
-    ).toBeDefined();
+    const { param } = await opened({ details: FIRST });
+    const drawer = () => within(screen.getByTestId("capi-machine-deployment-details"));
+
+    expect(drawer().getByText("TypeError: the metadata failed").className).toBe("ErrorBoundary");
     expect(rowNames()).toEqual(ORDER);
+
+    act(() => param.set(`${ROLLOUTS}/${ON_DELETE}`));
+
+    expect(drawer().queryByText("TypeError: the metadata failed")).toBeNull();
+    expect(drawer().getByTestId("capi-machine-deployment-details-view")).toBeDefined();
   });
 });
 
@@ -1319,25 +1326,24 @@ describe("the states of the page (SPEC-0004, P20, P25, P26, P34; SPEC-0009, The 
     expect(screen.getByTestId("capi-notice-list-failed").textContent).toMatch(/timeout/);
   });
 
-  it("leave out of a refresh that failed, the reload after a 410, what it could not read, and say when and why (P26)", async () => {
-    const { stores } = await opened({ states: ["healthy"] });
+  it("keep the rows of a refresh that failed, the reload after a 410, and say over them when and why until it works (SPEC-0004, P26)", async () => {
+    const { stores } = await opened();
 
     lastLayout().store.subscribe({ abortController: new AbortController(), onLoadFailure: vi.fn() });
+    act(() =>
+      stores.machineDeployments?.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })),
+    );
 
-    const subscribed = stores.machineDeployments?.subscribe.mock.calls[0][0] as {
-      onLoadFailure: (error: unknown) => void;
-    };
-
-    act(() => {
-      stores.machineDeployments?.set([]);
-      subscribed.onLoadFailure(new Error("Failed to load", { cause: new Error("socket hang up") }));
-    });
-
-    expect(rowNames()).toEqual([]);
+    expect(rowNames()).toEqual(ORDER);
     expect(screen.getByTestId("capi-notice-list-refresh").textContent).toMatch(
       /The MachineDeployments could not be read again, at/,
     );
     expect(screen.getByTestId("capi-notice-list-refresh").textContent).toMatch(/socket hang up/);
+
+    act(() => stores.machineDeployments?.recoverReload());
+
+    expect(rowNames()).toEqual(ORDER);
+    expect(screen.queryByTestId("capi-notice-list-refresh")).toBeNull();
   });
 
   it("say over the list, with rows and without, that the host reads it once and does not follow it (P34)", async () => {

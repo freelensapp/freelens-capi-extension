@@ -31,8 +31,10 @@ on:
       - integration/__tests__/clusters-sveltos.tests.ts
       - integration/__tests__/definition-fields.ts
       - integration/__tests__/expected-refusals.ts
+      - integration/__tests__/extension-cards.ts
       - integration/__tests__/extension-helpers.ts
       - integration/__tests__/extension-pages.ts
+      - integration/__tests__/frame-recovery.ts
       - integration/__tests__/machines-page.ts
       - integration/__tests__/machines-real.tests.ts
       - integration/__tests__/overview-real.tests.ts
@@ -215,7 +217,7 @@ jobs:
       matrix:
         include:
           # The Freelens releases the extension supports, by their tags, as in integration-tests.yaml.
-          - freelens_version: v2.1.0
+          - freelens_version: v2.2.0
 
     # The two hours of P33, from the durations of the runs (SPEC-0004, "Notes and deviations"): the job took 8 to 10
     # minutes in CI with sessions that settled at once, the real project up in 2.5 and the tests of the real tier in 4.5,
@@ -236,7 +238,7 @@ jobs:
       - name: Set up mise
         uses: jdx/mise-action@v5
         with:
-          version: 2026.12.2 # datasource=github-releases depName=jdx/mise
+          version: 2026.12.18 # datasource=github-releases depName=jdx/mise
           install_args: yq
 
       - name: Setup node

@@ -5,9 +5,9 @@
 
 import { observable, runInAction } from "mobx";
 import { vi } from "vitest";
-import { host, Renderer } from "./freelens-extensions";
+import { host, Renderer, WatchedStore } from "./freelens-extensions";
 
-import type { StubApi } from "./freelens-extensions";
+import type { StubApi, StubLoadOptions } from "./freelens-extensions";
 
 type Fields = Record<string, unknown>;
 
@@ -81,38 +81,38 @@ export const TREE_APIS = {
   kamajiControlPlanes: api("KamajiControlPlane", "controlplane.cluster.x-k8s.io", "v1alpha2", "kamajicontrolplanes"),
 } as const;
 
-// A store of the host for one API.
-export class FakeStore {
+// A store of the host for one API, with the errors of its reads and its subscription (`WatchedStore`): a load that
+// waits has taken the errors out already, and `failReload`, `failReloadAgain` and `recoverReload` are the read that a
+// watch makes on its own.
+export class FakeStore extends WatchedStore {
   readonly api: StubApi;
   readonly items = observable.array<HostObject>([], { deep: false });
-  readonly #state = observable({ isLoaded: false, isLoading: false, failedLoading: false });
+  readonly #state = observable({ isLoaded: false, failedLoading: false });
   readonly #pending: (() => void)[] = [];
   holdLoads = false;
   // The failures that the next load reports, one for each namespace that fails, as the store of the host reports
   // them through `onLoadFailure`.
   failures: unknown[] = [];
 
-  readonly loadAll = vi.fn(async (opts?: { namespaces?: string[]; onLoadFailure?: (error: unknown) => void }) => {
+  readonly loadAll = vi.fn(async (opts?: StubLoadOptions) => {
+    const load = this.startLoad(opts);
+
     if (this.holdLoads) await new Promise<void>((resolve) => this.#pending.push(resolve));
-    for (const failure of this.failures.splice(0)) opts?.onLoadFailure?.(failure);
+    for (const failure of this.failures.splice(0)) load.fail(failure);
     runInAction(() => {
       this.#state.isLoaded = true;
     });
+    load.end();
     return [];
   });
 
-  readonly subscribe = vi.fn((_opts?: unknown) => () => undefined);
-
   constructor(api: StubApi) {
+    super();
     this.api = api;
   }
 
   get isLoaded() {
     return this.#state.isLoaded;
-  }
-
-  get isLoading() {
-    return this.#state.isLoading;
   }
 
   get failedLoading() {

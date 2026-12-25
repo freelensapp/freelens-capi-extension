@@ -110,9 +110,9 @@
 // The titles of the head are cut as the cells are, with an ellipsis, and not kept whole: a minimum that held each
 // title would keep the columns from giving their room in a narrow window (SPEC-0004, P7). Each title is in a badge of
 // the host whose tooltip carries it whole. The host puts the title of a head cell in a box of its own, `content`
-// (table-cell.tsx:110 of Freelens), an item of the flex cell that, with the minimum of a flex item, is never narrower
-// than its title, so that the cell cuts the title with no ellipsis. With no minimum the box takes the width of its
-// cell, and the badge, never wider than the box, cuts the title with its ellipsis.
+// (table-cell.tsx:150 of Freelens at v2.2.0), an item of the flex cell that, with the minimum of a flex item, is never
+// narrower than its title, so that the cell cuts the title with no ellipsis. With no minimum the box takes the width of
+// its cell, and the badge, never wider than the box, cuts the title with its ellipsis.
 .list :global(.TableHead) :global(.TableCell) > :global(.content) {
   min-width: 0;
 }

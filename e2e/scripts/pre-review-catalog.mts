@@ -1527,7 +1527,7 @@ export const NOT_OPENED: readonly NotOpened[] = [
       },
       {
         file: "src/renderer/pages/clusters-page-v1beta2.test.tsx",
-        test: "leave out of a refresh that failed what it could not read, and say when and why (P26)",
+        test: "keep the rows of a refresh that failed, and say over them when and why until it works (P26)",
       },
       {
         file: "src/common/views/cluster-cells.test.ts",
@@ -1541,6 +1541,10 @@ export const NOT_OPENED: readonly NotOpened[] = [
         file: "src/renderer/pages/cluster-tree-page.test.tsx",
         test: "says in the place of the tree that the Clusters could not be read again when a refresh of them fails, never Restricted",
       },
+      {
+        file: "src/renderer/pages/cluster-tree-page.test.tsx",
+        test: "keeps the tree when the reload of the watch of the Clusters fails, and says above it when and why, until the reload works",
+      },
     ],
   },
   {
@@ -1548,16 +1552,20 @@ export const NOT_OPENED: readonly NotOpened[] = [
     why: "It needs a defect",
     proofs: [
       {
-        file: "src/renderer/index.test.tsx",
-        test: "render the page inside the error boundary of the template, which keeps an error of the page in its place",
+        file: "src/renderer/pages/clusters-page-v1beta2.test.tsx",
+        test: "show the error view of the host in the details alone when they throw, and leave the list",
       },
       {
-        file: "src/renderer/index.test.tsx",
-        test: "render the page of the tree inside the error boundary of the template",
+        file: "src/renderer/pages/cluster-tree-page.test.tsx",
+        test: "shows the error view of the host in the place of the tree when it throws, the header kept",
       },
       {
-        file: "src/renderer/index.test.tsx",
-        test: "render the panel inside the error boundary of the template, which keeps an error of the panel in its place",
+        file: "src/renderer/details/cluster-details-v1beta2.test.tsx",
+        test: "shows the error view of the host in the place of its section alone, leaves the other sections and the list, and draws the section again once the Cluster has a new resourceVersion",
+      },
+      {
+        file: "src/renderer/pages/overview-page.test.tsx",
+        test: "shows the error view of the host in that part alone, the others drawn",
       },
     ],
   },

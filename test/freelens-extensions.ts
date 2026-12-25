@@ -13,6 +13,7 @@
 // the frame, is in `host`, which a test imports from this file by its path: the
 // alias and the path resolve to the same module.
 import { observable, runInAction } from "mobx";
+import { observer } from "mobx-react";
 import React from "react";
 import { vi } from "vitest";
 
@@ -146,9 +147,9 @@ export const host = {
   }),
   // The entries that the navigations to a page of the extension add to the history of the frame, as the host adds
   // them: the address of the page with every parameter given, an empty one included, as the navigation of the
-  // extension writes it (freelens:packages/core/src/extensions/lens-renderer-extension.ts:108-139), and, when one is
-  // empty, the same address once more without it, which the observable history of the host pushes as it keeps the
-  // parameters of its address without the empty ones (freelens:packages/routing/src/observable-history.ts:157-189;
+  // extension writes it (freelens:packages/core/src/extensions/lens-renderer-extension.ts:118-149 at v2.2.0), and, when
+  // one is empty, the same address once more without it, which the observable history of the host pushes as it keeps
+  // the parameters of its address without the empty ones (freelens:packages/routing/src/observable-history.ts:157-189;
   // freelens:packages/routing/src/search-params.ts:9-13). One Back goes to the entry before the last.
   history: [] as string[],
   pushExtensionPage(pageId: string | undefined, params: object) {
@@ -162,9 +163,11 @@ export const host = {
   // The parameters of the address of the frame, by their names, which a page parameter that the extension creates
   // reads, as `kube-details`, the parameter of the details of the host.
   params: observable.map<string, string>({}, { deep: false }),
-  // `hideDetails` of the extension API, which writes `kube-details` with an empty value, as the host does.
+  // `hideDetails` of the extension API, which takes `kube-details` out of the address: since 2.2.0 the host writes no
+  // empty value of it
+  // (freelens:packages/core/src/renderer/components/kube-detail-params/get-details-url.injectable.ts:24-30).
   hideDetails: vi.fn(() => {
-    runInAction(() => host.params.set("kube-details", ""));
+    runInAction(() => host.params.delete("kube-details"));
   }),
   // The rows that the virtual list of a table draws, by their ids, of those that it has: all of them unless a test
   // gives the window of the list.
@@ -330,23 +333,111 @@ class LensExtensionKubeObject {
 // some namespaces, each with its namespace. The next load of a namespace that
 // fails reports its failure through `onLoadFailure`, once, and leaves the
 // objects of that namespace out of the store, as the store of the host does
-// (freelens kube-object.store.ts at v2.1.0: 284-311, 333, 372-388). A test sets
+// (freelens kube-object.store.ts at v2.2.0: 336-367, 406, 450-465). A test sets
 // it with `host.cluster`.
 interface ClusterData {
   items: unknown[];
   failures: { readonly namespace: string; readonly error: unknown }[];
 }
 
+// The options of a load that the stores of the tests read.
+export interface StubLoadOptions {
+  namespaces?: string[];
+  reqInit?: { signal?: AbortSignal | null };
+  onLoadFailure?: (error: unknown) => void;
+}
+
+// What the stores of the tests share, this file's and `FakeStore`: `isLoading`, their subscription, and `loadErrors`,
+// the errors of the reads that failed, which the host keeps since 2.2.0, observable, and which its list layout draws
+// (freelens kube-object.store.ts at v2.2.0: 193-226). A load sets `isLoading` and takes every error out in one step as
+// it starts, before it waits, then adds each failure before it tells it (384-401): a load that a newer one replaced
+// tells its failures and adds none, and an aborted one does neither (319-321, 356-358). A watch that lost its place
+// reads again on its own, with no change of `isLoading`: it tells the first failure, THEN adds it, and until a read
+// works it adds the same error again after each retry that fails, for a load that took it out meanwhile, and tells no
+// one (833-845); the read that works takes it out and tells no one (822-832), and so does the end of the subscription
+// (788-799). A test makes that read fail, fail again and work with `failReload`, `failReloadAgain` and `recoverReload`.
+export abstract class WatchedStore {
+  abstract readonly api: { readonly apiBase?: string };
+  readonly #errors = observable.array<Error>([], { deep: false });
+  readonly #loading = observable.box(false);
+  #load: object | undefined;
+  #reloadError: Error | undefined;
+
+  readonly subscribe = vi.fn((opts?: unknown) => {
+    const { abortController } = (opts ?? {}) as { abortController?: AbortController };
+    const end = () => this.recoverReload();
+
+    abortController?.signal.addEventListener("abort", end, { once: true });
+    return end;
+  });
+
+  get isLoading(): boolean {
+    return this.#loading.get();
+  }
+
+  get loadErrors(): readonly Error[] {
+    return this.#errors.slice();
+  }
+
+  // Starts a load, which gives what a failure of it does and what its end does.
+  protected startLoad({ reqInit, onLoadFailure }: StubLoadOptions = {}) {
+    const load = {};
+
+    this.#load = load;
+    runInAction(() => {
+      this.#loading.set(true);
+      this.#errors.clear();
+    });
+    return {
+      fail: (error: unknown) => {
+        if (reqInit?.signal?.aborted) return;
+        if (this.#load === load) {
+          this.#add(error instanceof Error ? error : new Error(`Failed to load ${this.api.apiBase}`, { cause: error }));
+        }
+        onLoadFailure?.(error);
+      },
+      end: () => runInAction(() => this.#loading.set(false)),
+    };
+  }
+
+  failReload(error: Error): void {
+    const opts = this.subscribe.mock.lastCall?.[0] as { onLoadFailure?: (error: unknown) => void } | undefined;
+
+    this.#reloadError = error;
+    opts?.onLoadFailure?.(error);
+    this.#add(error);
+  }
+
+  failReloadAgain(error: Error): void {
+    this.#reloadError = error;
+    this.#add(error);
+  }
+
+  recoverReload(): void {
+    const error = this.#reloadError;
+
+    this.#reloadError = undefined;
+    if (error !== undefined) runInAction(() => this.#errors.remove(error));
+  }
+
+  // The host never holds the same error twice.
+  #add(error: Error): void {
+    if (!this.#errors.includes(error)) runInAction(() => this.#errors.push(error));
+  }
+}
+
 // The base of the stores of the extension's own class: building one sends
 // nothing, and its getter `context` gives the context of the frame. A load
 // reads the objects of its namespaces from what the test set of the cluster
 // (`host.cluster`), into the items of the store, as the host merges them.
-class KubeObjectStore {
+class KubeObjectStore extends WatchedStore {
   readonly api: { apiBase?: string };
   readonly items = observable.array<{ metadata?: { namespace?: string; selfLink?: string } }>([], { deep: false });
-  readonly #state = observable({ isLoaded: false, isLoading: false });
+  readonly #state = observable({ isLoaded: false });
 
-  readonly loadAll = vi.fn(async (opts?: { namespaces?: string[]; onLoadFailure?: (error: unknown) => void }) => {
+  readonly loadAll = vi.fn(async (opts?: StubLoadOptions) => {
+    const load = this.startLoad(opts);
+
     if (host.loadGate !== undefined) await host.loadGate;
 
     const gate = host.loadGates.get(this.api.apiBase ?? "");
@@ -358,23 +449,24 @@ class KubeObjectStore {
 
     // A load that the context of the frame reads over the whole cluster is one request, which the failure of the
     // namespace "" fails, and which then leaves the store with no item, as the host does (freelens kube-object.store.ts
-    // at v2.1.0: 249-279); with no such failure it reads every namespace.
+    // at v2.2.0: 302-331); with no such failure it reads every namespace.
     if (host.context.isLoadingAll(namespaces)) {
       const failure = (data?.failures ?? []).find((each) => each.namespace === "");
 
       if (data !== undefined && failure !== undefined) data.failures = data.failures.filter((each) => each !== failure);
-      if (failure !== undefined) opts?.onLoadFailure?.(failure.error);
+      if (failure !== undefined) load.fail(failure.error);
       runInAction(() => {
         this.items.replace(failure === undefined ? this.#objectsOf(data?.items ?? []) : []);
         this.#state.isLoaded = true;
       });
+      load.end();
       return [];
     }
     const failing = (data?.failures ?? []).filter((failure) => namespaces.includes(failure.namespace));
     const failed = new Set(failing.map((failure) => failure.namespace));
 
     if (data !== undefined) data.failures = data.failures.filter((failure) => !failing.includes(failure));
-    for (const failure of failing) opts?.onLoadFailure?.(failure.error);
+    for (const failure of failing) load.fail(failure.error);
     runInAction(() => {
       const read = (data?.items ?? []).filter((item) => {
         const namespace = (item as { metadata?: { namespace?: string } }).metadata?.namespace ?? "";
@@ -388,18 +480,18 @@ class KubeObjectStore {
       ]);
       this.#state.isLoaded = true;
     });
+    load.end();
     return [];
   });
 
-  readonly subscribe = vi.fn((_opts?: unknown) => () => undefined);
-
   constructor(api: { apiBase?: string }) {
+    super();
     this.api = api;
     host.builtStores.push(this);
   }
 
   // The objects that a list gives, each built with the class of the objects of its API when the API has one, as the
-  // API of the host builds them (freelens kube-api.ts at v2.1.0: 595-621); as they are otherwise.
+  // API of the host builds them (freelens kube-api.ts at v2.2.0: 624-650); as they are otherwise.
   // The objects of a list keep, of what the cluster holds, those that match the label selector of the query of the
   // store, as the API server answers a list with one: `key` or `key=value` (SPEC-0006, H15).
   #objectsOf(items: readonly unknown[]): never[] {
@@ -428,10 +520,6 @@ class KubeObjectStore {
     return this.#state.isLoaded;
   }
 
-  get isLoading() {
-    return this.#state.isLoading;
-  }
-
   get failedLoading() {
     return false;
   }
@@ -452,8 +540,9 @@ interface StubKubeApiOptions {
 
 // The object that the `KubeApi` of the extension API builds, of a class of the host (SPEC-0006, H13): its kind, its
 // base, the resource version that its last list or watch event kept for each namespace, and the address of a watch,
-// built as the host builds it, the query of the listing with `watch` and the resource version, then the query given,
-// its label selector joined (freelens kube-api.ts at v2.1.0: 524-535, 561-569, 812-818).
+// built as the host builds it, the query of the listing with `watch` and the resource version, that of the key given
+// when there is one, as for the watch of one object, else that of the namespace, then the query given, its label
+// selector joined (freelens kube-api.ts at v2.2.0: 553-564, 590-600, 926-932).
 class StubKubeApi {
   readonly kind: string;
   readonly apiBase: string;
@@ -481,14 +570,15 @@ class StubKubeApi {
     this.#resourceVersions.set(namespace, resourceVersion);
   }
 
-  getWatchUrl(namespace?: string, query: Record<string, unknown> = {}): string {
+  getWatchUrl(namespace?: string, query: Record<string, unknown> = {}, resourceVersionKey?: string): string {
     const segments = this.apiBase.split("/");
     const resource = segments.pop() ?? "";
     const path =
       this.isNamespaced && namespace !== undefined && namespace !== ""
         ? [...segments, "namespaces", namespace, resource].join("/")
         : this.apiBase;
-    const entries = Object.entries({ watch: 1, resourceVersion: this.getResourceVersion(namespace), ...query })
+    const resourceVersion = this.getResourceVersion(resourceVersionKey ?? namespace);
+    const entries = Object.entries({ watch: 1, resourceVersion, ...query })
       .filter(([, value]) => value !== undefined)
       .map(([key, value]) => [key, Array.isArray(value) ? value.join(",") : String(value)]);
 
@@ -510,6 +600,7 @@ interface StubItem {
 interface StubListStore {
   readonly isLoaded: boolean;
   readonly failedLoading: boolean;
+  readonly loadErrors?: readonly Error[];
   readonly contextItems: StubItem[];
   getTotalCount(): number;
   pickOnlySelected(items: StubItem[]): StubItem[];
@@ -525,8 +616,11 @@ interface HeaderPlaceholders {
 
 interface StubListLayoutProps {
   store: StubListStore;
+  dependentStores?: StubListStore[];
+  subscribeStores?: boolean;
   items?: StubItem[];
   isReady?: boolean;
+  isSelectable?: boolean;
   renderHeaderTitle?: React.ReactNode;
   customizeHeader?: ((placeholders: HeaderPlaceholders) => HeaderPlaceholders) | undefined;
   tableProps?: { noItems?: React.ReactNode; sortByDefault?: { sortBy?: string; orderBy?: string } };
@@ -537,24 +631,42 @@ interface StubListLayoutProps {
   onDetails?: (item: StubItem) => void;
 }
 
+// The mark that the list layout of the host draws for the reads that failed, from the `loadErrors` of the stores that
+// it loads itself, again as they change and with no render of the page
+// (freelens:packages/core/src/renderer/components/kube-object-list-layout/kube-object-list-layout.tsx:110-136, at
+// v2.2.0): with no text here, the messages in `data-errors`.
+const LoadErrors = observer(({ stores }: { stores: readonly StubListStore[] }) => {
+  const errors = stores.flatMap((store) => store.loadErrors ?? []);
+
+  if (errors.length === 0) return null;
+  return React.createElement("i", {
+    className: "load-error",
+    "data-testid": "kube-object-list-layout-load-errors",
+    "data-errors": errors.map((error) => error.message).join("\n"),
+  });
+});
+
 // The parts of the host's list layout where it calls back into the extension
 // or decides from the props of a page: the header, with the count that the
-// store gives followed by a mark of the host, through the customizers of the
-// page; the rows of `items`, else of the `contextItems` of the store, with the
-// cells that `renderTableContents` gives from its own render, a child of the
-// page; with no row, the `noItems` of `tableProps`, else the spinner while it is
-// not ready and its empty list once it is; and the remove button, from the
-// selection of the store among the rows, the props of the page spread over its
-// own (freelens:packages/core/src/renderer/components/item-object-list/content.tsx:457-480,
-// 566-595); the cell of the menu, which the header always has and each row has
-// when the page gives a `renderItemMenu` (content.tsx:382-386, 531-533). Its
-// calls are recorded, so that a test reads the props a page gave, and its mounts
-// are counted, since the host subscribes the stores of a layout when it mounts
-// (kube-object-list-layout.tsx:131-161). It subscribes nothing: the
-// subscription is the host's.
+// store gives followed by the mark of the reads that failed and by a mark of
+// the host, through the customizers of the page; the rows of `items`, else of
+// the `contextItems` of the store, with the cells that `renderTableContents`
+// gives from its own render, a child of the page; with no row, the `noItems` of
+// `tableProps`, else the spinner while it is not ready and its empty list once
+// it is; and the remove button, for a list that offers a selection alone since
+// 2.2.0, from the selection of the store among the rows, the props of the page
+// spread over its own
+// (freelens:packages/core/src/renderer/components/item-object-list/content.tsx:457-480,
+// 571-602, at v2.2.0); the cell of the menu, which the header always has and
+// each row has when the page gives a `renderItemMenu` (content.tsx:382-386,
+// 532-534). Its calls are recorded, so that a test reads the props a page gave,
+// and its mounts are counted, since the host subscribes the stores of a layout
+// when it mounts (kube-object-list-layout.tsx:151-170). It subscribes nothing:
+// the subscription is the host's.
 const KubeObjectListLayout = vi.fn((props: StubListLayoutProps) => {
   const { store, items, isReady, renderHeaderTitle, customizeHeader, tableProps, renderTableContents } = props;
-  const { renderItemMenu, onDetails, hasDetailsView = true } = props;
+  const { renderItemMenu, onDetails, hasDetailsView = true, isSelectable = true } = props;
+  const { dependentStores = [], subscribeStores = true } = props;
   const rows = items ?? store.contextItems;
 
   React.useEffect(() => {
@@ -570,6 +682,7 @@ const KubeObjectListLayout = vi.fn((props: StubListLayoutProps) => {
       React.Fragment,
       null,
       count === 1 ? `${count} item` : `${count} items`,
+      React.createElement(LoadErrors, { stores: subscribeStores ? [...new Set([store, ...dependentStores])] : [] }),
       React.createElement("span", { "data-testid": "host-mark" }, "mark of the host"),
     ),
   };
@@ -581,7 +694,10 @@ const KubeObjectListLayout = vi.fn((props: StubListLayoutProps) => {
     );
   const selected = store.pickOnlySelected(rows);
   const removal = {
-    onRemove: (store.removeItems || store.removeSelectedItems) && selected.length > 0 ? () => undefined : undefined,
+    onRemove:
+      isSelectable && (store.removeItems || store.removeSelectedItems) && selected.length > 0
+        ? () => undefined
+        : undefined,
     ...props.addRemoveButtons,
   };
   const ready = isReady ?? store.isLoaded;
@@ -863,17 +979,20 @@ interface StubTableProps {
 // @ogre-tools/injectable-react 27.0.0, the version of the catalog of Freelens), so the table draws what a render of a
 // page gives it in the commit after that render, and its head with its rows; so does the stub. Its calls are recorded,
 // one for each render of the page, so that a test reads the props that a page gave at each render.
-const Table = vi.fn((props: StubTableProps) => React.createElement(DrawnLater, { props }));
+const Table = vi.fn((props: StubTableProps) =>
+  React.createElement(DrawnLater<StubTableProps>, { drawn: DrawnTable, props }),
+);
 
-// What the table draws: the props of the last render of the page, which a layout effect stores, drawn by a table that
-// renders again only when they change, as the table of the host, an observer, does.
-function DrawnLater({ props }: { props: StubTableProps }) {
-  const [given, setGiven] = React.useState<StubTableProps | undefined>(undefined);
+// What a component of the host given its dependencies by `withInjectables` draws: the props of the last render of the
+// view, which a layout effect stores. The table is drawn by one that renders again only when they change, as the table
+// of the host, an observer, does.
+function DrawnLater<P extends object>({ drawn, props }: { drawn: React.ComponentType<P>; props: P }) {
+  const [given, setGiven] = React.useState<P | undefined>(undefined);
 
   React.useLayoutEffect(() => {
     setGiven(props);
   }, [props]);
-  return given === undefined ? null : React.createElement(DrawnTable, given);
+  return given === undefined ? null : React.createElement(drawn, given);
 }
 
 const DrawnTable = React.memo((props: StubTableProps) => {
@@ -920,8 +1039,43 @@ const DrawnTable = React.memo((props: StubTableProps) => {
   );
 });
 
+interface StubErrorBoundaryProps {
+  children?: React.ReactNode;
+  resetKey?: string;
+}
+
+// The boundary of the host around the children that a view gives it
+// (freelens:packages/ui-components/error-boundary/src/error-boundary.tsx:22-138, at v2.2.0): what they throw as React
+// renders them, on an element of the class `ErrorBoundary`, here its text alone, until a new `resetKey`. It logs
+// nothing of its own. The host gives it its dependencies by `withInjectables`, as the table, so it draws its children,
+// and those of each later render of the view, one commit late: an effect of the view around it that reads their
+// elements runs before they are drawn.
+function ErrorBoundary(props: StubErrorBoundaryProps) {
+  return React.createElement(DrawnLater<StubErrorBoundaryProps>, { drawn: DrawnErrorBoundary, props });
+}
+
+class DrawnErrorBoundary extends React.Component<StubErrorBoundaryProps, { error?: unknown; resetKey?: string }> {
+  state: { error?: unknown; resetKey?: string } = {};
+
+  static getDerivedStateFromError(error: unknown) {
+    return { error };
+  }
+
+  static getDerivedStateFromProps(props: StubErrorBoundaryProps, state: { resetKey?: string }) {
+    return props.resetKey === state.resetKey ? null : { error: undefined, resetKey: props.resetKey };
+  }
+
+  render() {
+    const { error } = this.state;
+
+    if (error === undefined) return this.props.children;
+    return React.createElement("div", { className: "ErrorBoundary" }, String(error));
+  }
+}
+
 // The head, the rows and the cells of the table of the host, each of which spreads every prop that it does not use on
 // its element (freelens:packages/core/src/renderer/components/table/table-head.tsx, table-row.tsx, table-cell.tsx).
+// Since 2.2.0 the host puts a tooltip on the title of a column that is only text; the stub draws none.
 function TableHead(props: { children?: React.ReactNode; className?: string; sticky?: boolean; flat?: boolean }) {
   const { children, className, sticky, flat, ...rest } = props;
 
@@ -1076,20 +1230,28 @@ function SearchInput(props: {
   });
 }
 
-// A parameter of the address of the frame, which reads and writes the parameters that a test sets in `host.params`.
+// A parameter of the address of the frame, which reads and writes the parameters that a test sets in `host.params`: an
+// empty value and `clear` take it out of the address, as in the host
+// (freelens:packages/core/src/renderer/navigation/page-param.ts:79-92, 121-124, at v2.2.0).
 function createPageParam(init: { name: string; defaultValue?: string }) {
+  const clear = () => {
+    runInAction(() => host.params.delete(init.name));
+  };
+
   return {
     name: init.name,
     get: () => host.params.get(init.name) ?? init.defaultValue,
-    set: (value: string) => runInAction(() => host.params.set(init.name, value)),
-    clear: () => runInAction(() => host.params.set(init.name, "")),
+    set: (value: string) => (value === "" ? clear() : runInAction(() => host.params.set(init.name, value))),
+    clear,
   };
 }
 
-// The status card of the host (freelens:status-card.tsx:30-141): one `<button>` with an `onClick`, else a `<section>`
-// named by its title; its total, the sum of the counts by default; "N% healthy" and "N failing" as soon as one item is
-// counted; a status with no item left out; its empty text with no item. Its props are recorded, so that a case reads
-// them as the host would receive them.
+// The status card of the host (freelens:packages/core/src/renderer/components/overview-cards/status-card.tsx:38-252, at
+// v2.2.0): one `<button>` with an `onClick`, else a `<section>` named by its title; its total, the sum of the counts by
+// default; "N% healthy" and "N failing" as soon as one item is counted; its empty text with no item. The stub draws
+// the rows of the statuses with items alone, those that a user sees: since 2.2.0 the host keeps in the card, closed and
+// marked `data-collapsed`, the row and the segment of a status with none and of one no longer given, and the empty text
+// while there are items. Its props are recorded, so that a case reads them as the host would receive them.
 interface StubStatus {
   label: string;
   count: number;
@@ -1167,6 +1329,7 @@ export const Renderer = {
     Drawer,
     DrawerItem,
     DrawerTitle,
+    ErrorBoundary,
     Icon,
     KubeObjectAge: (props: { object: { metadata?: { creationTimestamp?: string } } }) =>
       React.createElement("span", { "data-testid": "host-age" }, props.object.metadata?.creationTimestamp),
@@ -1217,8 +1380,8 @@ export const Renderer = {
   LensExtension: class LensExtension {
     readonly name: string;
 
-    // The nineteen fields of the registrations of a renderer extension of 2.1.0, each empty until the extension fills
-    // it, as the host has them (freelens:packages/core/src/extensions/lens-renderer-extension.ts:60-85), so that the
+    // The twenty fields of the registrations of a renderer extension of 2.2.0, each empty until the extension fills
+    // it, as the host has them (freelens:packages/core/src/extensions/lens-renderer-extension.ts:60-94), so that the
     // cases of the registrations read every field from the extension that they build (SPEC-0007, P5).
     globalPages: unknown[] = [];
     clusterPages: unknown[] = [];
@@ -1239,6 +1402,7 @@ export const Renderer = {
     customCategoryViews: unknown[] = [];
     kubeObjectHandlers: unknown[] = [];
     customResources: unknown[] = [];
+    customResourceColumns: unknown[] = [];
 
     constructor(manifest: { name?: string } = {}) {
       this.name = manifest.name ?? "@freelensapp/capi-extension";

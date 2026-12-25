@@ -28,7 +28,6 @@ import { useEffect, useRef } from "react";
 import { annotationsOf } from "../../common/views/annotations";
 import { detailsAddressOf } from "../../common/views/details-address";
 import { namespaceRead } from "../../common/views/read-state";
-import { ErrorBoundary } from "../components/error-boundary";
 import styles from "./cluster-details.module.scss";
 import { AnnotationsRow, HostMeta, Pending } from "./cluster-details-v1beta2";
 import { focusBackLater, useDrawerClose } from "./drawer-focus";
@@ -40,7 +39,7 @@ import type { DetailsAddress } from "../../common/views/details-address";
 import type { ReadsState } from "../../common/views/read-state";
 
 const {
-  Component: { Drawer, DrawerItem, NamespaceSelectBadge },
+  Component: { Drawer, DrawerItem, ErrorBoundary, NamespaceSelectBadge },
 } = Renderer;
 
 type HostObject = Renderer.K8sApi.KubeObject;
@@ -171,7 +170,6 @@ export interface KindDetailsDrawerProps<Shown extends { readonly object: HostObj
   readonly viewTestId: string;
   readonly address: DetailsAddress;
   readonly state: KindDrawerState<Shown>;
-  readonly extension: Renderer.LensExtension;
   // Clears the parameter of the page.
   readonly close: () => void;
   // Gives the focus to the name of an object in the list, by its address.
@@ -188,7 +186,6 @@ export const KindDetailsDrawer = observer(
     viewTestId,
     address,
     state,
-    extension,
     close,
     focusName,
     children,
@@ -235,7 +232,7 @@ export const KindDetailsDrawer = observer(
         testIdForClose={`${testId}-close`}
       >
         {view !== undefined && key !== undefined ? (
-          <ErrorBoundary extension={extension} resetKey={key}>
+          <ErrorBoundary resetKey={key}>
             <div className={styles.details} data-testid={viewTestId}>
               {view.gone ? (
                 <div className={styles.state} role="status" data-testid="capi-details-gone">

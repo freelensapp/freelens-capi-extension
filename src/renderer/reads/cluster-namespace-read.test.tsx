@@ -26,7 +26,7 @@ import { withoutProvidersRead } from "../../../test/provider-sources";
 import { hostObjects, objectsOfStates, sourceOf } from "../../../test/view-sources";
 import { buildTree, indexTree } from "../../common/views/cluster-tree";
 import { machineRowOf, StatusMemo } from "../../common/views/context";
-import { namespaceRead } from "../../common/views/read-state";
+import { namespaceRead, treeNotices } from "../../common/views/read-state";
 import * as references from "../../common/views/references";
 import { ClusterStore } from "../api/cluster/cluster-v1beta2";
 import {
@@ -55,8 +55,6 @@ import { publishPageSource } from "./cluster-source";
 import { storeKey } from "./page-reads";
 import { ProviderObjectStore } from "./provider-object-store";
 
-import type { Renderer as Sdk } from "@freelensapp/extensions";
-
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { HostObject } from "../../../test/host-stores";
 import type { MachineObject } from "../../common/status/index";
@@ -71,8 +69,6 @@ import type { Cluster } from "../api/cluster/cluster-v1beta2";
 // view closes; the view shows its Cluster from its own store; the effect run twice leaves one read running; and a
 // failure of the read gives the state of the view alone.
 
-const EXTENSION = new Renderer.LensExtension({ name: "@freelensapp/capi-extension" }) as unknown as Sdk.LensExtension;
-
 const NAMESPACE = "freelens-capi-healthy";
 const NAME = "freelens-capi-healthy";
 
@@ -80,6 +76,9 @@ interface OwnStore {
   readonly api: { readonly apiBase: string; readonly kind: string };
   readonly loadAll: ReturnType<typeof vi.fn>;
   readonly subscribe: ReturnType<typeof vi.fn>;
+  // The reload of a watch of the store, which fails, and which works when the store tries it again.
+  failReload(error: Error): void;
+  recoverReload(): void;
 }
 
 // The objects that the stores of the extension's own class read of the cluster, by the base of their API, with the
@@ -109,11 +108,11 @@ function own(namespace = NAMESPACE, name = NAME) {
       namespace={namespace}
       name={name}
       host={{
-        extension: EXTENSION,
         openCluster: vi.fn(),
         openTree: vi.fn(),
         openMachine: vi.fn(),
         openMachines: vi.fn(),
+        openList: vi.fn(),
       }}
       metadata={true}
     />
@@ -291,11 +290,11 @@ describe("a view of one Cluster whose namespace the page does not read (P31)", (
     view(
       <ClusterPanel
         object={objects.find((object) => object.kind === "Cluster") as unknown as Cluster}
-        extension={EXTENSION}
         openCluster={vi.fn()}
         openTree={vi.fn()}
         openMachine={vi.fn()}
         openMachines={vi.fn()}
+        openList={vi.fn()}
       />,
     );
     await act(async () => undefined);
@@ -320,11 +319,11 @@ describe("a view of one Cluster whose namespace the page does not read (P31)", (
     view(
       <ClusterPanel
         object={objects.find((object) => object.kind === "Cluster") as unknown as Cluster}
-        extension={EXTENSION}
         openCluster={vi.fn()}
         openTree={vi.fn()}
         openMachine={vi.fn()}
         openMachines={vi.fn()}
+        openList={vi.fn()}
       />,
     );
     await act(async () => undefined);
@@ -490,11 +489,11 @@ describe("the kinds of a view of one Cluster (SPEC-0005, P6)", () => {
     view(
       <ClusterPanel
         object={objectsOfStates(["healthy"]).find((object) => object.kind === "Cluster") as unknown as Cluster}
-        extension={EXTENSION}
         openCluster={vi.fn()}
         openTree={vi.fn()}
         openMachine={vi.fn()}
         openMachines={vi.fn()}
+        openList={vi.fn()}
       />,
     );
     await settle();
@@ -535,11 +534,11 @@ describe("the kinds of a view of one Cluster (SPEC-0005, P6)", () => {
     view(
       <ClusterPanel
         object={hostObjects(objects).find((object) => object.kind === "Cluster") as unknown as Cluster}
-        extension={EXTENSION}
         openCluster={vi.fn()}
         openTree={vi.fn()}
         openMachine={vi.fn()}
         openMachines={vi.fn()}
+        openList={vi.fn()}
       />,
     );
     await settle();
@@ -1063,6 +1062,33 @@ describe("the references that the read of the tree follows, those by which the t
       stop();
     },
   );
+});
+
+describe("a reload that a store of the view starts on its own (SPEC-0004, P25; SPEC-0005, P23)", () => {
+  it("holds its kind back, with its notice, while it fails, and gives the kind again once it works", async () => {
+    serveTree(objectsOfStates(["healthy"]));
+
+    const read = new ClusterNamespaceRead(NAMESPACE, NAME, TREE_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+
+    const machines = byKind(read).get("Machine") as OwnStore;
+    const key = read.kinds().find((kind) => kind.kind === "Machine")?.key ?? "";
+
+    expect(namespaceRead(read.reads, key, NAMESPACE).state).toBe("read");
+
+    act(() => machines.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })));
+    expect(namespaceRead(read.reads, key, NAMESPACE).state).toBe("held");
+    expect(treeNotices(read.reads, read.kinds())).toMatchObject([
+      { title: "The Machines could not be read again, at {time}", messages: ["Failed to load: socket hang up"] },
+    ]);
+
+    act(() => machines.recoverReload());
+    expect(namespaceRead(read.reads, key, NAMESPACE).state).toBe("read");
+    expect(treeNotices(read.reads, read.kinds())).toEqual([]);
+    stop();
+  });
 });
 
 describe("the refresh of the tree (SPEC-0005, P23)", () => {

@@ -107,7 +107,7 @@ jobs:
       matrix:
         include:
           # The Freelens releases the extension supports, by their tags.
-          - freelens_version: v2.1.0
+          - freelens_version: v2.2.0
 
     # Limits from the durations of the runs (SPEC-0004, "Notes and deviations"):
     # the job took 10 minutes in CI, its step of the tests 7.8, before the
@@ -144,7 +144,7 @@ jobs:
       - name: Set up mise
         uses: jdx/mise-action@v5
         with:
-          version: 2026.12.2 # datasource=github-releases depName=jdx/mise
+          version: 2026.12.18 # datasource=github-releases depName=jdx/mise
           install_args: yq
 
       - name: Setup node

@@ -10,11 +10,6 @@ import { Cluster } from "./api/cluster/cluster-v1beta2";
 import { Machine } from "./api/machine/machine-v1beta2";
 import { MachineDeployment } from "./api/machine-deployment/machine-deployment-v1beta2";
 import { MachinePool } from "./api/machine-pool/machine-pool-v1beta2";
-import {
-  withDetailsErrorBoundary,
-  withMenuItemErrorBoundary,
-  withPageErrorBoundary,
-} from "./components/error-boundary";
 import { ClusterPanel } from "./details/cluster-details-v1beta2";
 import { MachinePanel } from "./details/machine-details";
 import { ClusterApiIcon } from "./icons/cluster-api";
@@ -35,6 +30,8 @@ import {
 
 import type { Common } from "@freelensapp/extensions";
 
+import type { ViewHost } from "./details/cluster-details-v1beta2";
+
 // The page of the Clusters, its id in the address of the page and the target of its sidebar entries; the page of the
 // tree of a Cluster (SPEC-0005, P1); the overview of the management cluster (SPEC-0006, P1); the page of the Machines
 // (SPEC-0008, "The page and its sidebar entry"); the page of the MachineDeployments (SPEC-0009, "The pages and their
@@ -44,29 +41,31 @@ export { CLUSTERS_PAGE, MACHINE_DEPLOYMENTS_PAGE, MACHINE_POOLS_PAGE, MACHINES_P
 // The root entry of the sidebar of the extension (SPEC-0004, P4).
 export const ROOT_MENU = "cluster-api";
 
-// Every page, panel, menu item and preference renders inside an error boundary, so that an error it throws stays in its
-// place: the host's nearest boundary would replace the whole root window or the whole cluster view (the table in
-// "Renderer Components" of AGENTS.md). Each registration field is mapped through its wrapper, so an entry added to it
-// is wrapped too.
+// The host puts an error boundary of its own around every component that an extension registers, from Freelens 2.2 on
+// (freelens:packages/core/src/renderer/extension-loader/guard-extension-components.injectable.tsx, at v2.2.0), so each
+// registration is a plain entry of its field, with no boundary around it here: an error that a page or a panel throws
+// leaves the view of the host around it, with the error view of the host in its place, and the host logs it with the
+// name of the extension. The parts of a view that fail alone have boundaries of their own, inside the view (AGENTS.md,
+// "Renderer Components").
 export default class CapiRenderer extends Renderer.LensExtension {
   // The details of a Cluster at v1beta2 in the details of the host, after its metadata and before its custom resource
   // section and its events: priority 250, so order 50 (SPEC-0004, P16). The panel opens the details of another
   // Cluster through the parameter of the page (P6), the tree of its Cluster, at a node or at its root, through the
-  // parameters of the page of the tree (SPEC-0005, P3, P5), and the page of the Machines, at the details of a Machine
-  // or with the filter by its Cluster (SPEC-0008, P2). The details of a Machine at v1beta2, the same way, at the same
-  // priority: the content of the details of the extension, without the metadata, which the host shows above it
-  // (SPEC-0008, "The details"; SPEC-0004, P16, S5).
+  // parameters of the page of the tree (SPEC-0005, P3, P5), the page of the Machines, at the details of a Machine or
+  // with the filter by its Cluster (SPEC-0008, P2), and the page of the MachineDeployments with that filter (SPEC-0009,
+  // P5). The details of a Machine at v1beta2, the same way, at the same priority: the content of the details of the
+  // extension, without the metadata, which the host shows above it (SPEC-0008, "The details"; SPEC-0004, P16, S5).
   kubeObjectDetailItems: Renderer.LensExtension["kubeObjectDetailItems"] = [
     Renderer.K8sApi.detailsFor(Cluster, {
       priority: 250,
       Details: (props) => (
         <ClusterPanel
           {...props}
-          extension={this}
           openCluster={this.openCluster}
           openTree={this.openTree}
           openMachine={this.openMachine}
           openMachines={this.openMachines}
+          openList={this.openList}
         />
       ),
     }),
@@ -75,22 +74,22 @@ export default class CapiRenderer extends Renderer.LensExtension {
       Details: (props) => (
         <MachinePanel
           {...props}
-          extension={this}
           openCluster={this.openCluster}
           openTree={this.openTree}
           openMachine={this.openMachine}
           openMachines={this.openMachines}
+          openList={this.openList}
         />
       ),
     }),
-  ].map((registration) => withDetailsErrorBoundary(this, registration));
+  ];
 
   // The page of the Clusters (SPEC-0004, "The page and its sidebar entry"), its component made once, here, and given
   // the extension from the registration, since the host passes a page its parameters alone (AGENTS.md, "Renderer
   // Components"), with the parameter `details`, the address of the Cluster whose details are open (P6). The page of the
   // tree of a Cluster, with no entry in the sidebar, and its parameters `cluster`, the address of its Cluster, and
   // `details`, the node whose details are open (SPEC-0005, P1, P2).
-  clusterPages: Renderer.LensExtension["clusterPages"] = Array.of<Renderer.LensExtension["clusterPages"][number]>(
+  clusterPages: Renderer.LensExtension["clusterPages"] = [
     {
       id: CLUSTERS_PAGE,
       params: { details: "" },
@@ -148,7 +147,7 @@ export default class CapiRenderer extends Renderer.LensExtension {
         Page: (props: Common.Types.PageComponentProps) => <MachinePoolsPage {...props} extension={this} />,
       },
     },
-  ).map((registration) => withPageErrorBoundary(this, registration));
+  ];
 
   // The root entry, "Cluster API", with its icon and the page of the Clusters as its target, on every cluster, so
   // that the page says why a cluster has none (SPEC-0004, P4); and its five children, text only: the overview,
@@ -158,8 +157,6 @@ export default class CapiRenderer extends Renderer.LensExtension {
   // Pools", with the order 60, which leaves 50 to the page of the MachineSets of SPEC-0009 (SPEC-0010, P10), the
   // numbers saying the order whatever the order of the registrations, by tens, so that a page that M2 adds between two
   // renumbers none (SPEC-0006, P1; SPEC-0008, P10; H8).
-  // The icon only passes its props and a fixed SVG to the `Icon` of the host, and is left with no boundary (AGENTS.md,
-  // "Renderer Components").
   clusterPageMenus: Renderer.LensExtension["clusterPageMenus"] = [
     {
       id: ROOT_MENU,
@@ -218,9 +215,7 @@ export default class CapiRenderer extends Renderer.LensExtension {
   // SPEC-0004, P1 have no page and stay out of it.
   customResources = [Cluster, Machine, MachineDeployment, MachinePool];
 
-  kubeObjectMenuItems: Renderer.LensExtension["kubeObjectMenuItems"] = [].map((registration) =>
-    withMenuItemErrorBoundary(this, registration),
-  );
+  kubeObjectMenuItems: Renderer.LensExtension["kubeObjectMenuItems"] = [];
 
   // Opens the details of a Cluster, from a view that is not on the page of the Clusters (P6).
   readonly openCluster = (namespace: string, name: string): void => {
@@ -238,6 +233,12 @@ export default class CapiRenderer extends Renderer.LensExtension {
   // more (SPEC-0006, P2).
   readonly openMachines = (namespace: string, cluster: string): void => {
     void this.navigate(MACHINES_PAGE, { cluster: detailsAddressOf(namespace, cluster) });
+  };
+
+  // Opens the page of another kind with the filter by a Cluster, from a view that is not on it (SPEC-0009, P5): the
+  // parameter `cluster` alone, as for the page of the Machines.
+  readonly openList: ViewHost["openList"] = (page, namespace, cluster) => {
+    void this.navigate(page, { cluster: detailsAddressOf(namespace, cluster) });
   };
 
   // Opens the tree of a Cluster, at a node with its details when one is named (SPEC-0005, P2, P3, P5). The navigation

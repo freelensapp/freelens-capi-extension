@@ -122,6 +122,9 @@ interface ExpectedRow {
   health: string;
   tones: string[];
   activities: string[];
+  // The words of its activities that are Blocked, each in the tone of a warning (SPEC-0003, P31); every other is
+  // Progressing.
+  blocked?: string[];
   stale: boolean;
   poolsUnknown: number;
 }
@@ -131,8 +134,9 @@ const IN_FLIGHT = ["info", "warning"];
 // The minutes after the apply of the fixtures within which step 1 holds.
 const WINDOW_MINUTES = 25;
 
-// The tones of each activity of the fixtures, every one Progressing: one in flight in the tone of progress within its
-// threshold and of a warning past it, Deleting in that of a deletion within its threshold (SPEC-0003, P31).
+// The tones of each activity of the fixtures that is Progressing: one in flight in the tone of progress within its
+// threshold and of a warning past it, Deleting in that of a deletion within its threshold; one that is Blocked is in the
+// tone of a warning (SPEC-0003, P31).
 const ACTIVITY_TONES: Record<string, string[]> = {
   Idle: ["info"],
   Unknown: ["vague"],
@@ -258,6 +262,41 @@ const EXPECTED: ExpectedRow[] = [
   // The set of SPEC-0009, P14, by the rows of `src/common/status/fixtures.test.ts`: Healthy and Idle, its `RollingOut`
   // through parts none of which rolls out, one under `OnDelete` and one whose rollouts are paused.
   { state: "rollout-states", health: "Healthy", tones: ["ok"], activities: ["Idle"], stale: false, poolsUnknown: 0 },
+  // The sets of SPEC-0011, P16, by the rows of `src/common/status/fixtures.test.ts`. `control-plane-single`: Degraded
+  // from the readiness of the one Machine of its control plane, Remediating Blocked, since its control plane cannot
+  // remediate that Machine, and Provisioning through it, created at the apply and not available, which holds within the
+  // 30 minutes of its Cluster from the apply.
+  {
+    state: "control-plane-single",
+    health: "Degraded",
+    tones: IN_FLIGHT,
+    activities: ["Provisioning", "Remediating"],
+    blocked: ["Remediating"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  // `control-plane-remediating`: Degraded from the readiness of the replacement in its control plane, Provisioning
+  // through it, created at the apply and not available, which holds within the 30 minutes of its Cluster from the apply,
+  // Rolling out since the rollout after of its control plane, and Remediating, Progressing while the control plane
+  // defers the remediation within its retry period.
+  {
+    state: "control-plane-remediating",
+    health: "Degraded",
+    tones: IN_FLIGHT,
+    activities: ["Provisioning", "Rolling out", "Remediating"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  // `control-plane-external-etcd`: Healthy and Idle, its control plane with an `EtcdClusterHealthy` `Unknown` that
+  // changes nothing.
+  {
+    state: "control-plane-external-etcd",
+    health: "Healthy",
+    tones: ["ok"],
+    activities: ["Idle"],
+    stale: false,
+    poolsUnknown: 0,
+  },
   // The Kamaji sets of SPEC-0028, by the rows of `src/common/status/fixtures.test.ts` (P1, P9): the activity Unknown,
   // for a control plane that writes none of the conditions of its activities, but while the Cluster is deleting; the
   // Provisioning of the workers of `kamaji-sleeping` and `kamaji-not-ready`, which holds within the 30 minutes of their
@@ -1037,13 +1076,16 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
       if (expected.tones.length) {
         expect(expected.tones, expected.state).toContain(await health.getAttribute("data-tone"));
       }
-      // Every activity of the fixtures is Progressing, which the mark leaves unsaid: its state is empty.
+      // Every activity of the fixtures is Progressing, which the mark leaves unsaid, its state empty, but those that the
+      // row names Blocked.
       expect(
         activities.map(({ word, state }) => [word, state]),
         expected.state,
-      ).toEqual(expected.activities.map((word) => [word, ""]));
-      for (const { word, tone } of activities) {
-        expect(activityTones(word ?? ""), `${expected.state}: ${word}`).toContain(tone);
+      ).toEqual(expected.activities.map((word) => [word, expected.blocked?.includes(word) ? "Blocked" : ""]));
+      for (const { word, state, tone } of activities) {
+        expect(state === "Blocked" ? ["warning"] : activityTones(word ?? ""), `${expected.state}: ${word}`).toContain(
+          tone,
+        );
       }
       expect(await row.getByTestId("capi-cluster-stale").count(), expected.state).toBe(expected.stale ? 1 : 0);
       expect(await row.getByText(/MachinePools? of unknown health/).count(), expected.state).toBe(
@@ -1433,7 +1475,7 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
   });
 
   it(
-    "shows its panel in the details of the host after their metadata, and follows the Cluster that nothing of the host watches (3; P16, P31)",
+    "shows its panel in the details of the host after their metadata, and both follow the Cluster in a namespace that no list of the host reads (3; P16, P31)",
     async () => {
       const cluster = opened();
       const healthy = clusterOf("healthy");
@@ -1442,7 +1484,7 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
       const panel = hostDetails.getByTestId("capi-cluster-details-view");
       const resourceSection = hostDetails.locator(".CustomResourceDetails");
 
-      // The list of the host of the Clusters with `default` alone selected, so that nothing of the host reads the
+      // The list of the host of the Clusters with `default` alone selected, so that no list of the host reads the
       // namespace of the Cluster, and its details opened from their address.
       await selectNamespaces(cluster, ["default"]);
       await hostLists(cluster, { group: "cluster.x-k8s.io", plural: "clusters" }, "default", []);
@@ -1451,17 +1493,17 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
       await resourceSection.waitFor(viewTimeout);
       expect(await hostSections()).toEqual(["metadata", "panel", "custom resource", "events"]);
 
-      // The annotation that pauses the Cluster reaches the panel, which reads the namespace with stores of its own, with
-      // no reload, while the metadata and the custom resource section of the host keep the Cluster as they first read it.
+      // The annotation that pauses the Cluster reaches with no reload the panel, which reads the namespace with stores of
+      // its own, and the metadata of the host, which shows it as a badge: the host watches the object of its open details
+      // by its name, whatever its lists read, at v2.2.0
+      // (freelens:packages/core/src/renderer/components/kube-object-details/current-kube-object-in-details.injectable.ts:45-87).
       const annotation = hostDetails.locator(`[title^="${PAUSED_ANNOTATION}"]`);
-      const resource = await resourceSection.innerText();
 
       expect(await annotation.count()).toBe(0);
       await withAnnotation("healthy", PAUSED_ANNOTATION, async () => {
         await activityRow(panel, "Paused").waitFor(viewTimeout);
         expect(await panel.getByTestId("capi-details-pause").textContent()).toBe(PAUSE_WORDS.annotation);
-        expect(await annotation.count()).toBe(0);
-        expect(await resourceSection.innerText()).toBe(resource);
+        await annotation.first().waitFor(viewTimeout);
       });
       expect(await session?.errors()).toEqual([]);
     },

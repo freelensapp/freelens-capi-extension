@@ -26,15 +26,7 @@ import type { ClusterApiKubeObjectCRD, Condition, MachineAddress, MachineSpec, V
 // The phase, which no software should take for the state of the Machine
 // (api/core/v1beta2/machine_phase_types.go:29-73).
 export type MachinePhase =
-  | "Pending"
-  | "Provisioning"
-  | "Provisioned"
-  | "Running"
-  | "Updating"
-  | "Deleting"
-  | "Deleted"
-  | "Failed"
-  | "Unknown";
+  "Pending" | "Provisioning" | "Provisioned" | "Running" | "Updating" | "Deleting" | "Deleted" | "Failed" | "Unknown";
 
 // The status (api/core/v1beta2/machine_types.go:556-621). The schema requires at least one of its fields.
 export interface MachineStatus {

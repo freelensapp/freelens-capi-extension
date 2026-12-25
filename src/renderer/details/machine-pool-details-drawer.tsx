@@ -54,7 +54,7 @@ export const machinePoolDrawerStateOf = kindDrawerStateOf<ShownMachinePool>;
 
 export type MachinePoolDetailsDrawerProps = Pick<
   KindDetailsDrawerProps<ShownMachinePool>,
-  "address" | "state" | "extension" | "close" | "focusName"
+  "address" | "state" | "close" | "focusName"
 >;
 
 // The messages of the details of this pull request open nothing: a name in them is text (the links come with the

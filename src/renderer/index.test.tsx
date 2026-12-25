@@ -2,8 +2,9 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render } from "@testing-library/react";
 import { runInAction } from "mobx";
+import { Component } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CATALOG,
@@ -13,7 +14,7 @@ import {
   viewName,
 } from "../../e2e/scripts/pre-review-catalog.mts";
 import { entryBeforeOpening, extensionName, extensionPageAddress } from "../../integration/__tests__/extension-pages";
-import { Common, host } from "../../test/freelens-extensions";
+import { host } from "../../test/freelens-extensions";
 import { Cluster } from "./api/cluster/cluster-v1beta2";
 import { Machine } from "./api/machine/machine-v1beta2";
 import { MachineDeployment } from "./api/machine-deployment/machine-deployment-v1beta2";
@@ -29,6 +30,8 @@ import CapiRenderer, {
 } from "./index";
 
 import type { Renderer, Common as Sdk } from "@freelensapp/extensions";
+
+import type { ReactNode } from "react";
 
 import type * as TreeModule from "./pages/cluster-tree-page";
 import type * as PageModule from "./pages/clusters-page-v1beta2";
@@ -117,25 +120,47 @@ vi.mock("./pages/cluster-tree-page", async (importOriginal) => {
   };
 });
 
-// The cases of SPEC-0004, "Tests", "Unit", `index.test.tsx`: one page with the parameter `details` (P6), inside the
-// error boundary of the template; the root entry of the sidebar with its icon and its one child of text (P4); the
-// details of Cluster at v1beta2 alone, at priority 250, through `withDetailsErrorBoundary` (P16); `customResources`
-// with the model of Cluster alone (SPEC-0001, A7); and no API registered by the extension, at any version (SPEC-0001,
-// R7.31). And those of SPEC-0005, "Tests", "Unit", `index.test.tsx` (P1): two pages, that of the tree with the
-// parameters `cluster` and `details`; no new entry of the sidebar, no new panel, `customResources` with the model of
-// Cluster alone; and the root entry that the sessions wait for in the sidebar of a frame before they open a page of the
-// extension, by the id that the host gives it ("Notes and deviations"). And those of SPEC-0010, "Tests", "Unit", for
-// its first pull request: the page of the MachinePools with the parameters `cluster` and `details`, inside the error
-// boundary of the template; the last child of the root entry, "Machine Pools", at 60 (P10); no panel of the
-// MachinePools yet; and its two registrations among those of `PENDING_VIEWS`. And those of SPEC-0009, "Tests", "Unit",
-// for its second pull request: six pages, that of the MachineDeployments with the same two parameters, inside the error
-// boundary of the template; the fourth child of the root entry, "Machine Deployments", at 40; `customResources` with
-// its model; no panel of the MachineDeployments yet; and its two registrations among those of `PENDING_VIEWS`.
+// The cases of SPEC-0004, "Tests", "Unit", `index.test.tsx`: one page with the parameter `details` (P6); the root entry
+// of the sidebar with its icon and its one child of text (P4); the details of Cluster at v1beta2 alone, at priority 250
+// (P16); `customResources` with the model of Cluster alone (SPEC-0001, A7); and no API registered by the extension, at
+// any version (SPEC-0001, R7.31). The page and the details were inside the error boundary of the template until the host
+// had one of its own around each registered component: the cases now say that every page and every panel is registered
+// as it is (SPEC-0001 and SPEC-0004, "Notes and deviations"). And those of SPEC-0005, "Tests", "Unit",
+// `index.test.tsx` (P1): two pages, that of the tree with the parameters `cluster` and `details`; no new entry of the
+// sidebar, no new panel, `customResources` with the model of Cluster alone; and the root entry that the sessions wait
+// for in the sidebar of a frame before they open a page of the extension, by the id that the host gives it ("Notes and
+// deviations"). And those of SPEC-0010, "Tests", "Unit", for its first pull request: the page of the MachinePools with
+// the parameters `cluster` and `details`; the last child of the root entry, "Machine Pools", at 60 (P10); no panel of
+// the MachinePools yet; and its two registrations among those of `PENDING_VIEWS`. And those of SPEC-0009, "Tests",
+// "Unit", for its second pull request: six pages, that of the MachineDeployments with the same two parameters; the
+// fourth child of the root entry, "Machine Deployments", at 40; `customResources` with its model; no panel of the
+// MachineDeployments yet; and its two registrations among those of `PENDING_VIEWS`.
 
 function extension(): Renderer.LensExtension {
   return new (CapiRenderer as unknown as new (manifest: { name: string }) => Renderer.LensExtension)({
     name: "@freelensapp/capi-extension",
   });
+}
+
+// The boundary that the host puts around each component that an extension registers, from 2.2.0 on, which logs what it
+// catches with the name of the extension and draws the error view of the host, or nothing
+// (freelens:packages/core/src/renderer/extension-loader/guard-extension-components.injectable.tsx, at v2.2.0): here
+// what reaches it, and nothing drawn. An error that a boundary of the extension around the component caught first would
+// not reach it.
+class HostGuard extends Component<{ caught: unknown[]; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: unknown) {
+    this.props.caught.push(error);
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
 }
 
 beforeEach(() => {
@@ -259,28 +284,6 @@ describe("the registrations of the renderer", () => {
     );
   });
 
-  it("render the page of the MachineDeployments inside the error boundary of the template", () => {
-    const [, , , , deployments] = extension().clusterPages;
-    const { Page } = deployments.components;
-
-    // A definition that the page cannot read makes it throw as it renders.
-    runInAction(() => {
-      host.crdStore.items = [{}];
-    });
-    Common.logger.error.mockClear();
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
-    render(
-      <>
-        <Page params={{}} />
-        <p>sidebar</p>
-      </>,
-    );
-
-    expect(screen.getByText(/^TypeError: /)).toBeDefined();
-    expect(screen.getByText("sidebar")).toBeDefined();
-    expect(Common.logger.error).toHaveBeenCalledTimes(1);
-  });
-
   it("register the page of the MachinePools, with the parameters cluster and details, given the extension from the registration (SPEC-0010, The page and its sidebar entry; SPEC-0008, P2; SPEC-0004, P6)", () => {
     const renderer = extension();
     const [, , , , , pools] = renderer.clusterPages;
@@ -303,49 +306,32 @@ describe("the registrations of the renderer", () => {
     expect((machinePoolsProps[0] as MachinePoolsModule.MachinePoolsPageProps).extension).toBe(renderer);
   });
 
-  it("render the page of the MachinePools inside the error boundary of the template", () => {
-    const [, , , , , pools] = extension().clusterPages;
-    const { Page } = pools.components;
+  it.each([CLUSTERS_PAGE, TREE_PAGE, OVERVIEW_PAGE, MACHINES_PAGE, MACHINE_DEPLOYMENTS_PAGE, MACHINE_POOLS_PAGE])(
+    "leave to the boundary of the host what the page %s throws, registered as it is, with none of the extension around it",
+    (id) => {
+      const page = extension().clusterPages.find((each) => each.id === id);
+      const caught: unknown[] = [];
 
-    // A definition that the page cannot read makes it throw as it renders.
-    runInAction(() => {
-      host.crdStore.items = [{}];
-    });
-    Common.logger.error.mockClear();
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
-    render(
-      <>
-        <Page params={{}} />
-        <p>sidebar</p>
-      </>,
-    );
+      if (page === undefined) throw new Error(`No page ${id}`);
 
-    expect(screen.getByText(/^TypeError: /)).toBeDefined();
-    expect(screen.getByText("sidebar")).toBeDefined();
-    expect(Common.logger.error).toHaveBeenCalledTimes(1);
-  });
+      const { Page } = page.components;
 
-  it("render the page of the Machines inside the error boundary of the template", () => {
-    const [, , , machines] = extension().clusterPages;
-    const { Page } = machines.components;
+      // A definition that the page cannot read makes it throw as it renders.
+      runInAction(() => {
+        host.crdStore.items = [{}];
+      });
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    // A definition that the page cannot read makes it throw as it renders.
-    runInAction(() => {
-      host.crdStore.items = [{}];
-    });
-    Common.logger.error.mockClear();
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
-    render(
-      <>
-        <Page params={{}} />
-        <p>sidebar</p>
-      </>,
-    );
+      const { container } = render(
+        <HostGuard caught={caught}>
+          <Page params={{}} />
+        </HostGuard>,
+      );
 
-    expect(screen.getByText(/^TypeError: /)).toBeDefined();
-    expect(screen.getByText("sidebar")).toBeDefined();
-    expect(Common.logger.error).toHaveBeenCalledTimes(1);
-  });
+      expect(caught).toEqual([expect.any(TypeError)]);
+      expect(container.textContent).toBe("");
+    },
+  );
 
   it("register no entry of the sidebar for the page of the tree, which is that of one Cluster (SPEC-0005, P1)", () => {
     const menus = extension().clusterPageMenus;
@@ -358,28 +344,6 @@ describe("the registrations of the renderer", () => {
       MACHINE_DEPLOYMENTS_PAGE,
       MACHINE_POOLS_PAGE,
     ]);
-  });
-
-  it("render the page of the tree inside the error boundary of the template", () => {
-    const [, tree] = extension().clusterPages;
-    const { Page } = tree.components;
-
-    // A definition that the page cannot read makes it throw as it renders.
-    runInAction(() => {
-      host.crdStore.items = [{}];
-    });
-    Common.logger.error.mockClear();
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
-    render(
-      <>
-        <Page params={{}} />
-        <p>sidebar</p>
-      </>,
-    );
-
-    expect(screen.getByText(/^TypeError: /)).toBeDefined();
-    expect(screen.getByText("sidebar")).toBeDefined();
-    expect(Common.logger.error).toHaveBeenCalledTimes(1);
   });
 
   it("register the root entry, Cluster API, with its icon and the page of the Clusters as its target, and five children of text, the overview first, the Machines third, the MachineDeployments fourth at 40, the MachinePools last at 60 (SPEC-0006, P1; SPEC-0008, P10; SPEC-0009, The pages and their sidebar entries; SPEC-0010, P10)", () => {
@@ -436,8 +400,9 @@ describe("the registrations of the renderer", () => {
     const [root] = renderer.clusterPageMenus;
     const { name } = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as { name: string };
     // The id of the root entry of an extension in the sidebar of a frame, as the host makes it from the name of its
-    // package and the id of the entry (freelens:packages/core/src/extensions/lens-extension.ts:125-139;
-    // freelens:packages/core/src/renderer/components/layout/extension-sidebar-item-registrator.injectable.tsx:46-48).
+    // package and the id of the entry (freelens:packages/core/src/extensions/lens-extension.ts:128-142;
+    // freelens:packages/core/src/renderer/components/layout/extension-sidebar-item-registrator.injectable.tsx:57-59,
+    // at v2.2.0).
     const shown = `sidebar-item-${name.replace("@", "").replace("/", "--")}-${root.id}`;
     const pages = [
       CLUSTERS_PAGE,
@@ -457,27 +422,6 @@ describe("the registrations of the renderer", () => {
     expect(entryBeforeOpening("/crd/cluster.x-k8s.io/clusters")).toBeUndefined();
     expect(entryBeforeOpening("/overview")).toBeUndefined();
     expect(entryBeforeOpening(extensionPageAddress("clusters", "@freelensapp/other-extension"))).toBeUndefined();
-  });
-
-  it("render the page inside the error boundary of the template, which keeps an error of the page in its place", () => {
-    const { Page } = extension().clusterPages[0].components;
-
-    // A definition that the page cannot read makes it throw as it renders.
-    runInAction(() => {
-      host.crdStore.items = [{}];
-    });
-    Common.logger.error.mockClear();
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
-    render(
-      <>
-        <Page params={{}} />
-        <p>sidebar</p>
-      </>,
-    );
-
-    expect(screen.getByText(/^TypeError: /)).toBeDefined();
-    expect(screen.getByText("sidebar")).toBeDefined();
-    expect(Common.logger.error).toHaveBeenCalledTimes(1);
   });
 
   it("list in customResources the models of Cluster, of Machine, of MachineDeployment and of MachinePool, the kinds with a page, and no model of the context (SPEC-0001, A7; SPEC-0008; SPEC-0009; SPEC-0010)", () => {
@@ -502,53 +446,35 @@ describe("the registrations of the renderer", () => {
     expect(renderer.kubeObjectMenuItems).toEqual([]);
   });
 
-  it("render the panel of the Machines inside the error boundary of the template, which keeps an error of the panel in its place", () => {
-    const { Details } = extension().kubeObjectDetailItems[1].components;
-    // An object whose namespace cannot be read makes the panel throw as it renders.
-    const object = {
-      getNs: () => {
-        throw new TypeError("no namespace of the Machine");
-      },
-      getName: () => "a-machine",
-    } as unknown as Renderer.K8sApi.KubeObject;
+  it.each(["Cluster", "Machine"])(
+    "leave to the boundary of the host what the panel of a %s throws, registered as it is, with none of the extension around it",
+    (kind) => {
+      const item = extension().kubeObjectDetailItems.find((each) => each.kind === kind);
+      const caught: unknown[] = [];
+      // An object whose namespace cannot be read makes the panel throw as it renders.
+      const object = {
+        getNs: () => {
+          throw new TypeError("no namespace");
+        },
+        getName: () => "an-object",
+      } as unknown as Renderer.K8sApi.KubeObject;
 
-    Common.logger.error.mockClear();
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
-    render(
-      <>
-        <Details object={object} />
-        <p>the details of the host</p>
-      </>,
-    );
+      if (item === undefined) throw new Error(`No panel of ${kind}`);
 
-    expect(screen.getByText("TypeError: no namespace of the Machine")).toBeDefined();
-    expect(screen.getByText("the details of the host")).toBeDefined();
-    expect(Common.logger.error).toHaveBeenCalledTimes(1);
-  });
+      const { Details } = item.components;
 
-  it("render the panel inside the error boundary of the template, which keeps an error of the panel in its place", () => {
-    const { Details } = extension().kubeObjectDetailItems[0].components;
-    // An object whose namespace cannot be read makes the panel throw as it renders.
-    const object = {
-      getNs: () => {
-        throw new TypeError("no namespace");
-      },
-      getName: () => "a-cluster",
-    } as unknown as Renderer.K8sApi.KubeObject;
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    Common.logger.error.mockClear();
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
-    render(
-      <>
-        <Details object={object} />
-        <p>the details of the host</p>
-      </>,
-    );
+      const { container } = render(
+        <HostGuard caught={caught}>
+          <Details object={object} />
+        </HostGuard>,
+      );
 
-    expect(screen.getByText("TypeError: no namespace")).toBeDefined();
-    expect(screen.getByText("the details of the host")).toBeDefined();
-    expect(Common.logger.error).toHaveBeenCalledTimes(1);
-  });
+      expect(caught).toEqual([new TypeError("no namespace")]);
+      expect(container.textContent).toBe("");
+    },
+  );
 
   it("open the details of another Cluster from the panel through the parameter of the page (P6)", () => {
     const renderer = extension() as Renderer.LensExtension & { openCluster(namespace: string, name: string): void };
@@ -580,6 +506,20 @@ describe("the registrations of the renderer", () => {
     // once more (SPEC-0006, P2).
     expect(host.navigateExtension.mock.calls).toEqual([
       [MACHINES_PAGE, { cluster: "freelens-capi-healthy/freelens-capi-healthy" }],
+    ]);
+  });
+
+  it("open the page of another kind with the filter by a Cluster through its parameter cluster, and no parameter details (SPEC-0009, P5)", () => {
+    const renderer = extension() as Renderer.LensExtension & {
+      openList(page: string, namespace: string, cluster: string): void;
+    };
+
+    // Two names, where every set of the fixtures has one for the namespace and the Cluster: each keeps its place.
+    host.navigateExtension.mockClear();
+    renderer.openList(MACHINE_DEPLOYMENTS_PAGE, "a-namespace", "a-cluster");
+
+    expect(host.navigateExtension.mock.calls).toEqual([
+      [MACHINE_DEPLOYMENTS_PAGE, { cluster: "a-namespace/a-cluster" }],
     ]);
   });
 
@@ -646,7 +586,7 @@ function fieldsOf(renderer: Renderer.LensExtension): Record<string, unknown[]> {
 }
 
 describe("the registrations against the catalog of the walk (SPEC-0007, P5)", () => {
-  it("read the nineteen fields of the registrations of a renderer extension of 2.1.0 from the extension (H6)", () => {
+  it("read the twenty fields of the registrations of a renderer extension of 2.2.0 from the extension (H6)", () => {
     expect(Object.keys(fieldsOf(extension())).sort()).toEqual(
       [
         "additionalCategoryColumns",
@@ -658,6 +598,7 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
         "clusterPages",
         "commands",
         "customCategoryViews",
+        "customResourceColumns",
         "customResources",
         "entitySettings",
         "globalPages",

@@ -20,6 +20,7 @@ import {
   TREE_APIS,
 } from "../../../test/host-stores";
 import { withoutProvidersRead } from "../../../test/provider-sources";
+import { clusterViewOf } from "../../common/views/cluster-view";
 import { indexContext } from "../../common/views/context";
 import markStyles from "../components/marks.module.scss";
 import { heldProvidersRead } from "../reads/providers-read";
@@ -29,6 +30,7 @@ import type { Renderer as Extensions } from "@freelensapp/extensions";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { ApiName, HostObject } from "../../../test/host-stores";
+import type * as View from "../../common/views/cluster-view";
 import type * as Context from "../../common/views/context";
 
 // The indexes of the context, counted where the page builds them.
@@ -36,6 +38,13 @@ vi.mock("../../common/views/context", async (importOriginal) => {
   const actual = await importOriginal<typeof Context>();
 
   return { ...actual, indexContext: vi.fn(actual.indexContext) };
+});
+
+// The function of the state of a view of one Cluster, which a case makes throw (P15).
+vi.mock("../../common/views/cluster-view", async (importOriginal) => {
+  const actual = await importOriginal<typeof View>();
+
+  return { ...actual, clusterViewOf: vi.fn(actual.clusterViewOf) };
 });
 
 // The cases of SPEC-0004, "Tests", "Unit", `clusters-page-v1beta2.test.tsx`: the props that the layout of the host
@@ -774,7 +783,7 @@ describe("the reads of the page (P19)", () => {
 
     const props = lastLayout();
 
-    // One new mount, in which the host subscribes the new store (kube-object-list-layout.tsx:131-161).
+    // One new mount, in which the host subscribes the new store (kube-object-list-layout.tsx:151-166 at v2.2.0).
     expect(host.layoutMounts).toBe(mounts + 1);
     expect(props.dependentStores.map((adapter) => adapter.api.kind)).toContain("MachinePool");
     expect(props.items.map((cluster) => cluster.getName())).toEqual(["freelens-capi-healthy"]);
@@ -915,6 +924,14 @@ describe("the details of the extension (P6, P13, P15)", () => {
 
     expect(host.navigateExtension.mock.calls).toStrictEqual([["cluster-tree", { cluster: ADDRESS }]]);
     expect(host.history).toEqual([`/cluster-tree?cluster=${encodeURIComponent(ADDRESS)}`]);
+  });
+
+  it("open the page of the MachineDeployments with the filter by the Cluster from the number of its workers in its details (SPEC-0009, P5)", async () => {
+    await opened(ADDRESS);
+
+    fireEvent.click(screen.getByTestId("capi-details-workers-machine-deployments-link"));
+
+    expect(host.navigateExtension.mock.calls).toStrictEqual([["machine-deployments", { cluster: ADDRESS }]]);
   });
 
   it("say that a value that is not <namespace>/<name> names no Cluster, as written, and read nothing for it", async () => {
@@ -1137,7 +1154,7 @@ describe("the details of the extension (P6, P13, P15)", () => {
     expect(vi.mocked(indexContext).mock.calls.length).toBe(built);
   });
 
-  it("show the error page in the details alone when they throw, and leave the list", async () => {
+  it("show the error view of the host in the details alone when they throw, and leave the list", async () => {
     const metadata = Renderer.Component.KubeObjectMeta.getMockImplementation();
 
     vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -1153,6 +1170,31 @@ describe("the details of the extension (P6, P13, P15)", () => {
       within(screen.getByTestId("capi-cluster-details")).getByText("TypeError: the metadata failed"),
     ).toBeDefined();
     expect(screen.getAllByTestId("host-row")).toHaveLength(2);
+  });
+
+  it("show the details of another Cluster once it is opened after a first whose view threw, the boundary of the drawer being keyed by the address (P15)", async () => {
+    const viewOf = vi.mocked(clusterViewOf);
+    const real = viewOf.getMockImplementation() as typeof clusterViewOf;
+
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    viewOf.mockImplementation((reads, clusters, namespace, name) => {
+      if (`${namespace}/${name}` === ADDRESS) throw new TypeError("the view failed");
+      return real(reads, clusters, namespace, name);
+    });
+    onTestFinished(() => {
+      viewOf.mockImplementation(real);
+    });
+
+    const param = await opened(ADDRESS);
+    const drawer = () => within(screen.getByTestId("capi-cluster-details"));
+
+    expect(drawer().getByText("TypeError: the view failed").className).toBe("ErrorBoundary");
+    expect(screen.queryByTestId("capi-cluster-details-view")).toBeNull();
+
+    act(() => param.set("freelens-capi-paused/freelens-capi-paused"));
+
+    expect(drawer().queryByText("TypeError: the view failed")).toBeNull();
+    expect(drawer().getByTestId("capi-details-section-status")).toBeDefined();
   });
 });
 
@@ -1261,7 +1303,7 @@ describe("the states of the page (P20, P25, P26, P34)", () => {
     expect(screen.getByTestId("capi-notice-list-failed").textContent).toMatch(/timeout/);
   });
 
-  it("leave out of a refresh that failed what it could not read, and say when and why (P26)", async () => {
+  it("keep the rows of a refresh that failed, and say over them when and why until it works (P26)", async () => {
     const stores = serve();
 
     hold(stores, ["healthy"]);
@@ -1270,17 +1312,19 @@ describe("the states of the page (P20, P25, P26, P34)", () => {
     await loadEvery(["freelens-capi-healthy"]);
     lastLayout().store.subscribe({ abortController: new AbortController(), onLoadFailure: vi.fn() });
 
-    const subscribed = stores.clusters?.subscribe.mock.calls[0][0] as { onLoadFailure: (error: unknown) => void };
+    // The reload after a 410 fails: the store keeps what it had, and tries it again.
+    act(() => stores.clusters?.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })));
 
-    // The reload after a 410 fails, and empties the namespace of its watch.
-    act(() => {
-      stores.clusters?.set([]);
-      subscribed.onLoadFailure(new Error("Failed to load", { cause: new Error("socket hang up") }));
-    });
-
-    expect(screen.queryAllByTestId("host-row")).toHaveLength(0);
+    expect(screen.getAllByTestId("host-row")).toHaveLength(1);
     expect(screen.getByTestId("capi-notice-list-refresh").textContent).toMatch(/could not be read again, at/);
     expect(screen.getByTestId("capi-notice-list-refresh").textContent).toMatch(/socket hang up/);
+    expect(screen.getByTestId("kube-object-list-layout-load-errors")).toBeDefined();
+
+    act(() => stores.clusters?.recoverReload());
+
+    expect(screen.getAllByTestId("host-row")).toHaveLength(1);
+    expect(screen.queryByTestId("capi-notice-list-refresh")).toBeNull();
+    expect(screen.queryByTestId("kube-object-list-layout-load-errors")).toBeNull();
   });
 
   it("say above the layout, with rows and without, that the host reads the list once and does not follow it (P34)", async () => {

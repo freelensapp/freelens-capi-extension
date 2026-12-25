@@ -2922,6 +2922,103 @@ Decided while writing, under the delegation for M2:
 - The session of this view runs in a step of its own of the integration
   workflow, and no pull request of this spec raises the limit of the step of
   the tests ("Pull requests").
+- The sets of P16, while writing them in the second pull request: each object
+  is named after the namespace of its set, `freelens-capi-` and the name of
+  the set, the Cluster with the name of its namespace, as every set has it and
+  as the expectations of the tree keep one name for both
+  (`integration/__tests__/tree-expectations.ts:32-33`), its class and the
+  templates of the class too, in the place of `quick-start`, so that no name is
+  shared with another set. Each starts from the set of `healthy`, ten minutes
+  earlier, twenty for `control-plane-remediating`, so that its three members
+  were up before its rollout after, with no workers, its Cluster saying
+  `NoWorkers` as the Clusters of the sets with no MachineDeployment do.
+- `control-plane-remediating`: its retry period and its surge of 0 are in the
+  KubeadmControlPlaneTemplate of its class, which the topology writes into the
+  control plane, and `spec.rollout.after` is on the control plane alone, a
+  field that neither the topology of this Cluster nor the template of its class
+  sets, so that the topology leaves it as it is (SPEC-0001, R4.68). The health
+  check of the class adds `APIServerPodHealthy` `False` for 300 seconds to the
+  checks of the Machines of the control plane, the condition that marks the
+  replacement
+  (`core/reconcilers/machinehealthcheck/machinehealthcheck_targets.go:166-196`).
+  The etcd member of the replacement is not healthy by an alarm,
+  `Etcd reports alarms: NOSPACE`, the one message of `NotHealthy` that keeps
+  the member a voter and the list of the members matching the Machines, which
+  `Available` `True` needs
+  (`controlplane/kubeadm/pkg/workload_cluster_conditions.go:133-188`;
+  `kcp/status.go:563-596`), and its API server Pod is `Failed`
+  `CrashLoopBackOff`, a container waiting after an exit with an error
+  (`workload_cluster_conditions.go:866-891`). The alarm comes after the last
+  write of the workload cluster that the set shows: etcd raises a `NOSPACE`
+  alarm for the whole cluster, which then takes reads and deletes alone, so
+  what the controllers read of the workload cluster, its Nodes and the status
+  of its Pods, stays as it was last written. The remediated Machine, named in
+  the annotation and in `status.lastRemediation`, is no object of the set; its
+  name, the alarm, the reasons of the Pod and the seconds between the steps of
+  the remediation, from the rollout after to the marking of the replacement,
+  are made up within what the lines cited in the README of the set allow. The
+  model reads its Remediating Progressing, since `RemediationDeferred` is no
+  reason that blocks a remediation (SPEC-0003, P21), and the Cluster carries
+  the two lines of its control plane in its `Available` `True`, under
+  `ControlPlaneAvailable`, a summary keeping the message of a condition that is
+  no issue while it is `True`
+  (`core/reconcilers/cluster/cluster_controller_status.go:1167-1225`;
+  `util/conditions/merge_strategies.go:357-387`).
+- The health check of `control-plane-single` marks its Machine for
+  `NetworkUnavailable` `True` on its Node, for 300 seconds, a condition that
+  the class adds to the checks of its control plane and that no condition of
+  the Machine summarizes, so that its six conditions of fact 7 and its
+  `NodeHealthy` stay `True`; the reason of that condition of the Node, which is
+  no object of the set, is made up.
+- The expectations of the sessions say an activity that is Blocked, in the
+  tone of a warning, by its word (`blocked` of the expected marks of the tree
+  and of the rows of the session of the Clusters): the Remediating of
+  `control-plane-single`, Blocked by `CannotBeRemediated` (SPEC-0003, P21), is
+  the first activity of the fixtures that is not Progressing, which those
+  checks took for the only state; the rows of the session of the Machines say
+  it as well (`blocked` of `ExpectedMachine`).
+- With the set `rollout-states` of SPEC-0009, P14, which came to `main` before
+  these sets, the walk of SPEC-0007 opens the details and the tree of the
+  Cluster of each set of P16, six entries more, 103 on the cluster of the
+  definitions with the two of `rollout-states`: the limits of its places
+  become 72, 186, 80, 206, 96, 76, 76 and 104 seconds, 896 of the 900 that
+  they share. Two runs in CI of the pull request that brings the sets, in
+  December 2026, measured the 103: the places took 15, 40, 17, 84, 11, 23, 36
+  and 16 seconds in the faster, 242 together, and 23, 66, 29, 98, 17, 27, 47
+  and 27 in the slower, 334 together. Each limit is more than one and a half
+  times the slower, so the minutes that the places share and `timeout 1500`
+  hold as they are, and the measures take the place of those of the run with 95
+  entries on which the limits rested before
+  (`integration/__tests__/pre-review.tests.ts`; `docs/development/TESTING.md`,
+  "Continuous integration", which records the time of each step in the two
+  runs). The session of the Machines expects 62 Machines of 27 sets, the five
+  Machines of the sets of P16 and the six of `rollout-states` among them.
+- The files that the pull request of the sets touches differ from the list of
+  P16, decided while implementing under the delegation for M2. It leaves three
+  of the list as they are: `e2e/scripts/sets.mts`, which reads the states from
+  `states.mts`; `src/common/views/machine-cells.test.ts`, whose case over every
+  set that holds Machines finds the sets in the folder of the fixtures and
+  writes nothing by hand for one; and
+  `src/renderer/pages/machines-page-v1beta2.test.tsx`, which reads only the
+  sets that it names. Of the modules of the sessions it touches seven more:
+  `integration/__tests__/tree-checks.ts` and `machines-checks.ts`, with their
+  unit cases, for an activity that is Blocked, and `overview.tests.ts` for the
+  same, the first row of the changes in progress; `machines.tests.ts` for what
+  it says of the rows written by hand; `pre-review.tests.ts` for the limits
+  above; and `clusters-restricted.tests.ts` with `machines-page.ts` for the
+  point below.
+- The list of the Clusters outgrew the window of the restricted session,
+  decided while implementing under the delegation for M2: with the three sets
+  the cluster of the definitions holds 29 Clusters, the virtual list of the host
+  draws only the rows in view, 28 of them there, and case 4, which read the rows
+  that are drawn, missed the last. The session now scrolls the list and reads
+  every row, and holds what it read against the count of the header, so that a
+  row that is missed or listed twice is said; a list that empties while it is
+  read is read as empty, after about a second. The next session at that edge
+  is the overview: a case of `overview.tests.ts` reads the cells and the order
+  of the Clusters that need a look on the rows drawn alone, 20 Clusters today
+  in the 20 rows that the list shows (`LOOKS` and `LIST_ROWS`), so the set that
+  brings one more has that case scroll as well.
 
 Settled with SPEC-0012, which lands with this spec in one pull request. Each
 point is stated once, in the spec that owns it, and cited by the other:
@@ -2987,3 +3084,14 @@ branch, and what it runs on the real project in a run of
 scope only if that scope stays within about ten minutes with it, and inside the
 window of its one apply; else it goes to the full scope (TESTING.md, "What runs
 when"). The other sentences of this spec stay as approved.
+
+Decided while implementing the move to Freelens 2.2 on 2026-12-25, under the
+delegation for M2, as in SPEC-0009: at `v2.2.0` a reload of a watch that fails
+keeps what the store holds, so the list keeps its rows, under the words of a
+refresh that failed, where "Stale" has a list that the reload emptied, and the
+details read through stores of their own (P15) are expected to say it in their
+Status, as those of a Machine do (SPEC-0004 and SPEC-0008, "Notes and
+deviations"). The error boundary of a section is the one of the host, with a
+string as its key, and the session with the real project runs on 2.2.0
+(SPEC-0001 and SPEC-0002, "Notes and deviations"). The other sentences of this
+spec stay as approved.
