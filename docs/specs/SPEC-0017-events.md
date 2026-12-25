@@ -1,6 +1,6 @@
 # SPEC-0017: Events of the objects, in their details and in the tree
 
-- **Status:** Draft
+- **Status:** Approved
 - **Milestone:** `M2` (see [ROADMAP.md](../development/ROADMAP.md))
 - **Reviewed project:** Cluster API `v1.14.4`, commit
   `4356c154f4a76b8939748ef7ebc2d0793ffe47e8`, and, for what the next minor
@@ -11,8 +11,16 @@
   [SPEC-0005](SPEC-0005-cluster-tree.md), [SPEC-0006](SPEC-0006-overview.md),
   [SPEC-0008](SPEC-0008-machines.md),
   [SPEC-0028](SPEC-0028-other-control-plane.md); the move of the extension to
-  Freelens 2.2.0, whose extension API this spec reads
-- **Approval:** Pending
+  Freelens 2.2.0, whose extension API this spec reads; its code, but for the
+  first pull request ("Pull requests"), comes after the move of the test
+  environment and of the extension to the latest `v1.15.x` of Cluster API, at
+  which this spec is read again against that release
+  ([ROADMAP.md](../development/ROADMAP.md), "Changes of scope", 2026-12-25)
+- **Approval:** Approved on 2026-12-25 by the maintainer directly, and not
+  under the delegation for M2, together with SPEC-0013 to SPEC-0016, after two
+  independent reviews applied in full and a last review of the five side by
+  side; the spec as drafted at that date, P1 to P14 included, with the questions
+  that it asked answered as it proposed ("Notes and deviations")
 
 ## Goal
 
@@ -232,7 +240,10 @@ section titled "Events", after the conditions, one component for all,
 `EventsSection` of `src/renderer/details/events-section.tsx`. The details of a
 spec of this milestone implemented after this one place it last and state
 nothing more. A node of the tree with no uid, one that is not read, not found or
-still loading, has no section: its Status says why.
+still loading, has no section: its Status says why. The node of a KubeadmConfig
+has the section, and its cell (P10), like any other, as the maintainer decided
+on 2026-12-25: its events are found by its uid (P2, P9), never by a list of
+KubeadmConfigs.
 
 **P2.** The drawer holds one read of the events of its object, from
 `src/renderer/reads/events-read.ts`: a store and an API of its own, never
@@ -245,11 +256,11 @@ shows another, and never loads or subscribes the event store of the host.
 
 **P3.** `src/common/views/events.ts` holds the pure functions of an event, over
 plain data: its last time seen, its count and its source, with its host or its
-instance, by the order of E5; its message, by P4; the newest Warning of an
-object, whose age is left out of every text when it has no time; and whether it
-is about an object, which is true when `involvedObject.uid` equals the uid,
-never by name, so that the events of a former object of the same name are not
-shown.
+instance, by the order of E5; its message, through `shownMessage` (P4); the
+newest Warning of an object, whose age is left out of every text when it has no
+time; and whether it is about an object, which is true when `involvedObject.uid`
+equals the uid, never by name, so that the events of a former object of the same
+name are not shown.
 
 **P4.** The section is the `Table` of the host, with no selection, no sort by
 the user and no click on a row, newest first by the last time seen, ties by name
@@ -266,9 +277,13 @@ tooltip:
 
 - The type is text, no badge: a badge with no tone reads as Unknown (DESIGN.md,
   "Tones and their tokens"), and a Warning is no state (E8).
-- The message of `FailedInitialization` and of `FailedScaleUp`, whoever writes
-  them, is not shown (E10): "Not shown: it can repeat the kubeadm configuration
-  of the control plane. The details of the host show it."
+- By the decision of the maintainer of 2026-12-25 for four specs, a message is
+  shown, cut in one place of the code, the function `shownMessage` of
+  `src/common/status/shown-message.ts` (SPEC-0014, P12), which `views/events.ts`
+  calls where it reads the message of an Event. That of `FailedInitialization`
+  and that of `FailedScaleUp`, whoever writes them, are not shown (E10), and in
+  their place: "Not shown: it can repeat the kubeadm configuration of the
+  control plane. The details of the host show it."
 - The 20 newest rows are drawn; past them a button, "Show all `<n>` events",
   draws the rest in the same table and then reads "Show the newest 20"; it says
   whether it is open and keeps the focus, as More (DESIGN.md, "Words").
@@ -378,9 +393,9 @@ tree the events of one.
 The view paints no event: words alone say a Warning, which departs from the host
 (E1). The link of the reason, the button of the rows and the first line are
 native controls, in the order of Tab of the details; the column of the tree adds
-no stop of Tab. The reason, the message and the source are shown as the project
-writes them (DESIGN.md, "Words"); the words of P4, P6, P10 and P12 go to
-DESIGN.md.
+no stop of Tab. The reason, the message, but for the two of P4, and the source
+are shown as the project writes them (DESIGN.md, "Words"); the words of P4, P6,
+P10 and P12 go to DESIGN.md.
 
 ### Safety
 
@@ -395,15 +410,16 @@ Events of the host, as for the Deployments (SPEC-0006, "Safety").
 
 ### Unit
 
-| File                                            | Cases                                                                                                                                                                                                                                                                            |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/common/views/events.test.ts`               | P3: each order of E5 for the time, the count and the source, the newer shape, no time at all, the match by uid, a former object of the same name, an event with no uid; P4: the two messages not shown; the newest Warning, several events of one reason; P10: the objects below |
-| `src/renderer/reads/events-read.test.ts`        | P2, P8: the selector in the list and in the watch, one namespace, `default` for an object with none, an API that is not registered and leaves the versions of the host alone; no watch after a refused list; a watch answered 403 told once and ended                            |
-| `src/renderer/details/events-section.test.tsx`  | P4: columns, order, "Warning", the link, the sub-object, N/A, a reason that is a sentence, the button in both its states, the first line and the focus; P5; P6: each state, both words of Empty                                                                                  |
-| `src/renderer/details/*.test.tsx`               | P1: the section last in each drawer, none for a node not read, not found or loading; P7                                                                                                                                                                                          |
-| `src/common/views/read-state.test.ts`           | P12: the words of the notices                                                                                                                                                                                                                                                    |
-| `src/renderer/pages/cluster-tree-page.test.tsx` | P8: one list and one watch, after the first loads; P9; P10: each row of the table, "below" on an expanded and on a collapsed row, the search; P11; P12; P13: the tree of the fixtures the same with and without events                                                           |
-| `src/renderer/read-only.test.ts`                | The case of "Safety"                                                                                                                                                                                                                                                             |
+| File                                            | Cases                                                                                                                                                                                                                                                                                     |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/common/views/events.test.ts`               | P3: each order of E5 for the time, the count and the source, the newer shape, no time at all, the match by uid, a former object of the same name, an event with no uid; P4: each message through `shownMessage`; the newest Warning, several events of one reason; P10: the objects below |
+| `src/common/status/shown-message.test.ts`       | P4: the two messages not shown, whoever writes them; another message as written                                                                                                                                                                                                           |
+| `src/renderer/reads/events-read.test.ts`        | P2, P8: the selector in the list and in the watch, one namespace, `default` for an object with none, an API that is not registered and leaves the versions of the host alone; no watch after a refused list; a watch answered 403 told once and ended                                     |
+| `src/renderer/details/events-section.test.tsx`  | P4: columns, order, "Warning", the link, the sub-object, N/A, a reason that is a sentence, the button in both its states, the first line and the focus; P5; P6: each state, both words of Empty                                                                                           |
+| `src/renderer/details/*.test.tsx`               | P1: the section last in each drawer, none for a node not read, not found or loading; P7                                                                                                                                                                                                   |
+| `src/common/views/read-state.test.ts`           | P12: the words of the notices                                                                                                                                                                                                                                                             |
+| `src/renderer/pages/cluster-tree-page.test.tsx` | P8: one list and one watch, after the first loads; P9; P10: each row of the table, "below" on an expanded and on a collapsed row, the search; P11; P12; P13: the tree of the fixtures the same with and without events                                                                    |
+| `src/renderer/read-only.test.ts`                | The case of "Safety"                                                                                                                                                                                                                                                                      |
 
 Every new test is seen failing once on the rule that it holds.
 
@@ -466,13 +482,17 @@ None beyond the pass of SPEC-0007.
 
 Each can be merged alone, in this order; every module has an importer from the
 pull request that adds it, so knip needs no entry. 1 waits for the move to
-Freelens 2.2.0 and for no other spec: the sooner it lands, the fewer drawers are
-written twice.
+Freelens 2.2.0 and for no other spec, and may land before the move to `v1.15.x`
+("Dependencies"), since nothing in it depends on what that release changes
+(E11): the sooner it lands, the fewer drawers are written twice. 2 and 3 come
+after that move.
 
-1. **The details.** `views/events.ts`, `reads/events-read.ts`, the section and
-   the first line in the drawers that exist, the case of "Safety", the grant of
-   the restricted session ("Changes to the approved specs"), the parts of the
-   walk, DESIGN.md, ARCHITECTURE.md and the README (P1 to P7, P14).
+1. **The details.** `views/events.ts`, the row of SPEC-0014, P12, with its
+   function when this is the first of the four specs that needs it,
+   `reads/events-read.ts`, the section and the first line in the drawers that
+   exist, the case of "Safety", the grant of the restricted session ("Changes to
+   the approved specs"), the parts of the walk, DESIGN.md, ARCHITECTURE.md and
+   the README (P1 to P7, P14).
 2. **The tree.** The read, the column and the notices, `TREE_COLUMNS` of the
    walk, the readers and the expectations of the session of the tree, DESIGN.md
    (P8 to P13).
@@ -499,9 +519,22 @@ written twice.
 - **SPEC-0007**: `TREE_COLUMNS` and the parts of the details in its catalog.
 - **SPEC-0001**, "Permissions": the row of the events gains `get`, for the link
   of P4, and its emitters are those of E7 to E9.
-- **ROADMAP.md**: the row of SPEC-0017 becomes Draft. No change of scope.
+- **ROADMAP.md**: the row of SPEC-0017 becomes Approved, then as the pull
+  requests land. No change of scope.
 
 ## Notes and deviations
+
+Decided by the maintainer on 2026-12-25, on the two questions of safety that the
+draft of this spec asked:
+
+- **The message of an event** is shown whole, as the host shows it, but for the
+  reasons `FailedInitialization` and `FailedScaleUp`, whose message can repeat
+  the content of a file or the password hash of a user (P4; E10), by the answer
+  that serves four specs (SPEC-0014, P12). Not taken: every message shown, or
+  none, with the reason a link to the details of the host.
+- **The events about a KubeadmConfig** show in its node of the tree like those
+  of any other object, found by its uid and never by a list of KubeadmConfigs
+  (P1). The project writes none about one (E9): another controller may.
 
 Decided while drafting, under the delegation of the maintainer for M2:
 
@@ -509,7 +542,6 @@ Decided while drafting, under the delegation of the maintainer for M2:
 | ---- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | P1   | A section of the extension's own, in the columns of the host   | The host exports no component for the events of an object (E4)                                    |
 | P4   | The reason is the link, not the row; the message whole         | A row of the host is no control (E1); nothing important in a tooltip alone (kit)                  |
-| P4   | The message of two reasons not shown                           | It can repeat what SPEC-0001, A3 never shows (E10; question 1)                                    |
 | P5   | A watch for the open drawer, by uid                            | A failure that repeats changes the event and not the object                                       |
 | P6   | The empty words name the hour, or that the project writes none | An empty section is the usual state and must not read as a fault                                  |
 | P10  | No number of events                                            | One wait of a healthy control plane can write several (E8): the number would grow with no news    |
@@ -525,21 +557,3 @@ Not checked, and to check in the pull request named:
 - The recorders of the Cluster API Operator and of the control plane provider of
   SPEC-0028: a search of the same three calls found none at their pins; other
   ways of writing an event were not searched.
-
-## Open questions
-
-For the maintainer, each with the proposal that this draft follows:
-
-1. **Safety: the message of an event.** A controller writes it, and it can carry
-   the text of a refusal, which can repeat a value of the object that was
-   refused. For `FailedInitialization` and `FailedScaleUp` that object is a
-   KubeadmConfig, and the value can be the content of a file or the password
-   hash of a user, which SPEC-0001, A3 never shows (R3.36; E10). Proposal
-   followed: the message is shown whole, as the host shows it, but for those two
-   reasons (P4). The alternatives: every message shown, or none, with the reason
-   a link to the details of the host. SPEC-0014, 3 asks the same of the messages
-   of the conditions.
-2. **Safety: the events about a KubeadmConfig.** Its node in the tree gets the
-   section and the cell like any other (P1, P10); the project writes no event
-   about one (E9). Proposal followed: shown, since an event is read by the uid
-   of the node and never by a list of KubeadmConfigs.

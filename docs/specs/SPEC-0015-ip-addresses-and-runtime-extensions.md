@@ -1,6 +1,6 @@
 # SPEC-0015: IP addresses and runtime extensions
 
-- **Status:** Draft
+- **Status:** Approved
 - **Milestone:** `M2` (see [ROADMAP.md](../development/ROADMAP.md))
 - **Reviewed project:** Cluster API `v1.14.4`, commit `4356c154f4a76b8939748ef7ebc2d0793ffe47e8`, and, for what the
   next minor changes, `v1.15.1`
@@ -10,8 +10,13 @@
   [SPEC-0008](SPEC-0008-machines.md), [SPEC-0009](SPEC-0009-machine-deployments-and-machine-sets.md),
   [SPEC-0012](SPEC-0012-cluster-classes.md). It takes from SPEC-0008 the shape of a page of M2 (the list, the details,
   the parameters `details` and `cluster`, the reads, the states) and repeats none of it: where this spec is silent,
-  SPEC-0008 holds with the kind of this spec in the place of the Machine.
-- **Approval:** Pending
+  SPEC-0008 holds with the kind of this spec in the place of the Machine. Its code comes after the move of the test
+  environment and of the extension to the latest `v1.15.x` of Cluster API, at which this spec is read again against that
+  release ([ROADMAP.md](../development/ROADMAP.md), "Changes of scope", 2026-12-25).
+- **Approval:** Approved on 2026-12-25 by the maintainer directly, and not under the delegation for M2, together with
+  SPEC-0013, SPEC-0014, SPEC-0016 and SPEC-0017, after two independent reviews applied in full and a last review of the
+  five side by side; the spec as drafted at that date, P1 to P15 included, with the questions that it asked answered as
+  it proposed, and the fifth with P16, written that day ("Notes and deviations")
 
 ## Goal
 
@@ -27,12 +32,13 @@ style is copied from them. A path with no prefix is in `kubernetes-sigs/cluster-
 `golang/go`; the other conventions of citation are those of SPEC-0008, "Upstream reference". Rules of this spec are
 numbered from P1; a rule of another spec is cited with its spec.
 
-| Source                        | At         | Read for                                                                                                                                                                                                        |
-| ----------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `kubernetes-sigs/cluster-api` | `v1.14.4`  | `api/ipam`, `api/runtime/v1beta2`, the contract of the IPAM providers, the controller, the warm-up and the webhook of ExtensionConfig, the webhooks of the two IPAM kinds, the client of the runtime            |
-| `kubernetes-sigs/cluster-api` | `v1.15.1`  | What the next minor changes: nothing in the types, the contract, the controller or the webhooks of the three kinds; the client of the runtime moves to `pkg/runtimesdk/client` and bounds the body of an answer |
-| `golang/go`                   | `go1.26.0` | How the HTTP client writes a URL in its errors, at the version of `go.mod` of Cluster API                                                                                                                       |
-| `freelensapp/freelens`        | `v2.2.0`   | The list layout, the drawer, the metadata of an object, the stores, the definitions and the navigation                                                                                                          |
+| Source                                                 | At         | Read for                                                                                                                                                                                                        |
+| ------------------------------------------------------ | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kubernetes-sigs/cluster-api`                          | `v1.14.4`  | `api/ipam`, `api/runtime/v1beta2`, the contract of the IPAM providers, the controller, the warm-up and the webhook of ExtensionConfig, the webhooks of the two IPAM kinds, the client of the runtime            |
+| `kubernetes-sigs/cluster-api`                          | `v1.15.1`  | What the next minor changes: nothing in the types, the contract, the controller or the webhooks of the three kinds; the client of the runtime moves to `pkg/runtimesdk/client` and bounds the body of an answer |
+| `kubernetes-sigs/cluster-api-ipam-provider-in-cluster` | `v1.1.1`   | The candidate of P16: its kinds of pool, what it writes on a claim and on a pool, when a claim that waits is tried again                                                                                        |
+| `golang/go`                                            | `go1.26.0` | How the HTTP client writes a URL in its errors, at the version of `go.mod` of Cluster API                                                                                                                       |
+| `freelensapp/freelens`                                 | `v2.2.0`   | The list layout, the drawer, the metadata of an object, the stores, the definitions and the navigation                                                                                                          |
 
 ## Scope
 
@@ -50,7 +56,8 @@ Included:
 - The doors (P13): from the details of a Cluster to its claims; from a claim to its Cluster, its Machine, its pool and
   its address; from the handler that plans the upgrades of a ClusterClass to its ExtensionConfig, and back.
 - Three changes of SPEC-0003 that the questions of the user need and that no view may compute (P5, P6, P12).
-- A fixture set of the IPAM kinds, and ExtensionConfigs as static objects, which no set holds (P15).
+- A fixture set of the IPAM kinds, and ExtensionConfigs as static objects, which no set holds (P15); an IPAM provider
+  and a runtime extension on the real project of SPEC-0002 (P16).
 - The documents that the views change, in the pull request that changes them: DESIGN.md ("Navigation", "Words",
   "What the details never show", "Links to the objects of providers", "Departures from the kit"), AGENTS.md,
   ARCHITECTURE.md, TESTING.md, TRY-IT.md, the README ("Supported APIs", "Permissions"), and the catalog of the pass
@@ -67,7 +74,7 @@ Excluded, and where it goes:
 - The lifecycle hooks that hold a Cluster, which its details show already (SPEC-0004, "The details"; SPEC-0012,
   fact 13).
 - The handlers and the settings of an external patch of a ClusterClass: never read (SPEC-0012, P1; ROADMAP.md,
-  "Changes of scope", 2026-12-08). "Open questions", 1 asks for the names of the handlers alone.
+  "Changes of scope", 2026-12-08), the names of the handlers included, as the maintainer decided on 2026-12-25.
 - What "Safety" lists. Every action: M3 has none for these kinds.
 
 ## User stories and acceptance criteria
@@ -353,7 +360,7 @@ the columns of state.
      there too, whatever the hooks, with the mark Not discovered, a word of fact and no health. With none: "No
      ClusterClass of the selected namespaces names a handler of this extension for its upgrade plan".
    - The three hooks of an external patch: "Called for the ClusterClasses whose patches name it, which this view does
-     not read" ("Open questions", 1).
+     not read".
    - Every other: "Called for every Cluster with a managed topology of the namespaces above", or "Called for the
      MachineSets of the namespaces above, to update them in place", and the same words for the Machines.
    - A hook that this release does not have: no line.
@@ -413,8 +420,10 @@ ExtensionConfig. No model types the two (as SPEC-0012, P1), and the module answe
   the port, whether a path is set and whether a bundle is set;
 - the keys of the settings.
 
-The model cuts the message of `Discovered` where it reads it, by SPEC-0014, P12: each address shows its scheme, its
-host and its port alone, the rest as written (fact 9; "Open questions", 4).
+Of the settings the keys and never a value, and of a URL no part but its host and its port: decided by the maintainer on
+2026-12-25. By the decision of the same day for four specs, the message of `Discovered` is shown, cut in one place of
+the code, the function `shownMessage` of `src/common/status/shown-message.ts` (SPEC-0014, P12), which the model calls
+where it reads a condition: each address shows its scheme, its host and its port alone, the rest as written (fact 9).
 
 So no view, tooltip, search field, test id, log or error of the extension holds a value of the settings, the path of a
 service, the user name, the password, the path, the query or the fragment of a URL, or the bytes of a bundle. The
@@ -497,10 +506,53 @@ The same file holds two ClusterClasses of its own, in the namespace of `ip-addre
   the door from the class and back; the proof of P14 in every place walked, the metadata of the host in its own drawer
   left out.
 - With a restricted identity (SPEC-0004, P23): the Refused and Partial states of both pages.
-- With the real project (SPEC-0002): the demo runs no IPAM provider and its gate is off, so the session asserts
-  the Empty state of both pages there, and nothing else ("Open questions", 5).
+- With the real project (SPEC-0002): until the sixth pull request the demo runs no IPAM provider and its gate is off,
+  so the session asserts the Empty state of both pages there, and nothing else; the sixth adds what P16 says.
 - The pass of SPEC-0007 gains both pages and the details of `exhausted` and of `not-discovered`, in a dark and in a
   light theme.
+
+### With a real IPAM provider and a real runtime extension
+
+**P16.** Decided by the maintainer on 2026-12-25: the real project of SPEC-0002 gains an IPAM provider and a runtime
+extension in M2, with one more pull request at the end of this spec, since only their controllers write the states as a
+user will see them. The rest of this rule was written that day to apply the decision, after the reviews of this spec:
+the sixth pull request reads it again against the sources before its code.
+
+- **The runtime extension** is the test extension of Cluster API, `test/extension`. Its 16 handlers answer every hook of
+  fact 12 (test/extension/main.go:288-460), and each release publishes its manifest,
+  `runtime-extension-components-development.yaml`, beside that of the development provider (Makefile:1126-1130), so it
+  moves with the pin of Cluster API: at `v1.15.1` its hooks and its manifests are the same. It brings no
+  ExtensionConfig.
+- **The IPAM provider** is chosen by that pull request, with its release. The candidate is `in-cluster`, one of the
+  three that clusterctl knows (cmd/clusterctl/client/config/providers_client.go:109-111, 459-475) and the example of its
+  option `--ipam` (cmd/clusterctl/cmd/init.go:106-107); the end-to-end tests of Cluster API run none
+  (test/e2e/config/docker.yaml). Its latest release on 2026-12-25, `v1.1.1`, serves the contract `v1beta2`. It writes no
+  condition on a claim nor on a pool, whose status holds counts alone: with it, the three reasons of fact 2, the `Ready`
+  of a pool and the lines 2 and 4 of the Status of P2 stay proved on the fixtures alone.
+
+The session with the real project, in a namespace of its own that holds no Cluster, every write by the scripts and none
+by the frame:
+
+1. Both pages are Empty before any object is made: installing the two makes no claim and no ExtensionConfig.
+2. A pool of one address and a claim of it: the row and the details show the address that kubectl reads, and the pool
+   opens in the host. A second claim of the same pool waits, Provisioning; once the first is deleted, it gets the
+   address and its row follows, with no reload.
+3. An ExtensionConfig of the test extension, with the annotation of fact 8, one setting, and a selector that matches the
+   namespace of the session alone, so that no hook runs for the Clusters of the demo (fact 12): it is discovered; its
+   handlers, their hooks, timeouts and failure policies are those that kubectl reads; the namespace is the one that
+   matches; of the setting the key shows and the value never.
+4. A second ExtensionConfig, whose service is not there: its discovery fails, and the message that the controller writes
+   shows with its address cut by SPEC-0014, P12.
+5. At the end, also when a step failed, the two ExtensionConfigs are deleted first, since one that still fails would end
+   the core manager at its next start (fact 10), then the claims, the pool and the namespace, and both pages are Empty
+   again.
+
+To decide in that pull request, and to write in the notes of this spec: the IPAM provider and its release; and whether
+the captures of the fixtures keep the gate `RuntimeSDK` off. With it on, the controller of the topologies writes on a
+Cluster with a managed topology the annotations `runtime.cluster.x-k8s.io/pending-hooks`, while a hook is still to be
+called, and `runtime.cluster.x-k8s.io/ok-to-delete`, at its deletion
+(core/reconcilers/topology/cluster/reconcile_state.go:75, 178-192; cluster_controller.go:560-603), which no fixture set
+holds today.
 
 ### Manual verification
 
@@ -509,8 +561,8 @@ Later, the recorded result: date, role, outcome.
 
 ## Pull requests
 
-Five, each merged alone, in this order. 1 to 3 wait for nothing; 4 for the first of SPEC-0013, which brings the form of
-a selector:
+Six, each merged alone, in this order, after the move to `v1.15.x` ("Dependencies"). Then 1 to 3 wait for nothing else,
+and 4 for the first of SPEC-0013, which brings the form of a selector:
 
 1. The changes of SPEC-0003, P5, P6 and P12, with the word of P12 in the cells of the views, whose causes are an
    exhaustive list (`causeOf` of `cluster-cells.ts`); the module of P14 and its check; the set `ip-addresses` with the
@@ -521,9 +573,11 @@ a selector:
 3. The details of a claim and of an address (P7), on the page, in the host and in the tree, and their doors.
 4. The reads of a kind with no namespace; the model of ExtensionConfig, the page "Runtime Extensions" with its list and
    its details, the panel in the host, the row of SPEC-0014, P12, the file `extension-configs`, with what those
-   sessions expect of its two ClusterClasses, and the doors with the classes. When the details of a class are not on
-   `main` yet, that half of the door lands with the pull request of SPEC-0012 that brings them.
-5. The sessions in Freelens, the pass of SPEC-0007, TRY-IT.md, and the roadmap row Done.
+   sessions expect of its two ClusterClasses, and the doors with the classes, whose details are on `main` by then: the
+   move comes after the last pull request of SPEC-0012.
+5. The sessions in Freelens, the pass of SPEC-0007, TRY-IT.md.
+6. The IPAM provider and the runtime extension on the real project (P16): the pins, the scripts, the session,
+   TESTING.md with the time that they add, the notes of this spec, and the roadmap row Done.
 
 Each updates the documents of "Scope" that it changes.
 
@@ -532,7 +586,15 @@ Each updates the documents of "Scope" that it changes.
 - **SPEC-0001**: R2.37, the warm-up writes the status of every ExtensionConfig, paused ones included, and ends the
   manager after 60 seconds of failures (fact 10); A2, with SPEC-0004, P3: the version of a pool with no contract label
   (P4).
-- **SPEC-0002**: the definitions of the test pools and the file `extension-configs` (P15).
+- **SPEC-0002**: the definitions of the test pools and the file `extension-configs` (P15). With the sixth pull request
+  (P16): `pnpm e2e:cluster:up` installs the two providers after the others, with clusterctl from the local repository of
+  checked files, as SPEC-0028, P3 installs that of Kamaji, and turns on the gate `RuntimeSDK` of the core manager, with
+  `EXP_RUNTIME_SDK` among the variables that the scripts give clusterctl (core/config/manager/manager.yaml:26), while
+  `InPlaceUpdates` stays off; the pins gain the release of the IPAM provider with its files, and the manifest of the
+  test extension among the files of Cluster API, each with its SHA-256; the check of the inventory asks each provider at
+  its own release; the note that the real project runs without the gate gives way. The time that this adds is not
+  measured: that pull request measures `up` and the session in CI, and writes both in TESTING.md, "The workflows",
+  beside those of today, raising the limits of the job when they ask it.
 - **SPEC-0003**: P5, the label of a claim, in P19 and in the note on a claim that names no Cluster; P6, in "The rule of
   each kind", P34 and D2; P12, in "Freshness". The sentence "Nothing marks that" under the table of ClusterClass and
   ExtensionConfig gives way to P12 and to the two causes that stay unmarked, and loses the warm-up (fact 10).
@@ -543,35 +605,37 @@ Each updates the documents of "Scope" that it changes.
 - **SPEC-0005**: P20 and DESIGN.md, "What the details never show", gain the ExtensionConfig; P6, P8, P9, P17 and
   DESIGN.md, "Departures from the kit": the definition of a pool is read, the pool is a link by P4 and no longer text,
   still no node; the shared sections of P7.
+- **SPEC-0006** and **SPEC-0016**, on the real project, with the sixth pull request: two providers more, of the types
+  IPAMProvider and RuntimeExtensionProvider, which serve no Cluster of the demo.
 - **SPEC-0007**, P10 and **SPEC-0009**, P10: the three words of P13, `ip-addresses`, `ip-address` and
   `runtime-extension`.
 - **SPEC-0008**, P10: two more children of the root entry.
 - **SPEC-0012**, "The details of a ClusterClass": the handler of the upgrade plan is a link (P13). Its P1 does not
   change.
-- **ROADMAP.md**: the row of SPEC-0015 to Draft, then as the pull requests land. No change of scope.
-
-## Open questions
-
-For the maintainer: each is a matter of safety or of scope, with the proposal that this draft follows.
-
-1. **The handlers of an external patch.** SPEC-0012, P1 never reads them. The draft reads none, so "Used by" cannot
-   say which classes name a handler that patches, validates or discovers variables. The other way: SPEC-0012, P1, its
-   case of Safety and the closed list of `read-only.test.ts` gain the three names of fact 12, never the settings;
-   since they are free text, a value shows only when it is two DNS labels joined by a dot.
-2. **The keys of the settings.** A key is free text too (fact 7). The draft shows the keys and never the values, as
-   SPEC-0012, P1 shows the names of the variables. The other way: the count alone; the managed fields in the metadata
-   of the host list the keys unless they go too.
-3. **The host of a URL.** The draft shows the host and the port, parsed, and nothing else (P14). The other way: "URL:
-   set", at the cost of U7, since the host is what an operator checks first when a discovery fails.
-4. **The message of `Discovered`.** It can hold a user name, a path and a query of the URL, 512 characters of the body
-   of an answer, and the text of the extension (fact 9). The draft cuts the URLs and shows the rest, which is why the
-   discovery fails (P14). The other way: the reason and the time alone, with the message left to the host. SPEC-0014,
-   3 asks the same of other messages.
-5. **A session with a real extension and a real IPAM provider.** The test tier runs neither, and turning the gate on
-   with a test extension changes the tier of SPEC-0002. The draft proves the views on static objects alone (P15). To
-   decide: whether the tier gains them, in this milestone or with SPEC-0027.
+- **ROADMAP.md**: the row of SPEC-0015 to Approved, then as the pull requests land. No change of scope.
 
 ## Notes and deviations
+
+Decided by the maintainer on 2026-12-25, on the five questions that the draft of this spec asked:
+
+- **The handlers of an external patch** are not read (P11, 7; SPEC-0012, P1), so "Used by" cannot say which classes name
+  a handler that patches, validates or discovers variables. Not taken: their three names read too, each shown only when
+  it is two DNS labels joined by a dot.
+- **The settings** show their keys, as SPEC-0012, P1 shows the names of the variables, and never a value (P14). Not
+  taken: the count alone.
+- **A URL** shows its host and its port, and of its path only whether one is set (P11, P14): the host is what an
+  operator checks first when a discovery fails. Not taken: "URL: set".
+- **The message of `Discovered`** is shown, cut in one place of the code by the answer that serves four specs
+  (SPEC-0014, P12): its addresses keep the scheme, the host and the port, and the rest shows, since it says why the
+  discovery fails. Not taken: the reason and the time alone, with the message left to the host.
+- **A real IPAM provider and a real runtime extension** join the real project in M2, with one more pull request at the
+  end of this spec (P16). Not taken: with SPEC-0027, before the release.
+
+Found on 2026-12-25, while writing P16, and not decided: a pool can have no namespace. The contract says nothing of its
+scope (ipam:17-24), fact 1 infers the namespace of the claim, and the candidate of P16 has two kinds of pool with none,
+which a claim of any namespace can name. As P2, line 3 and P7 are written, such a pool would read as not found. It is to
+be settled in P4 when this spec is read again at the move to `v1.15.x`, before the second pull request, which reads the
+pools.
 
 Decided while drafting, under the delegation for M2:
 

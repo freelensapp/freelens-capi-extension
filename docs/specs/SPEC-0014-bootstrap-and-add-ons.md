@@ -1,6 +1,6 @@
 # SPEC-0014: Bootstrap and add-ons
 
-- **Status:** Draft
+- **Status:** Approved
 - **Milestone:** `M2` (see [ROADMAP.md](../development/ROADMAP.md))
 - **Reviewed project:** Cluster API `v1.14.4`, commit
   `4356c154f4a76b8939748ef7ebc2d0793ffe47e8`, and, for what the next minor
@@ -11,8 +11,16 @@
   [SPEC-0005](SPEC-0005-cluster-tree.md), [SPEC-0006](SPEC-0006-overview.md),
   Verified, and [SPEC-0008](SPEC-0008-machines.md) to
   [SPEC-0012](SPEC-0012-cluster-classes.md), whose rules for a view of M2 this
-  spec applies by pointer and never repeats
-- **Approval:** Pending
+  spec applies by pointer and never repeats; its code comes after the move of
+  the test environment and of the extension to the latest `v1.15.x` of Cluster
+  API, at which this spec is read again against that release
+  ([ROADMAP.md](../development/ROADMAP.md), "Changes of scope", 2026-12-25)
+- **Approval:** Approved on 2026-12-25 by the maintainer directly, and not
+  under the delegation for M2, together with SPEC-0013 and SPEC-0015 to
+  SPEC-0017, after two independent reviews applied in full and a last review of
+  the five side by side; the spec as drafted at that date, P1 to P12 included,
+  with the questions that it asked answered as it proposed ("Notes and
+  deviations")
 
 ## Goal
 
@@ -61,10 +69,10 @@ Excluded, and where it goes:
 
 - A list of the KubeadmConfigs or of their templates on any page: decided by
   the maintainer on 2026-12-08 for the first, SPEC-0009, P12 for the second;
-  and a view of a template that only a ClusterClass names (P9; "Open
-  questions", 1).
+  and a view of a template that only a ClusterClass names, as the maintainer
+  decided on 2026-12-25 (P9).
 - The kubeadm configuration of a KubeadmControlPlane and of its template:
-  SPEC-0011, P4 stays, "not shown" ("Open questions", 2).
+  SPEC-0011, P4 stays, "not shown".
 - The ConfigMaps and the Secrets that a set names, beyond their kind and their
   name: never read, never linked (P8). The bootstrap data Secret: never read.
 - The objects that a set created in the workload cluster: nothing there is
@@ -134,16 +142,17 @@ P7, P17), which does not change. It has no status and there is one for each
 Cluster (fact 4): a list of it would repeat the list of the Clusters with no
 column of state (as SPEC-0011, P13 for a kind with nothing to notice).
 
-**P9.** Proposed: a KubeadmConfig and a KubeadmConfigTemplate have no page and
-no sidebar entry, and no page lists either. Their view is their node in the
-tree of a Cluster, and the doors that the approved specs give them stay: the
-button of the Bootstrap section of a Machine and of a MachinePool (SPEC-0008,
-"Notes and deviations"; SPEC-0010, P11) and the link of the Template section of
-a MachineDeployment and of a MachineSet (SPEC-0009, P11, P12). Only the tree
-lists the KubeadmConfigs (the maintainer, 2026-12-08), SPEC-0009, P12 lists no
-template, and a page over the namespaces of the filter would ask for the join
-tokens and the files of all of them (SPEC-0001, R3.36). It leaves two gaps,
-which "Open questions", 1 puts to the maintainer:
+**P9.** Decided by the maintainer on 2026-12-25: a KubeadmConfig and a
+KubeadmConfigTemplate have no page and no sidebar entry, and no page lists
+either. Their view is their node in the tree of a Cluster, and the doors that
+the approved specs give them stay: the button of the Bootstrap section of a
+Machine and of a MachinePool (SPEC-0008, "Notes and deviations"; SPEC-0010, P11)
+and the link of the Template section of a MachineDeployment and of a MachineSet
+(SPEC-0009, P11, P12). Only the tree lists the KubeadmConfigs (the maintainer,
+2026-12-08), SPEC-0009, P12 lists no template, and a page over the namespaces of
+the filter would ask for the join tokens and the files of all of them
+(SPEC-0001, R3.36). It leaves two gaps, the first of them named in that
+decision:
 
 - A KubeadmConfigTemplate that only a ClusterClass names is a node of no tree
   (SPEC-0005, P8), so it has no view. The class names it as text (SPEC-0012,
@@ -372,14 +381,15 @@ otherwise (fact 14); unless it is Yes, the words of P6 are nested under it.
 Data Secret is `status.dataSecretName`, text, with the tooltip "The extension
 never reads it.", left out when unset.
 
-**P10.** Proposed: the details of the node of a KubeadmConfig and of a
-KubeadmConfigTemplate gain the section Kubeadm configuration, the summary of
-`spec` of the first and of `spec.template.spec` of the second. One function,
-`kubeadmConfigSummaryOf` of `src/common/views/kubeadm-config-summary.ts`, reads
-the spec, and no other module of a view does, as `variableNamesOf` reads the
-variables of a class (DESIGN.md, "What the details never show"). It returns
-numbers, booleans and words of a closed set, and no string that it read. A row
-is hidden when its member is unset or empty, but Format.
+**P10.** Decided by the maintainer on 2026-12-25: the details of the node of a
+KubeadmConfig and of a KubeadmConfigTemplate gain the section Kubeadm
+configuration, the summary of `spec` of the first and of `spec.template.spec` of
+the second. One function, `kubeadmConfigSummaryOf` of
+`src/common/views/kubeadm-config-summary.ts`, reads the spec, and no other
+module of a view does, as `variableNamesOf` reads the variables of a class
+(DESIGN.md, "What the details never show"). It returns numbers, booleans and
+words of a closed set, and no string that it read. A row is hidden when its
+member is unset or empty, but Format.
 
 | Member                                                           | Row              | Shows                                                                                                 |
 | ---------------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------- |
@@ -405,19 +415,23 @@ not name, which say little without the text beside them. The models keep typing
 no field of these specs (`context-models.ts`, `NoFields`): the function reads
 an unknown value.
 
-**P12.** Proposed, for the maintainer to decide ("Open questions", 3): what the
-message of a condition can repeat of a text that a user wrote is cut by one
-function, `shownMessage` of `src/common/status/shown-message.ts`, where the
-model reads a condition (`src/common/status/conditions.ts:214`), before the
-parser. So it holds in every view of the extension, the overview included:
+**P12.** Decided by the maintainer on 2026-12-25, one rule for four specs, this
+one and SPEC-0015 to SPEC-0017: a message that can repeat a text that a user
+wrote is shown, cut as the table says in one place of the code, the function
+`shownMessage` of `src/common/status/shown-message.ts`. The model calls it where
+it reads a condition (`src/common/status/conditions.ts:214`), before the parser,
+and `src/common/views/events.ts` where it reads the message of an Event
+(SPEC-0017, P3). So it holds in every view of the extension, the overview
+included:
 
 | The message                                                                                                                                                                     | What shows                                                                                                                                                                                                                                                       |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Of any object, a line that holds "Failed to prepare spec.files:": the KubeadmConfig, the Machine or the MachinePool that mirrors it (SPEC-0010, P15), what sums up that Machine | The line up to the colon, then "(the rest is not shown: it can quote a file)". The lines that follow go too while they are more indented, or, when those words open the line or its bullet, while they are no less indented: they are the same message (fact 16) |
 | Of a deprecated condition with the reason `DataSecretGenerationFailed`                                                                                                          | "(not shown: it can quote a file)" in the place of the whole                                                                                                                                                                                                     |
 | Of an ExtensionConfig (SPEC-0015, P14) or of a kind of the operator (SPEC-0016, P7)                                                                                             | Each address, from its scheme to the next space or quote, as its scheme, its host and its port, or as its scheme alone when it does not parse; the rest as written                                                                                               |
+| Of an Event with the reason `FailedInitialization` or `FailedScaleUp`, whoever writes it (SPEC-0017, P4)                                                                        | "Not shown: it can repeat the kubeadm configuration of the control plane. The details of the host show it." in the place of the whole                                                                                                                            |
 
-The function comes with the first pull request, of the three specs, that needs a
+The function comes with the first pull request, of the four specs, that needs a
 row, and the others add theirs. It departs from SPEC-0003, P27, which shows a
 message as the project wrote it.
 
@@ -559,9 +573,9 @@ None beyond the review of the milestone: the widths of the list at 1280 and
 
 ## Pull requests
 
-Each can be merged alone, in this order, with the documents that it changes. 1
-and 2 wait for nothing; 3 for the first of SPEC-0013, which brings the form of a
-selector; 4 as it says.
+Each can be merged alone, in this order, with the documents that it changes,
+after the move to `v1.15.x` ("Dependencies"). Then 1, 2 and 4 wait for nothing
+else, and 3 for the first of SPEC-0013, which brings the form of a selector.
 
 1. **The model and the fixtures.** P6 with its change of SPEC-0003; the set
    `bootstrap-content`, with what the sessions of every state expect of it
@@ -580,10 +594,7 @@ selector; 4 as it says.
    of the page, which takes its rows off `PENDING_VIEWS`.
 4. **The bootstrap kinds in the tree.** P10, P11 and P12 with the checks 2 to 4
    of "Safety", the corrections of the words "until SPEC-0014"; case 4 and the
-   pass of its nodes. It waits for "Open questions", 2 and 3: on a "no" to
-   the second it ships P11 and the row "Content: not shown" alone, on a "no" to
-   the third it leaves the messages, and the canary their marks, as they are.
-   The roadmap row turns Done with it.
+   pass of its nodes. The roadmap row turns Done with it.
 
 One sum belongs to no spec alone. The limits of the steps of the full scope add
 up to 90 of the 120 minutes of its job, which also holds the setup and the
@@ -616,42 +627,30 @@ and TESTING.md records the sum.
   configuration of a KubeadmControlPlane and of its template stays not shown.
 - **SPEC-0012**, P8: the tooltip of a KubeadmConfigTemplate (P9).
 
-## Open questions
-
-For the maintainer alone; the draft follows the proposal of each.
-
-1. **Scope: the bootstrap kinds get no page.** The roadmap names
-   "KubeadmConfigs and their templates", and the decision of 2026-12-08 leaves
-   no page that could list the first. Proposal: no page; their view is the node
-   of the tree with P10 and P11, and the row of the roadmap says so. Two gaps
-   stay (P9): a KubeadmConfigTemplate that only a ClusterClass names has no view
-   at all, and the page of the MachinePools says why the bootstrap of a pool
-   failed through a deprecated condition alone. For the first there is another
-   way, that of SPEC-0011, P13 and P15: its details opened from the class, by
-   one `get` of its name, with no list. Not proposed: they would show the counts
-   of P10 and nothing else.
-2. **Safety: what of a kubeadm configuration may show.** Proposal: the allowlist
-   of P10, numbers, booleans and two closed words, through one function, for the
-   two bootstrap kinds in the tree alone; the path of a file, the name of a user
-   and the name of a Secret stay out, and so do the closed words and the
-   booleans of fact 13 that P10 does not name. To decide: the allowlist as it
-   is, nothing at all (the row "Content: not shown" alone), or the names too;
-   and whether the same summary may later show for a KubeadmControlPlane
-   (SPEC-0011, P4).
-3. **Safety: a message that can quote a file.** The views of M1 and M2 show the
-   messages of the conditions whole, and one of them can hold the path of a
-   file, the name and the key of a Secret or a word of the content of a file
-   (fact 16): on the node of the KubeadmConfig, on its Machine or its
-   MachinePool, and wherever that Machine is summed up. Proposal: P12, the text
-   cut at the colon in every view; the reason stays in P11 and the error in the
-   controller logs. The other way: the messages as today, since whoever reads
-   the object reads them too. SPEC-0015, 4, SPEC-0016, 3 and, for the events,
-   SPEC-0017, 1 ask the same of other messages: one answer can serve the four.
-
 ## Notes and deviations
 
-Every rule above marked "Proposed" was decided while drafting, under the
-delegation for M2, for the review of the milestone. Beside them:
+Decided by the maintainer on 2026-12-25, on the three questions that the draft
+of this spec asked:
+
+- **The bootstrap kinds get no page** (P9). Their view is their node in the tree
+  of a Cluster, with P10 and P11, and the row of the roadmap says so; a
+  KubeadmConfigTemplate that only a ClusterClass names stays with no view. Not
+  taken: its details opened from the class, by one `get` of its name with no
+  list, as SPEC-0011, P13 and P15 do, which would show the counts of P10 and
+  nothing else.
+- **What of a kubeadm configuration shows** (P10): numbers, booleans and two
+  closed words, through one function, for the two bootstrap kinds in the tree
+  alone. The path of a file, the name of a user and the name of a Secret stay
+  out. Not taken: nothing at all, with the row "Content: not shown" alone, or
+  the names too. Whether the same summary may later show for a
+  KubeadmControlPlane was not decided: SPEC-0011, P4 stays, "not shown".
+- **A message that can repeat a text that a user wrote** (P12) is shown, cut in
+  one place of the code, by one answer for the four specs that asked. Here the
+  reason stays in P11 and the error in the controller logs. Not taken: the
+  messages whole, since whoever reads the object reads them too.
+
+The rules above marked "Proposed" were decided while drafting, under the
+delegation for M2, and approved with the spec. Beside them:
 
 - P9 and P10 keep the numbers under which they were first proposed, so the
   series is not in the order of the page.

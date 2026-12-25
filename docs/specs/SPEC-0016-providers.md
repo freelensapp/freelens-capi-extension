@@ -1,6 +1,6 @@
 # SPEC-0016: The providers installed
 
-- **Status:** Draft
+- **Status:** Approved
 - **Milestone:** `M2` (see [ROADMAP.md](../development/ROADMAP.md))
 - **Reviewed project:** Cluster API `v1.14.4`, commit
   `4356c154f4a76b8939748ef7ebc2d0793ffe47e8`; the Cluster API Operator
@@ -13,8 +13,16 @@
   grammar of a list and of its details; [SPEC-0006](SPEC-0006-overview.md), P3,
   P10, P15 and P20, the read and the rows of the providers;
   [SPEC-0008](SPEC-0008-machines.md), P1 and P10;
-  [SPEC-0012](SPEC-0012-cluster-classes.md), P5
-- **Approval:** Pending
+  [SPEC-0012](SPEC-0012-cluster-classes.md), P5; its code comes after the move
+  of the test environment and of the extension to the latest `v1.15.x` of
+  Cluster API, at which this spec is read again against that release
+  ([ROADMAP.md](../development/ROADMAP.md), "Changes of scope", 2026-12-25)
+- **Approval:** Approved on 2026-12-25 by the maintainer directly, and not
+  under the delegation for M2, together with SPEC-0013 to SPEC-0015 and
+  SPEC-0017, after two independent reviews applied in full and a last review of
+  the five side by side; the spec as drafted at that date, P1 to P14 included,
+  with the questions that it asked answered as it proposed ("Notes and
+  deviations")
 
 ## Goal
 
@@ -306,9 +314,11 @@ What a row says beside the condition, or in its place:
 | Controller ready         | Present                                                  | In its tooltip: "The operator rewrites the reason and the message only when the status changes." |
 | Controller ready         | Present, Installed not `True`                            | "Not updated while Installed is not True."                                                       |
 
-In every message of an object of the operator, in the list as here, an address
-shows its scheme, its host and its port alone, by the function of SPEC-0014, P12
-(fact 9; question 3).
+By the decision of the maintainer of 2026-12-25 for four specs, a message of an
+object of the operator is shown, in the list as here, cut in one place of the
+code, the function `shownMessage` of `src/common/status/shown-message.ts`
+(SPEC-0014, P12), which the model calls where it reads a condition: each address
+shows its scheme, its host and its port alone, the rest as written (fact 9).
 
 **P8.** Proposed: "Kinds" is a table of the definitions that carry the label:
 Kind, Group, Served versions, Storage version, Contract. A kind that has a page
@@ -335,6 +345,10 @@ release adds is not shown until a spec lists it; an absent one has no row:
 | `deployment.containers`                                                       | For each, its name and the names of its arguments and of its environment variables; never a value, an image address or a command |
 | `deployment.imagePullSecrets`, `additionalDeployments`                        | The names, text, never read                                                                                                      |
 
+That the names of the feature gates, of the arguments and of the environment
+variables show, and never what an argument or a variable is set to, was decided
+by the maintainer on 2026-12-25.
+
 `OperatorProviderObject` of `src/common/status/types.ts` gains the members of
 the table that it lacks, and `InventoryFields` gains `watchedNamespace`; no type
 names another member, and the check of Safety, `src/renderer/read-only.test.ts`,
@@ -344,12 +358,15 @@ fails when the module of the section reads one of those left out.
 and a ConfigMap are text with a copy control: no object of Cluster API opens in
 the details of the host (SPEC-0001, A7), and the extension reads neither of the
 last two. The Deployment of a controller is a link to the details of the host,
-as an object of a provider is: its Pods and its logs are there (question 1).
+as an object of a provider is: its Pods and its logs are there. The maintainer
+decided it on 2026-12-25, with what comes with it: those details also show the
+values of its environment variables, which this view never does.
 
 The read holds the objects of the operator whole in memory, as since SPEC-0006,
-P3, values of environment variables included; the extension logs none of it
-(question 2). It never reads a Secret, a ConfigMap, a Pod or a ReplicaSet, and
-it writes nothing.
+P3, values of environment variables included, and the README declares it beside
+what it declares for the KubeadmConfigs of the tree, as the maintainer decided
+the same day; the extension logs none of it. It never reads a Secret, a
+ConfigMap, a Pod or a ReplicaSet, and it writes nothing.
 
 ### The reads
 
@@ -516,7 +533,8 @@ sideways in the list, and the section "Install and upgrade" of
 ## Pull requests
 
 Four, each merged alone, each with the documents that it changes (AGENTS.md,
-ARCHITECTURE.md, DESIGN.md, README.md, TESTING.md). They wait for no other spec:
+ARCHITECTURE.md, DESIGN.md, README.md, TESTING.md). They come after the move to
+`v1.15.x` ("Dependencies") and wait for no other spec:
 
 1. **The rows.** The move of P1, the cells of P2 in the overview, P3, and their
    unit tests.
@@ -527,7 +545,7 @@ ARCHITECTURE.md, DESIGN.md, README.md, TESTING.md). They wait for no other spec:
    (`e2e/scripts/pre-review-catalog.mts`) with its unit test.
 3. **The details and the doors.** The other sections (P7 to P10), pure functions
    in `src/common/views/provider-details.ts`, and P14, with the step of
-   `controllers.tests.ts`.
+   `controllers.tests.ts`, and what the README declares of the read (P10).
 4. **The sessions.** The session with its objects, the change of SPEC-0002, the
    restricted cases, the real project, the entries of the pass in the place of
    the pending one, the step of the workflow, and the roadmap row Done.
@@ -549,30 +567,26 @@ ARCHITECTURE.md, DESIGN.md, README.md, TESTING.md). They wait for no other spec:
 In DESIGN.md, "Departures from the kit", the row on a provider of the overview
 that opens no view goes with the third.
 
-## Open questions
-
-For the maintainer alone: safety. The draft follows the first way of each, which
-is the proposal.
-
-1. **A link to the details of the host for the Deployment of a controller**
-   (P10). Its Pods and its logs are the next thing that one looks at, and the
-   host lists the Deployments to whoever may read them; those details show the
-   values of its environment variables, which this view never does. Or text, as
-   for the objects of the operator.
-2. **The objects of the operator in memory.** Every view lists them whole since
-   SPEC-0006, and their spec can hold the value of an environment variable in
-   clear (fact 8). The read stays, and the README declares it beside what it
-   declares for the KubeadmConfigs of the tree. Or their spec is dropped as the
-   store receives it, but for the members of P9.
-3. **The message of a condition of the operator** can repeat what a user wrote
-   (fact 9). It is shown with every address cut (P7), so that what can still
-   show is a text with no scheme, as a selector, and, by inference, a value that
-   the API server refused. Or the reason alone for Preflight checks, Installed
-   and Upgraded. SPEC-0014, 3 asks the same of other messages.
-4. **The names of feature gates, of arguments and of environment variables**
-   (P9) are shown as names, under the decision of 2026-12-08. Or their number.
-
 ## Notes and deviations
+
+Decided by the maintainer on 2026-12-25, on the four questions of safety that
+the draft of this spec asked:
+
+- **The Deployment of a controller** is a link to the details of the host (P10):
+  its Pods and its logs are the next thing that one looks at, and the host lists
+  the Deployments to whoever may read them. Not taken: text, as for the objects
+  of the operator, since those details show the values of its environment
+  variables.
+- **The objects of the operator** stay whole in memory, as since SPEC-0006, and
+  the README declares it (P10). Not taken: their spec dropped as the store
+  receives it, but for the members of P9.
+- **The message of a condition of the operator** is shown, cut in one place of
+  the code by the answer that serves four specs (P7; SPEC-0014, P12). What can
+  still show is a text with no scheme, as a selector, and, by inference, a value
+  that the API server refused (fact 9). Not taken: the reason alone for
+  Preflight checks, Installed and Upgraded.
+- **The names of feature gates, of arguments and of environment variables** are
+  shown (P9), under the decision of 2026-12-08. Not taken: their number.
 
 Decided while drafting, under the delegation for M2:
 
@@ -582,8 +596,6 @@ Decided while drafting, under the delegation for M2:
   order of the work: the status holds no phase (P7, fact 4).
 - Activity stays a column and Type is none: Activity alone says Blocked and
   Deleting, and the label says the type ("The page and its list").
-- The addresses in a message are cut (P7), the stricter reading of the decision
-  of 2026-12-08, until question 3 is answered.
 
 Not checked while drafting: the behaviour of the operator on a cluster, read in
 its code alone; the widths of the ten columns at 1024 px.

@@ -1,6 +1,6 @@
 # SPEC-0013: Health checks and drain rules, lists and details
 
-- **Status:** Draft
+- **Status:** Approved
 - **Milestone:** `M2` (see [ROADMAP.md](../development/ROADMAP.md))
 - **Reviewed project:** Cluster API `v1.14.4`, commit
   `4356c154f4a76b8939748ef7ebc2d0793ffe47e8`, and, for what the next minor
@@ -13,8 +13,15 @@
   [SPEC-0009](SPEC-0009-machine-deployments-and-machine-sets.md) and
   [SPEC-0010](SPEC-0010-machine-pools.md) for the parameters of a page and the
   words of the walk, [SPEC-0012](SPEC-0012-cluster-classes.md) for the health
-  check of a class
-- **Approval:** Pending
+  check of a class; its code comes after the move of the test environment and of
+  the extension to the latest `v1.15.x` of Cluster API, at which this spec is
+  read again against that release ([ROADMAP.md](../development/ROADMAP.md),
+  "Changes of scope", 2026-12-25)
+- **Approval:** Approved on 2026-12-25 by the maintainer directly, and not
+  under the delegation for M2, together with SPEC-0014 to SPEC-0017, after two
+  independent reviews applied in full and a last review of the five side by
+  side; the spec as drafted at that date, P1 to P14 included, with the questions
+  that it asked answered as it proposed ("Notes and deviations")
 
 ## Goal
 
@@ -58,7 +65,7 @@ Out, and where it goes:
   condition of a Node passes its timeout (F4), nor which Pods a rule matches;
   it says so in its place (P6, P10).
 - The template of an external remediation and the requests made from it: named,
-  not read (P7; "Open questions", 2).
+  not read, as the maintainer decided on 2026-12-25 (P7).
 - The health check of a class before it is an object: SPEC-0012, "The
   details", 6 and 7.
 - How an owner remediates, its limits and its own conditions: SPEC-0009, fact
@@ -201,7 +208,9 @@ are of the file named last.
   (`cluster-api-v1.15.1:api/core/v1beta2/machinehealthcheck_types.go:124-133`,
   `:283-320`). `WaitCompleted` skips a Pod that has completed
   (`cluster-api-v1.15.1:core/reconcilers/machine/drain/filters.go:292-295`,
-  `:328-331`). No other fact of this section changes ("Open questions", 3).
+  `:328-331`). No other fact of this section changes. What the three ask of the
+  words of P5 and of P10, and of the message of a check, is decided at the move
+  to that release ("Notes and deviations").
 
 ## Design
 
@@ -387,16 +396,20 @@ word of a closed set or a name, and otherwise is replaced by "not shown: not
 | Value                              | Shown when                                                                                                                                               |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A timeout, `templateRef`           | Always: the schema holds the form of a number and of three names                                                                                         |
-| The type of a condition to check   | It matches the pattern that the schema gives a Machine condition alone (F10; "Open questions", 1)                                                        |
-| The status of a condition to check | It is `True`, `False` or `Unknown`, which the schema asks of a Machine condition alone (the same question)                                               |
+| The type of a condition to check   | It matches the pattern that the schema gives a Machine condition alone (F10)                                                                             |
+| The status of a condition to check | It is `True`, `False` or `Unknown`, which the schema asks of a Machine condition alone (F10)                                                             |
 | `unhealthyInRange`                 | It matches `[a-b]`; shown as "from <a> to <b> not healthy"                                                                                               |
 | `unhealthyLessThanOrEqualTo`       | It is a whole number, "at most <n> not healthy", or digits and `%`, "at most <p>%, <bound> of <expectedMachines>, not healthy"; unset, "no limit (100%)" |
 | A selector                         | `selectorIsValid` of P11 accepts it; shown as `key=value`, `key in (a, b)`, `key notin (a)`, `key`, `!key`, joined by commas; empty, "all"               |
 
+The forms of a type and of a status hold for a Node condition too, whose two
+values the schema leaves free, as the maintainer decided on 2026-12-25.
+
 The template of an external remediation and the request of a target whose
 `ExternallyRemediated` is present, of the kind and the name of F8, are text, the
 kind and the name with the group in the tooltip, as the tree shows the template
-(SPEC-0005, P17): the extension reads neither, nor their definitions.
+(SPEC-0005, P17): the extension reads neither, nor their definitions, as the
+maintainer decided the same day.
 
 ### The page of the Machines, two more filters
 
@@ -628,9 +641,10 @@ scripts create counts the Machines it applies to.
 
 ## Pull requests
 
-Five, each mergeable alone, in this order. 1 and 2 wait for nothing; 3 and 4 for
-the second pull request of SPEC-0010, which brings `owner`, and 3 for the third
-of SPEC-0012 too.
+Five, each mergeable alone, in this order, after the move to `v1.15.x`
+("Dependencies"). Then 1 and 2 wait for nothing else; 3 and 4 for the second
+pull request of SPEC-0010, which brings `owner`. The third of SPEC-0012, which 3
+needs too, comes before the move.
 
 1. The set of P14 with its README, `HAND_WRITTEN_STATES` and what the sessions
    that select every state expect of it; the change of the model of P5 with its
@@ -664,26 +678,25 @@ its word of the walk.
 | SPEC-0012            | "The details", 6: the trigger and the conditions of the health check of a class take the forms of P7, where it says "as written"                                                         | 3       |
 
 In DESIGN.md, the row on the remediation template loses its "until" with 3, since
-the template stays text ("Open questions", 2).
-
-## Open questions
-
-For the maintainer; the draft follows the proposal of each.
-
-1. **The type and the status of a Node condition are free text in the schema**
-   (F10). Proposal: each is shown in the form that the project asks of a Machine
-   condition, and otherwise "not shown" (P7). The other way is a count alone, as
-   SPEC-0012 does.
-2. **The remediation request and its template are objects of any provider**, and
-   SPEC-0005 left them to this spec. Proposal: they are named, as text, and not
-   read (P7): their content is of a kind that the extension does not know.
-3. **At `v1.15`** a target inside a timeout can be healthy and a completed Pod
-   holds no drain, so the words of Waiting (P5) and of WaitCompleted (P10) change,
-   and the message of an expression is free text that every view would show as the
-   message of a condition (F14). Proposal: nothing changes at `v1.14.4`; the spec
-   that moves the extension to `v1.15` decides each.
+the template stays text (P7).
 
 ## Notes and deviations
+
+Decided by the maintainer on 2026-12-25, on the three questions that the draft
+of this spec asked:
+
+- **The type and the status of a Node condition**, free text in the schema
+  (F10), are shown in the form that the project asks of a Machine condition, and
+  otherwise "not shown" (P7). Not taken: a count alone, as SPEC-0012 does.
+- **The remediation request and its template**, objects of any provider, which
+  SPEC-0005 left to this spec, are named, as text, and not read (P7): their
+  content is of a kind that the extension does not know.
+- **What `v1.15` changes** (F14) changes nothing here now. A target inside a
+  timeout can be healthy and a completed Pod holds no drain, so the words of
+  Waiting (P5) and of WaitCompleted (P10) change with it, and the message of an
+  expression is free text that every view would show as the message of a
+  condition: each is decided at the move to that release, when this spec is read
+  again before its code.
 
 Decided while drafting, under the delegation for M2:
 
