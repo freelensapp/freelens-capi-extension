@@ -4858,6 +4858,25 @@ it and from the probe, to count: the walk of `freelens` dark by the first form, 
 ("The application took the profile none"), and step 9 of the session of the overview, which waited 60 s for the rows of
 a search.
 
+Measured on 2026-12-25, and decided while implementing under the delegation for M2, for the failures of the restricted
+session on `main` at night (TESTING.md, "The refused loads of a frame", with the numbers): what Chromium runs out of is
+the shared memory of the buffers of the answers, 2 MiB reserved for each, and not a count of requests, of which a load
+holds about half of what a process may. The paragraph above stands for what it saw; its "why Chromium refuses at all is
+not known" is answered that far, and the wait for the host is a wait for those buffers to come back. Four changes of
+the helpers follow. The four modules that every load asks outside the folders of the dev server, `/index.ts`,
+`/register-injectables.ts`, `/node-env.injectable.ts` and `/@react-refresh`, are modules of a load too
+(`isRefusedModuleLoad`): one refusal of the second, in a load that was made again, had failed twelve cases. A refused
+load, and a frame that rendered with less than 1 GiB of shared memory free, say in the log what the machine had free
+(`SharedMemoryWatch` of `frame-recovery.ts`). And each case of the restricted session reports the errors that no case
+before it reported (`ReportedOnce` of `reported-errors.ts`; SPEC-0008, "Notes and deviations"). The unit cases of the
+three were each seen failing under a mutation. The fourth is the correction of the cause, as far as it was measured:
+`reloadClusterFrame` asks the renderer to collect its garbage before each reload (`HeapProfiler.collectGarbage`). With
+the files of the shared memory in a tmpfs of 13 GB, each fourth load kept the buffer of every answer and was refused,
+eight loads in a run and a part of one; with the collection, none in four whole runs, 96 loads. Not measured: the
+collection on a machine of CI, whose two failed runs show the same period of four loads, and why it stops a load from
+keeping its buffers. The load of a refused frame made again stays under it, and a frame that renders with no buffer left
+for its page still fails its case, once.
+
 The fifth pull request of this spec: what the look at the screenshots that the fourth changed or added showed, on the
 run of the workflow of the pass on the fourth pull request, 47208569062, the tree of `338dd54`. Every file that the first
 look found wrong is fixed there; three points were left, each given a check of the walk that fails on it, then its fix

@@ -2,7 +2,7 @@
 // (SPEC-0007, "Notes and deviations"): the host is asked until it answers twice in a row, or until the time is over.
 
 import { describe, expect, it } from "vitest";
-import { untilHostAnswers } from "../integration/__tests__/frame-recovery";
+import { SharedMemoryWatch, untilHostAnswers } from "../integration/__tests__/frame-recovery";
 
 import type { HostWait } from "../integration/__tests__/frame-recovery";
 
@@ -64,5 +64,65 @@ describe("untilHostAnswers", () => {
     const { wait } = waitOn([true, true, false, true, true, true], { answersInARow: 3 });
 
     expect(await untilHostAnswers(wait)).toEqual({ answered: true, waited: 5000, asked: 6 });
+  });
+});
+
+// The shared memory that a load of a frame saw free, which a refused load says in the log (TESTING.md, "The refused
+// loads of a frame").
+describe("SharedMemoryWatch", () => {
+  const MB = 1024 * 1024;
+
+  it("says the least free shared memory of its samples, not the first and not the last", () => {
+    const readings = [
+      { free: 900 * MB, total: 8000 * MB },
+      { free: 12 * MB + 5, total: 8000 * MB },
+      { free: 400 * MB, total: 8000 * MB },
+    ];
+    const watch = new SharedMemoryWatch(() => readings.shift());
+
+    watch.sample();
+    watch.sample();
+    watch.sample();
+
+    expect(watch.describe()).toBe(
+      "the shared memory of the machine had at least 12 MB free of 8000 MB in the samples of the load",
+    );
+  });
+
+  it("says whether a sample saw less free than a number of bytes, and not so at that number or where nothing was read", () => {
+    const readings = [
+      { free: 900 * MB, total: 8000 * MB },
+      { free: 400 * MB, total: 8000 * MB },
+    ];
+    const watch = new SharedMemoryWatch(() => readings.shift());
+
+    watch.sample();
+
+    expect(watch.sawLessThan(900 * MB)).toBe(false);
+
+    watch.sample();
+
+    expect(watch.sawLessThan(900 * MB)).toBe(true);
+    expect(watch.sawLessThan(400 * MB)).toBe(false);
+    expect(new SharedMemoryWatch(() => undefined).sawLessThan(900 * MB)).toBe(false);
+  });
+
+  it("says that it was not read where the machine has none to read, and skips a reading that gives nothing", () => {
+    const none = new SharedMemoryWatch(() => undefined);
+
+    none.sample();
+
+    expect(none.describe()).toBe("the shared memory of the machine was not read");
+
+    const readings = [undefined, { free: 3 * MB, total: 64 * MB }, undefined];
+    const some = new SharedMemoryWatch(() => readings.shift());
+
+    some.sample();
+    some.sample();
+    some.sample();
+
+    expect(some.describe()).toBe(
+      "the shared memory of the machine had at least 3 MB free of 64 MB in the samples of the load",
+    );
   });
 });

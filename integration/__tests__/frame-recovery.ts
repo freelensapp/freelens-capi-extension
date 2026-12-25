@@ -62,3 +62,44 @@ export async function untilHostAnswers({
     await sleep(interval);
   }
 }
+
+// Chromium gives each answer of the network a buffer of shared memory, which on Linux it takes whole from `/dev/shm`
+// as the answer starts, and it fails the request with `net::ERR_INSUFFICIENT_RESOURCES` when it cannot have one
+// (TESTING.md, "The refused loads of a frame"). So a load of a frame is watched for the shared memory that the machine
+// has free, and a refused load says the least that it saw: with no app, on a reader that the helpers give.
+
+/** The shared memory of the machine, in bytes: what is free and what there is in all. */
+export interface SharedMemory {
+  free: number;
+  total: number;
+}
+
+/** The least free shared memory that the samples of a watch saw, with a reader that gives nothing where there is none. */
+export class SharedMemoryWatch {
+  private least: SharedMemory | undefined;
+
+  constructor(private readonly read: () => SharedMemory | undefined) {}
+
+  /** Reads the shared memory once, and keeps the reading when it has less free than every one before it. */
+  sample() {
+    const now = this.read();
+
+    if (now !== undefined && (this.least === undefined || now.free < this.least.free)) {
+      this.least = now;
+    }
+  }
+
+  /** Whether a sample saw less free shared memory than a number of bytes. */
+  sawLessThan(bytes: number): boolean {
+    return this.least !== undefined && this.least.free < bytes;
+  }
+
+  /** What the watch saw, in words for the log of a session, in megabytes rounded down. */
+  describe(): string {
+    const megabytes = (bytes: number) => Math.floor(bytes / (1024 * 1024));
+
+    return this.least === undefined
+      ? "the shared memory of the machine was not read"
+      : `the shared memory of the machine had at least ${megabytes(this.least.free)} MB free of ${megabytes(this.least.total)} MB in the samples of the load`;
+  }
+}

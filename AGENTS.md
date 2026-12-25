@@ -2272,16 +2272,21 @@ stylesheets, the frame does not render its sidebar, and `openKindCluster`,
 after its timeout, loads the frame again once, only if the main log has a
 failed request since the cluster was opened.
 
-Chromium refuses a request with `net::ERR_INSUFFICIENT_RESOURCES` when the
-renderer that sends it holds as many requests at once as Chromium lets one
-process hold, and a load of the cluster frame, which asks the dev server for
-each module of the renderer, thousands of them, can meet that limit: Chromium
-logs `Failed to load resource: net::ERR_INSUFFICIENT_RESOURCES` for each module
-that it refused, under `/@fs/`, `/@id/`, `/@vite/` or `/node_modules/`, and
-the frame does not start. Chromium then goes on refusing the requests of that
-host for some seconds, so a load made at once dies as well, with its modules
-refused or on the error page of Chromium, and the frame never starts (SPEC-0007,
-"Notes and deviations"). `openKindCluster` and `reloadClusterFrame` wait until
+Chromium refuses a request with `net::ERR_INSUFFICIENT_RESOURCES` when it cannot
+have the buffer of shared memory of its answer, 2 MiB reserved whole for each
+answer, on Linux in `/dev/shm`, and a load of the cluster frame, which asks the
+dev server for each module of the renderer, 3,489 of them, can keep the buffer
+of every answer until its document goes, about 7 GB
+(docs/development/TESTING.md, "The refused loads of a frame", with the measures;
+the limit of 2,700 loaders of a process, which this paragraph named until
+2026-12-25, is not what refuses). Chromium logs `Failed to load resource:
+net::ERR_INSUFFICIENT_RESOURCES` for each module that it refused, under `/@fs/`,
+`/@id/`, `/@vite/` or `/node_modules/`, or one of the four outside them,
+`/index.ts`, `/register-injectables.ts`, `/node-env.injectable.ts` and
+`/@react-refresh`, and the frame does not start. Chromium then goes on refusing
+the requests of that host for some seconds, so a load made at once dies as well,
+with its modules refused or on the error page of Chromium, and the frame never
+starts (SPEC-0007, "Notes and deviations"). `openKindCluster` and `reloadClusterFrame` wait until
 the host has answered a module through Chromium for ten seconds in a row, asked
 from the root window every second, a minute and a half at most
 (`untilHostAnswers` of `frame-recovery.ts`), then load the frame again by
@@ -2291,6 +2296,12 @@ in all (`loadAgainAfterRefusals` of `extension-helpers.ts`); once it rendered,
 they leave out of the errors the refusals of the loads before and of the waits
 (`isRefusedModuleLoad` of `expected-refusals.ts`). A refusal of any other
 request, and one of a frame that rendered without another load, counts.
+`reloadClusterFrame` asks the renderer to collect its garbage before the reload:
+with it no load kept its buffers in 96 loads, where each fourth did without. A
+refused load says in the log how much shared memory the machine had free at the
+least. The cases of the restricted session each report the errors that no case
+before reported (`newErrors`), so one error fails one case and not the cases
+after it.
 
 The list of the host for a custom resource keys its columns by the names of
 the printer columns of the CRD, and at `v1beta2` the CRDs of MachineDeployment
