@@ -517,6 +517,55 @@ describe("the Status section (SPEC-0010, The details, 2; P4, P9, P15)", () => {
     expect(rows("machines")).toEqual(["Count: (spinner)"]);
   });
 
+  it("holds that spinner, the other notes and the lines of the read of the providers in one row, the lines last", () => {
+    const { row, details } = detailsOf(viewOf(WITHOUT_MACHINES, undefined, PENDING));
+    const line = { id: "providers:held", text: "The providers could not be read.", messages: [], lines: [] } as const;
+
+    render(
+      <MachinePoolSections
+        details={details}
+        row={row}
+        host={hostOf()}
+        links={linksOf()}
+        place={true}
+        providers={{ lines: [line], readOnce: undefined }}
+      />,
+    );
+
+    // One element for the test id of the notes, which the sessions read.
+    expect(wordsOf(screen.getByTestId("capi-details-notes"))).toMatch(
+      /^Notes\(spinner\)Ready \(deprecated\): False, WaitingForReplicasReady.*The providers could not be read\.$/s,
+    );
+    expect(rows("status").filter((each) => each.startsWith("Notes:"))).toHaveLength(1);
+  });
+
+  it("shows the activities and the marks of freshness before the issues, then the notes, the deprecated conditions and the phase", () => {
+    page(
+      viewOf(WITH_MACHINES, (_objects, pool) => {
+        // A status that is older than the spec, and an activity of a pool that is asked more replicas than it has.
+        pool.metadata.generation = 3;
+        pool.status.observedGeneration = 2;
+        pool.spec.replicas = 2;
+      }),
+    );
+
+    const shown = rows("status");
+
+    expect(shown.map((row) => row.slice(0, row.indexOf(":")))).toEqual([
+      "Health",
+      "Rests on",
+      "Tone",
+      "Activities",
+      "Freshness",
+      "Issues",
+      "Notes",
+      "ReplicasReady",
+      "Phase",
+    ]);
+    expect(shown[4]).toBe("Freshness: stale Older generation, generation 3, observed 2");
+    expect(shown[5]).toMatch(/^Issues: Machine .*: Ready False$/);
+  });
+
   it("shows each condition of the deprecated status that is False after the notes and before the phase, with its status, its reason and its message as written and the label deprecated (P15)", () => {
     page(
       viewOf(WITHOUT_MACHINES, (_objects, pool) => {
@@ -586,6 +635,19 @@ describe("the sections Place and Replicas (SPEC-0010, The details, 3 and 4; P7)"
       fireEvent.click(button);
       expect(viewHost.openCluster.mock.calls, testId).toEqual([[POOLS, POOLS]]);
     }
+  });
+
+  it("show an owner of another group as text, also with the kind and the name of the Cluster of the pool", () => {
+    page(
+      viewOf(WITH_MACHINES, (_objects, pool) => {
+        pool.metadata.ownerReferences = [
+          { apiVersion: "other.example/v1", kind: "Cluster", name: POOLS, uid: "another" },
+        ];
+      }),
+    );
+
+    expect(rows("metadata")).toContain(`Controlled By: Cluster ${POOLS}`);
+    expect(targetsOf(screen.getByTestId(SECTIONS.metadata))).toEqual([]);
   });
 
   it("say a Cluster that the view did not read as text, Not read. with the answer of the cluster and the permission, one that its namespace does not hold with why alone, and one still loading with the spinner", () => {
@@ -816,6 +878,21 @@ describe("the section Machines (SPEC-0010, The details, 6; P9)", () => {
         `Not read. Its kind could not be read in the namespace of the Cluster. ${FORBIDDEN.message}`,
     ]);
     expect(targetsOf(screen.getByTestId(SECTIONS.machines))).toEqual([]);
+  });
+
+  it("says that a pool that is deleting has none once its Machines are gone, with no tooltip, beside the numbers of the start of its deletion", () => {
+    page(
+      viewOf(WITH_MACHINES, (objects, pool) => {
+        for (const machine of machinesOf(objects)) objects.splice(objects.indexOf(machine), 1);
+        pool.metadata.deletionTimestamp = at(-60);
+        Object.assign(pool.status, { readyReplicas: 1, availableReplicas: 1 });
+      }),
+    );
+
+    expect(rows("machines")).toEqual(["Count: None: this MachinePool is deleting."]);
+    expect(screen.queryByTestId("capi-machine-pool-no-machines-tooltip")).toBeNull();
+    expect(rows("replicas")).toContain("Ready: 1 Machine");
+    expect(screen.getByTestId("capi-machine-pool-as-it-was")).toBeDefined();
   });
 
   it("says that the Machines are not read, with the answer of the cluster and the permission, and shows the spinner while they load, never that there is none", () => {
@@ -1297,6 +1374,8 @@ describe("whose reads a view of one MachinePool takes (SPEC-0010, The reads)", (
     await expect(
       takesReadsOf(sourceOf(view, { ...source.reads, filter: { namespaces: ["default"], selectedAll: false } })),
     ).resolves.toBe(false);
+    // Nor those of a page that has not read its filter yet.
+    await expect(takesReadsOf(sourceOf(view, { ...source.reads, filter: undefined }))).resolves.toBe(false);
     // The page of the Clusters publishes neither member, and that of the Machines its Machines.
     await expect(takesReadsOf(ofClusters)).resolves.toBe(false);
     await expect(

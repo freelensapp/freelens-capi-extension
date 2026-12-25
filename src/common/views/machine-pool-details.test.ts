@@ -15,7 +15,7 @@ import type { TreeSourceOptions } from "../../../test/tree-sources";
 import type { KubeObjectData, MachinePoolObject } from "../status/index";
 import type { ObjectNode } from "./cluster-tree";
 import type { MachinePoolDetails, MachinePoolMachines } from "./machine-pool-details";
-import type { ReferenceSection } from "./reference-sections";
+import type { ReferenceResult, ReferenceSection } from "./reference-sections";
 
 // The cases of SPEC-0010, "Tests", "Unit", `machine-pool-details.test.ts`: the sections of the details of a MachinePool
 // from the pools of the fixtures of SPEC-0002, `machine-pools`, whose provider keeps Machines and has made one,
@@ -99,8 +99,13 @@ function onPage(objects: readonly Writable[], options: TreeSourceOptions = {}): 
   });
 }
 
-// The details of the node of the same pool in the tree of its Cluster.
-function inTree(objects: readonly Writable[], options: TreeSourceOptions = {}): MachinePoolDetails {
+// The details of the node of the same pool in the tree of its Cluster, whose results of the nodes the case may change.
+function inTree(
+  objects: readonly Writable[],
+  options: TreeSourceOptions = {},
+  change: (node: string, result: ReferenceResult | undefined) => ReferenceResult | undefined = (_node, result) =>
+    result,
+): MachinePoolDetails {
   const source = readsOf(objects, options);
   const index = indexTree(source.clusters, source.objects);
   const cluster = named(objects, "Cluster").metadata;
@@ -131,7 +136,7 @@ function inTree(objects: readonly Writable[], options: TreeSourceOptions = {}): 
     memo,
     kinds: source.objects.tree?.providers,
     infrastructure: machinePool.infrastructure,
-    statusOf: machinePool.statusOf,
+    statusOf: (each) => change(each, machinePool.statusOf(each)),
   });
 }
 
@@ -670,6 +675,28 @@ describe("Machines (The details, 6; P9)", () => {
     expect(inTree(objects).machines).toEqual(onPage(objects).machines);
   });
 
+  it("counts them in the tree by the results of their nodes, whatever the rows of their page would say of them (P1)", () => {
+    const objects = setOf(WITH_MACHINES, (all) => add(all, () => undefined));
+    const [first] = machinesOf(objects).map(({ metadata }) => addressOf("cluster.x-k8s.io", "Machine", metadata.name));
+    const counts = (change: (result: ReferenceResult) => ReferenceResult) => {
+      const { machines } = inTree(objects, {}, (node, result) =>
+        node === first && result !== undefined ? change(result) : result,
+      );
+
+      return machines.state === "counted" ? machines.counts : machines.state;
+    };
+
+    expect(counts((result) => result)).toBe("2 Machines: 2 Unhealthy");
+    expect(
+      counts((result) => ({
+        ...result,
+        status: { ...result.status, health: { health: "Healthy", restsOn: { form: "status" }, issues: [] } },
+      })),
+    ).toBe("2 Machines: 1 Unhealthy, 1 Healthy");
+    // A node that waits for an input of the model: the spinner in the place of the counts.
+    expect(counts((result) => ({ ...result, pending: true }))).toBeUndefined();
+  });
+
   it("counts one Machine alone in the singular, and names no kind where the infrastructure pool names none", () => {
     const { machines } = onPage(
       setOf(WITH_MACHINES, (objects) => {
@@ -736,6 +763,52 @@ describe("Machines (The details, 6; P9)", () => {
       });
     },
   );
+
+  it.each(CASES)(
+    "awaits none for a pool that is deleting, whose counters nothing writes any more, so it never says None yet and has no tooltip: $name",
+    (given) => {
+      const { machines } = caseOf(WITHOUT_MACHINES, given, deleting);
+
+      if (given.word === "pending") {
+        expect(machines).toEqual({ state: "pending" });
+        return;
+      }
+      expect(machines).toEqual({
+        state: "none",
+        // That its provider keeps none is the reason whatever the pool does.
+        sentence:
+          given.name === "no kind"
+            ? "None: its provider keeps no Machines for this pool."
+            : "None: this MachinePool is deleting.",
+        tooltip: [],
+        why: undefined,
+      });
+    },
+  );
+
+  it("awaits none for a pool that is asked 0 replicas where the provider keeps Machines, and says that it is deleting first", () => {
+    const [named_, , refused] = CASES;
+
+    expect(noneOf(caseOf(WITHOUT_MACHINES, named_, asked(0)))).toEqual({
+      state: "none",
+      sentence: "None: this MachinePool is asked 0 replicas.",
+      tooltip: [],
+      why: undefined,
+    });
+    expect(
+      noneOf(
+        caseOf(WITHOUT_MACHINES, named_, (objects, pool) => {
+          asked(0)(objects, pool);
+          deleting(objects, pool);
+        }),
+      ).sentence,
+    ).toBe("None: this MachinePool is deleting.");
+    // The third sentence stays, with why, where the view does not know whether the provider keeps Machines.
+    expect(noneOf(caseOf(WITHOUT_MACHINES, refused, asked(0)))).toMatchObject({
+      sentence: "None found. Whether its provider keeps Machines is not known.",
+      why: refused.why,
+    });
+  });
 
   it("shows the spinner in the place of the sentence while the field is pending, and while the Machines load", () => {
     expect(onPage(setOf(WITHOUT_MACHINES), { pending: [POOL_KIND] }).machines).toEqual({ state: "pending" });

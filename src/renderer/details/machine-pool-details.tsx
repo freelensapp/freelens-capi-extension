@@ -45,14 +45,14 @@ import { clusterCell, infrastructurePoolReads } from "../../common/views/machine
 import { machinePoolDetailsOf, namesShown, poolSubjectTarget } from "../../common/views/machine-pool-details";
 import { ownerAddressOf } from "../../common/views/owner-address";
 import { providersLines } from "../../common/views/providers";
-import { isNotFollowed, readOnceAt } from "../../common/views/read-state";
+import { readOnceAt } from "../../common/views/read-state";
 import { templateRows } from "../../common/views/replica-sections";
 import { addressOf } from "../../common/views/tree-address";
 import { MACHINE_POOL_DETAIL_WORDS } from "../../common/views/words";
 import { ErrorBoundary } from "../components/error-boundary";
 import { MarkView } from "../components/marks";
 import { ClusterNamespaceRead, MACHINE_POOL_VIEW_KINDS } from "../reads/cluster-namespace-read";
-import { mountedPageSource } from "../reads/cluster-source";
+import { mountedPageSource, readsNamespace } from "../reads/cluster-source";
 import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
 import {
@@ -70,7 +70,7 @@ import {
 } from "./cluster-details-v1beta2";
 import { NodeStatusView } from "./node-status";
 import { CopyButton, Disclosure, duration, ReferenceSectionView, Refusal, useClock } from "./reference-sections";
-import { ReplicasSectionView, TemplateSectionView, VersionsSectionView } from "./replica-sections";
+import { ReplicasSectionView, TemplateSectionView, VersionsSectionView, Words } from "./replica-sections";
 
 import type { ReactNode } from "react";
 
@@ -140,24 +140,6 @@ export interface MachinePoolLinks {
     readonly infrastructure: string | undefined;
     readonly open: (node: string) => void;
   };
-}
-
-// Words with the lines of their tooltip, when there are any.
-function Words({
-  text,
-  lines,
-  testId,
-}: {
-  text: string | React.JSX.Element;
-  lines: readonly string[];
-  testId?: string;
-}) {
-  if (lines.length === 0) return <span data-testid={testId}>{text}</span>;
-  return (
-    <WithTooltip tooltip={lines.map((line) => <div key={line}>{line}</div>)} expandable={false} data-testid={testId}>
-      {text}
-    </WithTooltip>
-  );
 }
 
 function DoorButton({ door, children }: { door: Door; children: ReactNode }) {
@@ -909,15 +891,10 @@ function isSourceOfMachinePools(source: ClusterSource): source is MachinePoolSou
   return "machinePools" in source && "providerObjects" in source;
 }
 
-// Whether the reads of a page of MachinePools cover a namespace for a view of one pool: the page reads the namespaces
-// that its filter selects, and follows them, but after a read of its MachinePools, of its Clusters or of its Machines
-// over the whole cluster that the host does not follow (SPEC-0004, P34); then the view reads with stores of its own, a
-// watch of its namespace, so that a change reaches it whatever the host follows (SPEC-0004, P16).
+// Whether the reads of a page of MachinePools cover a namespace for a view of one pool: by the rule of a view of one
+// Cluster, for a read of its MachinePools or of its Machines too that the host does not follow (SPEC-0004, P16, P34).
 function readsMachinePools(source: MachinePoolSource, namespace: string): boolean {
-  const keys = [source.machinePools().key, source.clusters().key, source.objects().machines.key];
-
-  if (keys.some((key) => key !== undefined && isNotFollowed(source.reads, key))) return false;
-  return source.reads.filter?.namespaces.includes(namespace) ?? false;
+  return readsNamespace(source, namespace, [source.machinePools().key, source.objects().machines.key]);
 }
 
 // The view of one MachinePool from the reads of the page of the MachinePools when that page reads the namespace of the

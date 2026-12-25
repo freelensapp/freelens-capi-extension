@@ -96,20 +96,13 @@ function RestsOn({ cell: { text, tooltip, pending } }: { cell: WordsCell }) {
   );
 }
 
-// The notes of the model while the first of them, that a MachinePool has no Machines, waits for the read that gives its
-// words: the spinner of the host in its place, before the others (SPEC-0010, P4).
-function PendingNotes({ notes }: { notes: readonly string[] }) {
+// The first note of the model, that a MachinePool has no Machines, while it waits for the read that gives its words: the
+// spinner of the host in its place, before the other notes, in their row (SPEC-0010, P4).
+function PendingNote() {
   return (
-    <DrawerItem name="Notes" data-testid="capi-details-notes">
-      <div data-testid="capi-details-note-pending">
-        <Pending />
-      </div>
-      {notes.map((note) => (
-        <p key={note} className={styles.note}>
-          {note}
-        </p>
-      ))}
-    </DrawerItem>
+    <div data-testid="capi-details-note-pending">
+      <Pending />
+    </div>
   );
 }
 
@@ -217,9 +210,12 @@ export function NodeStatusView({
         </DrawerItem>
       )}
       {status.pending ? null : <IssuesRow issues={status.issues} renderMachine={renderMachine} />}
-      {status.pending || status.notePending === undefined ? null : <PendingNotes notes={status.notes} />}
       {status.pending ? null : (
-        <NotesRow notes={status.notePending === undefined ? status.notes : []} lines={providers.lines} />
+        <NotesRow
+          notes={status.notes}
+          lines={providers.lines}
+          waiting={status.notePending === undefined ? undefined : <PendingNote />}
+        />
       )}
       {(status.deprecatedConditions ?? []).map((view) => (
         <DeprecatedConditionRow key={view.condition.type} view={view} links={links} />

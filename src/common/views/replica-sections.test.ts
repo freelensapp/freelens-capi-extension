@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fixtureSet, ofKind } from "../../../test/fixture-sets";
-import { fieldsOf } from "./objects";
+import { COUNTERS, replicasSetBy } from "./machine-pool-cells";
+import { countOf, fieldsOf } from "./objects";
 import {
   answerTexts,
   counterRows,
@@ -13,8 +14,8 @@ import {
   versionText,
 } from "./replica-sections";
 
-import type { KubeObjectData } from "../status/index";
-import type { TemplateFields, TemplateKind, TemplateRow } from "./replica-sections";
+import type { ClusterObject, KubeObjectData } from "../status/index";
+import type { ReplicasAnswer, TemplateFields, TemplateKind, TemplateRow } from "./replica-sections";
 
 // The cases of SPEC-0010, "Tests", "Unit", `replica-sections.test.ts` (P2): the four groups of rows, for a MachinePool
 // and, by the same functions, for a MachineSet and a MachineDeployment of the fixtures of SPEC-0002, the kinds that
@@ -58,6 +59,33 @@ describe("the rows of the counters (SPEC-0010, The details, 4; P4)", () => {
     { label: "Up to date", count: undefined, tooltip: ["counted"] },
   ];
 
+  it.each(KINDS)(
+    "of a %s of the fixtures: the five that the project writes on every kind with replicas",
+    (kind, object) => {
+      const rows = counterRows(
+        COUNTERS.map(([label, part, field]) => ({
+          label,
+          count: countOf(fieldsOf(object[part])?.[field]),
+          tooltip: [],
+        })),
+        "Machines",
+      );
+
+      // The one Machine of the pool of `machine-pools` is not ready yet, and the two of `healthy` are.
+      expect(rows.map(({ label, text }) => `${label}: ${text}`)).toEqual(
+        kind === "MachinePool"
+          ? [
+              "Desired: 1 Machine",
+              "Current: 1 Machine",
+              "Ready: 0 Machines",
+              "Available: 0 Machines",
+              "Up to date: 1 Machine",
+            ]
+          : ["Desired", "Current", "Ready", "Available", "Up to date"].map((label) => `${label}: 2 Machines`),
+      );
+    },
+  );
+
   it("hold each count with its word, one of them alone, a 0 that is written, and N/A for one that is not", () => {
     expect(counterRows(counters, "Machines").map(({ label, text }) => `${label}: ${text}`)).toEqual([
       "Desired: 3 Machines",
@@ -91,6 +119,32 @@ describe("the rows of the counters (SPEC-0010, The details, 4; P4)", () => {
 });
 
 describe("the answers to who sets the replicas (SPEC-0009, P8; SPEC-0010, P7)", () => {
+  // Who sets the replicas of each object of the fixtures: of the pool by the function of its cells, and of the two
+  // others in the words that SPEC-0009, P8 gives the caller, the controller of the MachineSet as its reference names it.
+  const [[, pool], [, machineSet]] = KINDS;
+  const controller = machineSet.metadata?.ownerReferences?.find((owner) => owner.controller);
+  const ANSWERS: readonly (readonly [TemplateKind, readonly ReplicasAnswer[], string])[] = [
+    [
+      "MachinePool",
+      replicasSetBy(pool, { object: objectOf("machine-pools", "Cluster") as ClusterObject }).answers,
+      "set by the topology of its Cluster",
+    ],
+    [
+      "MachineSet",
+      [{ text: `set by its ${controller?.kind}`, tooltip: [], target: "controller" }],
+      "set by its MachineDeployment",
+    ],
+    [
+      "MachineDeployment",
+      [{ text: "set by the topology of its Cluster", tooltip: [], target: "cluster" }],
+      "set by the topology of its Cluster",
+    ],
+  ];
+
+  it.each(ANSWERS)("of a %s of the fixtures are read as the caller words them", (_kind, answers, text) => {
+    expect(answerTexts(answers)).toEqual([text]);
+  });
+
   it("are read in one line, joined by a comma, with no full stop before the comma and one kept at the end", () => {
     const notRead = { text: "Not read.", tooltip: [] };
     const outside = { text: "set outside Cluster API", tooltip: [] };
@@ -285,6 +339,26 @@ describe("the rows of the template (SPEC-0010, P2)", () => {
     );
     expect(noteOf("MachineDeployment")).toBe(noteOf("MachineSet"));
     expect(noteOf("MachinePool")).toBeUndefined();
+  });
+
+  it("read the template of a control plane and the fields of a class by the same names, and never show the annotation that the extension holds back", () => {
+    // The template of the control plane of `healthy`, with a limit of the deletion, which it leaves unset.
+    const template = fieldsOf(fieldsOf(objectOf("healthy", "KubeadmControlPlane").spec)?.machineTemplate);
+    const spec = { ...fieldsOf(template?.spec), deletion: { nodeDrainTimeoutSeconds: 60 } };
+
+    expect(textsOf(rowsOf("MachineSet", templateFieldsOf({ ...template, spec })))).toEqual({
+      "Node drain": ["limit 60s"],
+      "Node deletion": ["not set: a Machine takes 10s when it is created"],
+      Labels: ["cluster.x-k8s.io/cluster-name=freelens-capi-healthy", "topology.cluster.x-k8s.io/owned="],
+    });
+
+    // A class of a ClusterClass holds the fields of the spec beside its metadata (SPEC-0012, "The details", 6 and 7).
+    const ofClass = { class: "workers", ...FULL.spec, metadata: FULL.metadata };
+    const fields = templateFieldsOf({ metadata: ofClass.metadata, spec: ofClass });
+
+    expect(fields).toMatchObject({ failureDomain: "zone-a", minReadySeconds: 30, nodeDrainTimeoutSeconds: 60 });
+    expect(fields.annotations).toEqual([{ key: "note", value: "kept" }]);
+    expect(fields.heldAnnotations).toEqual(["kubectl.kubernetes.io/last-applied-configuration"]);
   });
 
   it.each(KINDS)(

@@ -235,7 +235,7 @@ export type MachinePoolMachines =
       // "kept by its provider as <Kind>", when the infrastructure pool names the kind.
       readonly keptAs: string | undefined;
     }
-  // No Machine: one of the three sentences, the lines of its tooltip, what follows from it, and, for the third, why the
+  // No Machine: one of the sentences of P9, the lines of its tooltip, what follows from it, and, for the third, why the
   // view does not know whether the provider keeps Machines.
   | {
       readonly state: "none";
@@ -288,6 +288,15 @@ function machinesSection(input: MachinePoolDetailsInput, answer: MachineKindAnsw
     };
   }
 
+  const deleting = isDeleting(row);
+
+  // A pool that is deleting awaits no Machine, and stays until its infrastructure pool is gone: "None yet" is false
+  // there, an infrastructure pool that is not found is no fault to report, and the controller writes no counter for a
+  // tooltip to explain (P9, "Notes and deviations"; fact 12). That its provider keeps none holds whatever the pool does.
+  if (deleting && (answer.answer === "kind" || answer.answer === "not-known")) {
+    return { state: "none", sentence: MACHINE_POOL_DETAIL_WORDS.machinesDeleting, tooltip: [], why: undefined };
+  }
+
   switch (answer.answer) {
     case "pending":
       return { state: "pending" };
@@ -295,16 +304,22 @@ function machinesSection(input: MachinePoolDetailsInput, answer: MachineKindAnsw
       return {
         state: "none",
         sentence: MACHINE_POOL_DETAIL_WORDS.machinesNone,
-        tooltip: [
-          MACHINE_POOL_DETAIL_WORDS.machinesNoneNote,
-          // Only while the model says so: a pool at 0 replicas with no Machine is Healthy (SPEC-0003, P10).
-          ...(status.notes.some((note) => note.code === "no-machine")
-            ? [MACHINE_POOL_DETAIL_WORDS.machinesNoneUnknown]
-            : []),
-        ],
+        tooltip: deleting
+          ? []
+          : [
+              MACHINE_POOL_DETAIL_WORDS.machinesNoneNote,
+              // Only while the model says so: a pool at 0 replicas with no Machine is Healthy (SPEC-0003, P10).
+              ...(status.notes.some((note) => note.code === "no-machine")
+                ? [MACHINE_POOL_DETAIL_WORDS.machinesNoneUnknown]
+                : []),
+            ],
         why: undefined,
       };
     case "kind":
+      // Nor does "yet" hold for a pool that is asked no replica (P9, "Notes and deviations").
+      if (countOf(fieldsOf(pool.spec)?.replicas) === 0) {
+        return { state: "none", sentence: MACHINE_POOL_DETAIL_WORDS.machinesAsked, tooltip: [], why: undefined };
+      }
       return {
         state: "none",
         sentence: MACHINE_POOL_DETAIL_WORDS.machinesNotYet(answer.kind),

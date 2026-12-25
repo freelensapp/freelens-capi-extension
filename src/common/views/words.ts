@@ -200,8 +200,9 @@ export const REPLICA_DETAIL_WORDS = {
 // counts in each of its counters, by what its infrastructure pool says (P4); the line of a pool that is deleting, and
 // the flag Provisioned that reads No, which names no release (decided while implementing, under the delegation for M2);
 // the four sentences of a pool with no Node reference, and "Show <n> more" (P8); the three sentences of a pool with no
-// Machine, each with what follows from it, the kind of the Machines that its provider keeps, and what the count counts
-// (P9); a pool whose bootstrap data the user gave; and the row Failure domains, of its own spec (P2).
+// Machine, each with what follows from it, those of a pool that is deleting and of one asked 0 replicas, which await no
+// Machine (decided while implementing, as above), the kind of the Machines that its provider keeps, and what the count
+// counts (P9); a pool whose bootstrap data the user gave; and the row Failure domains, of its own spec (P2).
 export const MACHINE_POOL_DETAIL_WORDS = {
   countsDesired: "The replicas that this MachinePool is asked.",
   countsCurrent: "The count that its infrastructure pool reports.",
@@ -229,6 +230,8 @@ export const MACHINE_POOL_DETAIL_WORDS = {
   machinesNotYetNote:
     "Its Ready, its Available and its Up to date count its Machines, none yet, and read 0 whatever its Current, which is the count of its provider.",
   machinesNotKnown: "None found. Whether its provider keeps Machines is not known.",
+  machinesDeleting: "None: this MachinePool is deleting.",
+  machinesAsked: "None: this MachinePool is asked 0 replicas.",
   machinesKeptAs: (kind: string) => `kept by its provider as ${kind}`,
   machinesOutside: "Not read. The Machines of this namespace are not read: it is not selected in the namespace filter.",
   machinesCounted:

@@ -2936,11 +2936,17 @@ M2, each for the review of the milestone:
   one object move out of the details of a Machine to
   `src/common/views/reference-sections.ts` and
   `src/renderer/details/reference-sections.tsx`, which take from their caller
-  the prefix of the test ids, the words of an object with no status and the rows
-  that follow the object, which in the details of a pool are its mark and its
-  issues (P15). The details of a Machine change no word, no test id and no
-  behavior but where their owner goes (P14), and the unit file of their
-  functions, `src/common/views/machine-details.test.ts`, stays as it was.
+  the prefix of the test ids, the words of an object with no status and the
+  rows that follow the object, which in the details of a pool are its mark and
+  its issues (P15). The details of a Machine change no word, no test id and no
+  behavior but where their owner goes (P14): the details of a MachinePool, and,
+  in the metadata, no link for an owner of another group that has the kind and
+  the name of the one that the view read. The unit file of their functions,
+  `src/common/views/machine-details.test.ts`, stays as it was. Whether a
+  mounted page covers the namespace of an object is one function for the views
+  of a Cluster, of a Machine and of a MachinePool, `readsNamespace` of
+  `src/renderer/reads/cluster-source.ts`, each with the kinds that the host
+  must follow for it.
 - **What the tree gives the sections of a pool (P1).** The row of the pool, as
   its page builds one, with what the tree computed for its node; how the tree
   read its infrastructure pool; the nodes of the two objects that it names; and
@@ -2950,15 +2956,32 @@ M2, each for the review of the milestone:
 - **The module of P2 takes data, and no object of a kind.**
   `src/common/views/replica-sections.ts` is given the counters with their
   tooltips, the answers of P7, the versions and the fields of a template. One
-  function of it reads those fields from `spec.template`, and a kind that holds
-  them in another place, as SPEC-0011 and SPEC-0012 have it, builds them
-  itself. The words that differ by kind are a record on the kind, so that a
-  kind that joins it fails the type check until its words are there. An answer
-  of P7 names what it opens, the Cluster whose topology sets the number or the
-  controller of the object, for the MachineSets of SPEC-0009, and the caller
-  gives the reason of an N/A among the versions reported, which is not one for
-  every kind. The row Topology of Place is of the module too, since every kind
-  with replicas has it (P1; SPEC-0009, P7).
+  function of it reads those fields from the metadata and the spec of a
+  template, whatever the place that holds the two: `spec.template` of the three
+  kinds of P2, `spec.machineTemplate` of a KubeadmControlPlane (SPEC-0011), and
+  a class of a ClusterClass, whose fields stand beside its metadata, so that
+  its caller gives the class itself as the spec (SPEC-0012). The annotation
+  that the extension never shows is then held back in one place. The words that
+  differ by kind are a record on the kind, so that a kind that joins it fails
+  the type check until its words are there. An answer of P7 names what it
+  opens, the Cluster whose topology sets the number or the controller of the
+  object, for the MachineSets of SPEC-0009, and the caller gives the reason of
+  an N/A among the versions reported, which is not one for every kind. The row
+  Topology of Place is of the module too, since every kind with replicas has it
+  (P1; SPEC-0009, P7).
+- **What the component of P2 draws for the specs that follow.** The rows of a
+  template are a component of their own, `TemplateRowsView`, with no title and
+  with the test ids of the caller, which the section Template wraps, since
+  SPEC-0012 places them in its section Control plane and in one group for each
+  class (SPEC-0012, "The details", 6 and 7). Two things are left to the pull
+  requests that need them, each of which changes the module and its cases: a
+  link on the name alone in "set by its MachineDeployment" (SPEC-0009, P8),
+  where the module makes the whole answer the link, as for the Cluster of a
+  topology; and the words that follow the readiness gates of a
+  KubeadmControlPlane (SPEC-0011, "The details", 10), for which the record by
+  kind has no place yet. The cases of what no view draws yet are in
+  `src/renderer/details/replica-sections.test.tsx`, a file that "Tests" does
+  not list.
 - **The sentences that the spec describes and does not word.** They are in
   `REPLICA_DETAIL_WORDS` and `MACHINE_POOL_DETAIL_WORDS` of
   `src/common/views/words.ts`. For a pool that is deleting, in the section
@@ -2998,10 +3021,10 @@ M2, each for the review of the milestone:
 - **The note of a pool with no Machines, in its details.** It comes first among
   the notes, in the sentence that the field of P6 selects, with the deprecated
   `Ready` after it, and the other notes of the model follow; while the read of
-  the field is pending the spinner of the host stands in its place, in the row
-  of the notes. The cell Status of the tree keeps the first of the three
-  sentences for every such pool, a question that the notes above leave to the
-  review of M2.
+  the field is pending the spinner of the host stands in its place, in the one
+  row of the notes, which the lines of the read of the providers end. The cell
+  Status of the tree keeps the first of the three sentences for every such
+  pool, a question that the notes above leave to the review of M2.
 - **The deprecated conditions of P15 with no weight.** Those of the three that
   are `False` show in the section Status, after the notes, each with its
   status, its reason, its message and the label "deprecated". The section
@@ -3014,6 +3037,25 @@ M2, each for the review of the milestone:
   noun of what it counts. A pool with Machines evaluates each of them as its
   details render, and the memo of the view holds what did not change; what that
   costs with hundreds of Machines was not measured.
+- **A pool with no Machine that awaits none (P9).** P9 words a pool with no
+  Machine by the answer of P6 alone, and "None yet", with the tooltip that its
+  counters read 0, is false for two of them. The first is a pool that is
+  deleting: its provider may delete the Machines that it keeps before its
+  infrastructure pool goes, as that of the fixtures does
+  (test/infrastructure/docker/internal/controllers/backends/docker/dockermachinepool_backend.go:143-176),
+  and the counters stay as they were when the deletion started (fact 12). It
+  says "None: this MachinePool is deleting.", also where the view does not know
+  whether the provider keeps Machines, since a pool that is deleting stays
+  until its infrastructure pool is gone
+  (core/reconcilers/machinepool/machinepool_controller.go:259-269, 343-344),
+  and an infrastructure pool that is not there is then no fault to report. The
+  second is a pool that is asked 0 replicas, whose provider keeps Machines: it
+  says "None: this MachinePool is asked 0 replicas.", as P8 says it of its
+  Nodes. Neither has a tooltip. The first sentence of P9 holds whatever the
+  pool does and stays for both, with no tooltip on a pool that is deleting,
+  since nothing copies a count into its counters any more; and the third stays
+  at 0 replicas, with why, as "The states that are not the happy one" has it
+  for a refusal.
 - **The word of P4 on the node of the tree.** While the read of the
   infrastructure pool is pending, the line of the cell and that of its tooltip
   carry what stands before the word and after it, and the tree draws the

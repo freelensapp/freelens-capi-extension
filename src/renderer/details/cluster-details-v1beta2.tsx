@@ -535,11 +535,21 @@ function ProvidersLineView({ line }: { line: ProvidersLine }) {
   );
 }
 
-// The notes of the model, and after them the lines of the read of the providers, once (SPEC-0006, P20).
-export function NotesRow({ notes, lines = [] }: { notes: readonly string[]; lines?: readonly ProvidersLine[] }) {
-  if (notes.length === 0 && lines.length === 0) return null;
+// The notes of the model, and after them the lines of the read of the providers, once (SPEC-0006, P20), in one row,
+// which begins with what stands in the place of a note that waits for a read of its view, when one does.
+export function NotesRow({
+  notes,
+  lines = [],
+  waiting,
+}: {
+  notes: readonly string[];
+  lines?: readonly ProvidersLine[];
+  waiting?: ReactNode;
+}) {
+  if (notes.length === 0 && lines.length === 0 && waiting === undefined) return null;
   return (
     <DrawerItem name="Notes" data-testid="capi-details-notes">
+      {waiting}
       {notes.map((note) => (
         <p key={note} className={styles.note}>
           {note}

@@ -47,13 +47,13 @@ import { clusterCell } from "../../common/views/machine-cells";
 import { machineDetailsOf } from "../../common/views/machine-details";
 import { machineStatusSection } from "../../common/views/node-details";
 import { providersLines } from "../../common/views/providers";
-import { isNotFollowed, readOnceAt } from "../../common/views/read-state";
+import { readOnceAt } from "../../common/views/read-state";
 import { addressOf } from "../../common/views/tree-address";
 import { MACHINE_DETAIL_WORDS, MACHINE_WORDS, STAGE_STATE_WORDS } from "../../common/views/words";
 import { ErrorBoundary } from "../components/error-boundary";
 import { Duration, Instant, MarkView } from "../components/marks";
 import { ClusterNamespaceRead, MACHINE_VIEW_KINDS } from "../reads/cluster-namespace-read";
-import { mountedPageSource } from "../reads/cluster-source";
+import { mountedPageSource, readsNamespace } from "../reads/cluster-source";
 import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
 import {
@@ -852,7 +852,10 @@ function MetadataView({ object, owner, links }: { object: Machine; owner: OwnerR
           {owners.map((reference) => (
             <p key={`${reference.kind}/${reference.name}`}>
               {`${reference.kind} `}
-              {owner.state === "found" && owner.kind === reference.kind && owner.name === reference.name ? (
+              {owner.state === "found" &&
+              owner.kind === reference.kind &&
+              owner.name === reference.name &&
+              reference.apiVersion.startsWith(`${owner.group}/`) ? (
                 <OwnerButton owner={owner} links={links} />
               ) : (
                 reference.name
@@ -977,15 +980,10 @@ function isSourceOfMachines(source: ClusterSource): source is MachineSource {
   return "machines" in source && "providerObjects" in source;
 }
 
-// Whether the reads of a page of Machines cover a namespace for a view of one Machine: the page reads the namespaces
-// that its filter selects, and follows them, but after a read of its Machines, or of its Clusters, over the whole
-// cluster that the host does not follow (SPEC-0004, P34); then the view reads with stores of its own, a watch of its
-// namespace, so that a change of its Machine reaches it whatever the host follows (SPEC-0004, P16).
+// Whether the reads of a page of Machines cover a namespace for a view of one Machine: by the rule of a view of one
+// Cluster, for a read of its Machines too that the host does not follow (SPEC-0004, P16, P34).
 function readsMachines(source: MachineSource, namespace: string): boolean {
-  const keys = [source.machines().key, source.clusters().key];
-
-  if (keys.some((key) => key !== undefined && isNotFollowed(source.reads, key))) return false;
-  return source.reads.filter?.namespaces.includes(namespace) ?? false;
+  return readsNamespace(source, namespace, [source.machines().key]);
 }
 
 // The view of one Machine from the reads of the page of the Machines when that page reads the namespace of the

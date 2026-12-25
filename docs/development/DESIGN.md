@@ -441,10 +441,14 @@ variable (SPEC-0006, P4, P16).
   the infrastructure pool names the kind. With none, the sentence follows that
   field as the counters do: "None: its provider keeps no Machines for this
   pool."; "None yet: its provider keeps Machines for this pool, as <Kind>.";
-  and "None found. Whether its provider keeps Machines is not known.", with why,
-  each with what follows from it in its tooltip but the last; and the spinner of
-  the host while the read is pending. Machines that the view did not read say
-  "Not read." and why (SPEC-0010, P9).
+  and "None found. Whether its provider keeps Machines is not known.", with
+  why, each with what follows from it in its tooltip but the last; and the
+  spinner of the host while the read is pending. A pool that is deleting has no
+  such tooltip, and says "None: this MachinePool is deleting." in the place of
+  the last two; one that is asked 0 replicas says "None: this MachinePool is
+  asked 0 replicas.", with no tooltip, in that of "None yet". Machines that the
+  view did not read say "Not read." and why (SPEC-0010, P9, "Notes and
+  deviations").
 - The bootstrap config and the infrastructure pool of a MachinePool show in its
   details in the words of the two objects of a Machine (below), and, where the
   view read the object, with its health as a mark and its issues, each a

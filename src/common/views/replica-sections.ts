@@ -233,8 +233,7 @@ export function taintsOf(value: unknown): TaintView[] {
 export type TemplateKind = "MachineDeployment" | "MachineSet" | "MachinePool";
 
 // The fields of a template that the rows show, each left out while it is unset, whatever the place where the spec of
-// the kind holds them: `templateFieldsOf` reads those of `spec.template`, and a kind that holds them elsewhere builds
-// them itself.
+// the kind holds them, from which `templateFieldsOf` reads them.
 export interface TemplateFields {
   readonly failureDomain?: string;
   readonly minReadySeconds?: number;
@@ -255,9 +254,12 @@ export interface KeyValue {
   readonly value: string;
 }
 
-// The fields of `spec.template` of a MachineDeployment, a MachineSet or a MachinePool, which carry one struct
-// (api/core/v1beta2/machineset_types.go:259-270): the metadata that their Machines take, and the spec of a Machine. The
-// one function that knows that place.
+// The fields of a template, given as `{ metadata, spec }`: the metadata that the Machines take, and the spec that holds
+// the fields by the names of that of a Machine. `spec.template` of a MachineDeployment, a MachineSet or a MachinePool is
+// one struct (api/core/v1beta2/machineset_types.go:259-270); `spec.machineTemplate` of a KubeadmControlPlane has the
+// same two members (SPEC-0011, "The details", 10); and a class of a ClusterClass holds the fields beside its metadata,
+// so its caller gives `{ metadata: class.metadata, spec: class }` (SPEC-0012, "The details", 6 and 7). No kind reads
+// them for itself: the annotation that the extension never shows is held back here.
 export function templateFieldsOf(template: unknown): TemplateFields {
   const fields = fieldsOf(template);
   const spec = fieldsOf(fields?.spec);

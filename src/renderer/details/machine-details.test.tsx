@@ -1434,6 +1434,24 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
     expect(screen.getByTestId("capi-machine-place-owner-unread").textContent).toMatch(/^Not read\./);
   });
 
+  it("leave as text, among the owners of the metadata, one of another group that has the kind and the name of the owner that the view read", () => {
+    const pools = "freelens-capi-machine-pools";
+    const view = stateView("machine-pools");
+    const machine = machineWhere(view, (object) => ownersOf(object).some((owner) => owner.kind === "MachinePool"));
+    const source = sourceOf(view);
+    const object = source.machines().items.find((item) => item.metadata.name === machine) as unknown as Machine;
+    const [owner] = object.metadata.ownerReferences ?? [];
+    const other = { ...owner, apiVersion: "other.example/v1", controller: false, uid: "another" };
+
+    vi.spyOn(object, "getOwnerRefs").mockReturnValue([other]);
+    render(<MachineView source={source} namespace={pools} name={machine} host={hostOf()} metadata={true} />);
+
+    expect(screen.getByTestId("capi-details-owners").textContent).toContain(`MachinePool ${owner.name}`);
+    expect(within(screen.getByTestId("capi-details-owners")).queryByRole("button")).toBeNull();
+    // The owner that the view read stays the link of the section Place.
+    expect(within(screen.getByTestId("capi-machine-place-owner")).getByRole("button").textContent).toBe(owner.name);
+  });
+
   // The stores of Machines that the extension built in this file before a case: a test file is one frame.
   let builtMachineStores: unknown[] = [];
 
@@ -1475,6 +1493,38 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
     // which waits for the host.
     expect(builtNow()).toBe(before);
   });
+
+  it.each(["Machine", "Cluster"])(
+    "read with stores of their own while the page that is mounted read its %ss over the whole cluster and the host does not follow them (SPEC-0004, P34)",
+    async (kind) => {
+      const view = stateView("healthy");
+      const source = sourceOf(view);
+      const key = (kind === "Machine" ? source.machines().key : source.clusters().key) as string;
+      const of = source.reads.kinds[key];
+      const notFollowed = {
+        ...source.reads,
+        kinds: {
+          ...source.reads.kinds,
+          [key]: { ...of, last: { ...of?.last, overWholeCluster: true, followed: false } },
+        },
+      } as ReadsState;
+
+      for (const [reads, taken] of [
+        [source.reads, true],
+        [notFollowed, false],
+      ] as const) {
+        const withdraw = publishPageSource({ ...source, reads });
+        const { unmount } = render(
+          <SourcedMachineView namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={false} />,
+        );
+
+        await settle();
+        expect(screen.queryByTestId("capi-machine-details-view") !== null, `taken: ${taken}`).toBe(taken);
+        unmount();
+        withdraw();
+      }
+    },
+  );
 });
 
 describe("the states of a view of one Machine (SPEC-0008, The states that are not the happy one)", () => {

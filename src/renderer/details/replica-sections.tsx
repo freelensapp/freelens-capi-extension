@@ -6,7 +6,9 @@
 // The sections that the details of the kinds with replicas share (SPEC-0010, P2; SPEC-0009, P13): Replicas, Versions
 // and Template, over the rows that `src/common/views/replica-sections.ts` gives as data. Each view gives what differs:
 // the rows of its object, already worded, the targets of the answers to who sets the replicas, which it opens where it
-// does, the test ids of its kind, and, as children, the rows of its own, which come after those shared.
+// does, the test ids of its kind, and, as children, the rows of its own, which come after those shared. The rows of a
+// template stand alone too, `TemplateRowsView`, for details that place them in a section of another title, as the parts
+// of a class of SPEC-0012 do.
 
 import { Renderer } from "@freelensapp/extensions";
 import { Fragment } from "react";
@@ -30,7 +32,7 @@ const {
 } = Renderer;
 
 // The words of a row, with the lines of their tooltip when there are any.
-function Words({
+export function Words({
   text,
   lines,
   testId,
@@ -183,8 +185,27 @@ export function VersionsSectionView({
   );
 }
 
-// Template: the rows of the template of the Machines (SPEC-0010, P2), each value on a line of its own, the whole of one
-// that the line cuts in its tooltip, and what the row says after its values.
+// The rows of the template of the Machines (SPEC-0010, P2), each value on a line of its own, the whole of one that the
+// line cuts in its tooltip, and what the row says after its values; with no title, and with the test ids that the
+// caller gives, one for each template of a view that shows many.
+export function TemplateRowsView({ rows, testIds }: { rows: readonly TemplateRow[]; testIds: string }) {
+  return (
+    <>
+      {rows.map(({ id, label, values, note }) => (
+        <DrawerItem key={id} name={label} data-testid={`${testIds}-template-${id}`}>
+          {values.map(({ text, whole }, index) => (
+            <div key={`${index}-${text}`} className={styles.annotation}>
+              <Words text={text} lines={whole === undefined ? [] : [whole]} />
+            </div>
+          ))}
+          {note === undefined ? null : <p className={styles.remark}>{note}</p>}
+        </DrawerItem>
+      ))}
+    </>
+  );
+}
+
+// Template: those rows in a section of their own, and after them the rows of the object's own spec.
 export function TemplateSectionView({
   rows,
   testIds,
@@ -197,16 +218,7 @@ export function TemplateSectionView({
   return (
     <div data-testid={`${testIds}-section-template`}>
       <DrawerTitle>Template</DrawerTitle>
-      {rows.map(({ id, label, values, note }) => (
-        <DrawerItem key={id} name={label} data-testid={`${testIds}-template-${id}`}>
-          {values.map(({ text, whole }, index) => (
-            <div key={`${index}-${text}`} className={styles.annotation}>
-              <Words text={text} lines={whole === undefined ? [] : [whole]} />
-            </div>
-          ))}
-          {note === undefined ? null : <p className={styles.remark}>{note}</p>}
-        </DrawerItem>
-      ))}
+      <TemplateRowsView rows={rows} testIds={testIds} />
       {children}
     </div>
   );
