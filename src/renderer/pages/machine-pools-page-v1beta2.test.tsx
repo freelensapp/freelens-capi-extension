@@ -2,7 +2,7 @@
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { observable, runInAction } from "mobx";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { CAPTURE, fixtureSet, ofKind } from "../../../test/fixture-sets";
 import { host, Renderer } from "../../../test/freelens-extensions";
 import {
@@ -714,6 +714,31 @@ describe("the details of the extension (SPEC-0010, Pull requests, 1; SPEC-0004, 
     expect(screen.getByTestId("capi-details-gone").textContent).toMatch(/This MachinePool is not there any more/);
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Unhealthy");
   });
+
+  it("show the error view of the host in the details alone when they throw, leave the list, and show the details of another MachinePool once it is opened, the boundary being keyed by the address", async () => {
+    const metadata = Renderer.Component.KubeObjectMeta.getMockImplementation();
+
+    if (metadata === undefined) throw new Error("The stub of the metadata of the host draws nothing.");
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    Renderer.Component.KubeObjectMeta.mockImplementation((props) => {
+      if (props.object.getName() === WITH_MACHINES) throw new TypeError("the metadata failed");
+      return metadata(props);
+    });
+    onTestFinished(() => {
+      Renderer.Component.KubeObjectMeta.mockImplementation(metadata);
+    });
+
+    const { param } = await opened(FIRST);
+    const drawer = () => within(screen.getByTestId("capi-machine-pool-details"));
+
+    expect(drawer().getByText("TypeError: the metadata failed").className).toBe("ErrorBoundary");
+    expect(screen.getAllByTestId("host-row")).toHaveLength(2);
+
+    act(() => param.set(`${WITHOUT}/${WITHOUT_MACHINES}`));
+
+    expect(drawer().queryByText("TypeError: the metadata failed")).toBeNull();
+    expect(drawer().getByTestId("capi-machine-pool-details-view")).toBeDefined();
+  });
 });
 
 describe("the filter by Cluster (SPEC-0008, P2; SPEC-0010, The page and its sidebar entry)", () => {
@@ -956,23 +981,23 @@ describe("the states of the page (SPEC-0004, P20, P25, P26; SPEC-0010, The state
     expect(screen.getByTestId("capi-notice-list-failed").textContent).toMatch(/timeout/);
   });
 
-  it("leave out of a refresh that failed, the reload after a 410, what it could not read, and say when and why (SPEC-0004, P26)", async () => {
+  it("keep the rows of a refresh that failed, the reload after a 410, and say over them when and why until it works (SPEC-0004, P26)", async () => {
     const { stores } = await opened("", ["machine-pools"]);
+    const rows = screen.getAllByTestId("host-row").length;
 
     lastLayout().store.subscribe({ abortController: new AbortController(), onLoadFailure: vi.fn() });
+    act(() => stores.machinePools?.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })));
 
-    const subscribed = stores.machinePools?.subscribe.mock.calls[0][0] as { onLoadFailure: (error: unknown) => void };
-
-    act(() => {
-      stores.machinePools?.set([]);
-      subscribed.onLoadFailure(new Error("Failed to load", { cause: new Error("socket hang up") }));
-    });
-
-    expect(screen.queryAllByTestId("host-row")).toHaveLength(0);
+    expect(screen.getAllByTestId("host-row")).toHaveLength(rows);
     expect(screen.getByTestId("capi-notice-list-refresh").textContent).toMatch(
       /The MachinePools could not be read again, at/,
     );
     expect(screen.getByTestId("capi-notice-list-refresh").textContent).toMatch(/socket hang up/);
+
+    act(() => stores.machinePools?.recoverReload());
+
+    expect(screen.getAllByTestId("host-row")).toHaveLength(rows);
+    expect(screen.queryByTestId("capi-notice-list-refresh")).toBeNull();
   });
 
   it("say in the notice of the page what the rows leave out when the Clusters are refused, and keep the rows with the Cluster column as text and who sets the replicas as Not read.", async () => {

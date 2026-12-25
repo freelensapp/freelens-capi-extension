@@ -61,7 +61,7 @@ says why, with the permission it takes.
 
 ## Requirements
 
-- Freelens >= 2.1.0
+- Freelens >= 2.2.0
 - Cluster API that serves `cluster.x-k8s.io/v1beta2`, from v1.11; the
   extension follows the release v1.14.4
 
@@ -316,8 +316,8 @@ checksum in `freelensapp-capi-extension-<version>.tgz.sha256`.
 
 Build the extension (see below), then enter the path to your checkout, the
 directory with `package.json`, and press Install. Freelens runs the extension
-from that directory, from the files in `dist/`, and lists it as unverified.
-This is how you work on the extension: see
+from that directory, from the files in `dist/`, and marks it on its card as a
+development install. This is how you work on the extension: see
 [Development loop](#development-loop).
 
 ## Build from the source

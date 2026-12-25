@@ -394,6 +394,39 @@ const PLANTS: readonly Plant[] = [
     words: /an error: .*pre-review planted error/,
   },
   {
+    // An error view with the markup of the host at v2.2.0
+    // (freelens:packages/ui-components/error-boundary/src/error-boundary.tsx:96-120), and no error logged with it, as the
+    // view of a part that failed before the entry opened.
+    name: "ERROR_VIEW",
+    entry: entryOf("clusters", "every-state"),
+    plant: (frame) =>
+      frame.evaluate(() => {
+        const page = document.querySelector('[data-testid="capi-clusters-page"]');
+
+        if (page === null) throw new Error("ERROR_VIEW: the page of the Clusters is not in the frame");
+
+        const view = document.createElement("div");
+        const wrapper = document.createElement("div");
+
+        for (const [line, stack] of [
+          ["Component stack:", "\n    at planted"],
+          ["Error stack:", "Error: pre-review planted view\n    at planted"],
+        ]) {
+          const code = document.createElement("code");
+          const words = document.createElement("p");
+
+          words.textContent = line;
+          code.append(words, stack);
+          wrapper.append(code);
+        }
+        view.className = "ErrorBoundary";
+        view.append(wrapper);
+        page.append(view);
+        return "an error view of the host in the page of the Clusters, with no error logged";
+      }),
+    words: /an error view of the host in the place of a part: Error: pre-review planted view/,
+  },
+  {
     name: "FAILED_REQUEST",
     entry: entryOf("clusters", "every-state"),
     plant: (frame) =>
@@ -857,6 +890,7 @@ const DEMO_PLANT_NAMES = [
   "NESTED_LINK",
   "OVERLAP",
   "PAGE_ERROR",
+  "ERROR_VIEW",
   "FAILED_REQUEST",
 ];
 

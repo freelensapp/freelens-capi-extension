@@ -26,8 +26,6 @@ import { heldProvidersRead } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
 import { ClusterPanel, ClusterView } from "./cluster-details-v1beta2";
 
-import type { Renderer as Sdk } from "@freelensapp/extensions";
-
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { HostObject } from "../../../test/host-stores";
 import type { SourceOptions } from "../../../test/view-sources";
@@ -45,8 +43,6 @@ import type { ClusterSource } from "../reads/cluster-source";
 // the control plane and of the workers, which opens the page of the Machines with the filter by the Cluster, the row
 // and the name in a message of a Machine, which open its details on that page, each beside or in the place of the
 // links to the tree as the spec says, and the tree, which keeps its nodes.
-
-const EXTENSION = new Renderer.LensExtension({ name: "@freelensapp/capi-extension" }) as unknown as Sdk.LensExtension;
 
 const SECTIONS = [
   "metadata",
@@ -76,7 +72,7 @@ function viewOf(
       source={source}
       namespace={cluster.getNs() ?? ""}
       name={cluster.getName()}
-      host={{ extension: EXTENSION, openCluster, openTree, openMachine, openMachines }}
+      host={{ openCluster, openTree, openMachine, openMachines }}
       metadata={metadata}
       inTree={inTree}
     />,
@@ -1125,7 +1121,6 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
         namespace={cluster.getNs() ?? ""}
         name={cluster.getName()}
         host={{
-          extension: EXTENSION,
           openCluster: vi.fn(),
           openTree: vi.fn(),
           openMachine: vi.fn(),
@@ -1521,10 +1516,32 @@ describe("the lines of a message (SPEC-0003, P27; DESIGN.md, Words)", () => {
   );
 });
 
+// The error boundary of the host around each section and around the view, `Renderer.Component.ErrorBoundary`: the stub
+// catches as it does, draws its error view as the text of the error and logs nothing.
 describe("an error in the details", () => {
-  it("shows the error page in the place of its section alone, and leaves the list", () => {
-    const objects = objectsOfStates(["healthy"]);
+  // The view of the Cluster of `healthy` at a version, in a new object with its `uid` each time, as the store of the
+  // host replaces it, with what stands around the details.
+  function viewAt(resourceVersion: string, change: (source: ClusterSource) => ClusterSource = (source) => source) {
+    const objects = variantOf("healthy", (cluster) => {
+      cluster.metadata.uid = "the-cluster";
+      cluster.metadata.resourceVersion = resourceVersion;
+    });
 
+    return (
+      <>
+        <ClusterView
+          source={change(sourceOf(objects))}
+          namespace="freelens-capi-healthy"
+          name="freelens-capi-healthy"
+          host={{ openCluster: vi.fn(), openTree: vi.fn(), openMachine: vi.fn(), openMachines: vi.fn() }}
+          metadata={true}
+        />
+        <p>the list</p>
+      </>
+    );
+  }
+
+  it("shows the error view of the host in the place of its section alone, leaves the other sections and the list, and draws the section again once the Cluster has a new resourceVersion", () => {
     const metadata = Renderer.Component.KubeObjectMeta.getMockImplementation();
 
     vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -1534,35 +1551,52 @@ describe("an error in the details", () => {
     onTestFinished(() => {
       if (metadata !== undefined) Renderer.Component.KubeObjectMeta.mockImplementation(metadata);
     });
-    render(
-      <>
-        <ClusterView
-          source={sourceOf(objects)}
-          namespace="freelens-capi-healthy"
-          name="freelens-capi-healthy"
-          host={{
-            extension: EXTENSION,
-            openCluster: vi.fn(),
-            openTree: vi.fn(),
-            openMachine: vi.fn(),
-            openMachines: vi.fn(),
-          }}
-          metadata={true}
-        />
-        <p>the list</p>
-      </>,
-    );
 
-    expect(screen.getByText("TypeError: the metadata failed")).toBeDefined();
-    expect(screen.queryByTestId("capi-details-section-metadata")).toBeNull();
-    expect(screen.getByTestId("capi-details-section-status")).toBeDefined();
+    const { rerender } = render(viewAt("1"));
+    const others = SECTIONS.filter((name) => name !== "metadata");
+
+    expect(screen.getByText("TypeError: the metadata failed").className).toBe("ErrorBoundary");
+    expect(sections()).toEqual(others);
+    expect(screen.getByTestId("capi-details-section-tree")).toBeDefined();
     expect(screen.getByText("the list")).toBeDefined();
-    expect(Common.logger.error).toHaveBeenCalledTimes(1);
+    // The inner boundary of the host logs nothing: React alone writes the error to the console of the frame.
+    expect(Common.logger.error).not.toHaveBeenCalled();
+
+    // What made the section fail is gone: at the same version of the Cluster the error stays, as at every render of
+    // the view, and a new version draws the section again.
+    if (metadata !== undefined) Renderer.Component.KubeObjectMeta.mockImplementation(metadata);
+    rerender(viewAt("1"));
+    expect(screen.getByText("TypeError: the metadata failed")).toBeDefined();
+    rerender(viewAt("2"));
+    expect(screen.queryByText("TypeError: the metadata failed")).toBeNull();
+    expect(sections()).toEqual([...SECTIONS]);
+  });
+
+  it("shows the error view of the host in the place of the view when what the sections share fails, leaves the list, and draws the view again once the Cluster has a new resourceVersion", () => {
+    const failing = (source: ClusterSource): ClusterSource => ({
+      ...source,
+      index: () => {
+        throw new TypeError("the index failed");
+      },
+    });
+
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const { rerender } = render(viewAt("1", failing));
+
+    expect(screen.getByText("TypeError: the index failed").className).toBe("ErrorBoundary");
+    expect(sections()).toEqual([]);
+    expect(screen.getByText("the list")).toBeDefined();
+    rerender(viewAt("1"));
+    expect(screen.getByText("TypeError: the index failed")).toBeDefined();
+    rerender(viewAt("2"));
+    expect(screen.queryByText("TypeError: the index failed")).toBeNull();
+    expect(sections()).toEqual([...SECTIONS]);
   });
 });
 
 describe("an error in the row Tree (SPEC-0005, P3)", () => {
-  it("shows the error page in the place of the row Tree alone, inside an error boundary of its own, and keeps the sections", () => {
+  it("shows the error view in the place of the row Tree alone, inside an error boundary of its own, and keeps the sections", () => {
     const objects = objectsOfStates(["healthy"]);
     const item = Renderer.Component.DrawerItem.getMockImplementation();
 
@@ -1580,7 +1614,6 @@ describe("an error in the row Tree (SPEC-0005, P3)", () => {
     expect(screen.queryByTestId("capi-details-section-tree")).toBeNull();
     expect(screen.getByTestId("capi-details-section-status")).toBeDefined();
     expect(screen.getByTestId("capi-details-section-metadata")).toBeDefined();
-    expect(Common.logger.error).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -1603,7 +1636,6 @@ describe("the states of a view of one Cluster (P25)", () => {
         namespace="freelens-capi-healthy"
         name="gone"
         host={{
-          extension: EXTENSION,
           openCluster: vi.fn(),
           openTree: vi.fn(),
           openMachine: vi.fn(),
@@ -1664,18 +1696,21 @@ describe("the states of a view of one Cluster (P25)", () => {
     ).toEqual([]);
   });
 
-  it("show a Cluster that its store holds after a refresh of the Clusters failed", () => {
+  it("show a Cluster that its store holds after a refresh of the Clusters failed, as it was last read, and say when and why in the row Freshness (P25, P26)", () => {
     const objects = objectsOfStates(["healthy"]);
+    const failure = { refused: false, message: "the list after the watch expired failed" };
 
-    viewOf(
-      sourceOf(objects, {
-        refreshes: { clusters: { refused: false, message: "the list after the watch expired failed" } },
-      }),
-      clusterOf(objects),
-    );
+    viewOf(sourceOf(objects, { refreshes: { clusters: failure } }), clusterOf(objects));
 
     expect(screen.getByTestId("capi-details-section-status")).toBeDefined();
     expect(screen.queryByTestId("capi-details-not-read")).toBeNull();
+    expect(
+      within(screen.getByTestId("capi-details-freshness"))
+        .getAllByTestId("capi-details-read-failure")
+        .map((read) => read.textContent),
+    ).toEqual([
+      `The Clusters could not be read again, at ${new Date(CAPTURE + 60_000).toISOString()}${failure.message}`,
+    ]);
   });
 });
 
@@ -1684,7 +1719,6 @@ describe("the panel in the details of the host (P16, P31)", () => {
     return render(
       <ClusterPanel
         object={object as unknown as Cluster}
-        extension={EXTENSION}
         openCluster={vi.fn()}
         openTree={vi.fn()}
         openMachine={vi.fn()}
@@ -1878,7 +1912,6 @@ describe("the panel in the details of the host, with the read of the providers (
     const view = render(
       <ClusterPanel
         object={cluster as unknown as Cluster}
-        extension={EXTENSION}
         openCluster={vi.fn()}
         openTree={vi.fn()}
         openMachine={vi.fn()}
@@ -2102,7 +2135,6 @@ describe("the row Tenant of a KamajiControlPlane (SPEC-0028, P17)", () => {
     render(
       <ClusterPanel
         object={clusterOf(objects) as unknown as Cluster}
-        extension={EXTENSION}
         openCluster={vi.fn()}
         openTree={vi.fn()}
         openMachine={vi.fn()}
@@ -2140,7 +2172,6 @@ describe("the row Tenant of a KamajiControlPlane (SPEC-0028, P17)", () => {
     render(
       <ClusterPanel
         object={clusterOf(objects) as unknown as Cluster}
-        extension={EXTENSION}
         openCluster={vi.fn()}
         openTree={vi.fn()}
         openMachine={vi.fn()}

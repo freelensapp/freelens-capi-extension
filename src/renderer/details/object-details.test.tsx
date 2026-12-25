@@ -38,7 +38,7 @@ import type { KubeObjectData } from "../../common/status/index";
 import type { ClusterTree, NodeStatus, ObjectNode, ReferenceNode } from "../../common/views/cluster-tree";
 import type { ContextIndex, ContextObjects } from "../../common/views/context";
 import type { Fact, NodeDetails } from "../../common/views/node-details";
-import type { MessageLinks, ViewHost } from "./cluster-details-v1beta2";
+import type { MessageLinks } from "./cluster-details-v1beta2";
 
 // The cases of SPEC-0005, "Tests", "Unit", `object-details.test.tsx` (P17): the details of each kind of node of the
 // trees of the fixtures rendered, each section where the details hold it, every fact in the form that its kind gives
@@ -123,18 +123,10 @@ interface Rendered {
 // for the sections that every view of a Machine shares (SPEC-0008, P1).
 function rendered(details: NodeDetails, view?: View): Rendered {
   const openNode = vi.fn<(node: string) => void>();
-  const viewHost: ViewHost = {
-    extension: EXTENSION,
-    openCluster: vi.fn(),
-    openTree: vi.fn(),
-    openMachine: vi.fn(),
-    openMachines: vi.fn(),
-  };
   const links: MessageLinks = { target: () => ({ form: "text" }), openCluster: vi.fn(), openNode };
   const { unmount } = render(
     <ObjectDetails
       details={details}
-      host={viewHost}
       links={links}
       openNode={openNode}
       {...(view === undefined ? {} : { machine: { index: view.context, objects: view.objects.tree?.providers } })}
@@ -500,7 +492,7 @@ describe("the details of a node (P17)", () => {
     expect(screen.queryByTestId("capi-node-section-metadata")).toBeNull();
   });
 
-  it("show the error page in a section that throws, keep the other sections, and leave the tree", async () => {
+  it("show the error view in a section that throws, keep the other sections, and leave the tree", async () => {
     const metadata = Renderer.Component.KubeObjectMeta.getMockImplementation();
 
     vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -554,6 +546,51 @@ describe("the details of a node (P17)", () => {
 
     expect(within(screen.getByTestId("capi-tree-details")).getByText("TypeError: the metadata failed")).toBeDefined();
     expect(within(screen.getByTestId("capi-tree")).getAllByRole("row").length).toBeGreaterThan(5);
+  });
+
+  it("draw a section that failed again once the object of its node has a new resourceVersion, and, for a node that is not read, once the tree says another thing of its read", () => {
+    const links: MessageLinks = { target: () => ({ form: "text" }), openCluster: vi.fn(), openNode: vi.fn() };
+    const shown = (details: NodeDetails) => <ObjectDetails details={details} links={links} openNode={vi.fn()} />;
+    // The details with a place that the section Place cannot read, so that this section alone fails.
+    const failing = (details: NodeDetails): NodeDetails =>
+      Object.defineProperty({ ...details }, "place", {
+        get: () => {
+          throw new TypeError("the place failed");
+        },
+      });
+    const failed = () => screen.queryByText("TypeError: the place failed") !== null;
+    const read = detailsOf(stateView("healthy"), MACHINE);
+    const at = (resourceVersion: string): NodeDetails => {
+      const node = read.node as ObjectNode;
+      const object = { ...node.object, metadata: { ...(node.object.metadata as { name: string }), resourceVersion } };
+
+      return { ...read, node: { ...node, object } };
+    };
+    const notRead = detailsOf(
+      stateView("deleting"),
+      "infrastructure.cluster.x-k8s.io/DevMachineTemplate/freelens-capi-deleting-md-0-gq8t7",
+    );
+
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const { rerender } = render(shown(failing(at("1"))));
+
+    expect(failed()).toBe(true);
+    expect(screen.getByTestId("capi-node-section-status")).toBeDefined();
+    rerender(shown(at("1")));
+    expect(failed()).toBe(true);
+    rerender(shown(at("2")));
+    expect(failed()).toBe(false);
+    expect(screen.getByTestId("capi-node-section-place")).toBeDefined();
+
+    expect(notRead.node.form).toBe("reference");
+    rerender(shown(failing(notRead)));
+    expect(failed()).toBe(true);
+    rerender(shown({ ...notRead }));
+    expect(failed()).toBe(true);
+    rerender(shown({ ...notRead, unread: { words: "Its kind could not be read.", messages: [] } }));
+    expect(failed()).toBe(false);
+    expect(screen.getByTestId("capi-node-section-place")).toBeDefined();
   });
 });
 

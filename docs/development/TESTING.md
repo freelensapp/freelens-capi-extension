@@ -68,8 +68,9 @@ that read a Secret, is tested by `test/request-checks.test.ts`, with those for
 a kind of Cluster API at `v1beta1` and those for the KubeadmConfigs (SPEC-0008,
 "Safety"), what they leave out of the errors because a step expects it, a
 refusal or a watch that a change of the network aborted, by
-`test/expected-refusals.test.ts`, and what they
-read of a definition, with a jsonpath and no schema, by
+`test/expected-refusals.test.ts`, what they read on the card of an installed
+extension, its version and its provenance, by `test/extension-cards.test.ts`,
+and what they read of a definition, with a jsonpath and no schema, by
 `test/definition-fields.test.ts` (SPEC-0028, "Safety", "Notes and deviations").
 The session of the two extensions together, with the Kamaji extension, runs
 with the others ("Continuous integration"), and so does the walk of the pass
@@ -83,8 +84,9 @@ What the walk decides is tested with no app: its catalog by
 `test/pre-review-read-only.test.ts`, what `settle` makes of the frames and of
 the scroll of a window before a screenshot by `test/pre-review-settle.test.ts`,
 on a fake window, and by `test/pre-review-settle-scroll.test.ts`, on a
-document of jsdom, and the tie of its catalog to the
-registrations of the extension by `src/renderer/index.test.tsx` (SPEC-0007,
+document of jsdom, what it reads of the error views of the host by
+`test/pre-review-error-views.test.ts`, on another, and the tie of its catalog to
+the registrations of the extension by `src/renderer/index.test.tsx` (SPEC-0007,
 "Tests", "Unit"). `pnpm test:real-project` runs the
 tests of the real tier, and `pnpm test:integration:real-project` the sessions
 of the real tier in Freelens dev ("Tests of the real tier").
@@ -990,7 +992,7 @@ outside the window. P12 lists those screenshots.
   the places opened on every state, through its one entry with the namespaces
   of every state. It lists the states that no walk reaches, each
   with the test that proves it, which its unit test reads. The cases of
-  `src/renderer/index.test.tsx` read the nineteen fields of the registrations
+  `src/renderer/index.test.tsx` read the twenty fields of the registrations
   from the extension that they build and fail on a field that the catalog does
   not know, on a registration with no entry and on an entry with no
   registration: a pull request that registers a view adds its entries. The
@@ -1010,7 +1012,11 @@ outside the window. P12 lists those screenshots.
 - **The readers**, in `integration/__tests__/pre-review-walk.ts` with the loop
   over the entries, take cells, rows, links, marks and widths from the frame,
   and change nothing that the page shows. A reader that read nothing, on an
-  entry that the catalog gives its rule, fails the check, "nothing read".
+  entry that the catalog gives its rule, fails the check, "nothing read". On
+  every entry they also read the error views of the host that the frame shows in
+  the place of a part, each a problem of the check of the errors, with the first
+  line of its error: an error is logged once, as it is caught, while its view
+  stays, so an entry can show one whose error came before it opened.
 - **The session**, `integration/__tests__/pre-review.tests.ts`, reads the theme
   of both frames, checks it when the run names one
   (`integration/__tests__/theme-shots.ts`, which the session of the tree
@@ -1037,8 +1043,9 @@ outside the window. P12 lists those screenshots.
   case set by a variable `TEST_PLANT_<NAME>`: `BORDER`, `EMPTY_CELL`,
   `RAW_DIGITS`, `TWO_LINES`, `PARTS_TOGETHER`, `NO_TOOLTIP`, `OVERFLOW`,
   `NO_EMPTY_STATE`, `MISSING_PART`, `EMPTY_ROW`, `NESTED_LINK`, `OVERLAP`,
-  `LOW_CONTRAST` (in `high-contrast`), `PAGE_ERROR`, `FAILED_REQUEST`,
-  `NO_RESET`, `WRITE` and `WRITE_CORE`, and, on the demo cluster, `NO_OUTLINE`
+  `LOW_CONTRAST` (in `high-contrast`), `PAGE_ERROR`, `ERROR_VIEW`,
+  `FAILED_REQUEST`, `NO_RESET`, `WRITE` and `WRITE_CORE`, and, on the demo
+  cluster, `NO_OUTLINE`
   and `NO_ENTER`. Each opens one entry and runs the readers and the functions of
   the checks on it twice: on the page as it is, where the words of the plant
   must not be found, and after the plant, a defect in the page on the element
@@ -1062,7 +1069,8 @@ outside the window. P12 lists those screenshots.
   the setup of the walk of the demo that their cases repeat, and not the wiring
   of the walk itself, which no case runs: `BORDER`, `EMPTY_CELL`,
   `RAW_DIGITS`, `TWO_LINES`, `PARTS_TOGETHER`, `NO_TOOLTIP`, `OVERFLOW`,
-  `PAGE_ERROR` and `FAILED_REQUEST` on the page of the Clusters in `default`,
+  `PAGE_ERROR`, `ERROR_VIEW` and `FAILED_REQUEST` on the page of the Clusters in
+  `default`,
   and `EMPTY_ROW`, `NESTED_LINK` and `OVERLAP` on the details of
   `freelens-capi-md`. Four have no case on the demo cluster: `NO_RESET`, whose
   check, the resize, runs under the command on the cluster of the definitions
@@ -1425,7 +1433,7 @@ keeps the limits that the next section gives, and 120 minutes for its job.
   back in a frame that is not loaded again, with no request of
   `kamaji.clastix.io` in between. It uninstalls the Kamaji extension at its end,
   also when a step failed, after which the list of the enabled extensions of
-  Freelens 2.1.0 is without it, so that no session after it sees it (SPEC-0028,
+  Freelens is without it, so that no session after it sees it (SPEC-0028,
   P18). The walk of the pass before a milestone review,
   `integration/__tests__/pre-review.tests.ts`, in the full scope alone, opens
   every entry of its catalog on that cluster in the theme of the profile, with
@@ -1540,11 +1548,13 @@ keeps the limits that the next section gives, and 120 minutes for its job.
   view, `src/renderer/`, the build that makes the extension that the sessions
   install, `vite.config.mjs` and `build/`, the unit tests of the sources left
   out, the tests of the real tier, and the sessions of the real tier and what
-  they import. A pull request that changes one of them is one whose branch may
-  need the real project, started by hand ("What runs when"). Its job of the
+  they import from their folder, file by file, which a unit test holds against
+  the sessions (`test/environment.test.ts`). A pull request that changes one of
+  them is one whose branch may need the real project, started by hand ("What
+  runs when"). Its job of the
   fixtures runs `pnpm e2e:fixtures:check` on the cluster of the definitions. Its
   job of the real project is a matrix of the releases of Freelens of the
-  integration tests, `v2.1.0` alone, each job with a real project of its own: it
+  integration tests, `v2.2.0` alone, each job with a real project of its own: it
   runs `pnpm e2e:cluster:up`, checks that `freelens-capi-md` reports
   `Available` `True`, runs `pnpm e2e:cluster:up` again, which resumes, then the
   tests of the real tier, `pnpm test:real-project`, within a quarter of an hour
@@ -2175,7 +2185,10 @@ it, and it follows these rules:
   which it makes and removes: no mark in the rows, and the line of the refusal,
   once, in the details and in the panel of the Machine in the details of the
   host, which it opens by their address over the page and closes by their close
-  icon, the list of the events of the namespace refused there as in case 12.
+  icon, the lists of the events refused there as in case 12: the details of the
+  host list the events of each namespace of the filter and, by a field selector,
+  those of their object alone, and the case waits for the refusal of every one
+  of those lists.
   The filter of case 17 and the panel of case 19 are the two places of the
   Machines that the session walks beside the page and its details (SPEC-0008,
   "Changes to the approved specs", SPEC-0007). Each of the four leaves out the

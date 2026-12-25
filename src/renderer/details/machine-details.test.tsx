@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { EXPECTED_MACHINES, MACHINE_STATES } from "../../../integration/__tests__/machine-expectations";
 import { TREE_CLUSTERS } from "../../../integration/__tests__/tree-expectations";
 import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
@@ -17,8 +17,6 @@ import { MACHINE_DETAIL_WORDS } from "../../common/views/words";
 import { publishPageSource } from "../reads/cluster-source";
 import { MachinePanel, MachineSections, MachineView, SourcedMachineView } from "./machine-details";
 import { ObjectDetails } from "./object-details";
-
-import type { Renderer as Extensions } from "@freelensapp/extensions";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { ClusterObject, KubeObjectData, MachineObject } from "../../common/status/index";
@@ -45,9 +43,12 @@ import type { MachineLinks, MachineSource } from "./machine-details";
 // of the set among them, and the targets of their links different; and the states of a view of one Machine. What the
 // sections hold is the case of `machine-details.test.ts`; these cases render it.
 
-const EXTENSION = new Renderer.LensExtension({
-  name: "@freelensapp/capi-extension",
-}) as unknown as Extensions.LensExtension;
+// The function of the details of a Machine, as its view imports it, which a case makes give what throws.
+vi.mock("../../common/views/machine-details", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../common/views/machine-details")>();
+
+  return { ...actual, machineDetailsOf: vi.fn(actual.machineDetailsOf) };
+});
 
 const HEALTHY = "freelens-capi-healthy";
 const WORKER = `${HEALTHY}-md-0-m9x7h-m5gtb-2xxxg`;
@@ -162,7 +163,6 @@ function sourceOf(view: View, reads: ReadsState = view.objects.reads): MachineSo
 
 function hostOf() {
   return {
-    extension: EXTENSION,
     openCluster: vi.fn<ViewHost["openCluster"]>(),
     openTree: vi.fn<ViewHost["openTree"]>(),
     openMachine: vi.fn<ViewHost["openMachine"]>(),
@@ -193,7 +193,6 @@ function sections(row: MachineRow, details: MachineDetails, links: MachineLinks 
       <MachineSections
         details={details}
         row={row}
-        host={hostOf()}
         links={links}
         place={true}
         providers={{ lines: [], readOnce: undefined }}
@@ -316,7 +315,6 @@ describe("the sections of the details of a Machine (SPEC-0008, The details, P1)"
         <MachineSections
           details={details}
           row={row}
-          host={hostOf()}
           links={linksOf()}
           place={false}
           providers={{ lines: [], readOnce: undefined }}
@@ -344,7 +342,7 @@ describe("the sections of the details of a Machine (SPEC-0008, The details, P1)"
     ).toBe("WaitingForPreTerminateHook, in progress");
   });
 
-  it("keep every other section when one throws as it renders, the error page in its place alone", () => {
+  it("keep every other section when one throws as it renders, the error view in its place alone, and draw it again once the Machine has a new resourceVersion", () => {
     const view = stateView("healthy");
     const { row, details } = machineOf(view, CONTROL_PLANE);
     const versions = Object.defineProperty({ ...details.versions }, "wanted", {
@@ -352,9 +350,26 @@ describe("the sections of the details of a Machine (SPEC-0008, The details, P1)"
         throw new TypeError("the versions failed");
       },
     });
+    // The same Machine in another object, at a version.
+    const at = (resourceVersion: string) => ({
+      ...details.machine,
+      metadata: { ...details.machine.metadata, resourceVersion },
+    });
+    const sectionsAt = (shown: MachineDetails) => (
+      <div data-testid="the-sections">
+        <MachineSections
+          details={shown}
+          row={row}
+          links={linksOf()}
+          place={true}
+          providers={{ lines: [], readOnce: undefined }}
+        />
+      </div>
+    );
 
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    sections(row, { ...details, versions });
+
+    const { rerender } = render(sectionsAt({ ...details, machine: at("1"), versions }));
 
     expect(screen.getByText("TypeError: the versions failed")).toBeDefined();
     expect(sectionIds()).toEqual([
@@ -367,7 +382,12 @@ describe("the sections of the details of a Machine (SPEC-0008, The details, P1)"
       "capi-machine-section-gates",
       "capi-details-section-conditions",
     ]);
-    expect(Common.logger.error).toHaveBeenCalledTimes(1);
+    // What made the section fail is gone: the error stays at the same version of the Machine, and not at a new one.
+    rerender(sectionsAt({ ...details, machine: at("1") }));
+    expect(screen.getByText("TypeError: the versions failed")).toBeDefined();
+    rerender(sectionsAt({ ...details, machine: at("2") }));
+    expect(screen.queryByText("TypeError: the versions failed")).toBeNull();
+    expect(sectionIds()).toContain("capi-machine-section-versions");
   });
 
   it("say in the Place a Cluster that the view did not read as text, Not read with why, and one that its namespace does not hold with why alone, an owner not read with the answer of the cluster, and one still loading with the spinner", () => {
@@ -1169,7 +1189,6 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
       const panel = render(
         <MachinePanel
           object={object}
-          extension={EXTENSION}
           openCluster={panelHost.openCluster}
           openTree={panelHost.openTree}
           openMachine={panelHost.openMachine}
@@ -1208,7 +1227,6 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
       const tree = render(
         <ObjectDetails
           details={nodeDetails(view, machine)}
-          host={hostOf()}
           links={{ ...NO_MESSAGE_LINKS, openNode }}
           openNode={openNode}
           machine={{ index: view.context, objects: view.objects.tree?.providers }}
@@ -1284,6 +1302,87 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
     // No API of Machines is registered in this case, so neither view built a store: each started a read of its own,
     // which waits for the host.
     expect(builtNow()).toBe(before);
+  });
+});
+
+// The error boundary of the host around the view of one Machine and around its metadata, as in the view of a Cluster
+// (SPEC-0004, P15): the stub draws its error view as the text of the error.
+describe("an error in the view of one Machine", () => {
+  // The view of the worker of `healthy` at a version, in a new object with its `uid` each time, as the store of the host
+  // replaces it, with what stands around the details.
+  function viewAt(resourceVersion: string) {
+    const view = stateView("healthy", (objects) => {
+      for (const object of objects) {
+        if (object.kind !== "Machine" || object.metadata.name !== WORKER) continue;
+        object.metadata.uid = "the-worker";
+        object.metadata.resourceVersion = resourceVersion;
+      }
+    });
+
+    return (
+      <>
+        <MachineView source={sourceOf(view)} namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={true} />
+        <p>the list</p>
+      </>
+    );
+  }
+
+  const shown = () => sectionIds(screen.getByTestId("capi-machine-details-view"));
+
+  it("shows the error view of the host in the place of the metadata alone, leaves the other sections, and draws the metadata again once the Machine has a new resourceVersion", () => {
+    const metadata = Renderer.Component.KubeObjectMeta.getMockImplementation();
+
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    Renderer.Component.KubeObjectMeta.mockImplementation(() => {
+      throw new TypeError("the metadata failed");
+    });
+    onTestFinished(() => {
+      if (metadata !== undefined) Renderer.Component.KubeObjectMeta.mockImplementation(metadata);
+    });
+
+    const { rerender } = render(viewAt("1"));
+
+    expect(screen.getByText("TypeError: the metadata failed").className).toBe("ErrorBoundary");
+    expect(shown()).toContain("capi-details-section-status");
+    expect(shown()).not.toContain("capi-details-section-metadata");
+
+    // What made the metadata fail is gone: the error stays at the same version of the Machine, and not at a new one.
+    if (metadata !== undefined) Renderer.Component.KubeObjectMeta.mockImplementation(metadata);
+    rerender(viewAt("1"));
+    expect(screen.getByText("TypeError: the metadata failed")).toBeDefined();
+    rerender(viewAt("2"));
+    expect(screen.queryByText("TypeError: the metadata failed")).toBeNull();
+    expect(shown()).toContain("capi-details-section-metadata");
+  });
+
+  it("shows the error view of the host in the place of the view when what the sections share fails, leaves the list, and draws the view again once the Machine has a new resourceVersion", () => {
+    const detailsOf = vi.mocked(machineDetailsOf);
+    const real = detailsOf.getMockImplementation() as typeof machineDetailsOf;
+
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    detailsOf.mockImplementation((...inputs) =>
+      Object.defineProperty({ ...real(...inputs) }, "certificates", {
+        get: () => {
+          throw new TypeError("the sections failed");
+        },
+      }),
+    );
+    onTestFinished(() => {
+      detailsOf.mockImplementation(real);
+    });
+
+    const { rerender } = render(viewAt("1"));
+
+    expect(screen.getByText("TypeError: the sections failed").className).toBe("ErrorBoundary");
+    expect(shown()).toEqual([]);
+    expect(screen.getByText("the list")).toBeDefined();
+
+    detailsOf.mockImplementation(real);
+    rerender(viewAt("1"));
+    expect(screen.getByText("TypeError: the sections failed")).toBeDefined();
+    rerender(viewAt("2"));
+    expect(screen.queryByText("TypeError: the sections failed")).toBeNull();
+    expect(shown()).toContain("capi-details-section-status");
   });
 });
 
@@ -1385,6 +1484,89 @@ describe("the states of a view of one Machine (SPEC-0008, The states that are no
     expect(again).not.toContain("Reading them takes");
   });
 
+  it("shows a Machine that its store holds after a refresh of the Machines failed, as it was last read, and says when and why in the row Freshness, until they are read again (SPEC-0004, P25, P26)", () => {
+    const view = stateView("healthy");
+    const source = sourceOf(view);
+    const key = source.machines().key ?? "";
+    const clusters = source.clusters().key ?? "";
+    const group = "cluster.x-k8s.io";
+    const kinds = () =>
+      [
+        { key, kind: "Machine", noun: "Machines", feeds: "rows", group, resource: "machines" },
+        { key: clusters, kind: "Cluster", noun: "Clusters", feeds: "clusters", group, resource: "clusters" },
+      ] satisfies ReturnType<MachineSource["kinds"]>;
+    const holding = (holds: object, of = key): MachineSource => ({
+      ...source,
+      kinds,
+      reads: {
+        ...source.reads,
+        kinds: { ...source.reads.kinds, [of]: { ...source.reads.kinds[of], ...holds } } as ReadsState["kinds"],
+      },
+    });
+    const failure = { refused: false, message: "the list after the watch expired failed" };
+    const at = CAPTURE + 60_000;
+    const shownBy = (each: MachineSource) => (
+      <MachineView source={each} namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={true} />
+    );
+    const { rerender } = render(shownBy(holding({})));
+    const shown = wordsOf(screen.getByTestId("capi-machine-details-view"), ["capi-details-section-status"]);
+
+    expect(screen.queryByTestId("capi-details-freshness")).toBeNull();
+
+    rerender(shownBy(holding({ refreshHold: { namespaces: [HEALTHY], failures: [failure], at } })));
+
+    expect(screen.getAllByTestId("capi-details-read-failure")).toHaveLength(1);
+    expect(valueOf("capi-details-freshness")).toBe(
+      `The Machines could not be read again, at ${new Date(at).toISOString()}${failure.message}`,
+    );
+    expect(wordsOf(screen.getByTestId("capi-machine-details-view"), ["capi-details-section-status"])).toEqual(shown);
+    expect(screen.queryByTestId("capi-details-gone")).toBeNull();
+    expect(screen.queryByTestId("capi-details-not-read")).toBeNull();
+
+    // Not a refresh of another namespace, nor a load, which was that of another namespace since this Machine is found,
+    // nor a refresh of a kind of its context, which the sections that need the kind say.
+    rerender(shownBy(holding({ refreshHold: { namespaces: ["another"], failures: [failure], at } })));
+    expect(screen.queryByTestId("capi-details-freshness")).toBeNull();
+    rerender(shownBy(holding({ loadHold: { namespaces: [HEALTHY, "another"], failures: [failure] } })));
+    expect(screen.queryByTestId("capi-details-freshness")).toBeNull();
+    rerender(shownBy(holding({ refreshHold: { namespaces: [HEALTHY], failures: [failure], at } }, clusters)));
+    expect(screen.queryByTestId("capi-details-freshness")).toBeNull();
+  });
+
+  it("says that the Machines of a namespace could not be read of a Machine that it showed before, never that it is not there any more (SPEC-0004, P25)", () => {
+    const view = stateView("healthy");
+    const source = sourceOf(view);
+    const key = source.machines().key ?? "";
+    const failure = { refused: false, message: "the server was unable to return a response in the time allotted" };
+    const held: MachineSource = {
+      ...source,
+      machines: () => ({ key, items: [] }),
+      reads: {
+        ...source.reads,
+        kinds: {
+          ...source.reads.kinds,
+          [key]: { ...source.reads.kinds[key], loadHold: { namespaces: [HEALTHY], failures: [failure] } },
+        } as ReadsState["kinds"],
+      },
+    };
+    const { rerender } = render(
+      <MachineView source={source} namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={true} />,
+    );
+
+    expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
+    rerender(<MachineView source={held} namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={true} />);
+
+    expect(screen.queryByTestId("capi-details-gone")).toBeNull();
+    expect(screen.getByTestId("capi-details-not-read").textContent).toBe(
+      `The Machines of the namespace ${HEALTHY} could not be read${failure.message}`,
+    );
+
+    // Read again, it is shown again.
+    rerender(<MachineView source={source} namespace={HEALTHY} name={WORKER} host={hostOf()} metadata={true} />);
+    expect(screen.getByTestId("capi-details-health").textContent).toBe("Healthy");
+    expect(screen.queryByTestId("capi-details-not-read")).toBeNull();
+  });
+
   it("holds nothing of one Machine for the next: the copy control offers the copy of a provider ID that was not copied, and offers it again a few seconds after a copy", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(CAPTURE);
@@ -1455,7 +1637,6 @@ describe("the states of a view of one Machine (SPEC-0008, The states that are no
               references: { ...details.machine.references, bootstrap: undefined, infrastructure: undefined },
             },
           }}
-          host={hostOf()}
           links={NO_MESSAGE_LINKS}
           openNode={openNode}
           machine={{ index: view.context, objects: objects?.() ?? view.objects.tree?.providers }}
@@ -1581,7 +1762,6 @@ describe("the states of a view of one Machine (SPEC-0008, The states that are no
     const node = (name: string) => (
       <ObjectDetails
         details={nodeDetails(view, name)}
-        host={hostOf()}
         links={NO_MESSAGE_LINKS}
         openNode={() => undefined}
         machine={{ index: view.context, objects: view.objects.tree?.providers }}

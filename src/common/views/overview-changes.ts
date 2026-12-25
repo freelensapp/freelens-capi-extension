@@ -48,14 +48,12 @@ export interface EvaluatedCluster {
 // host, "a warning after 10m"; or, for an activity that has no threshold, Blocked, Unknown or Paused, its state and
 // that it has none.
 export type ChangeThreshold =
-  | { readonly state: "threshold"; readonly seconds: number }
-  | { readonly state: "none"; readonly words: string };
+  { readonly state: "threshold"; readonly seconds: number } | { readonly state: "none"; readonly words: string };
 
 // The cell Through (P9): the part that makes the activity hold, which opens the tree of the Cluster at its node; or N/A,
 // with where the model reads the activity on the Cluster itself.
 export type ChangeThrough =
-  | { readonly state: "part"; readonly part: ObjectIdentity }
-  | { readonly state: "cluster"; readonly from: string };
+  { readonly state: "part"; readonly part: ObjectIdentity } | { readonly state: "cluster"; readonly from: string };
 
 export interface ChangeRow {
   // The identity of the row: the Cluster and its activity.

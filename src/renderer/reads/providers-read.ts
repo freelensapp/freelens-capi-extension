@@ -85,7 +85,8 @@ export function providerDeploymentApi(): Renderer.K8sApi.KubeApi<ProviderDeploym
   });
   const watchUrlOfHost = api.getWatchUrl.bind(api);
 
-  api.getWatchUrl = (namespace, query = {}) => watchUrlOfHost(namespace, { ...query, labelSelector: PROVIDER_LABEL });
+  api.getWatchUrl = (namespace, query = {}, resourceVersionKey) =>
+    watchUrlOfHost(namespace, { ...query, labelSelector: PROVIDER_LABEL }, resourceVersionKey);
   return api;
 }
 
@@ -468,12 +469,8 @@ export class ProvidersRead implements ReadsListener {
     this.#dispatch({ type: "refresh-failed", kind: this.#keyOf(store), failure: failureOf(error), at: this.#now() });
   }
 
-  reloadStarted(store: ReadStore): void {
-    this.#dispatch({ type: "reload-started", kind: this.#keyOf(store) });
-  }
-
-  reloadEnded(store: ReadStore): void {
-    this.#dispatch({ type: "reload-ended", kind: this.#keyOf(store) });
+  refreshRecovered(store: ReadStore): void {
+    this.#dispatch({ type: "refresh-recovered", kind: this.#keyOf(store) });
   }
 }
 

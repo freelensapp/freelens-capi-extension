@@ -2,6 +2,7 @@ import { autorun, observable, runInAction } from "mobx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { host } from "../../../test/freelens-extensions";
 import {
+  APIS,
   DEFINITIONS,
   FakeStore,
   KAMAJI_CONTROL_PLANES,
@@ -22,8 +23,8 @@ import type { KindDescriptor } from "../../common/views/read-state";
 import type { HostStore } from "./store-adapter";
 
 // The reads of a page through the adapters of its stores, with the context of the frame (SPEC-0004, P25, P34): the
-// cases of `read-state.test.ts` that concern when the page reads the context of the frame and the runs of `isLoading`
-// of a store, which the pure state receives in its events.
+// cases of `read-state.test.ts` that concern when the page reads the context of the frame and the errors of a reload of
+// a store, which the pure state receives in its events.
 
 type HostObject = Renderer.K8sApi.KubeObject;
 
@@ -72,18 +73,16 @@ function context(): TestContext {
   });
 }
 
-// A store of the host whose load the test ends, and whose `isLoading` the test sets, as a reload sets it.
+// A store of the host whose load the test ends.
 function hostStore(apiBase: string) {
-  const state = observable({ isLoading: false });
   let finish: (() => void) | undefined;
   const store = {
     api: { isNamespaced: true, apiBase, kind: "Kind", apiVersionWithGroup: "cluster.x-k8s.io/v1beta2" },
     isLoaded: true,
     failedLoading: false,
     contextItems: [],
-    get isLoading() {
-      return state.isLoading;
-    },
+    isLoading: false,
+    loadErrors: [],
     getByPath: () => undefined,
     loadAll: vi.fn(
       (_opts?: Renderer.K8sApi.KubeObjectStoreLoadAllParams) =>
@@ -95,22 +94,17 @@ function hostStore(apiBase: string) {
     finishLoad() {
       finish?.();
     },
-    setLoading(loading: boolean) {
-      runInAction(() => {
-        state.isLoading = loading;
-      });
-    },
   };
 
   return store;
 }
 
-function adapterOf(reads: PageReads, store: ReturnType<typeof hostStore>) {
+function adapterOf(reads: PageReads, store: ReturnType<typeof hostStore> | FakeStore) {
   return reads.adapterOf(store as unknown as HostStore<HostObject>);
 }
 
 // A kind as the notices name it, under the key of its store.
-function keyed(descriptor: KindDescriptor, store: ReturnType<typeof hostStore>): KindDescriptor & { key: string } {
+function keyed(descriptor: KindDescriptor, store: Parameters<typeof storeKey>[0]): KindDescriptor & { key: string } {
   return { ...descriptor, key: storeKey(store) };
 }
 
@@ -270,59 +264,66 @@ describe("the stores of the page (P19)", () => {
 });
 
 describe("a reload that the store starts on its own (P25)", () => {
+  // The reload of the watch after a 410 fails, once the load of the page has ended.
   async function refreshFailed() {
-    const frame = context();
     const reads = new PageReads(
-      frame,
+      context(),
       () => 1,
       () => 5000,
     );
-    const store = hostStore(MACHINES.apiBase);
+    const store = new FakeStore(APIS.machines);
     const adapter = adapterOf(reads, store);
-    const load = adapter.loadAll({ namespaces: ["a", "b"], reqInit: {}, onLoadFailure: vi.fn() });
+    const failure = new Error("Failed to load", { cause: new Error("socket hang up") });
 
-    store.finishLoad();
-    await load;
+    await adapter.loadAll({ namespaces: ["a", "b"], reqInit: {}, onLoadFailure: vi.fn() });
     adapter.subscribe({ abortController: new AbortController(), onLoadFailure: vi.fn() });
+    store.failReload(failure);
 
-    const subscribed = store.subscribe.mock.calls[0][0];
-
-    // The reload of the watch after a 410 fails.
-    store.setLoading(true);
-    subscribed?.onLoadFailure?.(new Error("Failed to load", { cause: new Error("socket hang up") }));
-    store.setLoading(false);
-
-    return { reads, store, subscribed };
+    return { reads, store, adapter, failure };
   }
 
-  it("that fails holds the kind back, with the notice of its refresh", async () => {
-    const { reads, store } = await refreshFailed();
+  it("that fails holds the kind back, with the notice of its refresh, also while the store tries it again", async () => {
+    const { reads, store, failure } = await refreshFailed();
+    const notice = { title: "The Machines could not be read again, at {time}", at: 5000 };
 
     expect(namespaceRead(reads.state, storeKey(store), "a").state).toBe("held");
-    expect(listNotices(reads.state, NO_CLUSTERS, [keyed(MACHINES, store)], 1).overList[0]).toMatchObject({
-      title: "The Machines could not be read again, at {time}",
-      at: 5000,
-    });
+    expect(listNotices(reads.state, NO_CLUSTERS, [keyed(MACHINES, store)], 1).overList).toMatchObject([notice]);
+
+    store.failReloadAgain(failure);
+    expect(namespaceRead(reads.state, storeKey(store), "a").state).toBe("held");
+    expect(listNotices(reads.state, NO_CLUSTERS, [keyed(MACHINES, store)], 1).overList).toMatchObject([notice]);
   });
 
-  it("that ends with no failure, seen through isLoading while no load of the layout runs, releases the kind", async () => {
+  it("that works when the store tries it again releases the kind and ends its notice", async () => {
     const { reads, store } = await refreshFailed();
 
-    store.setLoading(true);
-    store.setLoading(false);
+    store.recoverReload();
 
     expect(namespaceRead(reads.state, storeKey(store), "a").state).toBe("read");
+    expect(namespaceRead(reads.state, storeKey(store), "b").state).toBe("read");
     expect(listNotices(reads.state, NO_CLUSTERS, [keyed(MACHINES, store)], 1).overList).toEqual([]);
   });
 
-  it("that fails again keeps the kind back and the notice", async () => {
-    const { reads, store, subscribed } = await refreshFailed();
+  it("that fails again while a load of the page runs still holds the kind back once that load has ended, until it works", async () => {
+    const { reads, store, adapter, failure } = await refreshFailed();
+    const notices = () => listNotices(reads.state, NO_CLUSTERS, [keyed(MACHINES, store)], 1).overList;
 
-    store.setLoading(true);
-    subscribed?.onLoadFailure?.(new Error("Failed to load", { cause: new Error("socket hang up") }));
-    store.setLoading(false);
+    store.holdLoads = true;
 
+    const load = adapter.loadAll({ namespaces: ["a", "b"], reqInit: {}, onLoadFailure: vi.fn() });
+
+    store.failReloadAgain(failure);
+    store.finishLoads();
+    await load;
+
+    // The tries after that load add nothing to the errors of the store, which has this one already.
+    store.failReloadAgain(failure);
     expect(namespaceRead(reads.state, storeKey(store), "a").state).toBe("held");
+    expect(notices()).toMatchObject([{ title: "The Machines could not be read again, at {time}", at: 5000 }]);
+
+    store.recoverReload();
+    expect(namespaceRead(reads.state, storeKey(store), "a").state).toBe("read");
+    expect(notices()).toEqual([]);
   });
 });
 

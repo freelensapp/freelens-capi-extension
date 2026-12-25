@@ -6,11 +6,13 @@ import { describe, expect, it } from "vitest";
 import { CATALOG, entryName, shotName } from "../e2e/scripts/pre-review-catalog.mts";
 import { parseArguments, reportRunOf, sessionsClosing, sessionsOf } from "../e2e/scripts/pre-review-command.mts";
 import {
+  admitsFreelens,
   checkRows,
   cleanLine,
   closingRecord,
   decisionsOf,
   delegationSection,
+  FREELENS_RELEASE,
   factsOfRuns,
   RULE_SENTENCES,
   SAME_PICTURE_SENTENCE,
@@ -35,7 +37,7 @@ const FACTS: RunFacts = {
   milestone: "M1",
   extension: { version: "0.1.0", commit: "0123456789abcdef0123456789abcdef01234567", clean: true },
   built: "built",
-  freelens: { version: "2.1.0", tag: "v2.1.0", commit: "c4700f9", v210: true },
+  freelens: { version: "2.2.0", tag: "v2.2.0", commit: "29ebe74", atRelease: true },
   themes: ["freelens-dark", "freelens-light"],
   sizes: { "freelens-dark definitions": "all", "freelens-light definitions": "base" },
   asked: ["freelens-dark definitions", "freelens-light definitions"],
@@ -439,7 +441,7 @@ describe("the facts that the walks recorded of their runs (P13, P14)", () => {
     });
     expect(factsOfRuns([{ ...run, built: "built" }], head).built).toBe("built");
     expect(factsOfRuns([run, { ...run, clean: false }], head).clean).toBe(false);
-    expect(factsOfRuns([run], head).freelens).toEqual({ version: "unknown", commit: "unknown", v210: false });
+    expect(factsOfRuns([run], head).freelens).toEqual({ version: "unknown", commit: "unknown", atRelease: false });
   });
 
   it("refuse walks of a commit that is not the one of the checkout, whose specs and catalog the report reads", () => {
@@ -690,15 +692,42 @@ describe("the rows of a cluster that a first form asked and could not bring up (
   });
 });
 
+describe("the release of Freelens of the pass (P14, P17)", () => {
+  // `engines.freelens` is `^2.2.0`, of which Freelens reads the major and the minor: 2.2 and every later 2.x.
+  it.each([
+    ["2.1.0", false],
+    ["2.1.9", false],
+    ["2.2.0", true],
+    ["2.2.1", true],
+    ["2.3.0-0", true],
+    ["2.3.1", true],
+    ["2.10.0", true],
+    ["1.9.0", false],
+    ["3.0.0", false],
+    ["3.2.0", false],
+    ["", false],
+    ["unknown", false],
+  ])("has engines.freelens admit %j: %j", (version, admitted) => {
+    expect(admitsFreelens(version)).toBe(admitted);
+  });
+
+  it("is named in the head with a commit that is that of its tag", () => {
+    const { text } = writeReport(FACTS, [held("freelens-dark"), held("freelens-light")], [], PATHS, SMALL);
+
+    expect(FREELENS_RELEASE).toBe(FACTS.freelens.tag);
+    expect(text).toContain("- Freelens: 2.2.0, v2.2.0 at 29ebe74, the commit of the tag v2.2.0; Freelens dev");
+  });
+});
+
 describe("the report (P14, P16)", () => {
-  it("write the head from the facts of a run, with a tree that was not clean, a walk that attached, dist/ found built and a commit that is not that of v2.1.0", () => {
+  it("write the head from the facts of a run, with a tree that was not clean, a walk that attached, dist/ found built and a commit that is not that of the release", () => {
     const { text } = writeReport(
       {
         ...FACTS,
         extension: { ...FACTS.extension, clean: false },
         built: "found",
         attached: "http://127.0.0.1:9223",
-        freelens: { version: "2.1.0", tag: undefined, commit: "abcdef0", v210: false },
+        freelens: { version: "2.2.0", tag: undefined, commit: "abcdef0", atRelease: false },
       },
       [held("freelens-dark"), held("freelens-light")],
       [],
@@ -709,7 +738,7 @@ describe("the report (P14, P16)", () => {
     expect(text).toContain("with changes that are in no commit");
     expect(text).toContain("found built, and not checked");
     expect(text).toContain("attached at http://127.0.0.1:9223, an application that the command did not start");
-    expect(text).toContain("not the commit of the tag v2.1.0");
+    expect(text).toContain("- Freelens: 2.2.0, no tag at abcdef0, not the commit of the tag v2.2.0; Freelens dev");
     expect(text).toContain("- Themes walked: 2, freelens-dark, freelens-light");
   });
 
