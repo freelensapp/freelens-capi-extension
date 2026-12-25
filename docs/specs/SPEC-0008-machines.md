@@ -2251,7 +2251,7 @@ in a light theme; the others ran after it ("The planted runs", above).
     that the reload emptied. A view of one Machine ("One way into the details")
     still finds its Machine and shows it as it was last read, and the row
     Freshness of its Status says that the Machines could not be read again, when
-    and why, until a read of them ends with no failure, as the details of a
+    and why, until the reload works or a load of them ends, as the details of a
     Cluster say it of the Clusters (SPEC-0004, P25, P26). The kinds of the
     context of the Machine stay said in the sections that need them, and the
     tree says a kind held back in its notices;
@@ -2259,6 +2259,7 @@ in a light theme; the others ran after it ("The planted runs", above).
     said in the words of SPEC-0004, P25, as "A Machine that is not there any
     more", above, decides. The view had said of it that it was not there any
     more, which only a namespace that was read can tell;
-  - the boundaries of the details and of their sections are the one of the host,
-    keyed by the version of the Machine, a string (SPEC-0001, "Notes and
-    deviations").
+  - the boundaries of the details and of their sections are the one of the host
+    (SPEC-0001, "Notes and deviations"). That of the drawer keeps the address of
+    the Machine as its key; those of the view and of its sections, keyed by the
+    Machine until now, take its version, a string.

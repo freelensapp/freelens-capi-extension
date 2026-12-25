@@ -4094,7 +4094,10 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
     node are those of the host, with the keys that they had, so a part that
     throws shows the error view of the host in its place, under the header of
     the page or in the drawer alone, and the refresh of the header draws the
-    tree again (SPEC-0001, "Notes and deviations");
+    tree again (SPEC-0001, "Notes and deviations"). The sections of the details
+    of a node, keyed by its object until now, take a string: the version of the
+    object, or, for a node that was not read, its identity with what the tree
+    says of its read;
   - for P17, `hideDetails` takes `kube-details` out of the address, where at
     `v2.1.0` it left the parameter there with an empty value
     (freelens:get-details-url.injectable.ts:24-30): the page reads the value, so

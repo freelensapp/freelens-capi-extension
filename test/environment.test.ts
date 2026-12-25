@@ -172,6 +172,7 @@ import {
   selects,
 } from "../e2e/scripts/states.mts";
 import { parseDocuments, plainAllowed, stringifyDocuments } from "../e2e/scripts/yaml.mts";
+import { REAL_PROJECT_SESSIONS } from "../vitest.integration.config";
 
 import type {
   CapturesTier,
@@ -7264,6 +7265,20 @@ const GATED_WORKFLOWS: Readonly<Record<string, { time: string; held: string }>> 
   "test-environment.yaml": { time: "17 7", held: "fixtures" },
 };
 
+// The folder of the sessions of the integration tests, which the paths of a workflow name file by file.
+const SESSIONS_FOLDER = "integration/__tests__";
+
+// A file of that folder and those that it imports from it, through what they import in turn. The rest of what a session
+// imports is in folders that the paths of the workflow name whole.
+function withImports(file: string, found = new Set<string>()): Set<string> {
+  if (found.has(file)) return found;
+  found.add(file);
+  for (const [, name] of readFileSync(join(root, file), "utf8").matchAll(/ from "\.\/([^"]+)";$/gm)) {
+    withImports(`${SESSIONS_FOLDER}/${name}.ts`, found);
+  }
+  return found;
+}
+
 // The commit and the id of the run of the cases of the gate.
 const GATE_COMMIT = "0123456789abcdef0123456789abcdef01234567";
 const GATE_RUN_ID = "20000000002";
@@ -7634,6 +7649,13 @@ describe("the workflows of the long suites", () => {
     expect(workflowKeys(jobs.get("real-project")?.block ?? []).get("if")?.value).toBe(
       "${{ needs.night.outputs.run == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}",
     );
+  });
+
+  it("start the test environment on a pull request that changes a session of the real tier or a file that one imports from the folder of the sessions, and name no other file of it", () => {
+    const named = [...workflowOf("test-environment.yaml").matchAll(/^ {6}- (integration\/__tests__\/\S+)$/gm)];
+    const imported = new Set(REAL_PROJECT_SESSIONS.flatMap((session) => [...withImports(session)]));
+
+    expect(named.map(([, path]) => path).sort()).toEqual([...imported].sort());
   });
 
   it("gate the runs of their schedule by the commit: two entries at one hour, that of every day but Monday and that of Monday, a first job that may read the runs and nothing else, that job and its step under no condition, its script a literal block, given the token and the entry that started the run, every other job needing that job and reading what it decided, the job that it holds back running when it says so and on no other condition, no job that lets the run pass when it fails, and no defaults for the steps, of the workflow or of a job", () => {

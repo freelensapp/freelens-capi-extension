@@ -5052,7 +5052,9 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   - the first check of P9, no error of the page, also reads the error views of the host that the frame shows, found by
     their class, `ErrorBoundary` (freelens:packages/ui-components/error-boundary/src/error-boundary.tsx:96-120 at
     `v2.2.0`): an error is logged once, as it is caught, while its view stays, so an entry can show one whose error came
-    before it opened;
+    before it opened. Their reading has a unit test, `pre-review-error-views.test.ts`, on the markup of that file, and a
+    plant, `ERROR_VIEW` ("Seen failing"), which puts such a view in the page of the Clusters and logs no error: it is
+    still to be seen failing in Freelens;
   - the install of the sessions, written again for the cards of the Extensions page, ends its wait on "Failed to load"
     too, and fails the check as for Incompatible: what the host could not load is the code of the checkout under review.
     Until then such a checkout was a failure of the environment, once the time for Enabled was out (P16).

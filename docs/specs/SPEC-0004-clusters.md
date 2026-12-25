@@ -3161,8 +3161,11 @@ No question is open.
     reports the failure once, keeps it in `loadErrors` and tries again until a
     read succeeds, which takes it out
     (freelens:kube-object.store.ts:739-758, 788-847, 888-921). So the adapter
-    says that a refresh recovered once the failure that its subscription
-    reported is in that list no longer, and a run of `isLoading` says nothing;
+    says that a refresh recovered once none of the failures that its
+    subscription reported, at most one at a time for each watch of the store, is
+    left in that list and no load of the store runs. The end of the subscription
+    takes them out too (:788-799) and is no recovery: the adapter knows it by
+    the abort of the controller, which it makes when the caller gives none;
   - such a reload replaces the objects only when it succeeds
     (kube-object.store.ts:749-756, 813-818), where at `v2.1.0` it emptied the
     kind or the namespace of its watch: the rows stay in the list, under the
@@ -3174,8 +3177,8 @@ No question is open.
     takes as the proof that its namespace was read, can be one that a later
     reload could not read again: the details and the panel show it as it was last
     read, and their row Freshness says that the Clusters could not be read again,
-    when and why, until a read of them ends with no failure (P25, P26). A load of
-    the Clusters that failed stays left out there, being that of another
+    when and why, until the reload works or a load of them ends (P25, P26). A
+    load of the Clusters that failed stays left out there, being that of another
     namespace;
   - for P19, the layout draws its mark for the failures of the loads from
     `loadErrors` of the stores that it subscribes

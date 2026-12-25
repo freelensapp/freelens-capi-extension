@@ -68,8 +68,9 @@ that read a Secret, is tested by `test/request-checks.test.ts`, with those for
 a kind of Cluster API at `v1beta1` and those for the KubeadmConfigs (SPEC-0008,
 "Safety"), what they leave out of the errors because a step expects it, a
 refusal or a watch that a change of the network aborted, by
-`test/expected-refusals.test.ts`, and what they
-read of a definition, with a jsonpath and no schema, by
+`test/expected-refusals.test.ts`, what they read on the card of an installed
+extension, its version and its provenance, by `test/extension-cards.test.ts`,
+and what they read of a definition, with a jsonpath and no schema, by
 `test/definition-fields.test.ts` (SPEC-0028, "Safety", "Notes and deviations").
 The session of the two extensions together, with the Kamaji extension, runs
 with the others ("Continuous integration"), and so does the walk of the pass
@@ -83,8 +84,9 @@ What the walk decides is tested with no app: its catalog by
 `test/pre-review-read-only.test.ts`, what `settle` makes of the frames and of
 the scroll of a window before a screenshot by `test/pre-review-settle.test.ts`,
 on a fake window, and by `test/pre-review-settle-scroll.test.ts`, on a
-document of jsdom, and the tie of its catalog to the
-registrations of the extension by `src/renderer/index.test.tsx` (SPEC-0007,
+document of jsdom, what it reads of the error views of the host by
+`test/pre-review-error-views.test.ts`, on another, and the tie of its catalog to
+the registrations of the extension by `src/renderer/index.test.tsx` (SPEC-0007,
 "Tests", "Unit"). `pnpm test:real-project` runs the
 tests of the real tier, and `pnpm test:integration:real-project` the sessions
 of the real tier in Freelens dev ("Tests of the real tier").
@@ -1003,8 +1005,9 @@ outside the window. P12 lists those screenshots.
   case set by a variable `TEST_PLANT_<NAME>`: `BORDER`, `EMPTY_CELL`,
   `RAW_DIGITS`, `TWO_LINES`, `PARTS_TOGETHER`, `NO_TOOLTIP`, `OVERFLOW`,
   `NO_EMPTY_STATE`, `MISSING_PART`, `EMPTY_ROW`, `NESTED_LINK`, `OVERLAP`,
-  `LOW_CONTRAST` (in `high-contrast`), `PAGE_ERROR`, `FAILED_REQUEST`,
-  `NO_RESET`, `WRITE` and `WRITE_CORE`, and, on the demo cluster, `NO_OUTLINE`
+  `LOW_CONTRAST` (in `high-contrast`), `PAGE_ERROR`, `ERROR_VIEW`,
+  `FAILED_REQUEST`, `NO_RESET`, `WRITE` and `WRITE_CORE`, and, on the demo
+  cluster, `NO_OUTLINE`
   and `NO_ENTER`. Each opens one entry and runs the readers and the functions of
   the checks on it twice: on the page as it is, where the words of the plant
   must not be found, and after the plant, a defect in the page on the element
@@ -1028,7 +1031,8 @@ outside the window. P12 lists those screenshots.
   the setup of the walk of the demo that their cases repeat, and not the wiring
   of the walk itself, which no case runs: `BORDER`, `EMPTY_CELL`,
   `RAW_DIGITS`, `TWO_LINES`, `PARTS_TOGETHER`, `NO_TOOLTIP`, `OVERFLOW`,
-  `PAGE_ERROR` and `FAILED_REQUEST` on the page of the Clusters in `default`,
+  `PAGE_ERROR`, `ERROR_VIEW` and `FAILED_REQUEST` on the page of the Clusters in
+  `default`,
   and `EMPTY_ROW`, `NESTED_LINK` and `OVERLAP` on the details of
   `freelens-capi-md`. Four have no case on the demo cluster: `NO_RESET`, whose
   check, the resize, runs under the command on the cluster of the definitions
@@ -1500,8 +1504,10 @@ keeps the limits that the next section gives, and 120 minutes for its job.
   view, `src/renderer/`, the build that makes the extension that the sessions
   install, `vite.config.mjs` and `build/`, the unit tests of the sources left
   out, the tests of the real tier, and the sessions of the real tier and what
-  they import. A pull request that changes one of them is one whose branch may
-  need the real project, started by hand ("What runs when"). Its job of the
+  they import from their folder, file by file, which a unit test holds against
+  the sessions (`test/environment.test.ts`). A pull request that changes one of
+  them is one whose branch may need the real project, started by hand ("What
+  runs when"). Its job of the
   fixtures runs `pnpm e2e:fixtures:check` on the cluster of the definitions. Its
   job of the real project is a matrix of the releases of Freelens of the
   integration tests, `v2.2.0` alone, each job with a real project of its own: it

@@ -808,7 +808,7 @@ function treeAddressOf(cluster: string | undefined, details: string | undefined)
 // freelens:packages/ui-components/error-boundary/src/error-boundary.tsx:88-121). The error is logged once, when it is
 // caught, while the view stays until its key changes or the page leaves, so that an entry can show one whose error came
 // before it opened.
-async function errorViews(frame: Frame): Promise<string[]> {
+export async function errorViews(frame: Frame): Promise<string[]> {
   const errors = await frame
     .locator(".ErrorBoundary")
     .evaluateAll((views) =>

@@ -5016,7 +5016,7 @@ of the themes with the table of "Why" as it is now.
   hand, no longer on a pull request that changes one of its paths. The view and
   the sessions of this spec change nothing.
 - Decided while implementing the move to Freelens 2.2 on 2026-12-25, under the
-  delegation for M2, for H3, P4 and P15:
+  delegation for M2, for H3, P4, P14 and P15:
   - the `StatusCard` keeps in the page, closed, the row of the legend and the
     part of the bar of a status that lost its objects or that it is no longer
     given: marked `data-collapsed`, the row also hidden from screen readers and
@@ -5025,6 +5025,14 @@ of the themes with the table of "Why" as it is now.
     (P4), and what the user sees in the card is the same once a row has closed.
     The session of the overview counts the rows and the parts that are not
     collapsed;
+  - a panel whose kind a refresh that failed holds back in every namespace of the
+    filter gives the reason of that refresh after "Not counted", as its notice
+    does (P4). It gave none, reading only the failures of the last load;
+  - the focus that a door moves to a button of the filter (P14) is given by the
+    view of those buttons, inside the boundary of its part. That boundary draws
+    its children one commit after the page, so the page would look for a button
+    that its door adds, such as that of the Clusters with Machines that need a
+    look, before it is there;
   - each part of the page keeps its own error boundary and its key, and the
     boundary is the one of the host, so a part that throws shows the error view
     of the host in its place, and no error page of the template

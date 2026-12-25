@@ -109,13 +109,13 @@ vi.mock("./pages/cluster-tree-page", async (importOriginal) => {
 // (P16); `customResources` with the model of Cluster alone (SPEC-0001, A7); and no API registered by the extension, at
 // any version (SPEC-0001, R7.31). The page and the details were inside the error boundary of the template until the host
 // had one of its own around each registered component: the cases now say that every page and every panel is registered
-// as it is (SPEC-0001 and SPEC-0004, "Notes and deviations"). And those of SPEC-0005, "Tests", "Unit", `index.test.tsx` (P1): two pages, that of the tree with the
-// parameters `cluster` and `details`; no new entry of the sidebar, no new panel, `customResources` with the model of
-// Cluster alone; and the root entry that the sessions wait for in the sidebar of a frame before they open a page of the
-// extension, by the id that the host gives it ("Notes and deviations"). And those of SPEC-0010, "Tests", "Unit", for
-// its first pull request: five pages, that of the MachinePools with the parameters `cluster` and `details`; the fourth
-// child of the root entry, "Machine Pools", at 60 (P10); no panel of the
-// MachinePools yet; and its two registrations among those of `PENDING_VIEWS`.
+// as it is (SPEC-0001 and SPEC-0004, "Notes and deviations"). And those of SPEC-0005, "Tests", "Unit",
+// `index.test.tsx` (P1): two pages, that of the tree with the parameters `cluster` and `details`; no new entry of the
+// sidebar, no new panel, `customResources` with the model of Cluster alone; and the root entry that the sessions wait
+// for in the sidebar of a frame before they open a page of the extension, by the id that the host gives it ("Notes and
+// deviations"). And those of SPEC-0010, "Tests", "Unit", for its first pull request: five pages, that of the
+// MachinePools with the parameters `cluster` and `details`; the fourth child of the root entry, "Machine Pools", at 60
+// (P10); no panel of the MachinePools yet; and its two registrations among those of `PENDING_VIEWS`.
 
 function extension(): Renderer.LensExtension {
   return new (CapiRenderer as unknown as new (manifest: { name: string }) => Renderer.LensExtension)({

@@ -766,13 +766,14 @@ made once.
     whole cluster view, so `engines.freelens` does not admit one (`^2.2.0`).
 - A part of a view that must fail alone sits in a `Renderer.Component.ErrorBoundary` that the view draws itself, inside
   what the host guards: the content of the details that a page opens over its list or its tree, the tree under the
-  header of its page, each part of the overview, and each section of the details of a Cluster and of a Machine. The
-  inner boundary catches first, so the list, the header and the other parts stay drawn.
-  - It takes `children` and a `resetKey`, and draws the children again when the key changes. The key is a string: the
-    address of the page or of what the part shows, with the count of the refreshes in the tree, so that a refresh draws
-    it again, or the version of an object, `versionOf` of `src/common/views/objects.ts`, with which a section that
-    failed is drawn again when its object changes. An object as the key, which the host takes for the components that it
-    guards, fails the type check here.
+  header of its page, each part of the overview, and each section of the details of a Cluster, of a Machine and of a
+  node of the tree. The inner boundary catches first, so the list, the header and the other parts stay drawn.
+  - It takes `children` and a `resetKey`, and draws the children again when the key changes. The key is a string, such
+    as the address of the page or of what the part shows, with the count of the refreshes in the tree, so that a refresh
+    draws it again, or the version of an object, `versionOf` of `src/common/views/objects.ts`, with which a section that
+    failed is drawn again when its object changes. A node of the tree that was not read has no version: the key of its
+    sections is its identity with what the tree says of its read. An object as the key, which the host takes for the
+    components that it guards, fails the type check here.
   - It draws the error view of the host, whose button Back clears the error and goes back in the history of the frame;
     it has no other fallback.
   - It logs nothing itself: React writes the error that it caught to the console of the frame, with no name of an
@@ -926,10 +927,11 @@ mechanism; this is the list to check a change against.
 - **A store-like object given to a list has `loadErrors`.**
   `KubeObjectListLayout` draws the mark of a load that failed, in the header of
   the list, from the `loadErrors` of the store and of the `dependentStores`
-  that it is given. The member is optional in its type, so an adapter around a
-  store that leaves it out compiles, and a list with a namespace that could not
-  be read shows no mark. `StoreAdapter` hands on the errors of its store
-  (`src/renderer/reads/store-adapter.ts`).
+  that it is given, as long as it loads them itself (`subscribeStores`, which
+  is on unless a page turns it off). The member is optional in its type, so an
+  adapter around a store that leaves it out compiles, and a list with a
+  namespace that could not be read shows no mark. `StoreAdapter` hands on the
+  errors of its store (`src/renderer/reads/store-adapter.ts`).
 - **The end of a failed refresh is read from `loadErrors`.** When a watch
   cannot go on from its `resourceVersion`, after a 410 or after a 500 that
   repeats, the store of the host lists again, and does not set `isLoading`. If
