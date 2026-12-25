@@ -3614,6 +3614,13 @@ these were decided while implementing it:
   pull request names; for a pull request from a fork, the way of the kit stays,
   a branch made for it and deleted after (SPEC-0007, P4). The views and the
   sessions of this spec change nothing.
+- Amended on 2026-12-25 (SPEC-0002, "Notes and deviations", a decision of the
+  maintainer), for the README of a set (P6; "Tests"): each Kamaji set keeps the
+  versions that wrote it when the pins move. The move to the latest `v1.15.x`
+  of Cluster API captures none of the nine again, since the definitions of
+  `v1.15.1` take them as they are. The unit test of their READMEs takes the
+  versions from each README in the place of the pins, as it takes the run that
+  captured the set, with the pull request of the move, and not before it.
 - Decided while implementing the move to Freelens 2.2 on 2026-12-25, under the
   delegation for M2, for K19, K21, H5, H6, H8 and P18, as read in the source of
   the host at `v2.2.0`; the probe was not made again, and the session of P18

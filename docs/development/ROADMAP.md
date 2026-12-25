@@ -64,13 +64,13 @@ approval.
 | Machines: list and details, with the Node, addresses, versions, certificate expiry, drain and deletion progress, in three pull requests: the model, the page and the list first, then the details, then the sessions in Freelens, each with the documents that it changes                                | [SPEC-0008](../specs/SPEC-0008-machines.md)                             | Done                      |
 | MachineDeployments and MachineSets: replicas, rollouts, the Machines of each                                                                                                                                                                                                                             | [SPEC-0009](../specs/SPEC-0009-machine-deployments-and-machine-sets.md) | In PR, the first of seven |
 | MachinePools: list and details, with the replicas and who sets them, the Nodes, the versions, and the Machines of each pool or why it has none, in three pull requests: the model, the page and the list first, then the details, then the sessions in Freelens, each with the documents that it changes | [SPEC-0010](../specs/SPEC-0010-machine-pools.md)                        | In PR, the first of three |
-| Control planes: KubeadmControlPlanes and their templates, with the members, the health of etcd and of the components, rollouts; any other control plane through the contract                                                                                                                             | [SPEC-0011](../specs/SPEC-0011-control-planes.md)                       | Approved                  |
+| Control planes: KubeadmControlPlanes and their templates, with the members, the health of etcd and of the components, rollouts; any other control plane through the contract                                                                                                                             | [SPEC-0011](../specs/SPEC-0011-control-planes.md)                       | In PR, the second of nine |
 | ClusterClasses and managed topologies: variables, patches, the Clusters of a class, versions and the upgrade plan                                                                                                                                                                                        | [SPEC-0012](../specs/SPEC-0012-cluster-classes.md)                      | Approved                  |
-| Health checks and drain rules: MachineHealthChecks with their targets and remediations, MachineDrainRules                                                                                                                                                                                                | SPEC-0013                                                               | Planned                   |
-| Bootstrap and add-ons: KubeadmConfigs and their templates, never showing the secrets they hold; ClusterResourceSets and what each applied to which Cluster                                                                                                                                               | SPEC-0014                                                               | Planned                   |
-| IP addresses and runtime extensions: IPAddressClaims, IPAddresses, ExtensionConfigs                                                                                                                                                                                                                      | SPEC-0015                                                               | Planned                   |
-| The providers installed, from the inventory of `clusterctl` or from the Cluster API Operator, with versions and health                                                                                                                                                                                   | SPEC-0016                                                               | Planned                   |
-| Events of the objects, in their details and in the tree                                                                                                                                                                                                                                                  | SPEC-0017                                                               | Planned                   |
+| Health checks and drain rules: MachineHealthChecks with their targets and remediations, MachineDrainRules                                                                                                                                                                                                | [SPEC-0013](../specs/SPEC-0013-health-checks-and-drain-rules.md)        | Approved                  |
+| Bootstrap and add-ons: KubeadmConfigs and their templates, in the tree of a Cluster alone, never showing the secrets they hold; ClusterResourceSets and what each applied to which Cluster                                                                                                               | [SPEC-0014](../specs/SPEC-0014-bootstrap-and-add-ons.md)                | Approved                  |
+| IP addresses and runtime extensions: IPAddressClaims, IPAddresses, ExtensionConfigs                                                                                                                                                                                                                      | [SPEC-0015](../specs/SPEC-0015-ip-addresses-and-runtime-extensions.md)  | Approved                  |
+| The providers installed, from the inventory of `clusterctl` or from the Cluster API Operator, with versions and health                                                                                                                                                                                   | [SPEC-0016](../specs/SPEC-0016-providers.md)                            | Approved                  |
+| Events of the objects, in their details and in the tree                                                                                                                                                                                                                                                  | [SPEC-0017](../specs/SPEC-0017-events.md)                               | Approved                  |
 
 Exit of M2: every kind that a management cluster holds has a view, every
 list filters by Cluster and by state, and every feature of the inventory
@@ -163,6 +163,26 @@ official package and tried there.
   file, and the view cannot tell a harmless one. What SPEC-0024, the form
   that creates a Cluster from a class, needs of the schemas stays the rule
   of that spec. Decided by the maintainer.
+- 2026-12-25: added to M2, where SPEC-0003 left it to the start of a
+  milestone: the move to the next minor of Cluster API. The test environment
+  and the extension move to the latest `v1.15.x` after the last pull request
+  of SPEC-0012 and before the first code of SPEC-0013. SPEC-0013 to
+  SPEC-0017, approved the same day, are read again against that release at
+  the move, before their code; the first pull request of SPEC-0017 alone may
+  come before it, since nothing in it depends on what that release changes.
+  Each fixture set names the release of Cluster API that wrote it, so that a
+  move captures again only the sets that the new definitions refuse, two
+  today: `machine-pools`, and `machine-pool-without-machines`, which is
+  written by hand from it. The others stay, as proof that the extension
+  still reads what the release before wrote (SPEC-0002, "Notes and
+  deviations"). Why: SPEC-0009 to SPEC-0012 are built on the release that
+  they were written against, while health checks and drain rules, the
+  subjects of SPEC-0013, are among what `v1.15` changes; at the end of M2
+  the move would find five more specs built on a release about to be left;
+  and a capture of every set would give new names to the objects that the
+  tests name. The long suites ran green on `v1.15.1` that day, on a branch
+  made for it, with six kinds out of a list of the scripts and two files of
+  the fixtures changed. Decided by the maintainer.
 
 ## Release criteria for v1.0.0
 

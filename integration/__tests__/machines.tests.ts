@@ -7,9 +7,9 @@
 // of the definitions of Cluster API with the fixtures of every state, each state in its namespace, which the
 // integration workflow applies with `pnpm e2e:fixtures:up all` less than 25 minutes before its end, again just before
 // it in the full scope and once, before the step of the tests, in the short one: the rows of every set that holds
-// Machines, in the default order, those of the sets whose Machines it opens against `machine-expectations.ts`, written
-// by hand, and every row against what the model and the cells give its Machine on the objects read back through the
-// scripts (`modelRows` of `machines-checks.ts`), whose Status carries times that the apply moved; the tooltips of the
+// Machines, in the default order, those of the sets that `machine-expectations.ts` writes by hand against it, and every
+// row against what the model and the cells give its Machine on the objects read back through the scripts (`modelRows`
+// of `machines-checks.ts`), whose Status carries times that the apply moved; the tooltips of the
 // cells that cut or mark; the details of a Machine of `healthy`, `machine-without-node`, `provisioning` and
 // `deleting`, and of the five Machines of the set of P9, `machine-states`; the filter of P2 from the details of a
 // Cluster and back, removed by the mouse and by the keyboard, and told from a filter by namespace by two addresses
@@ -628,7 +628,7 @@ describe.skipIf(definitions === undefined)("the page of the Machines", () => {
 
       console.log(`the list read ${rows.length} rows`);
 
-      // The rows of the sets whose Machines the session opens, against what `machine-expectations.ts` writes by hand.
+      // The rows of the sets that `machine-expectations.ts` writes by hand, against it.
       for (const [state, expected] of Object.entries(EXPECTED_MACHINES)) {
         for (const machine of expected) {
           const read = rows.find((row) => row.namespace === namespaceOf(state) && row.name === machine.name);
