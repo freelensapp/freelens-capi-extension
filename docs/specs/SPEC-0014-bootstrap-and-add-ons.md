@@ -576,13 +576,14 @@ selector; 4 as it says.
 3. **The details of a set.** The other sections, P4, P5, P7, P8, the panel, the
    node of the tree; the section Add-ons of a Cluster with its reads, and its
    word taught to the walk (`e2e/scripts/pre-review-checks.mts`) in the same
-   pull request; cases 1 to 3 whole, and the pass of the page, which takes
-   its rows off `PENDING_VIEWS`.
+   pull request; cases 1 to 3 whole, the step of the real tier, and the pass
+   of the page, which takes its rows off `PENDING_VIEWS`.
 4. **The bootstrap kinds in the tree.** P10, P11 and P12 with the checks 2 to 4
    of "Safety", the corrections of the words "until SPEC-0014"; case 4 and the
    pass of its nodes. It waits for "Open questions", 2 and 3: on a "no" to
    the second it ships P11 and the row "Content: not shown" alone, on a "no" to
    the third it leaves the messages, and the canary their marks, as they are.
+   The roadmap row turns Done with it.
 
 One sum belongs to no spec alone. The limits of the steps of the full scope add
 up to 90 of the 120 minutes of its job, which also holds the setup and the

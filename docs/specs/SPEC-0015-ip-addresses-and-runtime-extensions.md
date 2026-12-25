@@ -514,14 +514,15 @@ a selector:
 
 1. The changes of SPEC-0003, P5, P6 and P12, with the word of P12 in the cells of the views, whose causes are an
    exhaustive list (`causeOf` of `cluster-cells.ts`); the module of P14 and its check; the set `ip-addresses` with the
-   definitions of its pools; TESTING.md. The tree shows the new activity of a waiting claim, and its session follows.
+   definitions of its pools and what the sessions that select every state expect of it; TESTING.md. The tree shows
+   the new activity of a waiting claim, and its session follows.
 2. The models of IPAddressClaim and IPAddress, P4, the page "IP Addresses" with its list and its notice (P1 to P5, P8,
    P9), its reads, its states, its sidebar entry; the Address cell and the entries of the notice are text until 3.
 3. The details of a claim and of an address (P7), on the page, in the host and in the tree, and their doors.
 4. The reads of a kind with no namespace; the model of ExtensionConfig, the page "Runtime Extensions" with its list and
-   its details, the panel in the host, the row of SPEC-0014, P12, the file `extension-configs`, and the doors with the
-   classes. When the details of a class are not on `main` yet, that half of the door lands with the pull request of
-   SPEC-0012 that brings them.
+   its details, the panel in the host, the row of SPEC-0014, P12, the file `extension-configs`, with what those
+   sessions expect of its two ClusterClasses, and the doors with the classes. When the details of a class are not on
+   `main` yet, that half of the door lands with the pull request of SPEC-0012 that brings them.
 5. The sessions in Freelens, the pass of SPEC-0007, TRY-IT.md, and the roadmap row Done.
 
 Each updates the documents of "Scope" that it changes.

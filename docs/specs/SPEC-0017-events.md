@@ -477,7 +477,8 @@ written twice.
    walk, the readers and the expectations of the session of the tree, DESIGN.md
    (P8 to P13).
 3. **The session.** `events` with its steps, the restricted case, the measure,
-   the check on the real tier, the themes, TESTING.md.
+   the check on the real tier, the themes, TESTING.md, and the roadmap row
+   Done.
 
 ## Changes to the approved specs
 

@@ -39,7 +39,7 @@ R3.15, R3.16, R4.85, R4.89 to R4.92 and A13.
 | U3. Which targets are unhealthy now, why, and which can be next                            | Each unhealthy target is a line with the reason and the message that the check wrote on it, and each timeout that the view can read shows when it ends | P5, P6     |
 | U4. Is a remediation going on, or held back, and by what                                   | The details say the remediation of each unhealthy target and each cause of P5 that holds, in the words of P5                                           | P5, P6     |
 | U5. What does the check look for, who remediates, and where is that set                    | The details show the checks, the trigger and the way of the remediation, in the forms of P7, and whether a class or a Cluster sets them                | P6, P7     |
-| U6. What does this drain rule do, to which Pods, and which of my Machines does it apply to | The details show the behavior, the order, the selectors, and count and open the Machines                                                               | P9, P10    |
+| U6. What does this drain rule do, to which Pods, and which of my Machines does it apply to | The details show the behavior, the order, the selectors, and count and open the Machines                                                               | P8 to P10  |
 | U7. Which rules apply when this Machine drains, and which check watches it                 | The details of a Machine name its health checks and its drain rules, each a door                                                                       | P12        |
 
 ## Scope
