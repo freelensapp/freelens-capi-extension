@@ -9,9 +9,11 @@
 // which no view of this extension ever sends; and, for the checks of "Safety" of SPEC-0008, the requests for a kind of
 // Cluster API at `v1beta1` and those for the KubeadmConfigs, which the page of the Machines and the details of a
 // Machine never send. A session reads them in a window of its own, from a moment at which no page of the host is open
-// that asks for them itself, or in several (`requestsWithin`). It also takes the watches that still wait for their
-// answer, which a session reports when a change that it wrote does not show (`waitingWatches`). Its name does not match
-// `*.tests.ts`, so Vitest does not collect it as a session.
+// that asks for them itself, or in several (`requestsWithin`). And, for the budget of the watches of a page (SPEC-0004,
+// P19), once the frame is quiet after a choice of the namespace filter (`isQuiet`): the watches that wait for their
+// answer, which a page that keeps its budget has none of (`waitingWatches`), those that are open (`openWatches`), and
+// the namespaces that the watches of each kind cover (`watchedNamespaces`). Its name does not match `*.tests.ts`, so
+// Vitest does not collect it as a session.
 
 /** A request that the renderer sent, as `recordRequests` records it. */
 export interface RecordedRequest {
@@ -21,8 +23,10 @@ export interface RecordedRequest {
   readonly at: number;
   /** The time at which the headers of its response came, which a watch gets as its stream opens; none while it waits. */
   readonly answered?: number;
-  /** The time at which it failed, as a request that the renderer aborts does. */
+  /** The time at which it failed, as a request that the renderer aborts does, also one whose answer had come. */
   readonly failed?: number;
+  /** The time at which its response ended: a list that was read whole, or a watch whose stream the server closed. */
+  readonly finished?: number;
 }
 
 /** The group of the kinds of Kamaji, whose TenantControlPlanes the views read while the Kamaji extension is enabled. */
@@ -30,6 +34,10 @@ export const KAMAJI_GROUP = "kamaji.clastix.io";
 
 function pathOf(request: RecordedRequest): string {
   return URL.canParse(request.url) ? new URL(request.url).pathname : request.url;
+}
+
+function isWatch(request: RecordedRequest): boolean {
+  return URL.canParse(request.url) && new URL(request.url).searchParams.get("watch") === "1";
 }
 
 /**
@@ -99,16 +107,65 @@ export function kubeadmConfigRequests<T extends RecordedRequest>(requests: reado
 
 /**
  * The watches that still wait: sent, with no headers of a response and no failure. The host opens one watch for each
- * store and namespace that it follows, and a watch that never starts brings no change, so a session that waits for a
- * change that does not come tells with them a watch that did not start from a view that did not follow its store.
+ * store and namespace that it follows, the browser opens no more than 256 streams on the one session of the frame, and
+ * a watch past them waits until another ends: it brings no change, and what the frame asks for next waits behind it. A
+ * page keeps its watches within its budget, so none of them waits once the frame is quiet (SPEC-0004, P19).
  */
 export function waitingWatches<T extends RecordedRequest>(requests: readonly T[]): T[] {
   return requests.filter(
+    (request) => isWatch(request) && request.answered === undefined && request.failed === undefined,
+  );
+}
+
+/**
+ * The watches that are open: sent and answered, and neither failed, as one that the renderer aborts when the filter
+ * changes or the layout unmounts, nor ended by the server.
+ */
+export function openWatches<T extends RecordedRequest>(requests: readonly T[]): T[] {
+  return requests.filter(
     (request) =>
-      request.answered === undefined &&
+      isWatch(request) &&
+      request.answered !== undefined &&
       request.failed === undefined &&
-      URL.canParse(request.url) &&
-      new URL(request.url).searchParams.get("watch") === "1",
+      request.finished === undefined,
+  );
+}
+
+/**
+ * The namespaces that the watches among some requests cover, by the path of the list of their kind over the whole
+ * cluster, as `/apis/cluster.x-k8s.io/v1beta2/machines`, in the order in which they were sent: `""` for a watch over the
+ * whole cluster, as the host names it, and a namespace twice when two watches cover it. A request that is no watch, or
+ * whose address is that of no kind, is left out.
+ */
+export function watchedNamespaces(requests: readonly RecordedRequest[]): Record<string, string[]> {
+  const watched: Record<string, string[]> = {};
+
+  for (const request of requests.filter(isWatch)) {
+    const [, version, namespace = "", plural] =
+      /(\/apis\/[^/]+\/[^/]+|\/api\/[^/]+)(?:\/namespaces\/([^/]+))?\/([^/]+)$/.exec(pathOf(request)) ?? [];
+
+    if (version === undefined) continue;
+    (watched[`${version}/${plural}`] ??= []).push(namespace);
+  }
+  return watched;
+}
+
+/** How long a frame sends nothing before a session takes it as quiet, in milliseconds. */
+export const QUIET_MILLISECONDS = 3000;
+
+/**
+ * Whether the frame is quiet at a moment, by the requests that it sent since another one, such as a choice of the
+ * namespace filter: it sent none for `QUIET_MILLISECONDS`, and each of them that is no watch was answered or failed,
+ * since a list that is still read has its watch to come. A watch that waits does not hold it back: a check tells it from
+ * the others (`waitingWatches`), and it would wait for as long as the others last.
+ */
+export function isQuiet(requests: readonly RecordedRequest[], from: number, now: number): boolean {
+  const sent = requestsBetween(requests, from);
+
+  return (
+    sent.every((request) => now - request.at >= QUIET_MILLISECONDS) &&
+    now - from >= QUIET_MILLISECONDS &&
+    sent.every((request) => isWatch(request) || request.answered !== undefined || request.failed !== undefined)
   );
 }
 

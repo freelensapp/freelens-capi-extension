@@ -3215,3 +3215,131 @@ No question is open.
   - for P29 and P33, the sessions run on 2.2.0 alone and find an extension by
     its card on the Extensions page (SPEC-0002 and SPEC-0028, "Notes and
     deviations").
+- Decided while implementing the budget of the watches of a page on 2026-12-25,
+  under the delegation for M2. It amends P19 and P34, with the row Not followed
+  of "The states that are not the happy one" and case 4 of the restricted
+  session, whose text stays, and is the same for every page that reads its
+  stores through `PageReads`. The citations of the host in this entry are at
+  `v2.2.0`:
+  - the reason. P19 says that "every namespace that the list shows is watched,
+    within the limits that the lists of the host have", and one of those limits
+    was not known. With some namespaces selected and not all, the host opens one
+    watch for each store and each namespace (kube-object.store.ts:641-651). The
+    requests of the frame of a cluster go through one HTTP/2 session, on which
+    the browser of the host never opens more than 256 streams, whatever its
+    proxy allows. A watch past them gets no answer and no error until another
+    ends: its kind stops following the cluster in that namespace with no word,
+    and what the frame asks for next waits behind it, for the pages of the host
+    too, until the filter changes;
+  - the measure, in Freelens dev on the fixtures of every state, once the frame
+    had sent nothing for 3 s (SPEC-0006, "Notes and deviations"), on a page of
+    ten stores. On 2.2.0, 26 namespaces chosen one by one were 260 watches, of
+    which 15, those of one kind, had no answer in each of 3 choices, and a GET
+    sent then had none in 5 s; 20 namespaces were 200 watches and every
+    namespace of the cluster 10, and with neither did a watch wait. On 2.1.0, 29
+    namespaces were 290 watches, of which 45 waited in each of 43 choices. So
+    245 watches of the page were answered on both, the frame holding about 11
+    streams itself. An object written behind a watch that waits was not in the
+    store of the host after 10 s, and one behind an open watch was there after
+    about 1.2 s;
+  - for P19, a page has a budget of 200 watches, `WATCH_BUDGET` of
+    `src/common/views/read-state.ts`: the 256 of the browser, less the 11 or so
+    of the frame, up to about 12 of a view of one Cluster over the page and the
+    25 that the read of the providers may take (SPEC-0006, "Notes and
+    deviations"), the few left serving the lists and the GETs. 200 is measured,
+    with none waiting; the room of that view and of that read is counted from
+    their stores, not measured. The stores of the page whose kind has
+    namespaces, times the namespaces of a load, tell how the page reads.
+    `PageReads` of `src/renderer/reads/page-reads.ts` decides it for every page,
+    and no page decides for itself:
+    1. within the budget, and with every namespace selected, as P19 and P34 say,
+       with the very requests of the host;
+    2. past it, where the host reads every namespace that the frame knows over
+       the whole cluster and may watch it, `isLoadingAll` of them all and
+       `isGlobalWatchEnabled()` (P34), the adapter gives `loadAll` every
+       namespace that the frame knows in the place of those of the filter: the
+       host then makes one list and opens one watch for each store
+       (kube-object.store.ts:300-307, 646-647);
+    3. past it where that is not possible, for every store with accessible
+       namespaces set on the cluster or for a user who may not watch every
+       resource of the core group over the whole cluster, and for one store
+       alone where its list over the whole cluster failed, the namespaces of the
+       filter are read one by one. The stores read so are followed in the order
+       of the layout, the rows first, in what the stores of one watch leave of
+       the budget; the first that does not fit, and each after it, is read once
+       and not subscribed. A kind is followed in every namespace of the load or
+       in none, since one followed in part would take words for each namespace;
+  - so P19 reads as follows. The adapter "passes to the store of the host,
+    unchanged, those that read", but for the two members that 2 and 3 name:
+    `loadAll`, which 2 gives other namespaces, and `subscribe`, which 3 leaves
+    out for a store that the page does not follow. "Every namespace that the
+    list shows is watched" holds in 1 and 2, and in 3 for each kind that the
+    page does not name as read once. "The page adds to each store a listener and
+    nothing that loads" holds but for one load: where the list over the whole
+    cluster fails in 2, the adapter reads the namespaces of the filter in the
+    same load, whose failures it hands on, and that of the first list goes to
+    nobody but the page. The host empties its store at that failure
+    (kube-object.store.ts:323-329), so the kind is not loaded until the second
+    read ends. A 403 is remembered for that store for as long as the page is
+    open, and each load of it is then the one of 3; after any other failure the
+    next load asks for the whole cluster again;
+  - whether a load is followed in 3 is decided once, as it ends. Each load before
+    it in that order which still runs counts at its most, and each later one
+    which may still read the whole cluster keeps one watch, so that the stores
+    that the budget counts never hold more than 200 watches, in whatever order
+    their loads end. A kind may then be read once for which a quicker answer to
+    another would have made room, and the notice says it all the same;
+  - what the page shows in 2 is what the filter selects. The state of the reads
+    is given the namespaces of the filter, never those read besides: an object
+    of another namespace gives no row and reaches no cell, though the store
+    holds it, and a namespace that the filter adds waits for the load that
+    includes it, as in P19;
+  - for P34, a page that does not follow some kinds says which, over the list,
+    as an event of the past with its time, in the notice
+    `capi-notice-kinds-not-followed`: "The <kind>, the <kind> and the <kind>
+    were read once, at <time>, and are not followed", the time of the earliest
+    of them; that a change of them reaches the page when the namespace filter
+    changes or the page opens again; why, "<n> kinds in <m> namespaces take more
+    watches than one page may hold open"; and what the user can do, "Select <n>
+    namespaces or fewer to have every kind followed." Where the rows do not fit
+    either, with more than 200 namespaces, the notice of the list says it of the
+    list, "namespace by namespace", and no notice names the kinds. The notice of
+    P34, of a list read over the whole cluster, says that "a selection that
+    leaves out a namespace is read and watched namespace by namespace" only
+    where every such selection is within the budget; past it, it says that a
+    selection of so many namespaces or fewer is;
+  - a view of one Cluster, or of one Machine, over a page that does not follow
+    one of its kinds reads its namespace through stores of its own, as P31 has
+    it do for a namespace that the page does not read: the budget leaves room
+    for its watches;
+  - a 410 of the watch over the whole cluster in 2, read in the source and not
+    seen. The reload of that watch reads the namespaces of the filter, one list
+    for each, and puts what they hold in the place of all that the store held
+    (kube-object.store.ts:749-755); then the same watch goes on. It ends well:
+    no watch is added, and the store keeps what the page shows. What the store
+    held of the other namespaces is gone, which is why the page never counts on
+    it. One limit is of the host: that watch starts again from the version of
+    the last of those lists, which each writes as that of the whole cluster
+    (freelens:packages/utility-features/kube-api/src/kube-api.ts:613-614), so a
+    change made between two of them, in a namespace listed before, is missed
+    until its object changes again or the filter does;
+  - the cost: past the budget, each store reads the whole cluster, again at each
+    change of the filter, also where few of its objects are in the namespaces
+    selected. It is what the host does with every namespace selected, its
+    default; how long it takes on a large cluster is not measured;
+  - what stays: a page of the host has no budget, and one with two stores meets
+    the limit from about 123 namespaces by the same count, not measured. It is
+    the host's to correct. And the details of a MachinePool, which read the row
+    of their page alone until the second pull request of SPEC-0010, show what
+    the page read once where it does not follow a kind, under the notice of the
+    page;
+  - the restricted session holds 3 at the end of its case 4 ("In Freelens, on
+    the definitions and the fixtures"), whose identity may not watch every
+    resource of the core group: the namespaces of every state chosen one by one,
+    29 for the ten kinds of the page, are six kinds followed, 174 watches in the
+    place of 290, and a notice that names the other four; then the last 20 of
+    them are every kind followed, 200 watches, and no such notice. The session
+    of the overview holds 2 (SPEC-0006, "Notes and deviations"). Both first ask
+    that no watch of the frame waits with no answer, and both would fail there
+    on the code before this change, by the measure above. No other case of the
+    restricted session selects more than a few namespaces one by one.

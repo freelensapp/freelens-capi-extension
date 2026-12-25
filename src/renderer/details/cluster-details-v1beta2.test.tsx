@@ -1810,6 +1810,43 @@ describe("the panel in the details of the host (P16, P31)", () => {
     }
   });
 
+  it("reads with stores of its own while the page does not follow one of its kinds, past the budget of its watches, though it follows its Clusters (P19, P16)", async () => {
+    serve();
+
+    const objects = objectsOfStates(["healthy"]);
+    const built = host.builtStores.length;
+    const page = sourceOf(objects);
+    const read = { kind: keyOf("machineDeployments"), id: 99 };
+    // The page read the MachineDeployments once, namespace by namespace, and does not follow them.
+    const reads = (
+      [
+        { type: "load-started", ...read, namespaces: ["freelens-capi-healthy"] },
+        { type: "load-ended", ...read, overWholeCluster: false, followed: true, pastBudget: true, at: CAPTURE },
+      ] satisfies ReadEvent[]
+    ).reduce(reduceReads, page.reads);
+    const unpublish = publishPageSource({ ...page, reads });
+
+    serveOwn(objects);
+
+    try {
+      panel(clusterOf(objects));
+      await act(async () => undefined);
+
+      const own = withoutProvidersRead(host.builtStores.slice(built)) as {
+        api: { apiBase: string };
+        loadAll: ReturnType<typeof vi.fn>;
+      }[];
+
+      expect(own.map((store) => store.api.apiBase)).toEqual(
+        expect.arrayContaining([APIS.clusters.apiBase, APIS.machineDeployments.apiBase]),
+      );
+      for (const store of own) expect(store.loadAll.mock.calls[0][0].namespaces).toEqual(["freelens-capi-healthy"]);
+      expect(screen.getByTestId("capi-details-section-status")).toBeDefined();
+    } finally {
+      unpublish();
+    }
+  });
+
   it("reads its Cluster and its namespace through stores of its own otherwise, and stops when it unmounts", async () => {
     const stores = serve();
     const objects = objectsOfStates(["healthy"]);

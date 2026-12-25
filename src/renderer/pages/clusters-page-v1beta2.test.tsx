@@ -169,6 +169,20 @@ function hold(stores: Partial<Record<ApiName, FakeStore>>, states: string[]) {
   }
 }
 
+// Namespaces that a filter selects beside those that hold the objects of a case: with them the eight stores of the page
+// would take more watches than its budget (P19).
+const MORE = Array.from({ length: 25 }, (_, index) => `more-${index + 1}`);
+
+// The namespaces that the frame knows, and those of them that the filter selects, with what the host answers from them.
+function selectAmong(known: string[], namespaces: string[]) {
+  runInAction(() => {
+    host.context.allNamespaces = known;
+    host.context.contextNamespaces = namespaces;
+    host.context.hasSelectedAll = false;
+    host.context.isLoadingAll = (asked) => known.length > 1 && known.every((namespace) => asked.includes(namespace));
+  });
+}
+
 const refused = (namespace: string) =>
   new Error("Failed to load /apis/cluster.x-k8s.io/v1beta2/clusters", {
     cause: {
@@ -753,6 +767,125 @@ describe("the reads of the page (P19)", () => {
         .items.map((cluster) => cluster.getNs())
         .sort(),
     ).toEqual(["freelens-capi-healthy", "freelens-capi-paused"]);
+  });
+
+  // The namespaces that each store of the page was asked, load by load, for the stores that were asked any.
+  function askedOf(stores: Partial<Record<ApiName, FakeStore>>): unknown[] {
+    return Object.values(stores)
+      .filter((store) => store.loadAll.mock.calls.length > 0)
+      .map((store) => store.loadAll.mock.calls.map(([options]) => options?.namespaces));
+  }
+
+  it("give no row to a Cluster of a namespace that the filter does not select, though every store reads every namespace past the budget of the watches of the page", async () => {
+    const stores = serve();
+    const filter = ["freelens-capi-healthy", ...MORE];
+    const known = [...filter, "freelens-capi-paused", "default"];
+
+    hold(stores, ["healthy", "paused"]);
+    selectAmong(known, filter);
+    render(pageOf());
+    await loadEvery(filter);
+
+    // Eight stores in 26 namespaces are 208 watches: one list of every namespace for each in the place of them.
+    expect(askedOf(stores)).toEqual(Array(8).fill([known]));
+    expect(stores.clusters?.items).toHaveLength(2);
+    expect(lastLayout().items.map((cluster) => cluster.getNs())).toEqual(["freelens-capi-healthy"]);
+    expect(screen.getAllByTestId("host-row")).toHaveLength(1);
+    expect(screen.getByTestId("host-header").textContent).toMatch(/^Workload Clusters1 item/);
+    expect(document.querySelector('[data-testid^="capi-notice-"]')).toBeNull();
+  });
+
+  it("give no cell an object of a namespace that the filter does not select, past that budget: the class that a Cluster names in another namespace is as little read as within it", async () => {
+    const stores = serve();
+    const paused = "freelens-capi-paused";
+    const known = ["freelens-capi-healthy", ...MORE, paused, "default"];
+
+    hold(stores, ["healthy", "paused"]);
+    // The one object of another namespace that a row reads: the class of its Cluster. Its gate names a condition of a
+    // third party, which is False here, and which then counts through Available alone (SPEC-0001, R2.21).
+    stores.clusterClasses?.set([
+      hostObject({
+        kind: "ClusterClass",
+        metadata: { name: "shared", namespace: paused },
+        spec: { availabilityGates: [{ conditionType: "Example" }] },
+      }),
+    ]);
+    stores.clusters?.set(
+      stores.clusters.items.map((cluster) => {
+        const { spec, status } = cluster as unknown as { spec: { topology: object }; status: { conditions: object[] } };
+        const example = {
+          type: "Example",
+          status: "False",
+          reason: "NotYet",
+          lastTransitionTime: "2025-12-31T23:59:00Z",
+        };
+
+        return hostObject({
+          ...cluster,
+          spec: { ...spec, topology: { ...spec.topology, classRef: { name: "shared", namespace: paused } } },
+          status: { ...status, conditions: [...status.conditions, example] },
+        });
+      }),
+    );
+
+    // The row of the Cluster of healthy, as the page draws it for some namespaces of the filter.
+    const rowIn = async (filter: string[]) => {
+      selectAmong(known, filter);
+      render(pageOf());
+      await loadEvery(filter);
+
+      const [row] = screen.getAllByTestId("host-row");
+      const drawn = { health: within(row).getByTestId("capi-cluster-health").textContent, html: row.innerHTML };
+
+      cleanup();
+      return drawn;
+    };
+    const alone = await rowIn(["freelens-capi-healthy"]);
+
+    expect(alone.health).toBe("Degraded");
+    expect((await rowIn(["freelens-capi-healthy", paused])).health).toBe("Healthy");
+    expect(await rowIn(["freelens-capi-healthy", ...MORE])).toEqual(alone);
+    expect(stores.clusterClasses?.loadAll.mock.lastCall?.[0]?.namespaces).toEqual(known);
+  });
+
+  it("read the namespaces of the filter after a refusal over the whole cluster, with no word of it, and name the kind that the budget leaves out, the one that the host does not subscribe", async () => {
+    const stores = serve();
+    const filter = ["freelens-capi-healthy", ...MORE];
+    const known = [...filter, "default"];
+
+    hold(stores, ["healthy"]);
+    for (const store of Object.values(stores)) store.failures = [refused("default")];
+    selectAmong(known, filter);
+    render(pageOf());
+    await loadEvery(filter);
+    for (const adapter of adaptersOf(lastLayout())) adapter.subscribe({ abortController: new AbortController() });
+
+    expect(askedOf(stores)).toEqual(Array(8).fill([known, filter]));
+    expect(screen.getAllByTestId("host-row")).toHaveLength(1);
+    expect(
+      [...document.querySelectorAll('[data-testid^="capi-notice-"]')].map((notice) =>
+        notice.getAttribute("data-testid"),
+      ),
+    ).toEqual(["capi-notice-kinds-not-followed"]);
+    expect(screen.getByTestId("capi-notice-kinds-not-followed").textContent).toBe(
+      "The ClusterClasses were read once, at 2026-01-01T00:00:00.000Z, and are not followed" +
+        "A change of them reaches this page when the namespace filter changes or the page opens again." +
+        "Freelens watches each kind in each namespace selected: 8 kinds in 26 namespaces take more watches than one page may hold open." +
+        "Select 25 namespaces or fewer to have every kind followed.",
+    );
+    expect(
+      Object.values(stores)
+        .filter((store) => store.subscribe.mock.calls.length > 0)
+        .map((store) => store.api.kind),
+    ).toEqual([
+      "Cluster",
+      "Machine",
+      "MachineSet",
+      "MachineDeployment",
+      "MachinePool",
+      "KubeadmControlPlane",
+      "MachineHealthCheck",
+    ]);
   });
 
   it("mount the layout again, keyed by the set of its stores, when the host registers an API later, with the rows kept and the details with the stores of the page", async () => {

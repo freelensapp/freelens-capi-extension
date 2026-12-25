@@ -92,9 +92,9 @@ Freelens, with the permissions of the user of the cluster, and asks for none.
 
 These are the requests that the page of the Clusters and the overview send, in
 the namespaces that the namespace filter selects, or over the whole cluster when
-it selects every namespace, and the details of a Cluster in its namespace. Each
-needs `get`, `list` and `watch` on its resources in those namespaces, or over
-the whole cluster:
+it selects every namespace or more of them than a page watches one by one
+(below), and the details of a Cluster in its namespace. Each needs `get`, `list`
+and `watch` on its resources in those namespaces, or over the whole cluster:
 
 | Read                                                                                            | Group                           | Resources                                                                                                |
 | ----------------------------------------------------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -135,9 +135,11 @@ which Freelens then reads and follows namespace by namespace; or in the
 namespaces that the user selects in the filter, which the views read and follow
 after the read over the whole cluster is refused. For a user who may not list
 the namespaces, the read covers the namespace of the kubeconfig alone, or none,
-and the details say which. For a user who may not watch every resource of the
-core group over the whole cluster, the read is made once and not followed, as a
-list is (below): the views keep its marks, say its time, and read it again when
+and the details say which. A read over the whole cluster is made once and not
+followed, as a list is (below), for a user who may not watch every resource of
+the core group there, and a read namespace by namespace is followed as far as 25
+watches go, one for each kind in each namespace, and made once past them. The
+views keep the marks of what was read once, say its time, and read it again when
 a view of the cluster opens.
 
 The tree of a Cluster reads the same kinds and these, in the namespace of its
@@ -260,9 +262,21 @@ node of their kind.
 
 Freelens follows a list that it reads over the whole cluster only for a user
 who may watch every resource of the core group over the whole cluster; for any
-other user the page says that the list was read once and is not followed, and
-a selection that leaves out a namespace is read and watched namespace by
-namespace. Freelens itself reads the namespaces for its filter.
+other user the page says that the list was read once and is not followed. A
+selection that leaves out a namespace is read and watched namespace by
+namespace, as far as the watches below go. Freelens itself reads the namespaces
+for its filter.
+
+A page keeps 200 watches open at most for its list, one for each kind in each
+namespace selected, since the browser inside Freelens holds 256 streams open at
+most for a cluster, and what is asked past them waits with no answer: a page of
+ten kinds reaches the 200 with 20 namespaces. With more, for a user who may list
+each kind and watch every resource of the core group over the whole cluster, the
+page reads and watches each kind once over the whole cluster, and shows the
+namespaces selected alone. For any other user, and where the cluster has
+accessible namespaces set in Freelens, it follows its kinds in their order, the
+rows first, as far as the 200 go, reads the others once, and says which, why,
+and how many namespaces to select to have every kind followed.
 
 The extension never reads a Secret, never reads a Pod, never receives a
 Deployment that carries no label of a provider, and keeps of a Deployment none

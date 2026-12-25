@@ -19,7 +19,11 @@
 //    Machines of the overview Not counted (SPEC-0006, case 2);
 // 4. every kind of the page over the whole cluster, and no watch of every resource of the core group: the notice of a
 //    list that the host reads once and does not follow, and none with one namespace, where a label that kubectl sets
-//    reaches a search that showed no row, with no reload (P34);
+//    reaches a search that showed no row, with no reload (P34); then the namespaces of every state chosen one by one,
+//    which this identity reads and watches namespace by namespace, more watches than the budget of a page: none of them
+//    waits with no answer, the kinds within the budget are watched in every namespace, the rows first, and a notice
+//    names the others, which were read once; and as many namespaces as the budget holds, every kind watched and no
+//    such notice (P19, P34). Every other case of this session selects a few namespaces, or all of them;
 // 5. to 8. the tree of the Cluster of `healthy` (SPEC-0005, "With a restricted identity"): the Clusters refused in its
 //    namespace, Restricted in the place of the tree; the KubeadmConfigs, the Machines and the
 //    ClusterResourceSetBindings refused there, Partial, the notice of each kind and the tree that
@@ -124,6 +128,7 @@ import {
   recordRequests,
   reloadClusterFrame,
   selectNamespaces,
+  untilQuiet,
 } from "./extension-helpers";
 import { EXPECTED_MACHINES } from "./machine-expectations";
 import {
@@ -136,7 +141,14 @@ import {
 } from "./machines-page";
 import { EXPECTED_PANELS, parsedGroup } from "./overview-expectations";
 import { expandRootEntry, readHeader } from "./pre-review-walk";
-import { kubeadmConfigRequests, requestLines, requestsWithin } from "./request-checks";
+import {
+  kubeadmConfigRequests,
+  openWatches,
+  requestLines,
+  requestsWithin,
+  waitingWatches,
+  watchedNamespaces,
+} from "./request-checks";
 import {
   accessObjects,
   accessReviews,
@@ -396,8 +408,30 @@ const MACHINES_NOTE =
 const NOT_FOLLOWED_LINES = [
   "A change reaches it when the namespace filter changes or the page opens again.",
   "Freelens follows a list read over the whole cluster only for a user who may watch every resource of the core group over the whole cluster.",
-  "A selection that leaves out a namespace is read and watched namespace by namespace.",
+  // Where a selection that leaves out one namespace is past the budget of the watches of a page, how many it may hold.
+  /A selection (?:that leaves out a namespace|of \d+ namespaces or fewer) is read and watched namespace by namespace\./,
 ];
+// The watches that the stores of a page may hold open together (src/common/views/read-state.ts; P19), and what the
+// notice of the kinds past them says beside its title, for a number of kinds and of namespaces (P34).
+const WATCH_BUDGET = 200;
+const kindsNotFollowedLines = (kinds: number, namespaces: number) => [
+  "A change of them reaches this page when the namespace filter changes or the page opens again.",
+  `Freelens watches each kind in each namespace selected: ${kinds} kinds in ${namespaces} namespaces take more watches than one page may hold open.`,
+  `Select ${Math.floor(WATCH_BUDGET / kinds)} namespaces or fewer to have every kind followed.`,
+];
+// The nouns of the kinds of the page of the Clusters in that notice, by their plurals (src/renderer/reads/page-stores.ts).
+const PAGE_NOUNS: Readonly<Record<string, string>> = {
+  clusters: "Clusters",
+  machines: "Machines",
+  machinesets: "MachineSets",
+  machinedeployments: "MachineDeployments",
+  machinepools: "MachinePools",
+  kubeadmcontrolplanes: "KubeadmControlPlanes",
+  machinehealthchecks: "MachineHealthChecks",
+  clusterclasses: "ClusterClasses",
+  kamajicontrolplanes: "KamajiControlPlane objects",
+  devclusters: "DevCluster objects",
+};
 
 // The folder whose kubeconfig files the profile of Freelens dev syncs, for the identity of the session.
 const folder = process.env.TEST_RESTRICTED_KUBECONFIG_FOLDER;
@@ -754,6 +788,29 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     await selectNamespaces(opened().frame, ["default"]);
     await page.locator(".NoItems").waitFor(viewTimeout);
     await expect.poll(() => page.locator('[data-testid^="capi-notice-"]').count(), viewTimeout).toBe(0);
+  }
+
+  // Selects namespaces one by one, on the page of the Clusters, and gives, once the frame is quiet, the namespaces in
+  // which each kind of the page is watched, sorted, by its plural. None of the watches waits with no answer, which is
+  // read first: what the frame asks for next waits behind one that does (P19).
+  async function watchesAfterChoosing(
+    recorder: { requests(): SentRequest[] },
+    namespaces: readonly string[],
+  ): Promise<Record<string, string[]>> {
+    const from = Date.now();
+
+    await selectNamespaces(opened().frame, namespaces);
+
+    const sent = await untilQuiet(recorder, from);
+    const waiting = waitingWatches(sent);
+    const watched = watchedNamespaces(openWatches(sent));
+    const ofThePage = CLUSTERS_PAGE_KINDS.map((kind) => [kind.plural, (watched[listPath(kind)] ?? []).sort()] as const);
+
+    console.log(
+      `${namespaces.length} namespaces chosen one by one, ${CLUSTERS_PAGE_KINDS.length} kinds: ${sent.length} requests sent since, ${ofThePage.reduce((sum, [, each]) => sum + each.length, 0)} watches of the page open, ${waiting.length} watches with no answer`,
+    );
+    expect(watchedNamespaces(waiting)).toEqual({});
+    return Object.fromEntries(ofThePage);
   }
 
   // Starts a step: the page settled in `default`, the access of the step granted, and, when the step refuses a kind in
@@ -1155,7 +1212,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
   );
 
   it(
-    "case 4: a list read over the whole cluster, which the host does not follow, says so, and a list of one namespace follows a label (P34)",
+    "case 4: a list read over the whole cluster, which the host does not follow, says so, and a list of one namespace follows a label; the namespaces of every state chosen one by one leave no watch with no answer, and the notice names the kinds past the budget, which it reads once (P19, P34)",
     async () => {
       const { session, frame } = opened();
       const key = "freelens-capi-restricted";
@@ -1176,7 +1233,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
       expect(await notice.textContent()).toMatch(
         /This list was read once, at .+, over the whole cluster, and is not followed/,
       );
-      for (const line of NOT_FOLLOWED_LINES) expect(await notice.textContent()).toContain(line);
+      for (const line of NOT_FOLLOWED_LINES) expect(await notice.textContent()).toMatch(line);
 
       // The namespace of healthy alone, read and watched in that namespace: no notice. The search of a label that no
       // Cluster has shows no row, and the label that kubectl then sets reaches it with no reload: the row comes back
@@ -1198,6 +1255,57 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         labelled = undefined;
       }
       await search.fill("");
+
+      // The namespaces of every state chosen one by one: this identity reads them namespace by namespace, and a watch
+      // for each kind in each of them is past the budget of the page. The kinds are watched in every namespace while the
+      // budget lasts, in the order of the page, the Clusters first; the others are read once, and the notice names
+      // each of them and none of those watched, with why and with how many namespaces have every kind followed.
+      const every = statesOf(["all"]);
+      const recorder = recordRequests(session.window);
+
+      try {
+        const namespaces = every.map((state) => state.namespace).sort();
+        const followed = CLUSTERS_PAGE_KINDS.slice(0, Math.floor(WATCH_BUDGET / namespaces.length));
+        const kindsNotice = page.getByTestId("capi-notice-kinds-not-followed");
+
+        expect(await watchesAfterChoosing(recorder, namespaces)).toEqual(
+          Object.fromEntries(
+            CLUSTERS_PAGE_KINDS.map((kind) => [kind.plural, followed.includes(kind) ? namespaces : []]),
+          ),
+        );
+        await kindsNotice.waitFor(viewTimeout);
+
+        const text = (await kindsNotice.textContent()) ?? "";
+        const named = /The (.+?) were read once, at .+?, and are not followed/.exec(text)?.[1] ?? "";
+
+        expect(named.split(/, the | and the /).sort(), text).toEqual(
+          CLUSTERS_PAGE_KINDS.filter((kind) => !followed.includes(kind))
+            .map((kind) => PAGE_NOUNS[kind.plural])
+            .sort(),
+        );
+        for (const line of kindsNotFollowedLines(CLUSTERS_PAGE_KINDS.length, namespaces.length)) {
+          expect(text).toContain(line);
+        }
+        expect(await beforeTheTable(kindsNotice)).toBe(true);
+        expect(await notice.count()).toBe(0);
+        await expect.poll(() => listedNames(page), viewTimeout).toEqual(FIXTURE_CLUSTERS);
+
+        // As many of them as the budget holds for the kinds of the page, the last of the list, whose Clusters name every
+        // kind of control plane of the fixtures: every kind watched in each of them, as with one, and no notice.
+        const fewer = every.slice(-Math.floor(WATCH_BUDGET / CLUSTERS_PAGE_KINDS.length));
+        const fewerNamespaces = fewer.map((state) => state.namespace).sort();
+
+        expect(await watchesAfterChoosing(recorder, fewerNamespaces)).toEqual(
+          Object.fromEntries(CLUSTERS_PAGE_KINDS.map((kind) => [kind.plural, fewerNamespaces])),
+        );
+        await expect.poll(() => kindsNotice.count(), viewTimeout).toBe(0);
+        expect(await notice.count()).toBe(0);
+        await expect
+          .poll(() => listedNames(page), viewTimeout)
+          .toEqual(fewer.map((state) => clusterOf(state.name)).sort());
+      } finally {
+        recorder.stop();
+      }
       await settle(page);
       expect(await session.errors()).toEqual([]);
     },

@@ -28,7 +28,7 @@ import { CONTRACT_LABELS } from "../parsers/contract-label";
 import { statusOf } from "../status/index";
 import { countOf, fieldsOf, labelOf, listOf, nameOf, namespaceOf, textOf } from "./objects";
 import { heldMessage, oneMessage, PROVIDER_LABEL, providersReadEnded, resourcesOf } from "./providers";
-import { TIME } from "./read-state";
+import { readOnceWords, TIME } from "./read-state";
 
 import type { ContractVersion } from "../parsers/contract-label";
 import type { ControllerAvailability, KubeObjectData } from "../status/index";
@@ -789,9 +789,11 @@ function listed(nouns: readonly string[]): string {
 
 // A notice over the table of the part of the providers, for a source of the read (P3, P15): one that could not be
 // read, with the message of each answer and, for a refusal, the permission and what a user may be granted; one read
-// once and not followed, with its time; one that did not cover the whole cluster, with the namespaces that it read, or
-// none, the refusal over the whole cluster that the load of the namespaces of the filter followed, and the permission
-// that covers the rest. A kind that the cluster does not serve has no source, and no notice.
+// once and not followed, with its time, and why where it was read namespace by namespace, past the share of the read
+// (P3); one that did not cover the whole cluster, with the namespaces that it read, or none, the refusal over the whole
+// cluster that the load of the namespaces of the filter followed, and the permission that covers the rest. A source
+// read namespace by namespace and not followed has the last two. A kind that the cluster does not serve has no source,
+// and no notice.
 export interface ProvidersNotice {
   readonly id: string;
   readonly text: string;
@@ -832,35 +834,38 @@ export function providersNotices(providers: ProvidersObjects): ProvidersNotice[]
       ];
     }
     if (source.state !== "read") return [];
+
+    const notices: ProvidersNotice[] = [];
+    const cover = source.cover?.over === "namespaces" ? source.cover : undefined;
+
     if (source.notFollowed) {
-      return [
-        {
-          id: `${source.key}:not-followed`,
-          text: `The ${source.noun} were read once, at ${TIME}, over the whole cluster, and are not followed.`,
-          messages: [],
-          permission: undefined,
-          at: source.readAt,
-        },
-      ];
+      const { how, why } = readOnceWords(providers, [source]);
+      const text = `The ${source.noun} were read once, at ${TIME}${how}, and are not followed.`;
+
+      notices.push({
+        id: `${source.key}:not-followed`,
+        text: cover === undefined ? text : [text, ...why].join(" "),
+        messages: [],
+        permission: undefined,
+        at: source.readAt,
+      });
     }
-    if (source.cover?.over === "namespaces") {
-      const { namespaces, after } = source.cover;
+    if (cover !== undefined) {
+      const { namespaces, after } = cover;
       const where =
         namespaces.length === 0
           ? "in no namespace, since Freelens knows none of this cluster"
           : `in ${namespaces.join(", ")} alone`;
 
-      return [
-        {
-          id: `${source.key}:cover`,
-          text: `The ${source.noun} were read ${where}${after.length > 0 ? ", after a refusal over the whole cluster" : ""}.`,
-          messages: after.map((failure) => failure.message),
-          permission: `Reading the rest takes ${wholeClusterPermission(source)}.`,
-          at: undefined,
-        },
-      ];
+      notices.push({
+        id: `${source.key}:cover`,
+        text: `The ${source.noun} were read ${where}${after.length > 0 ? ", after a refusal over the whole cluster" : ""}.`,
+        messages: after.map((failure) => failure.message),
+        permission: `Reading the rest takes ${wholeClusterPermission(source)}.`,
+        at: undefined,
+      });
     }
-    return [];
+    return notices;
   });
 }
 

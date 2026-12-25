@@ -9,9 +9,12 @@
 // expects from `overview-expectations.ts`, written by hand, added up over the states that it selects:
 //
 // 1. the entry and the page: the four children of the root entry, text only, the overview first, marked active with
-//    the root entry; the title and the namespace filter of the host in the header, whose choice sets the namespaces
-//    that the list loads, read from the requests of the frame; and no row of the list drawn while the counts of the
-//    filter show the spinner of the host, which an observer of the DOM records from the click on the entry (P1, P12);
+//    the root entry; the title and the namespace filter of the host in the header, whose choice loads the list again
+//    and brings the Cluster of the namespace that it adds, read from the requests of the frame and from the filter of
+//    the page; no watch of the frame waiting with no answer once it is quiet, each kind of the list with one watch
+//    over the whole cluster, the namespaces of every state being past the budget of the watches of a page (SPEC-0004,
+//    P19); and no row of the list drawn while the counts of the filter show the spinner of the host, which an observer
+//    of the DOM records from the click on the entry (P1, P12);
 // 2. the numbers as charts, the legend of each ring with its counts and the color of the token of each group, its
 //    title a button with the noun and the total; then as cards, picked in the preferences of the root frame with no
 //    load of the frame, each card one button with its title, its total, its share healthy, its count failing and its
@@ -33,12 +36,14 @@
 //    back on the name, and the part of the column Through opening the tree at its node (P9, P11);
 // 7. the providers: the five rows in their order, `infrastructure-docker` with the inventory of `no-status`, the others
 //    N/A with why, their types, and Not known with why in the column Controller; the inventory read whatever the
-//    filter selects (P3, P10);
+//    filter selects (P3, P10); and the watches of the frame checked again as in step 1, once the filter goes from one
+//    namespace back to those of every state;
 // 8. live, on `healthy`: a status written on a worker Machine through the status subresource moves it to Unhealthy in
 //    the numbers, lists its Cluster with the Machine in its cell Where, and adds a group to "Why", with no reload; the
 //    session undoes it, also when a check failed (P13). It writes once the numbers of the Machines and the groups of
 //    "Why" are those of the expectations, the stores loaded again after the choice of the namespaces of step 7, and
-//    when the numbers do not move it logs the version that the store of the host holds and the watches that wait;
+//    when the numbers do not move it logs the version that the store of the host holds, what the open watches of the
+//    Machines cover and how many watches wait;
 // 9. the details over the overview, from a click on a row: their row Tree opens the tree of the Cluster, a reference
 //    of Cluster API opens the tree at its node, and no door opens the details of the host for an object of Cluster
 //    API (P11; SPEC-0001, A7);
@@ -85,6 +90,7 @@ import {
   openKindCluster,
   recordRequests,
   selectNamespaces,
+  untilQuiet,
 } from "./extension-helpers";
 import { entryBeforeOpening, extensionPageAddress, ROOT_ENTRY } from "./extension-pages";
 import {
@@ -98,7 +104,8 @@ import {
   whereLinesOfReasons,
   whereOfReasons,
 } from "./overview-expectations";
-import { waitingWatches } from "./request-checks";
+import { openWatches, waitingWatches, watchedNamespaces } from "./request-checks";
+import { CLUSTERS_PAGE_KINDS, listPath } from "./restricted-access";
 import { partsProblems } from "./tree-checks";
 import { TREE_CLUSTERS } from "./tree-expectations";
 import { detailsOf, rendered, TREE_PAGE, titleOf, tooltipLines, treeOf, until } from "./tree-page";
@@ -193,9 +200,13 @@ const KAMAJI_NOTE =
 const states = statesOf(["all"]);
 const STATES = states.map((state) => state.name);
 const namespaces = states.map((state) => state.namespace);
-// The namespace of a state that needs no look, which the filter adds in step 1, so that the step reads the list of its
-// Clusters that the choice makes.
+// The namespace of a state that needs no look, which the filter adds in step 1, so that the step reads what the choice
+// loads, and finds its Cluster counted with the choice and not before it.
 const LATE = states.find((state) => state.name === "without-topology")?.namespace ?? "";
+// The paths of the kinds that the list of the overview reads, over the whole cluster: those of the page of the Clusters,
+// which one function names for both (SPEC-0006, P3), the kinds of the providers that the Clusters of the fixtures name
+// among them.
+const LIST_PATHS = CLUSTERS_PAGE_KINDS.map((kind) => listPath(kind));
 const folder = process.env.TEST_SCREENSHOTS_DIR || undefined;
 
 // The namespace and the name of the Cluster of a state, and its id, `<namespace>/<name>`.
@@ -294,6 +305,32 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         .filter(([, namespace]) => namespaces.includes(namespace ?? ""))
         .map(([kind, namespace, name, version]) => [`${kind}/${namespace}/${name}`, version ?? ""]),
     );
+  }
+
+  function recorded(): { requests(): SentRequest[] } {
+    if (!recorder) throw new Error("The session records no request");
+    return recorder;
+  }
+
+  // Checks the watches of the frame once it is quiet after a choice of the filter that selects the namespaces of every
+  // state, and gives the requests that it sent since the choice (SPEC-0004, P19). None of its watches waits with no
+  // answer, which is read first, since what the frame asks for next waits behind one that does; and each kind of the
+  // list has one watch, over the whole cluster, since one for each kind and namespace, as the host opens them, is more
+  // than the budget of a page: 260 for 26 namespaces, of which 15 waited (SPEC-0004, "Notes and deviations").
+  async function expectOneWatchOfEachKind(words: string, chosen: number): Promise<SentRequest[]> {
+    const sent = await untilQuiet(recorded(), chosen);
+    const waiting = waitingWatches(sent);
+    const open = openWatches(sent);
+    const watched = watchedNamespaces(open);
+
+    console.log(
+      `${words}: ${namespaces.length} namespaces chosen one by one, ${LIST_PATHS.length} kinds: ${sent.length} requests sent since, ${open.length} watches open, ${waiting.length} with no answer`,
+    );
+    expect(watchedNamespaces(waiting)).toEqual({});
+    expect(Object.fromEntries(LIST_PATHS.map((kind) => [kind, watched[kind] ?? []]))).toEqual(
+      Object.fromEntries(LIST_PATHS.map((kind) => [kind, [""]])),
+    );
+    return sent;
   }
 
   // Takes a screenshot of the root window into the folder of the screenshots, when there is one.
@@ -399,6 +436,13 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         pressed: button.getAttribute("aria-pressed") === "true",
       })),
     );
+  }
+
+  // Waits until the button "Every Cluster" counts the Clusters of a number of states, one for each.
+  async function expectEveryCluster(overview: Locator, count: number) {
+    await expect
+      .poll(async () => (await filterButtons(overview)).find((button) => button.value === "all")?.text, viewTimeout)
+      .toMatch(new RegExp(`\\b${count}$`));
   }
 
   // The value of `show` in the address of the frame.
@@ -626,7 +670,7 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
   });
 
   it(
-    "step 1: opens the overview from the first child of the root entry, text only and marked active, with the title and the namespace filter of the host, which sets the namespaces that the list loads, and draws no row of the list before the first pass has ended (P1, P12; H8, H9, H19)",
+    "step 1: opens the overview from the first child of the root entry, text only and marked active, with the title and the namespace filter of the host, whose choice loads the list again and leaves no watch with no answer, one over the whole cluster for each kind, and draws no row of the list before the first pass has ended (P1, P3, P12; SPEC-0004, P19; H8, H9, H19)",
     async () => {
       const { session, frame } = opened();
       // Whether the step made the choice of the filter that adds the namespace of without-topology: a check of the step
@@ -686,6 +730,8 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
           observer.observe(document.body, { childList: true, subtree: true, attributes: true });
           (globalThis as unknown as { capiOverviewDraws?: unknown }).capiOverviewDraws = { records, observer };
         });
+        const clicked = Date.now();
+
         await frame.evaluate((item) => {
           document.querySelector<HTMLElement>(`[data-testid="link-for-${item}"]`)?.click();
         }, OVERVIEW_ITEM);
@@ -727,20 +773,29 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         expect(((await overview.locator("h5").first().textContent()) ?? "").trim()).toBe("Management Cluster");
         await overview.locator("#capi-overview-namespace-filter").waitFor(viewTimeout);
 
-        // The choice of the filter sets the namespaces that the list loads: the namespace that it adds, the frame lists
-        // the Clusters there, and its Cluster joins "Every Cluster" (H19).
+        // The namespaces of every state but one, chosen at the start, are past the budget of the watches of a page too, so
+        // the stores of the host hold the whole cluster already. The page counts the Clusters of the namespaces that the
+        // filter selects all the same: once nothing loads any more, the Cluster of the last state is not among them
+        // (SPEC-0004, P19).
+        await untilQuiet(recorded(), clicked);
+        await expectEveryCluster(overview, states.length - 1);
+
+        // The choice of the filter that adds its namespace loads the list again, over the whole cluster, and its Cluster
+        // joins "Every Cluster" (H19).
         const chosen = Date.now();
 
         await selectNamespaces(frame, namespaces);
         selected = true;
-        await until(`the list of the Clusters of ${LATE}`, async () =>
-          (recorder?.requests() ?? []).some(
-            (request) =>
-              request.at >= chosen &&
-              request.method === "GET" &&
-              request.url.includes(`/apis/cluster.x-k8s.io/v1beta2/namespaces/${LATE}/clusters`),
-          ),
-        );
+
+        const clusters = "/apis/cluster.x-k8s.io/v1beta2/clusters";
+        const lists = (await expectOneWatchOfEachKind("step 1", chosen)).filter((request) => {
+          const url = new URL(request.url);
+
+          return request.method === "GET" && url.pathname.endsWith(clusters) && !url.searchParams.has("watch");
+        });
+
+        expect(lists.length, `the lists of ${clusters} since the choice`).toBeGreaterThan(0);
+        await expectEveryCluster(overview, states.length);
         await shot("top-charts");
         // No row of the list drawn while the counts of the filter waited, checked once the filter holds every state.
         expect(draws.filter((draw) => draw.rows > 0 && draw.spinner)).toEqual([]);
@@ -1570,7 +1625,7 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
   );
 
   it(
-    "step 7: shows the five providers in their order, infrastructure-docker from the inventory of no-status, the others N/A with why, every type, and Not known with why in the column Controller, the inventory read whatever the filter selects (P3, P10)",
+    "step 7: shows the five providers in their order, infrastructure-docker from the inventory of no-status, the others N/A with why, every type, and Not known with why in the column Controller, the inventory read whatever the filter selects, and leaves no watch with no answer when the filter goes back to every state (P3, P10; SPEC-0004, P19)",
     async () => {
       const { frame } = opened();
       const overview = await openOverview();
@@ -1622,16 +1677,21 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       // The inventory is read whatever the filter selects: the namespace of healthy alone, once the choice has taken
       // effect, the button "Every Cluster" counting the Cluster of healthy alone, and not before, when the row would
       // still show what the read of every namespace drew.
+      let chosen = Number.NaN;
+
       await selectNamespaces(frame, [clusterOf("healthy").namespace]);
       try {
-        await expect
-          .poll(async () => (await filterButtons(overview)).find((button) => button.value === "all")?.text, viewTimeout)
-          .toMatch(/\b1$/);
+        await expectEveryCluster(overview, 1);
         await expect.poll(async () => (await cellsOf(INVENTORY.label))[2], viewTimeout).toBe(INVENTORY.version);
         expect((await cellsOf(INVENTORY.label))[3]).toBe(clusterOf("no-status").namespace);
       } finally {
+        chosen = Date.now();
         await selectNamespaces(frame, namespaces);
       }
+      // From one namespace, watched by itself, back to those of every state: the watches of step 1 again, which step 8
+      // writes a Machine under.
+      await expectOneWatchOfEachKind("step 7", chosen);
+      await expectEveryCluster(overview, states.length);
       expect(await opened().session.errors()).toEqual([]);
     },
     stepTimeout,
@@ -1727,7 +1787,8 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
           await expect.poll(unhealthyMachines, viewTimeout).toBe(before + 1);
         } catch (error) {
           // What the host held when the panel did not move, so that a run tells a store that the write never
-          // reached, its watch started or not, from a view that did not follow its store.
+          // reached, its watch open or not, from a view that did not follow its store. The Machines are read and watched
+          // over the whole cluster, whose version the API keeps apart from that of a namespace.
           const held = await frame.evaluate(
             ({ namespace, name }) => {
               const manager = globalThis.FreelensExtensionApi.Renderer?.K8sApi.apiManager;
@@ -1738,16 +1799,19 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
 
               return {
                 object: store?.getByName(name, namespace)?.metadata.resourceVersion ?? "(none)",
-                api: api?.getResourceVersion(namespace) ?? "(none)",
+                api: api?.getResourceVersion() ?? "(none)",
               };
             },
             { namespace, name: NOT_READY_WORKER },
           );
-          const waiting = waitingWatches(recorder?.requests() ?? []);
-          const own = waiting.filter((request) => request.url.includes(`/namespaces/${namespace}/machines?`));
+          const waiting = waitingWatches(recorded().requests());
+          const covered = (watches: readonly SentRequest[]) =>
+            (watchedNamespaces(watches)["/apis/cluster.x-k8s.io/v1beta2/machines"] ?? [])
+              .map((each) => each || "the whole cluster")
+              .join(", ") || "nothing";
 
           console.log(
-            `step 8: the panel of the Machines did not move: the write gave the version ${ownWrites.get(key)}, the store of the host holds the Machine at ${held.object} and its API the namespace at ${held.api}; ${waiting.length} watches of the frame wait with no answer, ${own.length} of them of the Machines of ${namespace}`,
+            `step 8: the panel of the Machines did not move: the write gave the version ${ownWrites.get(key)}, the store of the host holds the Machine at ${held.object} and its API the whole cluster at ${held.api}; the open watches of the Machines cover ${covered(openWatches(recorded().requests()))}, and those with no answer ${covered(waiting)}; ${waiting.length} watches of the frame wait with no answer`,
           );
           throw error;
         }

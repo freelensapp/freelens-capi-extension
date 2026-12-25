@@ -5079,14 +5079,76 @@ implementing under the delegation for M2:
   Machines of `healthy` was among those that waited in the run that failed is
   not measured: the log of that run does not tell. The step now logs, when the
   numbers do not move, the version of its write, the version that the store of
-  the host holds for the Machine and for its namespace, and how many watches of
-  the frame wait with no answer, those of the Machines of `healthy` among them
-  (`waitingWatches` of `integration/__tests__/request-checks.ts`, with a unit
-  case seen failing), so that the next such run tells a watch that did not
-  start from a view that did not follow its store. The step is not changed
-  otherwise, and can fail again for this reason. A user meets the same with
-  about 25 namespaces chosen one by one on the overview or on the page of the
-  Clusters, counted from the stores of the page and not measured between 20 and
-  26: some kinds stop following the cluster with no notice, and the frame
-  answers no new request until the filter changes. What the extension does
-  about it, and what is asked of the host, are not decided here.
+  the host holds for the Machine and that of its API for the whole cluster, what
+  the open watches of the Machines cover, and how many watches of the frame wait
+  with no answer (`waitingWatches` of
+  `integration/__tests__/request-checks.ts`, with a unit case seen failing), so
+  that the next such run tells a watch that did not start from a view that did
+  not follow its store. A user met the same with about 25 namespaces chosen one
+  by one on the overview or on the page of the Clusters, counted from the stores
+  of the page and not measured between 20 and 26: some kinds stopped following
+  the cluster with no notice, and the frame answered no new request until the
+  filter changed. What the extension does about it is the budget of the watches
+  of a page, below, under which the step no longer writes behind such a watch;
+  what is asked of the host is not decided here.
+
+Decided while implementing the budget of the watches of a page on 2026-12-25,
+under the delegation for M2. SPEC-0004, "Notes and deviations", has the reason,
+the measure and the rule. For this spec it amends P3 and step 1 of the session
+of the overview, whose text stays:
+
+- **The list.** "The list is the read of the Clusters" holds, and the budget
+  with it: the overview hands the layout the stores of the page of the Clusters
+  through `PageReads`, ten on the fixtures, so its reads change past 200 watches
+  as those of that page do, and it decides nothing itself. Where the host may
+  follow a list over the whole cluster, each kind is read so, in one list and
+  one watch; elsewhere the kinds are followed in the order of the layout, the
+  Clusters first, while the budget lasts, and the notice that names the others,
+  read once, stands with the notices of the page. The numbers, the groups of
+  "Why" and the rows of "What is changing" that rest on a kind read once are
+  those of that read, at the time that the notice gives.
+- **The items of a store.** "Never the items that the filter left" holds, with
+  one more reason: past the budget the `items` of a store also hold objects of
+  namespaces that the filter does not select and may never have selected. No
+  part of the overview reads them, since each takes its objects from the
+  namespaces that the state of the reads counts as loaded, and that state is
+  given those of the filter alone.
+- **The read of the providers.** P3 says that the read "subscribes the store
+  after that load, so that it follows each namespace that it loaded". Where it
+  reads namespace by namespace, in the namespaces of the filter after a refusal
+  over the whole cluster or in the accessible namespaces of the cluster, that is
+  one watch in each of them for each of its sources, eight at most and nine on
+  the overview, on the session that the watches of the page share. So that read
+  has a budget of its own, 25 watches, `PROVIDERS_WATCH_BUDGET` of
+  `src/common/views/read-state.ts`: within it the read is as P3 says; past it
+  its sources are followed in their order, the Deployments first, while the 25
+  last, and the others are read once and not followed. Every view says it as P20
+  has it say a read that the host does not follow, without "over the whole
+  cluster" after its time, with why, and, where the sources follow the filter,
+  with what the user can do; the part of the providers of the overview also
+  keeps, for such a source, the notice of one that did not cover the whole
+  cluster (P15). A view that takes the read anew reads such a source again: one
+  read in the namespaces of the filter is read in those alone, and not "with the
+  whole of its loads, the one over the whole cluster first", as "Read anew"
+  above says, since the host empties the store when that list is refused, and
+  what was read would not stand until the new read ends. The share goes beyond
+  the budget of the page, which was what the change set out to do: without it a
+  page that keeps its own could still pass the 256 streams of the browser for
+  such a user.
+- **The session.** In step 1, the choice of the filter no longer "sets the
+  namespaces that the list loads": the namespaces of every state are past the
+  budget, so the list of the Clusters in the namespace that the choice adds,
+  which the step waited for, is not sent. The step reads instead that the
+  Cluster of that namespace is not under "Every Cluster" before the choice,
+  though the stores hold the whole cluster already, that the choice lists the
+  Clusters over the whole cluster, and that its Cluster is counted then. And it
+  reads the watches of the frame once it has sent nothing for 3 s and no list
+  waits for its answer: none waits with no answer, and each kind of the list has
+  one open watch, over the whole cluster. Step 7 reads the same after its last
+  choice, from one namespace back to those of every state, before step 8 writes.
+  On the code before this change that check fails, by the measure: 15 watches
+  wait with 26 namespaces on 2.2.0, and 45 with the 29 of the fixtures on 2.1.0.
+  What this session and the restricted one take of the requests, the watches
+  that wait, those that are open, the namespaces that they cover and whether the
+  frame is quiet, is in `integration/__tests__/request-checks.ts`, each with its
+  unit cases, seen failing once.

@@ -66,10 +66,11 @@ first and, in the real tier, the session of the Machines last, is tested by
 of the renderer, those that ask for something of `kamaji.clastix.io` and those
 that read a Secret, is tested by `test/request-checks.test.ts`, with those for
 a kind of Cluster API at `v1beta1` and those for the KubeadmConfigs (SPEC-0008,
-"Safety"), and with the watches that still wait for their answer, which step 8
-of the session of the overview logs when its write does not show (SPEC-0006,
-"Notes and deviations"), what they leave out of the errors because a step expects it, a
-refusal or a watch that a change of the network aborted, by
+"Safety"), and with the watches of the frame, for the budget of the watches of a
+page (SPEC-0004, P19, "Notes and deviations"): whether the frame is quiet, the
+watches that wait for their answer, those that are open and the namespaces that
+they cover. What they leave out of the errors because a step expects it, a
+refusal or a watch that a change of the network aborted, is tested by
 `test/expected-refusals.test.ts`, what they read on the card of an installed
 extension, its version and its provenance, by `test/extension-cards.test.ts`,
 and what they read of a definition, with a jsonpath and no schema, by
@@ -1407,7 +1408,10 @@ keeps the limits that the next section gives, and 120 minutes for its job.
   tree", "Safety"). The session of the overview,
   `integration/__tests__/overview.tests.ts`, opens the overview on the fixtures
   of every state, against `overview-expectations.ts` added up over the states:
-  its entry, its numbers as charts and as cards, the Clusters that need a look
+  its entry, the watches of the frame with the namespaces of every state chosen
+  one by one, more than the budget of a page, of which none waits and each kind
+  has one over the whole cluster (SPEC-0004, P19, "Notes and deviations"),
+  its numbers as charts and as cards, the Clusters that need a look
   with their cell Where, its filter and the history, its doors by the mouse and
   the keyboard, what is changing, its providers, a status of a worker of
   `healthy` that it writes and undoes, the details over it, its check of
@@ -2040,7 +2044,14 @@ it, and it follows these rules:
   load reads; the session leaves those refusals out from the frame of the
   identity for its whole length, on any page, by the address of each list and,
   for the Deployments, by the selector of the label of a provider, since that
-  read follows the filter and reads again at each mount of a view. Cases 12, 13
+  read follows the filter and reads again at each mount of a view. Case 4, whose
+  identity reads every kind of the page over the whole cluster and may not watch
+  every resource of the core group, also chooses the namespaces of every state
+  one by one, 29 for ten kinds, more watches than the budget of a page: it
+  checks that no watch of the frame waits with no answer, that six kinds are
+  watched in each of those namespaces, 174 watches, and that a notice names the
+  other four, read once; then it chooses the last 20, 200 watches, with no such
+  notice (SPEC-0004, P19, P34, "Notes and deviations"). Cases 12, 13
   and 15 make the Deployments of the session of the controllers, and grant the
   read nowhere, over the whole cluster, and in the namespaces of `healthy` and
   of those Deployments, and check in the row, the details, the panel and the

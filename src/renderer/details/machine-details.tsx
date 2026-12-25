@@ -1255,10 +1255,11 @@ function isSourceOfMachines(source: ClusterSource): source is MachineSource {
 
 // Whether the reads of a page of Machines cover a namespace for a view of one Machine: the page reads the namespaces
 // that its filter selects, and follows them, but after a read of its Machines, or of its Clusters, over the whole
-// cluster that the host does not follow (SPEC-0004, P34); then the view reads with stores of its own, a watch of its
-// namespace, so that a change of its Machine reaches it whatever the host follows (SPEC-0004, P16).
+// cluster that the host does not follow (SPEC-0004, P34), or where it does not follow one of its kinds past the budget
+// of its watches (SPEC-0004, P19); then the view reads with stores of its own, a watch of its namespace for each kind,
+// so that a change of its Machine, or of what its sections read, reaches it whatever the page follows (SPEC-0004, P16).
 function readsMachines(source: MachineSource, namespace: string): boolean {
-  const keys = [source.machines().key, source.clusters().key];
+  const keys = [source.machines().key, source.clusters().key, ...source.kinds().map((kind) => kind.key)];
 
   if (keys.some((key) => key !== undefined && isNotFollowed(source.reads, key))) return false;
   return source.reads.filter?.namespaces.includes(namespace) ?? false;

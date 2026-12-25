@@ -25,6 +25,7 @@ import {
 import { cardProvenance, cardVersion } from "./extension-cards";
 import { CLUSTER_SIDEBAR, entryBeforeOpening, extensionName, extensionPageAddress } from "./extension-pages";
 import { untilHostAnswers } from "./frame-recovery";
+import { isQuiet, requestLines, requestsBetween, waitingWatches } from "./request-checks";
 
 import type { Browser, ConsoleMessage, Frame, Locator, Page, Request } from "playwright";
 
@@ -1630,14 +1631,19 @@ export interface SentRequest {
    * while the request waits.
    */
   answered?: number;
-  /** The time at which Playwright reported that it failed, as a request that the renderer aborts does. */
+  /**
+   * The time at which Playwright reported that it failed, as a request that the renderer aborts does, also one whose
+   * answer had come.
+   */
   failed?: number;
+  /** The time at which Playwright reported that its response ended, which that of an open watch does not. */
+  finished?: number;
 }
 
 /**
  * Records the requests that the renderer sends, those of the frame of a cluster
  * included, which Playwright reports on the page of the root frame, and when
- * each was answered or failed.
+ * each was answered, failed or ended.
  */
 export function recordRequests(window: Page): { requests(): SentRequest[]; stop(): void } {
   const sent: SentRequest[] = [];
@@ -1658,10 +1664,16 @@ export function recordRequests(window: Page): { requests(): SentRequest[]; stop(
 
     if (record !== undefined) record.failed ??= Date.now();
   };
+  const onFinished = (request: object) => {
+    const record = records.get(request);
+
+    if (record !== undefined) record.finished ??= Date.now();
+  };
 
   window.on("request", onRequest);
   window.on("response", onResponse);
   window.on("requestfailed", onFailed);
+  window.on("requestfinished", onFinished);
 
   return {
     // A copy of each record, as it is now: a later answer changes no list that a check holds.
@@ -1670,6 +1682,36 @@ export function recordRequests(window: Page): { requests(): SentRequest[]; stop(
       window.off("request", onRequest);
       window.off("response", onResponse);
       window.off("requestfailed", onFailed);
+      window.off("requestfinished", onFinished);
     },
   };
+}
+
+/**
+ * Waits until the renderer is quiet after a moment, such as a choice of the
+ * namespace filter, as `isQuiet` tells it, and gives the requests that it sent
+ * since. The watches that wait for their answer do not hold it back, so that a
+ * check says how many they are. After 60 s it fails, with the requests that
+ * still wait, those watches first: a check of a frame that still reads would
+ * read it too early.
+ */
+export async function untilQuiet(recorder: { requests(): SentRequest[] }, from: number): Promise<SentRequest[]> {
+  const limit = Date.now() + viewTimeout.timeout;
+
+  for (;;) {
+    const sent = requestsBetween(recorder.requests(), from);
+
+    if (isQuiet(sent, from, Date.now())) return sent;
+    if (Date.now() >= limit) {
+      const watches = waitingWatches(sent);
+      const others = sent.filter(
+        (request) => request.answered === undefined && request.failed === undefined && !watches.includes(request),
+      );
+
+      throw new Error(
+        `The renderer was not quiet within ${viewTimeout.timeout / 1000} s: it sent ${sent.length} requests, of which ${watches.length} watches and ${others.length} others wait for their answer\n${requestLines([...watches, ...others])}`,
+      );
+    }
+    await pause(250);
+  }
 }

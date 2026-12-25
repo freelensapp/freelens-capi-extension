@@ -46,12 +46,14 @@ export function mountedPageSource(): ClusterSource | undefined {
 }
 
 // Whether the reads of a page cover a namespace for a view of one Cluster: the page reads the namespaces that its
-// filter selects (P19), and follows them, but after a read over the whole cluster that the host does not follow (P34);
-// then the view reads with stores of its own, a watch of its namespace, so that a change of its Cluster reaches it
-// whatever the host follows (P16).
+// filter selects (P19), and follows them, but after a read over the whole cluster that the host does not follow (P34),
+// or past the budget of its watches, where the page may follow its Clusters and not another of its kinds (P19); then
+// the view reads with stores of its own, a watch of its namespace for each kind, so that a change of its Cluster, or of
+// what its Cluster is made of, reaches it whatever the page follows (P16).
 export function readsNamespace(source: ClusterSource, namespace: string): boolean {
   const clusters = source.clusters().key;
+  const keys = [...(clusters === undefined ? [] : [clusters]), ...source.kinds().map((kind) => kind.key)];
 
-  if (clusters !== undefined && isNotFollowed(source.reads, clusters)) return false;
+  if (keys.some((key) => isNotFollowed(source.reads, key))) return false;
   return source.reads.filter?.namespaces.includes(namespace) ?? false;
 }
