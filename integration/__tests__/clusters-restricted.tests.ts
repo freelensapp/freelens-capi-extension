@@ -2720,8 +2720,9 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
 
   // The settings of the cluster of the identity in the root window, its section Namespace, where Accessible Namespaces
   // lists the namespaces that the host takes for the cluster before it tries to list them (host,
-  // `main/cluster/cluster-connection.injectable.ts:660-663`), each written to the profile as it is added or removed.
-  // The cluster is the one of that name whose kubeconfig is the file of the identity, never another of the same name.
+  // `main/cluster/cluster-connection.injectable.ts:660-663` at v2.2.0), each written to the profile as it is added or
+  // removed. The cluster is the one of that name whose kubeconfig is the file of the identity, never another of the
+  // same name.
   async function accessibleNamespaces(
     app: AppSession,
   ): Promise<{ input: Locator; items: () => Promise<string[]>; list: Locator }> {
@@ -2761,7 +2762,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
 
   // Empties the accessible namespaces of the cluster of the identity, which the profile keeps: a run killed in the second
   // part of case 14 can leave the namespace of healthy there, which the host would then take for the cluster in every
-  // case of a later run (host, `main/cluster/cluster-connection.injectable.ts:660-663`).
+  // case of a later run (host, `main/cluster/cluster-connection.injectable.ts:660-663` at v2.2.0).
   async function emptyAccessibleNamespaces(app: AppSession): Promise<void> {
     const settings = await accessibleNamespaces(app);
 

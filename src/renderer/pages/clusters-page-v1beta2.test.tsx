@@ -783,7 +783,7 @@ describe("the reads of the page (P19)", () => {
 
     const props = lastLayout();
 
-    // One new mount, in which the host subscribes the new store (kube-object-list-layout.tsx:131-161).
+    // One new mount, in which the host subscribes the new store (kube-object-list-layout.tsx:151-166 at v2.2.0).
     expect(host.layoutMounts).toBe(mounts + 1);
     expect(props.dependentStores.map((adapter) => adapter.api.kind)).toContain("MachinePool");
     expect(props.items.map((cluster) => cluster.getName())).toEqual(["freelens-capi-healthy"]);

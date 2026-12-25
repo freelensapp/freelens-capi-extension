@@ -763,7 +763,7 @@ async function installedEntry(window: Page, name = extensionName): Promise<Insta
 
   // Once the extensions are discovered, the page shows their cards, or a
   // notice in their place when no extension is installed, as in a fresh
-  // profile (installed-extensions.tsx:48-97).
+  // profile (installed-extensions.tsx:48-97 at v2.2.0).
   await cards
     .or(window.getByText("There are no extensions installed.", { exact: true }))
     .first()
@@ -771,7 +771,7 @@ async function installedEntry(window: Page, name = extensionName): Promise<Insta
 
   // The heading of the card is the name of the package, or, for an extension
   // of the marketplace, the name of its entry there, with the name of the
-  // package in its title (extension-package-title.tsx:35-53).
+  // package in its title (extension-package-title.tsx:35-53 at v2.2.0).
   const heading = window.getByTitle(name, { exact: true }).or(window.getByText(name, { exact: true }));
   const entry = cards.getByTestId("installed-extension-card").filter({ has: heading });
 

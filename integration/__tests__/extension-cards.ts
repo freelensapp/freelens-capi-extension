@@ -10,7 +10,7 @@
 // not match `*.tests.ts`, so Vitest does not collect it as a session.
 
 // The pill reads `v1.2.3`, or, when the marketplace offers a newer version, `v1.2.3`, an arrow (U+2192) and the version
-// that the update installs (freelens: extension-version-pill/extension-version-pill.tsx:15-24).
+// that the update installs (freelens: extension-version-pill/extension-version-pill.tsx:15-24 at v2.2.0).
 const pillPattern = /^v(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?)(?:\s+\u2192\s+v\S+)?$/;
 
 /**
@@ -26,9 +26,10 @@ export function cardVersion(text: string): string {
   return version;
 }
 
-// The word that the sessions compare for each mark of the host (freelens: use-extension-card.hook.ts:20-32). The host
-// tells apart a build whose checksum it checked, `verified`, and one whose build the signed list of the marketplace
-// also attests, `attested`: for a session both are verified, since what it asks is whether the host checked the file.
+// The word that the sessions compare for each mark of the host (freelens: use-extension-card.hook.ts:20-32 at v2.2.0).
+// The host tells apart a build whose checksum it checked, `verified`, and one whose build the signed list of the
+// marketplace also attests, `attested`: for a session both are verified, since what it asks is whether the host checked
+// the file.
 const provenances = new Map([
   ["development", "development"],
   ["attested", "verified"],
