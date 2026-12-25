@@ -26,95 +26,106 @@
   // runs into the next row. What does not fit is cut with an ellipsis by the badge that holds it, and its tooltip
   // carries it whole. So is a title of the head (see below), rather than kept whole by the minimum of its column.
   //
-  // The numbers are in em of the font of the list, 14 px. They are computed, not measured: they wait for a measure of
-  // their own in Freelens on the fixtures (SPEC-0011, "The list", "Notes and deviations"), and the widths below are
-  // those that the rules of a flex line give with them, from what was measured on the list of the Machines. A cell
-  // shows about one character for each 7.2 px of its width, after 8 px of padding on each side, and the badge of a mark
-  // adds about 14 px to its word. A row has for its columns the width of the table less 16 px for the scrollbar of the
-  // list, 16 px of its own padding and the 55 px of the menu cell of the host: 886 px, 63.3em, in a window 1280 px
-  // wide, and 630 px, 45em, in one 1024 px wide.
+  // The numbers are in em of the font of the list, 14 px. The first ones, computed from those of the list of the
+  // Machines, were measured on this page in Freelens 2.1.0 on the fixtures of every state, in windows 1024, 1280 and
+  // 1600 px wide: nothing scrolled sideways, but at 1280 px they cut, among the words that say the state of a row,
+  // "Unhealthy", in 91 px, which is whole from 93 px, and the headline "Available", in 70 px, whole from 73 px; and the
+  // title "Initialized", in 64 px, whole from 75.5 px. The numbers below hold the three whole there, with the room of
+  // the name, of the Cluster and of the Kind, which are cut either way. They are still to be looked at in the app
+  // (SPEC-0011, "Notes and deviations", the widths of the list): the comments below say the widths that the rules of a
+  // flex line give with them, and what a cell shows by the widths of its words in the font of the list. For the first
+  // numbers the two gave the rows as they were measured, to the pixel and to the letter.
+  //
+  // A cell shows about one character for each 7.2 px of its width, after 8 px of padding on each side, and the badge of
+  // a mark adds about 15 px to its word. A row has for its columns the width of the table less 16 px for the scrollbar
+  // of the list, 16 px of its own padding and the 55 px of the menu cell of the host: 886 px, 63.3em, in a window
+  // 1280 px wide, and 630 px, 45em, in one 1024 px wide. The head, which has no scrollbar, has 16 px more.
   //
   // The list has eleven columns, one more than those of the Machines and of the MachinePools, so every column but the
-  // Age shrinks here too, the columns of state less than those of the domain (SPEC-0004, P7). The bases add up to
-  // 63.25em, what a row has at 1280 px, where each column is at its basis; the minimums add up to 43.75em, 613 px,
-  // 17 px less than a row has at 1024 px, where nothing should scroll sideways.
+  // Age shrinks here too, the Activity and the Condition less than every column of the domain but the Version
+  // (SPEC-0004, P7). The bases add up to 63.15em, 884 px, 2 px less than a row has at 1280 px, where each column is at
+  // its basis; the minimums add up to 44.25em, 620 px, 10 px less than a row has at 1024 px, where nothing should
+  // scroll sideways.
   :global(.Table) :global(.TableCell) {
     white-space: nowrap;
     overflow: hidden;
 
-    // 8em, 112 px at 1280 px, holds about 13 characters of a name; the name of a KubeadmControlPlane, such as
-    // `freelens-capi-healthy-d2lgq`, is longer, and is cut, whole in its tooltip. At 1024 px, 62 px, a little over its
-    // minimum, 4.25em, it shows about 6. It takes three parts of the room of a wide window, 254 px at 1920 px.
+    // 7.5em, 105 px at 1280 px, holds about 12 characters of a name; the name of a KubeadmControlPlane, such as
+    // `freelens-capi-healthy-d2lgq`, is longer, and is cut, whole in its tooltip. At its minimum, 4.25em, 60 px at
+    // 1024 px, it shows about 5. It takes three parts of the room of a wide window, 177 px at 1600 px.
     &.name {
-      flex: 3 1 8em;
+      flex: 3 1 7.5em;
       min-width: 4.25em;
     }
 
-    // 4em, 56 px, holds 5 to 6 characters of a namespace. It gives its room first, twice as fast as the name, down to
-    // 2.5em, 35 px, 2 to 3 characters: the namespace filter of the host says which namespaces the list reads.
+    // 4em, 56 px, holds about 5 characters of a namespace. It gives its room first, twice as fast as the name, down to
+    // 2.5em, 35 px at 1024 px, about 2: the namespace filter of the host says which namespaces the list reads.
     &.namespace {
       flex: 1 2 4em;
       min-width: 2.5em;
     }
 
-    // 8em, 112 px, holds about 13 characters of the name of a Cluster, such as `freelens-capi-healthy`; at 1024 px,
-    // 62 px, it shows about 6, its link cut with an ellipsis.
+    // 7em, 98 px, holds about 11 characters of the name of a Cluster, such as `freelens-capi-healthy`; at its minimum,
+    // 4.25em, 60 px at 1024 px, it shows about 5, its link cut with an ellipsis.
     &.cluster {
-      flex: 2 1 8em;
+      flex: 2 1 7em;
       min-width: 4.25em;
     }
 
-    // 6em, 84 px, holds about 9 characters of a kind, `KubeadmCo` or `KamajiCon`, which tell one provider from another,
-    // the whole kind and its group in the tooltip (SPEC-0011, P8); at its minimum, 3.5em, 49 px, it shows 4.
+    // 5.25em, 74 px, holds 6 characters of a kind, `Kubead` or `Kamaji`, which tell one provider from another, the
+    // whole kind and its group in the tooltip (SPEC-0011, P8); at its minimum, 3.25em, 46 px at 1024 px, it shows 2,
+    // `Ku` or `Ka`.
     &.kind {
-      flex: 1 1 6em;
-      min-width: 3.5em;
+      flex: 1 1 5.25em;
+      min-width: 3.25em;
     }
 
-    // 5.25em, 74 px, holds the values whole, such as `1/3`, 38 px, and `N/A/1`, 51 px; the title "Replicas" is whole
-    // from about 80 px. It gives its room first after the namespace, one and a half times as fast as the name, down to
-    // 3em, 42 px, where `1/3` is still whole.
+    // 5.25em, 74 px, holds the values whole, such as `1/3`, 38 px, and `N/A/1`, 55 px, and the title "Replicas", whole
+    // from 69 px when the list is not sorted by it. It gives its room first after the namespace, one and a half times
+    // as fast as the name, down to 3em, 42 px at 1024 px, where `1/3` is still whole and `N/A/1` is cut.
     &.replicas {
       flex: 0.5 1.5 5.25em;
       min-width: 3em;
     }
 
-    // 5em, 70 px, holds a version such as `v1.37.0` whole, which is whole from 67 px; it shrinks a quarter as fast as
-    // the name, down to 4.5em, 63 px at 1024 px. "wanted v1.37.0, reported v1.36.4", about 33 characters, is cut, whole
-    // in the tooltip (SPEC-0011, P8).
+    // 5em, 70 px, holds a version such as `v1.37.0` whole, which is whole from 62 px, and so does its minimum, 4.75em,
+    // 67 px at 1024 px: it shrinks a quarter as fast as the name. "wanted v1.37.0, reported v1.36.4", about 33
+    // characters, is cut, whole in the tooltip (SPEC-0011, P8).
     &.version {
       flex: 0.5 0.25 5em;
-      min-width: 4.5em;
+      min-width: 4.75em;
     }
 
-    // 4.5em, 63 px, holds "Yes" and "No" whole and the title "Initialized" cut; it shrinks as the Replicas do, down to
-    // 3em, 42 px, where "Yes" is still whole.
+    // 5.4em, 76 px, holds the title "Initialized" whole when the list is not sorted by it, and the values, the longest
+    // of which, "Unknown", is whole from 74 px. It shrinks as the Replicas do, down to 3em, 42 px at 1024 px, where
+    // "Yes", 39 px, is still whole, and "Unknown" and the title are cut.
     &.initialized {
-      flex: 0.5 1.5 4.5em;
+      flex: 0.5 1.5 5.4em;
       min-width: 3em;
     }
 
-    // 6.5em, 91 px, holds a mark such as "Idle" or "Unknown" whole and the start of a longer one; the tooltip carries
-    // the marks of the cell all. It shrinks half as fast as the name: at 1024 px, 71 px, over its minimum, 4.75em, it
-    // shows the first 5 to 6 characters of the first word.
+    // 6.5em, 91 px, holds a mark such as "Idle" or "Unknown" whole and the start of a longer one, such as `Provisio` of
+    // "Provisioning"; the tooltip carries the marks of the cell all. It shrinks half as fast as the name: at 1024 px,
+    // 71 px, over its minimum, 4.75em, "Idle" is whole, and a longer mark shows its first 3 to 5 characters.
     &.activity {
       flex: 1 0.5 6.5em;
       min-width: 4.75em;
     }
 
-    // 6.5em, 91 px, holds the word of a health whole; it shrinks a quarter as fast as the name: at 1024 px, 81 px, over
-    // its minimum, 5.25em, "Healthy" is whole or nearly so.
+    // 7.25em, 102 px, holds the word of every health whole, "Unhealthy", the longest, among them. It shrinks a quarter
+    // as fast as the name: at 1024 px, 90 px, over its minimum, 6em, "Healthy" and "Unknown" are whole, and "Degraded"
+    // and "Unhealthy", whole from 91 px and from 93 px, lose their last two letters.
     &.condition {
-      flex: 1 0.25 6.5em;
-      min-width: 5.25em;
+      flex: 1 0.25 7.25em;
+      min-width: 6em;
     }
 
-    // 5em, 70 px, holds 7 to 8 characters of a headline, such as "Available", whole in its tooltip; at 1024 px, 60 px,
-    // at its minimum, 4.25em, it shows 6. It takes three parts of the room of a wide window, as the name does, 212 px
-    // at 1920 px.
+    // 5.5em, 77 px, holds the headline "Available" whole and the start of a longer one, such as `NotAvai` of
+    // "NotAvailable", whole in its tooltip; at its minimum, 4em, 56 px at 1024 px, it shows 3 to 5 characters. It takes
+    // three parts of the room of a wide window, as the name does, 149 px at 1600 px.
     &.status {
-      flex: 3 1 5em;
-      min-width: 4.25em;
+      flex: 3 1 5.5em;
+      min-width: 4em;
     }
 
     // 4.5em, 63 px, holds the compact age of the host, such as `7m18s`, which 56 px cut: the column neither grows nor

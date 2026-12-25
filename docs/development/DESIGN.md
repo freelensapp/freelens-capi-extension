@@ -120,10 +120,14 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
   namespace, their room coming from the Status, whose sentences are cut and
   whole in their tooltip, from the name and from the Cluster (SPEC-0010,
   "Notes and deviations", the widths of the list). The list of the control
-  planes, of eleven columns, departs from both the same way: its widths are
-  computed by the method of the list of the Machines, for a window 1280 px wide
-  and for one 1024 px wide, and wait for a measure of their own in the app
-  (SPEC-0011, "The list", "Notes and deviations"). Each cell is one line:
+  planes, of eleven columns, departs from both the same way, by what was
+  measured of its first widths in Freelens 2.1.0 on the fixtures, in windows
+  1280 px and 1024 px wide: nothing scrolled sideways, but at 1280 px the
+  health "Unhealthy", the headline "Available" and the title "Initialized" were
+  cut. The widths that it has now hold the three whole there by that measure,
+  their room coming from the name, from the Cluster and from the Kind, and are
+  still to be looked at in the app (SPEC-0011, "Notes and deviations", the
+  widths of the list). Each cell is one line:
   the marks of a cell sit side by side,
   with its notes after them, each part a quarter of an em after the one before
   it, a spinner of a part that waits for its inputs among the notes, all at the

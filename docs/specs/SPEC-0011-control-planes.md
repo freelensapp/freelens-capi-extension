@@ -3230,16 +3230,38 @@ milestone:
   with its chip, as "Pull requests" says, where the page of the MachinePools
   brought its own with its first (SPEC-0010, "Notes and deviations"): no view
   opens the page with it.
-- **The widths of the list** are computed and not measured yet. They start from
-  the measure of the list of the Machines (SPEC-0008, "Notes and deviations",
-  the widths of the list), for eleven columns in the place of ten, each with its
-  basis and its minimum in em: name 8 and 4.25, namespace 4 and 2.5, Cluster 8
-  and 4.25, Kind 6 and 3.5, Replicas 5.25 and 3, Version 5 and 4.5, Initialized
-  4.5 and 3, Activity 6.5 and 4.75, Condition 6.5 and 5.25, Status 5 and 4.25,
-  Age 4.5 and 4.5. The bases add up to 63.25em, for the 63.3em that a row has in
-  a window 1280 px wide, and the minimums to 43.75em, for the 45em of one 1024
-  px wide. "The list" asks this pull request for a measure of its own in
-  Freelens 2.1.0, which is recorded here once it is taken
+- **The widths of the list**, measured on 2026-12-25 in Freelens 2.1.0 on the
+  fixtures of every state, 29 control planes, at windows 1024, 1280 and 1600 px
+  wide, as "The list" asks of this pull request. The numbers first computed
+  from the measure of the list of the Machines (SPEC-0008, "Notes and
+  deviations", the widths of the list), bases of 63.25em and minimums of
+  43.75em, scrolled sideways at no size, but at 1280 px they cut "Unhealthy" to
+  "Unhealt" in the 91 px of the Condition, the headline "Available" in the
+  70 px of the Status, and the title "Initialized" in 64 px. By the widths
+  measured of the words, with the padding of the cell and the badge of a mark,
+  the three are whole from 93 px, 73 px and 75.5 px: "Unhealthy" was whole in
+  the 101.5 px that it has in the list of the MachineDeployments (SPEC-0009),
+  measured the same day, and the two others at 1600 px. At 1024 px a version
+  such as `v1.37.0` was whole, in 63 px. So the three columns take wider bases,
+  their room coming from the name, from the Cluster and from the Kind, which
+  are cut at 1280 px either way. The eleven columns, `flex` and `min-width`:
+  name `3 1 7.5em` and `4.25em`, namespace `1 2 4em` and `2.5em`, Cluster
+  `2 1 7em` and `4.25em`, Kind `1 1 5.25em` and `3.25em`, Replicas
+  `0.5 1.5 5.25em` and `3em`, Version `0.5 0.25 5em` and `4.75em`, Initialized
+  `0.5 1.5 5.4em` and `3em`, Activity `1 0.5 6.5em` and `4.75em`, Condition
+  `1 0.25 7.25em` and `6em`, Status `3 1 5.5em` and `4em`, Age `0 0 4.5em` and
+  `4.5em`. The bases add up to 63.15em, 884 px, for the 886 px that a row of a
+  list that scrolls has at 1280 px, and the minimums to 44.25em, 620 px, for
+  the 630 px that it has at 1024 px. By the rules of a flex line, which gave
+  for the first numbers the widths measured in the rows to the pixel, the
+  columns have 105, 56, 98, 74, 74, 70, 76, 91, 102, 77 and 63 px at 1280 px,
+  and 60, 35, 60, 46, 42, 67, 42, 71, 90, 56 and 63 px at 1024 px, where
+  "Healthy" and "Unknown" are whole in the Condition, and "Degraded", which is
+  whole from 91 px, and "Unhealthy" lose their last two letters. Still to be
+  looked at in the app: the list with these widths.
+  `src/renderer/styles.test.ts` holds the two sums, which columns shrink and
+  the room of the three words. Decided while implementing, under the delegation
+  for M2; no rule of this spec changes
   (`src/renderer/pages/control-planes-page.module.scss`; DESIGN.md, "The status
   model in lists and details").
 - **What the lists and the drawers share.** The views of the cells Cluster,
