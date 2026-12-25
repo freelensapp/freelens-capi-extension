@@ -234,6 +234,66 @@ describe("the labels of the conditions in the details", () => {
   });
 });
 
+describe("the values of the details", () => {
+  // A text with a tooltip is a box of the host that cuts what overflows: on the baseline its words rise above the text
+  // beside it.
+  it("line a text with a tooltip up with the text beside it, at the middle of the line", () => {
+    const details = readFileSync(join(RENDERER, "details", "cluster-details.module.scss"), "utf8");
+
+    expect(declarationsOf(details, ".details :global(.DrawerItem) > :global(.value) div")).toBe(
+      "vertical-align: middle;",
+    );
+  });
+});
+
+describe("the table of the parts in the details (SPEC-0004, P17)", () => {
+  const table = blockOf(readFileSync(join(RENDERER, "details", "cluster-details.module.scss"), "utf8"), ".table");
+  const view = readFileSync(join(RENDERER, "details", "cluster-details-v1beta2.tsx"), "utf8");
+  // The classes of the cells of its head, one for each column, in the order in which the view draws them.
+  const head = /className=\{styles\.table\}[\s\S]*?<TableHead[^>]*>([\s\S]*?)<\/TableHead>/.exec(view)?.[1] ?? "";
+  const drawn = [...head.matchAll(/className=\{styles\.(\w+)\}/g)].map((match) => match[1]);
+  // The flex of a column, from the rule that names the class of the table, that of the cell of the host and its own.
+  const flexOf = (name: string) => {
+    const flex = /flex: ([\d.]+) ([\d.]+) ([\d.]+em);/.exec(declarationsOf(table, `:global(.TableCell).${name}`));
+
+    if (flex === null) throw new Error(`No width of the column ${name} that outweighs the one of the host`);
+    return { shrink: Number(flex[2]), basis: flex[3] };
+  };
+
+  // The host gives every cell of a table one width, `.Table.autoSize .TableCell` (freelens:table.scss:10-14 at v2.2.0),
+  // a rule that a class alone, or a class in the table alone, does not outweigh: the five columns had 132 px each, with
+  // the kind of a MachineDeployment broken in two and its name cut.
+  it("gives each column a width of its own, with a rule that outweighs the one of the host, and the columns of state keep theirs", () => {
+    expect(drawn).toEqual(["kind", "partName", "health", "activity", "replicas"]);
+    for (const name of ["health", "activity", "replicas"]) expect(flexOf(name).shrink, name).toBe(0);
+    for (const name of ["kind", "partName"]) expect(flexOf(name).shrink, name).toBeGreaterThan(0);
+  });
+
+  // The details open 725 px wide, and their sections leave the table 660 px, as measured in Freelens 2.1.0.
+  it("holds every column in the details as they open", () => {
+    const room = drawn.map((name) => pixelsOf(flexOf(name).basis));
+
+    expect(room.reduce((sum, width) => sum + width, 0)).toBeLessThanOrEqual(660);
+  });
+
+  // The gap of the marks and the margin that a mark takes after another in a cell of one line add up, and the margin
+  // alone indents the first mark of a second line.
+  it("parts its marks by their gap alone, those of a second line in line with those of the first", () => {
+    const details = readFileSync(join(RENDERER, "details", "cluster-details.module.scss"), "utf8");
+    const marks = readFileSync(join(RENDERER, "components", "marks.module.scss"), "utf8");
+
+    expect(declarationsOf(marks, ".mark + .mark,\n.mark + .note,\n.note + .note,\n.note + .mark")).toBe(
+      "margin-left: 0.25em;",
+    );
+    expect(declarationsOf(details, ".marks")).toMatch(/flex-wrap: wrap; gap: 0\.25em;/);
+    expect(declarationsOf(details, ".marks.marks > :not(:first-child)")).toBe("margin-left: 0;");
+  });
+
+  it("wraps a name that its column does not hold, in the place of a cut", () => {
+    expect(declarationsOf(table, "> div")).toBe("white-space: normal; word-break: normal; overflow-wrap: anywhere;");
+  });
+});
+
 describe("the columns of the list (P7)", () => {
   const columns = columnsOf(readFileSync(join(RENDERER, "pages", "clusters-page.module.scss"), "utf8"));
   const state = ["activity", "condition", "status"];
