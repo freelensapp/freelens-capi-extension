@@ -177,8 +177,9 @@ export interface ContextIndex {
   // fact 2); empty for a view that gives none.
   readonly clusters: ReadonlyMap<string, ClusterObject>;
   // The Clusters that name a control plane in `spec.controlPlaneRef`, by the `group/kind` of the control plane and by
-  // its `<namespace>/<name>`, which make its row and give it its Cluster (SPEC-0011, P1, P2); empty for a view that
-  // gives no Clusters.
+  // its `<namespace>/<name>`, which make its row and give it its Cluster (SPEC-0011, P1, P2): those of the namespaces
+  // that the page has loaded, also where it holds the Clusters back, where they make the rows and no row takes its
+  // Cluster from them; empty for a view that gives no Clusters.
   readonly clustersByControlPlane: ReadonlyMap<string, ReadonlyMap<string, readonly ClusterObject[]>>;
   readonly machinesByCluster: ReadonlyMap<string, readonly MachineObject[]>;
   readonly machinesByController: ReadonlyMap<string, readonly MachineObject[]>;
@@ -222,6 +223,15 @@ function readItems<T extends KubeObjectData>(reads: ReadsState, objects: KindObj
     }
     return state === "read";
   });
+}
+
+// The objects of a kind in the namespaces that the page has loaded, as the list of the kind shows them (SPEC-0004,
+// P19), those where the page holds the kind back among them: a load that fails in one namespace holds it back in every
+// namespace of the load, and a refresh that fails in every one of the last load, while the host empties exactly the
+// namespaces whose list failed, so an object in the store proves that its namespace was read (SPEC-0004, P25, "Notes
+// and deviations", a Cluster that its store holds while its kind is held back).
+function loadedItems<T extends KubeObjectData>(reads: ReadsState, { key, items }: KindObjects<T>): T[] {
+  return key === undefined ? [] : items.filter((item) => isLoaded(reads, key, namespaceOf(item) ?? ""));
 }
 
 // The objects that an owner controls, by the owner reference with `controller` set.
@@ -449,16 +459,17 @@ export function indexContext(objects: ContextObjects): ContextIndex {
     classes.set(scoped(namespaceOf(item), nameOf(item) ?? ""), item);
   }
 
+  const givenClusters: KindObjects<ClusterObject> = objects.clusters ?? { key: undefined, items: [] };
   const clusters = new Map<string, ClusterObject>();
 
-  for (const item of readItems(reads, objects.clusters ?? { key: undefined, items: [] })) {
+  for (const item of readItems(reads, givenClusters)) {
     clusters.set(scoped(namespaceOf(item), nameOf(item) ?? ""), item);
   }
 
   return {
     objects,
     clusters,
-    clustersByControlPlane: byControlPlane([...clusters.values()]),
+    clustersByControlPlane: byControlPlane(loadedItems(reads, givenClusters)),
     machinesByCluster: byClusterLabel(machines),
     machinesByController: byController(machines),
     machineSetsByController: byController(machineSets),
@@ -1142,10 +1153,10 @@ export interface ListedControlPlane {
 // The rows of the list of the control planes (SPEC-0011, P1), each object once: every KubeadmControlPlane, which its
 // kind tells whether a Cluster names it or not, and, of the kinds of the other providers, the objects that a Cluster of
 // their namespace names in `spec.controlPlaneRef`, since the reference alone gives such an object its role (SPEC-0003,
-// P15). The objects are those of the namespaces that the page has loaded, by `isLoaded`, those of a kind whose load
-// failed in part among them, so that the list shows what could be read (SPEC-0004, P25); the Clusters are those of the
-// context, none of a load that failed in part. A kind with no store, which the cluster does not serve or whose
-// definition the view could not read, has no row here.
+// P15). The objects, and the Clusters that name them, are those of the namespaces that the page has loaded, those of a
+// kind whose load failed in part among them, so that the list shows what could be read (SPEC-0004, P25), as the page
+// takes the kinds of the other providers from the same Clusters. A kind with no store, which the cluster does not serve
+// or whose definition the view could not read, has no row here.
 export function listedControlPlanesOf(index: ContextIndex): readonly ListedControlPlane[] {
   const { reads, controlPlanes } = index.objects;
 
@@ -1159,8 +1170,8 @@ export function listedControlPlanesOf(index: ContextIndex): readonly ListedContr
     const isRow = (object: KubeObjectData) =>
       isKubeadmControlPlane(group, kind) || named?.has(scoped(namespaceOf(object), nameOf(object) ?? "")) === true;
 
-    return items
-      .filter((object) => isLoaded(reads, key, namespaceOf(object) ?? "") && isRow(object))
+    return loadedItems(reads, { key, items })
+      .filter(isRow)
       .map((object) => ({ id, group, kind, object }));
   });
 }

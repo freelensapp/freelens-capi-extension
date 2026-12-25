@@ -113,15 +113,13 @@ else:
   as it has since the page of the Clusters read the kind: no model types a
   field of that configuration, and no view reads or shows one (SPEC-0011, P3,
   P4). The page lists no KubeadmConfig, which the tree alone lists, and no
-  KubeadmControlPlaneTemplate, which no page lists (SPEC-0011, P13), but for a
-  Cluster whose own reference names one of them, which Cluster API never writes,
-  whose kind is then read as the control plane that the Cluster names. It holds
-  the read of the providers as the page of the Clusters does (SPEC-0006, P20).
-  The templates of the infrastructure machines that the control planes name come
-  with the third pull request of SPEC-0011, the stores of the details outside
-  the namespaces of the filter with the sixth, the TenantControlPlanes with the
-  seventh, and the read of one KubeadmControlPlaneTemplate by its name with the
-  eighth;
+  KubeadmControlPlaneTemplate, which no page lists (SPEC-0011, P13), also when a
+  Cluster names one of them as its control plane. It holds the read of the
+  providers as the page of the Clusters does (SPEC-0006, P20). The templates of
+  the infrastructure machines that the control planes name come with the third
+  pull request of SPEC-0011, the stores of the details outside the namespaces of
+  the filter with the sixth, the TenantControlPlanes with the seventh, and the
+  read of one KubeadmControlPlaneTemplate by its name with the eighth;
 - the objects of the providers that those kinds reference, at the version
   that the contract label of their definition gives;
 - the definitions of those kinds, from the store of definitions of the host,

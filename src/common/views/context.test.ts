@@ -1448,6 +1448,25 @@ describe("the rows of the list of the control planes (SPEC-0011, P1, P2, What th
       expect(rowsWith(readsOf(namespacesOf(objects), { keys: PAGE_KEYS, failures }))).toEqual([healthy, upgrading]);
     });
 
+    it("is one that a Cluster of a namespace that was read names, also while a failure elsewhere holds the Clusters back, which its status then does not take", () => {
+      const refused = "freelens-capi-kamaji-upgrading";
+      // The host empties the namespace whose list failed, and that one alone.
+      const objects = [...fixtureSet("kamaji-healthy"), ...fixtureSet("kamaji-upgrading")].filter(
+        (object) => object.kind !== "Cluster" || object.metadata.namespace !== refused,
+      );
+      const failures = { [CLUSTERS]: [{ ...FORBIDDEN, namespace: refused }] };
+      const reads = readsOf(namespacesOf(objects), { keys: PAGE_KEYS, failures });
+      const index = indexContext(pageObjects(objects, reads));
+      const memo = new RecordingMemo();
+
+      expect(rowNames(index)).toEqual(["KamajiControlPlane freelens-capi-kamaji-healthy/freelens-capi-kamaji-healthy"]);
+
+      const [row] = rowsOf(index, memo);
+
+      expect(row.cluster).toEqual({ state: "held", label: "freelens-capi-kamaji-healthy" });
+      expect(memo.given.get(row.object)).not.toHaveProperty("cluster");
+    });
+
     it("is none of a kind that the cluster does not serve, or whose definition did not resolve", () => {
       const objects = fixtureSet("healthy");
       const items = objects.filter((object) => object.kind === "KubeadmControlPlane") as KubeObjectData[];

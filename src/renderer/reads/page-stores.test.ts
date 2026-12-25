@@ -653,11 +653,30 @@ describe("the kinds of the list of the control planes (SPEC-0011, What the view 
       expect(store).toBeDefined();
       expect(kinds.stores).not.toContain(store);
     }
-    // But for a Cluster whose own reference names one, which Cluster API never writes: the page reads the kind that a
-    // Cluster names as its control plane, whatever it is, as the page of the Clusters does.
-    expect([...kindsFor([naming("bootstrap.cluster.x-k8s.io", "KubeadmConfig", "one")]).controlPlanes.keys()]).toEqual([
-      KUBEADM,
-      "bootstrap.cluster.x-k8s.io/KubeadmConfig",
-    ]);
   });
+
+  // The API server takes a Cluster that names either, since nothing of it checks the kind of the reference.
+  it.each([
+    { apiGroup: "controlplane.cluster.x-k8s.io", kind: "KubeadmControlPlaneTemplate" },
+    { apiGroup: "bootstrap.cluster.x-k8s.io", kind: "KubeadmConfig" },
+  ])(
+    "leave out the $kind that a Cluster names as its control plane, with no store and no read of its definition",
+    ({ apiGroup, kind }) => {
+      const provider = serveControlPlanes();
+      const definitions = new DefinitionReads();
+      const asked = vi.spyOn(definitions, "readOf");
+      const kinds = kindsFor([naming(apiGroup, kind, "one"), ...clustersOf("kamaji-healthy")], definitions);
+
+      expect([...kinds.controlPlanes.keys()]).toEqual([KUBEADM, KAMAJI]);
+      expect(kinds.referenceIds).toEqual([KAMAJI]);
+      expect(kinds.stores).toEqual([
+        stores.clusters,
+        stores.kubeadmControlPlanes,
+        provider.kamajiControlPlanes,
+        stores.machines,
+        stores.healthChecks,
+      ]);
+      expect(asked.mock.calls).toEqual([["controlplane.cluster.x-k8s.io", "KamajiControlPlane"]]);
+    },
+  );
 });

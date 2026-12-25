@@ -581,7 +581,7 @@ function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
     case "pool-objects":
       return `Until they can be read, the counters of the ${noun} of those namespaces whose infrastructure pool is of this kind read in replicas, with Not read in their tooltip.`;
     case "control-plane-clusters":
-      return `Until they can be read, the page cannot find the ${noun} of other providers, which only a Cluster names, and the Cluster of a KubeadmControlPlane is the text of its label.`;
+      return `Until they can be read, the page cannot find the ${noun} of other providers, which only a Cluster names, in the namespaces that could not be read, and the Cluster of a control plane is the text of its label.`;
     case "kubeadm-control-planes":
     case "provider-control-planes":
       return "The list holds none of those that could not be read.";
@@ -889,11 +889,10 @@ export interface RowSource extends KindDescriptor {
 
 // The notices of one kind of a list of several (SPEC-0011, "The states that are not the happy one"): its definition
 // that could not be read, its last load that failed, and a refresh of it that failed, each with what the list goes
-// without because of it. The line on the namespaces that could be read stands in the notice of a kind of control plane
-// that failed in part, when no row is listed, no refresh of it emptied one of them, and every other kind of the list
-// read every namespace of that load: a kind that did not may hold a control plane there. The notice of the Clusters
-// never says it, since the page takes no Cluster of a load that failed in part, and so does not find the control planes
-// of other providers.
+// without because of it. The line on the namespaces that could be read (SPEC-0004, P25) stands in the notice of a kind
+// that failed in part, the Clusters or a kind of control plane, when no row is listed, no refresh of it emptied one of
+// them, and every other kind of the list read every namespace of that load: a kind that did not may hold a control
+// plane there, or, for the Clusters, name one.
 function sourceNotices(
   state: ReadsState,
   rows: { readonly kind: string; readonly noun: string },
@@ -926,7 +925,6 @@ function sourceNotices(
     count === 0 &&
     outcome.state === "partial" &&
     refreshHold === undefined &&
-    feeds !== "control-plane-clusters" &&
     sources.every(
       (other) =>
         other === source ||

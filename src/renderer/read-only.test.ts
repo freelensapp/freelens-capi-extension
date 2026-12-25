@@ -269,7 +269,7 @@ const MACHINE_POOL_READS: readonly ModulePart[] = [
 // The same rule for the page of the control planes (SPEC-0011, P13, "Safety"), whose rows are objects of several kinds:
 // the page, its drawer and the part of `page-stores.ts` that names its kinds name no KubeadmConfig kind for a list, and
 // follow no reference of a Machine or of a pool. What the page reads of another provider is what a Cluster names as its
-// control plane, whatever its kind, which the cases of `reads/page-stores.test.ts` and of
+// control plane, never another kind of Cluster API, which the cases of `reads/page-stores.test.ts` and of
 // `pages/control-planes-page.test.tsx` prove by behaviour. The rule on the KubeadmControlPlaneTemplates comes with the
 // eighth pull request of the spec, which reads one of them.
 const CONTROL_PLANE_READS: readonly ModulePart[] = [

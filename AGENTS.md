@@ -555,36 +555,39 @@ outside the namespaces of the filter is read by no store of its own: its
 drawer says that its namespace is not selected.
 
 The page of the control planes reads through the stores of the host too
-(`controlPlanePageKinds` of `src/renderer/reads/page-stores.ts`), and the
-store of its list is not that of its rows: it is the store of the Clusters,
-the one that the page always has, since only the reference of a Cluster tells
-that an object of another provider is a control plane, and the rows are
-objects of the dependent stores (SPEC-0011, P1). Those stores are the
-KubeadmControlPlanes, when the cluster serves them at `v1beta2`, through their
-model and with no `get` of their definition; the control planes of the other
-providers that the Clusters read name, each kind at the version of its
-contract through its definition; and the Machines and the MachineHealthChecks
-that the status model reads of a control plane. It holds no store of a
-KubeadmConfig, which the tree alone lists, or of a
-KubeadmControlPlaneTemplate, which no page lists (SPEC-0011, P13), but for a
-Cluster whose own reference names one of them, which Cluster API never writes,
-whose kind is then read as the control plane that the Cluster names; the cases
-of its reads prove it, and `src/renderer/read-only.test.ts` checks the
-KubeadmConfigs in the module of the page, in that of its drawer and in
-`controlPlanePageKinds`. It holds the read of the providers. The notices of a
-list whose rows come from several kinds, and whether such a list is ready, are
-`listNoticesOfSources` and `isListOfSourcesReady` of
-`src/common/views/read-state.ts`: a kind that was refused or that failed is
-said over the list while another gives a row, and the first of them in the
-place of the rows when none does. The list of the KubeadmControlPlanes returns
-their kubeadm configuration in clear, as it has since the page of the Clusters
-read the kind, and no module of the extension reads or declares the field that
-holds it, which the check of Safety asserts (SPEC-0011, P4, "Safety"). Until
-the third pull request of SPEC-0011 the details of a control plane are a drawer
-with the metadata of the host and the Status section of the row of the page;
-the page publishes no reads, and until the sixth a control plane outside the
-namespaces of the filter is read by no store of its own: its drawer says that
-its namespace is not selected.
+(`controlPlanePageKinds` of `src/renderer/reads/page-stores.ts`), and the store
+of its list is not that of its rows: it is the store of the Clusters, the one
+that the page always has, since only the reference of a Cluster tells that an
+object of another provider is a control plane, and the rows are objects of the
+dependent stores (SPEC-0011, P1). Those stores are the KubeadmControlPlanes,
+when the cluster serves them at `v1beta2`, through their model and with no
+`get` of their definition; the control planes of the other providers that the
+Clusters read name, each kind at the version of its contract through its
+definition; and the Machines and the MachineHealthChecks that the status model
+reads of a control plane. It holds no store of a KubeadmConfig, which the tree
+alone lists, or of a KubeadmControlPlaneTemplate, which no page lists
+(SPEC-0011, P13), also when a Cluster names one of them as its control plane:
+of the kinds of Cluster API it follows the reference to a KubeadmControlPlane
+alone. The cases of its reads prove it, and `src/renderer/read-only.test.ts`
+checks the KubeadmConfigs in the module of the page, in that of its drawer and
+in `controlPlanePageKinds`. It holds the read of the providers. A load of the
+Clusters that fails in one namespace holds them back for the status and for the
+Cluster of a row in every namespace of that load, as on every page, while the
+rows, the kinds of the other providers and the details take the Clusters of the
+namespaces that were read, which the store of the host still holds (SPEC-0011,
+"Notes and deviations"). The notices of a list whose rows come from several
+kinds, and whether such a list is ready, are `listNoticesOfSources` and
+`isListOfSourcesReady` of `src/common/views/read-state.ts`: a kind that was
+refused or that failed is said over the list while another gives a row, and the
+first of them in the place of the rows when none does. The list of the
+KubeadmControlPlanes returns their kubeadm configuration in clear, as it has
+since the page of the Clusters read the kind, and no module of the extension
+reads or declares the field that holds it, which the check of Safety asserts
+(SPEC-0011, P4, "Safety"). Until the third pull request of SPEC-0011 the
+details of a control plane are a drawer with the metadata of the host and the
+Status section of the row of the page; the page publishes no reads, and until
+the sixth a control plane outside the namespaces of the filter is read by no
+store of its own: its drawer says that its namespace is not selected.
 
 The read of the providers (SPEC-0006, P3, P20) is one object for the frame of a
 cluster, `ProvidersRead` of `src/renderer/reads/providers-read.ts`, which the

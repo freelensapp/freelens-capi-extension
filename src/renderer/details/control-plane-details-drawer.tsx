@@ -13,11 +13,12 @@
 // A value that opens no control plane says which of the cases of P7 it is: a value of another form, for which nothing
 // is read; a kind of another provider, a KubeadmControlPlaneTemplate until its own pull request among them, that no
 // Cluster of its namespace, which was read, names as its control plane, since the reference of a Cluster alone tells
-// that kind (P1); and an object that is not there. What the page has not read is none of these: a namespace that the
-// filter does not select, for which nothing is read until the sixth pull request; a read that is held back; a kind that
-// the cluster does not serve; and a definition that could not be read. A control plane that is not there any more, or
-// that no Cluster names any more, keeps what it showed, with a line that says so, until the details close (SPEC-0011,
-// "The states that are not the happy one", "Notes and deviations").
+// that kind (P1), or a kind of Cluster API that a Cluster names and that is no control plane, which the page does not
+// read ("Notes and deviations"); and an object that is not there. What the page has not read is none of these: a
+// namespace that the filter does not select, for which nothing is read until the sixth pull request; a read that is
+// held back; a kind that the cluster does not serve; and a definition that could not be read. A control plane that is
+// not there any more, or that no Cluster names any more, keeps what it showed, with a line that says so, until the
+// details close (SPEC-0011, "The states that are not the happy one", "Notes and deviations").
 //
 // Its title, "<Kind>: <name>" (P6), the copy of the name, its width and its closing are those of the host: it closes
 // on its icon, on Escape, through a listener on the window, and on a click anywhere outside every drawer, which a click
@@ -69,8 +70,9 @@ type AddressOfObject = Extract<ObjectAddress, { state: "object" }>;
 // What the drawer shows for the address of the page (P7): nothing; a value of another form, as written; the spinner
 // while what tells the rest loads; a namespace that the filter does not select; the Clusters, or the objects of the
 // kind, held back after a read that failed (SPEC-0004, P25); a KubeadmControlPlane in a cluster that serves none at
-// `v1beta2`; an object of another kind that no Cluster names as its control plane, or whose kind could not be read,
-// with why and the message of the answer; an object that is not there; or the control plane with its row.
+// `v1beta2`; an object of another kind that no Cluster names as its control plane; one that a Cluster names and that is
+// of a kind of Cluster API which is none; one whose kind could not be read, with why and the message of the answer; an
+// object that is not there; or the control plane with its row.
 export type ControlPlaneDrawerState =
   | { readonly state: "closed" }
   | { readonly state: "invalid"; readonly value: string }
@@ -79,6 +81,7 @@ export type ControlPlaneDrawerState =
   | { readonly state: "held"; readonly of: ReadKind; readonly namespace: string }
   | { readonly state: "not-served" }
   | { readonly state: "unnamed"; readonly address: AddressOfObject }
+  | { readonly state: "no-control-plane"; readonly address: AddressOfObject }
   | {
       readonly state: "unread";
       readonly address: AddressOfObject;
@@ -98,14 +101,21 @@ export interface ControlPlanePageReads {
 }
 
 // Why the page shows no object of a kind that it reads in a namespace: still loading, not selected in the filter, or
-// held back; undefined for a namespace that it read. A kind with no store has nothing to read.
+// held back; undefined for a namespace that it read. A load that fails in one namespace holds the kind back in every
+// namespace of the load, and the host empties those whose list failed alone, so an object of the kind in the store
+// proves that its namespace was read (SPEC-0004, P25, "Notes and deviations"). A kind with no store has nothing to
+// read.
 function notReadYet(index: ContextIndex, kind: ReadKind, namespace: string): ControlPlaneDrawerState | undefined {
   if (kind.store === undefined) return undefined;
 
   const read = namespaceRead(index.objects.reads, storeKey(kind.store), namespace).state;
 
   if (read === "outside") return { state: "outside", namespace };
-  if (read === "held") return { state: "held", of: kind, namespace };
+  if (read === "held") {
+    const proven = kind.store.items.some((item) => item.getNs() === namespace);
+
+    return proven ? undefined : { state: "held", of: kind, namespace };
+  }
   return read === "read" ? undefined : { state: "pending" };
 }
 
@@ -134,13 +144,13 @@ export function controlPlaneDrawerStateOf(
   }
 
   // The reference of a Cluster alone tells the kind of another provider as that of a control plane, so the Clusters of
-  // the namespace answer first (P7).
-  const clusters = notReadYet(index, kinds.clusters, namespace);
-
-  if (clusters !== undefined) return clusters;
-  if (index.clustersByControlPlane.get(id)?.has(`${namespace}/${name}`) !== true || ofKind === undefined) {
-    return { state: "unnamed", address };
+  // the namespace answer first (P7): one that names it, among those that make the rows (P1), else, once they were read,
+  // that none does.
+  if (index.clustersByControlPlane.get(id)?.has(`${namespace}/${name}`) !== true) {
+    return notReadYet(index, kinds.clusters, namespace) ?? { state: "unnamed", address };
   }
+  // The page reads every kind that a Cluster names but those of Cluster API that are no control plane.
+  if (ofKind === undefined) return { state: "no-control-plane", address };
 
   const { resolution, store } = ofKind;
 
@@ -190,8 +200,9 @@ const StatusSectionView = observer(({ row }: { row: ControlPlaneRow }) => {
   );
 });
 
-// The words of a state with no control plane, with the test id of each. The three sentences on an address that names
-// none are those of P7, as the spec writes them.
+// The words of a state with no control plane, with the test id of each. Of the sentences on an address that names none,
+// three are those of P7, as the spec writes them; the fourth, on a kind of Cluster API that a Cluster names and that is
+// none, is that of its "Notes and deviations".
 function wordsOf(state: Exclude<ControlPlaneDrawerState, { state: "closed" | "pending" | "control-plane" }>): {
   readonly testId: string;
   readonly lines: readonly string[];
@@ -234,6 +245,16 @@ function wordsOf(state: Exclude<ControlPlaneDrawerState, { state: "closed" | "pe
         testId: "capi-details-unnamed",
         lines: [
           `The address names no control plane: no Cluster of the namespace ${namespace}, which was read, names ${kind} ${name} as its control plane.`,
+        ],
+      };
+    }
+    case "no-control-plane": {
+      const { kind, namespace, name } = state.address;
+
+      return {
+        testId: "capi-details-no-control-plane",
+        lines: [
+          `The address names no control plane: a Cluster of the namespace ${namespace} names ${kind} ${name} as its control plane, but a ${kind} is none, so the page does not read it.`,
         ],
       };
     }

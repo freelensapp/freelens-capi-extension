@@ -231,25 +231,24 @@ Only the reference of a Cluster tells that an object of another provider is a
 control plane, so the page reads the kind of one when a Cluster that it read
 names it, and lists the objects that the Clusters name. Of the Cluster that
 names a control plane it also reads the replicas that its topology asks of the
-control plane, which say who sets them. Without the Clusters, the page finds no
-control plane of another provider, and the KubeadmControlPlanes keep their
-rows: the Cluster of each is the text of its label
-`cluster.x-k8s.io/cluster-name`, when it has one, the pause of that Cluster is
-not read, and who sets the replicas reads "Not read." where the topology would
-tell. Without the KubeadmControlPlanes, or without the kind of another
-provider, the list holds none of them. Without the Machines, the rows keep what
-the control plane itself reports, and the activities that rest on the Machines
-read Unknown. The page says each such read over its list, with the message of
-the cluster and the permission; when no control plane could be listed, the first
-of the reads that could have given one is said in the place of the rows.
+control plane, which say who sets them. Without the Clusters of a namespace, the
+page finds no control plane of another provider there, and the other rows stay:
+the Cluster of each is the text of its label `cluster.x-k8s.io/cluster-name`,
+when it has one, the pause of that Cluster is not read, and who sets the
+replicas reads "Not read." where the topology would tell. Without the
+KubeadmControlPlanes, or without the kind of another provider, the list holds
+none of them. Without the Machines, the rows keep what the control plane itself
+reports, and the activities that rest on the Machines read Unknown. The page
+says each such read over its list, with the message of the cluster and the
+permission; when no control plane could be listed, the first of the reads that
+could have given one is said in the place of the rows.
 
 The list of the KubeadmControlPlanes returns each object whole, and with it, in
 clear, the kubeadm configuration of its spec, which can hold the content of
 files, join tokens and the hashes of passwords: the extension types no field of
 that configuration, and no view reads or shows one. The page lists no
-KubeadmControlPlaneTemplate and no KubeadmConfig, but for a Cluster whose own
-reference names one of them, which Cluster API never writes, whose kind is then
-read as the control plane that the Cluster names.
+KubeadmControlPlaneTemplate and no KubeadmConfig, also when a Cluster names one
+of them as its control plane.
 
 The details of a Cluster whose control plane is a KamajiControlPlane, and the
 details of the node of that control plane in the tree, link its tenant, the

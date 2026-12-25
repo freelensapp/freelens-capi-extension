@@ -16,6 +16,7 @@
 import { Renderer } from "@freelensapp/extensions";
 import {
   contractReferenceOf,
+  isClusterApiKind,
   machineObjectReferencesOf,
   machinePoolObjectReferencesOf,
   resolveReference,
@@ -499,13 +500,12 @@ export function machinePoolPageKinds(
 // It names no MachineSet, no MachineDeployment, no MachinePool and no ClusterClass, which no rule of the model of a
 // control plane reads (SPEC-0003, "What it takes and returns"); no KubeadmConfig and no KubeadmConfigTemplate, which the
 // tree alone lists (decided by the maintainer on 2026-12-08), and no KubeadmControlPlaneTemplate, which no page lists
-// (P13), but for a Cluster whose own reference names one of them as its control plane, which Cluster API never writes:
-// its kind is then read as that of the control plane that the Cluster names, as on the page of the Clusters. The
-// templates of the infrastructure machines that the control planes name join with the section that links them ("Pull
-// requests", 3).
+// (P13, "Safety"), also when a Cluster names one of them as its control plane, which the API server takes: of the kinds
+// of Cluster API the KubeadmControlPlane alone is a control plane. The templates of the infrastructure machines that
+// the control planes name join with the section that links them ("Pull requests", 3).
 export interface ControlPlanePageKinds {
   // The kinds of control plane of the other providers that the Clusters name, by `group/kind`, sorted, for the GET of
-  // the definitions that the store of definitions does not give (SPEC-0004, P3); never the KubeadmControlPlane.
+  // the definitions that the store of definitions does not give (SPEC-0004, P3); never a kind of Cluster API.
   readonly referenceIds: readonly string[];
   readonly clusters: ReadKind;
   // By `group/kind`, the KubeadmControlPlane always there and first, with no store where the cluster does not serve it
@@ -539,7 +539,11 @@ export function controlPlanePageKinds(
 ): ControlPlanePageKinds {
   const kubeadm = modelKind(KubeadmControlPlane, "KubeadmControlPlanes", "kubeadm-control-planes");
   const kubeadmId = `${kubeadm.group}/${kubeadm.kind}`;
-  const others = [...referencesOf(clusterItems, "controlPlaneRef")].filter(([id]) => id !== kubeadmId);
+  // The kinds of the other providers alone: the KubeadmControlPlane has its model, and any other kind of Cluster API is
+  // no control plane, whatever a Cluster names ("Safety").
+  const others = [...referencesOf(clusterItems, "controlPlaneRef")].filter(
+    ([, reference]) => !isClusterApiKind(reference.apiGroup, reference.kind),
+  );
   const clusters = clustersKind(clusterStore, "control-plane-clusters");
   const controlPlanes = new Map<string, ProviderKind>([
     [kubeadmId, { ...kubeadm, resolution: KUBEADM_CONTROL_PLANE }],

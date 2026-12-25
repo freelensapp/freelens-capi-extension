@@ -289,8 +289,10 @@ export function searchWords(
   const marks = row.pending
     ? []
     : [
-        ...(condition.mark === undefined ? [] : [condition.mark.word]),
-        ...(condition.stale.length > 0 ? ["stale"] : []),
+        // The word stale stands beside the health: a cell with none reads N/A alone.
+        ...(condition.mark === undefined
+          ? []
+          : [condition.mark.word, ...(condition.stale.length > 0 ? ["stale"] : [])]),
         ...activity.marks.flatMap((mark) => [mark.word, ...(mark.state === undefined ? [] : [mark.state])]),
         ...condition.issues,
       ];

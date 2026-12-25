@@ -1102,7 +1102,7 @@ const controlPlaneRows = { kind: "control plane", noun: "control planes" };
 
 describe("the notices of a list whose rows come from several kinds (SPEC-0011, P1, The states that are not the happy one)", () => {
   const CLUSTERS_LINE =
-    "Until they can be read, the page cannot find the control planes of other providers, which only a Cluster names, and the Cluster of a KubeadmControlPlane is the text of its label.";
+    "Until they can be read, the page cannot find the control planes of other providers, which only a Cluster names, in the namespaces that could not be read, and the Cluster of a control plane is the text of its label.";
   const LEFT_OUT = "The list holds none of those that could not be read.";
   const HOLD_NONE = "The namespaces that could be read hold no control plane.";
 
@@ -1252,16 +1252,19 @@ describe("the notices of a list whose rows come from several kinds (SPEC-0011, P
     // With a row listed, or with the failure in every namespace, there is nothing to say of the namespaces read.
     expect(linesOf([...others, ...partial], 1)).not.toContain(HOLD_NONE);
     expect(linesOf([...others, ...load(KUBEADM, 3, ["a", "b"], [REFUSED_A, REFUSED_B])])).not.toContain(HOLD_NONE);
-    // The Clusters failed in part: the page takes none of them, and the namespace that could be read may hold a control
-    // plane of another provider, which only one of them names.
-    expect(
-      linesOf([
-        ...load(CLUSTERS, 1, ["a", "b"], [REFUSED_A]),
-        ...load(KUBEADM, 2, ["a", "b"]),
-        ...load(KAMAJI, 3, ["a", "b"]),
-      ]),
-    ).toEqual([listing("clusters of cluster.x-k8s.io"), CLUSTERS_LINE]);
+    // The Clusters failed in part: those of the namespace that could be read name the control planes of the other
+    // providers there, so that they say it too.
+    const clustersInPart = load(CLUSTERS, 1, ["a", "b"], [REFUSED_A]);
+
+    expect(linesOf([...clustersInPart, ...load(KUBEADM, 2, ["a", "b"]), ...load(KAMAJI, 3, ["a", "b"])])).toEqual([
+      listing("clusters of cluster.x-k8s.io"),
+      CLUSTERS_LINE,
+      HOLD_NONE,
+    ]);
     // Another kind failed in part, was read in one namespace of the two alone, has no first load yet, or has no store.
+    expect(linesOf([...clustersInPart, ...load(KUBEADM, 2, ["b"]), ...load(KAMAJI, 3, ["a", "b"])])).not.toContain(
+      HOLD_NONE,
+    );
     expect(
       linesOf([...load(CLUSTERS, 1, ["a", "b"]), ...load(KAMAJI, 2, ["a", "b"], [FAILED]), ...partial]),
     ).not.toContain(HOLD_NONE);

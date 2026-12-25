@@ -235,14 +235,23 @@ describe("the rows of the list of the control planes, for every set of the fixtu
   });
 
   it("shows, in the Status of every control plane that has a health, the condition on which the model rests it", () => {
-    const rows = STATES.flatMap((state) => rowsOf(fixtureSet(state)));
-    const rested = rows.flatMap(({ status }) =>
-      status.health.health !== "none" && status.health.restsOn.form === "condition" ? [status.health.restsOn.type] : [],
-    );
+    const withNone = STATES.filter((state) => {
+      const rows = rowsOf(fixtureSet(state));
 
-    // Every one but that of kamaji-deleting, to which the model gives no health.
-    expect(rested).toHaveLength(rows.length - 1);
-    expect(rows.filter(({ status }) => status.health.health !== "none").map(summaryTypeOf)).toEqual(rested);
+      for (const row of rows) {
+        const { health } = row.status;
+
+        if (health.health === "none") continue;
+        expect(health.restsOn, `${state}, ${row.object.metadata.name}`).toMatchObject({
+          form: "condition",
+          type: summaryTypeOf(row),
+        });
+      }
+      return rows.some(({ status }) => status.health.health === "none");
+    });
+
+    // The sets with a control plane to which the model gives no health, since it is deleting.
+    expect(withNone).toEqual(["kamaji-deleting"]);
   });
 });
 
@@ -899,6 +908,15 @@ describe("the search words of a control plane (P9)", () => {
         "Available",
       ].sort(),
     );
+  });
+
+  it("hold no stale for a deleting one, whose Condition is N/A alone, with no health for the word to stand beside", () => {
+    const row = rowOf("kamaji-deleting");
+
+    expect(conditionCell(row)).toMatchObject({ mark: undefined, none: "deleting" });
+    expect(conditionCell(row).stale).not.toEqual([]);
+    expect(wordsOf(row)).toContain("Deleting");
+    expect(wordsOf(row)).not.toContain("stale");
   });
 
   it("hold the state of an activity that is not Progressing", () => {

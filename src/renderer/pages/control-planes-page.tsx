@@ -17,8 +17,9 @@
 // of the Clusters, the one store that the page always has, and the rows are objects of its dependent stores: the
 // KubeadmControlPlanes, the kinds of control plane of the other providers that the Clusters read name, through the
 // definitions read by name (SPEC-0004, P3), and the Machines and the MachineHealthChecks that the model of a control
-// plane reads; no KubeadmConfig, which the tree alone lists (P13), but for a Cluster whose own reference names one as
-// its control plane, which Cluster API never writes; and no field of the kubeadm configuration of a control plane (P4).
+// plane reads; no KubeadmConfig, which the tree alone lists, and no KubeadmControlPlaneTemplate, which no page lists
+// (P13, "Safety"), also when a Cluster names one of them as its control plane; and no field of the kubeadm
+// configuration of a control plane (P4).
 // The page reads them through the subscription of the layout (SPEC-0004, P19), each through one adapter, keys the
 // layout by the set of its stores, holds the read of the providers as the page of the Clusters holds it (SPEC-0006,
 // P20), and says what the host hands it of the reads in words, in the place of the rows or over the list (SPEC-0004,

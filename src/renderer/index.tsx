@@ -213,9 +213,9 @@ export default class CapiRenderer extends Renderer.LensExtension {
   // The models of Cluster, of Machine, of MachinePool and of KubeadmControlPlane at v1beta2, the kinds that have a
   // page, so that the Custom Resources tree of the host does not list them a second time next to their pages; their
   // lists and details of the host stay reachable by their address (SPEC-0001, A7, R7.13; SPEC-0008, "The model of a
-  // Machine"; SPEC-0010, "The model of a MachinePool"; SPEC-0011, "The model of a KubeadmControlPlane"). The models of
-  // the context of SPEC-0004, P1 have no page and stay out of it, and so does a kind of control plane of another
-  // provider, which the extension has no class of (SPEC-0011, P3).
+  // Machine"; SPEC-0010, "The model of a MachinePool"; SPEC-0011, "The models"). The models of the context of
+  // SPEC-0004, P1 have no page and stay out of it, and so does a kind of control plane of another provider, which the
+  // extension has no class of (SPEC-0011, P6).
   customResources = [Cluster, Machine, MachinePool, KubeadmControlPlane];
 
   kubeObjectMenuItems: Renderer.LensExtension["kubeObjectMenuItems"] = [].map((registration) =>

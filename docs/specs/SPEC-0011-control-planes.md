@@ -3061,10 +3061,18 @@ milestone:
   the details of that Cluster say it. So no Status cell shows the reason that
   "The list" gives to a control plane that the view could not read. A kind whose
   load failed in part gives the rows of the namespaces that could be read
-  (SPEC-0004, P25). A load of the Clusters that failed in part names none: the
-  page holds the Clusters back in every namespace of that load, as every list
-  does, and finds no control plane of another provider there until a load of
-  them ends well.
+  (SPEC-0004, P25), and so do the Clusters, which name those of the other
+  providers. A load of them that failed in one namespace holds them back in
+  every namespace of that load, and a refresh that failed in every namespace of
+  the last one, while the host empties exactly the namespaces whose list failed,
+  so a Cluster in the store proves that its namespace was read (SPEC-0004,
+  "Notes and deviations", a view of one Cluster whose store holds it). The rows,
+  the kinds of the other providers and the details take the Clusters of every
+  namespace that the page has loaded, as the page of the Clusters lists them,
+  and only the namespaces that could not be read go without those rows. The
+  Clusters stay held back, as on the pages of the Machines and of the
+  MachinePools, where a control plane needs the one that names it: the `cluster`
+  of the status model, the cell Cluster and who sets the replicas.
 - **The resolution of the KubeadmControlPlanes.** They stand among the control
   planes of the context with a fixed resolution, at `v1beta2`, with the plural
   of their model and the provider that serves the kind, and with no `get` of
@@ -3100,17 +3108,18 @@ milestone:
   same module, with the same words for the same failure and, after them, what
   the list goes without: for the Clusters, "Until they can be read, the page
   cannot find the control planes of other providers, which only a Cluster names,
-  and the Cluster of a KubeadmControlPlane is the text of its label.", and for a
-  kind of control plane, "The list holds none of those that could not be read.".
+  in the namespaces that could not be read, and the Cluster of a control plane
+  is the text of its label.", and for a kind of control plane, "The list holds
+  none of those that could not be read.".
   With a row, every notice is over the list; with none, the first of them, in
   the order of the Clusters, the KubeadmControlPlanes and the kinds of the other
   providers, is in the place of the rows and the others are over the list. The
   id of each ends with the group and the kind that it is about, so that a test
   tells them apart. "The namespaces that could be read hold no control plane."
-  is said in the notice of a kind of control plane that failed in part, when
-  there is no row, no refresh of that kind has failed since, and every other of
-  these kinds read those namespaces, since one that did not may hold a control
-  plane there.
+  is said in the notice of a kind that failed in part, the Clusters or a kind of
+  control plane, when there is no row, no refresh of that kind has failed since,
+  and every other of these kinds read those namespaces, since one that did not
+  may hold a control plane there, or, for the Clusters, name one.
 - **A kind of another provider that the cluster does not serve.** A Cluster can
   name a kind whose definition was read and which the cluster does not serve at
   the version that the contract label of that definition names. The notice of
@@ -3238,21 +3247,37 @@ milestone:
   why. For a control plane that leaves while its details are open: "This <Kind>
   is not there any more: what it showed is kept until the details close.", or,
   when its Cluster stops naming it, "No Cluster that the view read names this
-  <Kind> any more: what it showed is kept until the details close.".
-- **A Cluster whose reference names another kind of Cluster API.** The page
-  reads the kind that `spec.controlPlaneRef` of a Cluster names, as the views of
-  M1 do, and so would list the KubeadmConfigs, or the
-  KubeadmControlPlaneTemplates, for a Cluster whose reference named one, which
-  Cluster API never writes. README.md, ARCHITECTURE.md and AGENTS.md say so. For
-  the template it is the list that "Safety" allows in no view: a point for the
-  review of M2, whether the views leave these kinds out of the references that
-  they follow.
+  <Kind> any more: what it showed is kept until the details close.". The
+  sentence on a load that failed is said while the store of the kind holds no
+  object of the namespace: one that it holds proves that the namespace was read,
+  and the details then say which of the cases of P7 the address is. The sentence
+  on a cluster that does not serve the KubeadmControlPlanes is said also when
+  the definitions could not be read, as the page says of the Clusters then
+  (SPEC-0004, P20): the host registers the kinds that the discovery of the
+  cluster lists.
+- **A Cluster whose reference names another kind of Cluster API.** The API
+  server takes any kind in `spec.controlPlaneRef` of a Cluster: the definition
+  asks for a kind, a name and a group of a valid form, and the webhook for this
+  reference, that of the infrastructure or a topology to be set
+  (cluster-api:api/core/v1beta2/common_types.go:391-417,
+  core/webhooks/admission/cluster.go:183-192). So a Cluster can name a
+  KubeadmControlPlaneTemplate or a KubeadmConfig there. This page takes no kind
+  of Cluster API from a reference but the KubeadmControlPlane, and so lists
+  neither: the list of the templates is the one that "Safety" allows in no view,
+  and that of the KubeadmConfigs is the tree's alone. P7 says that no Cluster
+  names a template as its control plane; of an object that one does name so, the
+  details say: "The address names no control plane: a Cluster of the namespace
+  <namespace> names <Kind> <name> as its control plane, but a <Kind> is none, so
+  the page does not read it.". The views of M1 and the page of the Machines
+  follow the reference whatever its kind: a point for the review of M2, whether
+  they leave these kinds out too.
 - **The check of Safety.** The rule that keeps the KubeadmConfigs to the tree
   covers the module of this page, that of its drawer and `controlPlanePageKinds`
   of `src/renderer/reads/page-stores.ts`, as it covers those of the Machines and
   of the MachinePools. The rule on the KubeadmControlPlaneTemplates comes with
   the eighth pull request ("Pull requests"); until then the unit cases of the
-  reads hold that the page builds no store of the kind.
+  reads and of the page hold that the page builds no store of the kind, also
+  when a Cluster names a template as its control plane.
 - **Cases that "Tests" does not give this pull request.** The marked texts of
   "Safety", the content of a file, the hash of a password and a command, have
   their case here too, in `src/renderer/pages/control-planes-page.test.tsx`: the
