@@ -2666,11 +2666,11 @@ under the delegation for M2, each for the review of the milestone:
   given the kind, its noun and the prefix of its test ids, and both pages take
   them from there; the page of the Machines changes no behavior, no word and
   no test id, and its unit file stays as it was. The two pages of SPEC-0009
-  take the same module. The page of the MachinePools still copies from that
-  of the Machines what the module does not hold: the filter of the list by
-  `spec.clusterName`, the view of the Cluster column and the customizer of the
-  header with the chip; they move to the module with the first page of
-  SPEC-0009, the third list that would copy them.
+  take the same module. The first pull request of this spec left the page of
+  the MachinePools with a copy of what the module did not hold yet: the filter
+  of the list by `spec.clusterName`, the view of the Cluster column and the
+  customizer of the header with the chip; they moved to shared modules with
+  the first page of SPEC-0009, the third list that would have copied them.
 - **The sentence of the feature gate.** "The page and its sidebar entry" says
   what the Empty state adds and does not word it: "MachinePools need the
   feature gate MachinePool of Cluster API, which is on by default.", after "No
