@@ -221,12 +221,14 @@ export function TextButton({
 // What the names of the subjects of a message open, and how: the details of another Cluster, a node of the tree, or the
 // details of the host of an object of a provider (P18; SPEC-0005, P5). A view that is not the tree also says how it
 // opens the details of a Machine on the page of the Machines (SPEC-0008, "Changes to the approved specs"); with none,
-// a Machine named in a message opens its node, as the tree keeps it.
+// a Machine named in a message opens its node, as the tree keeps it. The view of one MachinePool says how it opens the
+// details of a pool on the page of its kind (SPEC-0010, P14).
 export interface MessageLinks {
   readonly target: (kind: string, name: string) => SubjectTarget;
   readonly openCluster: (namespace: string, name: string) => void;
   readonly openNode: (node: string) => void;
   readonly openMachine?: (namespace: string, name: string) => void;
+  readonly openMachinePool?: (namespace: string, name: string) => void;
 }
 
 // The lines of a message as the project wrote them, each with its bullet, nested as the parser gives them, and the
@@ -271,6 +273,20 @@ function SubjectName({ kind, name, links }: { kind: string; name: string; links:
         <TextButton
           onOpen={() => openMachine(target.namespace, target.name)}
           opens={`machine:${detailsAddressOf(target.namespace, target.name)}`}
+        >
+          {name}
+        </TextButton>
+      );
+    }
+    case "machine-pool": {
+      const { openMachinePool } = links;
+
+      return openMachinePool === undefined ? (
+        name
+      ) : (
+        <TextButton
+          onOpen={() => openMachinePool(target.namespace, target.name)}
+          opens={`machine-pool:${detailsAddressOf(target.namespace, target.name)}`}
         >
           {name}
         </TextButton>

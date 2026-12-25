@@ -719,6 +719,45 @@ describe("the details of the extension (SPEC-0010, The details; SPEC-0004, P6, P
     expect(host.navigate).not.toHaveBeenCalled();
   });
 
+  it("give their place to those of another MachinePool that a message names and that the page read, with the parameter of this page (SPEC-0010, P14)", async () => {
+    const stores = serving();
+    const param = detailsParam(FIRST);
+    const other = `${WITH_MACHINES}-other`;
+
+    hold(stores, ["machine-pools"]);
+    stores.machinePools?.set(
+      ofKind<KubeObject>(fixtureSet("machine-pools"), "MachinePool").flatMap((object) => {
+        const pool = structuredClone(object) as unknown as {
+          metadata: { name: string; uid: string };
+          status: { conditions: object[] };
+        };
+        const named = structuredClone(pool);
+
+        Object.assign(named.metadata, { name: other, uid: other });
+        pool.status.conditions.push({
+          type: "PoolsSettled",
+          status: "False",
+          reason: "Waiting",
+          message: `* MachinePool ${other}: waiting`,
+          lastTransitionTime: new Date(CAPTURE).toISOString(),
+        });
+        return [pool, named].map((each) => hostObject(each as unknown as Record<string, unknown>));
+      }),
+    );
+    select([POOLS]);
+    render(pageOf(param));
+    await loadEvery([POOLS]);
+    await loadEvery([POOLS], ["DevMachinePool"]);
+    expect(title()).toBe(`MachinePool: ${WITH_MACHINES}`);
+
+    fireEvent.click(within(screen.getByTestId("capi-details-section-conditions")).getByRole("button", { name: other }));
+
+    expect(param.get()).toBe(`${POOLS}/${other}`);
+    expect(title()).toBe(`MachinePool: ${other}`);
+    expect(host.navigateExtension).not.toHaveBeenCalled();
+    expect(host.navigate).not.toHaveBeenCalled();
+  });
+
   it("open the details on a click on a row, and say the note of a pool with no Machines in the words of the list", async () => {
     const { param } = await opened();
 

@@ -1217,6 +1217,40 @@ describe("the shared sections in the page, a view with stores of its own, the pa
     expect(tree.container.querySelector("a")).toBeNull();
   });
 
+  it("open the details of another MachinePool that a message names, from the page and from the panel, where the view read it, and show any other name as text (P14)", async () => {
+    const other = `${POOL}-other`;
+    const view = viewOf(WITH_MACHINES, (objects, pool) => {
+      const read = structuredClone(pool);
+
+      Object.assign(read.metadata, { name: other, uid: other });
+      objects.push(read);
+      pool.status.conditions.push({
+        type: "PoolsSettled",
+        status: "False",
+        reason: "Waiting",
+        message: `* MachinePools ${other}, absent: waiting\n* MachineSet ${other}: waiting`,
+        lastTransitionTime: at(-60),
+      });
+    });
+
+    published(sourceOf(view));
+    for (const shown of [page, panelOf]) {
+      const viewHost = hostOf();
+      const { unmount } = shown(view, viewHost);
+
+      await settle();
+
+      const conditions = screen.getByTestId(SECTIONS.conditions);
+
+      expect(targetsOf(conditions), shown.name).toEqual([`machine-pool:${POOLS}/${other}`]);
+      expect(conditions.textContent, shown.name).toContain(`* MachinePools ${other}, absent: waiting`);
+      fireEvent.click(within(conditions).getByRole("button", { name: other }));
+      expect(viewHost.openMachinePool.mock.calls, shown.name).toEqual([[POOLS, other]]);
+      expect(viewHost.openTree, shown.name).not.toHaveBeenCalled();
+      unmount();
+    }
+  });
+
   it("read no KubeadmConfig in a view with stores of its own, which opens its node in the tree all the same, with no mark (P11)", async () => {
     const view = viewOf(WITH_MACHINES);
     const built = host.builtStores.length;

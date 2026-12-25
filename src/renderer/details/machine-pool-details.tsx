@@ -42,7 +42,7 @@ import { clusterViewOf } from "../../common/views/cluster-view";
 import { machinePoolRowOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf } from "../../common/views/details-address";
 import { clusterCell, infrastructurePoolReads } from "../../common/views/machine-pool-cells";
-import { machinePoolDetailsOf, namesShown } from "../../common/views/machine-pool-details";
+import { machinePoolDetailsOf, namesShown, poolSubjectTarget } from "../../common/views/machine-pool-details";
 import { ownerAddressOf } from "../../common/views/owner-address";
 import { providersLines } from "../../common/views/providers";
 import { isNotFollowed, readOnceAt } from "../../common/views/read-state";
@@ -856,9 +856,13 @@ export const MachinePoolView = observer(({ source, namespace, name, host, metada
     }),
     machines: { open: () => host.openOwnedMachines(owner), opens: `owner:${ownerAddressOf(owner)}` },
     openNode,
-    // A name in a message is text, as in the details of a Machine: the view reads no object by the name that a message
-    // gives.
-    messages: { target: () => ({ form: "text" }), openCluster: host.openCluster, openNode },
+    // A MachinePool that a message names, and that the view read, opens its details on the page of its kind (P14).
+    messages: {
+      target: (kind, subject) => poolSubjectTarget(source.machinePools().items, namespace, kind, subject),
+      openCluster: host.openCluster,
+      openNode,
+      openMachinePool: host.openMachinePool,
+    },
   };
 
   return (

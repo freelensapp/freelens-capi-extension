@@ -135,7 +135,7 @@ export default class CapiRenderer extends Renderer.LensExtension {
         Page: (props: Common.Types.PageComponentProps) => <MachinesPage {...props} extension={this} />,
       },
     },
-    // The page of the MachinePools, with the two parameters of the page of the Machines: `cluster`, the address of the
+    // The page of the MachinePools, with two parameters of the page of the Machines: `cluster`, the address of the
     // Cluster whose MachinePools alone its list shows (SPEC-0008, P2), and `details`, the address of the MachinePool
     // whose details are open over its list (SPEC-0010, "The page and its sidebar entry"; SPEC-0004, P6).
     {

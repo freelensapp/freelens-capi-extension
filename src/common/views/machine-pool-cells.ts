@@ -20,7 +20,7 @@ import { clusterLinkWords } from "./machine-cells";
 import { countOf, fieldsOf, labelOf, listOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
 import { namespaceRead } from "./read-state";
 import { failuresOf } from "./reference-sections";
-import { contractReferenceOf, targetReadOf } from "./references";
+import { contractReferenceOf, isKubeadmConfig, targetReadOf } from "./references";
 import { answerTexts, NOT_WRITTEN, reportedVersions, versionsDiffer, versionText } from "./replica-sections";
 import { MACHINE_POOL_WORDS, MACHINE_WORDS, REPLICA_WORDS } from "./words";
 
@@ -76,6 +76,13 @@ export const NO_INFRASTRUCTURE_POOL: InfrastructurePoolRead = {
   why: "The MachinePool names no infrastructure pool.",
 };
 
+// A pool whose reference names a KubeadmConfig, which Cluster API never writes there: no view but the tree reads the
+// kind (P11; `machinePoolObjectReferencesOf`), so no read of it is on its way, and the answer is not pending.
+const CONFIG_IN_ITS_PLACE: InfrastructurePoolRead = {
+  state: "unread",
+  why: "The MachinePool names a KubeadmConfig in the place of its infrastructure pool, which only the tree reads.",
+};
+
 // How a view of the MachinePools read the infrastructure pool that each of them names (SPEC-0010, P6, "The reads"), for
 // the one function below that reads its field, from the kinds of a provider that it read, by `group/kind`: the object,
 // when its kind holds it in the namespace of the pool, which the view read; pending while its definition or its store
@@ -101,6 +108,7 @@ export function infrastructurePoolReads(
     const reference = infrastructurePoolOf(pool);
 
     if (reference === undefined) return NO_INFRASTRUCTURE_POOL;
+    if (isKubeadmConfig(reference.apiGroup, reference.kind)) return CONFIG_IN_ITS_PLACE;
 
     const id = `${reference.apiGroup}/${reference.kind}`;
     const objects = kinds.get(id);

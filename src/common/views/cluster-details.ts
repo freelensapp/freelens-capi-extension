@@ -176,10 +176,12 @@ export const UNREAD_WORDS: Record<UnreadReason, string> = {
 // the parser gives, as the message writes it, alone or in the plural (`subjectKindsOf`). A Machine of the Cluster that
 // the view read is told apart from the other objects of Cluster API, with its namespace and its name beside its node:
 // a view that is not the tree opens it at its details on the page of the Machines (SPEC-0008, "Changes to the approved
-// specs"), and the tree at its node.
+// specs"), and the tree at its node. A MachinePool opens its details on the page of its kind from the details of a pool
+// alone (SPEC-0010, P14; `poolSubjectTarget` of `machine-pool-details.ts`): from those of a Cluster it opens its node.
 export type SubjectTarget =
   | { readonly form: "cluster"; readonly namespace: string; readonly name: string }
   | { readonly form: "machine"; readonly namespace: string; readonly name: string; readonly node: string }
+  | { readonly form: "machine-pool"; readonly namespace: string; readonly name: string }
   | { readonly form: "tree"; readonly node: string }
   | { readonly form: "host"; readonly selfLink: string }
   | { readonly form: "text" };

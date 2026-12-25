@@ -2936,10 +2936,17 @@ M2, each for the review of the milestone:
   one object move out of the details of a Machine to
   `src/common/views/reference-sections.ts` and
   `src/renderer/details/reference-sections.tsx`, which take from their caller
-  the prefix of the test ids and the words of an object with no status. The
-  details of a Machine change no word, no test id and no behavior but where
-  their owner goes (P14), and the unit file of their functions,
-  `src/common/views/machine-details.test.ts`, stays as it was.
+  the prefix of the test ids, the words of an object with no status and the rows
+  that follow the object, which in the details of a pool are its mark and its
+  issues (P15). The details of a Machine change no word, no test id and no
+  behavior but where their owner goes (P14), and the unit file of their
+  functions, `src/common/views/machine-details.test.ts`, stays as it was.
+- **What the tree gives the sections of a pool (P1).** The row of the pool, as
+  its page builds one, with what the tree computed for its node; how the tree
+  read its infrastructure pool; the nodes of the two objects that it names; and
+  the results of the nodes, for the counts of its Machines and for the mark and
+  the issues of those two. The sections are then those of the page, in the place
+  of the facts that the details of that node had.
 - **The module of P2 takes data, and no object of a kind.**
   `src/common/views/replica-sections.ts` is given the counters with their
   tooltips, the answers of P7, the versions and the fields of a template. One
@@ -2966,12 +2973,18 @@ M2, each for the review of the milestone:
   status yet.". For the row Topology of a pool that a topology owns and that
   carries no name: "N/A, managed by the topology of its Cluster", with "It
   carries no label topology.cluster.x-k8s.io/pool-name, which holds its name in
-  the topology.". Each counter has one line in its tooltip, what the project
-  counts in it, by what the infrastructure pool says, or, where the view does
-  not know that, why. The tooltip of the count of the Machines says which it
-  counts and which it leaves out (P9). The labels of the copy controls are
-  "Copy the name of the Node <name>" and "Copy the provider ID <id>", and the
-  button of the provider IDs is "Show the provider IDs".
+  the topology.". The tooltip of a counter says in one line what the project
+  counts in it, by what the infrastructure pool says; where the view does not
+  know that, it says why, and that the infrastructure pool tells what the
+  counters count, and that of Desired keeps its own line before the two. The
+  tooltip of the count of the Machines says which it counts and which it leaves
+  out (P9). The number of the Nodes, of the Machines and of the provider IDs
+  stands in a row Count, the last beside that of the Node references, "3
+  provider IDs, 2 Node references"; the names of the Nodes in a row Names; and
+  the mark and the issues of the object that a reference names in the rows
+  Health and Issues (P15). The labels of the copy controls are "Copy the name of
+  the Node <name>" and "Copy the provider ID <id>", and the button of the
+  provider IDs is "Show the provider IDs".
 - **What a section leaves out or cuts.** The section Provider IDs is left out
   for a pool with no provider ID and no Node reference, of which the section
   Nodes says so already. A value of a label or of an annotation of the template
@@ -3013,10 +3026,15 @@ M2, each for the review of the milestone:
 - **The bootstrap configs in the reads.** A KubeadmConfig is left out of the
   kinds that a pool names whichever of its two references names it, and a kind
   that the pools name by both is read once, as an infrastructure pool, whose
-  field gives the counters their word. The notice of a kind of bootstrap config
-  that could not be read has a sentence of its own: "Until they can be read,
-  the details of the MachinePools of those namespaces show a bootstrap config
-  of this kind as text, with the reason." (`src/common/views/read-state.ts`).
+  field gives the counters their word. A pool whose reference to its
+  infrastructure names a KubeadmConfig, which Cluster API never writes, has its
+  counters in replicas on the page and in the panel, with "Not read." and "The
+  MachinePool names a KubeadmConfig in the place of its infrastructure pool,
+  which only the tree reads.", and never the spinner of a read that no view
+  sends. The notice of a kind of bootstrap config that could not be read has a
+  sentence of its own: "Until they can be read, the details of the MachinePools
+  of those namespaces show a bootstrap config of this kind as text, with the
+  reason." (`src/common/views/read-state.ts`).
 - **The read of one MachinePool.** The read of a view of one Cluster
   (SPEC-0004, P31) with a fourth set of kinds, named after the pool, as
   SPEC-0008, P7 has the read of one Machine: it finds the Cluster from
@@ -3069,17 +3087,18 @@ M2, each for the review of the milestone:
   name that it added, where the keyboard goes on ("Keyboard and focus"). A Node
   reference that holds no name counts, as in the list, and reads N/A, with "The
   reference holds no name." in its tooltip and no copy control.
-- **A name in a message, in the details of a pool.** It is text on the page and
-  in the panel, as in the details of a Machine, where P14 has the name of a
-  pool open the details of that pool. The messages that these details show are
-  those of the conditions of one pool and of the two objects that it names, and
-  at `v1.14.4` the controller of the pools writes no condition that aggregates
-  those of other objects by their names (core/reconcilers/machinepool/), as the
-  one of the Clusters does for its pools; those show in the details of a
-  Cluster, where a name keeps opening its node in the tree (P14). At
-  `v1.15.0-beta.1` it writes one, `MachinesUpToDate` (fact 9), whose message
-  names Machines and no MachinePool. In the tree a name in a message of a pool
-  opens its node, where the tree holds it, as in every message there.
+- **A name in a message, in the details of a pool (P14).** On the page and in
+  the panel, the name of a MachinePool opens the details of that pool on the
+  page of the MachinePools, where the view read it in the namespace of the pool
+  whose details are open (SPEC-0004, P18), and any other name is text, as in the
+  details of a Machine, since P14 speaks of a MachinePool alone. At `v1.14.4`
+  the controller of the pools writes no condition that aggregates those of other
+  objects by their names (core/reconcilers/machinepool/), as the one of the
+  Clusters does for its pools, so that such a name shows only in what a provider
+  or a third party writes; at `v1.15.0-beta.1` it writes one,
+  `MachinesUpToDate` (fact 9), whose message names Machines, which stay text.
+  In the tree a name in a message of a pool opens its node, where the tree holds
+  it, as in every message there.
 - **The check of Safety.** Beside the parts that "Safety" names, the module of
   the page, its kinds, and the kinds and the references of the read of one
   MachinePool, the check of `src/renderer/read-only.test.ts` reads the modules

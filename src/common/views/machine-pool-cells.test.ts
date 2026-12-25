@@ -300,6 +300,25 @@ describe("how a view read the infrastructure pool that each of its pools names (
       why: "The MachinePool names no infrastructure pool.",
     });
   });
+
+  it("says of a pool that names a KubeadmConfig in its place, a kind that only the tree reads, that it does, and never waits for a read of it (P11)", () => {
+    const config = withSpec(poolOf(WITH_MACHINES), {
+      template: {
+        spec: {
+          clusterName: "a",
+          bootstrap: {},
+          infrastructureRef: { apiGroup: "bootstrap.cluster.x-k8s.io", kind: "KubeadmConfig", name: "a" },
+        },
+      },
+    });
+    const read = infrastructurePoolReads(readsOf(), new Map())(config);
+
+    expect(read).toEqual({
+      state: "unread",
+      why: "The MachinePool names a KubeadmConfig in the place of its infrastructure pool, which only the tree reads.",
+    });
+    expect(countersWordOf(machineKindOf(read))).toBe("replicas");
+  });
 });
 
 describe("the Cluster cell (The list, Cluster)", () => {

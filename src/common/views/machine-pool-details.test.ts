@@ -6,7 +6,7 @@ import { resolved, treeSourceOf } from "../../../test/tree-sources";
 import { buildTree, evaluateTree, indexTree } from "./cluster-tree";
 import { indexContext, machinePoolRowOf, StatusMemo } from "./context";
 import { infrastructurePoolReads } from "./machine-pool-cells";
-import { machinePoolDetailsOf, namesShown } from "./machine-pool-details";
+import { machinePoolDetailsOf, namesShown, poolSubjectTarget } from "./machine-pool-details";
 import { nodeDetailsOf } from "./node-details";
 import { templateRows } from "./replica-sections";
 import { addressOf } from "./tree-address";
@@ -1158,6 +1158,26 @@ describe("Conditions (The details, 12)", () => {
 
     expect(conditions?.map(({ condition }) => condition.type)).toEqual(["Paused"]);
     expect(onPage(setOf(NO_STATUS)).conditions).toBeUndefined();
+  });
+});
+
+describe("a name in a message, on the page of the MachinePools and in the panel (P14)", () => {
+  it("is the MachinePool that the view read in the namespace of the pool, under its kind alone and in the plural, and text otherwise", () => {
+    const pools = [WITH_MACHINES, WITHOUT_MACHINES].map((state) => named(setOf(state), "MachinePool"));
+    const [{ name, namespace = "" }, elsewhere] = pools.map(({ metadata }) => metadata);
+    const targetOf = (kind: string, subject: string) =>
+      poolSubjectTarget(pools as unknown as KubeObjectData[], namespace, kind, subject);
+
+    for (const kind of ["MachinePool", "MachinePools"]) {
+      expect(targetOf(kind, name), kind).toEqual({ form: "machine-pool", namespace, name });
+      // A pool that the view did not read, and one that it read in another namespace.
+      expect(targetOf(kind, "absent"), kind).toEqual({ form: "text" });
+      expect(targetOf(kind, elsewhere.name), kind).toEqual({ form: "text" });
+    }
+    // The name of a pool under another kind, that of its infrastructure pool among them.
+    for (const kind of ["Machine", "MachineSets", "DevMachinePool"]) {
+      expect(targetOf(kind, name), kind).toEqual({ form: "text" });
+    }
   });
 });
 

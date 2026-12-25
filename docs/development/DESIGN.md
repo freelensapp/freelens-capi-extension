@@ -778,14 +778,15 @@ variable (SPEC-0006, P4, P16).
   count of the Machines the page of the Machines with the filter by the pool, a
   KubeadmConfig the tree of the Cluster at its node, a bootstrap config of
   another provider and the infrastructure pool are links to the details of the
-  host, and a name in a message is text; in the tree each selects its node,
-  where the tree holds it, and the count is text (SPEC-0010, P9, P11, "Notes
-  and deviations"). A reference to a MachinePool from the details of a Machine,
-  its owner, opens the details of the pool on that page; those from the details
-  of a Cluster open its node in the tree of the Cluster, as the maintainer
-  decided on 2026-11-26, and those inside the tree select it (SPEC-0010, P14;
-  SPEC-0005, P5). A value that names no object has a state of its own, and
-  reads nothing.
+  host, and a name in a message is text, but for that of a MachinePool that the
+  view read, which opens its own details on this page; in the tree each selects
+  its node, where the tree holds it, and the count is text (SPEC-0010, P9, P11,
+  P14, "Notes and deviations"). A reference to a MachinePool from the details of
+  a Machine, its owner, opens the details of the pool on that page; those from
+  the details of a Cluster open its node in the tree of the Cluster, as the
+  maintainer decided on 2026-11-26, and those inside the tree select it
+  (SPEC-0010, P14; SPEC-0005, P5). A value that names no object has a state of
+  its own, and reads nothing.
 - **The Machines of one Cluster.** The page of the Machines takes a second
   parameter, `cluster`, `<namespace>/<name>` of a Cluster, and then lists the
   Machines of that Cluster alone, counted in its header, under a chip after the

@@ -15,7 +15,7 @@
 // the word of the counters, who sets the replicas and the ready Nodes those of `machine-pool-cells.ts` (P4, P7, P16),
 // which the list calls too, and the references those of `reference-sections.ts`, which the details of a Machine call.
 
-import { conditionViews } from "./cluster-details";
+import { conditionViews, subjectKindsOf } from "./cluster-details";
 import { controlledMachinesOf, machineRowOf, poolObjectPartOf } from "./context";
 import {
   COUNTERS,
@@ -43,8 +43,8 @@ import { addressOf } from "./tree-address";
 import { countsOfObjects, countWords } from "./tree-rows";
 import { MACHINE_DETAIL_WORDS, MACHINE_POOL_DETAIL_WORDS, MACHINE_POOL_WORDS } from "./words";
 
-import type { MachineObject, MachinePoolObject } from "../status/index";
-import type { ConditionView } from "./cluster-details";
+import type { KubeObjectData, MachineObject, MachinePoolObject } from "../status/index";
+import type { ConditionView, SubjectTarget } from "./cluster-details";
 import type { ContextIndex, MachinePoolRow, ProviderKindObjects, StatusMemo } from "./context";
 import type { PlaceSection } from "./machine-details";
 import type { InfrastructurePoolRead, MachineKindAnswer, ReadyNodesRow } from "./machine-pool-cells";
@@ -465,4 +465,21 @@ export function machinePoolDetailsOf(input: MachinePoolDetailsInput): MachinePoo
     },
     conditions: conditionViews(row.conditions),
   };
+}
+
+// What a name in a message opens on the page of the MachinePools and in the panel (P14): a MachinePool that the view
+// read in the namespace of the pool, whose messages name the objects of their namespace with no namespace, opens its
+// details on that page, whatever the number of the kind that the message writes (`subjectKindsOf`); every other name is
+// text, as in the details of a Machine. In the tree the names open their nodes, as in every message there.
+export function poolSubjectTarget(
+  pools: readonly KubeObjectData[],
+  namespace: string,
+  kind: string,
+  name: string,
+): SubjectTarget {
+  const read =
+    subjectKindsOf("MachinePool").includes(kind) &&
+    pools.some((pool) => namespaceOf(pool) === namespace && nameOf(pool) === name);
+
+  return read ? { form: "machine-pool", namespace, name } : { form: "text" };
 }
