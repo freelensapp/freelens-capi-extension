@@ -1882,6 +1882,7 @@ describe("the reads of the page (P6, P23)", () => {
         openTree={vi.fn()}
         openMachine={vi.fn()}
         openMachines={vi.fn()}
+        openList={vi.fn()}
       />,
     );
     await settle();

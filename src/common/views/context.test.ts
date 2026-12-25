@@ -8,12 +8,15 @@ import {
   REFUSAL,
   source,
 } from "../../../test/provider-sources";
+import { withCondition, withMetadata, withStatus } from "../../../test/status-objects";
+import { statusOf } from "../status/index";
 import {
   clusterContextOf,
   clusterPartsOf,
   clusterRowOf,
   contextVersions,
   indexContext,
+  machineDeploymentRowOf,
   machinePoolRowOf,
   StatusMemo,
 } from "./context";
@@ -23,11 +26,12 @@ import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type {
   ClusterObject,
   KubeObjectData,
+  MachineDeploymentObject,
   MachinePoolObject,
   OperatorProviderObject,
   StatusContext,
 } from "../status/index";
-import type { ContextObjects } from "./context";
+import type { ContextIndex, ContextObjects, MachineDeploymentRow } from "./context";
 import type { ProvidersObjects } from "./providers";
 import type { ReadEvent, ReadFailure, ReadsState } from "./read-state";
 import type { ResolvedReference } from "./references";
@@ -1300,5 +1304,312 @@ describe("the row of a MachinePool of its own list (SPEC-0010, What the view rea
     expect(memo.computed).toBe(1);
     machinePoolRowOf(indexContext(poolObjects(bumped, reads)), pool, CAPTURE, memo);
     expect(memo.computed).toBe(2);
+  });
+});
+
+describe("the row of a MachineDeployment of its own list (SPEC-0009, What the view reads; SPEC-0003, P1)", () => {
+  const CLUSTERS = "/apis/cluster.x-k8s.io/v1beta2/clusters";
+  const EVERY_KEY = [...Object.values(KEYS), CLUSTERS];
+  const REVISION = "machinedeployment.clusters.x-k8s.io/revision";
+
+  interface IndexOptions {
+    // The kinds whose load has not ended, and those refused, by the keys of their stores.
+    readonly pending?: readonly string[];
+    readonly refused?: readonly string[];
+    readonly filter?: readonly string[];
+    readonly providers?: ProvidersObjects;
+    readonly change?: (objects: ContextObjects) => ContextObjects;
+  }
+
+  // The index of the context as the page of the MachineDeployments gives it: the kinds of the list of the Clusters,
+  // and the Clusters, which the model of a MachineDeployment takes as its `cluster`.
+  function indexWith(objects: readonly KubeObjectData[], options: IndexOptions = {}): ContextIndex {
+    const refusal: ReadFailure = { refused: true, message: "forbidden" };
+    const reads = readsOf(namespacesOf(objects), {
+      keys: EVERY_KEY.filter((key) => !options.pending?.includes(key)),
+      failures: Object.fromEntries((options.refused ?? []).map((key) => [key, [refusal]])),
+      ...(options.filter === undefined ? {} : { filter: options.filter }),
+    });
+    const contextObjects: ContextObjects = {
+      ...objectsOf(objects, reads, options.providers ?? READ_NO_DEPLOYMENT),
+      clusters: { key: CLUSTERS, items: objects.filter((object) => object.kind === "Cluster") as never[] },
+    };
+
+    return indexContext(options.change?.(contextObjects) ?? contextObjects);
+  }
+
+  // The one MachineDeployment of a set, or the one whose name ends so.
+  function deploymentOf(objects: readonly KubeObjectData[], end = ""): MachineDeploymentObject {
+    const found = objects.filter(
+      (object) => object.kind === "MachineDeployment" && object.metadata.name?.endsWith(end),
+    ) as MachineDeploymentObject[];
+
+    if (found.length !== 1) throw new Error(`${found.length} MachineDeployments whose name ends with "${end}"`);
+    return found[0];
+  }
+
+  function rowOf(
+    objects: readonly KubeObjectData[],
+    options: IndexOptions & { readonly end?: string; readonly memo?: StatusMemo } = {},
+  ): MachineDeploymentRow {
+    return machineDeploymentRowOf(
+      indexWith(objects, options),
+      deploymentOf(objects, options.end),
+      CAPTURE,
+      options.memo ?? new StatusMemo(),
+    );
+  }
+
+  const GIVEN = {
+    cluster: "given",
+    machineSets: "given",
+    machines: "given",
+    healthChecks: "given",
+    controllers: "given",
+  };
+
+  it.each(STATES.filter((state) => ofKind(fixtureSet(state), "MachineDeployment").length > 0))(
+    "gives each MachineDeployment of %s the status of the part that its Cluster gives it",
+    (state) => {
+      const objects = fixtureSet(state);
+      const index = indexWith(objects);
+
+      for (const deployment of ofKind<MachineDeploymentObject>(objects, "MachineDeployment")) {
+        const cluster = ofKind<ClusterObject>(objects, "Cluster").find(
+          (each) => each.metadata.name === (deployment.spec as { clusterName?: string }).clusterName,
+        );
+        const row = machineDeploymentRowOf(index, deployment, CAPTURE, new StatusMemo());
+        const parts = clusterPartsOf(index, cluster as ClusterObject, CAPTURE, new StatusMemo()).machineDeployments;
+        const part = typeof parts === "string" ? undefined : parts.find((each) => each.object === deployment);
+
+        expect(part).toBeDefined();
+        expect(row.status).toEqual(part?.status);
+        expect(row.deployment).toBe(deployment);
+        expect(row.cluster).toEqual({ object: cluster });
+        expect(row.inputs).toEqual(GIVEN);
+        expect(row.pending).toBe(false);
+        expect(row.conditions.state).toBe("read");
+      }
+    },
+  );
+
+  it.each([
+    ["machineSets", KEYS.machineSets],
+    ["machines", KEYS.machines],
+    ["cluster", CLUSTERS],
+    ["healthChecks", KEYS.healthChecks],
+  ] as const)("is pending while the %s of its namespace load, with no mark computed without them", (input, key) => {
+    const row = rowOf(fixtureSet("healthy"), { pending: [key] });
+
+    expect(row.pending).toBe(true);
+    // Its Machines are found through its MachineSets, so they wait for both kinds.
+    expect(row.inputs).toEqual({
+      ...GIVEN,
+      [input]: "pending",
+      ...(input === "machineSets" ? { machines: "pending" } : {}),
+    });
+    if (input === "cluster") expect(row.cluster).toBe("pending");
+  });
+
+  it("is pending while the read of the providers has not answered", () => {
+    const row = rowOf(fixtureSet("healthy"), {
+      providers: providersOf(source("deployments", [], { state: "pending" })),
+    });
+
+    expect(row.inputs).toEqual({ ...GIVEN, controllers: "pending" });
+    expect(row.pending).toBe(true);
+  });
+
+  it.each([
+    ["MachineSets", KEYS.machineSets, { ...GIVEN, machineSets: "held", machines: "held" }],
+    ["Machines", KEYS.machines, { ...GIVEN, machines: "held" }],
+  ] as const)(
+    "gives no Machines when its %s were not read, and its activity reads Unknown, never Idle",
+    (_, key, inputs) => {
+      const objects = fixtureSet("healthy");
+      const row = rowOf(objects, { refused: [key] });
+
+      expect(row.inputs).toEqual(inputs);
+      expect(row.pending).toBe(false);
+      expect(row.status.notes).toContainEqual({ code: "input-not-given", input: "machines" });
+      expect(row.status.activities).toMatchObject({ state: "read", activities: [], idle: false, unknown: true });
+      // The same object with its Machines read is Idle.
+      expect(rowOf(objects).status.activities).toMatchObject({ activities: [], idle: true, unknown: false });
+    },
+  );
+
+  it.each(["machineSets", "machines"] as const)(
+    "gives it no Machine, and none not read, on a cluster that serves no %s",
+    (kind) => {
+      const row = rowOf(fixtureSet("healthy"), {
+        change: (objects) => ({ ...objects, [kind]: { key: undefined, items: [] } }),
+      });
+
+      expect(row.inputs).toEqual(GIVEN);
+      expect(row.status.notes).not.toContainEqual({ code: "input-not-given", input: "machines" });
+    },
+  );
+
+  it("tells a Cluster that is not found, not read and not served apart, and gives the model none", () => {
+    const objects = fixtureSet("healthy") as KubeObjectData[];
+    const elsewhere = objects.map((object) =>
+      object.kind === "MachineDeployment"
+        ? ({ ...object, spec: { ...(object.spec as object), clusterName: "another" } } as KubeObjectData)
+        : object,
+    );
+    const notFound = rowOf(elsewhere);
+    const notRead = rowOf(objects, { filter: ["elsewhere"] });
+    const notServed = rowOf(objects, {
+      change: (contextObjects) => ({ ...contextObjects, clusters: { key: undefined, items: [] } }),
+    });
+
+    expect(notFound.cluster).toBe("not-found");
+    expect(notRead.cluster).toBe("not-read");
+    expect(notServed.cluster).toBe("not-served");
+    for (const row of [notFound, notRead, notServed]) {
+      expect(row.inputs.cluster).toBe("not-read");
+      expect(row.status.notes).toContainEqual({ code: "input-not-given", input: "cluster" });
+    }
+  });
+
+  it("finds its Machines by the owner references of its MachineSets and of theirs, and never by a label", () => {
+    const objects = fixtureSet("healthy") as KubeObjectData[];
+    const memo = new StatusMemo();
+    const computedWith = (...added: KubeObjectData[]) => {
+      rowOf([...objects, ...added], { memo });
+      return memo.computed;
+    };
+    const [set] = objects.filter((object) => object.kind === "MachineSet");
+    const [machine] = objects.filter(
+      (object) =>
+        object.kind === "Machine" &&
+        object.metadata.ownerReferences?.some((owner) => owner.name === set.metadata.name) === true,
+    );
+    // They keep the labels of the MachineDeployment, and no reference of the MachineSet names it.
+    const strangerSet = withMetadata(set, { name: "a-stranger", ownerReferences: undefined });
+    const strangerMachine = withMetadata(machine, {
+      name: "of-a-stranger",
+      ownerReferences: machine.metadata.ownerReferences?.map((owner) => ({ ...owner, name: "a-stranger" })),
+    });
+
+    expect(machine).toBeDefined();
+    expect(computedWith()).toBe(1);
+    expect(computedWith(strangerSet, strangerMachine)).toBe(1);
+    // A Machine that one of its MachineSets controls is one of its Machines, and the result is computed again.
+    expect(computedWith(withMetadata(machine, { name: "another" }))).toBe(2);
+  });
+
+  it("keeps the result while its key holds, and computes it again when one of its Machines changes", () => {
+    const objects = fixtureSet("healthy") as KubeObjectData[];
+    const memo = new StatusMemo();
+    const bumped = objects.map((object) =>
+      object.kind === "Machine"
+        ? ({ ...object, metadata: hostMetadata({ ...object.metadata, resourceVersion: "2" }) } as KubeObjectData)
+        : object,
+    );
+
+    rowOf(objects, { memo });
+    rowOf(objects, { memo });
+    expect(memo.computed).toBe(1);
+    rowOf(bumped, { memo });
+    expect(memo.computed).toBe(2);
+  });
+
+  describe("the current MachineSet (SPEC-0009, P2, P9)", () => {
+    const CURRENT = "freelens-capi-rolling-out-md-0-t96dp-k525t";
+    const OLD = "freelens-capi-rolling-out-md-0-t96dp-xkg62";
+    const HELD = "Scaling up from 1 to 2 replicas is blocked because:\n* a preflight check failed";
+    // The set `rolling-out` with a Scaling up on its current MachineSet that a preflight check holds. No set of the
+    // fixtures holds the two together: in `scaling-up-held` the MachineDeployment is not rolling out.
+    const held = (fixtureSet("rolling-out") as KubeObjectData[]).map((object) =>
+      object.metadata.name === CURRENT
+        ? withCondition(object, "ScalingUp", { status: "True", reason: "ScalingUp", message: HELD })
+        : object,
+    );
+    const withRevision = (name: string, revision: string) =>
+      held.map((object) =>
+        object.metadata.name === name
+          ? withMetadata(object, { annotations: { ...object.metadata.annotations, [REVISION]: revision } })
+          : object,
+      );
+
+    it("is given what the model computes for it with its own Machines, while its MachineDeployment is Rolling out", () => {
+      const index = indexWith(held);
+      const row = machineDeploymentRowOf(index, deploymentOf(held), CAPTURE, new StatusMemo());
+      const own = held.filter(
+        (object) =>
+          object.kind === "Machine" &&
+          object.metadata.ownerReferences?.some((owner) => owner.name === CURRENT) === true,
+      );
+
+      expect(own).toHaveLength(1);
+      expect(row.status.activities).toMatchObject({
+        activities: [{ name: "Provisioning" }, { name: "Rolling out" }, { name: "Scaling down" }],
+      });
+      expect(row.current?.object).toMatchObject({ kind: "MachineSet", name: CURRENT });
+      // Provisioning comes from its own Machine, which has no Node that is ready yet.
+      expect(row.current?.activities).toMatchObject({
+        activities: [{ name: "Provisioning" }, { name: "Scaling up", condition: { type: "ScalingUp", message: HELD } }],
+      });
+      expect(row.current).toEqual(
+        statusOf(held.find((object) => object.metadata.name === CURRENT) as KubeObjectData, {
+          now: CAPTURE,
+          cluster: held.find((object) => object.kind === "Cluster") as ClusterObject,
+          machines: own as never[],
+          healthChecks: held.filter((object) => object.kind === "MachineHealthCheck") as never[],
+          controllers: index.controllers.record,
+        }),
+      );
+      // A Machine of the old MachineSet that provisions since before is none of its Machines, though the MachineDeployment
+      // counts both: its Provisioning keeps the start that its own Machine gives it.
+      const older = held.map((object) =>
+        object.metadata.name === `${OLD}-kkdsc`
+          ? withStatus(object, { phase: "Provisioning", nodeRef: undefined })
+          : object,
+      );
+
+      expect(rowOf(older).status.activities).not.toEqual(row.status.activities);
+      expect(rowOf(older).current?.activities).toEqual(row.current?.activities);
+      // As the set is, its current MachineSet has no Scaling up.
+      expect(rowOf(fixtureSet("rolling-out")).current?.activities).toMatchObject({
+        activities: [{ name: "Provisioning" }],
+      });
+    });
+
+    it("is the first in the order of the revisions of those that read Current, whatever the order of the store", () => {
+      const both = withRevision(OLD, "2");
+
+      expect(rowOf(both).current?.object.name).toBe(CURRENT);
+      expect(rowOf([...both].reverse()).current?.object.name).toBe(CURRENT);
+      // The one that reads Current, and not the highest.
+      expect(rowOf(withRevision(CURRENT, "9")).current).toBeUndefined();
+    });
+
+    it("is none when no MachineSet reads Current, and when the MachineSets are not read", () => {
+      expect(rowOf(withRevision("freelens-capi-rolling-out-md-0-t96dp", "3")).current).toBeUndefined();
+      for (const options of [{ refused: [KEYS.machineSets] }, { pending: [KEYS.machineSets] }]) {
+        const row = rowOf(held, options);
+
+        expect(row.status.activities).toMatchObject({
+          activities: [{ name: "Rolling out" }, { name: "Scaling down" }],
+        });
+        expect(row.current).toBeUndefined();
+      }
+    });
+
+    it.each([
+      ["healthy", ""],
+      // Its MachineSet has the activity Scaling up and a message, and its MachineDeployment rolls nothing out.
+      ["scaling-up-held", ""],
+      ["rollout-states", "-on-delete"],
+      ["rollout-states", "-paused"],
+      ["rollout-states", "-percentages"],
+    ])("is not evaluated for the MachineDeployment of %s%s, which the model gives no Rolling out", (state, end) => {
+      const memo = new StatusMemo();
+      const row = rowOf(fixtureSet(state), { end, memo });
+
+      expect(row.current).toBeUndefined();
+      expect(memo.computed).toBe(1);
+    });
   });
 });

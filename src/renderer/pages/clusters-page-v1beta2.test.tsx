@@ -926,6 +926,14 @@ describe("the details of the extension (P6, P13, P15)", () => {
     expect(host.history).toEqual([`/cluster-tree?cluster=${encodeURIComponent(ADDRESS)}`]);
   });
 
+  it("open the page of the MachineDeployments with the filter by the Cluster from the number of its workers in its details (SPEC-0009, P5)", async () => {
+    await opened(ADDRESS);
+
+    fireEvent.click(screen.getByTestId("capi-details-workers-machine-deployments-link"));
+
+    expect(host.navigateExtension.mock.calls).toStrictEqual([["machine-deployments", { cluster: ADDRESS }]]);
+  });
+
   it("say that a value that is not <namespace>/<name> names no Cluster, as written, and read nothing for it", async () => {
     const built = ownStoresSince(0).length;
 

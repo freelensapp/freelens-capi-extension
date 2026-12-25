@@ -167,6 +167,7 @@ function hostOf() {
     openTree: vi.fn<ViewHost["openTree"]>(),
     openMachine: vi.fn<ViewHost["openMachine"]>(),
     openMachines: vi.fn<ViewHost["openMachines"]>(),
+    openList: vi.fn<ViewHost["openList"]>(),
   } satisfies ViewHost;
 }
 
@@ -1193,6 +1194,7 @@ describe("the shared sections in the page, the panel and the tree (SPEC-0008, P1
           openTree={panelHost.openTree}
           openMachine={panelHost.openMachine}
           openMachines={panelHost.openMachines}
+          openList={panelHost.openList}
         />,
       );
 

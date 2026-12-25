@@ -38,11 +38,11 @@ import {
   KubeadmConfigStore,
   KubeadmConfigTemplateStore,
   KubeadmControlPlaneStore,
-  MachineDeploymentStore,
   MachineHealthCheckStore,
   MachineSetStore,
 } from "../api/context/context-models";
 import { MachineStore } from "../api/machine/machine-v1beta2";
+import { MachineDeploymentStore } from "../api/machine-deployment/machine-deployment-v1beta2";
 import { MachinePoolStore } from "../api/machine-pool/machine-pool-v1beta2";
 import { ClusterPanel, SourcedClusterView } from "../details/cluster-details-v1beta2";
 import {
@@ -112,6 +112,7 @@ function own(namespace = NAMESPACE, name = NAME) {
         openTree: vi.fn(),
         openMachine: vi.fn(),
         openMachines: vi.fn(),
+        openList: vi.fn(),
       }}
       metadata={true}
     />
@@ -293,6 +294,7 @@ describe("a view of one Cluster whose namespace the page does not read (P31)", (
         openTree={vi.fn()}
         openMachine={vi.fn()}
         openMachines={vi.fn()}
+        openList={vi.fn()}
       />,
     );
     await act(async () => undefined);
@@ -321,6 +323,7 @@ describe("a view of one Cluster whose namespace the page does not read (P31)", (
         openTree={vi.fn()}
         openMachine={vi.fn()}
         openMachines={vi.fn()}
+        openList={vi.fn()}
       />,
     );
     await act(async () => undefined);
@@ -490,6 +493,7 @@ describe("the kinds of a view of one Cluster (SPEC-0005, P6)", () => {
         openTree={vi.fn()}
         openMachine={vi.fn()}
         openMachines={vi.fn()}
+        openList={vi.fn()}
       />,
     );
     await settle();
@@ -534,6 +538,7 @@ describe("the kinds of a view of one Cluster (SPEC-0005, P6)", () => {
         openTree={vi.fn()}
         openMachine={vi.fn()}
         openMachines={vi.fn()}
+        openList={vi.fn()}
       />,
     );
     await settle();

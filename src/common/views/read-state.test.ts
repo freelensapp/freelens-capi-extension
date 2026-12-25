@@ -1063,3 +1063,86 @@ describe("the notices of the page of the MachinePools (SPEC-0010, The states tha
     expect(notices.inPlaceOfRows).toBeUndefined();
   });
 });
+
+describe("the notices of the page of the MachineDeployments (SPEC-0009, The states that are not the happy one, Restricted)", () => {
+  const DEPLOYMENTS = "/apis/cluster.x-k8s.io/v1beta2/machinedeployments";
+  const deploymentRows: KindDescriptor & { key: string } = {
+    key: DEPLOYMENTS,
+    kind: "MachineDeployment",
+    noun: "MachineDeployments",
+    resource: "machinedeployments",
+    group: "cluster.x-k8s.io",
+    feeds: "rows",
+  };
+
+  it("say Restricted with the noun MachineDeployments and the permission on machinedeployments of cluster.x-k8s.io", () => {
+    const restricted = listNotices(
+      run([FILTER_AB, ...load(DEPLOYMENTS, 1, ["a", "b"], [REFUSED_A, REFUSED_B])]),
+      deploymentRows,
+      [],
+      0,
+    );
+
+    expect(restricted.inPlaceOfRows?.title).toBe(
+      "You may not list the MachineDeployments of the namespaces that the filter selects",
+    );
+    expect(restricted.inPlaceOfRows?.lines[0]).toBe(
+      "Listing them takes get, list and watch on machinedeployments of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+    );
+  });
+
+  it("say of the Clusters, of the MachineSets and of the Machines held back what the rows leave out, and of a template of a provider the permission alone", () => {
+    const context: (KindDescriptor & { key: string })[] = [
+      { ...clusters, feeds: "deployment-clusters" },
+      {
+        key: "/apis/cluster.x-k8s.io/v1beta2/machinesets",
+        kind: "MachineSet",
+        noun: "MachineSets",
+        resource: "machinesets",
+        group: "cluster.x-k8s.io",
+        feeds: "deployment-sets",
+      },
+      machines,
+      {
+        key: "/apis/infrastructure.cluster.x-k8s.io/v1beta2/devmachinetemplates",
+        kind: "DevMachineTemplate",
+        noun: "DevMachineTemplate objects",
+        resource: "devmachinetemplates",
+        group: "infrastructure.cluster.x-k8s.io",
+        feeds: "deployment-templates",
+      },
+    ];
+    const state = run([
+      FILTER_AB,
+      ...context.flatMap(({ key }, index) => load(key, index + 1, ["a", "b"], [REFUSED_A])),
+      ...load(DEPLOYMENTS, 9, ["a", "b"]),
+    ]);
+    const notices = listNotices(state, deploymentRows, context, 2);
+    const evaluated =
+      "Until they can be read, the MachineDeployments of those namespaces are evaluated without them, which the status model notes:";
+
+    expect(notices.overList.map((notice) => notice.title)).toEqual([
+      "The Clusters could not all be read",
+      "The MachineSets could not all be read",
+      "The Machines could not all be read",
+      "The DevMachineTemplate objects could not all be read",
+    ]);
+    expect(notices.overList[0].lines).toEqual([
+      "Reading them takes get, list and watch on clusters of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+      `${evaluated} their pause is not read, the Cluster column is text, and who sets their replicas reads Not read where it needs the topology.`,
+    ]);
+    expect(notices.overList[1].lines).toEqual([
+      "Reading them takes get, list and watch on machinesets of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+      `${evaluated} their activities read Unknown where their Machines count, never Idle, since their Machines are found through their MachineSets.`,
+    ]);
+    // The Machines feed the model of a MachineDeployment as they feed that of a Cluster, in the same words.
+    expect(notices.overList[2].lines[1]).toMatch(
+      /^Until they can be read, the MachineDeployments of those namespaces /,
+    );
+    expect(notices.overList[3].lines).toEqual([
+      "Reading them takes get, list and watch on devmachinetemplates of infrastructure.cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+    ]);
+    expect(notices.notCounted).toBe(false);
+    expect(notices.inPlaceOfRows).toBeUndefined();
+  });
+});

@@ -162,6 +162,13 @@ export interface MachineTemplateSpec {
   spec: MachineSpec;
 }
 
+// How a MachineDeployment and a MachineSet name their Machines (api/core/v1beta2/machinedeployment_types.go:386-411,
+// 285; api/core/v1beta2/machineset_types.go:105; SPEC-0009, "The models of the two kinds"): the pattern of the name,
+// with the variables of the project as written.
+export interface MachineNamingSpec {
+  template?: string;
+}
+
 // A label selector of Kubernetes (metav1.LabelSelector), as a ClusterResourceSet selects its Clusters. The operator of
 // a requirement has no enumeration in the schema
 // (core/config/crd/bases/addons.cluster.x-k8s.io_clusterresourcesets.yaml, spec.clusterSelector).

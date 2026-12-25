@@ -1001,6 +1001,18 @@ describe("the details over the page (P11)", () => {
     expect(details.get()).toBe("");
     expect(document.activeElement).toBe(name);
   });
+
+  it("open the page of the MachineDeployments with the filter by the Cluster from the number of its workers (SPEC-0009, P5)", async () => {
+    await opened(["healthy"], param(), param("freelens-capi-healthy/freelens-capi-healthy"));
+    await runSlices();
+
+    host.navigateExtension.mockClear();
+    fireEvent.click(screen.getByTestId("capi-details-workers-machine-deployments-link"));
+
+    expect(host.navigateExtension.mock.calls).toEqual([
+      ["machine-deployments", { cluster: "freelens-capi-healthy/freelens-capi-healthy" }],
+    ]);
+  });
 });
 
 describe("the details opened from a row of the list (P11)", () => {

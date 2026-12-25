@@ -43,6 +43,7 @@ import { countOf, fieldsOf, labelOf, listOf, nameOf, namespaceOf, ownersOf, text
 import { PROVIDER_LABEL, providersReadEnded, providersVersion } from "./providers";
 import { namespaceRead, readOnceAt } from "./read-state";
 import { classReferenceOf, contractReferenceOf, targetReadOf } from "./references";
+import { byRevision, isCurrent } from "./revisions";
 
 import type {
   ClusterClassObject,
@@ -606,6 +607,33 @@ function controlledMachinesOf(
   return index.machinesByController.get(scoped(namespace, group, textOf(owner.kind) ?? "", nameOf(owner) ?? "")) ?? [];
 }
 
+// The MachineSets that a MachineDeployment controls in its namespace, by the same reference, and the Machines that those
+// control, each or how they are not given: with the MachineSets not read, no Machine of it is known, and neither is
+// given empty. The parts of a Cluster and the row of a MachineDeployment of its own list find them here, so that one
+// object has the same Machines in both (SPEC-0009, "What the view reads").
+function controlledSetsOf(
+  index: ContextIndex,
+  deployment: KubeObjectData,
+  namespace: string,
+): Required<CountedMachines> {
+  const state = inputStateOf(index.objects.reads, index.objects.machineSets.key, namespace);
+
+  if (state === "not-served") return { machineSets: [], machines: [] };
+  if (state !== "given") return { machineSets: state, machines: state };
+
+  const machineSets =
+    index.machineSetsByController.get(
+      scoped(namespace, "cluster.x-k8s.io", "MachineDeployment", nameOf(deployment) ?? ""),
+    ) ?? [];
+  const owned = machineSets.map((set) => controlledMachinesOf(index, set, "cluster.x-k8s.io", namespace));
+  const unread = owned.find((entry) => typeof entry === "string");
+
+  return {
+    machineSets,
+    machines: typeof unread === "string" ? unread : owned.flatMap((entry) => (typeof entry === "string" ? [] : entry)),
+  };
+}
+
 class ContextBuilder {
   readonly inputs: Partial<Record<IndexedInput, InputState>> = {};
   readonly versions: string[] = [];
@@ -727,29 +755,14 @@ function deploymentsOf(builder: ContextBuilder, base: StatusContext): Part[] | I
   if (state !== "given") return state;
 
   const deployments = index.deploymentsByCluster.get(scoped(namespace, nameOf(cluster) ?? "")) ?? [];
-  const setsState = inputStateOf(index.objects.reads, index.objects.machineSets.key, namespace);
 
   builder.record(deployments);
   return deployments.map((deployment) => {
-    let machines: readonly MachineObject[] | InputState;
+    const { machineSets, machines } = controlledSetsOf(index, deployment, namespace);
 
-    if (setsState === "not-served") {
-      machines = [];
-    } else if (setsState !== "given") {
-      machines = setsState;
-      builder.mark("parts", setsState);
-    } else {
-      const sets =
-        index.machineSetsByController.get(
-          scoped(namespace, "cluster.x-k8s.io", "MachineDeployment", nameOf(deployment) ?? ""),
-        ) ?? [];
-      const owned = sets.map((set) => builder.machinesOf(set, "cluster.x-k8s.io"));
-      const unread = owned.find((entry) => typeof entry === "string");
-
-      builder.record(sets);
-      machines =
-        typeof unread === "string" ? unread : owned.flatMap((entry) => (typeof entry === "string" ? [] : entry));
-    }
+    if (typeof machineSets === "string") builder.mark("parts", machineSets);
+    else builder.record(machineSets);
+    if (typeof machines !== "string") builder.record(machines);
     if (machines === "pending") builder.pending = true;
     return builder.part(deployment, builder.partContext(machines, base), machines);
   });
@@ -967,56 +980,90 @@ function clusterOfNamed(index: ContextIndex, object: KubeObjectData, namespace: 
   return found === undefined ? "not-found" : { object: found };
 }
 
-// The context of the status model for one Machine of the list (SPEC-0003, "What it takes and returns"): `now`, its
-// Cluster, the MachineHealthChecks of its namespace and the controllers, each given when read, else marked, and the
-// result and the conditions through the memo under the key of `contextKeyOf` with the inputs appended, as the Clusters
-// are keyed (SPEC-0003, "How a view uses it"). The row is pending while the Clusters or the health checks of the
-// namespace, or the controllers, are still loading (SPEC-0004, P19).
-export function machineRowOf(index: ContextIndex, machine: MachineObject, now: number, memo: StatusMemo): MachineRow {
+// What the row of an object of a list holds beside the object, for every kind but the Clusters: the result of the model
+// and the conditions, whether an input of the model still loads, its Cluster, how each input was given, and the time of
+// a read of the providers that the host does not follow.
+interface RowResult extends Pick<MachineRow, "status" | "conditions" | "pending" | "cluster" | "controllersReadOnce"> {
+  readonly inputs: Readonly<
+    Partial<Record<"cluster" | "machineSets" | "machines" | "healthChecks" | "controllers", InputState>>
+  >;
+}
+
+// The Machines that the model of an object with replicas takes, or how they are not given, and, for a MachineDeployment,
+// the MachineSets through which they are found.
+interface CountedMachines {
+  readonly machineSets?: readonly MachineSetObject[] | InputState;
+  readonly machines: readonly MachineObject[] | InputState;
+}
+
+function givenStateOf(objects: readonly KubeObjectData[] | InputState): InputState {
+  return typeof objects === "string" ? objects : "given";
+}
+
+// The context of the status model for one object of a list, a Machine, a MachineDeployment or a MachinePool (SPEC-0003,
+// "What it takes and returns"): `now`, its Cluster, the MachineHealthChecks of its namespace and the controllers, and,
+// for a kind with replicas, the Machines that it counts, each given when read, else marked and never given empty, so
+// that the model notes what it was not given. The result and the conditions come through the memo under the key of
+// `contextKeyOf` with the inputs appended, as the Clusters are keyed (SPEC-0003, "How a view uses it"). The row is
+// pending while one of its inputs is still loading (SPEC-0004, P19).
+function rowResultOf(
+  index: ContextIndex,
+  object: KubeObjectData,
+  now: number,
+  memo: StatusMemo,
+  counted?: CountedMachines,
+): RowResult {
   const { reads } = index.objects;
-  const namespace = namespaceOf(machine) ?? "";
-  const inputs: Partial<Record<"cluster" | "healthChecks" | "controllers", InputState>> = {};
+  const namespace = namespaceOf(object) ?? "";
   const context: { -readonly [Key in keyof StatusContext]: StatusContext[Key] } = { now };
   const { controllers } = index;
 
-  inputs.controllers = controllers.state;
   if (controllers.state === "given" || controllers.state === "held") context.controllers = controllers.record;
 
   const checksState = inputStateOf(reads, index.objects.healthChecks.key, namespace);
 
   if (checksState === "not-served" || checksState === "given") {
     context.healthChecks = checksState === "given" ? (index.checksByNamespace.get(namespace) ?? []) : [];
-    inputs.healthChecks = "given";
-  } else {
-    inputs.healthChecks = checksState;
   }
 
-  const cluster = clusterOfNamed(index, machine, namespace);
+  const cluster = clusterOfNamed(index, object, namespace);
 
-  if (typeof cluster === "object") {
-    context.cluster = cluster.object;
-    inputs.cluster = "given";
-  } else {
-    inputs.cluster = cluster === "not-found" || cluster === "not-served" ? "not-read" : cluster;
-  }
+  if (typeof cluster === "object") context.cluster = cluster.object;
+  if (counted !== undefined && typeof counted.machines !== "string") context.machines = counted.machines;
 
-  const pending = Object.values(inputs).some((state) => state === "pending");
+  const inputs: RowResult["inputs"] = {
+    controllers: controllers.state,
+    healthChecks: checksState === "not-served" ? "given" : checksState,
+    cluster:
+      typeof cluster === "object"
+        ? "given"
+        : cluster === "not-found" || cluster === "not-served"
+          ? "not-read"
+          : cluster,
+    ...(counted === undefined ? {} : { machines: givenStateOf(counted.machines) }),
+    ...(counted?.machineSets === undefined ? {} : { machineSets: givenStateOf(counted.machineSets) }),
+  };
   const key = [
-    contextKeyOf(machine, context, controllers.version),
+    contextKeyOf(object, context, controllers.version),
     ...Object.entries(inputs)
       .map(([input, state]) => `${input}=${state}`)
       .sort(),
   ].join("|");
 
   return {
-    machine,
-    status: memo.status(machine, context, key),
-    conditions: memo.conditions(machine, context, key),
-    pending,
+    status: memo.status(object, context, key),
+    conditions: memo.conditions(object, context, key),
+    pending: Object.values(inputs).some((state) => state === "pending"),
     cluster,
     inputs,
     controllersReadOnce: controllers.readOnceAt,
   };
+}
+
+// The row of one Machine of the list (SPEC-0008, "The list"): a Machine takes its Cluster, the MachineHealthChecks of
+// its namespace and the controllers, and no Machine.
+export function machineRowOf(index: ContextIndex, machine: MachineObject, now: number, memo: StatusMemo): MachineRow {
+  return { machine, ...rowResultOf(index, machine, now, memo) };
 }
 
 // A MachinePool of the list with what the model computes for it (SPEC-0010, "The list", "What the view reads";
@@ -1034,75 +1081,77 @@ export interface MachinePoolRow {
   readonly controllersReadOnce: number | undefined;
 }
 
-// The context of the status model for one MachinePool of the list (SPEC-0003, "What it takes and returns", P10):
-// `now`, its Cluster, the Machines that it controls, the MachineHealthChecks of its namespace and the controllers,
-// each given when read, else marked and never given empty, so that the model notes what it was not given. It is the
-// context that the row of its Cluster gives the pool as a part (`poolsOf`): the same Machines, by the same lookup, the
-// same health checks and controllers, so that a pool reads on its page as it reads in the row and in the details of its
-// Cluster, whenever the page read that Cluster. The result and the conditions come through the memo under the key of
-// `contextKeyOf` with the inputs appended, as the Machines are keyed (SPEC-0003, "How a view uses it"). The row is
-// pending while the Clusters, the Machines or the health checks of the namespace, or the controllers, are still loading
-// (SPEC-0004, P19).
+// The row of one MachinePool of the list (SPEC-0003, "What it takes and returns", P10): beside what every row takes, the
+// Machines that it controls, not given while they are not read, so that the model says so in a note and never takes the
+// pool for one with no Machines. It is the context that the row of its Cluster gives the pool as a part (`poolsOf`): the
+// same Machines, by the same lookup, the same health checks and controllers, so that a pool reads on its page as it
+// reads in the row and in the details of its Cluster, whenever the page read that Cluster.
 export function machinePoolRowOf(
   index: ContextIndex,
   pool: MachinePoolObject,
   now: number,
   memo: StatusMemo,
 ): MachinePoolRow {
-  const { reads } = index.objects;
-  const namespace = namespaceOf(pool) ?? "";
-  const inputs: Partial<Record<"cluster" | "machines" | "healthChecks" | "controllers", InputState>> = {};
-  const context: { -readonly [Key in keyof StatusContext]: StatusContext[Key] } = { now };
-  const { controllers } = index;
+  const machines = controlledMachinesOf(index, pool, "cluster.x-k8s.io", namespaceOf(pool) ?? "");
 
-  inputs.controllers = controllers.state;
-  if (controllers.state === "given" || controllers.state === "held") context.controllers = controllers.record;
+  return { pool, ...rowResultOf(index, pool, now, memo, { machines }) };
+}
 
-  const checksState = inputStateOf(reads, index.objects.healthChecks.key, namespace);
+// A MachineDeployment of the list with what the model computes for it (SPEC-0009, "What the view reads", "The lists";
+// SPEC-0003, "What it takes and returns": a MachineDeployment takes its Cluster, the Machines of the MachineSets that it
+// controls, the MachineHealthChecks of its namespace and the controllers).
+export interface MachineDeploymentRow {
+  readonly deployment: MachineDeploymentObject;
+  readonly status: ObjectStatus;
+  readonly conditions: ConditionsResult;
+  // An input of the model is not loaded yet: the marks of state show the spinner, never a mark computed without it.
+  readonly pending: boolean;
+  readonly cluster: MachineClusterInput;
+  readonly inputs: Readonly<
+    Partial<Record<"cluster" | "machineSets" | "machines" | "healthChecks" | "controllers", InputState>>
+  >;
+  // The time of a read of the providers that the host does not follow (SPEC-0006, P20); undefined while followed.
+  readonly controllersReadOnce: number | undefined;
+  // What the model computes for the current MachineSet, the first in the order of the revisions that reads Current
+  // (SPEC-0009, P2, P9), while the model gives the MachineDeployment the activity Rolling out; undefined otherwise. The
+  // preflight checks that hold a rollout are written on that MachineSet alone (fact 7).
+  readonly current: ObjectStatus | undefined;
+}
 
-  if (checksState === "not-served" || checksState === "given") {
-    context.healthChecks = checksState === "given" ? (index.checksByNamespace.get(namespace) ?? []) : [];
-    inputs.healthChecks = "given";
-  } else {
-    inputs.healthChecks = checksState;
-  }
-
-  const cluster = clusterOfNamed(index, pool, namespace);
-
-  if (typeof cluster === "object") {
-    context.cluster = cluster.object;
-    inputs.cluster = "given";
-  } else {
-    inputs.cluster = cluster === "not-found" || cluster === "not-served" ? "not-read" : cluster;
-  }
-
-  // The Machines that the pool controls (SPEC-0003, P10): not given while they are not read, and the model then says
-  // so in a note, never a pool with no Machines.
-  const machines = controlledMachinesOf(index, pool, "cluster.x-k8s.io", namespace);
-
-  if (typeof machines === "string") {
-    inputs.machines = machines;
-  } else {
-    context.machines = machines;
-    inputs.machines = "given";
-  }
-
-  const pending = Object.values(inputs).some((state) => state === "pending");
-  const key = [
-    contextKeyOf(pool, context, controllers.version),
-    ...Object.entries(inputs)
-      .map(([input, state]) => `${input}=${state}`)
-      .sort(),
-  ].join("|");
+// The row of one MachineDeployment of the list: beside what every row takes, the Machines of the MachineSets that it
+// controls, as the row of its Cluster gives them to it as a part (`deploymentsOf`), so that it reads on its page as it
+// reads in the row and in the details of its Cluster, whenever the page read that Cluster. With its MachineSets or its
+// Machines not read, the Machines are not given, never given empty, so that its activity reads Unknown and never Idle
+// (SPEC-0009, "The states that are not the happy one", Restricted; SPEC-0003, P1).
+export function machineDeploymentRowOf(
+  index: ContextIndex,
+  deployment: MachineDeploymentObject,
+  now: number,
+  memo: StatusMemo,
+): MachineDeploymentRow {
+  const namespace = namespaceOf(deployment) ?? "";
+  const counted = controlledSetsOf(index, deployment, namespace);
+  const result = rowResultOf(index, deployment, now, memo, counted);
+  const { machineSets } = counted;
+  const { activities } = result.status;
+  // The current MachineSet is evaluated under Rolling out alone, the one case that shows it (P2): a page of many objects
+  // at rest computes no result that nothing reads.
+  const rolling =
+    activities.state === "read" && activities.activities.some((activity) => activity.name === "Rolling out");
+  const current =
+    rolling && typeof machineSets !== "string"
+      ? byRevision(machineSets).find((set) => isCurrent(set, deployment))
+      : undefined;
 
   return {
-    pool,
-    status: memo.status(pool, context, key),
-    conditions: memo.conditions(pool, context, key),
-    pending,
-    cluster,
-    inputs,
-    controllersReadOnce: controllers.readOnceAt,
+    deployment,
+    ...result,
+    current:
+      current === undefined
+        ? undefined
+        : rowResultOf(index, current, now, memo, {
+            machines: controlledMachinesOf(index, current, "cluster.x-k8s.io", namespace),
+          }).status,
   };
 }
 

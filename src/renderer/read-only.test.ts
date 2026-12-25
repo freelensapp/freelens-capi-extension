@@ -10,8 +10,10 @@
 // declares one of the four names under `externalClusterReference` of a KamajiControlPlane, whose presence one function
 // of `tenant.ts` reads from its parent. And the KubeadmConfigs of SPEC-0008 (decided by the maintainer on 2026-12-08):
 // the page of the Machines and the read of one Machine name no KubeadmConfig kind for a list, and take the references
-// of a Machine through the one function that leaves the KubeadmConfig out. The test reads the files with the modules of
-// Node, which tests may import (AGENTS.md, "Biome").
+// of a Machine through the one function that leaves the KubeadmConfig out. And the KubeadmConfigTemplates of SPEC-0009
+// (P12): the page of the MachineDeployments names no such kind for a list either, and takes the references of a
+// MachineDeployment through the one function that leaves it out. The test reads the files with the modules of Node,
+// which tests may import (AGENTS.md, "Biome").
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -21,6 +23,7 @@ import {
   machineObjectReferencesOf,
   machinePoolObjectReferencesOf,
   machineReferencesOf,
+  providerTemplateReferencesOf,
   templateReferencesOf,
 } from "../common/views/references";
 
@@ -265,6 +268,38 @@ const MACHINE_POOL_READS: readonly ModulePart[] = [
   },
 ];
 
+// The rule of the KubeadmConfigTemplates for the page of the MachineDeployments (SPEC-0009, P12, "Safety"): the list of
+// the kind returns, in clear, the content of the files that the spec of each holds, so the tree alone lists it. The
+// page, what it takes of `kind-list.tsx`, its drawer with the shell that the drawers of the kinds share, and the parts
+// of `page-stores.ts` that name its kinds and make their stores name no KubeadmConfigTemplate for a list, by its model,
+// its store, its key among the kinds of a view or its plural, its definition by its name among them, and no
+// KubeadmConfig, and take the references of a MachineDeployment through `providerTemplateReferencesOf`, which leaves the
+// KubeadmConfigTemplate out, never through the functions that `EVERY_POOL_REFERENCE` finds, which name it. The stores
+// themselves are proved by behaviour: `reads/page-stores.test.ts` and `pages/machine-deployments-page-v1beta2.test.tsx`
+// give a MachineDeployment that names a KubeadmConfigTemplate and expect no store of the kind.
+const KUBEADM_TEMPLATE_LIST =
+  /\bKubeadmConfig(?:Template)?(?:Store)?\b|\bkubeadmConfig(?:Template)?s\b|["'`]kubeadmconfig(?:template)?s(?:["'`]|\.)/;
+const PROVIDER_TEMPLATE_REFERENCES = /\bproviderTemplateReferencesOf\s*\(/;
+
+const MACHINE_DEPLOYMENT_READS: readonly ModulePart[] = [
+  { module: join("renderer", "pages", "machine-deployments-page-v1beta2.tsx"), references: false },
+  { module: join("renderer", "pages", "kind-list.tsx"), references: false },
+  { module: join("renderer", "details", "machine-deployment-details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "kind-details-drawer.tsx"), references: false },
+  {
+    module: join("renderer", "reads", "page-stores.ts"),
+    from: "export function machineDeploymentPageKinds(",
+    to: "\n}\n",
+    references: true,
+  },
+  {
+    module: join("renderer", "reads", "page-stores.ts"),
+    from: "function providerKinds(",
+    to: "\n}\n",
+    references: false,
+  },
+];
+
 // The code of a part, its comments left out; undefined when the module has no such part.
 function partOf(modules: readonly Module[], part: ModulePart): string | undefined {
   const source = modules.find((module) => module.name === part.module)?.source;
@@ -437,6 +472,52 @@ describe("the KubeadmConfigs, listed by the tree alone (SPEC-0008, Safety; decid
     if ((part as ModulePart).references) expect(code).toMatch(POOL_OBJECT_REFERENCES);
   });
 
+  it.each(
+    MACHINE_DEPLOYMENT_READS.map((part) => [
+      `${part.module}${part.from === undefined ? "" : `, ${part.from.trim()}`}`,
+      part,
+    ]),
+  )(
+    "are named for a list, as their templates, nowhere in the page of the MachineDeployments (SPEC-0009, P12): %s",
+    (_name, part) => {
+      const code = partOf(modules, part as ModulePart);
+
+      expect(code).toBeDefined();
+      expect(code).not.toMatch(KUBEADM_TEMPLATE_LIST);
+      expect(code).not.toMatch(EVERY_POOL_REFERENCE);
+      if ((part as ModulePart).references) expect(code).toMatch(PROVIDER_TEMPLATE_REFERENCES);
+    },
+  );
+
+  it("leave their template out of the references by which the page of the MachineDeployments finds what one names, which the tree keeps (SPEC-0009, P12)", () => {
+    const deployment = {
+      apiVersion: "cluster.x-k8s.io/v1beta2",
+      kind: "MachineDeployment",
+      metadata: { name: "d", namespace: "n" },
+      spec: {
+        clusterName: "c",
+        template: {
+          spec: {
+            bootstrap: {
+              configRef: { apiGroup: "bootstrap.cluster.x-k8s.io", kind: "KubeadmConfigTemplate", name: "d" },
+            },
+            infrastructureRef: { apiGroup: "infrastructure.cluster.x-k8s.io", kind: "DevMachineTemplate", name: "d" },
+          },
+        },
+      },
+    };
+    const kinds = (references: readonly { reference: { apiGroup: string; kind: string } }[]) =>
+      references.map(({ reference }) => `${reference.apiGroup}/${reference.kind}`);
+
+    expect(kinds(providerTemplateReferencesOf(deployment))).toEqual([
+      "infrastructure.cluster.x-k8s.io/DevMachineTemplate",
+    ]);
+    expect(kinds(templateReferencesOf(deployment))).toEqual([
+      "infrastructure.cluster.x-k8s.io/DevMachineTemplate",
+      "bootstrap.cluster.x-k8s.io/KubeadmConfigTemplate",
+    ]);
+  });
+
   it("are left out of the references by which the page of the MachinePools finds what a pool names, which the tree keeps (SPEC-0010, P11)", () => {
     const pool = {
       apiVersion: "cluster.x-k8s.io/v1beta2",
@@ -520,6 +601,26 @@ describe("the patterns of the check, each on a line written for it", () => {
     expect(KUBEADM_CONFIG_LIST.test(line)).toBe(false);
   });
 
+  it.each([
+    ['const templates = modelKind(KubeadmConfigTemplate, "KubeadmConfigTemplates", "deployment-templates");'],
+    ['kubeadmConfigTemplates: { ...CONTEXT_KINDS.kubeadmConfigTemplates, feeds: "deployment-templates" },'],
+    ["const store = new KubeadmConfigTemplateStore(api);"],
+    ['const api = apiManager.getApiByKind("KubeadmConfigTemplate", "bootstrap.cluster.x-k8s.io/v1beta2");'],
+    ['const kind = descriptorOf(store, kind, noun, feeds, group, "kubeadmconfigtemplates");'],
+    ['const definition = await crdApi.get({ name: "kubeadmconfigtemplates.bootstrap.cluster.x-k8s.io" });'],
+    ['const configs = modelKind(KubeadmConfig, "KubeadmConfigs", "deployment-templates");'],
+  ])("finds a KubeadmConfigTemplate kind, or a KubeadmConfig kind, for a list in %s", (line) => {
+    expect(KUBEADM_TEMPLATE_LIST.test(line)).toBe(true);
+  });
+
+  it.each([
+    ['const templates = providerKinds([...references.values()], definitions, "deployment-templates");'],
+    ['kubeadmControlPlanes: { ...CONTEXT_KINDS.kubeadmControlPlanes, feeds: "machine-control-planes" },'],
+    ["const isTemplate = isKubeadmConfigTemplate(group, kind);"],
+  ])("finds neither of the two in %s", (line) => {
+    expect(KUBEADM_TEMPLATE_LIST.test(line)).toBe(false);
+  });
+
   it("tells the references of a Machine that leave the KubeadmConfig out from those that do not", () => {
     expect(EVERY_MACHINE_REFERENCE.test("for (const { reference } of machineReferencesOf(machine)) {")).toBe(true);
     expect(EVERY_MACHINE_REFERENCE.test("for (const { reference } of machineObjectReferencesOf(machine)) {")).toBe(
@@ -534,6 +635,16 @@ describe("the patterns of the check, each on a line written for it", () => {
     expect(EVERY_POOL_REFERENCE.test("for (const { reference } of machinePoolObjectReferencesOf(pool)) {")).toBe(false);
     expect(POOL_OBJECT_REFERENCES.test("for (const { reference } of machinePoolObjectReferencesOf(pool)) {")).toBe(
       true,
+    );
+    // Those of a MachineDeployment, the same way (SPEC-0009, P12).
+    expect(EVERY_POOL_REFERENCE.test("for (const { reference } of providerTemplateReferencesOf(deployment)) {")).toBe(
+      false,
+    );
+    expect(
+      PROVIDER_TEMPLATE_REFERENCES.test("for (const { reference } of providerTemplateReferencesOf(deployment)) {"),
+    ).toBe(true);
+    expect(PROVIDER_TEMPLATE_REFERENCES.test("for (const { reference } of templateReferencesOf(deployment)) {")).toBe(
+      false,
     );
   });
 

@@ -488,7 +488,10 @@ const ClustersList = observer(({ clusterStore, details, extension }: ClustersLis
     void extension.navigate(MACHINES_PAGE, { details: detailsAddressOf(namespace, name) });
   const openMachines = (namespace: string, cluster: string) =>
     void extension.navigate(MACHINES_PAGE, { cluster: detailsAddressOf(namespace, cluster) });
-  const host: ViewHost = { openCluster: openDetails, openTree, openMachine, openMachines };
+  // The page of another kind with the filter by a Cluster, from the doors of the Workers of the details (SPEC-0009, P5).
+  const openList: ViewHost["openList"] = (page, namespace, cluster) =>
+    void extension.navigate(page, { cluster: detailsAddressOf(namespace, cluster) });
+  const host: ViewHost = { openCluster: openDetails, openTree, openMachine, openMachines, openList };
   // The name of a Cluster in the list, which gets the focus back when its details close (P15).
   const focusName = (value: string) => {
     const names = root.current?.querySelectorAll<HTMLElement>("[data-capi-cluster]") ?? [];

@@ -1287,6 +1287,7 @@ export interface MachinePanelProps extends Renderer.Component.KubeObjectDetailsP
   readonly openTree: ViewHost["openTree"];
   readonly openMachine: ViewHost["openMachine"];
   readonly openMachines: ViewHost["openMachines"];
+  readonly openList: ViewHost["openList"];
 }
 
 // The panel in the details of the host (SPEC-0004, P16, S5): the same content, after the metadata of the host,
@@ -1295,11 +1296,11 @@ export interface MachinePanelProps extends Renderer.Component.KubeObjectDetailsP
 // Its references to the views of the extension open them with the navigation of the extension, so the details of the
 // host close as they open.
 export const MachinePanel = observer(
-  ({ object, openCluster, openTree, openMachine, openMachines }: MachinePanelProps) => (
+  ({ object, openCluster, openTree, openMachine, openMachines, openList }: MachinePanelProps) => (
     <SourcedMachineView
       namespace={object.getNs() ?? ""}
       name={object.getName()}
-      host={{ openCluster, openTree, openMachine, openMachines }}
+      host={{ openCluster, openTree, openMachine, openMachines, openList }}
       metadata={false}
     />
   ),
