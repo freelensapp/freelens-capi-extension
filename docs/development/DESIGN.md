@@ -585,13 +585,17 @@ variable (SPEC-0006, P4, P16).
 - The list of the control planes with no row says "No control planes in the
   selected namespaces" (SPEC-0011, "The states that are not the happy one").
 - An address of the page of the control planes that opens no details says which
-  of three it is (SPEC-0011, P7): "The address names no control plane: the value
-  of details is "<value>", which is not <group>/<Kind>/<namespace>/<name>.";
-  "The address names no control plane: no Cluster of the namespace <namespace>,
-  which was read, names <Kind> <name> as its control plane.", for a kind that
-  only the reference of a Cluster tells as that of a control plane; and "The
-  address names no control plane that the view read: no <Kind> <name> in the
-  namespace <namespace>, which it read.", for an object that is not there.
+  of four it is (SPEC-0011, P7, "Notes and deviations"): "The address names no
+  control plane: the value of details is "<value>", which is not
+  <group>/<Kind>/<namespace>/<name>."; "The address names no control plane: no
+  Cluster of the namespace <namespace>, which was read, names <Kind> <name> as
+  its control plane.", for a kind that only the reference of a Cluster tells as
+  that of a control plane; "The address names no control plane: a Cluster of the
+  namespace <namespace> names <Kind> <name> as its control plane, but a <Kind>
+  is none, so the page does not read it.", for a kind of Cluster API other than
+  the KubeadmControlPlane; and "The address names no control plane that the view
+  read: no <Kind> <name> in the namespace <namespace>, which it read.", for an
+  object that is not there.
 - A yes or no is phrased so that Yes is the healthy answer, as "Initialized:
   Yes", and reads Unknown, never No, when the project has not said
   (SPEC-0004, P27; kit, `docs/design.md`, "Status"). A field that the project

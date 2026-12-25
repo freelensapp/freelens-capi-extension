@@ -1007,6 +1007,21 @@ describe("the details of the extension (SPEC-0011, P7, Pull requests, 1; SPEC-00
     );
   });
 
+  it("say that a KubeadmControlPlane is not in its namespace, which was read, also when those of another namespace were refused (SPEC-0004, P25)", async () => {
+    const stores = serving();
+
+    hold(stores, BOTH);
+    select([HEALTHY, KAMAJI]);
+    render(pageOf(detailsParam(`${GROUP}/KubeadmControlPlane/${HEALTHY}/gone`)));
+    stores.kubeadmControlPlanes &&
+      (stores.kubeadmControlPlanes.failures = [refusal("kubeadmcontrolplanes", KAMAJI, GROUP)]);
+    await loadEvery([HEALTHY, KAMAJI]);
+
+    expect(screen.getByTestId("capi-details-not-found").textContent).toBe(
+      `The address names no control plane that the view read: no KubeadmControlPlane gone in the namespace ${HEALTHY}, which it read.`,
+    );
+  });
+
   it("keep what the details showed of a control plane that is not there any more, and say so", async () => {
     const { stores } = await opened(KUBEADM_ADDRESS);
 
