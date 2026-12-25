@@ -1504,6 +1504,26 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         ).toBe(true);
       }
 
+      // The rows of the activities that are Blocked, in the tone of a warning when every other is within its threshold: the
+      // first of the panel, the oldest of them first (P9), minutes apart from one another.
+      const blocked = [
+        { cluster: clusterOf("topology-deferred").id, activity: "Upgrading Blocked" },
+        { cluster: clusterOf("topology-hook-blocked").id, activity: "Upgrading Blocked" },
+        { cluster: clusterOf("control-plane-single").id, activity: "Remediating Blocked" },
+      ];
+
+      expect(
+        expected
+          .map((line) => line.split(" | "))
+          .filter(([, activity]) => activity?.endsWith(" Blocked"))
+          .map(([cluster, activity]) => `${cluster} | ${activity}`)
+          .sort(),
+      ).toEqual(blocked.map(({ cluster, activity }) => `${cluster} | ${activity}`).sort());
+      for (const [place, { cluster, activity }] of blocked.entries()) {
+        expect(rows[place]?.cluster).toBe(cluster);
+        expect(rows[place]?.cells[1]).toMatch(new RegExp(`^${activity}\\b`));
+      }
+
       const pausedAt = rows.findIndex((row) => (row.cells[1] ?? "").startsWith("Paused"));
 
       if (pausedAt >= 0) {

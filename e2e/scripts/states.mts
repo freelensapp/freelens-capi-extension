@@ -10,8 +10,10 @@
 // they hold the state and stop changing; the command that runs it then deletes the cluster. Some states are
 // written by hand: one from SPEC-0001 R2.66 to R2.69, since the development provider cannot show it, and the
 // others from the lines of the controllers of the release: the states of a Machine of SPEC-0008, P9, which no
-// moment of the real project holds together, and the states of a ClusterClass and of a managed topology of
-// SPEC-0012, P15, some of which take a runtime extension, an old version of a template or an upgrade of two steps.
+// moment of the real project holds together, the states of a control plane of SPEC-0011, P16, which hold what
+// happens in a workload cluster that the scripts do not reach, and the states of a ClusterClass and of a managed
+// topology of SPEC-0012, P15, some of which take a runtime extension, an old version of a template or an upgrade of
+// two steps.
 
 import { setTimeout as delay } from "node:timers/promises";
 import { ensure } from "./checks.mts";
@@ -1214,6 +1216,24 @@ export const FIXTURE_STATES: readonly FixtureState[] = [
     how: "",
   },
   {
+    name: "control-plane-remediating",
+    namespace: "freelens-capi-control-plane-remediating",
+    title: "A control plane of three Machines that defers a remediation within its retry period, written by hand",
+    how: "",
+  },
+  {
+    name: "control-plane-single",
+    namespace: "freelens-capi-control-plane-single",
+    title: "An initialized control plane of one Machine that a health check marked, written by hand",
+    how: "",
+  },
+  {
+    name: "control-plane-external-etcd",
+    namespace: "freelens-capi-control-plane-external-etcd",
+    title: "An initialized control plane that names an external etcd, written by hand",
+    how: "",
+  },
+  {
     name: "remediation",
     namespace: "freelens-capi-remediation",
     title: "A remediation in progress",
@@ -1385,12 +1405,18 @@ export const FIXTURE_STATES: readonly FixtureState[] = [
 
 // The states whose sets are written by hand, which have no capture: the MachinePool whose provider keeps no Machines
 // (SPEC-0001, R2.66 to R2.69), the states of a Machine that no capture of the real project can hold together
-// (SPEC-0008, P9), and the states of a ClusterClass and of a managed topology (SPEC-0012, P15), some of which take a
-// runtime extension, an old version of a template or an upgrade of two steps. The Cluster of `topology-shared-class`
-// names a class of `topology-states`, and its own set holds none.
+// (SPEC-0008, P9), three states of a control plane, one of three Machines that defers the remediation of one within its
+// retry period while a part of the replacement is down, an initialized one of one Machine that a health check marked and
+// that cannot be remediated, and one that names an external etcd, which no capture reaches, since the scripts reach no
+// workload cluster (SPEC-0011, P16), and the states of a ClusterClass and of a managed topology (SPEC-0012, P15), some of
+// which take a runtime extension, an old version of a template or an upgrade of two steps. The Cluster of
+// `topology-shared-class` names a class of `topology-states`, and its own set holds none.
 export const HAND_WRITTEN_STATES: readonly string[] = [
   "machine-pool-without-machines",
   "machine-states",
+  "control-plane-remediating",
+  "control-plane-single",
+  "control-plane-external-etcd",
   "topology-states",
   "topology-failed",
   "topology-hook-blocked",

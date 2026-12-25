@@ -96,6 +96,7 @@ import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { applyObjects, openDefinitions, removeObjects } from "../../e2e/scripts/commands.mts";
 import { FIXTURES_FOLDER, readFixtureSet } from "../../e2e/scripts/fixtures.mts";
+import { rowCountProblems } from "../../e2e/scripts/pre-review-checks.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
 import { isInside } from "../../e2e/scripts/state.mts";
 import {
@@ -134,7 +135,7 @@ import {
   scrollerOf,
 } from "./machines-page";
 import { EXPECTED_PANELS, parsedGroup } from "./overview-expectations";
-import { expandRootEntry } from "./pre-review-walk";
+import { expandRootEntry, readHeader } from "./pre-review-walk";
 import { kubeadmConfigRequests, requestLines, requestsWithin } from "./request-checks";
 import {
   accessObjects,
@@ -178,7 +179,6 @@ import {
   detailsOf,
   expandAll,
   openTree,
-  rendered,
   rowOf,
   settledRows,
   TREE_PAGE,
@@ -643,35 +643,58 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
 
   // The names of the Clusters that the list shows, sorted: every row, read by scrolling the virtual list of the host
   // from its top to its end, since the list draws the rows of its window alone, which no longer holds the Clusters of
-  // every state since the sets of SPEC-0011 (29 of them, 28 drawn), and scrolled back to its top at the end.
+  // every state since the sets of SPEC-0011 (29 of them, 28 drawn), and scrolled back to its top at the end. The names
+  // are held against the count that the header of the list states, as the walk of SPEC-0007 holds its rows, and a
+  // difference is one line more of the result: a Cluster listed twice, or a row that was not read.
+  //
+  // The host takes the list away when a search or the filter by namespace leaves it no row
+  // (freelens:packages/core/src/renderer/components/table/table.tsx:274-275), also between two steps of a read. A list
+  // that is gone shows no Cluster and is read so, after a second at most: a locator waits 30 seconds by default for an
+  // element that does not come back, half the minute that a poll of the names has.
   async function listedNames(page: Locator): Promise<string[]> {
     const drawn = async () =>
       (await page.getByTestId("capi-cluster-name").allTextContents()).map((name) => name.trim());
     const scroller = scrollerOf(page);
-    const seen = new Set(await drawn());
+    // Scrolls the list to its top, or by half its height, waits two frames, in which it draws its window, and says
+    // whether it moved; nothing when the list is gone.
+    const scroll = async (to: "top" | "step"): Promise<boolean | undefined> => {
+      try {
+        return await scroller.evaluate(
+          async (element, how) => {
+            const before = element.scrollTop;
 
-    if ((await scroller.count()) === 0) return [...seen].sort();
-    await scroller.evaluate((element) => {
-      element.scrollTop = 0;
-    });
-    for (;;) {
-      await rendered(scroller);
+            element.scrollTop = how === "top" ? 0 : before + element.clientHeight / 2;
+
+            const moved = element.scrollTop !== before;
+
+            await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            return moved;
+          },
+          to,
+          { timeout: 1000 },
+        );
+      } catch (error) {
+        if ((await scroller.count()) === 0) return undefined;
+        throw error;
+      }
+    };
+
+    // A list that the host does not draw in a virtual list holds every row at once.
+    if ((await scroller.count()) === 0) return (await drawn()).sort();
+
+    const seen = new Set<string>();
+    let moved = await scroll("top");
+
+    do {
+      if (moved === undefined) return [];
       for (const name of await drawn()) seen.add(name);
+      moved = await scroll("step");
+    } while (moved !== false);
+    if ((await scroll("top")) === undefined || seen.size === 0) return [];
 
-      const moved = await scroller.evaluate((element) => {
-        const before = element.scrollTop;
+    const header = await readHeader(opened().frame);
 
-        element.scrollTop = before + element.clientHeight / 2;
-        return element.scrollTop !== before;
-      });
-
-      if (!moved) break;
-    }
-    await scroller.evaluate((element) => {
-      element.scrollTop = 0;
-    });
-    await rendered(scroller);
-    return [...seen].sort();
+    return [...[...seen].sort(), ...rowCountProblems("the list of the Clusters", seen.size, header)];
   }
 
   // The words of the activities of the row of a Cluster.
@@ -821,8 +844,14 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     };
 
     // The errors stop being collected before the cluster is disconnected: what the app logs while it disconnects says
-    // nothing about the extension.
-    const errors = await attempt(async () => (await session?.stopCollecting()) ?? [], [] as string[]);
+    // nothing about the extension. Each case ends on the errors that no check before its own had (`newErrors`), so that
+    // an error fails one check and never none: an error of a case that failed before its check goes to the next check,
+    // and this is the last of them, for the errors logged after every other.
+    const errors = await attempt(async () => {
+      await session?.stopCollecting();
+
+      return (await session?.newErrors()) ?? [];
+    }, [] as string[]);
 
     if (labelled !== undefined) {
       const key = labelled;
@@ -1005,7 +1034,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
           [listPath(CLUSTERS, PAUSED), listPath(CLUSTERS), listPath(CLUSTERS, HEALTHY)],
           leftOutBefore,
         );
-        expect(await session.errors()).toEqual([]);
+        expect(await session.newErrors()).toEqual([]);
       } finally {
         stop();
       }
@@ -1097,7 +1126,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
           await settle(page);
         }
         expectRefusalsSeen([listPath(MACHINES, PAUSED), listPath(MACHINES, HEALTHY)], leftOutBefore);
-        expect(await session.errors()).toEqual([]);
+        expect(await session.newErrors()).toEqual([]);
       } finally {
         stop();
       }
@@ -1150,7 +1179,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
       }
       await search.fill("");
       await settle(page);
-      expect(await session.errors()).toEqual([]);
+      expect(await session.newErrors()).toEqual([]);
     },
     stepTimeout,
   );
@@ -1184,7 +1213,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await shot("tree-restricted");
         await leaveTree();
         expectRefusalsSeen([listPath(CLUSTERS, HEALTHY)], leftOutBefore);
-        expect(await session.errors()).toEqual([]);
+        expect(await session.newErrors()).toEqual([]);
       } finally {
         stop();
       }
@@ -1220,7 +1249,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await shot("tree-partial");
         await leaveTree();
         expectRefusalsSeen([listPath(kindOf("kubeadmconfigs"), HEALTHY)], leftOutBefore);
-        expect(await session.errors()).toEqual([]);
+        expect(await session.newErrors()).toEqual([]);
       } finally {
         stop();
       }
@@ -1287,7 +1316,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         );
         await leaveTree();
         expectRefusalsSeen([listPath(MACHINES, HEALTHY)], leftOutBefore);
-        expect(await session.errors()).toEqual([]);
+        expect(await session.newErrors()).toEqual([]);
       } finally {
         stop();
       }
@@ -1331,7 +1360,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         );
         await leaveTree();
         expectRefusalsSeen([listPath(kindOf("clusterresourcesetbindings"), HEALTHY)], leftOutBefore);
-        expect(await session.errors()).toEqual([]);
+        expect(await session.newErrors()).toEqual([]);
       } finally {
         stop();
       }
@@ -1463,7 +1492,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         // The loads of the refused namespace end before the refusals stop being expected.
         await settleMachines(page);
         expectRefusalsSeen([listPath(MACHINES, HEALTHY)], leftOutBefore);
-        expect(await session.errors()).toEqual([]);
+        expect(await session.newErrors()).toEqual([]);
       } finally {
         stop();
       }
@@ -1639,7 +1668,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
           [...MACHINE_OWNER_KINDS, "clusters"].map((plural) => listPath(kindOf(plural), HEALTHY)),
           leftOutBefore,
         );
-        expect(await session.errors()).toEqual([]);
+        expect(await session.newErrors()).toEqual([]);
       } finally {
         stop();
       }
@@ -1717,7 +1746,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
       await page.locator(".NoItems").waitFor(viewTimeout);
       await grant(PROVIDERS_REFUSED);
       await reloadClusterFrame(session, frame);
-      expect(await session.errors()).toEqual([]);
+      expect(await session.newErrors()).toEqual([]);
     },
     stepTimeout,
   );
@@ -1793,7 +1822,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         );
         await closeDetails(details);
         expectRefusalsSeen([DEFINITIONS_PATH, `${DEFINITIONS_PATH}/${INFRASTRUCTURE_DEFINITION}`], leftOutBefore);
-        expect(await session.errors()).toEqual([]);
+        expect(await session.newErrors()).toEqual([]);
       } finally {
         stopList();
         stopGets();
@@ -1835,7 +1864,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         expect(given.rows.filter((row) => row.id.startsWith("kind:"))).toEqual([]);
         await leaveTree();
         expectRefusalsSeen([`${DEFINITIONS_PATH}/${MACHINE_DEFINITION}`], leftOutBefore);
-        expect(await session.errors()).toEqual([]);
+        expect(await session.newErrors()).toEqual([]);
       } finally {
         stop();
       }
@@ -1973,7 +2002,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
           requestLines(asked),
           "the requests for the KubeadmConfigs while the frame showed the page of the Machines",
         ).toBe("");
-        expect(await session.errors()).toEqual([]);
+        expect(await session.newErrors()).toEqual([]);
 
         // The access of case 9 again, which case 11 finds: every definition by its name, the KubeadmConfigs read.
         await grant(EVERY_DEFINITION_BY_NAME);
@@ -2044,7 +2073,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
             viewTimeout,
           )
           .toEqual([]);
-        expect(await session.errors()).toEqual([]);
+        expect(await session.newErrors()).toEqual([]);
       } finally {
         stop();
       }
@@ -2280,7 +2309,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         expect(await overview.locator('[data-testid^="capi-notice-"]').count()).toBe(0);
         await shot("overview-providers-refused");
         await leaveTree();
-        expect(await session.errors()).toEqual([]);
+        expect(await session.newErrors()).toEqual([]);
       } finally {
         stop();
         removeObjects(cluster, CONTROLLERS_NAMESPACE);
@@ -2410,7 +2439,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await again.locator(".NoItems").waitFor(viewTimeout);
         await grant(PROVIDERS_REFUSED);
         await reloadClusterFrame(session, frame);
-        expect(await session.errors()).toEqual([]);
+        expect(await session.newErrors()).toEqual([]);
       } finally {
         stop();
         removeObjects(cluster, CONTROLLERS_NAMESPACE);
@@ -2523,7 +2552,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         expect(await healthyStale(every)).toBe(false);
         await settle(every);
         expectRefusalsSeen([listPath(DEPLOYMENTS)], leftOutBefore);
-        expect(await session.errors()).toEqual([]);
+        expect(await session.newErrors()).toEqual([]);
       } finally {
         stop();
         removeObjects(cluster, CONTROLLERS_NAMESPACE);
@@ -2621,7 +2650,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await hostDetails.waitFor({ state: "detached", ...viewTimeout });
         await settleMachines(page);
         expectRefusalsSeen([listPath(DEPLOYMENTS)], leftOutBefore);
-        expect(await session.errors()).toEqual([]);
+        expect(await session.newErrors()).toEqual([]);
       } finally {
         stop();
         removeObjects(cluster, CONTROLLERS_NAMESPACE);
@@ -2708,7 +2737,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await cover.first().waitFor(viewTimeout);
         expect(await cover.first().textContent()).toContain(`in the namespace ${HEALTHY} alone`);
         await closeDetails(details);
-        expect(await session.errors()).toEqual([]);
+        expect(await session.newErrors()).toEqual([]);
       } finally {
         // The cluster of the second file disconnected before its refusals stop being left out, and the file removed,
         // also when a check failed; the frame of the session is the first one again, whose cluster the end disconnects.
@@ -2824,7 +2853,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         await cover.first().waitFor(viewTimeout);
         expect(await cover.first().textContent()).toContain(`in the namespace ${HEALTHY} alone`);
         await closeDetails(details);
-        expect(await session.errors()).toEqual([]);
+        expect(await session.newErrors()).toEqual([]);
       } finally {
         // The cluster disconnected before its refusals stop being left out, and its accessible namespaces emptied, also
         // when a check failed, since they are written to the profile.

@@ -3775,7 +3775,9 @@ the contract label of the definition for a control plane of a provider; and
   load, counts. Changed on 2026-12-05: a load after refusals waits until the
   host of the frame has answered again through Chromium for ten seconds, and
   navigates the frame to its address, three loads at most (SPEC-0007, "Notes
-  and deviations").
+  and deviations"). Corrected on 2026-12-25: what Chromium runs out of is the
+  shared memory of the buffers of the answers, not a count of requests
+  (TESTING.md, "The refused loads of a frame").
 - Decided while implementing the third part, for the session on the real
   project: the condition that the health of a node rests on is read from the
   summary of its details, opened at the address of the node, and the condition

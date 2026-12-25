@@ -3215,40 +3215,34 @@ under the delegation for M2:
   `scaling-down`, a capture, `currentHealthy` and `remediationsAllowed` of a
   MachineHealthCheck still count a Machine being deleted.
 - The Upgrading of `topology-hook-blocked` and the one of `topology-deferred`
-  are Blocked, in the tone of a warning at any time (SPEC-0003, P18, P31), where
-  the sessions took every activity of the sets for Progressing. So two of the
-  five sets do change the shape of two expectations, which "Pull requests", 1
-  says of none: the marks of the tree and the rows of the session of the
-  Clusters gain `blocked`, the words of the activities that are Blocked
-  (`ExpectedMarks` of `integration/__tests__/tree-expectations.ts`,
-  `ExpectedRow` of `integration/__tests__/clusters.tests.ts`).
+  are Blocked, in the tone of a warning at any time (SPEC-0003, P18, P31), which
+  the expected marks of the tree and the rows of the session of the Clusters say
+  by `blocked`, the field that the sets of SPEC-0011 brought (SPEC-0011, "Notes
+  and deviations"). With the Remediating of `control-plane-single` the two are
+  the first rows of "What is changing" in the overview, as its session expects
+  (`integration/__tests__/overview.tests.ts`).
 - The walk of SPEC-0007 opens the details and the tree of the Cluster of each
-  set, twelve entries more, 109 on the cluster of the definitions. The limits of
-  its places become 71, 191, 79, 210, 94, 75, 75 and 102 seconds, 897 of the 900
-  that they share, and rest on the run with 95 entries until a run with the 109
-  is measured (`integration/__tests__/pre-review.tests.ts`). The pull request
-  reads in its run the time of the walk, of the step of the tests and of the
-  apply of the fixtures, 32 sets where there were 26, for which the short scope
-  has 180 seconds.
-- The cluster of the definitions holds 32 Clusters, more than the 28 rows that
-  the virtual list of the host draws in the restricted session, which therefore
-  reads the list by scrolling it. The Clusters that need a look are 21, one more
-  than the twenty rows of the list of the overview: its session finds each by
-  its name to read its cell Where, and its case that reads the lines of the
-  cells, their marks and the order, which read the rows drawn, now scrolls the
-  list and reads every row (`integration/__tests__/overview.tests.ts`).
+  set, twelve entries more, 115 on the cluster of the definitions. The limits of
+  its places become 70, 195, 78, 213, 92, 74, 74 and 100 seconds, 896 of the 900
+  that they share, each more than one and a half times the slower of the two
+  runs that measured 103 entries (SPEC-0011, "Notes and deviations"), until a
+  run with the 115 is measured (`integration/__tests__/pre-review.tests.ts`).
+  The pull request reads in its run the time of the walk, of the step of the
+  tests and of the apply of the fixtures, 35 sets where there were 29, for which
+  the short scope has 180 seconds.
+- The Clusters that need a look are 23, more than the twenty rows of the list of
+  the overview, so the case of its session that reads the lines of the cells,
+  their marks and the order scrolls the list and reads every row, as SPEC-0011,
+  "Notes and deviations" asks of the set that brings one more
+  (`integration/__tests__/overview.tests.ts`).
 - The files that differ from the list of P15, beside those above. Left as they
   are: `e2e/scripts/sets.mts`, which takes the states from `states.mts`;
   `src/common/views/machine-cells.test.ts`, whose case over the sets that hold
   Machines finds them by itself; and
   `src/renderer/pages/machines-page-v1beta2.test.tsx`, which reads the sets that
-  it names. Changed: `integration/__tests__/tree-checks.ts` with its cases, for
-  `blocked`; `test/machines-checks.test.ts`, for the count of the Machines, 80
-  of 30 sets; `integration/__tests__/pre-review.tests.ts`, for the limits;
-  `integration/__tests__/clusters-restricted.tests.ts` with
-  `integration/__tests__/machines-page.ts`, and
-  `integration/__tests__/overview.tests.ts`, for the scroll;
-  `integration/__tests__/machines.tests.ts`,
+  it names. Changed: `test/tree-checks.test.ts`, for an Upgrading that is
+  Blocked; `test/machines-checks.test.ts`, for the count of the Machines, 85 of
+  33 sets; `integration/__tests__/pre-review.tests.ts`, for the limits;
   `src/common/status/cluster.test.ts`,
   `src/common/views/machine-details.test.ts`,
   `src/renderer/api/machine-pool/machine-pool-v1beta2.test.ts` and

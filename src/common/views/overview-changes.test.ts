@@ -357,22 +357,24 @@ describe("eight rows, then the count", () => {
     const { rows, more } = changeRows(clusters);
 
     expect(CHANGE_ROWS_SHOWN).toBe(8);
-    // The two Upgrading of SPEC-0012, P15 that are Blocked first, in the tone of a warning, the oldest of them first;
-    // then every row in the tone of progress at the capture, so by its start, the oldest first: the Scaling up and the
+    // The activities that are Blocked first, in the tone of a warning, the oldest of them first: the two Upgrading of
+    // SPEC-0012, P15 and the Remediating of `control-plane-single` (SPEC-0011, P16); then every row in the tone of
+    // progress at the capture, so by its start, the oldest first: the Scaling up and the
     // Provisioning of `machine-states`, whose control plane has scaled up since its first status and whose Machines
-    // are the oldest of the sets that provision, and its Rolling out after the Upgrading of `topology-states`.
+    // are the oldest of the sets, the Provisioning of `control-plane-single`, and the Rolling out and the Provisioning of
+    // `control-plane-remediating`; its Remediating, the Upgrading of `topology-states` and the rest are counted.
     expect(rows.map((row) => `${row.cluster.name} ${row.activity}`)).toEqual([
       "freelens-capi-topology-deferred Upgrading",
       "freelens-capi-topology-hook-blocked Upgrading",
+      "freelens-capi-control-plane-single Remediating",
       "freelens-capi-machine-states Scaling up",
+      "freelens-capi-control-plane-single Provisioning",
       "freelens-capi-machine-states Provisioning",
-      "freelens-capi-kamaji-not-ready Provisioning",
-      "freelens-capi-kamaji-sleeping Provisioning",
-      "freelens-capi-topology-states Upgrading",
-      "freelens-capi-machine-states Rolling out",
+      "freelens-capi-control-plane-remediating Rolling out",
+      "freelens-capi-control-plane-remediating Provisioning",
     ]);
-    expect(rows.map((row) => row.state)).toEqual(["Blocked", "Blocked", ...Array(6).fill("Progressing")]);
-    expect(more).toBe(33);
+    expect(rows.map((row) => row.state)).toEqual([...Array(3).fill("Blocked"), ...Array(5).fill("Progressing")]);
+    expect(more).toBe(38);
   });
 
   it("counts none when the rows fit", () => {

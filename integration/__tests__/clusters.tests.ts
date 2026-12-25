@@ -262,6 +262,41 @@ const EXPECTED: ExpectedRow[] = [
   // The set of SPEC-0009, P14, by the rows of `src/common/status/fixtures.test.ts`: Healthy and Idle, its `RollingOut`
   // through parts none of which rolls out, one under `OnDelete` and one whose rollouts are paused.
   { state: "rollout-states", health: "Healthy", tones: ["ok"], activities: ["Idle"], stale: false, poolsUnknown: 0 },
+  // The sets of SPEC-0011, P16, by the rows of `src/common/status/fixtures.test.ts`. `control-plane-single`: Degraded
+  // from the readiness of the one Machine of its control plane, Remediating Blocked, since its control plane cannot
+  // remediate that Machine, and Provisioning through it, created at the apply and not available, which holds within the
+  // 30 minutes of its Cluster from the apply.
+  {
+    state: "control-plane-single",
+    health: "Degraded",
+    tones: IN_FLIGHT,
+    activities: ["Provisioning", "Remediating"],
+    blocked: ["Remediating"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  // `control-plane-remediating`: Degraded from the readiness of the replacement in its control plane, Provisioning
+  // through it, created at the apply and not available, which holds within the 30 minutes of its Cluster from the apply,
+  // Rolling out since the rollout after of its control plane, and Remediating, Progressing while the control plane
+  // defers the remediation within its retry period.
+  {
+    state: "control-plane-remediating",
+    health: "Degraded",
+    tones: IN_FLIGHT,
+    activities: ["Provisioning", "Rolling out", "Remediating"],
+    stale: false,
+    poolsUnknown: 0,
+  },
+  // `control-plane-external-etcd`: Healthy and Idle, its control plane with an `EtcdClusterHealthy` `Unknown` that
+  // changes nothing.
+  {
+    state: "control-plane-external-etcd",
+    health: "Healthy",
+    tones: ["ok"],
+    activities: ["Idle"],
+    stale: false,
+    poolsUnknown: 0,
+  },
   // The Kamaji sets of SPEC-0028, by the rows of `src/common/status/fixtures.test.ts` (P1, P9): the activity Unknown,
   // for a control plane that writes none of the conditions of its activities, but while the Cluster is deleting; the
   // Provisioning of the workers of `kamaji-sleeping` and `kamaji-not-ready`, which holds within the 30 minutes of their
