@@ -718,13 +718,14 @@ describe("the details of the extension (SPEC-0010, Pull requests, 1; SPEC-0004, 
   it("show the error view of the host in the details alone when they throw, leave the list, and show the details of another MachinePool once it is opened, the boundary being keyed by the address", async () => {
     const metadata = Renderer.Component.KubeObjectMeta.getMockImplementation();
 
+    if (metadata === undefined) throw new Error("The stub of the metadata of the host draws nothing.");
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     Renderer.Component.KubeObjectMeta.mockImplementation((props) => {
       if (props.object.getName() === WITH_MACHINES) throw new TypeError("the metadata failed");
-      return metadata === undefined ? null : metadata(props);
+      return metadata(props);
     });
     onTestFinished(() => {
-      if (metadata !== undefined) Renderer.Component.KubeObjectMeta.mockImplementation(metadata);
+      Renderer.Component.KubeObjectMeta.mockImplementation(metadata);
     });
 
     const { param } = await opened(FIRST);
