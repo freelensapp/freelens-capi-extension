@@ -1040,11 +1040,7 @@ export class ClusterNamespaceRead implements ReadsListener, ClusterSource {
     this.#dispatch({ type: "refresh-failed", kind: this.#keyOf(store), failure: failureOf(error), at: this.#now() });
   }
 
-  reloadStarted(store: ReadStore): void {
-    this.#dispatch({ type: "reload-started", kind: this.#keyOf(store) });
-  }
-
-  reloadEnded(store: ReadStore): void {
-    this.#dispatch({ type: "reload-ended", kind: this.#keyOf(store) });
+  refreshRecovered(store: ReadStore): void {
+    this.#dispatch({ type: "refresh-recovered", kind: this.#keyOf(store) });
   }
 }

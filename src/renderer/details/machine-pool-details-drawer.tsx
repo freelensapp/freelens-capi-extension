@@ -26,7 +26,6 @@ import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
 import { useEffect, useRef } from "react";
 import { detailsAddressOf } from "../../common/views/details-address";
-import { ErrorBoundary } from "../components/error-boundary";
 import styles from "./cluster-details.module.scss";
 import { focusBackLater, useDrawerClose } from "./drawer-focus";
 import { SourcedMachinePoolView } from "./machine-pool-details";
@@ -36,7 +35,7 @@ import type { ViewHost } from "./cluster-details-v1beta2";
 import type { MachinePoolSource } from "./machine-pool-details";
 
 const {
-  Component: { Drawer },
+  Component: { Drawer, ErrorBoundary },
 } = Renderer;
 
 const DETAILS_TEST_ID = "capi-machine-pool-details";
@@ -87,7 +86,7 @@ export const MachinePoolDetailsDrawer = observer(
         testIdForClose={`${DETAILS_TEST_ID}-close`}
       >
         {address.state === "cluster" ? (
-          <ErrorBoundary extension={host.extension} resetKey={detailsAddressOf(address.namespace, address.name)}>
+          <ErrorBoundary resetKey={detailsAddressOf(address.namespace, address.name)}>
             <SourcedMachinePoolView
               page={page}
               namespace={address.namespace}

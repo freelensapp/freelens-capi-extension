@@ -2,7 +2,7 @@
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { observable, runInAction } from "mobx";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { CAPTURE, fixtureSet, ofKind } from "../../../test/fixture-sets";
 import { host, Renderer } from "../../../test/freelens-extensions";
 import {
@@ -18,6 +18,7 @@ import {
   serve,
   TREE_APIS,
 } from "../../../test/host-stores";
+import { machinePoolDetailsOf } from "../../common/views/machine-pool-details";
 import { mountedPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
 import { COLUMNS, MachinePoolPageSource, MachinePoolsPage, TABLE_ID } from "./machine-pools-page-v1beta2";
@@ -26,6 +27,13 @@ import type { Renderer as Extensions } from "@freelensapp/extensions";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { ApiName, HostObject } from "../../../test/host-stores";
+
+// The function of the details of a MachinePool, as its view imports it, which a case makes throw (SPEC-0004, P15).
+vi.mock("../../common/views/machine-pool-details", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../common/views/machine-pool-details")>();
+
+  return { ...actual, machinePoolDetailsOf: vi.fn(actual.machinePoolDetailsOf) };
+});
 
 // The cases of SPEC-0010, "Tests", "Unit", `machine-pools-page-v1beta2.test.tsx`: the props that the layout of the host
 // gets, the reads through the adapters of the page, the dependent stores with the kinds of a provider that the pools
@@ -812,6 +820,52 @@ describe("the details of the extension (SPEC-0010, The details; SPEC-0004, P6, P
     expect(screen.getByTestId("capi-details-gone").textContent).toMatch(/This MachinePool is not there any more/);
     expect(screen.getByTestId("capi-details-health").textContent).toBe("Unhealthy");
   });
+
+  it("show the error view of the host in the details alone when they throw, leave the list, and show the details of another MachinePool once it is opened, the boundary being keyed by the address", async () => {
+    // What the view computes throws, outside the boundaries that it draws itself.
+    const detailsOf = vi.mocked(machinePoolDetailsOf);
+    const real = detailsOf.getMockImplementation() as typeof machinePoolDetailsOf;
+
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    detailsOf.mockImplementation((inputs) => {
+      if (inputs.row.pool.metadata.name === WITH_MACHINES) throw new TypeError("the details failed");
+      return real(inputs);
+    });
+    onTestFinished(() => {
+      detailsOf.mockImplementation(real);
+    });
+
+    const { param } = await opened(FIRST);
+    const drawer = () => within(screen.getByTestId("capi-machine-pool-details"));
+
+    expect(drawer().getByText("TypeError: the details failed").className).toBe("ErrorBoundary");
+    expect(screen.queryByTestId("capi-machine-pool-details-view")).toBeNull();
+    expect(screen.getAllByTestId("host-row")).toHaveLength(2);
+
+    act(() => param.set(`${WITHOUT}/${WITHOUT_MACHINES}`));
+
+    expect(drawer().queryByText("TypeError: the details failed")).toBeNull();
+    expect(drawer().getByTestId("capi-machine-pool-details-view")).toBeDefined();
+  });
+
+  it("say, as the list does over its rows, when and why the MachinePools could not be read again, of a pool shown as it was last read, until the reload works (SPEC-0004, P25, P26)", async () => {
+    const { stores } = await opened(FIRST);
+    const details = within(screen.getByTestId("capi-machine-pool-details-view"));
+
+    lastLayout().store.subscribe({ abortController: new AbortController(), onLoadFailure: vi.fn() });
+    act(() => stores.machinePools?.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })));
+
+    expect(details.getByTestId("capi-details-freshness").textContent).toMatch(
+      /^FreshnessThe MachinePools could not be read again, at .*socket hang up$/,
+    );
+    expect(details.getByTestId("capi-details-health").textContent).toBe("Unhealthy");
+    expect(screen.getByTestId("capi-notice-list-refresh")).toBeDefined();
+
+    act(() => stores.machinePools?.recoverReload());
+
+    expect(details.queryByTestId("capi-details-freshness")).toBeNull();
+    expect(screen.queryByTestId("capi-notice-list-refresh")).toBeNull();
+  });
 });
 
 // The details of a MachinePool whose namespace the page does not read (SPEC-0010, "The reads"): opened by their address,
@@ -823,6 +877,9 @@ describe("the details of a MachinePool outside the namespaces of the filter (SPE
     readonly loadAll: ReturnType<typeof vi.fn>;
     readonly subscribe: ReturnType<typeof vi.fn>;
     readonly items: HostObject[] & { replace(items: HostObject[]): void };
+    // The reload of a watch of the store, which fails, and which works when the store tries it again.
+    failReload(error: Error): void;
+    recoverReload(): void;
   }
 
   const settle = async () => {
@@ -910,6 +967,26 @@ describe("the details of a MachinePool outside the namespaces of the filter (SPE
       }
     }
     expect(rowNames()).toEqual([WITHOUT_MACHINES]);
+  });
+
+  it("say when and why the MachinePools of its namespace could not be read again, which no notice of the page says, until the reload works (SPEC-0004, P25, P26)", async () => {
+    const { own } = await openedOutside(FIRST);
+    const pools = own().find((store) => store.api.kind === "MachinePool" && store.items.length > 0);
+    const said = () => screen.queryAllByTestId("capi-details-read-failure").map((read) => read.textContent);
+
+    expect(said()).toEqual([]);
+
+    act(() => pools?.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })));
+
+    expect(said()).toEqual([expect.stringMatching(/^The MachinePools could not be read again, at .*socket hang up$/)]);
+    expect(within(screen.getByTestId("capi-details-freshness")).getByTestId("capi-details-read-failure")).toBeDefined();
+    expect(screen.getByTestId("capi-details-health").textContent).toBe("Unhealthy");
+    expect(screen.queryByTestId("capi-details-gone")).toBeNull();
+    expect(screen.queryByTestId("capi-notice-list-refresh")).toBeNull();
+
+    act(() => pools?.recoverReload());
+
+    expect(said()).toEqual([]);
   });
 
   it("keep what the details showed when that pool is deleted, and say so, and say of an address that names none that its namespace, which was read, holds none", async () => {
@@ -1212,23 +1289,23 @@ describe("the states of the page (SPEC-0004, P20, P25, P26; SPEC-0010, The state
     expect(screen.getByTestId("capi-notice-list-failed").textContent).toMatch(/timeout/);
   });
 
-  it("leave out of a refresh that failed, the reload after a 410, what it could not read, and say when and why (SPEC-0004, P26)", async () => {
+  it("keep the rows of a refresh that failed, the reload after a 410, and say over them when and why until it works (SPEC-0004, P26)", async () => {
     const { stores } = await opened("", ["machine-pools"]);
+    const rows = screen.getAllByTestId("host-row").length;
 
     lastLayout().store.subscribe({ abortController: new AbortController(), onLoadFailure: vi.fn() });
+    act(() => stores.machinePools?.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })));
 
-    const subscribed = stores.machinePools?.subscribe.mock.calls[0][0] as { onLoadFailure: (error: unknown) => void };
-
-    act(() => {
-      stores.machinePools?.set([]);
-      subscribed.onLoadFailure(new Error("Failed to load", { cause: new Error("socket hang up") }));
-    });
-
-    expect(screen.queryAllByTestId("host-row")).toHaveLength(0);
+    expect(screen.getAllByTestId("host-row")).toHaveLength(rows);
     expect(screen.getByTestId("capi-notice-list-refresh").textContent).toMatch(
       /The MachinePools could not be read again, at/,
     );
     expect(screen.getByTestId("capi-notice-list-refresh").textContent).toMatch(/socket hang up/);
+
+    act(() => stores.machinePools?.recoverReload());
+
+    expect(screen.getAllByTestId("host-row")).toHaveLength(rows);
+    expect(screen.queryByTestId("capi-notice-list-refresh")).toBeNull();
   });
 
   it("say in the notice of the page what the rows leave out when the Clusters are refused, and keep the rows with the Cluster column as text and who sets the replicas as Not read.", async () => {

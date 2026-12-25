@@ -2478,8 +2478,11 @@ Decided while implementing the files of P14, under the delegation for M2:
   share and `timeout 1500` (Tests, "In Freelens, on the definitions and the
   fixtures"). Those minutes are 15 since SPEC-0008, `PLACES_SECONDS` of that
   file, where Tests, "In Freelens, on the definitions and the fixtures", "Pull
-  requests" and "Changes to the approved specs" say 13.
-- The session of the Machines opens the rows of the set, its six Machines, the
+  requests" and "Changes to the approved specs" say 13. The three sets of
+  SPEC-0011, P16 bring the walk to 103 entries, with the limits that
+  SPEC-0011, "Notes and deviations" gives and the two runs that measured the
+  103 there, in the place of a run with the 97.
+- The session of the Machines expects the rows of the set, its six Machines, the
   three of the two old MachineSets with the mark Not up to date at the version
   wanted (`EXPECTED_MACHINES` of `integration/__tests__/machine-expectations.ts`),
   and the tree draws the new MachineSet under `OnDelete` before the old one, by
@@ -2520,3 +2523,17 @@ session in Freelens goes to the short scope only if that scope stays within
 about ten minutes with it, and inside the window of its one apply; else it goes
 to the full scope (TESTING.md, "What runs when"). The other sentences of this
 spec stay as approved.
+
+Decided while implementing the move to Freelens 2.2 on 2026-12-25, under the
+delegation for M2, for the views that this spec still has to build: at `v2.2.0`
+a reload of a watch that fails keeps what the store holds, and the store tries
+it again until one succeeds (freelens:kube-object.store.ts:749-756, 813-847;
+SPEC-0004, "Notes and deviations"). So a list keeps its rows, under the words of
+a refresh that failed, where "Stale" has a list that the reload emptied, and the
+details read through stores of their own (P13) are expected to say it in their
+Status, as those of a Machine do (SPEC-0008, "Notes and deviations"). The error
+boundary of a section is the one of the host, with the version of the object of
+the details as its key, a string (SPEC-0001, "Notes and deviations"), and the
+session with the real project runs on 2.2.0, the one release of its workflow
+(SPEC-0002, "Notes and deviations"). The other sentences of this spec stay as
+approved.

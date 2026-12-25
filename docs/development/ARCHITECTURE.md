@@ -244,6 +244,10 @@ kubeconfig actions, which hand it only to the user who asked.
   (SPEC-0006, P20). The tree of a Cluster reads its ClusterClass in the
   namespace that the class reference names, which may be another (SPEC-0005,
   P6).
-- **Freelens.** `engines.freelens` is `^2.1.0`, and the jobs of CI run
-  Freelens 2.1.0 alone: the extension follows the latest release of Freelens
-  (SPEC-0001, A8, amended in its "Notes and deviations").
+- **Freelens.** `engines.freelens` is `^2.2.0`, and the jobs of CI run
+  Freelens 2.2.0 alone: the extension follows the latest release of Freelens
+  (SPEC-0001, A8, amended in its "Notes and deviations"). From 2.2.0 the host
+  guards every component that the extension registers with an error boundary of
+  its own; a part of a view that must fail alone, such as the details over a
+  list or a part of the overview, sits in the `Renderer.Component.ErrorBoundary`
+  of the host (AGENTS.md, "Renderer Components").

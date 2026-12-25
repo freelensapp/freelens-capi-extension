@@ -825,16 +825,21 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
 
           await card.waitFor(viewTimeout);
 
+          // A status with no items keeps its row and its segment in the card, closed, with `data-collapsed`, the row on the
+          // element around it (freelens:packages/core/src/renderer/components/overview-cards/status-card.tsx:143-152,
+          // 202-238 at v2.2.0): the card shows neither, and the session reads neither.
           const read = await card.evaluate((element) => ({
             title: (element.querySelector(".StatusCard-title")?.textContent ?? "").trim(),
             total: (element.querySelector(".StatusCard-total")?.textContent ?? "").trim(),
             health: (element.querySelector(".StatusCard-health")?.textContent ?? "").trim(),
             failing: (element.querySelector(".StatusCard-failing")?.textContent ?? "").trim(),
-            statuses: [...element.querySelectorAll(".StatusCard-legendRow")].map(
-              (row) =>
-                `${(row.querySelector(".StatusCard-label")?.textContent ?? "").trim()} ${(row.querySelector(".StatusCard-count")?.textContent ?? "").trim()}`,
-            ),
-            segments: [...element.querySelectorAll<HTMLElement>(".StatusCard-segment")].map(
+            statuses: [...element.querySelectorAll(".StatusCard-legendRow")]
+              .filter((row) => row.closest("[data-collapsed]") === null)
+              .map(
+                (row) =>
+                  `${(row.querySelector(".StatusCard-label")?.textContent ?? "").trim()} ${(row.querySelector(".StatusCard-count")?.textContent ?? "").trim()}`,
+              ),
+            segments: [...element.querySelectorAll<HTMLElement>(".StatusCard-segment:not([data-collapsed])")].map(
               (segment) => getComputedStyle(segment).backgroundColor,
             ),
             buttons: element.querySelectorAll("button").length,
@@ -1474,6 +1479,17 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
           `${row.cluster}: ${row.cells.join(" | ")}`,
         ).toBe(true);
       }
+
+      // The rows of the activities that are Blocked, in the tone of a warning when every other is within its threshold.
+      const blocked = expected
+        .map((line) => line.split(" | "))
+        .filter(([, activity]) => activity?.endsWith(" Blocked"));
+
+      expect(blocked.map(([cluster, activity]) => `${cluster} | ${activity}`)).toEqual([
+        `${clusterOf("control-plane-single").id} | Remediating Blocked`,
+      ]);
+      expect(rows[0]?.cluster).toBe(clusterOf("control-plane-single").id);
+      expect(rows[0]?.cells[1]).toMatch(/^Remediating Blocked\b/);
 
       const pausedAt = rows.findIndex((row) => (row.cells[1] ?? "").startsWith("Paused"));
 

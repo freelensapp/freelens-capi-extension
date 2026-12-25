@@ -991,7 +991,11 @@ export function conditionViews(conditions: ConditionsResult): ConditionView[] | 
   }));
 }
 
-// The reads that failed in the namespace of the Cluster, of the Clusters and of every kind that the view reads.
+// The reads that failed in the namespace of the Cluster that a view found, of every kind that the view reads (P25). A
+// load of the Clusters that failed was that of another namespace, since the host empties the one whose list failed, and
+// is no failure of the Cluster found. A refresh of them that failed can be that of its own: the store keeps its objects
+// when the reload of its watch fails (freelens:packages/core/src/common/k8s-api/kube-object.store.ts:813-847, at
+// v2.2.0), so the Cluster is shown as it was last read, and the failure is said (P26).
 export function readFailuresOf(
   reads: ReadsState,
   kinds: readonly (KindDescriptor & { readonly key: string })[],
@@ -999,8 +1003,9 @@ export function readFailuresOf(
 ): ReadFailureView[] {
   return kinds.flatMap((descriptor) => {
     const holds = holdsOf(reads, descriptor.key, namespace);
+    const load = descriptor.feeds === "rows" ? undefined : holds.load;
 
-    return holds.load === undefined && holds.refresh === undefined ? [] : [{ descriptor, ...holds }];
+    return load === undefined && holds.refresh === undefined ? [] : [{ descriptor, load, refresh: holds.refresh }];
   });
 }
 

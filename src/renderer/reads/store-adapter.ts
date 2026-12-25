@@ -8,26 +8,29 @@
 // watches them, again when the filter changes; each store reaches it through one adapter of the page, as the Velero
 // extension hands the layout a store of its own.
 //
-// The adapter has the members that the layout and the host use, and no other
-// (freelens:packages/core/src/renderer/components/item-object-list/list-layout.tsx:56-76;
-// freelens:packages/core/src/renderer/components/kube-object-list-layout/kube-object-list-layout.tsx:41-45;
-// freelens:packages/core/src/renderer/kube-watch-api/kube-watch-api.ts:94-103):
+// The adapter has the members that the layout and the host use, and no other, read at v2.2.0
+// (freelens:packages/core/src/renderer/components/item-object-list/list-layout.tsx:56-83;
+// freelens:packages/core/src/renderer/components/kube-object-list-layout/kube-object-list-layout.tsx:38-42;
+// freelens:packages/core/src/renderer/kube-watch-api/kube-watch-api.ts:96-108):
 //
-// - It passes to the store, unchanged, those that read: `api`, `isLoaded`, `failedLoading`, `contextItems`,
-//   `getByPath`, and `loadAll` and `subscribe` with the options of the host.
+// - It passes to the store, unchanged, those that read: `api`, `isLoaded`, `failedLoading`, `loadErrors`,
+//   `contextItems`, `getByPath`, and `loadAll` and `subscribe` with the options of the host. The layout draws its mark
+//   of the loads that failed from the `loadErrors` of the stores that it is given (kube-object-list-layout.tsx:110-136,
+//   203-205), and a store without that member, which is optional in its type, shows none.
 // - It answers itself those that select and remove: no row is selected, and nothing is removed or sent. The store of
 //   the host keeps a selection, which its own list of Clusters sets and nothing clears between pages, and the layout
-//   shows the remove button of the host whenever the store has a selection among the rows, whatever `isSelectable`
-//   says (content.tsx:408-455, 555, 583-595): passed through, it would put the deletion of workload clusters one click
-//   and a confirmation away from a page that shows no checkbox (SPEC-0001, A7).
+//   asks for the one among its rows also when they are not selectable (content.tsx:560). It shows its remove button of a
+//   selection on a list with selectable rows alone (content.tsx:408-455, 588-602), which the adapter does not lean on:
+//   with these answered here, no selection of the store puts the deletion of workload clusters one click and a
+//   confirmation away from a page that shows no checkbox (SPEC-0001, A7).
 // - `getTotalCount` counts the rows that the page gives the layout, so that the header counts what the list shows.
 // - It tells the page what the layout keeps to itself: the start and the end of each load, with the namespaces that
 //   the host names in its call, and each failure that `onLoadFailure` reports, of a load and of the reload after a
 //   410, which it hands on to the layout as well. A load that the host aborts reports no failure, and the adapter
-//   tells no outcome of it. While the store is subscribed, it tells the page each run of `isLoading` of the store,
-//   which a reload that the store starts on its own sets, and which tells no one when it succeeds (P25).
+//   tells no outcome of it. While the store is subscribed, it tells the page when such a reload, which the store tries
+//   again until it works, has worked: the store tells that by its `loadErrors` alone (P25).
 
-import { reaction } from "mobx";
+import { observable, reaction, runInAction } from "mobx";
 
 import type { Renderer } from "@freelensapp/extensions";
 
@@ -44,6 +47,7 @@ export interface HostStore<K extends HostObject> {
   readonly isLoaded: boolean;
   readonly isLoading: boolean;
   readonly failedLoading: boolean;
+  readonly loadErrors: readonly Error[];
   readonly contextItems: K[];
   getByPath(path: string): K | undefined;
   loadAll(opts?: Renderer.K8sApi.KubeObjectStoreLoadAllParams): Promise<unknown>;
@@ -73,15 +77,16 @@ export interface ReadsListener {
   loadAborted(store: ReadStore, load: Load): void;
   // The reload of a watch after a 410 failed (P25).
   refreshFailed(store: ReadStore, error: unknown): void;
-  // A run of `isLoading` of the store, while it is subscribed.
-  reloadStarted(store: ReadStore): void;
-  reloadEnded(store: ReadStore): void;
+  // Every reload of a watch of the store that had failed has worked, or a load took its place.
+  refreshRecovered(store: ReadStore): void;
 }
 
 export class StoreAdapter<K extends HostObject = HostObject> {
   readonly #store: HostStore<K>;
   readonly #listener: ReadsListener;
   readonly #countRows: () => number;
+  // How many loads the adapter has told the end of, which its subscriptions follow.
+  readonly #loadsEnded = observable.box(0);
 
   // Answered here: no row is ever selected, and nothing is removed.
   readonly selectedItems: K[] = [];
@@ -102,6 +107,10 @@ export class StoreAdapter<K extends HostObject = HostObject> {
 
   get failedLoading(): boolean {
     return this.#store.failedLoading;
+  }
+
+  get loadErrors(): readonly Error[] {
+    return this.#store.loadErrors;
   }
 
   get contextItems(): K[] {
@@ -137,27 +146,73 @@ export class StoreAdapter<K extends HostObject = HostObject> {
         },
       });
     } finally {
-      if (opts.reqInit?.signal?.aborted) this.#listener.loadAborted(this, load);
-      else this.#listener.loadEnded(this, load);
+      if (opts.reqInit?.signal?.aborted) {
+        this.#listener.loadAborted(this, load);
+      } else {
+        this.#listener.loadEnded(this, load);
+        runInAction(() => this.#loadsEnded.set(this.#loadsEnded.get() + 1));
+      }
     }
   };
 
+  // The reload of a watch reads its namespace again without `loadAll`, so it sets no `isLoading`. When it fails, the
+  // store calls `onLoadFailure` once, adds the same error to its `loadErrors` right after, tries again, and adds it
+  // again after each try that fails; when a try works, it takes the error out and calls nothing
+  // (freelens:packages/core/src/common/k8s-api/kube-object.store.ts:819-847 at v2.2.0). So the adapter follows, in the
+  // `loadErrors` of the store, the errors of its own subscription, one for each namespace that the store watches, by
+  // their identity:
+  //
+  // - once none of them is left, the reload has worked, and the page may release what it holds back (P25);
+  // - a load of the store clears every error as it starts and says how it ends by itself, so no recovery is told while
+  //   one runs. The page may then release what it holds back too early, if the reload still fails: its next try adds
+  //   its error again, which is told as a failure again;
+  // - the end of a load of the page releases what a refresh that failed holds back (P26). A try that failed while that
+  //   load ran has its error in the store by then, and the tries after it add nothing, so each error that the store
+  //   still has is told again after that end;
+  // - the end of the subscription takes its errors out as well (788-799), and tells nothing. The abort of its
+  //   controller is that end, so the adapter makes the controller when the caller gives none.
   readonly subscribe = (opts: Renderer.K8sApi.KubeObjectStoreSubscribeParams = {}): (() => void) => {
-    const handOn = opts.onLoadFailure;
-    const stopRuns = reaction(
-      () => this.#store.isLoading,
-      (loading) => (loading ? this.#listener.reloadStarted(this) : this.#listener.reloadEnded(this)),
+    const { abortController = new AbortController(), onLoadFailure: handOn } = opts;
+    // The errors that this subscription reported, and those of them that the page holds the kind back for.
+    const reported = new WeakSet<Error>();
+    const held = new Set<Error>();
+    // Whether the store has had one of them since: it is not there yet when the store reports it.
+    let seen = false;
+    const stopFollowing = reaction(
+      () => ({
+        failing: this.#store.loadErrors.filter((error) => reported.has(error)),
+        loading: this.#store.isLoading,
+        loadsEnded: this.#loadsEnded.get(),
+      }),
+      ({ failing, loading, loadsEnded }, before) => {
+        if (loadsEnded !== before.loadsEnded) held.clear();
+        for (const error of failing) {
+          if (held.has(error)) continue;
+          held.add(error);
+          this.#listener.refreshFailed(this, error);
+        }
+        if (failing.length > 0) seen = true;
+        if (failing.length > 0 || !seen || loading || abortController.signal.aborted) return;
+        seen = false;
+        held.clear();
+        this.#listener.refreshRecovered(this);
+      },
     );
     const unsubscribe = this.#store.subscribe({
       ...opts,
+      abortController,
       onLoadFailure: (error: unknown) => {
+        if (error instanceof Error) {
+          reported.add(error);
+          held.add(error);
+        }
         this.#listener.refreshFailed(this, error);
         handOn?.(error);
       },
     });
 
     return () => {
-      stopRuns();
+      stopFollowing();
       unsubscribe();
     };
   };

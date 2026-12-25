@@ -11,6 +11,8 @@
 // wherever they open, over the list of the page of the Machines, in the panel in the details of the host and in the tree
 // of its Cluster (SPEC-0008, "The details", 2; P1), and those of a MachinePool in the same three places (SPEC-0010, "The
 // details", 2; P1), so it stands in a module of its own, which the details of a node and those of the two kinds render.
+// A read of the Machines, or of the MachinePools, that failed is said in its row Freshness by the view of one of them,
+// as the details of a Cluster say theirs (SPEC-0004, P25), and by the tree in its notices alone.
 
 import { Renderer } from "@freelensapp/extensions";
 import { NOT_APPLICABLE } from "../../common/views/tree-cells";
@@ -26,13 +28,14 @@ import {
   Marks,
   NotesRow,
   Pending,
+  ReadFailureLines,
   Since,
   ToneRow,
 } from "./cluster-details-v1beta2";
 
 import type { ReactNode } from "react";
 
-import type { ConditionView } from "../../common/views/cluster-details";
+import type { ConditionView, ReadFailureView } from "../../common/views/cluster-details";
 import type { NodeActivity, NodePause, NodeStatusSection } from "../../common/views/node-details";
 import type { ProvidersLine } from "../../common/views/providers";
 import type { WordsCell } from "../../common/views/tree-cells";
@@ -131,12 +134,15 @@ export function NodeStatusView({
   status,
   links,
   providers,
+  reads = [],
   testId = "capi-node-section-status",
   renderMachine,
 }: {
   status: NodeStatusSection;
   links: MessageLinks;
   providers: ProvidersOfNode;
+  // The reads of its kind that failed, for a view with no notice of its own above it.
+  reads?: readonly ReadFailureView[];
   // The test id of the section: that of a node of the tree, or that of the Status of the details of a Machine or of a
   // MachinePool.
   testId?: string;
@@ -187,7 +193,7 @@ export function NodeStatusView({
           </div>
         )}
       </DrawerItem>
-      {status.pending || health.stale.length === 0 ? null : (
+      {status.pending || (health.stale.length === 0 && reads.length === 0) ? null : (
         <DrawerItem name="Freshness" data-testid="capi-details-freshness">
           {health.stale.map((cause) => (
             <div key={cause.cause} data-testid="capi-details-stale">
@@ -197,6 +203,9 @@ export function NodeStatusView({
               <Since since={cause.since} lasting />
               <ReadOnce at={cause.cause === "Controller not available" ? providers.readOnce : undefined} />
             </div>
+          ))}
+          {reads.map((view) => (
+            <ReadFailureLines key={view.descriptor.kind} view={view} />
           ))}
         </DrawerItem>
       )}

@@ -26,8 +26,6 @@ import { publishPageSource } from "../reads/cluster-source";
 import { MachinePoolPanel, MachinePoolSections, MachinePoolView, SourcedMachinePoolView } from "./machine-pool-details";
 import { ObjectDetails } from "./object-details";
 
-import type { Renderer as Extensions } from "@freelensapp/extensions";
-
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { TreeSourceOptions } from "../../../test/tree-sources";
 import type { ClusterObject, KubeObjectData, MachinePoolObject } from "../../common/status/index";
@@ -51,9 +49,12 @@ import type { MachinePoolLinks, MachinePoolSource } from "./machine-pool-details
 // states of a view of one MachinePool. What the sections hold is the case of `machine-pool-details.test.ts`; these cases
 // render it.
 
-const EXTENSION = new Renderer.LensExtension({
-  name: "@freelensapp/capi-extension",
-}) as unknown as Extensions.LensExtension;
+// The function of the details of a MachinePool, as its view imports it, which a case makes give what throws.
+vi.mock("../../common/views/machine-pool-details", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../common/views/machine-pool-details")>();
+
+  return { ...actual, machinePoolDetailsOf: vi.fn(actual.machinePoolDetailsOf) };
+});
 
 const CORE = "cluster.x-k8s.io";
 const WITH_MACHINES = "machine-pools";
@@ -163,7 +164,6 @@ function sourceOf(view: View, reads: ReadsState = view.reads): MachinePoolSource
 
 function hostOf() {
   return {
-    extension: EXTENSION,
     openCluster: vi.fn<ViewHost["openCluster"]>(),
     openTree: vi.fn<ViewHost["openTree"]>(),
     openMachine: vi.fn<ViewHost["openMachine"]>(),
@@ -187,8 +187,32 @@ function page(view: View, viewHost: ViewHost = hostOf()) {
   );
 }
 
+// The pool at a version, with the `uid` that it keeps from one version to the next.
+function atVersion(resourceVersion: string): Change {
+  return (_objects, pool) => Object.assign(pool.metadata, { uid: "the-pool", resourceVersion });
+}
+
+// The details of the extension over the pool of `machine-pools` at a version, in new objects each time, as the store of
+// the host replaces them, with what stands around the details.
+function pageAt(resourceVersion: string) {
+  const view = viewOf(WITH_MACHINES, atVersion(resourceVersion));
+
+  return (
+    <>
+      <MachinePoolView
+        source={sourceOf(view)}
+        namespace={view.namespace}
+        name={view.name}
+        host={hostOf()}
+        metadata={true}
+      />
+      <p>the list</p>
+    </>
+  );
+}
+
 // The details of the node of the pool in the tree of its Cluster.
-function inTree(view: View, viewHost: ViewHost = hostOf(), openNode: (node: string) => void = () => undefined) {
+function nodeOf(view: View, openNode: (node: string) => void = () => undefined) {
   const id = `${CORE}/MachinePool/${view.name}`;
   const node = view.tree.nodes.get(id);
   const status = view.statuses.get(id);
@@ -202,15 +226,18 @@ function inTree(view: View, viewHost: ViewHost = hostOf(), openNode: (node: stri
     context: view.objects,
   });
 
-  return render(
+  return (
     <ObjectDetails
       details={details}
-      host={viewHost}
       links={{ target: () => ({ form: "text" }), openCluster: () => undefined, openNode }}
       openNode={openNode}
       machinePool={{ index: view.context, objects: view.objects.tree?.providers }}
-    />,
+    />
   );
+}
+
+function inTree(view: View, openNode?: (node: string) => void) {
+  return render(nodeOf(view, openNode));
 }
 
 // The words of an element, without those of its tooltips and of what is closed, with the spinner of the host as one.
@@ -389,8 +416,7 @@ describe("the sections of the details of a MachinePool (SPEC-0010, The details)"
       pool.spec.template.spec.bootstrap = {};
       delete pool.spec.template.spec.infrastructureRef;
     });
-    const viewHost = hostOf();
-    const { unmount } = page(view, viewHost);
+    const { unmount } = page(view);
 
     expect(sectionIds()).not.toContain(SECTIONS.bootstrap);
     expect(sectionIds()).not.toContain(SECTIONS.infrastructure);
@@ -402,7 +428,6 @@ describe("the sections of the details of a MachinePool (SPEC-0010, The details)"
       <MachinePoolSections
         details={details}
         row={row}
-        host={viewHost}
         links={linksOf()}
         place={false}
         providers={{ lines: [], readOnce: undefined }}
@@ -428,27 +453,107 @@ describe("the sections of the details of a MachinePool (SPEC-0010, The details)"
     ["providerIds", "capi-machine-pool-provider-id-count"],
     ["conditions", "capi-details-condition"],
   ] as const)(
-    "keep every other section when the section %s throws as it renders, the error page in its place alone",
+    "keep every other section when the section %s throws as it renders, the error view of the host in its place alone, and draw it again once the pool has a new resourceVersion",
     (id, broken) => {
-      const item = Renderer.Component.DrawerItem;
-      const draw = item.getMockImplementation();
+      const restore = breakRow(broken, `the ${id} broke`);
+      const failed = () => screen.queryAllByText(`Error: the ${id} broke`);
+      const { rerender } = render(pageAt("1"));
 
-      vi.spyOn(console, "error").mockImplementation(() => undefined);
-      item.mockImplementation((props) => {
-        if (props.name === broken || props["data-testid"] === broken) throw new Error(`the ${id} broke`);
-        return draw?.(props) ?? null;
-      });
-      try {
-        page(viewOf(WITH_MACHINES));
-      } finally {
-        if (draw !== undefined) item.mockImplementation(draw);
-        vi.mocked(console.error).mockRestore();
-      }
-
-      expect(screen.getAllByText(`Error: the ${id} broke`)).toHaveLength(1);
+      expect(failed().map((view) => view.className)).toEqual(["ErrorBoundary"]);
       expect(sectionIds()).toEqual(Object.values(SECTIONS).filter((each) => each !== SECTIONS[id]));
+
+      // What made the section fail is gone: the error stays at the same version of the pool, and not at a new one.
+      restore();
+      rerender(pageAt("1"));
+      expect(failed()).toHaveLength(1);
+      rerender(pageAt("2"));
+      expect(failed()).toEqual([]);
+      expect(sectionIds()).toEqual(Object.values(SECTIONS));
     },
   );
+});
+
+// Keeps what React writes of an error that a boundary catches out of the console until the case ends.
+function quietConsole() {
+  const written = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+  onTestFinished(() => written.mockRestore());
+}
+
+// Makes the row of a name, or of a test id, throw as it renders, until the function that it gives is called or the case
+// ends.
+function breakRow(broken: string, message: string): () => void {
+  const item = Renderer.Component.DrawerItem;
+  const draw = item.getMockImplementation();
+  const restore = () => {
+    if (draw !== undefined) item.mockImplementation(draw);
+  };
+
+  quietConsole();
+  onTestFinished(restore);
+  item.mockImplementation((props) => {
+    if (props.name === broken || props["data-testid"] === broken) throw new Error(message);
+    return draw?.(props) ?? null;
+  });
+  return restore;
+}
+
+// The error boundaries of the host around the view of one MachinePool and around the row Topology of its node in the
+// tree, beside those of the sections, which the cases above prove, as in the view of a Machine (SPEC-0004, P15): the
+// stub draws its error view as the text of the error.
+describe("an error in the view of one MachinePool and in its node in the tree", () => {
+  it("shows the error view of the host in the place of the view when what the sections share fails, leaves the list, and draws the view again once the pool has a new resourceVersion", () => {
+    const detailsOfPool = vi.mocked(machinePoolDetailsOf);
+    const real = detailsOfPool.getMockImplementation() as typeof machinePoolDetailsOf;
+    const failed = () => screen.queryByText("TypeError: the sections failed");
+    const shown = () => sectionIds(screen.getByTestId("capi-machine-pool-details-view"));
+
+    quietConsole();
+    detailsOfPool.mockImplementation((inputs) =>
+      Object.defineProperty({ ...real(inputs) }, "replicas", {
+        get: () => {
+          throw new TypeError("the sections failed");
+        },
+      }),
+    );
+    onTestFinished(() => {
+      detailsOfPool.mockImplementation(real);
+    });
+
+    const { rerender } = render(pageAt("1"));
+
+    expect(failed()?.className).toBe("ErrorBoundary");
+    expect(shown()).toEqual([]);
+    expect(screen.getByText("the list")).toBeDefined();
+
+    // What made it fail is gone: the error stays at the same version of the pool, and not at a new one.
+    detailsOfPool.mockImplementation(real);
+    rerender(pageAt("1"));
+    expect(failed()).not.toBeNull();
+    rerender(pageAt("2"));
+    expect(failed()).toBeNull();
+    expect(shown()).toEqual(Object.values(SECTIONS));
+  });
+
+  it("shows it in the place of the row Topology of the node in the tree alone, and draws the row again once the pool has a new resourceVersion", () => {
+    const restore = breakRow("Topology", "the topology broke");
+    const failed = () => screen.queryAllByText("Error: the topology broke");
+    const at = (resourceVersion: string) => nodeOf(viewOf(WITH_MACHINES, atVersion(resourceVersion)));
+    const topology = () => screen.queryByTestId("capi-machine-pool-place-topology");
+    const { rerender } = render(at("1"));
+
+    expect(failed().map((view) => view.className)).toEqual(["ErrorBoundary"]);
+    expect(topology()).toBeNull();
+    expect(screen.getByTestId("capi-node-section-place")).toBeDefined();
+    expect(screen.getByTestId(SECTIONS.replicas)).toBeDefined();
+
+    restore();
+    rerender(at("1"));
+    expect(failed()).toHaveLength(1);
+    rerender(at("2"));
+    expect(failed()).toEqual([]);
+    expect(topology()).not.toBeNull();
+  });
 });
 
 // The details of the pool of a view as the page computes them, with its row.
@@ -526,7 +631,6 @@ describe("the Status section (SPEC-0010, The details, 2; P4, P9, P15)", () => {
       <MachinePoolSections
         details={details}
         row={row}
-        host={hostOf()}
         links={linksOf()}
         place={true}
         providers={{ lines: [line], readOnce: undefined }}
@@ -612,7 +716,7 @@ describe("the Status section (SPEC-0010, The details, 2; P4, P9, P15)", () => {
 
     const openNode = vi.fn<(node: string) => void>();
 
-    inTree(view, viewHost, openNode);
+    inTree(view, openNode);
 
     const node = within(screen.getByTestId("capi-details-issue")).getByRole("button");
 
@@ -857,7 +961,7 @@ describe("the section Machines (SPEC-0010, The details, 6; P9)", () => {
     expect(viewHost.openMachines).not.toHaveBeenCalled();
     unmount();
 
-    inTree(view, viewHost);
+    inTree(view);
     expect(rows("machines")).toEqual(["Count: 3 Machines: 3 Unhealthykept by its provider as DevMachine"]);
     expect(targetsOf(screen.getByTestId(SECTIONS.machines))).toEqual([]);
     expect(within(screen.getByTestId(SECTIONS.machines)).queryByRole("button")).toBeNull();
@@ -973,7 +1077,7 @@ describe("the sections Bootstrap and Infrastructure (SPEC-0010, The details, 8 a
     // The tree, which reads the KubeadmConfig, shows its mark, and both open their nodes.
     const openNode = vi.fn<(node: string) => void>();
 
-    inTree(viewOf(WITH_MACHINES), viewHost, openNode);
+    inTree(viewOf(WITH_MACHINES), openNode);
     expect(screen.getByTestId("capi-machine-pool-bootstrap-mark").textContent).toBe("Healthy");
     expect(targetsOf(screen.getByTestId(SECTIONS.bootstrap))).toEqual([`node:${CONFIG_NODE}`]);
     expect(targetsOf(screen.getByTestId(SECTIONS.infrastructure))).toEqual([
@@ -1482,6 +1586,82 @@ describe("the states of a view of one MachinePool (SPEC-0010, The states that ar
         "Reading them takes get, list and watch on machinepools of cluster.x-k8s.io, in that namespace or over the whole cluster.",
     );
     expect(said.getAttribute("role")).toBe("status");
+  });
+
+  it("shows a pool that its store holds after a refresh of the MachinePools failed, as it was last read, and says when and why in the row Freshness, until they are read again (SPEC-0004, P25, P26)", () => {
+    const source = sourceOf(viewOf(WITH_MACHINES));
+    const key = source.machinePools().key ?? "";
+    const machines = source.objects().machines.key ?? "";
+    const kinds = () =>
+      [
+        { key, kind: "MachinePool", noun: "MachinePools", feeds: "rows", group: CORE, resource: "machinepools" },
+        { key: machines, kind: "Machine", noun: "Machines", feeds: "pool-machines", group: CORE, resource: "machines" },
+      ] satisfies ReturnType<MachinePoolSource["kinds"]>;
+    const holding = (holds: object, of = key): MachinePoolSource => ({
+      ...source,
+      kinds,
+      reads: {
+        ...source.reads,
+        kinds: { ...source.reads.kinds, [of]: { ...source.reads.kinds[of], ...holds } } as ReadsState["kinds"],
+      },
+    });
+    const failure = { refused: false, message: "the list after the watch expired failed" };
+    const instant = CAPTURE + 60_000;
+    const { rerender, container } = render(of(holding({})));
+    const shown = sharedWords(container, ["capi-details-freshness"]);
+
+    expect(screen.queryByTestId("capi-details-freshness")).toBeNull();
+
+    rerender(of(holding({ refreshHold: { namespaces: [POOLS], failures: [failure], at: instant } })));
+
+    expect(screen.getAllByTestId("capi-details-read-failure")).toHaveLength(1);
+    expect(rows("status").find((row) => row.startsWith("Freshness"))).toBe(
+      `Freshness: The MachinePools could not be read again, at ${new Date(instant).toISOString()}${failure.message}`,
+    );
+    expect(sharedWords(container, ["capi-details-freshness"])).toEqual(shown);
+    expect(screen.queryByTestId("capi-details-gone")).toBeNull();
+    expect(screen.queryByTestId("capi-details-not-read")).toBeNull();
+
+    // Not a refresh of another namespace, nor a load, which was that of another namespace since this pool is found, nor
+    // a refresh of a kind of its context, which the sections that need the kind say.
+    rerender(of(holding({ refreshHold: { namespaces: ["another"], failures: [failure], at: instant } })));
+    expect(screen.queryByTestId("capi-details-freshness")).toBeNull();
+    rerender(of(holding({ loadHold: { namespaces: [POOLS, "another"], failures: [failure] } })));
+    expect(screen.queryByTestId("capi-details-freshness")).toBeNull();
+    rerender(of(holding({ refreshHold: { namespaces: [POOLS], failures: [failure], at: instant } }, machines)));
+    expect(screen.queryByTestId("capi-details-freshness")).toBeNull();
+  });
+
+  it("says that the MachinePools of a namespace could not be read of a pool that it showed before, never that it is not there any more (SPEC-0004, P25)", () => {
+    const source = sourceOf(viewOf(WITH_MACHINES));
+    const key = source.machinePools().key ?? "";
+    const failure = { refused: false, message: "the server was unable to return a response in the time allotted" };
+    const held: MachinePoolSource = {
+      ...source,
+      machinePools: () => ({ key, items: [] }),
+      reads: {
+        ...source.reads,
+        kinds: {
+          ...source.reads.kinds,
+          [key]: { ...source.reads.kinds[key], loadHold: { namespaces: [POOLS], failures: [failure] } },
+        } as ReadsState["kinds"],
+      },
+    };
+    const { rerender } = render(of(source));
+
+    expect(screen.getByTestId("capi-details-health").textContent).toBe("Unhealthy");
+    rerender(of(held));
+
+    expect(screen.queryByTestId("capi-details-gone")).toBeNull();
+    expect(screen.queryByTestId("capi-machine-pool-details-view")).toBeNull();
+    expect(screen.getByTestId("capi-details-not-read").textContent).toBe(
+      `The MachinePools of the namespace ${POOLS} could not be read${failure.message}`,
+    );
+
+    // Read again, it is shown again.
+    rerender(of(source));
+    expect(screen.getByTestId("capi-details-health").textContent).toBe("Unhealthy");
+    expect(screen.queryByTestId("capi-details-not-read")).toBeNull();
   });
 
   it.each([

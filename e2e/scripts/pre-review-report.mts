@@ -18,6 +18,20 @@ import type { Entry, Place, WalkCluster } from "./pre-review-catalog.mts";
 import type { Exit, Sizes } from "./pre-review-command.mts";
 import type { SessionLine } from "./pre-review-reporter.mts";
 
+// The release of Freelens of the pass, by its tag: the one of the matrix of the integration tests (P14, P17).
+export const FREELENS_RELEASE = "v2.2.0";
+
+// Whether `engines.freelens`, `^` and that release, admits a version of Freelens: the same major, with the same minor
+// or a later one. Freelens reads the two numbers alone, so neither the patch nor a pre-release counts
+// (freelens:packages/core/src/extensions/extension-discovery/is-compatible-extension/is-compatible-extension.ts:32-40).
+export function admitsFreelens(version: string): boolean {
+  const numbers = (text: string) => /^v?(\d+)\.(\d+)\.\d+/.exec(text)?.slice(1).map(Number) ?? [];
+  const [major, minor] = numbers(FREELENS_RELEASE);
+  const [itsMajor, itsMinor] = numbers(version);
+
+  return itsMajor === major && itsMinor >= minor;
+}
+
 // The five checks of P9, which hold on every entry, beside the rules of P10 and P11 that the catalog gives.
 export const ENTRY_CHECKS = ["errors", "requests", "parts", "theme", "writes"] as const;
 
@@ -171,7 +185,8 @@ export interface RunFacts {
     readonly version: string;
     readonly tag?: string;
     readonly commit: string;
-    readonly v210: boolean;
+    // Whether the commit is that of the tag `FREELENS_RELEASE`.
+    readonly atRelease: boolean;
   };
   readonly attached?: string;
   // What each walk recorded of its run, which the head reads when the walks of a run differ: those of the first form
@@ -291,7 +306,7 @@ export function factsOfRuns(
     freelens: runs.find((run) => run.freelens !== undefined)?.freelens ?? {
       version: "unknown",
       commit: "unknown",
-      v210: false,
+      atRelease: false,
     },
     ...(attached.length === 0 ? {} : { attached: attached.join(", ") }),
   };
@@ -1115,7 +1130,7 @@ export function writeReport(
     "",
     `- Date: ${starts[0] ?? "no walk started"} to ${ends.at(-1) ?? "no walk ended"} (UTC)`,
     `- Extension: ${facts.extension.version} at ${facts.extension.commit}${facts.extension.clean ? "" : ", with changes that are in no commit: what was tested is not what is in the commit"}; dist/ ${head.built}`,
-    `- Freelens: ${facts.freelens.version}, ${facts.freelens.tag ?? "no tag"} at ${facts.freelens.commit}, ${facts.freelens.v210 ? "the commit of the tag v2.1.0" : "not the commit of the tag v2.1.0"}; Freelens dev${head.application}`,
+    `- Freelens: ${facts.freelens.version}, ${facts.freelens.tag ?? "no tag"} at ${facts.freelens.commit}, ${facts.freelens.atRelease ? "" : "not "}the commit of the tag ${FREELENS_RELEASE}; Freelens dev${head.application}`,
     `- Cluster: ${clusterLine(facts, walks)}`,
     `- Themes walked: ${facts.themes.length}, ${facts.themes.join(", ")}`,
     `- Sizes walked: ${walks.map((walk) => `${walk.theme} ${walk.cluster} ${sizesWalked(walk, facts.sizes)}`).join("; ") || "no walk"}`,

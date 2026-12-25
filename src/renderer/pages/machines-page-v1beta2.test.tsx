@@ -17,6 +17,7 @@ import {
   serve,
   TREE_APIS,
 } from "../../../test/host-stores";
+import { machineDetailsOf } from "../../common/views/machine-details";
 import { mountedPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
 import { COLUMNS, MachinePageSource, MachinesPage, TABLE_ID } from "./machines-page-v1beta2";
@@ -27,6 +28,13 @@ import type { Renderer as Extensions } from "@freelensapp/extensions";
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { ExpectedMachine } from "../../../integration/__tests__/machine-expectations";
 import type { ApiName, HostObject } from "../../../test/host-stores";
+
+// The function of the details of a Machine, as its view imports it, which a case makes throw (SPEC-0004, P15).
+vi.mock("../../common/views/machine-details", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../common/views/machine-details")>();
+
+  return { ...actual, machineDetailsOf: vi.fn(actual.machineDetailsOf) };
+});
 
 // The cases of SPEC-0008, "Tests", "Unit", `machines-page-v1beta2.test.tsx`, the part of the first pull request: the
 // props that the layout of the host gets, the reads through the adapters of the page, the rows of the fixtures in the
@@ -583,6 +591,25 @@ describe("the details of the extension (SPEC-0004, P6, P13, P15; decided while i
     expect(screen.getAllByTestId("host-row")).toHaveLength(5);
   });
 
+  it("say, as the list does over its rows, when and why the Machines could not be read again, of a Machine shown as it was last read, until the reload works (SPEC-0004, P25, P26)", async () => {
+    const { stores } = await opened(CONTROL_PLANE);
+    const details = within(screen.getByTestId("capi-machine-details-view"));
+
+    lastLayout().store.subscribe({ abortController: new AbortController(), onLoadFailure: vi.fn() });
+    act(() => stores.machines?.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })));
+
+    expect(details.getByTestId("capi-details-freshness").textContent).toMatch(
+      /^FreshnessThe Machines could not be read again, at .*socket hang up$/,
+    );
+    expect(details.getByTestId("capi-details-health").textContent).toBe("Healthy");
+    expect(screen.getByTestId("capi-notice-list-refresh")).toBeDefined();
+
+    act(() => stores.machines?.recoverReload());
+
+    expect(details.queryByTestId("capi-details-freshness")).toBeNull();
+    expect(screen.queryByTestId("capi-notice-list-refresh")).toBeNull();
+  });
+
   it("give the focus back to the name on the close icon, on Escape, and on a click outside that leaves the focus on the body", async () => {
     await opened();
     nameOf(CONTROL_PLANE).focus();
@@ -627,7 +654,7 @@ describe("the details of the extension (SPEC-0004, P6, P13, P15; decided while i
     expect(document.activeElement).toBe(search);
   });
 
-  it("show the error page in the details alone when they throw, and leave the list", async () => {
+  it("show the error view of the host in the details alone when they throw, and leave the list", async () => {
     const metadata = Renderer.Component.KubeObjectMeta.getMockImplementation();
 
     vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -643,6 +670,31 @@ describe("the details of the extension (SPEC-0004, P6, P13, P15; decided while i
       within(screen.getByTestId("capi-machine-details")).getByText("TypeError: the metadata failed"),
     ).toBeDefined();
     expect(screen.getAllByTestId("host-row")).toHaveLength(6);
+  });
+
+  it("show the details of another Machine once it is opened after a first whose view threw, the boundary of the drawer being keyed by the address", async () => {
+    const detailsOf = vi.mocked(machineDetailsOf);
+    const real = detailsOf.getMockImplementation() as typeof machineDetailsOf;
+
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    detailsOf.mockImplementation((index, row, ...rest) => {
+      if (row.machine.metadata.name === ORDER[0]) throw new TypeError("the details failed");
+      return real(index, row, ...rest);
+    });
+    onTestFinished(() => {
+      detailsOf.mockImplementation(real);
+    });
+
+    const { param } = await opened(CONTROL_PLANE);
+    const drawer = () => within(screen.getByTestId("capi-machine-details"));
+
+    expect(drawer().getByText("TypeError: the details failed").className).toBe("ErrorBoundary");
+    expect(screen.queryByTestId("capi-machine-details-view")).toBeNull();
+
+    act(() => param.set(`${HEALTHY}/${ORDER[1]}`));
+
+    expect(drawer().queryByText("TypeError: the details failed")).toBeNull();
+    expect(drawer().getByTestId("capi-machine-details-view")).toBeDefined();
   });
 });
 
@@ -763,6 +815,35 @@ describe("the details of a Machine outside the namespaces of the filter (SPEC-00
       }
     }
     expect(rowNames()).toHaveLength(3);
+  });
+
+  it("say when and why the Machines of its namespace could not be read again, which no notice of the page says, until the reload works (SPEC-0004, P25, P26)", async () => {
+    const built = host.builtStores.length;
+
+    await openedOutside(`${PAUSED}/${pausedWorker()}`);
+
+    const machines = (
+      host.builtStores.slice(built) as {
+        api: { kind: string };
+        items: HostObject[];
+        failReload(error: Error): void;
+        recoverReload(): void;
+      }[]
+    ).find((store) => store.api.kind === "Machine" && store.items.length > 0);
+    const said = () => screen.queryAllByTestId("capi-details-read-failure").map((read) => read.textContent);
+
+    expect(said()).toEqual([]);
+
+    act(() => machines?.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })));
+
+    expect(said()).toEqual([expect.stringMatching(/^The Machines could not be read again, at .*socket hang up$/)]);
+    expect(within(screen.getByTestId("capi-details-freshness")).getByTestId("capi-details-read-failure")).toBeDefined();
+    expect(screen.queryByTestId("capi-details-gone")).toBeNull();
+    expect(screen.queryByTestId("capi-notice-list-refresh")).toBeNull();
+
+    act(() => machines?.recoverReload());
+
+    expect(said()).toEqual([]);
   });
 
   it("keep what the details showed when that Machine is deleted, and say so, and say of an address that names none that its namespace, which was read, holds none", async () => {
@@ -1898,23 +1979,23 @@ describe("the states of the page (SPEC-0004, P20, P25, P26, P34)", () => {
     expect(screen.getByTestId("capi-notice-list-failed").textContent).toMatch(/timeout/);
   });
 
-  it("leave out of a refresh that failed, the reload after a 410, what it could not read, and say when and why (P26)", async () => {
+  it("keep the rows of a refresh that failed, the reload after a 410, and say over them when and why until it works (P26)", async () => {
     const { stores } = await opened("", ["healthy"], [HEALTHY]);
+    const rows = screen.getAllByTestId("host-row").length;
 
     lastLayout().store.subscribe({ abortController: new AbortController(), onLoadFailure: vi.fn() });
+    act(() => stores.machines?.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })));
 
-    const subscribed = stores.machines?.subscribe.mock.calls[0][0] as { onLoadFailure: (error: unknown) => void };
-
-    act(() => {
-      stores.machines?.set([]);
-      subscribed.onLoadFailure(new Error("Failed to load", { cause: new Error("socket hang up") }));
-    });
-
-    expect(screen.queryAllByTestId("host-row")).toHaveLength(0);
+    expect(screen.getAllByTestId("host-row")).toHaveLength(rows);
     expect(screen.getByTestId("capi-notice-list-refresh").textContent).toMatch(
       /The Machines could not be read again, at/,
     );
     expect(screen.getByTestId("capi-notice-list-refresh").textContent).toMatch(/socket hang up/);
+
+    act(() => stores.machines?.recoverReload());
+
+    expect(screen.getAllByTestId("host-row")).toHaveLength(rows);
+    expect(screen.queryByTestId("capi-notice-list-refresh")).toBeNull();
   });
 
   it("say what the model leaves out when the Clusters are held back, and keep the rows with the Cluster column as text", async () => {

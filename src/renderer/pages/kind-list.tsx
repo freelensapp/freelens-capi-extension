@@ -24,8 +24,8 @@ const {
 } = Renderer;
 
 // The search of the layout of the host, in its header, by the placeholder that the layout gives it, "Search" and the
-// name of its resource (kube-object-list-layout.tsx:279 of Freelens): the input has no role of its own, and the
-// namespace filter beside it holds an input too.
+// name of its resource (kube-object-list-layout.tsx:274 of Freelens at v2.2.0): the input has no role of its own, and
+// the namespace filter beside it holds an input too.
 export const SEARCH = 'input[placeholder^="Search"]';
 
 // The title of a column, in a flat badge of the host that never expands, as the content of a cell is: a title that its

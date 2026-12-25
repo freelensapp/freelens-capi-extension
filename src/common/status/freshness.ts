@@ -31,10 +31,7 @@ import type { KindRule, Note } from "./health";
 import type { KubeObjectData, StatusContext } from "./types";
 
 export type FreshnessCause =
-  | "Paused"
-  | "Older generation"
-  | "Controller not available"
-  | "Workload cluster unreachable";
+  "Paused" | "Older generation" | "Controller not available" | "Workload cluster unreachable";
 
 export type FreshnessMark =
   // Since the transition of `Paused` to `True`; undefined when the pause is only requested, which has no time. For a

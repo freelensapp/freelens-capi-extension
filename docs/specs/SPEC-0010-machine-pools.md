@@ -2914,6 +2914,22 @@ scope only if that scope stays within about ten minutes with it, and inside the
 window of its one apply; else it goes to the full scope (TESTING.md, "What runs
 when"). The other sentences of this spec stay as approved.
 
+Decided while implementing the move to Freelens 2.2 on 2026-12-25, under the
+delegation for M2: a reload of the watch of the MachinePools that fails keeps
+what the store holds, and the store tries it again until one succeeds
+(freelens:kube-object.store.ts:749-756, 813-847 at `v2.2.0`; SPEC-0004, "Notes
+and deviations"). So the list keeps its rows, under the words of a refresh that
+failed, where "Stale" has a list that the reload emptied, and the drawer of the
+first pull request shows a pool as it was last read. The drawer says nothing of
+the reload itself: it opens over the page alone and shows no pool outside the
+namespaces of the filter, which the notice of the page covers. A view of one
+MachinePool with stores of its own, which the second pull request brings, has no
+such notice over it, and is expected to say it in the row Freshness of its
+Status, as the view of one Machine does (SPEC-0008, "Notes and deviations"). The
+error boundary of a section is the one of the host, with a string as its key,
+and the session with the real project runs on 2.2.0 (SPEC-0001 and SPEC-0002,
+"Notes and deviations").
+
 The second pull request: the details of a MachinePool, the shared sections in
 the three places (P1) and the module of P2, with the Replicas (P7, P16), the
 Nodes and the provider IDs (P8), the Machines (P9), the versions (P5), the two
@@ -3084,6 +3100,19 @@ M2, each for the review of the milestone:
   then the two kinds of a provider that this pool names. When the pool is
   deleted, the stores of the kinds that it named stop and are forgotten, and
   the view keeps what it showed.
+- **The details of a pool on Freelens 2.2.** The view of one MachinePool, on the
+  page and in the panel, says in the row Freshness of its Status that the
+  MachinePools could not be read again, when and why, until the reload works or
+  a load of them ends, as the entry on the move, above, expects of it and as the
+  details of a Machine do (SPEC-0008, "Notes and deviations"). On the page it
+  says it beside the notice over the list, as they do. A reload that fails for a
+  kind of its context is said in the sections that need the kind, and the tree
+  says a kind held back in its notices. A pool that the view showed, and whose
+  namespace then could not be read, is said in the words of SPEC-0004, P25, and
+  not as one that is not there any more. The error boundaries are the one of the
+  host: that of the drawer has the address of the pool as its key, and those of
+  the view, of each section and of the row Topology in the tree the version of
+  the pool. Decided as the move was merged into this pull request.
 - **Whose reads a mounted page publishes.** The page of the MachinePools
   publishes its own while it is mounted, for the panel in the details of the
   host. A view knows them by their member `machinePools`; they have none named

@@ -639,7 +639,6 @@ const MachinePoolsList = observer(({ poolStore, details, cluster, extension }: M
   // details of one or with the filter by the pool, and, for a MachinePool, the parameter of this page (P9, P11, P14). No
   // door passes a parameter with an empty value (SPEC-0006, P2).
   const host: ViewHost = {
-    extension,
     openCluster,
     openTree: (namespace, name, node) => void extension.navigate(TREE_PAGE, treeParams(namespace, name, node)),
     openMachine: (namespace, name) =>
@@ -869,8 +868,8 @@ const MachinePoolsList = observer(({ poolStore, details, cluster, extension }: M
 });
 
 export interface MachinePoolsPageProps extends Common.Types.PageComponentProps {
-  // The extension, from the registration of the page (AGENTS.md, "Renderer Components"), whose error boundaries the
-  // details take, and whose navigation opens the other pages.
+  // The extension, from the registration of the page (AGENTS.md, "Renderer Components"), whose navigation opens the
+  // other pages.
   readonly extension: Renderer.LensExtension;
 }
 

@@ -492,7 +492,6 @@ const ClustersList = observer(({ clusterStore, details, extension }: ClustersLis
   // Beside them the doors to the MachinePools, from the row List of the details, and to the Machines of an owner, as
   // every view of the extension makes them (`view-doors.ts`; SPEC-0010, P3, "The page and its sidebar entry").
   const host: ViewHost = {
-    extension,
     openCluster: openDetails,
     openTree,
     openMachine,

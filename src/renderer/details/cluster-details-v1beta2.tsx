@@ -47,18 +47,17 @@ import {
 import { CLUSTERS_PERMISSION, clusterViewOf } from "../../common/views/cluster-view";
 import { clusterPartsOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf } from "../../common/views/details-address";
-import { nameOf, namespaceOf } from "../../common/views/objects";
+import { nameOf, namespaceOf, versionOf } from "../../common/views/objects";
 import { providersLines } from "../../common/views/providers";
 import { TIME } from "../../common/views/read-state";
 import { TENANT_KIND, tenantWords } from "../../common/views/tenant";
-import { ErrorBoundary } from "../components/error-boundary";
 import { Duration, Instant, MarkNote, MarkView, ReadOnce } from "../components/marks";
 import { CLUSTER_VIEW_KINDS, ClusterNamespaceRead } from "../reads/cluster-namespace-read";
 import { mountedPageSource, readsNamespace } from "../reads/cluster-source";
 import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
 
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import type { ClusterObject, KubeObjectData, ObjectStatus } from "../../common/status/index";
 import type { ShownAnnotations } from "../../common/views/annotations";
@@ -97,6 +96,7 @@ const {
     Badge,
     DrawerItem,
     DrawerTitle,
+    ErrorBoundary,
     KubeObjectMeta,
     LocaleDate,
     MaybeLink,
@@ -111,7 +111,7 @@ const {
   Navigation,
 } = Renderer;
 
-// The fields of the metadata that the host renders, in its order (kube-object-meta.tsx, at v2.1.0). The details of
+// The fields of the metadata that the host renders, in its order (kube-object-meta.tsx, at v2.2.0). The details of
 // the extension render them in three parts, each with `hideFields` that leaves out every other field, so
 // that the namespace, as the namespace badge, and the owners, as text, take the places that the host gives them,
 // after the name and after the finalizers, in rows of their own (P32). The three that the host hides by default, which
@@ -144,7 +144,6 @@ export function Marks({ children }: { children: ReactNode }) {
 
 // What the view of one Cluster needs of the place that shows it.
 export interface ViewHost {
-  readonly extension: Renderer.LensExtension;
   // Opens the details of another Cluster, through the parameter of the page (P6).
   readonly openCluster: (namespace: string, name: string) => void;
   // Opens the tree of a Cluster, at a node with its details when one is named, by the address of the page of the tree
@@ -421,8 +420,8 @@ function FailureMessages({ holds, permission }: { holds: Holds; permission: stri
   );
 }
 
-// A read of the namespace of the Cluster that failed (P25).
-function ReadFailureLines({ view }: { view: ReadFailureView }) {
+// A read of the namespace of the Cluster, of the Machine or of the MachinePool that failed (P25).
+export function ReadFailureLines({ view }: { view: ReadFailureView }) {
   const { descriptor } = view;
 
   return (
@@ -1390,12 +1389,17 @@ function MetadataView({ cluster }: { cluster: Renderer.K8sApi.KubeObject }) {
   );
 }
 
-export function Section({ host, resetKey, children }: { host: ViewHost; resetKey: unknown; children: ReactNode }) {
-  return (
-    <ErrorBoundary extension={host.extension} resetKey={resetKey}>
-      {children}
-    </ErrorBoundary>
-  );
+// A section of the details, inside an error boundary of its own, the one of the host, so that an error in it leaves the
+// other sections drawn. Its key, a string, is the version of the object that the sections show (`versionOf`), which a
+// watch changes with the object: a section that failed is then drawn again.
+export function Section({
+  resetKey,
+  children,
+}: {
+  resetKey: string;
+  children: ComponentProps<typeof ErrorBoundary>["children"];
+}) {
+  return <ErrorBoundary resetKey={resetKey}>{children}</ErrorBoundary>;
 }
 
 // The kind of a view of one object, as its states name it: its kind, its plural, and the permission that a read of
@@ -1500,14 +1504,7 @@ const ClusterContent = observer(({ source, namespace, name, cluster, host, metad
   // its reads.
   const index = source.index();
   const parts = clusterPartsOf(index, cluster, now, memo);
-  // The Cluster is found, so its namespace was read: a hold of the Clusters, from a read of another namespace, is no
-  // failure of these details (P25).
-  const clustersKey = source.clusters().key;
-  const failures = readFailuresOf(
-    source.reads,
-    source.kinds().filter((kind) => kind.key !== clustersKey),
-    namespace,
-  );
+  const failures = readFailuresOf(source.reads, source.kinds(), namespace);
   // The Clusters that the view read in the namespace of the Cluster, which a message may name as a link (P18).
   const readClusters = source
     .clusters()
@@ -1526,6 +1523,7 @@ const ClusterContent = observer(({ source, namespace, name, cluster, host, metad
     openNode,
     ...(machines === undefined ? {} : { openMachine: machines.openMachine }),
   };
+  const resetKey = versionOf(cluster);
   const next = statusesOf(parts)
     .map((status) => status.changesAt)
     .filter((instant): instant is number => instant !== undefined && instant > now)
@@ -1546,45 +1544,45 @@ const ClusterContent = observer(({ source, namespace, name, cluster, host, metad
   return (
     <>
       {metadata ? (
-        <Section host={host} resetKey={cluster}>
+        <Section resetKey={resetKey}>
           <MetadataView cluster={cluster as unknown as Renderer.K8sApi.KubeObject} />
         </Section>
       ) : null}
       {inTree === true ? null : (
-        <Section host={host} resetKey={cluster}>
+        <Section resetKey={resetKey}>
           <TreeRowView namespace={namespace} name={name} host={host} />
         </Section>
       )}
-      <Section host={host} resetKey={cluster}>
+      <Section resetKey={resetKey}>
         <StatusView details={details} links={links} providers={providersLines(providersObjects())} />
       </Section>
       {details.controlPlane === undefined ? null : (
-        <Section host={host} resetKey={cluster}>
+        <Section resetKey={resetKey}>
           <ControlPlaneView section={details.controlPlane} openNode={openNode} machines={machines} />
         </Section>
       )}
       {details.workers === undefined ? null : (
-        <Section host={host} resetKey={cluster}>
+        <Section resetKey={resetKey}>
           <WorkersView section={details.workers} openNode={openNode} machines={machines} />
         </Section>
       )}
       {details.infrastructure === undefined ? null : (
-        <Section host={host} resetKey={cluster}>
+        <Section resetKey={resetKey}>
           <InfrastructureView section={details.infrastructure} openNode={openNode} />
         </Section>
       )}
       {details.topology === undefined ? null : (
-        <Section host={host} resetKey={cluster}>
+        <Section resetKey={resetKey}>
           <TopologyView section={details.topology} openNode={openNode} />
         </Section>
       )}
       {details.network === undefined ? null : (
-        <Section host={host} resetKey={cluster}>
+        <Section resetKey={resetKey}>
           <NetworkView section={details.network} />
         </Section>
       )}
       {details.conditions === undefined ? null : (
-        <Section host={host} resetKey={cluster}>
+        <Section resetKey={resetKey}>
           <ConditionsView conditions={details.conditions} links={links} />
         </Section>
       )}
@@ -1593,16 +1591,16 @@ const ClusterContent = observer(({ source, namespace, name, cluster, host, metad
 });
 
 // The view of one Cluster: its state, or its sections, from the reads of a source. The sections render inside an
-// error boundary of their own, with the Cluster as its key of reset, which the host replaces when the Cluster changes,
-// so that an error in the details leaves the list (P15).
+// error boundary of their own, with the version of the Cluster as its key of reset, which changes when the Cluster
+// does, so that an error in the details leaves the list (P15).
 export const ClusterView = observer((props: ClusterViewProps) => {
-  const { source, namespace, name, host } = props;
+  const { source, namespace, name } = props;
   const view = clusterViewOf(source.reads, source.clusters(), namespace, name);
 
   return (
     <div className={styles.details} data-testid="capi-cluster-details-view">
       {view.state === "found" ? (
-        <ErrorBoundary extension={host.extension} resetKey={view.cluster}>
+        <ErrorBoundary resetKey={versionOf(view.cluster)}>
           <ClusterContent {...props} cluster={view.cluster} />
         </ErrorBoundary>
       ) : (
@@ -1644,7 +1642,6 @@ export const SourcedClusterView = observer((props: Omit<ClusterViewProps, "sourc
 });
 
 export interface ClusterPanelProps extends Renderer.Component.KubeObjectDetailsProps<Cluster> {
-  readonly extension: Renderer.LensExtension;
   readonly openCluster: ViewHost["openCluster"];
   readonly openTree: ViewHost["openTree"];
   readonly openMachine: ViewHost["openMachine"];
@@ -1663,7 +1660,6 @@ export interface ClusterPanelProps extends Renderer.Component.KubeObjectDetailsP
 export const ClusterPanel = observer(
   ({
     object,
-    extension,
     openCluster,
     openTree,
     openMachine,
@@ -1676,7 +1672,6 @@ export const ClusterPanel = observer(
       namespace={object.getNs() ?? ""}
       name={object.getName()}
       host={{
-        extension,
         openCluster,
         openTree,
         openMachine,

@@ -19,6 +19,7 @@
 // after the rows of its place (SPEC-0010, P1).
 
 import { Renderer } from "@freelensapp/extensions";
+import { versionOf } from "../../common/views/objects";
 import styles from "./cluster-details.module.scss";
 import {
   AnnotationsRow,
@@ -37,7 +38,7 @@ import { NodeMachinePoolSections } from "./machine-pool-details";
 import { NodeStatusView } from "./node-status";
 
 import type { Fact, NodeDetails } from "../../common/views/node-details";
-import type { MessageLinks, ViewHost } from "./cluster-details-v1beta2";
+import type { MessageLinks } from "./cluster-details-v1beta2";
 import type { TreeMachineContext } from "./machine-details";
 import type { ProvidersOfNode } from "./node-status";
 
@@ -238,25 +239,28 @@ export interface ObjectDetailsProps {
   readonly machine?: TreeMachineContext;
   // The same, for the shared sections of a MachinePool (SPEC-0010, P1).
   readonly machinePool?: TreeMachineContext;
-  readonly host: ViewHost;
   // What the names in a message open.
   readonly links: MessageLinks;
   // Selects a node of the tree and opens its details, in the same page (P5).
   readonly openNode: (node: string) => void;
 }
 
-// The sections of the details of a node, each inside an error boundary of its own, keyed by the object of the node,
-// which a watch replaces when it changes.
+// The key of the boundaries of the sections of a node: the version of its object, which a watch changes with it, or,
+// for a node that is not read, its identity with what the tree says of its read, which its details show.
+function keyOf({ node, unread }: NodeDetails): string {
+  return node.form === "object" ? versionOf(node.object) : `${node.id} ${unread?.words ?? "pending"}`;
+}
+
+// The sections of the details of a node, each inside an error boundary of its own.
 export function ObjectDetails({
   details,
-  host,
   links,
   openNode,
   machine,
   machinePool,
   providers = { lines: [], readOnce: undefined },
 }: ObjectDetailsProps) {
-  const resetKey = details.node.form === "object" ? details.node.object : details.node;
+  const resetKey = keyOf(details);
   // The node of a Machine that the tree read and evaluated, with the context of the tree for its shared sections.
   const ofMachine = details.machine !== undefined && machine !== undefined ? details.machine : undefined;
   // The node of a MachinePool, the same way.
@@ -265,11 +269,11 @@ export function ObjectDetails({
   return (
     <div className={styles.details} data-testid="capi-node-details">
       {details.metadata === undefined ? null : (
-        <Section host={host} resetKey={resetKey}>
+        <Section resetKey={resetKey}>
           <MetadataSection details={details} openNode={openNode} />
         </Section>
       )}
-      <Section host={host} resetKey={resetKey}>
+      <Section resetKey={resetKey}>
         <PlaceSection details={details} openNode={openNode} />
       </Section>
       {ofMachine !== undefined && machine !== undefined ? (
@@ -280,7 +284,6 @@ export function ObjectDetails({
           key={details.node.id}
           machine={ofMachine}
           context={machine}
-          host={host}
           links={links}
           openNode={openNode}
           providers={providers}
@@ -292,14 +295,13 @@ export function ObjectDetails({
           key={details.node.id}
           machinePool={ofPool}
           context={machinePool}
-          host={host}
           links={links}
           openNode={openNode}
           providers={providers}
         />
       ) : (
         <>
-          <Section host={host} resetKey={resetKey}>
+          <Section resetKey={resetKey}>
             {details.status === undefined ? (
               details.node.form === "object" ? (
                 <Pending />
@@ -311,12 +313,12 @@ export function ObjectDetails({
             )}
           </Section>
           {details.facts.length === 0 ? null : (
-            <Section host={host} resetKey={resetKey}>
+            <Section resetKey={resetKey}>
               <FactsSection details={details} openNode={openNode} />
             </Section>
           )}
           {details.conditions === undefined || details.conditions.length === 0 ? null : (
-            <Section host={host} resetKey={resetKey}>
+            <Section resetKey={resetKey}>
               <ConditionsView conditions={details.conditions} links={links} />
             </Section>
           )}

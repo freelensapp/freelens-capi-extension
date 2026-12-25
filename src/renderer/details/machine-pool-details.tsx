@@ -16,13 +16,15 @@
 // The sections that are the pool's are one content in the three, from the pure functions of
 // `src/common/views/machine-pool-details.ts`: Status, Place, Replicas, Nodes, Machines, Versions, Bootstrap,
 // Infrastructure, Template, Provider IDs and Conditions, in the order in which an operator reads them, each left out
-// when it has nothing to show and inside an error boundary of its own, keyed by the pool. Replicas, Versions and
-// Template are those of the kinds with replicas (`replica-sections.tsx`, P2), Bootstrap and Infrastructure those of
-// the details of a Machine, with the mark of the object and its issues after it (`reference-sections.tsx`, P15). What
-// differs is what the caller gives: the targets of the links, `MachinePoolLinks`. The page and the panel open the
-// views of the extension, the page of the Machines with the filter by the pool among them (P9), the tree of its
-// Cluster at the node of a KubeadmConfig, with no read of it (P11), and the details of the host for an object of a
-// provider; the tree opens its nodes, and shows the count of the Machines as text (SPEC-0005, P5).
+// when it has nothing to show and inside an error boundary of its own, keyed by the version of the pool. Replicas,
+// Versions and Template are those of the kinds with replicas (`replica-sections.tsx`, P2), Bootstrap and
+// Infrastructure those of the details of a Machine, with the mark of the object and its issues after it
+// (`reference-sections.tsx`, P15). What differs is what the caller gives: the targets of the links,
+// `MachinePoolLinks`, and the refresh of the MachinePools that failed, which the page and the panel say in the Status
+// and the tree in its notices. The page and the panel open the views of the extension, the page of the Machines with
+// the filter by the pool among them (P9), the tree of its Cluster at the node of a KubeadmConfig, with no read of it
+// (P11), and the details of the host for an object of a provider; the tree opens its nodes, and shows the count of the
+// Machines as text (SPEC-0005, P5).
 //
 // A view of one MachinePool takes its pool and its context from the reads of the page of the MachinePools when that
 // page reads the namespace of the pool and follows it, and otherwise reads them through stores of its own (SPEC-0010,
@@ -37,19 +39,19 @@ import { observer } from "mobx-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { annotationsOf } from "../../common/views/annotations";
 import { healthCell } from "../../common/views/cluster-cells";
-import { messageLines } from "../../common/views/cluster-details";
+import { messageLines, readFailuresOf } from "../../common/views/cluster-details";
 import { clusterViewOf } from "../../common/views/cluster-view";
 import { machinePoolRowOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf } from "../../common/views/details-address";
 import { clusterCell, infrastructurePoolReads } from "../../common/views/machine-pool-cells";
 import { machinePoolDetailsOf, namesShown, poolSubjectTarget } from "../../common/views/machine-pool-details";
+import { versionOf } from "../../common/views/objects";
 import { ownerAddressOf } from "../../common/views/owner-address";
 import { providersLines } from "../../common/views/providers";
 import { readOnceAt } from "../../common/views/read-state";
 import { templateRows } from "../../common/views/replica-sections";
 import { addressOf } from "../../common/views/tree-address";
 import { MACHINE_POOL_DETAIL_WORDS } from "../../common/views/words";
-import { ErrorBoundary } from "../components/error-boundary";
 import { MarkView } from "../components/marks";
 import { ClusterNamespaceRead, MACHINE_POOL_VIEW_KINDS } from "../reads/cluster-namespace-read";
 import { mountedPageSource, readsNamespace } from "../reads/cluster-source";
@@ -72,9 +74,10 @@ import { NodeStatusView } from "./node-status";
 import { CopyButton, Disclosure, duration, ReferenceSectionView, Refusal, useClock } from "./reference-sections";
 import { ReplicasSectionView, TemplateSectionView, VersionsSectionView, Words } from "./replica-sections";
 
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import type { KubeObjectData, MachinePoolObject } from "../../common/status/index";
+import type { ReadFailureView } from "../../common/views/cluster-details";
 import type { KindObjects, MachinePoolRow, ProviderKindObjects } from "../../common/views/context";
 import type { ReadyNodesRow } from "../../common/views/machine-pool-cells";
 import type {
@@ -96,7 +99,7 @@ import type { DetailsKind } from "./reference-sections";
 import type { ReplicasTarget } from "./replica-sections";
 
 const {
-  Component: { DrawerItem, DrawerTitle, NamespaceSelectBadge, WithTooltip },
+  Component: { DrawerItem, DrawerTitle, ErrorBoundary, NamespaceSelectBadge, WithTooltip },
 } = Renderer;
 
 const CORE = "cluster.x-k8s.io";
@@ -536,27 +539,26 @@ export interface MachinePoolSectionsProps {
   readonly details: MachinePoolDetails;
   // The row of the MachinePool, with what the status model computed for it.
   readonly row: MachinePoolRow;
-  readonly host: ViewHost;
   readonly links: MachinePoolLinks;
   // The section Place of the pool, which the tree leaves to the place of its node (SPEC-0005, P17).
   readonly place: boolean;
   // The lines of the read of the providers, after the notes, and the time of a read of it that is not followed
   // (SPEC-0006, P20).
   readonly providers: ProvidersOfNode;
+  // The refresh of the MachinePools that failed and left this one as it was last read, which the Status says
+  // (SPEC-0004, P25, P26): none in the tree, which says it in its notices.
+  readonly reads?: readonly ReadFailureView[];
 }
 
 // The sections of the details of a MachinePool that are the pool's, one content wherever its details open (P1), each
-// left out when it has nothing to show and inside an error boundary of its own, keyed by the pool, which a watch
-// replaces when it changes.
-export function MachinePoolSections({ details, row, host, links, place, providers }: MachinePoolSectionsProps) {
+// left out when it has nothing to show and inside an error boundary of its own, keyed by the version of the pool, which
+// a watch changes with it.
+export function MachinePoolSections({ details, row, links, place, providers, reads }: MachinePoolSectionsProps) {
   const { pool, replicas, template } = details;
   const { cluster } = details.place;
   const name = pool.metadata?.name ?? "";
-  const section = (children: ReactNode) => (
-    <Section host={host} resetKey={pool}>
-      {children}
-    </Section>
-  );
+  const resetKey = versionOf(pool);
+  const section = (children: ReactElement) => <Section resetKey={resetKey}>{children}</Section>;
   // A Machine among the issues of the health, a button that opens it (P9).
   const machineName = (machine: string) => {
     const door = links.machine(machine);
@@ -571,6 +573,7 @@ export function MachinePoolSections({ details, row, host, links, place, provider
           status={details.status}
           links={links.messages}
           providers={providers}
+          reads={reads}
           testId="capi-details-section-status"
           renderMachine={machineName}
         />,
@@ -641,7 +644,6 @@ export interface NodeMachinePoolSectionsProps {
   // What the sections take of the read of the tree, as those of a Machine: the index of its context, and the kinds of
   // a provider that the tree read, by `group/kind` (SPEC-0005, P6).
   readonly context: TreeMachineContext;
-  readonly host: ViewHost;
   // What the names in a message open, in the tree.
   readonly links: MessageLinks;
   // Selects a node of the tree and opens its details, in the same page (SPEC-0005, P5).
@@ -655,7 +657,7 @@ export interface NodeMachinePoolSectionsProps {
 // config and the infrastructure pool their nodes, where the tree holds them (SPEC-0005, P5). An observer: the sections
 // read the items of the stores of the tree as they render.
 export const NodeMachinePoolSections = observer(
-  ({ machinePool, context, host, links, openNode, providers }: NodeMachinePoolSectionsProps) => {
+  ({ machinePool, context, links, openNode, providers }: NodeMachinePoolSectionsProps) => {
     const [memo] = useState(() => new StatusMemo());
     const { row, infrastructure, references, statusOf } = machinePool;
 
@@ -686,17 +688,10 @@ export const NodeMachinePoolSections = observer(
 
     return (
       <>
-        <Section host={host} resetKey={row.pool}>
+        <Section resetKey={versionOf(row.pool)}>
           <TopologyItem topology={details.place.topology} />
         </Section>
-        <MachinePoolSections
-          details={details}
-          row={row}
-          host={host}
-          links={poolLinks}
-          place={false}
-          providers={providers}
-        />
+        <MachinePoolSections details={details} row={row} links={poolLinks} place={false} providers={providers} />
       </>
     );
   },
@@ -779,8 +774,9 @@ interface Shown {
 
 // The view of one MachinePool: its state, or its sections, from the reads of a source. Its states are those of a view
 // of one Cluster, by the same rule and in the same words (`clusterViewOf`; SPEC-0004, P25; DESIGN.md, "Words"). A pool
-// that was shown keeps what it showed, with a line that says that it is not there any more ("The states that are not
-// the happy one").
+// that its store still holds after a refresh that failed is shown as it was last read, and its Status says the refresh,
+// as the one of a Cluster does. A pool that was shown and that its namespace, which was read, no longer holds keeps what
+// it showed, with a line that says that it is not there any more ("The states that are not the happy one").
 export const MachinePoolView = observer(({ source, namespace, name, host, metadata }: MachinePoolViewProps) => {
   const [memo] = useState(() => new StatusMemo());
   const kept = useRef<Shown | undefined>(undefined);
@@ -806,7 +802,8 @@ export const MachinePoolView = observer(({ source, namespace, name, host, metada
     kept.current = undefined;
   }
 
-  const shown = kept.current;
+  // Only a namespace that was read tells that its MachinePool is gone: one that could not be read says so instead.
+  const shown = pool !== undefined || view.state === "not-found" ? kept.current : undefined;
 
   // A MachinePool that is not there any more changes no more: what it showed is kept as it was, with no clock.
   useClock(
@@ -815,7 +812,7 @@ export const MachinePoolView = observer(({ source, namespace, name, host, metada
   );
 
   if (shown === undefined) {
-    // No MachinePool found and none kept: the state of the view, in the words of a view of one Cluster.
+    // No MachinePool to show: the state of the view, in the words of a view of one Cluster.
     return view.state === "found" ? null : (
       <ViewState namespace={namespace} name={name} view={view} of={MACHINE_POOL_VIEW} />
     );
@@ -823,6 +820,11 @@ export const MachinePoolView = observer(({ source, namespace, name, host, metada
 
   const { row, details } = shown;
   const { cluster } = details.place;
+  const resetKey = versionOf(row.pool);
+  // The MachinePools alone: the kinds of the context of this one are said in the sections that need them.
+  const poolsKey = source.machinePools().key;
+  const pools = source.kinds().filter((kind) => kind.key === poolsKey);
+  const reads = readFailuresOf(source.reads, pools, namespace);
   // A KubeadmConfig opens the tree of the Cluster of the pool at its node (P11).
   const openNode = (node: string) => host.openTree(cluster.namespace, cluster.name, node);
   const owner = { group: CORE, kind: "MachinePool", namespace, name };
@@ -849,24 +851,24 @@ export const MachinePoolView = observer(({ source, namespace, name, host, metada
 
   return (
     <div className={styles.details} data-testid={`${TEST_IDS}-details-view`}>
-      <ErrorBoundary extension={host.extension} resetKey={row.pool}>
+      <ErrorBoundary resetKey={resetKey}>
         {pool === undefined ? (
           <div className={styles.state} role="status" data-testid="capi-details-gone">
             This MachinePool is not there any more: what it showed is kept until the details close.
           </div>
         ) : null}
         {metadata ? (
-          <Section host={host} resetKey={row.pool}>
+          <Section resetKey={resetKey}>
             <MetadataView object={row.pool as unknown as MachinePool} cluster={cluster} links={links} />
           </Section>
         ) : null}
         <MachinePoolSections
           details={details}
           row={row}
-          host={host}
           links={links}
           place={true}
           providers={{ lines: providersLines(providers), readOnce: readOnceAt(providers) }}
+          reads={reads}
         />
       </ErrorBoundary>
     </div>
@@ -917,19 +919,15 @@ export const SourcedMachinePoolView = observer(
   },
 );
 
-export interface MachinePoolPanelProps
-  extends Renderer.Component.KubeObjectDetailsProps<MachinePool>,
-    Omit<ViewHost, "extension"> {
-  readonly extension: Renderer.LensExtension;
-}
+export type MachinePoolPanelProps = Renderer.Component.KubeObjectDetailsProps<MachinePool> & ViewHost;
 
 // The panel in the details of the host (SPEC-0004, P16, S5): the same content, after the metadata of the host, without
 // them. It reads the namespace and the name of the object that the host hands it, and shows the pool from its reads,
-// never that object, which the host follows only while a subscription of its own covers its namespace. Its references
-// to the views of the extension open them with the navigation of the extension, so the details of the host close as
-// they open.
+// never that object, since it also reads the Cluster, the Machines and the objects of a provider of the pool. Its
+// references to the views of the extension open them with the navigation of the extension, so the details of the host
+// close as they open.
 export const MachinePoolPanel = observer(({ object, ...props }: MachinePoolPanelProps) => {
-  const { extension, openCluster, openTree, openMachine, openMachines } = props;
+  const { openCluster, openTree, openMachine, openMachines } = props;
   const { openMachinePool, openMachinePools, openOwnedMachines } = props;
 
   return (
@@ -937,7 +935,6 @@ export const MachinePoolPanel = observer(({ object, ...props }: MachinePoolPanel
       namespace={object.getNs() ?? ""}
       name={object.getName()}
       host={{
-        extension,
         openCluster,
         openTree,
         openMachine,

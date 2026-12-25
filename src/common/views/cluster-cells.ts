@@ -80,12 +80,7 @@ export function countIn(count: number, unit: CountedUnit): string {
 // how it is not given, the read of its kind still loading, held back or not read; undefined for a Cluster with no
 // control plane reference.
 export type ControlPlaneOfRow =
-  | { readonly object: KubeObjectData }
-  | "given"
-  | "pending"
-  | "held"
-  | "not-read"
-  | undefined;
+  { readonly object: KubeObjectData } | "given" | "pending" | "held" | "not-read" | undefined;
 
 const KUBEADM_CONTROL_PLANE = { apiGroup: "controlplane.cluster.x-k8s.io", kind: "KubeadmControlPlane" } as const;
 

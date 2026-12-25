@@ -6,10 +6,10 @@
 // The state of the reads of a page (SPEC-0004, P19, P25, P26, P34), as pure functions of what the adapters of its
 // stores tell it: the start of each load, with its namespaces and whether a refresh of the view started it (SPEC-0005,
 // P23), each failure of a load and of the reload after a 410, the end of each load, with whether it read its
-// namespaces over the whole cluster and whether the host follows it, a load that the host aborts, and a reload that a
-// store starts on its own. From these, the page knows which namespaces of each kind are loaded, which kinds it holds
-// back and where, and what it says: Restricted, Partial, Failed, a refresh that failed, and a list that the host reads
-// once and does not follow.
+// namespaces over the whole cluster and whether the host follows it, a load that the host aborts, and the end of the
+// failures of a reload, once the store has read again what it could not. From these, the page knows which namespaces of
+// each kind are loaded, which kinds it holds back and where, and what it says: Restricted, Partial, Failed, a refresh
+// that failed, and a list that the host reads once and does not follow.
 //
 // A failure is told from the code of its answer, never from a text: the client of the host throws the `Status` of
 // Kubernetes itself for a refused read, whose `code` is 403, and the store hands it on as the cause of its failure.
@@ -143,11 +143,9 @@ export interface KindReads {
   // in a failure, until a load of the kind ends with no failure (P25).
   readonly loadHold: Hold | undefined;
   // A refresh that failed, the reload of a watch after a 410, holds the kind back in the namespaces of its last load,
-  // until a load of the kind ends, or a reload that the store starts itself reports no failure (P25, P26). A refresh
-  // never turns the hold of a load into its own: a reload never covers a namespace whose list failed.
+  // until a load of the kind ends, or the reload, which the store tries again on its own, works (P25, P26). The two
+  // holds are apart: the reload of a watch, whether it fails or works, leaves the hold of a load as it is.
   readonly refreshHold: Hold | undefined;
-  // A reload that the store started on its own, while no load of the page ran, with the failures it reported.
-  readonly reload: { readonly failures: readonly ReadFailure[] } | undefined;
 }
 
 export interface ReadsState {
@@ -178,8 +176,8 @@ export type ReadEvent =
     }
   | { readonly type: "load-aborted"; readonly kind: string; readonly id: number }
   | { readonly type: "refresh-failed"; readonly kind: string; readonly failure: ReadFailure; readonly at: number }
-  | { readonly type: "reload-started"; readonly kind: string }
-  | { readonly type: "reload-ended"; readonly kind: string }
+  // The reload of a watch, which had failed, worked when the store tried it again (P25).
+  | { readonly type: "refresh-recovered"; readonly kind: string }
   // The stores of the page, by their keys, when the set changes.
   | { readonly type: "stores-changed"; readonly kinds: readonly string[] }
   | { readonly type: "filter-changed"; readonly namespaces: readonly string[]; readonly selectedAll: boolean };
@@ -193,7 +191,6 @@ const NO_KIND_READS: KindReads = {
   last: undefined,
   loadHold: undefined,
   refreshHold: undefined,
-  reload: undefined,
 };
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -308,7 +305,6 @@ function endLoad(state: ReadsState, event: Extract<ReadEvent, { type: "load-ende
 function refreshFailed(state: ReadsState, kind: string, failure: ReadFailure, at: number): ReadsState {
   return withKind(state, kind, (reads) => ({
     ...reads,
-    reload: reads.reload && { failures: [...reads.reload.failures, failure] },
     refreshHold: {
       namespaces: unique([...(reads.refreshHold?.namespaces ?? []), ...(reads.last?.namespaces ?? [])]),
       failures: withAnswers(reads.refreshHold?.failures ?? [], [failure]),
@@ -344,23 +340,15 @@ export function reduceReads(state: ReadsState, event: ReadEvent): ReadsState {
       }));
     case "refresh-failed":
       return refreshFailed(state, event.kind, event.failure, event.at);
-    case "reload-started":
-      // A run of `isLoading` during a load of the page is that load.
-      return withKind(state, event.kind, (reads) =>
-        reads.running.length > 0 || reads.reload !== undefined ? reads : { ...reads, reload: { failures: [] } },
-      );
-    case "reload-ended":
-      return withKind(state, event.kind, (reads) => {
-        if (reads.reload === undefined) return reads;
-        // A reload that the store started on its own and that reported no failure read again what a refresh could not:
-        // it releases the hold of that refresh and ends its notice (P25). It never releases the hold of a load: the
-        // store watches no namespace whose list failed, so a reload never reads it again.
-        return {
-          ...reads,
-          reload: undefined,
-          refreshHold: reads.reload.failures.length === 0 ? undefined : reads.refreshHold,
-        };
-      });
+    case "refresh-recovered":
+      // The reload read again what it could not: it releases the hold of that refresh and ends its notice (P25). It
+      // does not release the hold of a load: the adapter follows only the errors of its own subscription, and that of
+      // a load is none of them. So a namespace that the frame listed before, and whose list then failed in a load,
+      // stays held back even after a reload of its watch has read it, until a load of the kind ends with no failure
+      // (P25; SPEC-0004, "Notes and deviations").
+      return kindOf(state, event.kind).refreshHold === undefined
+        ? state
+        : withKind(state, event.kind, (reads) => ({ ...reads, refreshHold: undefined }));
     case "stores-changed":
       // A store that leaves the set of the page loses what it loaded: when it comes back, the objects of its
       // namespaces, which nothing has watched meanwhile, wait for its next load (P19).
@@ -666,23 +654,33 @@ function providersNotice(at: number): Notice {
   };
 }
 
+// What the notice of the Clusters over a tree says of the Cluster under it: the store of the host keeps its objects when
+// the reload of its watch fails (freelens:packages/core/src/common/k8s-api/kube-object.store.ts:813-847, at v2.2.0).
+const CLUSTER_OF_THE_TREE_KEPT = "The tree shows its Cluster as it was last read.";
+
 // The notices that the tree of a Cluster shows above it (SPEC-0005, P19, "Partial", "A refresh that failed"): one for
 // each kind that it reads and holds back, after a load or a refresh that failed, with the message of each answer, the
 // permission it takes, the nodes it leaves unread and the inputs of the model it leaves out, and the one of a read of
-// the providers that the host does not follow (SPEC-0006, P20). The Clusters are said in the place of the tree.
+// the providers that the host does not follow (SPEC-0006, P20). The Clusters are said in the place of the tree while
+// the page shows none; a refresh of them that failed and left the tree there, `treeShown`, is said above it.
 export function treeNotices(
   state: ReadsState,
   kinds: readonly (KindDescriptor & { readonly key: string })[],
   providers?: ProvidersObjects,
+  treeShown = false,
 ): Notice[] {
   const once = readOnceAt(providers);
+  const noticeOf = (descriptor: KindDescriptor & { readonly key: string }): Notice | undefined => {
+    const reads = kindOf(state, descriptor.key);
+
+    if (descriptor.feeds !== "rows") return contextNotice(descriptor, reads, treeLines(descriptor));
+    if (!treeShown || reads.refreshHold === undefined) return undefined;
+    return contextNotice(descriptor, reads, [CLUSTER_OF_THE_TREE_KEPT]);
+  };
 
   return [
     ...kinds.flatMap((descriptor) => {
-      const notice =
-        descriptor.feeds === "rows"
-          ? undefined
-          : contextNotice(descriptor, kindOf(state, descriptor.key), treeLines(descriptor));
+      const notice = noticeOf(descriptor);
 
       return notice === undefined ? [] : [notice];
     }),

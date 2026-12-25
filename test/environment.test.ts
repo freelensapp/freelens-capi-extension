@@ -88,6 +88,7 @@ import {
   isTime,
   KAMAJI_RESOURCES,
   PROBE_TIME_WORDS,
+  REMEDIATION_TIME_WORDS,
   readFixtureSet,
   roundTripDifferences,
   secondsBetween,
@@ -143,6 +144,7 @@ import {
   s7ClusterWithNoReference,
 } from "../e2e/scripts/manifests.mts";
 import { kubernetesMinor, PINS_FILE, parsePins, parseWorkflowPins, readPins } from "../e2e/scripts/pins.mts";
+import { FREELENS_RELEASE } from "../e2e/scripts/pre-review-report.mts";
 import { isKamajiState, PENDING_SETS, SET_STATES, statesOf } from "../e2e/scripts/sets.mts";
 import {
   changedFiles,
@@ -171,6 +173,7 @@ import {
   selects,
 } from "../e2e/scripts/states.mts";
 import { parseDocuments, plainAllowed, stringifyDocuments } from "../e2e/scripts/yaml.mts";
+import { REAL_PROJECT_SESSIONS } from "../vitest.integration.config";
 
 import type {
   CapturesTier,
@@ -1498,6 +1501,9 @@ describe("the command line", () => {
     [["capture", "constructor"], /constructor is not a state of the fixtures that the scripts capture/],
     [["capture", "machine-pool-without-machines"], /is not a state of the fixtures that the scripts capture/],
     [["capture", "machine-states"], /is not a state of the fixtures that the scripts capture/],
+    [["capture", "control-plane-remediating"], /is not a state of the fixtures that the scripts capture/],
+    [["capture", "control-plane-single"], /is not a state of the fixtures that the scripts capture/],
+    [["capture", "control-plane-external-etcd"], /is not a state of the fixtures that the scripts capture/],
     [["fixtures-up", "toString"], /toString is not a state of the fixtures: /],
     [["fixtures-down", "paused", "all"], /all is not a state of the fixtures/],
   ])("refuses %j", (argv, error) => {
@@ -2431,7 +2437,13 @@ describe("the states of the fixtures", () => {
   });
 
   it("hold with no capture the sets written by hand alone, which a capture of every state leaves out", () => {
-    expect(HAND_WRITTEN_STATES).toEqual(["machine-pool-without-machines", "machine-states"]);
+    expect(HAND_WRITTEN_STATES).toEqual([
+      "machine-pool-without-machines",
+      "machine-states",
+      "control-plane-remediating",
+      "control-plane-single",
+      "control-plane-external-etcd",
+    ]);
     expect(FIXTURE_STATES.filter((state) => !state.capture).map((state) => state.name)).toEqual(HAND_WRITTEN_STATES);
     for (const name of HAND_WRITTEN_STATES) {
       expect(statesOf(["all"]).map((state) => state.name)).toContain(name);
@@ -4505,6 +4517,77 @@ describe("the time of the start of a drain inside the messages of core (SPEC-000
     expect(
       JSON.stringify(plan.status).split(`${DRAIN_TIME_WORDS[0]}${shiftTime(deletion.nodeDrainStartTime, 86_400)}):`),
     ).toHaveLength(4);
+  });
+});
+
+describe("the time of a remediation inside the annotation of the Machine that replaced the remediated one (SPEC-0011, P16)", () => {
+  const remediated = "workload-control-plane-x";
+  const at = "2025-12-31T23:50:30Z";
+  const annotation = (time: string) =>
+    `{"machine":"${remediated}",${REMEDIATION_TIME_WORDS[0]}${time}","retryCount":0}`;
+  const KEY = "controlplane.cluster.x-k8s.io/remediation-for";
+  const machine = (): KubeObject =>
+    fixtureObject("Machine", "workload-control-plane-y", undefined, {
+      metadata: { name: "workload-control-plane-y", annotations: { [KEY]: annotation(at) } },
+    });
+
+  it("moves with a shift as the time of the field that the control plane repeats it in", () => {
+    const moved = shiftTimes(machine(), 3600);
+
+    expect(moved.metadata.annotations?.[KEY]).toBe(annotation("2026-01-01T00:50:30Z"));
+    expect(JSON.parse(moved.metadata.annotations?.[KEY] as string)).toEqual({
+      machine: remediated,
+      timestamp: shiftTime(at, 3600),
+      retryCount: 0,
+    });
+    expect(shiftTimes(moved, -3600)).toEqual(machine());
+    expect(timesInsideText(machine())).toEqual([]);
+  });
+
+  it("leaves a time after any other words where it is, which is still a time inside a text", () => {
+    for (const text of [
+      `{"machine":"${remediated}","time":"${at}","retryCount":0}`,
+      `{"machine":"${remediated}", "timestamp": "${at}"}`,
+      // A date that does not exist is no time, after the words of a remediation either.
+      `{${REMEDIATION_TIME_WORDS[0]}2026-02-30T00:00:00Z"}`,
+    ]) {
+      const object = { metadata: { annotations: { [KEY]: text } } };
+
+      expect(timesInsideText(object), text).toEqual([`.metadata.annotations.${KEY}`]);
+      expect(shiftTimes(object, 60).metadata.annotations[KEY], text).toBe(text);
+    }
+  });
+
+  it("is the one time inside a text of the set of a control plane that defers a remediation, and moves with its last remediation", () => {
+    const objects = readFixtureSet(join(root, FIXTURES_FOLDER, "control-plane-remediating"));
+    // Every string of the set that holds the words, wherever it is.
+    const strings = (value: unknown): string[] =>
+      typeof value === "string"
+        ? [value]
+        : Array.isArray(value)
+          ? value.flatMap(strings)
+          : value !== null && typeof value === "object"
+            ? Object.values(value).flatMap(strings)
+            : [];
+    const holders = objects.filter((object) =>
+      strings(object).some((text) => text.includes(REMEDIATION_TIME_WORDS[0])),
+    );
+
+    expect(holders.map((object) => `${object.kind} ${object.metadata.name}`)).toEqual([
+      "Machine freelens-capi-control-plane-remediating-r8m2q-v5j8k",
+    ]);
+
+    const [replacement] = holders;
+    const controlPlane = objects.find((object) => object.kind === "KubeadmControlPlane") as KubeObject;
+    const last = (controlPlane.status as { lastRemediation: { time: string } }).lastRemediation;
+    const value = (object: KubeObject) => JSON.parse(object.metadata.annotations?.[KEY] as string).timestamp;
+
+    expect(value(replacement)).toBe(last.time);
+    expect(value(shiftTimes(replacement, 86_400))).toBe(shiftTime(last.time, 86_400));
+    expect(
+      (shiftTimes(controlPlane, 86_400).status as typeof controlPlane.status & { lastRemediation: { time: string } })
+        .lastRemediation.time,
+    ).toBe(shiftTime(last.time, 86_400));
   });
 });
 
@@ -7050,8 +7133,8 @@ describe("the workflow of the pass before a milestone review (SPEC-0007, P4)", (
     ],
     [
       "another release of Freelens",
-      (text: string) => text.replace("freelens_version: v2.1.0", "freelens_version: v2.2.0"),
-      /it walks Freelens v2\.2\.0, not v2\.1\.0/,
+      (text: string) => text.replace("freelens_version: v2.2.0", "freelens_version: v2.3.0"),
+      /it walks Freelens v2\.3\.0, not v2\.2\.0/,
     ],
     [
       "a kind of its own",
@@ -7262,6 +7345,20 @@ const GATED_WORKFLOWS: Readonly<Record<string, { time: string; held: string }>> 
   "integration-tests.yaml": { time: "47 6", held: "test-integration" },
   "test-environment.yaml": { time: "17 7", held: "fixtures" },
 };
+
+// The folder of the sessions of the integration tests, which the paths of a workflow name file by file.
+const SESSIONS_FOLDER = "integration/__tests__";
+
+// A file of that folder and those that it imports from it, through what they import in turn. The rest of what a session
+// imports is in folders that the paths of the workflow name whole.
+function withImports(file: string, found = new Set<string>()): Set<string> {
+  if (found.has(file)) return found;
+  found.add(file);
+  for (const [, name] of readFileSync(join(root, file), "utf8").matchAll(/ from "\.\/([^"]+)";$/gm)) {
+    withImports(`${SESSIONS_FOLDER}/${name}.ts`, found);
+  }
+  return found;
+}
 
 // The commit and the id of the run of the cases of the gate.
 const GATE_COMMIT = "0123456789abcdef0123456789abcdef01234567";
@@ -7491,6 +7588,87 @@ function requiredCheckProblems(text: string): string[] {
   return problems;
 }
 
+// The places that name the release of Freelens that the extension supports: the matrices of the integration tests and
+// of the real project (SPEC-0004, P33), the workflow of the pass (SPEC-0007, P17), `engines.freelens` of the manifest
+// and `FREELENS_RELEASE`, the release of the pass, against which the others are read.
+interface ReleasePlaces {
+  readonly workflows: Readonly<Record<string, string>>;
+  readonly engine: string;
+  readonly release: string;
+}
+
+// The places that name another release, or more than the one.
+function releaseProblems({ workflows, engine, release }: ReleasePlaces): string[] {
+  const problems: string[] = [];
+
+  for (const [name, text] of Object.entries(workflows)) {
+    const named = [...text.matchAll(/^ *(?:- )?freelens_version: *(\S.*)$/gm)].map(([, version]) => version).join(", ");
+
+    if (named !== release) problems.push(`${name} names Freelens ${named || "of no release"}, not ${release}`);
+  }
+  if (engine !== `^${release.slice(1)}`) problems.push(`engines.freelens is ${engine}, not ^${release.slice(1)}`);
+  return problems;
+}
+
+describe("the release of Freelens that the extension supports", () => {
+  const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { engines: { freelens: string } };
+  const places: ReleasePlaces = {
+    workflows: Object.fromEntries(
+      ["integration-tests.yaml", "pre-review.yaml", "test-environment.yaml"].map((name) => [
+        name,
+        readFileSync(join(root, ".github/workflows", name), "utf8"),
+      ]),
+    ),
+    engine: manifest.engines.freelens,
+    release: FREELENS_RELEASE,
+  };
+  const entry = `freelens_version: ${FREELENS_RELEASE}\n`;
+  // The places with the entry of one workflow changed.
+  const changing = (name: string, to: string): ReleasePlaces => ({
+    ...places,
+    workflows: { ...places.workflows, [name]: places.workflows[name].replace(entry, to) },
+  });
+
+  it("is one in the three workflows, in the pass and in engines.freelens", () => {
+    expect(releaseProblems(places)).toEqual([]);
+  });
+
+  it.each([
+    [
+      "another release in the matrix of the integration tests",
+      changing("integration-tests.yaml", "freelens_version: v2.1.0\n"),
+      [`integration-tests.yaml names Freelens v2.1.0, not ${FREELENS_RELEASE}`],
+    ],
+    [
+      "a second release in the matrix of the real project",
+      changing("test-environment.yaml", `${entry}          - freelens_version: v2.1.0\n`),
+      [`test-environment.yaml names Freelens ${FREELENS_RELEASE}, v2.1.0, not ${FREELENS_RELEASE}`],
+    ],
+    [
+      "no release in the workflow of the pass",
+      changing("pre-review.yaml", "\n"),
+      [`pre-review.yaml names Freelens of no release, not ${FREELENS_RELEASE}`],
+    ],
+    [
+      "another engine",
+      { ...places, engine: "^2.1.0" },
+      [`engines.freelens is ^2.1.0, not ^${FREELENS_RELEASE.slice(1)}`],
+    ],
+    [
+      "another release of the pass",
+      { ...places, release: "v2.1.0" },
+      [
+        `integration-tests.yaml names Freelens ${FREELENS_RELEASE}, not v2.1.0`,
+        `pre-review.yaml names Freelens ${FREELENS_RELEASE}, not v2.1.0`,
+        `test-environment.yaml names Freelens ${FREELENS_RELEASE}, not v2.1.0`,
+        `engines.freelens is ^${FREELENS_RELEASE.slice(1)}, not ^2.1.0`,
+      ],
+    ],
+  ])("is not one with %s", (_case, changed, problems) => {
+    expect(releaseProblems(changed)).toEqual(problems);
+  });
+});
+
 // A case of the gate: the event of the run, the days of the entry that started it, none in a run that names no entry,
 // and what the `gh` of the test does; then whether the gate lets the rest run, whether it asked `gh`, and what it says.
 type GateCase = [string, { event: string; days?: string; gh: string }, { run: string; asked: boolean; says: string }];
@@ -7552,6 +7730,13 @@ describe("the workflows of the long suites", () => {
     expect(workflowKeys(jobs.get("real-project")?.block ?? []).get("if")?.value).toBe(
       "${{ needs.night.outputs.run == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}",
     );
+  });
+
+  it("start the test environment on a pull request that changes a session of the real tier or a file that one imports from the folder of the sessions, and name no other file of it", () => {
+    const named = [...workflowOf("test-environment.yaml").matchAll(/^ {6}- (integration\/__tests__\/\S+)$/gm)];
+    const imported = new Set(REAL_PROJECT_SESSIONS.flatMap((session) => [...withImports(session)]));
+
+    expect(named.map(([, path]) => path).sort()).toEqual([...imported].sort());
   });
 
   it("gate the runs of their schedule by the commit: two entries at one hour, that of every day but Monday and that of Monday, a first job that may read the runs and nothing else, that job and its step under no condition, its script a literal block, given the token and the entry that started the run, every other job needing that job and reading what it decided, the job that it holds back running when it says so and on no other condition, no job that lets the run pass when it fails, and no defaults for the steps, of the workflow or of a job", () => {

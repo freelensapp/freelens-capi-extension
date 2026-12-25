@@ -19,12 +19,13 @@ export const extensionName = "@freelensapp/capi-extension";
 export const ROOT_ENTRY = "cluster-api";
 
 // The test id of the sidebar of the frame of a cluster, which the host draws on its element
-// (freelens:packages/core/src/renderer/components/layout/sidebar.tsx:51): the helpers wait for it as a frame starts,
-// and the walk of the pass reads the entries of the extension in it.
+// (freelens:packages/core/src/renderer/components/layout/sidebar.tsx:52 at v2.2.0): the helpers wait for it as a frame
+// starts, and the walk of the pass reads the entries of the extension in it.
 export const CLUSTER_SIDEBAR = "cluster-sidebar";
 
 // The name of an extension as the host writes it in the address of its pages and in the ids of its entries of the
-// sidebar: without its `@`, and with `--` for its `/` (freelens:packages/core/src/extensions/lens-extension.ts:125-127).
+// sidebar: without its `@`, and with `--` for its `/`
+// (freelens:packages/core/src/extensions/lens-extension.ts:128-130 at v2.2.0).
 function sanitizedName(extension: string): string {
   return extension.replace("@", "").replace("/", "--");
 }
@@ -34,7 +35,7 @@ function sanitizedName(extension: string): string {
  * `/extension/<name>/<pageId>`, with the `@` of the name of the extension
  * dropped and its `/` turned into `--`, as the host makes it
  * (freelens:packages/core/src/renderer/routes/for-extension.ts:11-15;
- * freelens:packages/core/src/extensions/lens-extension.ts:125-127).
+ * freelens:packages/core/src/extensions/lens-extension.ts:128-130, at v2.2.0).
  */
 export function extensionPageAddress(pageId: string, extension = extensionName): string {
   return `/extension/${sanitizedName(extension)}/${pageId}`;
@@ -45,13 +46,13 @@ export function extensionPageAddress(pageId: string, extension = extensionName):
  * for before it opens an address there: for a page of the extension, the root
  * entry of the extension, `sidebar-item-`, the name of the extension and the
  * id of the entry, as the host makes it
- * (freelens:packages/core/src/renderer/components/layout/extension-sidebar-item-registrator.injectable.tsx:46-48;
- * freelens:packages/core/src/extensions/lens-extension.ts:137-139), which the
- * host shows under the condition that enables the pages of the extension in
- * the frame (the same file, line 65;
- * freelens:packages/core/src/renderer/routes/extension-route-registrator.injectable.tsx:44-54);
- * none for any other address, such as a list of the host or a page of another
- * extension.
+ * (freelens:packages/core/src/renderer/components/layout/extension-sidebar-item-registrator.injectable.tsx:57-59;
+ * freelens:packages/core/src/extensions/lens-extension.ts:140-142, at v2.2.0),
+ * which the host shows under the condition that enables the pages of the
+ * extension in the frame (the first of those files, line 77;
+ * freelens:packages/core/src/renderer/routes/extension-route-registrator.injectable.tsx:45-55,
+ * at v2.2.0); none for any other address, such as a list of the host or a page
+ * of another extension.
  */
 export function entryBeforeOpening(address: string): string | undefined {
   const path = address.replace(/[?#].*$/, "");

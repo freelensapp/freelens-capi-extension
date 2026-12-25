@@ -571,6 +571,24 @@ describe("the sections of the details", () => {
     expect(failures[0].load?.failures).toEqual([failure]);
     expect(readFailuresOf(reads, [descriptorOf("machines")], "freelens-capi-paused")).toEqual([]);
   });
+
+  it("leave out a load of the Clusters that failed, which was that of another namespace, and name a refresh of them that failed, after which their store keeps the Cluster (P25, P26)", () => {
+    const objects = objectsOfStates(["healthy"]);
+    const failure = { refused: false, message: "the list after the watch expired failed" };
+    const load = readsOf(objects, { failures: { clusters: [failure] } });
+    const both = readsOf(objects, { failures: { clusters: [failure] }, refreshes: { clusters: failure } });
+    const of = (reads: ReturnType<typeof readsOf>) =>
+      readFailuresOf(reads, [descriptorOf("clusters")], "freelens-capi-healthy");
+
+    expect(of(load)).toEqual([]);
+    expect(of(both)).toEqual([
+      {
+        descriptor: descriptorOf("clusters"),
+        load: undefined,
+        refresh: { namespaces: ["freelens-capi-healthy"], failures: [failure], at: CAPTURE + 60_000 },
+      },
+    ]);
+  });
 });
 
 // The section Control plane of the Kamaji Clusters (SPEC-0028, P10 to P12): its counters in the unit of what it counts,

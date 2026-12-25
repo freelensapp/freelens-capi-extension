@@ -26,9 +26,10 @@ import {
 } from "../../../test/host-stores";
 import { withoutProvidersRead } from "../../../test/provider-sources";
 import { hostObjects, objectsOfStates, sourceOf } from "../../../test/view-sources";
+import { readFailuresOf } from "../../common/views/cluster-details";
 import { buildTree, indexTree } from "../../common/views/cluster-tree";
 import { machinePoolRowOf, machineRowOf, StatusMemo } from "../../common/views/context";
-import { namespaceRead } from "../../common/views/read-state";
+import { namespaceRead, treeNotices } from "../../common/views/read-state";
 import * as references from "../../common/views/references";
 import { ClusterStore } from "../api/cluster/cluster-v1beta2";
 import {
@@ -58,8 +59,6 @@ import { publishPageSource } from "./cluster-source";
 import { storeKey } from "./page-reads";
 import { ProviderObjectStore } from "./provider-object-store";
 
-import type { Renderer as Sdk } from "@freelensapp/extensions";
-
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { HostObject } from "../../../test/host-stores";
 import type { MachineObject, MachinePoolObject } from "../../common/status/index";
@@ -75,8 +74,6 @@ import type { ViewKinds } from "./cluster-namespace-read";
 // view closes; the view shows its Cluster from its own store; the effect run twice leaves one read running; and a
 // failure of the read gives the state of the view alone.
 
-const EXTENSION = new Renderer.LensExtension({ name: "@freelensapp/capi-extension" }) as unknown as Sdk.LensExtension;
-
 const NAMESPACE = "freelens-capi-healthy";
 const NAME = "freelens-capi-healthy";
 
@@ -84,6 +81,9 @@ interface OwnStore {
   readonly api: { readonly apiBase: string; readonly kind: string };
   readonly loadAll: ReturnType<typeof vi.fn>;
   readonly subscribe: ReturnType<typeof vi.fn>;
+  // The reload of a watch of the store, which fails, and which works when the store tries it again.
+  failReload(error: Error): void;
+  recoverReload(): void;
 }
 
 // The objects that the stores of the extension's own class read of the cluster, by the base of their API, with the
@@ -118,7 +118,6 @@ function own(namespace = NAMESPACE, name = NAME) {
       namespace={namespace}
       name={name}
       host={{
-        extension: EXTENSION,
         openCluster: vi.fn(),
         openTree: vi.fn(),
         openMachine: vi.fn(),
@@ -301,7 +300,6 @@ describe("a view of one Cluster whose namespace the page does not read (P31)", (
     view(
       <ClusterPanel
         object={objects.find((object) => object.kind === "Cluster") as unknown as Cluster}
-        extension={EXTENSION}
         openCluster={vi.fn()}
         openTree={vi.fn()}
         openMachine={vi.fn()}
@@ -331,7 +329,6 @@ describe("a view of one Cluster whose namespace the page does not read (P31)", (
     view(
       <ClusterPanel
         object={objects.find((object) => object.kind === "Cluster") as unknown as Cluster}
-        extension={EXTENSION}
         openCluster={vi.fn()}
         openTree={vi.fn()}
         openMachine={vi.fn()}
@@ -502,7 +499,6 @@ describe("the kinds of a view of one Cluster (SPEC-0005, P6)", () => {
     view(
       <ClusterPanel
         object={objectsOfStates(["healthy"]).find((object) => object.kind === "Cluster") as unknown as Cluster}
-        extension={EXTENSION}
         openCluster={vi.fn()}
         openTree={vi.fn()}
         openMachine={vi.fn()}
@@ -548,7 +544,6 @@ describe("the kinds of a view of one Cluster (SPEC-0005, P6)", () => {
     view(
       <ClusterPanel
         object={hostObjects(objects).find((object) => object.kind === "Cluster") as unknown as Cluster}
-        extension={EXTENSION}
         openCluster={vi.fn()}
         openTree={vi.fn()}
         openMachine={vi.fn()}
@@ -1077,6 +1072,33 @@ describe("the references that the read of the tree follows, those by which the t
       stop();
     },
   );
+});
+
+describe("a reload that a store of the view starts on its own (SPEC-0004, P25; SPEC-0005, P23)", () => {
+  it("holds its kind back, with its notice, while it fails, and gives the kind again once it works", async () => {
+    serveTree(objectsOfStates(["healthy"]));
+
+    const read = new ClusterNamespaceRead(NAMESPACE, NAME, TREE_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+
+    const machines = byKind(read).get("Machine") as OwnStore;
+    const key = read.kinds().find((kind) => kind.kind === "Machine")?.key ?? "";
+
+    expect(namespaceRead(read.reads, key, NAMESPACE).state).toBe("read");
+
+    act(() => machines.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })));
+    expect(namespaceRead(read.reads, key, NAMESPACE).state).toBe("held");
+    expect(treeNotices(read.reads, read.kinds())).toMatchObject([
+      { title: "The Machines could not be read again, at {time}", messages: ["Failed to load: socket hang up"] },
+    ]);
+
+    act(() => machines.recoverReload());
+    expect(namespaceRead(read.reads, key, NAMESPACE).state).toBe("read");
+    expect(treeNotices(read.reads, read.kinds())).toEqual([]);
+    stop();
+  });
 });
 
 describe("the refresh of the tree (SPEC-0005, P23)", () => {
@@ -2773,6 +2795,42 @@ describe("the read of one MachinePool outside the namespaces of the filter (SPEC
       expect(store.subscribe, kind).toHaveBeenCalledTimes(1);
       expect(store.subscribe.mock.calls[0][0].abortController.signal.aborted, kind).toBe(false);
     }
+    stop();
+  });
+
+  it("keeps its pool while a reload of the watch of the MachinePools fails, its kind held back, says it as the view of the pool does, and releases the kind once the reload works (SPEC-0004, P25)", async () => {
+    servePool(SET);
+
+    const read = new ClusterNamespaceRead(STATE, POOL_NAME, MACHINE_POOL_VIEW_KINDS);
+    const stop = read.start();
+
+    await settle();
+
+    const pools = byKind(read).get("MachinePool") as OwnStore;
+    const { key = "" } = read.machinePools();
+    // What the view of the pool says of its reads, by the function that it calls.
+    const failures = () => readFailuresOf(read.reads, read.kinds(), STATE);
+
+    expect(namespaceRead(read.reads, key, STATE).state).toBe("read");
+    expect(failures()).toEqual([]);
+
+    act(() => pools.failReload(new Error("Failed to load", { cause: new Error("socket hang up") })));
+    expect(namespaceRead(read.reads, key, STATE).state).toBe("held");
+    expect(failures()).toMatchObject([
+      {
+        descriptor: { kind: "MachinePool", feeds: "rows" },
+        load: undefined,
+        refresh: { failures: [{ refused: false, message: "Failed to load: socket hang up" }], at: CAPTURE },
+      },
+    ]);
+    // The store keeps the pool, so the read goes on with what the pool names.
+    expect(names(read.machinePools().items)).toEqual([POOL_NAME]);
+    expect(read.clusterNameOf(STATE, POOL_NAME)).toBe(STATE);
+    expect([...read.providerObjects().keys()]).toEqual([DEV_POOL]);
+
+    act(() => pools.recoverReload());
+    expect(namespaceRead(read.reads, key, STATE).state).toBe("read");
+    expect(failures()).toEqual([]);
     stop();
   });
 

@@ -649,7 +649,6 @@ const MachinesList = observer(({ machineStore, details, cluster, owner, extensio
   // the frame (P2).
   const openMachines = (namespace: string, name: string) => cluster?.set(detailsAddressOf(namespace, name));
   const host: ViewHost = {
-    extension,
     openCluster,
     openTree,
     openMachine: openDetails,
