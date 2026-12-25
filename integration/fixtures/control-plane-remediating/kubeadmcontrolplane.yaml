@@ -128,13 +128,13 @@ status:
     reason: NotScalingDown
     status: "False"
     type: ScalingDown
-  - lastTransitionTime: "2025-12-31T23:51:01Z"
+  - lastTransitionTime: "2025-12-31T23:51:02Z"
     message: ""
     observedGeneration: 1
     reason: NotScalingUp
     status: "False"
     type: ScalingUp
-  - lastTransitionTime: "2025-12-31T23:51:03Z"
+  - lastTransitionTime: "2025-12-31T23:51:36Z"
     message: |-
       * Machine freelens-capi-control-plane-remediating-r8m2q-v5j8k:
         * HealthCheckSucceeded:
@@ -169,7 +169,7 @@ status:
   deprecated:
     v1beta1:
       conditions:
-      - lastTransitionTime: "2025-12-31T23:50:01Z"
+      - lastTransitionTime: "2025-12-31T23:51:02Z"
         message: Rolling 2 replicas with outdated spec (1 replicas up to date)
         reason: RollingUpdateInProgress
         severity: Warning
@@ -197,12 +197,12 @@ status:
         status: "True"
         type: MachinesCreated
       - lastTransitionTime: "2025-12-31T23:56:37Z"
-        message: Condition APIServerPodHealthy on Machine is reporting status False with reason Failed for more than 5m0s
+        message: 2 of 3 completed
         reason: UnhealthyMachine @ Machine/freelens-capi-control-plane-remediating-r8m2q-v5j8k
         severity: Warning
         status: "False"
         type: MachinesReady
-      - lastTransitionTime: "2025-12-31T23:50:01Z"
+      - lastTransitionTime: "2025-12-31T23:51:02Z"
         message: Rolling 2 replicas with outdated spec (1 replicas up to date)
         reason: RollingUpdateInProgress
         severity: Warning

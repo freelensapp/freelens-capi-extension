@@ -44,7 +44,7 @@ the time of the set. It changes the objects so:
 - The class adds one condition of a Node to the health check of its control
   plane, `NetworkUnavailable` `True` for 300 seconds, beside the checks of
   `Ready`; the topology writes the MachineHealthCheck of the control plane from
-  it (`exp/topology/scope/blueprint.go:99-115`), so that MachineHealthCheck
+  it (`exp/topology/scope/blueprint.go:117-143`), so that MachineHealthCheck
   carries it too. The condition is none of those that `NodeHealthy` of a
   Machine summarizes, `Ready` and the three pressures
   (`core/reconcilers/machine/machine_controller_status.go:440-470`).
@@ -77,7 +77,7 @@ the time of the set. It changes the objects so:
   (`kcp/remediation.go:226-243`) with the same status, which keeps its time
   (`util/conditions/setter.go:99-110`). The deprecated `OwnerRemediated` is
   `False` `WaitingForRemediation`, a warning, with the same words
-  (`kcp/remediation.go:233`), written in the reconcile of the control plane
+  (`kcp/remediation.go:234`), written in the reconcile of the control plane
   that aggregates its deprecated `MachinesReady`, in the same second
   (`kcp/kubeadmcontrolplane_controller.go:482`, `515`).
 - `Ready` is `False` `NotReady`, the message of `HealthCheckSucceeded` under
@@ -89,7 +89,7 @@ the time of the set. It changes the objects so:
   of its summary that is a warning
   (`core/reconcilers/machine/machine_controller.go:331-347`).
 - The Machine is not deleted: the control plane returns before the deletion
-  of a remediation (`kcp/remediation.go:241`).
+  of a remediation (`kcp/remediation.go:242`).
 
 ## The MachineHealthCheck
 
@@ -118,10 +118,14 @@ the time of the set. It changes the objects so:
   which count the Nodes whose `Ready` is `True` (`kcp/status.go:93-107`);
   `MachinesReady` `False`, a warning, the reason of
   the deprecated `Ready` of the Machine with the kind and the name of the
-  Machine, `UnhealthyNode @ Machine/...`, and its message
+  Machine, `UnhealthyNode @ Machine/...`, and the message "0 of 1 completed":
+  an aggregate of the deprecated conditions counts the Machines that are ready
+  and never repeats the words of one
   (`kcp/kubeadmcontrolplane_controller.go:482`;
-  `util/deprecated/v1beta1/conditions/merge_strategies.go:106-125`); `Ready`,
-  the summary, repeats it (`kcp/kubeadmcontrolplane_controller.go:355-364`).
+  `util/conditions/deprecated/v1beta1/getter.go:253-273`,
+  `util/conditions/deprecated/v1beta1/merge_strategies.go:106-125`, `130-146`);
+  `Ready`, a summary with no count of its own, repeats it, reason and message
+  (`kcp/kubeadmcontrolplane_controller.go:355-364`).
 
 ## The Cluster's own conditions
 
@@ -153,13 +157,16 @@ Machine (`kcp/status.go:165`, `167`;
 Cluster has its `WorkersAvailable` and its `WorkerMachinesReady` from its first
 status, the time of its `WorkerMachinesUpToDate`, `23:48:29`; its `Available`
 turns `True` with the last of its gates, `ControlPlaneAvailable`, at `23:49:30`
-(`cluster_controller_status.go:1167-1225`); and its `ScalingUp` aggregates the
-control plane alone, `False` with it at `23:48:34`
-(`cluster_controller_status.go:962-1000`). On the cluster of the definitions the API server writes the creation of
-every object at the apply, so there the Machine is younger than the 600
-seconds of a Machine for the window of a session, and the views read it
-Provisioning beside Remediating (SPEC-0003, D3), as the expectations of the
-sessions say.
+(`cluster_controller_status.go:1167-1225`); its `RollingOut` and its
+`ScalingDown` are `False` from that first status too, when no part reports
+either yet, and its control plane, which does later, has them `False`
+(`cluster_controller_status.go:905-927`, `1053-1081`); and its `ScalingUp`
+aggregates the control plane alone, `False` with it at `23:48:34`
+(`cluster_controller_status.go:962-1000`). On the cluster of the definitions the
+API server writes the creation of every object at the apply, so there the
+Machine is younger than the 600 seconds of a Machine for the window of a
+session, and the views read it Provisioning beside Remediating (SPEC-0003, D3),
+as the expectations of the sessions say.
 
 The other changes of a capture are those of `healthy`: what the API server
 adds is left out, the kernel and the boot of the Node are

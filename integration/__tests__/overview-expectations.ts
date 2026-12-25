@@ -12,10 +12,12 @@
 // the part that makes it hold, its kind and its name, or `N/A` with where the model reads it on the Cluster. The
 // results are those of SPEC-0003, "The fixtures of SPEC-0002 give these results", and of SPEC-0028, P1 and P9, for the
 // sets as they are, every provider available: at the capture the floor of the 30 minutes of a Cluster keeps every
-// activity of its Cluster in the tone of progress, a Cluster whose control plane is initialized provisioning through
-// the oldest of its parts that provision; past the thresholds that Provisioning has ended on the sets whose parts no
-// longer provision, and every activity in progress is in the tone of a warning. `healthy` and `kamaji-healthy`, whose
-// activity is Unknown (SPEC-0028, P9), have none, nor has any set whose Cluster is Idle or Unknown alone.
+// activity of its Cluster that is Progressing in the tone of progress, Deleting and Paused apart, which have a tone of
+// their own, a Cluster whose control plane is initialized provisioning through the oldest of its parts that provision;
+// past the thresholds that Provisioning has ended on the sets whose parts no longer provision, and every activity in
+// progress is in the tone of a warning, as the one activity that is Blocked, the Remediating of `control-plane-single`,
+// is at both times (SPEC-0003, P31). `healthy` and `kamaji-healthy`, whose activity is Unknown (SPEC-0028, P9), have
+// none, nor has any set whose Cluster is Idle or Unknown alone.
 export interface ChangeExpectation {
   readonly capture: readonly string[];
   readonly past: readonly string[];
@@ -236,8 +238,10 @@ export const EXPECTED_CHANGES: Readonly<Record<string, ChangeExpectation>> = {
 // counts no Machine available of its replicas.
 //
 // The other states, from the rows of SPEC-0003, "The fixtures of SPEC-0002 give these results", at the capture, where
-// the 30 minutes of each Cluster keep every activity in the tone of progress (SPEC-0003, P2), and from the summaries
-// and the reasons that the sets write; an object that the table of SPEC-0003 does not name, such as a MachineSet or a
+// the 30 minutes of each Cluster keep every activity that is Progressing, Deleting and Paused apart, in the tone of
+// progress (SPEC-0003, P2), so that the Cluster of `control-plane-single` reads in progress for its Provisioning,
+// beside its Remediating, which is Blocked, and from the summaries and the reasons that the sets write; an object that
+// the table of SPEC-0003 does not name, such as a MachineSet or a
 // KubeadmControlPlane beside the parts that it lists, by the rule of its kind: a health Degraded rests on the first
 // issue that the model gives it, a MachineSet and a MachinePool on their replicas, and a result that has no status
 // on its summary, not written (P8). `without-topology` has none, every summary `True`. On `kamaji-deleting` the

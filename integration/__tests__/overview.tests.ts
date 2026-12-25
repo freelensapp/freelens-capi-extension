@@ -1478,6 +1478,17 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         ).toBe(true);
       }
 
+      // The rows of the activities that are Blocked, in the tone of a warning when every other is within its threshold.
+      const blocked = expected
+        .map((line) => line.split(" | "))
+        .filter(([, activity]) => activity?.endsWith(" Blocked"));
+
+      expect(blocked.map(([cluster, activity]) => `${cluster} | ${activity}`)).toEqual([
+        `${clusterOf("control-plane-single").id} | Remediating Blocked`,
+      ]);
+      expect(rows[0]?.cluster).toBe(clusterOf("control-plane-single").id);
+      expect(rows[0]?.cells[1]).toMatch(/^Remediating Blocked\b/);
+
       const pausedAt = rows.findIndex((row) => (row.cells[1] ?? "").startsWith("Paused"));
 
       if (pausedAt >= 0) {

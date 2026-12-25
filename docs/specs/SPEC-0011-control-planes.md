@@ -2935,9 +2935,11 @@ Decided while writing, under the delegation for M2:
 - `control-plane-remediating`: its retry period and its surge of 0 are in the
   KubeadmControlPlaneTemplate of its class, which the topology writes into the
   control plane, and `spec.rollout.after` is on the control plane alone, a
-  field that the topology does not write. The health check of the class adds
-  `APIServerPodHealthy` `False` for 300 seconds to the checks of the Machines
-  of the control plane, the condition that marks the replacement
+  field that neither the topology of this Cluster nor the template of its class
+  sets, so that the topology leaves it as it is (SPEC-0001, R4.68). The health
+  check of the class adds `APIServerPodHealthy` `False` for 300 seconds to the
+  checks of the Machines of the control plane, the condition that marks the
+  replacement
   (`core/reconcilers/machinehealthcheck/machinehealthcheck_targets.go:166-196`).
   The etcd member of the replacement is not healthy by an alarm,
   `Etcd reports alarms: NOSPACE`, the one message of `NotHealthy` that keeps
@@ -2980,14 +2982,43 @@ Decided while writing, under the delegation for M2:
   Cluster of each set of P16, six entries more, 103 on the cluster of the
   definitions with the two of `rollout-states`: the limits of its places
   become 72, 186, 80, 206, 96, 76, 76 and 104 seconds, 896 of the 900 that
-  they share, each still more than one and a half times what its place took in
-  the last run measured, which had 95 entries, with the time of one entry more
-  for each that the place gains, so the minutes that the places share and
-  `timeout 1500` hold as they are
-  (`integration/__tests__/pre-review.tests.ts`). They rest on that run until a
-  run with the 103 is measured, as SPEC-0009, "Notes and deviations" says of
-  the 97. The session of the Machines expects 62 Machines of 27 sets, the five
+  they share. Two runs in CI of the pull request that brings the sets, in
+  December 2026, measured the 103: the places took 15, 40, 17, 84, 11, 23, 36
+  and 16 seconds in the faster, 242 together, and 23, 66, 29, 98, 17, 27, 47
+  and 27 in the slower, 334 together. Each limit is more than one and a half
+  times the slower, so the minutes that the places share and `timeout 1500`
+  hold as they are, and the measures take the place of those of the run with 95
+  entries on which the limits rested before
+  (`integration/__tests__/pre-review.tests.ts`; `docs/development/TESTING.md`,
+  "Continuous integration", which records the time of each step in the two
+  runs). The session of the Machines expects 62 Machines of 27 sets, the five
   Machines of the sets of P16 and the six of `rollout-states` among them.
+- The files that the pull request of the sets touches differ from the list of
+  P16, decided while implementing under the delegation for M2. It leaves three
+  of the list as they are: `e2e/scripts/sets.mts`, which reads the states from
+  `states.mts`; `src/common/views/machine-cells.test.ts`, whose case over every
+  set that holds Machines finds the sets in the folder of the fixtures and
+  writes nothing by hand for one; and
+  `src/renderer/pages/machines-page-v1beta2.test.tsx`, which reads only the
+  sets that it names. Of the modules of the sessions it touches seven more:
+  `integration/__tests__/tree-checks.ts` and `machines-checks.ts`, with their
+  unit cases, for an activity that is Blocked, and `overview.tests.ts` for the
+  same, the first row of the changes in progress; `machines.tests.ts` for what
+  it says of the rows written by hand; `pre-review.tests.ts` for the limits
+  above; and `clusters-restricted.tests.ts` with `machines-page.ts` for the
+  point below.
+- The list of the Clusters outgrew the window of the restricted session,
+  decided while implementing under the delegation for M2: with the three sets
+  the cluster of the definitions holds 29 Clusters, the virtual list of the host
+  draws only the rows in view, 28 of them there, and case 4, which read the rows
+  that are drawn, missed the last. The session now scrolls the list and reads
+  every row, and holds what it read against the count of the header, so that a
+  row that is missed or listed twice is said; a list that empties while it is
+  read is read as empty, after about a second. The next session at that edge
+  is the overview: a case of `overview.tests.ts` reads the cells and the order
+  of the Clusters that need a look on the rows drawn alone, 20 Clusters today
+  in the 20 rows that the list shows (`LOOKS` and `LIST_ROWS`), so the set that
+  brings one more has that case scroll as well.
 
 Settled with SPEC-0012, which lands with this spec in one pull request. Each
 point is stated once, in the spec that owns it, and cited by the other:

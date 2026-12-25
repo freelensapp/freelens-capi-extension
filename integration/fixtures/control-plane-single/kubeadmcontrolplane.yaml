@@ -155,7 +155,7 @@ status:
     v1beta1:
       conditions:
       - lastTransitionTime: "2025-12-31T23:59:30Z"
-        message: Condition NetworkUnavailable on Node is reporting status True with reason NoRouteCreated for more than 5m0s
+        message: 0 of 1 completed
         reason: UnhealthyNode @ Machine/freelens-capi-control-plane-single-k4n7w-p9r2t
         severity: Warning
         status: "False"
@@ -176,7 +176,7 @@ status:
         status: "True"
         type: MachinesCreated
       - lastTransitionTime: "2025-12-31T23:59:30Z"
-        message: Condition NetworkUnavailable on Node is reporting status True with reason NoRouteCreated for more than 5m0s
+        message: 0 of 1 completed
         reason: UnhealthyNode @ Machine/freelens-capi-control-plane-single-k4n7w-p9r2t
         severity: Warning
         status: "False"

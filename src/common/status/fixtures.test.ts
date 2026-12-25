@@ -14,7 +14,9 @@
 // - Every row but those of `provisioning` is read after the 30 minutes of its Cluster: when the capture falls within
 //   them, the case moves the creation of the Cluster back by 30 minutes, the one field it changes. A view that reads
 //   a set applied with its times moved to the present, as the sessions of SPEC-0004 do, reads it within those 30
-//   minutes, where the floor of P2 keeps every activity of the Cluster in the tone of progress.
+//   minutes, where the floor of P2 keeps every activity of the Cluster that is Progressing, Deleting and Paused apart,
+//   in the tone of progress; one that is Blocked, as the Remediating of `control-plane-single`, has that of a warning
+//   at any time.
 
 import { readdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -137,6 +139,32 @@ function expectNoActivityCondition(object: KubeObject): void {
   }
 }
 
+// A deprecated condition of an object, of its `status.deprecated.v1beta1`, which no rule of the model reads and which
+// the sets written by hand say as the controllers write it.
+interface DeprecatedCondition extends Condition {
+  readonly severity?: string;
+}
+
+function deprecatedOf(object: KubeObject, type: string): DeprecatedCondition | undefined {
+  const conditions = path(object, "status", "deprecated", "v1beta1", "conditions") as DeprecatedCondition[] | undefined;
+
+  return conditions?.find((condition) => condition.type === type);
+}
+
+// The conditions of a Cluster with no workers that are `False` from its first status, the second of its
+// `WorkersAvailable` `NoWorkers`: with no part that reports the activity the Cluster writes it `False`, and its control
+// plane, which reports it later, has it `False` too
+// (core/reconcilers/cluster/cluster_controller_status.go:905-927, 1053-1081).
+function expectFromTheFirstStatus(cluster: KubeObject, types: readonly string[]): void {
+  expectCondition(cluster, "WorkersAvailable", "True", "NoWorkers");
+  for (const type of types) {
+    expectCondition(cluster, type, "False");
+    expect(offset(transition(cluster, type)), `${name(cluster)}: ${type}`).toBe(
+      offset(transition(cluster, "WorkersAvailable")),
+    );
+  }
+}
+
 // The Cluster of a row read after its first provisioning: its control plane initialized, so that no object of it takes
 // that first provisioning for its tone (D2), and its workload cluster reachable, so that no object of it carries the
 // mark of P25.
@@ -232,6 +260,87 @@ describe("the fixture sets", () => {
     }
     expect(later).toEqual([]);
     expect(timeouts).toEqual([]);
+  });
+
+  // The control plane aggregates the deprecated `Ready` of its Machines with the reason of the first that is not
+  // `True` and, for its message, the count of those that are, never the words of a Machine
+  // (controlplane/kubeadm/reconcilers/kubeadmcontrolplane/kubeadmcontrolplane_controller.go:482;
+  // util/conditions/deprecated/v1beta1/getter.go:253-273; merge_strategies.go:130-146). Its own deprecated `Ready`
+  // repeats one of its conditions, reason and message (kubeadmcontrolplane_controller.go:353-364), and the Cluster
+  // repeats that `Ready` in its `ControlPlaneReady` and in its own `Ready`
+  // (core/reconcilers/cluster/cluster_controller_phases.go:305), each no earlier than what it repeats, since a new
+  // message moves the time of a deprecated condition (util/conditions/deprecated/v1beta1/setter.go:41-63, 253-262).
+  it("count the Machines in the deprecated MachinesReady of a control plane, and repeat its deprecated Ready on its Cluster", () => {
+    const said = ({ status, reason, severity, message }: DeprecatedCondition) => ({
+      status,
+      reason,
+      severity,
+      message,
+    });
+    const counted: string[] = [];
+
+    for (const state of STATES) {
+      const set = fixture(state);
+
+      for (const controlPlane of set.ofKind("KubeadmControlPlane", CONTROL_PLANE)) {
+        const machines = set.controlledBy(controlPlane, "Machine");
+        const ready = machines.filter((machine) => deprecatedOf(machine, "Ready")?.status === "True");
+        const machinesReady = deprecatedOf(controlPlane, "MachinesReady");
+        const summary = deprecatedOf(controlPlane, "Ready");
+
+        if (machinesReady?.status === "False") {
+          expect(machinesReady.message, state).toBe(`${ready.length} of ${machines.length} completed`);
+          counted.push(state);
+        }
+        if (summary?.status !== "False") continue;
+
+        const repeated = ["MachinesSpecUpToDate", "Resized", "MachinesReady"]
+          .map((type) => deprecatedOf(controlPlane, type))
+          .find((condition) => condition?.reason === summary.reason) as DeprecatedCondition;
+
+        expect(said(summary), state).toEqual(said(repeated));
+        expect(instantOf(summary.lastTransitionTime), state).toBeGreaterThanOrEqual(
+          instantOf(repeated.lastTransitionTime),
+        );
+        for (const type of ["ControlPlaneReady", "Ready"]) {
+          const mirrored = deprecatedOf(only(set, "Cluster"), type) as DeprecatedCondition;
+
+          expect(said(mirrored), `${state} ${type}`).toEqual(said(summary));
+          expect(instantOf(mirrored.lastTransitionTime), `${state} ${type}`).toBeGreaterThanOrEqual(
+            instantOf(summary.lastTransitionTime),
+          );
+        }
+      }
+    }
+    expect(counted).toEqual(["control-plane-remediating", "control-plane-single"]);
+  });
+
+  // The deprecated condition of a rollout counts the Machines that are up to date, so by its message it is no older
+  // than the `UpToDate` `True` that the same reconcile writes on the last of them
+  // (controlplane/kubeadm/reconcilers/kubeadmcontrolplane/kubeadmcontrolplane_controller.go:544, 1114-1170).
+  it("say a rollout of a control plane no earlier than the last Machine that its message counts up to date", () => {
+    const counted: string[] = [];
+
+    for (const state of STATES) {
+      const set = fixture(state);
+
+      for (const controlPlane of set.ofKind("KubeadmControlPlane", CONTROL_PLANE)) {
+        const rollout = deprecatedOf(controlPlane, "MachinesSpecUpToDate");
+        const upToDate = set
+          .controlledBy(controlPlane, "Machine")
+          .filter((machine) => conditionOf(machine, "UpToDate")?.status === "True");
+
+        if (rollout?.status !== "False") continue;
+        expect(rollout.message, state).toContain(`(${upToDate.length} replicas up to date)`);
+        for (const machine of upToDate) {
+          expect(instantOf(rollout.lastTransitionTime), `${state} ${name(machine)}`).toBeGreaterThanOrEqual(
+            transition(machine, "UpToDate"),
+          );
+          counted.push(state);
+        }
+      }
+    }
+    expect(counted.sort()).toEqual(["control-plane-remediating", "scaling-up-held", "upgrading"]);
   });
 });
 
@@ -1883,6 +1992,10 @@ describe("A control plane of three Machines that defers a remediation within its
     expectCondition(machine, "APIServerPodHealthy", "False", "Failed");
     expectCondition(machine, "HealthCheckSucceeded", "False", "UnhealthyMachine");
     expectCondition(machine, "OwnerRemediated", "False", "RemediationDeferred");
+    // The words of the retry period (controlplane/kubeadm/reconcilers/kubeadmcontrolplane/remediation.go:484-554).
+    expect(conditionOf(machine, "OwnerRemediated")?.message).toBe(
+      "KubeadmControlPlane can't remediate this machine because the operation already failed in the latest 10m0s (RetryPeriodSeconds)",
+    );
     expect(path(controlPlane, "status", "lastRemediation")).toEqual({
       machine: remediation.machine,
       retryCount: 0,
@@ -1903,6 +2016,29 @@ describe("A control plane of three Machines that defers a remediation within its
     ]);
     for (const type of ["RollingOut", "Remediating"]) expectCondition(controlPlane, type, "True");
   }
+
+  // A condition keeps its time while its status holds (util/conditions/setter.go:99-110). The replacement is not
+  // available from its first status; its `Ready`, `False` then too, is `Unknown` once its infrastructure is ready and
+  // until its Node registers, when no condition of the summary is an issue, `Deleting` and `Updating` being none while
+  // they are `False`, and those of the Node and of the components are `Unknown`
+  // (core/reconcilers/machine/machine_controller_status.go:400-407, 750-819;
+  // controlplane/kubeadm/pkg/workload_cluster_conditions.go:96-112, 583-611), so it is `False` again from the second
+  // of the Node, that of its phase Running, as on the control plane Machine of the captured set `machine-pools`.
+  it("the times of the replacement: not ready again from the second of its Node, and its owners not before it", () => {
+    membersHave();
+    const machine = replacement as KubeObject;
+    const registered = instantOf(path(machine, "status", "lastUpdated"));
+
+    expect(transition(machine, "InfrastructureReady")).toBeLessThan(registered);
+    expect(transition(machine, "Available")).toBeLessThan(transition(machine, "InfrastructureReady"));
+    expect(offset(transition(machine, "Ready"))).toBe(offset(registered));
+    expect(transition(controlPlane, "MachinesReady")).toBeGreaterThanOrEqual(registered);
+    expect(transition(cluster, "ControlPlaneMachinesReady")).toBeGreaterThanOrEqual(registered);
+    // The reconcile that first counts three Machines writes the `UpToDate` of the third before its own `ScalingUp`.
+    expect(transition(controlPlane, "ScalingUp")).toBeGreaterThanOrEqual(transition(machine, "UpToDate"));
+    expect(transition(cluster, "ScalingUp")).toBeGreaterThanOrEqual(transition(controlPlane, "ScalingUp"));
+    expectFromTheFirstStatus(cluster, ["ScalingDown"]);
+  });
 
   for (const [label, now] of [
     ["at the capture", CAPTURE],
@@ -2059,6 +2195,10 @@ describe("A control plane of one Machine that a health check marked, written by 
     expectCondition(machine, "NodeHealthy", "True");
     expectCondition(machine, "HealthCheckSucceeded", "False", "UnhealthyNode");
     expectCondition(machine, "OwnerRemediated", "False", "CannotBeRemediated");
+    // The words of one replica or fewer (controlplane/kubeadm/reconcilers/kubeadmcontrolplane/remediation.go:226-243).
+    expect(conditionOf(machine, "OwnerRemediated")?.message).toBe(
+      "KubeadmControlPlane can't remediate if current replicas are less or equal to 1",
+    );
     expectCondition(machine, "Ready", "False", "NotReady");
     expectCondition(machine, "Available", "False", "NotReady");
     expect(CAPTURE - created(machine)).toBeGreaterThan(MACHINE);
@@ -2082,7 +2222,7 @@ describe("A control plane of one Machine that a health check marked, written by 
     controlPlaneHas();
     expectCondition(cluster, "Available", "True");
     expectCondition(cluster, "ControlPlaneAvailable", "True");
-    expectCondition(cluster, "WorkersAvailable", "True", "NoWorkers");
+    expectFromTheFirstStatus(cluster, ["RollingOut", "ScalingDown"]);
     expectCondition(cluster, "ControlPlaneMachinesReady", "False", "NotReady");
     expectCondition(cluster, "Remediating", "True", "Remediating");
   }
@@ -2169,6 +2309,11 @@ describe("A control plane that names an external etcd, written by hand (SPEC-001
     for (const type of gates()) expectCondition(machine, type, "True");
     for (const type of ["EtcdPodHealthy", "EtcdMemberHealthy"]) expectNoCondition(machine, type);
     expectCondition(controlPlane, "EtcdClusterHealthy", "Unknown", "InspectionFailed");
+    // The words of the wait for the initialization
+    // (controlplane/kubeadm/reconcilers/kubeadmcontrolplane/kubeadmcontrolplane_controller.go:1020-1034).
+    expect(conditionOf(controlPlane, "EtcdClusterHealthy")?.message).toBe(
+      "Waiting for Cluster control plane to be initialized",
+    );
     expectCondition(controlPlane, "ControlPlaneComponentsHealthy", "True");
     expectCondition(controlPlane, "Available", "True");
     expect(conditionOf(controlPlane, "Available")?.message).toBe("");
@@ -2193,6 +2338,7 @@ describe("A control plane that names an external etcd, written by hand (SPEC-001
 
     it(`its Machine and its Cluster, ${label}: Healthy and Idle`, () => {
       controlPlaneHas();
+      expectFromTheFirstStatus(cluster, ["RollingOut", "ScalingDown"]);
       for (const object of [machine, cluster]) {
         expect(read(set.statusOf(object, now)), name(object)).toEqual({
           health: "Healthy",

@@ -37,7 +37,7 @@ so:
 - The class adds `APIServerPodHealthy` `False` for 300 seconds to the checks of
   the Machines of its control plane, which the topology writes into the
   MachineHealthCheck of the control plane
-  (`exp/topology/scope/blueprint.go:99-115`).
+  (`exp/topology/scope/blueprint.go:117-143`).
 
 ## The two older members
 
@@ -135,8 +135,13 @@ so:
   which `Ready` repeats as the first warning of its summary
   (`kcp/kubeadmcontrolplane_controller.go:353-364`); `Resized` `False` from
   the moment the remediated Machine was gone, since the replacement is not
-  ready (`kcp/status.go:71-90`); `MachinesReady` the deprecated `Ready` of the
-  replacement with its kind and its name.
+  ready (`kcp/status.go:71-90`); `MachinesReady` `False`, a warning, the reason
+  of the deprecated `Ready` of the replacement with its kind and its name, and
+  the message "2 of 3 completed", since an aggregate of the deprecated
+  conditions counts the Machines that are ready and never repeats the words of
+  one (`kcp/kubeadmcontrolplane_controller.go:482`;
+  `util/conditions/deprecated/v1beta1/getter.go:253-273`,
+  `util/conditions/deprecated/v1beta1/merge_strategies.go:130-146`).
 
 ## The Cluster's own conditions
 
@@ -163,20 +168,52 @@ set of the fixtures. The first member was created 1287 seconds before it and
 the second 59 seconds later; the rollout after is 600 seconds before it, and
 the Machines were not up to date from the next second; the remediation of the
 removed Machine is 570 seconds before it, its deletion ended 540 seconds before
-it, the replacement was created in the next second, its Node registered 505
-seconds before it, and the control plane saw its API server Pod down in the
-next second; the last write of the workload cluster, the `True` of its Node and
-of its other three Pods, is 482 seconds before it, the alarm of its etcd member
-480 seconds before it, and the health check marked it 203 seconds before it,
-when the control plane deferred the remediation. The seconds between these
-steps are chosen within what the lines above allow. On the cluster of the
-definitions the API server writes the creation of every object at the apply,
-so there the replacement, not
-available, is younger than the 600 seconds of a Machine for the window of a
-session, and the views read it Provisioning beside Remediating (SPEC-0003, D3),
-as the expectations of the sessions say. The time of the remediation inside the
-annotation moves with a shift as the times of the fields do
-(`REMEDIATION_TIME_WORDS` of `e2e/scripts/fixtures.mts`).
+it, the replacement was created in the next second, and in the second after
+the control plane counted three Machines, wrote the `UpToDate` of the
+replacement and turned its own `ScalingUp` `False`; the Node of the
+replacement registered 505 seconds before it, and the control plane saw its API
+server Pod down in the next second; the last write of the workload cluster, the
+`True` of its Node and of its other three Pods, is 482 seconds before it, the
+alarm of its etcd member 480 seconds before it, and the health check marked it
+203 seconds before it, when the control plane deferred the remediation. The
+seconds between these steps are chosen within what the lines above allow.
+
+What follows from these steps, where a time is not that of the step itself:
+
+- A condition keeps its time while its status holds
+  (`util/conditions/setter.go:99-110`). The replacement is not `Available` from
+  its first status, 537 seconds before the time of the set. Its `Ready` was
+  `False` then too, turned `Unknown` once its infrastructure was ready, 511
+  seconds before it, when no condition of its summary was an issue, `Deleting`
+  and `Updating` being none while they are `False`, and those of its Node and of
+  its components were `Unknown`
+  (`core/reconcilers/machine/machine_controller_status.go:400-407`, `750-819`;
+  `pkg/workload_cluster_conditions.go:96-112`, `583-611`), and is `False` again
+  from the second of its Node, not yet ready, as on the control plane Machine
+  of the captured set `machine-pools`; the `MachinesReady` of the control plane
+  and the `ControlPlaneMachinesReady` of the Cluster follow it one second later,
+  as they do there.
+- A deprecated condition moves its time with its message too
+  (`util/conditions/deprecated/v1beta1/setter.go:41-63`, `253-262`). The words
+  of the rollout changed with each count of the Machines, "(1 replicas up to
+  date)" for the last time when the control plane first counted the
+  replacement, so `MachinesSpecUpToDate` and `Ready` are of that second, 538
+  seconds before the time of the set, and the `ControlPlaneReady` and the
+  `Ready` of the Cluster, which repeat them, of the next one, as is its
+  `ScalingUp`.
+- With no workers, the Cluster has its `ScalingDown` `False` from its first
+  status, the time of its `WorkersAvailable`, 1291 seconds before the time of
+  the set: no part reports the activity yet, and its control plane, which does
+  later, has it `False` too
+  (`core/reconcilers/cluster/cluster_controller_status.go:1053-1081`).
+
+On the cluster of the definitions the API server writes the creation of every
+object at the apply, so there the replacement, not available, is younger than
+the 600 seconds of a Machine for the window of a session, and the views read it
+Provisioning beside Remediating (SPEC-0003, D3), as the expectations of the
+sessions say. The time of the remediation inside the annotation moves with a
+shift as the times of the fields do (`REMEDIATION_TIME_WORDS` of
+`e2e/scripts/fixtures.mts`).
 
 The other changes of a capture are those of `healthy`. `pnpm e2e:fixtures:up
 control-plane-remediating` applies it to the cluster of the definitions, and
