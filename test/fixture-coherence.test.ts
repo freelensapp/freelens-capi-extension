@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { FIXTURE_STATES } from "../e2e/scripts/states.mts";
 import { coherenceProblems } from "./fixture-coherence";
 import { fixtureSet, fixtureSetWithClass } from "./fixture-sets";
 
 import type { KubeObject } from "../e2e/scripts/fixtures.mts";
 
 // The cases of the agreement inside a fixture set (SPEC-0012, P15): sets captured from the real project, on which a
-// rule that finds something is wrong; the six sets of a managed topology, written by hand; and each rule with a copy of
-// a captured set that a case changes, and every line that the change gives.
+// rule that finds something is wrong; the six sets of a managed topology, written by hand, with the words of their
+// messages; and each rule with a copy of a set that a case changes, and every line that the change gives.
 
 // An object of a set, which a case changes.
 type Writable = Record<string, any>;
@@ -54,6 +55,32 @@ function reword(cluster: Writable, words: string, others: string): void {
   }
 }
 
+// The lines of the messages of a set but for those of its ClusterClasses, each once, with a mark in the place of what
+// differs from one set to another: the names, the versions, the numbers and the times.
+function wordsOf(state: string): string[] {
+  const messages: string[] = [];
+
+  JSON.stringify(
+    fixtureSet(state).map((object) => object.kind !== "ClusterClass" && object.status),
+    (key, value) => {
+      if (key === "message") messages.push(value);
+      return value;
+    },
+  );
+  const lines = messages
+    .flatMap((message) => message.split("\n"))
+    .map((line) =>
+      line
+        .trim()
+        .replace(/\d{4}-\d\d-\d\dT[\d:]+Z/g, "TIME")
+        .replace(/v\d+\.\d+\.\d+/g, "VERSION")
+        .replace(/(?<![\w-])(?:freelens-capi-|worker-|default\/)[\w-]+/g, "NAME")
+        .replace(/\b\d+\b/g, "N"),
+    );
+
+  return [...new Set(lines)].filter((line) => line !== "");
+}
+
 describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
   it.each(["healthy", "without-topology", "machine-pools"])(
     "is whole in %s, captured from the real project at rest",
@@ -83,6 +110,53 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
     "topology-shared-class",
   ])("is whole in %s, written by hand", (state) => {
     expect(coherenceProblems(fixtureSetWithClass(state))).toEqual([]);
+  });
+
+  // The release wrote the words of the captured sets, so a line written by hand says those of one of them. The lines
+  // that no capture holds are here, as their controllers write them, and a line that a new capture no longer holds comes
+  // here too, once it is read in the sources of the release. The cases of the sets hold the messages of the classes
+  // (src/common/status/fixtures.test.ts).
+  it.each<[string, string[]]>([
+    [
+      "topology-states",
+      [
+        "* KubeadmControlPlane pending upgrade to version VERSION",
+        "* MachineDeployment NAME upgrading to version VERSION (VERSION pending)",
+        "* MachineDeployment NAME upgrade to version VERSION deferred using defer-upgrade or hold-upgrade-sequence annotations",
+        "* MachinePool NAME upgrading to version VERSION (VERSION pending)",
+        "* example.com/StorageReady: Condition not yet reported",
+        "* Deleting: Machine deletion in progress, stage: DrainingNode",
+        "Machine is being deleted",
+        "Drain not completed yet (started at TIME):",
+        "* Pod NAME: deletionTimestamp set, but still not removed from the Node",
+      ],
+    ],
+    [
+      "topology-failed",
+      [
+        "* TopologyReconciled: ClusterClass is not successfully reconciled: ClusterClass.status.observedGeneration must be N, but is N",
+        "ClusterClass is not successfully reconciled: ClusterClass.status.observedGeneration must be N, but is N",
+      ],
+    ],
+    [
+      "topology-hook-blocked",
+      [
+        "* Following hooks are blocking upgrade: BeforeClusterUpgrade: annotation before-upgrade.hook.cluster.cluster.x-k8s.io/maintenance-window is set",
+        "* KubeadmControlPlane pending upgrade to version VERSION",
+      ],
+    ],
+    [
+      "topology-deferred",
+      [
+        "* MachineDeployments NAME, NAME upgrade to version VERSION deferred using defer-upgrade or hold-upgrade-sequence annotations",
+      ],
+    ],
+    ["topology-pending", ["* MachineDeployments NAME, NAME, NAME, ... (N more) pending upgrade to version VERSION"]],
+    ["topology-shared-class", []],
+  ])("says in the messages of %s the words of a captured set, but for these", (state, own) => {
+    const captured = new Set(FIXTURE_STATES.filter((each) => each.capture).flatMap((each) => wordsOf(each.name)));
+
+    expect(wordsOf(state).filter((line) => !captured.has(line))).toEqual(own);
   });
 
   it.each<[string, string, Parameters<typeof linesOf>[1], string[]]>([

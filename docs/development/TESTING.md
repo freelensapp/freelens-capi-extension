@@ -521,9 +521,11 @@ texts of a variable and of a patch that no view may show start with
 "Safety"). `test/fixture-coherence.ts` checks on the six what the objects of a
 set say of each other: the counters and the versions that an owner adds up, the
 messages that one object repeats from another, the plans and the step of an
-upgrade, and the times. A new capture of the sets that they start from does not
-change them, and a change to one is reviewed against the lines of its README, as
-a change to `machine-states` is.
+upgrade, and the times; its tests hold the words of their messages to those of
+the captured sets, but for the lines that the unit cases write out. A new
+capture of the sets that they start from does not change them, and a change to
+one is reviewed against the lines of its README, as a change to `machine-states`
+is.
 
 ### On the first tier
 

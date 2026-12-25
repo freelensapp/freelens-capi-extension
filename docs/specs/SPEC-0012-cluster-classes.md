@@ -3213,7 +3213,11 @@ under the delegation for M2:
   `machine-states`, the `status.versions` of the MachineSet leaves out
   `v1.36.4`, the version of the kubelet of one of its Machines; in
   `scaling-down`, a capture, `currentHealthy` and `remediationsAllowed` of a
-  MachineHealthCheck still count a Machine being deleted.
+  MachineHealthCheck still count a Machine being deleted. Its tests also hold the
+  words of the messages of the six: with the names, the versions, the numbers and
+  the times left aside, each line is a line of a set captured from the real
+  project, but for those that a case writes out from the sources of the release,
+  and for the messages of the classes, which the cases of the sets write out.
 - The Upgrading of `topology-hook-blocked` and the one of `topology-deferred`
   are Blocked, in the tone of a warning at any time (SPEC-0003, P18, P31), which
   the expected marks of the tree and the rows of the session of the Clusters say
