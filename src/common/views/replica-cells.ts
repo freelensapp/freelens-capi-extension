@@ -183,13 +183,25 @@ export function fractionOf(
 // `status.versions` holds a version other than it, both, "wanted <a>, reported <b>", the versions reported joined by
 // commas in the order of the status, as written and never sorted again; two versions are compared by their text alone,
 // so a version reported with build metadata always shows both. The count of each is in the tooltip, in the unit of the
-// counters, the number alone while that unit is pending. It carries no mark of `UpToDate`. N/A with "not set" when no
-// version is wanted. The lists sort on the version wanted, through `versionRanks` of `cluster-cells.ts`.
+// counters, the number alone while that unit is pending, and with no version reported the tooltip says why. It carries
+// no mark of `UpToDate`. N/A with "not set" when no version is wanted. The lists sort on the version wanted, through
+// `versionRanks` of `cluster-cells.ts`.
 export interface ReplicaVersionCell {
   readonly text: string;
   readonly wanted: string | undefined;
   readonly reported: readonly string[];
   readonly tooltip: readonly string[];
+}
+
+// Why no version is reported (SPEC-0009, "Notes and deviations"), told by Current, `status.replicas`: not written yet
+// while the project has written no Current; at 0, that nothing of what the counters count reports one, since the project
+// computes no version from no Machine (internal/util/version/version.go:65-68); past 0, that the field is not written,
+// and never that no Machine reports one, since before Cluster API v1.14 the status has no such field.
+function noVersionWords(object: KubeObjectData, unit: CountedUnit | "pending"): string {
+  const current = countOf(fieldsOf(object.status)?.replicas);
+
+  if (current === undefined) return NOT_WRITTEN;
+  return `N/A, ${current === 0 ? REPLICA_WORDS.noVersion[unit] : REPLICA_WORDS.versionsNotWritten}`;
 }
 
 export function versionCell(object: KubeObjectData, unit: CountedUnit | "pending"): ReplicaVersionCell {
@@ -217,7 +229,7 @@ export function versionCell(object: KubeObjectData, unit: CountedUnit | "pending
     reported,
     tooltip: [
       `Wanted: ${wanted ?? REPLICA_WORDS.notSet}`,
-      `Reported: ${counted.length === 0 ? NOT_WRITTEN : counted.join(", ")}`,
+      `Reported: ${counted.length === 0 ? noVersionWords(object, unit) : counted.join(", ")}`,
     ],
   };
 }

@@ -113,7 +113,9 @@ export const ROLE_WORDS = {
 
 // The words of who sets the replicas of an object that a kind with replicas shares (SPEC-0009, P8; SPEC-0010, P7,
 // "Words"): the three answers of the topology of its Cluster, and the bounds that the annotations of the object give
-// to an autoscaler, each value as written and N/A for the one that is missing, with their tooltip.
+// to an autoscaler, each value as written and N/A for the one that is missing, with their tooltip. Then why a value of
+// such an object is missing, and why no version is reported (SPEC-0009, "Notes and deviations"): at 0, in the word of
+// what its counters count, or with none while that word is pending; and past 0, the field that is not written.
 export const REPLICA_WORDS = {
   setByTopology: "set by the topology of its Cluster",
   notSetByTopology: "not set by the topology",
@@ -125,6 +127,12 @@ export const REPLICA_WORDS = {
   notRead: "Not read.",
   notWritten: "not written yet",
   notSet: "not set",
+  noVersion: {
+    Machines: "no Machine reports a version",
+    replicas: "no replica reports a version",
+    pending: "no version is reported",
+  },
+  versionsNotWritten: "status.versions is not written",
 } as const;
 
 // The words of the view of the MachineDeployments (SPEC-0009, "Words"; DESIGN.md, "Words"): the column Up to date (P2);

@@ -424,7 +424,13 @@ variable (SPEC-0006, P4, P16).
 - The counters of a MachineDeployment count Machines, by its kind, and its
   Version column is that of a MachinePool, the version wanted alone while
   `status.versions` holds no other, and "wanted <a>, reported <b>" when it
-  does (SPEC-0009, P3; SPEC-0010, P5). Who sets its replicas is said after the
+  does (SPEC-0009, P3; SPEC-0010, P5). With no version reported, the tooltip of
+  the Version of either kind says why, by the current count: "not written yet"
+  while that count is not written; at 0, "no Machine reports a version", or "no
+  replica reports a version", in the word of what the counters count, and "no
+  version is reported" while that word is pending; past 0, "status.versions is
+  not written", as on a Cluster API before v1.14, whose status has no such field
+  (SPEC-0009, "Notes and deviations"). Who sets its replicas is said after the
   desired, in the tooltip of its Replicas cell, by the topology of its Cluster
   alone, in the words that a MachinePool has for it, "Not read." and the
   spinner of the host among them, and nothing is said of one that no topology

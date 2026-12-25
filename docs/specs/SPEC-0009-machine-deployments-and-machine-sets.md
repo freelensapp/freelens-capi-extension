@@ -2538,12 +2538,14 @@ under the delegation for M2, each for the review of the milestone:
   MachineDeployment and of a MachinePool its context, and one finds the
   MachineSets that a MachineDeployment controls and their Machines, for its row
   and for the parts of its Cluster. The pages of the Machines and of the
-  MachinePools change no behavior, no word and no test id, and their unit files
-  stay as they were; in the tooltip of the activities of a pool each line has
-  one `div` around it, no longer two. Three effects of those reads had no case
-  in those two files, the namespace filter that the page follows, what a store
-  that leaves the layout loaded, and the render at the time that a result names:
-  they are cases of `kind-list.test.tsx`, which "Tests", "Unit" does not name.
+  MachinePools change no behavior, no test id and no word but those of a pool
+  that reports no version ("Why no version is reported", below), and their unit
+  files stay as they were; in the tooltip of the activities of a pool each line
+  has one `div` around it, no longer two. Three effects of those reads had no
+  case in those two files, the namespace filter that the page follows, what a
+  store that leaves the layout loaded, and the render at the time that a result
+  names: they are cases of `kind-list.test.tsx`, which "Tests", "Unit" does not
+  name.
 - **The cells that the list of the MachineSets draws alike.** The views of the
   Replicas, of the Version and of the Condition, and the nested lines of a
   message, are exported from
@@ -2574,6 +2576,24 @@ under the delegation for M2, each for the review of the milestone:
   the tooltip those words, which are facts of the object, and nothing of the
   model. An activity that carries no message shows its word alone, and "Current
   MachineSet" shows only when the Scaling up of that MachineSet carries one.
+- **Why no version is reported.** P3 gives the tooltip of the Version the number
+  of Machines at each version, and does not say what it shows with none; "Fact
+  4, refined", above, decides it for the row Reported of the details of a
+  MachineSet with no Machine. The list agrees with it and tells the case by
+  the current count, `status.replicas`, which a MachineDeployment takes from the
+  same MachineSets as its versions
+  (core/reconcilers/machinedeployment/machinedeployment_status.go:82-88):
+  "Reported: N/A, not written yet" while that count is not written, whether the
+  rest of the status is there or not; at 0, as when it is scaled to 0, "N/A, no
+  Machine reports a version"; and past 0 "N/A, status.versions is not written",
+  never that no Machine reports one, since the field came with Cluster API v1.14
+  (docs/book/src/developer/providers/migrations/v1.13-to-v1.14.md:55-65) and the
+  extension reads `v1beta2` from v1.11 on (README.md, "Requirements"). The cell
+  is also that of the MachinePools, whose tooltip changes with it: at 0, "no
+  replica reports a version" where their counters count replicas, and "no version
+  is reported" while the read of the field of SPEC-0010, P6 is pending. The words
+  are in `REPLICA_WORDS`, for the rows Versions of the module of SPEC-0010, P2
+  too.
 - **The current MachineSet, evaluated under Rolling out alone.** The row asks
   the model for the first MachineSet that reads Current (P2) only while the
   model gives its MachineDeployment that activity, the one case in which the

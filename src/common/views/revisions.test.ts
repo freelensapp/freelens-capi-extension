@@ -99,6 +99,15 @@ describe("the order of the MachineSets (P9)", () => {
     ]);
   });
 
+  it("reads a revision written with a sign as the number that it writes, as the project parses it", () => {
+    // The names would give the other order, and one that is no number stays last.
+    expect(
+      names(
+        byRevision([object("a-text", "1a"), object("b-minus", "-1"), object("c-two", "2"), object("d-plus", "+3")]),
+      ),
+    ).toEqual(["d-plus", "c-two", "b-minus", "a-text"]);
+  });
+
   it("puts those with no number last, a missing one, an empty one and a text alike", () => {
     expect(
       names(byRevision([object("c-missing"), object("b-empty", ""), object("a-text", "1a"), object("z-first", "1")])),

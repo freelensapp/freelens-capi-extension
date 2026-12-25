@@ -277,6 +277,56 @@ describe("the Version cell (P3)", () => {
     expect(versionCell(reporting(["v1.37.0", undefined]), "Machines").tooltip[1]).toBe("Reported: v1.37.0");
   });
 
+  // A MachineDeployment scaled to 0, as the project writes it: every counter 0 and no `status.versions`.
+  const scaledToNone = withStatus(withSpec(deployment, { replicas: 0 }), {
+    replicas: 0,
+    readyReplicas: 0,
+    availableReplicas: 0,
+    upToDateReplicas: 0,
+    versions: undefined,
+  });
+
+  it("says that no Machine reports a version for an object that counts none, and never that it is not written yet", () => {
+    // The MachineSet that a restart made under `OnDelete`, with no Machine, as the project wrote it.
+    const [empty] = ofKind<KubeObjectData>(fixtureSet("rollout-states"), "MachineSet").filter(
+      (object) => (object.metadata as { name?: string }).name === "freelens-capi-rollout-states-on-delete-9tgkt",
+    );
+
+    for (const object of [scaledToNone, empty]) {
+      expect(
+        countersOf(object, "Machines")
+          .slice(1)
+          .map(({ value }) => value),
+      ).toEqual(Array(4).fill("0 Machines"));
+      expect(versionCell(object, "Machines")).toEqual({
+        text: "v1.37.0",
+        wanted: "v1.37.0",
+        reported: [],
+        tooltip: ["Wanted: v1.37.0", "Reported: N/A, no Machine reports a version"],
+      });
+    }
+  });
+
+  it("says it in the word of what the counters count, and with no such word while it is pending", () => {
+    expect(versionCell(scaledToNone, "replicas").tooltip[1]).toBe("Reported: N/A, no replica reports a version");
+    expect(versionCell(scaledToNone, "pending").tooltip[1]).toBe("Reported: N/A, no version is reported");
+  });
+
+  it("names the field that is not written for an object that counts Machines, as before Cluster API v1.14", () => {
+    const before = withStatus(deployment, { versions: undefined });
+
+    for (const unit of ["Machines", "replicas", "pending"] as const) {
+      expect(versionCell(before, unit).tooltip[1]).toBe("Reported: N/A, status.versions is not written");
+    }
+  });
+
+  it("says not written yet while no counter is written, also with the rest of the status there", () => {
+    // The first status of a MachineDeployment, before a MachineSet of it reports.
+    const first = withStatus(deploymentOf("no-status"), { observedGeneration: 1, phase: "ScalingUp" });
+
+    expect(versionCell(first, "Machines").tooltip[1]).toBe("Reported: N/A, not written yet");
+  });
+
   it("shows N/A when no version is wanted, or an empty one, with not set in its tooltip", () => {
     for (const version of [undefined, ""]) {
       const cell = versionCell(withSpec(deployment, { template: { spec: { version } } }), "Machines");
