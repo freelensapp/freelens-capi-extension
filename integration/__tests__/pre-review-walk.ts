@@ -69,6 +69,7 @@ import {
   selectNamespaces,
 } from "./extension-helpers";
 import { CLUSTER_SIDEBAR, entryBeforeOpening, ROOT_ENTRY } from "./extension-pages";
+import { writeSearch } from "./list-search";
 import { MACHINES_PAGE, machineRows, machinesAddress, openMachinesPage } from "./machines-page";
 import { settle, shoot } from "./theme-shots";
 import { lineProblems, partsProblems } from "./tree-checks";
@@ -872,14 +873,14 @@ export async function openEntry(target: WalkTarget, entry: Entry): Promise<Locat
             ? root.locator(".ItemListLayout .TableRow")
             : root.locator('[role="row"][id]');
 
-      await root.locator('input[placeholder^="Search"]').first().fill(step.search);
+      await writeSearch(root.locator('input[placeholder^="Search"]').first(), step.search);
       // The search of a list of the host filters a moment after its input changes: the walk waits for what a search
       // that matches nothing shows, no row (SPEC-0004, "Notes and deviations").
       await until(`the search "${step.search}" to leave no row`, async () => (await rows.count()) === 0);
     } else if ("searchMatching" in step) {
       const root = rootOf(frame, entry);
 
-      await root.locator('input[placeholder^="Search"]').first().fill(step.searchMatching);
+      await writeSearch(root.locator('input[placeholder^="Search"]').first(), step.searchMatching);
       // The tree says how many nodes match a moment after its search changes, and keeps their rows.
       await until(`the search "${step.searchMatching}" to match some nodes`, async () =>
         /^[1-9]\d* nodes? match(es)?$/.test(((await root.getByTestId("capi-tree-matches").textContent()) ?? "").trim()),

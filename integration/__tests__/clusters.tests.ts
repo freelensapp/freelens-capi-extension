@@ -58,6 +58,7 @@ import {
   recordRequests,
   selectNamespaces,
 } from "./extension-helpers";
+import { writeSearch } from "./list-search";
 import { KAMAJI_GROUP, kamajiRequests, requestLines, requestsBetween, secretRequests } from "./request-checks";
 import { TENANT_NOT_ENABLED } from "./tree-expectations";
 
@@ -737,7 +738,7 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
   // changes (freelens:packages/core/src/renderer/components/input/search-input-url.tsx:41): until then the row is where
   // the whole list has it, and a hover or a click there lands on nothing once the row moves to the top.
   async function rowOf(page: Locator, name: string): Promise<Locator> {
-    await page.locator('input[placeholder^="Search"]').fill(name);
+    await writeSearch(page.locator('input[placeholder^="Search"]'), name);
     await expect
       .poll(async () => {
         const names = await page.getByTestId("capi-cluster-name").allTextContents();
@@ -1145,7 +1146,7 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
     );
 
     await session?.window.mouse.move(5, 5);
-    await page.locator('input[placeholder^="Search"]').fill("");
+    await writeSearch(page.locator('input[placeholder^="Search"]'), "");
     expect(await session?.errors()).toEqual([]);
   });
 
@@ -1338,7 +1339,7 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
     expect(Math.abs(middles.note - middles.mark), JSON.stringify(middles)).toBeLessThanOrEqual(1.5);
 
     await session?.window.mouse.move(5, 5);
-    await page.locator('input[placeholder^="Search"]').fill("");
+    await writeSearch(page.locator('input[placeholder^="Search"]'), "");
     expect(await session?.errors()).toEqual([]);
   });
 
@@ -1385,7 +1386,7 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
 
       // Both rows at once, with a search that keeps them both, the start of their names: in the first run in CI, the
       // search that had found the row of healthy alone was in the field again when the step clicked the row of paused.
-      await search.fill("freelens-capi-");
+      await writeSearch(search, "freelens-capi-");
       await listsOnly(page, healthy.name, paused.name);
 
       const first = rowNamed(page, healthy.name);
@@ -1768,7 +1769,7 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
       await expect.poll(() => ownReads(true), viewTimeout).toBeGreaterThan(0);
 
       await label("healthy", "freelens-capi-session", value);
-      await search.fill(`freelens-capi-session=${value}`);
+      await writeSearch(search, `freelens-capi-session=${value}`);
       await listsOnly(page, clusterOf("healthy").name);
 
       // A label set on the Cluster of upgrading reaches the metadata of its details.
@@ -1784,7 +1785,7 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
         clusterOf("without-topology").namespace,
       ]);
       await label("without-topology", "freelens-capi-session", `${value}-later`);
-      await search.fill(`freelens-capi-session=${value}-later`);
+      await writeSearch(search, `freelens-capi-session=${value}-later`);
       await listsOnly(page, clusterOf("without-topology").name);
       expect(await session?.errors()).toEqual([]);
     },

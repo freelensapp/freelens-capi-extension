@@ -12,6 +12,7 @@
 // match `*.tests.ts`, so Vitest does not collect it as a session.
 
 import { extensionPageAddress, navigateCluster } from "./extension-helpers";
+import { writeSearch } from "./list-search";
 import { rendered, titleOf, until } from "./tree-page";
 
 import type { Frame, Locator } from "playwright";
@@ -260,7 +261,7 @@ export async function machineRows(page: Locator): Promise<ReadMachineRow[]> {
  * list has it, and a hover or a click there lands on nothing once the row moves to the top.
  */
 export async function machineRow(page: Locator, name: string): Promise<Locator> {
-  await page.locator(SEARCH).fill(name);
+  await writeSearch(page.locator(SEARCH), name);
   await until(`the search of the page of the Machines to keep the rows of ${name} alone`, async () => {
     const names = await page.getByTestId("capi-machine-name").allTextContents();
 

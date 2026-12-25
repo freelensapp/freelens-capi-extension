@@ -125,6 +125,7 @@ import {
   reloadClusterFrame,
   selectNamespaces,
 } from "./extension-helpers";
+import { writeSearch } from "./list-search";
 import { EXPECTED_MACHINES } from "./machine-expectations";
 import {
   MACHINES_PAGE,
@@ -1193,7 +1194,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
 
       const search = page.locator('input[placeholder^="Search"]');
 
-      await search.fill(`${key}=${value}`);
+      await writeSearch(search, `${key}=${value}`);
       await expect.poll(() => listedNames(page), viewTimeout).toEqual([]);
       labelled = key;
       try {
@@ -1203,7 +1204,7 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         patchLabel(key, null);
         labelled = undefined;
       }
-      await search.fill("");
+      await writeSearch(search, "");
       await settle(page);
       expect(await session.newErrors()).toEqual([]);
     },
