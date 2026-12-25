@@ -351,17 +351,17 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
     return [...addresses].sort();
   }
 
-  // Every Cluster that the list keeps, read by scrolling it from its top to its end.
-  async function allRowIds(overview: Locator): Promise<string[]> {
+  // Reads the list at each place of its scroll, from its top to its end, half its height at a time, and scrolls it back
+  // to its top: the list draws the rows of its window alone, fewer than the Clusters that need a look of every state.
+  async function atEveryPlace(overview: Locator, read: () => Promise<void>): Promise<void> {
     const scroller = listOf(overview).locator(".VirtualList .list, .VirtualList > div").first();
-    const seen = new Set<string>();
 
     await scroller.evaluate((element) => {
       element.scrollTop = 0;
     });
     for (;;) {
       await rendered(scroller);
-      for (const id of await rowIds(overview)) seen.add(id);
+      await read();
 
       const moved = await scroller.evaluate((element) => {
         const before = element.scrollTop;
@@ -374,6 +374,15 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
     }
     await scroller.evaluate((element) => {
       element.scrollTop = 0;
+    });
+  }
+
+  // Every Cluster that the list keeps, read by scrolling it from its top to its end.
+  async function allRowIds(overview: Locator): Promise<string[]> {
+    const seen = new Set<string>();
+
+    await atEveryPlace(overview, async () => {
+      for (const id of await rowIds(overview)) seen.add(id);
     });
     return [...seen].sort();
   }
@@ -980,8 +989,9 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
         expect(Object.fromEntries(said), id).toEqual(whereLinesOfReasons(EXPECTED_REASONS[state] ?? []));
       }
 
-      // The search cleared and the whole list drawn again, every Cluster that needs a look in the twenty rows of its
-      // height, so that the checks of the cells and of the order read every row, not the one that the last search kept.
+      // The search cleared and the whole list drawn again, not the row that the last search kept. The Clusters that need a
+      // look are more than the twenty rows of its height, so the checks of the cells and of the order read it by scrolling
+      // (SPEC-0012, "Notes and deviations").
       await search(overview, "");
       await until("the list of every Cluster that needs a look, drawn again", async () => {
         const ids = await rowIds(overview);
@@ -990,70 +1000,89 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
       });
       expect(LOOKS.length).toBeGreaterThan(1);
 
+      // What is read of the rows drawn at each place, by Cluster, in the order of the list.
+      const wrapped = new Set<string>();
+      const measuredCells = new Map<string, MeasuredMarksCell>();
+      const words = new Map<string, string>();
+
       // Every cell of the rows drawn one line, read from the lines that the browser gives each text, and the parts of
       // the cells of Activity and Condition at least 2 px apart (SPEC-0004, P12).
-      const lines = await listOf(overview).evaluate((list) =>
-        [...list.querySelectorAll(".TableRow")].flatMap((row) =>
-          [...row.querySelectorAll(":scope > .TableCell")].flatMap((cell) => {
-            // The boxes of the lines of each text of the cell, in the order of their tops: a box that starts below
-            // the bottom of the line before it starts a line of its own, so that texts of different heights on one
-            // line, a mark and a note, make one line.
-            const boxes: { top: number; bottom: number }[] = [];
-            const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      const readLines = () =>
+        listOf(overview).evaluate((list) =>
+          [...list.querySelectorAll(".TableRow")].flatMap((row) =>
+            [...row.querySelectorAll(":scope > .TableCell")].flatMap((cell) => {
+              // The boxes of the lines of each text of the cell, in the order of their tops: a box that starts below
+              // the bottom of the line before it starts a line of its own, so that texts of different heights on one
+              // line, a mark and a note, make one line.
+              const boxes: { top: number; bottom: number }[] = [];
+              const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
 
-            for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-              if ((node.textContent ?? "").trim() === "" || node.parentElement?.closest('[role="tooltip"]')) continue;
+              for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+                if ((node.textContent ?? "").trim() === "" || node.parentElement?.closest('[role="tooltip"]')) continue;
 
-              const range = document.createRange();
+                const range = document.createRange();
 
-              range.selectNodeContents(node);
-              for (const rect of range.getClientRects()) {
-                if (rect.width > 0) boxes.push({ top: rect.top, bottom: rect.bottom });
+                range.selectNodeContents(node);
+                for (const rect of range.getClientRects()) {
+                  if (rect.width > 0) boxes.push({ top: rect.top, bottom: rect.bottom });
+                }
               }
-            }
-            boxes.sort((one, other) => one.top - other.top);
+              boxes.sort((one, other) => one.top - other.top);
 
-            let lineCount = 0;
-            let bottom = Number.NEGATIVE_INFINITY;
+              let lineCount = 0;
+              let bottom = Number.NEGATIVE_INFINITY;
 
-            for (const box of boxes) {
-              if (box.top >= bottom - 1) lineCount += 1;
-              bottom = Math.max(bottom, box.bottom);
-            }
-            return lineCount > 1 ? [`${(cell.textContent ?? "").trim()}: ${lineCount} lines`] : [];
-          }),
-        ),
-      );
-
-      expect(lines).toEqual([]);
-
-      const cells: MeasuredMarksCell[] = await listOf(overview).evaluate((list) =>
-        [...list.querySelectorAll(".TableRow")].flatMap((row) =>
-          [
-            ...row.querySelectorAll<HTMLElement>(
-              '[data-testid="capi-cluster-activities"], [data-testid="capi-cluster-condition"]',
-            ),
-          ].map((cell) => ({
-            row: row.querySelector<HTMLElement>("[data-capi-cluster]")?.dataset.capiCluster ?? "",
-            testId: cell.getAttribute("data-testid") ?? "",
-            parts: [...cell.children].flatMap((part) => {
-              const box = part.getBoundingClientRect();
-
-              return part.getAttribute("role") === "tooltip" || box.width === 0 || box.height === 0
-                ? []
-                : [{ text: (part.textContent ?? "").trim(), left: box.left, right: box.right }];
+              for (const box of boxes) {
+                if (box.top >= bottom - 1) lineCount += 1;
+                bottom = Math.max(bottom, box.bottom);
+              }
+              return lineCount > 1 ? [`${(cell.textContent ?? "").trim()}: ${lineCount} lines`] : [];
             }),
-          })),
-        ),
-      );
+          ),
+        );
 
-      expect(cells.length).toBeGreaterThan(0);
-      expect(partsProblems(cells)).toEqual([]);
+      const readCells = (): Promise<MeasuredMarksCell[]> =>
+        listOf(overview).evaluate((list) =>
+          [...list.querySelectorAll(".TableRow")].flatMap((row) =>
+            [
+              ...row.querySelectorAll<HTMLElement>(
+                '[data-testid="capi-cluster-activities"], [data-testid="capi-cluster-condition"]',
+              ),
+            ].map((cell) => ({
+              row: row.querySelector<HTMLElement>("[data-capi-cluster]")?.dataset.capiCluster ?? "",
+              testId: cell.getAttribute("data-testid") ?? "",
+              parts: [...cell.children].flatMap((part) => {
+                const box = part.getBoundingClientRect();
+
+                return part.getAttribute("role") === "tooltip" || box.width === 0 || box.height === 0
+                  ? []
+                  : [{ text: (part.textContent ?? "").trim(), left: box.left, right: box.right }];
+              }),
+            })),
+          ),
+        );
+
+      const readWords = () =>
+        rowsOf(overview).evaluateAll((rows) =>
+          rows.map((row) => ({
+            id: row.querySelector<HTMLElement>("[data-capi-cluster]")?.dataset.capiCluster ?? "",
+            word: row.querySelector('[data-testid="capi-cluster-health"]')?.getAttribute("data-word") ?? "",
+          })),
+        );
+
+      await atEveryPlace(overview, async () => {
+        for (const line of await readLines()) wrapped.add(line);
+        for (const cell of await readCells()) measuredCells.set(`${cell.row} ${cell.testId}`, cell);
+        for (const { id, word } of await readWords()) if (!words.has(id)) words.set(id, word);
+      });
+
+      expect([...wrapped]).toEqual([]);
+      expect(idsOf([...words.keys()])).toEqual(LOOKS);
+      expect(measuredCells.size).toBeGreaterThan(0);
+      expect(partsProblems([...measuredCells.values()])).toEqual([]);
 
       // Sorted by Condition at first, worst first (P6).
-      const healths = await rowsOf(overview).evaluateAll((rows) =>
-        rows.map((row) => row.querySelector('[data-testid="capi-cluster-health"]')?.getAttribute("data-word") ?? ""),
-      );
+      const healths = [...words.values()];
       const ranks = healths.map((word) => {
         const rank = HEALTH_RANK.indexOf(word);
 

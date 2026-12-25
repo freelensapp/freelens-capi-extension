@@ -3171,7 +3171,10 @@ under the delegation for M2:
   the old one once the new one is provisioned, so `status.versions` holds the
   two versions that P15 asks only while the old one is deleting. The health
   checks of its class leave a Machine 600 seconds to get its Node, as those of
-  every set (SPEC-0003).
+  every set (SPEC-0003). The remediation template that the class `batch-worker`
+  names, and the MachineHealthCheck of its MachineDeployment with it, is of a
+  made-up group, `remediation.example.com`, whose kind no definition of the test
+  environment has, so the set does not hold it.
 - An apply gives a ClusterClass its generation by a change of
   `spec.kubernetesVersions`, set and unset, as it does by one field of each
   other kind that needs it (`e2e/scripts/fixtures.mts`; TESTING.md, "On the
@@ -3186,8 +3189,9 @@ under the delegation for M2:
   `RuntimeSDK` is on in `topology-states`, `topology-shared-class` and
   `topology-hook-blocked`, and off, its default, in `topology-deferred` and
   `topology-pending`; `MachineTaintPropagation` is on in the first two, for the
-  taints of `topology-full`. The conditions of the availability gates are made
-  up, of types that start with `example.com/`.
+  taints of `topology-full`. The conditions of the availability gates, and those
+  of the readiness gates that the release does not write, are made up, of types
+  that start with `example.com/`.
 - The marked texts are fifteen, each `never-shown-` and the name of its place,
   held there by a case of `test/environment.test.ts`. What a patch of
   `topology-full` writes, a value and a template, is in the
@@ -3222,8 +3226,9 @@ under the delegation for M2:
   the virtual list of the host draws in the restricted session, which therefore
   reads the list by scrolling it. The Clusters that need a look are 21, one more
   than the twenty rows of the list of the overview: its session finds each by
-  its name to read its cell Where, and reads the lines of the cells, their marks
-  and the order on the rows drawn, so a row may stay out of those three.
+  its name to read its cell Where, and its case that reads the lines of the
+  cells, their marks and the order, which read the rows drawn, now scrolls the
+  list and reads every row (`integration/__tests__/overview.tests.ts`).
 - The files that differ from the list of P15, beside those above. Left as they
   are: `e2e/scripts/sets.mts`, which takes the states from `states.mts`;
   `src/common/views/machine-cells.test.ts`, whose case over the sets that hold
@@ -3233,9 +3238,14 @@ under the delegation for M2:
   `blocked`; `test/machines-checks.test.ts`, for the count of the Machines, 80
   of 30 sets; `integration/__tests__/pre-review.tests.ts`, for the limits;
   `integration/__tests__/clusters-restricted.tests.ts` with
-  `integration/__tests__/machines-page.ts`, for the scroll;
-  `src/renderer/api/machine-pool/machine-pool-v1beta2.test.ts`, for a comment;
-  and AGENTS.md and SPEC-0009, for their counts.
+  `integration/__tests__/machines-page.ts`, and
+  `integration/__tests__/overview.tests.ts`, for the scroll;
+  `integration/__tests__/machines.tests.ts`,
+  `src/common/status/cluster.test.ts`,
+  `src/common/views/machine-details.test.ts`,
+  `src/renderer/api/machine-pool/machine-pool-v1beta2.test.ts` and
+  `test/status-objects.ts`, for their comments; and AGENTS.md and SPEC-0009, for
+  their counts.
 
 For the review of M2:
 
