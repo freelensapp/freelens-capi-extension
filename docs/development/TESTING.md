@@ -1600,97 +1600,91 @@ never the profile, its main log or the state folder (SPEC-0007, P13, "Safety").
 ### The refused loads of a frame
 
 Chromium answers a request of the renderer with
-`net::ERR_INSUFFICIENT_RESOURCES` in two cases that a session can meet. One is a
-count: a process may hold 2,700 loaders in the network service
-(`kMaxOutstandingRequestsPerProcess` of `services/network/network_context.h` of
-Chromium 152, the one of Electron 44.11.5), and each request of a page holds two
-of them, so 1,350 requests at once. The other is the buffer of an answer: as an
-answer starts, the network service makes a pipe for its body, a buffer of shared
-memory of 2 MiB that Chromium reserves whole (`services/network/url_loader.cc`,
-`base/memory/platform_shared_memory_region_posix.cc`), on Linux as a file of
-`/dev/shm`, and the request fails when the buffer cannot be had.
+`net::ERR_INSUFFICIENT_RESOURCES` when it cannot have the buffer of its answer:
+as an answer starts, the network service makes a pipe for its body, a buffer of
+shared memory of 2 MiB that Chromium reserves whole, on Linux as a file of
+`/dev/shm` (`services/network/url_loader.cc`,
+`base/memory/platform_shared_memory_region_posix.cc`, in Chromium 152, the one
+of Electron 44.11.5). It gives the same error to a process that holds 2,700
+loaders in the network service, two for each request of a page
+(`kMaxOutstandingRequestsPerProcess` of `services/network/network_context.h`). A
+load of the frame does not meet that limit: at its peak it holds 565 to 688
+requests there, as the net log of Chromium counts them (`--log-net-log`), about
+half of it.
 
-Measured on 2026-12-25, on a workstation with Linux and 26 GB, with the
+Measured in December 2026, on a workstation with Linux and 26 GB, with the
 application and the session held to four threads, in the restricted session,
-whose 24 loads of a frame ask 3,489 modules each. The count is not what refuses:
-a load holds 565 to 688 requests alive in the network service at its peak, as
-the net log of Chromium counts them (`--log-net-log`, 25 loads), about half of
-the limit, and the requests of the document before it are gone within a second.
-The refused requests of a load had been in flight 68 to 454 ms and failed
-together, at the tail of the load, with 126 to 243 requests in flight, while
-others finished until the instant before. The buffers are what the machine runs
-out of. The renderer gives them back in batches, so a load takes the shared
-memory from about 400 MB to 1.0 to 1.4 GB and back; but some loads keep the
-buffer of every answer: one was seen to take 7.2 GB in four seconds, 3,600 files
-of 2 MiB in the renderer, and to hold them until the next load of the frame, 15
-seconds later. The counts, by configuration:
+whose 24 loads of a frame ask 3,489 modules each. The renderer gives the buffers
+back in batches: a load takes the shared memory from about half a GB to 0.9 to
+1.4 GB and back. Some loads give none back: such a load takes 7.3 GB, a file of
+2 MiB for each answer, and renders. When they are still held as the next load
+starts, that one fills a tmpfs of 13 GB in four to five seconds and is refused,
+and the buffers of both come back ten to twelve seconds after it started. Five
+such loads of the samples were each followed by a load that filled the tmpfs;
+another, which held its buffers for 15 seconds, by one that rendered, with half
+a GB held as it started. The counts, by configuration:
 
-- The files of the shared memory in `/dev/shm`, as a session runs: three whole
-  runs and a part of one, about 85 loads, one refused.
+- As a session runs, with the files in `/dev/shm`: three whole runs and a part
+  of one, about 85 loads, one refused. The folder, read in two of the whole
+  runs, not in the one with the refusal, held 1.2 GB at the most.
 - The same with `/dev/shm` filled on purpose but for 900 MB: three loads out of
-  three refused, with the numbers of CI, 156 modules and then 18 at the second
-  load. The net log held the refused requests, 1,649 asked and 1,649 made: they
-  were not refused as they were made.
-- The files in another tmpfs of the same size, 13 GB (the switch
-  `--disable-dev-shm-usage` of Chromium): each fourth load refused, five in one
-  whole run and three in the part of a second, at loads 4, 8, 12, 16 and 21. The
-  tmpfs was full at each of five refused loads sampled and held 1.2 to 1.4 GB at
-  the peak of each of ten that rendered.
+  three refused, 156 modules and then 18 at the second. The net log held the
+  refused requests: they were not refused as they were made.
+- With the files in `/tmp`, another tmpfs of 13 GB (the switch
+  `--disable-dev-shm-usage` of Chromium): loads 4, 8, 12, 16 and 21 of a whole
+  run refused, the first two while `/dev/shm` was filled in the same way, and
+  loads 4, 8, 12 and 16 of the part of another. In the samples of that part
+  loads 3, 7, 11, 15 and 19 rendered and held 7.3 GB, loads 4, 8, 12, 16 and 20
+  filled the 13 GB, and the other ten held 1.2 to 1.4 GB at their peak.
 - That configuration with the garbage of the renderer collected before each
   reload: four whole runs, 96 loads, none refused, and 0.9 to 1.4 GB at the peak
-  of each of 14 loads sampled.
+  of each of the 14 loads sampled.
 
-A machine of 16 GB has a `/dev/shm` of half its memory by default, which a load
-that keeps its buffers reaches near its 3,150th answer: the 330 to 420 refusals
-of each refused load of CI, at loads 4, 13, 18 and 22 of the run of 2026-12-25
-and 4, 8, 16 and 20 of the one of 2026-12-08, the period of the third
-configuration. Not measured: the shared memory of a runner of CI, the collection
-on a runner or with the files in `/dev/shm`, the shared memory at a refusal that
-nothing planted there, and why a load keeps its buffers, or why the collection
-before it stops that.
+On the runners of CI the refusals were read in the logs of 46 runs of the
+restricted session of December 2026, none with the collection. The runners have
+two speeds. On the faster, four to five seconds for a load, each of twelve runs
+had four to six loads refused, most of them four loads apart; on the slower,
+eight to eleven seconds, two runs of 34 had one. Most of the refused loads met
+the first refusal about a second after they started and had 226 to 448 of their
+modules refused, which is what a load meets that starts with the 7.3 GB of the
+one before still held, in the 8 GB that a machine of 16 GB gives `/dev/shm` by
+default. That is a reading: neither the memory of a runner nor its shared memory
+was read. The first run with the collection was on a runner of the faster kind,
+by the times of its other sessions: none of its 24 loads was refused, and a load
+took 5.2 seconds at the median. Not known: why the renderer keeps the buffers of
+a load, and why the collection before it stops that.
 
-So `reloadClusterFrame` asks the renderer to collect its garbage before it
-reloads the frame (`HeapProfiler.collectGarbage` of the protocol of the
-developer tools, what their button does). It changes nothing in what the cases
-read, and no error is left out for it. The load of a refused frame made again
-stays under it, for the loads that the collection does not reach and for a
-machine that has little shared memory for another reason.
+So the helpers ask the renderer to collect its garbage before they reload the
+frame, and before they navigate it to its address to load it again
+(`collectGarbage` of `integration/__tests__/extension-helpers.ts`:
+`HeapProfiler.collectGarbage` of the protocol of the developer tools, what their
+button does); the second was not measured, since no load was refused in the runs
+with the first. The load does without it: a collection that fails, or that does
+not end in ten seconds, is said in the log and fails no case. A refused load is
+still made again (AGENTS.md, "Workflows"), for the loads that the collection
+does not reach and for a machine that has little shared memory for another
+reason, and it says in the log of its session how much `/dev/shm` of the machine
+of the tests had free at the least (`SharedMemoryWatch` of
+`integration/__tests__/frame-recovery.ts`, read every 250 ms). So does a frame
+that rendered with less than 1 GiB free there: its pages can meet refusals next.
 
-A refused load says in the log of its session how much shared memory the
-machine had free at the least while the frame loaded (`SharedMemoryWatch` of
-`integration/__tests__/frame-recovery.ts`, read from `/dev/shm` every 250 ms; it
-says so where there is no such folder), and a frame that rendered with less than
-1 GiB free says so too: its pages can meet refusals next, as the lists of the
-page of the Machines did on 2026-12-08. The lines change nothing in what a
-session forgives.
+What the sessions forgive: the refusals of the modules of a load that a helper
+made again and that then rendered, and of the waits between the loads. A module
+is a request under `/@fs/`, `/@id/`, `/@vite/` or `/node_modules/`,
+`/@react-refresh`, or a TypeScript source at the root of the dev server, of
+which every load asks three, `/index.ts`, `/register-injectables.ts` and
+`/node-env.injectable.ts` (`isRefusedModuleLoad` of `expected-refusals.ts`). The
+bundle of the extension is JavaScript on another host and its reads are under
+`/api-kube/`, so none of its requests is forgiven. A refusal of any other
+request, one of a module in a frame that was not loaded again, and a third load
+that is refused too fail the session.
 
-What the sessions forgive: the refusals of the modules of a load of a frame that
-a helper made again and that then rendered, and of the waits between the loads
-(AGENTS.md, "Workflows"). A module is a request under `/@fs/`, `/@id/`,
-`/@vite/` or `/node_modules/`, or one of the four that every load asks outside
-them: `/index.ts`, `/register-injectables.ts`, `/node-env.injectable.ts`, the
-TypeScript sources at the root of the dev server, and `/@react-refresh`
-(`isRefusedModuleLoad` of `expected-refusals.ts`). Until 2026-12-25 the four
-were not among them, and one refusal of `/register-injectables.ts`, in a load
-that was made again, failed a run of the night. Nothing true hides there: the
-document that met the refusals is gone, the document that the cases read loaded
-with none, and such an address is never a request of the extension, whose bundle
-is JavaScript on another host and whose reads are under `/api-kube/`. What they
-do not forgive: a refusal of any other request, a refusal of a module in a frame
-that was not loaded again, and a third load that is refused too.
-
-The cases of the restricted session share one application, and each ends on the
-errors that the application logged. Each case reports the errors that no case
-before it reported (`newErrors` of the session, `ReportedOnce` of
-`reported-errors.ts`), and the end of the session reports those that no case
-had: an error fails one case, or the end, and not every case after it. An error
-of a case that failed before its check goes to the next check. The other
-sessions read the whole list at each case, as before.
-
-To measure again: `CAPI_REQUEST_TRACE=<file>` makes a session write every
-request of the window and of its frames to that file, a line for its start and
-one for its end, with the loads of the helpers
-(`integration/__tests__/request-trace.ts`).
+Each case of the restricted session reports the errors that no check before its
+own had (`newErrors` of the session, `ReportedOnce` of `reported-errors.ts`),
+and the end of the session those that are left, so an error fails one check and
+not every case after it. An error of a case that failed before its check goes to
+the next check, that of a case after it or the end. The other sessions read the
+whole list at each of their checks.
 
 ## The pins
 

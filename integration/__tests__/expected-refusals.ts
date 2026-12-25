@@ -117,15 +117,15 @@ export function isExpectedThrottling(expected: readonly ExpectedThrottling[], re
   );
 }
 
-// Chromium refuses a request with `net::ERR_INSUFFICIENT_RESOURCES`, which it logs as "Failed to load resource", when it
-// cannot have the buffer of shared memory of its answer (TESTING.md, "The refused loads of a frame"). A frame of a
-// cluster in Freelens dev loads each module of the renderer as a request of its own, from the dev server, under `/@fs/`,
-// `/@id/`, `/@vite/` and `/node_modules/`, thousands of them, each answer with its buffer, so a load of the frame can
-// leave the machine with none, and the frame then does not start (SPEC-0005, "Notes and deviations"). Four modules of every load are outside those folders: the
-// entry of the renderer and the two sources that it imports beside it, TypeScript sources at the root of the dev
-// server (`/index.ts`, `/register-injectables.ts`, `/node-env.injectable.ts`), and `/@react-refresh`, the runtime that
-// the dev server adds to the page. Nothing else of a frame is a TypeScript source at its root: the API of the cluster
-// is under `/api-kube/`, and the bundle of an extension is JavaScript on another host.
+// Chromium refuses a request with `net::ERR_INSUFFICIENT_RESOURCES`, which it logs as "Failed to load resource", when
+// it cannot have the buffer of shared memory of its answer (TESTING.md, "The refused loads of a frame"). A frame of a
+// cluster in Freelens dev loads each module of the renderer as a request of its own, from the dev server, thousands of
+// them, so a load of the frame can find no shared memory left, and the frame then does not start (SPEC-0005, "Notes and
+// deviations"). The modules are under `/@fs/`, `/@id/`, `/@vite/` and `/node_modules/`, but for four of every load:
+// `/@react-refresh`, the runtime that the dev server adds to the page, and the TypeScript sources at its root,
+// `/index.ts`, the entry of the renderer, `/register-injectables.ts` and `/node-env.injectable.ts`. Nothing else of a
+// frame is a TypeScript source at its root: the API of the cluster is under `/api-kube/`, and the bundle of an
+// extension is JavaScript on another host.
 const insufficientResourcesPattern = /^Failed to load resource: net::ERR_INSUFFICIENT_RESOURCES$/;
 const devServerModulePattern = /^\/(?:(?:@fs|@id|@vite|node_modules)\/|@react-refresh$|[^/]+\.tsx?$)/;
 

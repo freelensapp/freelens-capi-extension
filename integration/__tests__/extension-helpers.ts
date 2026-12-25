@@ -23,9 +23,8 @@ import {
   isRefusedModuleLoad,
 } from "./expected-refusals";
 import { CLUSTER_SIDEBAR, entryBeforeOpening, extensionName, extensionPageAddress } from "./extension-pages";
-import { SharedMemoryWatch, untilHostAnswers } from "./frame-recovery";
-import { ReportedOnce } from "./reported-errors";
-import { traceMark, traceRequests } from "./request-trace";
+import { attemptWithin, SharedMemoryWatch, untilHostAnswers } from "./frame-recovery";
+import { errorsOf, ReportedOnce } from "./reported-errors";
 
 import type { Browser, ConsoleMessage, Frame, Locator, Page, Request } from "playwright";
 
@@ -154,8 +153,9 @@ export interface AppSession {
   /**
    * The errors logged so far that no call of `newErrors` before this one gave, once the messages that arrived are
    * described and decided (`ReportedOnce` of `reported-errors.ts`): the check at the end of a case of a session whose
-   * cases share one application, so that an error fails the one case that reports it and not every case after it. It
-   * also works once the session stopped collecting, for the errors that no case had.
+   * cases share one application, so that an error fails one check and not every check after it. An error of a case that
+   * failed before its check goes to the next check. It also works once the session stopped collecting, for the errors
+   * that no check had: those logged after the last check, a last case that failed before its own included.
    */
   newErrors(): Promise<string[]>;
   /** The paths of the requests that the dev file route failed so far, in order, one entry per failure. */
@@ -523,46 +523,26 @@ function collectErrors(window: Page) {
   window.on("console", onConsole);
   window.on("pageerror", onPageError);
 
-  // The errors of the lists, or of the parts of them that are given: an entry leaves them and never comes back, once a
-  // repeated key is decided, a request of the dev file route is found failed, or a refused load is left out.
-  const errorsOf = (
-    logs: readonly (string | undefined)[],
-    badGateways: readonly { path: string; text: string }[],
-    refused: readonly string[],
-    workerLoads: readonly string[],
-  ) => {
-    const failedPaths = new Set(devFileRouteFailures);
-
-    return [
-      ...logs.filter((text) => text !== undefined),
-      ...badGateways.filter(({ path }) => !failedPaths.has(path)).map(({ text }) => text),
-      ...refused,
-      ...(failedPaths.size ? [] : workerLoads),
-    ];
+  // The four lists, what leaves them, read at each check, and the entries that a check of a case has had (`newErrors`).
+  const lists = {
+    logs: errorLogs,
+    badGateways: badGatewayErrors,
+    refusedModuleLoads,
+    workerLoads: workerLoadErrors,
   };
-  // The entries that a check of a case has had (`newErrors`).
+  const leftOut = () => ({ failedPaths: devFileRouteFailures, refusedModuleLoads: refusedModuleLoadsLeftOut });
   const reported = new ReportedOnce();
 
   return {
     errors: () => {
       readMainLog();
 
-      return errorsOf(
-        errorLogs,
-        badGatewayErrors,
-        refusedModuleLoads.slice(refusedModuleLoadsLeftOut),
-        workerLoadErrors,
-      );
+      return errorsOf(lists, leftOut());
     },
     newErrors: () => {
       readMainLog();
 
-      return errorsOf(
-        reported.take("logs", errorLogs),
-        reported.take("bad gateways", badGatewayErrors),
-        reported.take("refused module loads", refusedModuleLoads, refusedModuleLoadsLeftOut),
-        reported.take("worker loads", workerLoadErrors),
-      );
+      return reported.newErrorsOf(lists, leftOut());
     },
     refusedModuleLoads: () => refusedModuleLoads.length,
     leaveOutRefusedModuleLoads: (count: number) => {
@@ -633,9 +613,6 @@ export async function connectApp(endpoint = cdpUrl): Promise<AppSession> {
   try {
     const window = await rootPage(browser);
     const collector = collectErrors(window);
-    const stopTrace = process.env.CAPI_REQUEST_TRACE
-      ? traceRequests(window, process.env.CAPI_REQUEST_TRACE)
-      : undefined;
     let collected: Promise<string[]> | undefined;
 
     const stopCollecting = () => {
@@ -645,7 +622,6 @@ export async function connectApp(endpoint = cdpUrl): Promise<AppSession> {
 
           return collector.errors();
         } finally {
-          stopTrace?.();
           collector.stop();
         }
       })();
@@ -1054,7 +1030,6 @@ export async function openCluster(session: AppSession, name: string): Promise<Fr
   );
   const id = await found.jsonValue();
 
-  traceMark("open");
   await navigate(window, `/cluster/${id}`);
 
   const element = await window.waitForSelector(`#cluster-frame-${id}`, clusterTimeout);
@@ -1099,9 +1074,10 @@ export async function clusterFrameHost({ window }: AppSession, name: string): Pr
 const pause = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 /**
- * The shared memory of the machine that runs the session, which is the machine of the application whenever the session
- * reaches it on the loopback: what `/dev/shm` has free and in all, and nothing where there is no such folder, as on
- * macOS and on Windows.
+ * What `/dev/shm` of the machine that runs the tests has free and in all, and nothing where there is no such folder, as
+ * on macOS and on Windows. It is the shared memory of the application when that runs on the same machine, as in CI, and
+ * not when the session reaches it through a forwarded port, nor under `--disable-dev-shm-usage`, with which Chromium
+ * keeps its files in the temporary folder: so the log names the folder and the machine (`SharedMemoryWatch`).
  */
 function sharedMemory() {
   try {
@@ -1161,7 +1137,7 @@ async function untilFrameRenders(
   address: string,
 ) {
   const deadline = Date.now() + clusterTimeout.timeout;
-  // The shared memory that the machine has free while the frame loads, which a refused load says in the log.
+  // What `/dev/shm` of the machine of the tests has free while the frame loads, which a refused load says in the log.
   const memory = new SharedMemoryWatch(sharedMemory);
   const rendered = () =>
     frame
@@ -1174,7 +1150,6 @@ async function untilFrameRenders(
     memory.sample();
 
     if (await rendered()) {
-      traceMark("ready");
       sayLittleSharedMemory(memory);
 
       return;
@@ -1192,7 +1167,7 @@ async function untilFrameRenders(
       }
 
       console.log("the frame did not render after a failed request of the dev file route: loading it again");
-      await frame.goto(address, { waitUntil: "commit" });
+      await navigateAgain(session, frame, address);
       await frame.waitForSelector(selector, clusterTimeout);
 
       return;
@@ -1200,6 +1175,46 @@ async function untilFrameRenders(
 
     await pause(250);
   }
+}
+
+// The time that a collection of the garbage may take, small beside the two minutes of the load that follows it.
+const collectionLimit = 10 * 1000;
+
+/**
+ * Asks the renderer of the window to collect its garbage, as the developer
+ * tools do, so that it gives back the buffers of shared memory of the answers
+ * that it no longer needs, 2 MiB each. Some loads of the cluster frame keep all
+ * of theirs, and the next load, which starts while they are held, finds the
+ * shared memory of the machine at its end, where Chromium refuses its requests
+ * (docs/development/TESTING.md, "The refused loads of a frame", with the
+ * counts, the configuration of each, and what is not known of the reason). The
+ * load does without it: a collection that fails, or that does not end in its
+ * time, is said in the log and fails nothing, since a refused load is made
+ * again.
+ */
+async function collectGarbage({ window }: AppSession) {
+  const reason = await attemptWithin(async () => {
+    const cdp = await window.context().newCDPSession(window);
+
+    try {
+      await cdp.send("HeapProfiler.collectGarbage");
+    } finally {
+      await cdp.detach().catch(() => undefined);
+    }
+  }, collectionLimit);
+
+  if (reason !== undefined) {
+    console.log(`the garbage of the renderer was not collected before the load: ${reason}`);
+  }
+}
+
+/**
+ * Loads the frame of a cluster again by navigating it to its address, once the
+ * renderer has collected its garbage, as before a reload.
+ */
+async function navigateAgain(session: AppSession, frame: Frame, address: string) {
+  await collectGarbage(session);
+  await frame.goto(address, { waitUntil: "commit" });
 }
 
 /** The loads of a frame whose modules Chromium refused, the first included. */
@@ -1253,8 +1268,7 @@ async function loadAgainAfterRefusals(
       }; ${memory.describe()}: load ${load} of ${loadsAfterRefusals}`,
     );
     memory = new SharedMemoryWatch(sharedMemory);
-    traceMark(`load ${load}`);
-    await frame.goto(address, { waitUntil: "commit" });
+    await navigateAgain(session, frame, address);
 
     const deadline = Date.now() + clusterTimeout.timeout;
 
@@ -1262,7 +1276,6 @@ async function loadAgainAfterRefusals(
       memory.sample();
 
       if (await rendered()) {
-        traceMark("ready");
         sayLittleSharedMemory(memory);
         session.leaveOutRefusedModuleLoads(refused);
 
@@ -1324,25 +1337,6 @@ export async function catalogLists({ window }: AppSession, name: string): Promis
 }
 
 /**
- * Asks the renderer of the window to collect its garbage, as the developer
- * tools do. Without it, about each fourth load of the cluster frame in a
- * session keeps the buffer of shared memory of every answer of its modules,
- * 2 MiB each, and takes the shared memory of the machine to its end, where
- * Chromium refuses the requests that follow; with it, measured, no load does
- * (docs/development/TESTING.md, "The refused loads of a frame", with the counts
- * and with what is not known of the reason).
- */
-async function collectGarbage({ window }: AppSession) {
-  const cdp = await window.context().newCDPSession(window);
-
-  try {
-    await cdp.send("HeapProfiler.collectGarbage");
-  } finally {
-    await cdp.detach().catch(() => undefined);
-  }
-}
-
-/**
  * Loads the frame of a cluster again, as a reload of its page does, and waits
  * until the new document shows the sidebar: the frame starts again, its stores
  * and the APIs of the host with them, while the cluster stays connected. The
@@ -1358,9 +1352,8 @@ export async function reloadClusterFrame(session: AppSession, frame: Frame) {
   const address = frame.url();
 
   console.log("load the frame of the cluster again");
-  // Before the document goes: the loads that keep their buffers come after reloads without it.
+  // Before the document goes: the next load does not start with the buffers of this one still held.
   await collectGarbage(session);
-  traceMark("reload");
   await frame.evaluate(() => {
     document.documentElement.dataset.capiReloading = "";
     setTimeout(() => globalThis.location.reload(), 0);

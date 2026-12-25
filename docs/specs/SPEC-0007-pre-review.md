@@ -4858,24 +4858,21 @@ it and from the probe, to count: the walk of `freelens` dark by the first form, 
 ("The application took the profile none"), and step 9 of the session of the overview, which waited 60 s for the rows of
 a search.
 
-Measured on 2026-12-25, and decided while implementing under the delegation for M2, for the failures of the restricted
-session on `main` at night (TESTING.md, "The refused loads of a frame", with the numbers): what Chromium runs out of is
-the shared memory of the buffers of the answers, 2 MiB reserved for each, and not a count of requests, of which a load
-holds about half of what a process may. The paragraph above stands for what it saw; its "why Chromium refuses at all is
-not known" is answered that far, and the wait for the host is a wait for those buffers to come back. Four changes of
-the helpers follow. The four modules that every load asks outside the folders of the dev server, `/index.ts`,
-`/register-injectables.ts`, `/node-env.injectable.ts` and `/@react-refresh`, are modules of a load too
-(`isRefusedModuleLoad`): one refusal of the second, in a load that was made again, had failed twelve cases. A refused
-load, and a frame that rendered with less than 1 GiB of shared memory free, say in the log what the machine had free
-(`SharedMemoryWatch` of `frame-recovery.ts`). And each case of the restricted session reports the errors that no case
-before it reported (`ReportedOnce` of `reported-errors.ts`; SPEC-0008, "Notes and deviations"). The unit cases of the
-three were each seen failing under a mutation. The fourth is the correction of the cause, as far as it was measured:
-`reloadClusterFrame` asks the renderer to collect its garbage before each reload (`HeapProfiler.collectGarbage`). With
-the files of the shared memory in a tmpfs of 13 GB, each fourth load kept the buffer of every answer and was refused,
-eight loads in a run and a part of one; with the collection, none in four whole runs, 96 loads. Not measured: the
-collection on a machine of CI, whose two failed runs show the same period of four loads, and why it stops a load from
-keeping its buffers. The load of a refused frame made again stays under it, and a frame that renders with no buffer left
-for its page still fails its case, once.
+Decided on 2026-12-25, while implementing under the delegation for M2, after three runs of the restricted session failed
+on requests refused for lack of resources: the lists of a page in a push on `main`, one module in a pull request and one
+in a scheduled run (TESTING.md, "The refused loads of a frame", with the measures and what is not known): what Chromium
+runs out of, as measured on a workstation, is the shared memory of the buffers of the answers, 2 MiB reserved for each,
+and not a count of requests, and the load that is refused is one that starts while the buffers of the load before it are
+still held. So `reloadClusterFrame` asks the renderer to collect its garbage before each reload
+(`HeapProfiler.collectGarbage`), a step that the load does without: when it fails, or does not end in ten seconds, the
+log says so and the load goes on (`attemptWithin` of `frame-recovery.ts`). The wait and the second load above stay under
+it, with the same collection before each load made again, which no measure reached. A refused load, and a frame that
+rendered with less than 1 GiB free in `/dev/shm`, say in the log what was free there (`SharedMemoryWatch` of
+`frame-recovery.ts`). The four modules that every load asks outside the folders of the dev server are modules of a load
+too (`isRefusedModuleLoad`): one refusal of `/register-injectables.ts`, in a load that was made again, had failed eleven
+cases of the scheduled run and seven of that of the pull request. Each case of the restricted session reports the errors
+that no check before its own had (`reported-errors.ts`; SPEC-0008, "Notes and deviations"). The unit cases of these
+functions were each seen failing under a mutation.
 
 The fifth pull request of this spec: what the look at the screenshots that the fourth changed or added showed, on the
 run of the workflow of the pass on the fourth pull request, 47208569062, the tree of `338dd54`. Every file that the first

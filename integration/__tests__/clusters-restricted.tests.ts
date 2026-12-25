@@ -844,9 +844,9 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
     };
 
     // The errors stop being collected before the cluster is disconnected: what the app logs while it disconnects says
-    // nothing about the extension. The end reports the errors that no case reported, those logged after the check of the
-    // last case and those of a case that failed before its check: each case reports the errors that no case before it
-    // had (`newErrors`), so an error fails one case, or the end, and never none.
+    // nothing about the extension. Each case ends on the errors that no check before its own had (`newErrors`), so that
+    // an error fails one check and never none: an error of a case that failed before its check goes to the next check,
+    // and this one, the last, reports the errors logged after that of the last case that reached its own.
     const errors = await attempt(async () => {
       await session?.stopCollecting();
 
