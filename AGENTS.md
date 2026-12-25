@@ -332,7 +332,11 @@ test/expected-refusals.test.ts   # Unit tests of the refusals, and of the watche
                                  #   that a session expects and leaves out of its errors
 test/extension-cards.test.ts     # Unit tests of what the sessions read on the card of an extension, on the Extensions
                                  #   page: its version and the mark of its provenance
-test/frame-recovery.test.ts      # Unit tests of the wait of a second load of a cluster frame for its host (SPEC-0007)
+test/frame-recovery.test.ts      # Unit tests of the wait of a second load of a cluster frame for its host, of the limit
+                                 #   of a step that a load does without, and of the watch of the shared memory
+                                 #   (SPEC-0007)
+test/reported-errors.test.ts     # Unit tests of the errors of a session, and of those that each check of a session
+                                 #   whose cases share one application gives, each error to one check (SPEC-0008)
 test/real-project-checks.test.ts # Unit tests of what the sessions of the real tier compare
 test/machines-checks.test.ts     # Unit tests of what the session of the Machines decides of what it reads (SPEC-0008)
 test/session-order.test.ts       # Unit tests of the order that the configurations give the sessions: the overview
@@ -2277,25 +2281,32 @@ stylesheets, the frame does not render its sidebar, and `openKindCluster`,
 after its timeout, loads the frame again once, only if the main log has a
 failed request since the cluster was opened.
 
-Chromium refuses a request with `net::ERR_INSUFFICIENT_RESOURCES` when the
-renderer that sends it holds as many requests at once as Chromium lets one
-process hold, and a load of the cluster frame, which asks the dev server for
-each module of the renderer, thousands of them, can meet that limit: Chromium
-logs `Failed to load resource: net::ERR_INSUFFICIENT_RESOURCES` for each module
-that it refused, under `/@fs/`, `/@id/`, `/@vite/` or `/node_modules/`, and
-the frame does not start. Chromium then goes on refusing the requests of that
-host for some seconds, so a load made at once dies as well, with its modules
-refused or on the error page of Chromium, and the frame never starts (SPEC-0007,
-"Notes and deviations"). `openKindCluster` and `reloadClusterFrame` wait until
-the host has answered a module through Chromium for ten seconds in a row, asked
-from the root window every second, a minute and a half at most
-(`untilHostAnswers` of `frame-recovery.ts`), then load the frame again by
-navigating it to its address, which also takes it off the error page, and do
-the same once more when Chromium refuses modules of that load too, three loads
-in all (`loadAgainAfterRefusals` of `extension-helpers.ts`); once it rendered,
-they leave out of the errors the refusals of the loads before and of the waits
-(`isRefusedModuleLoad` of `expected-refusals.ts`). A refusal of any other
-request, and one of a frame that rendered without another load, counts.
+Chromium refuses a request with `net::ERR_INSUFFICIENT_RESOURCES` when it cannot
+have the 2 MiB of shared memory that it reserves for each answer, on Linux in
+`/dev/shm`. A load of the cluster frame asks the dev server for each module of
+the renderer, thousands of them, and can find that memory still held by the load
+before it (docs/development/TESTING.md, "The refused loads of a frame", with the
+measures and what is not known). Chromium logs `Failed to load resource:
+net::ERR_INSUFFICIENT_RESOURCES` for each module that it refused
+(`isRefusedModuleLoad` of `expected-refusals.ts` tells them), and the frame does
+not start. It then goes on refusing the requests of that host for some seconds,
+so a load made at once dies as well, with its modules refused or on the error
+page of Chromium, and the frame never starts (SPEC-0007, "Notes and
+deviations"). So `reloadClusterFrame` asks the renderer to collect its garbage
+before the reload, for ten seconds at most and failing no case for it, and after
+a refusal it and `openKindCluster` wait until the host has answered a module
+through Chromium for ten seconds in a row, asked from the root window every
+second, a minute and a half at most (`untilHostAnswers` of `frame-recovery.ts`),
+then load the frame again, with the same collection before, by navigating it to
+its address, which also takes it off the error page, and do the same once more
+when Chromium refuses modules of that load too, three loads in all
+(`loadAgainAfterRefusals` of `extension-helpers.ts`); once it rendered, they
+leave out of the errors the refusals of the loads before and of the waits. A
+refusal of any other request, and one of a frame that rendered without another
+load, counts. Each load says in the log how much shared memory the machine of
+the tests had free at the least. Each case of the restricted session reports the
+errors that no check before its own had (`newErrors`), so an error fails one
+case, or the end of the session, and not every case after it.
 
 The list of the host for a custom resource keys its columns by the names of
 the printer columns of the CRD, and at `v1beta2` the CRDs of MachineDeployment
@@ -2408,10 +2419,12 @@ of `kamaji.clastix.io`, those that read a Secret, those for a kind of Cluster
 API or of a provider at `v1beta1` and those for the KubeadmConfigs, in one
 window or in several, is in `request-checks.ts`, the fields that a session
 reads of a definition, with the jsonpath that asks kubectl for them alone and
-not for the whole definition, with its schema, in `definition-fields.ts`, and
-the wait of a second load of a cluster frame for its host in
-`frame-recovery.ts`, each as pure functions with unit cases. No name of these matches `*.tests.ts`, so
-Vitest does not collect them.
+not for the whole definition, with its schema, in `definition-fields.ts`, the
+wait of a second load of a cluster frame for its host, the limit of a step that
+a load does without and the watch of the shared memory in `frame-recovery.ts`,
+and the errors that a check of a session gives, all of them or those that no
+check had, in `reported-errors.ts`, each apart from the app, with unit cases. No
+name of these matches `*.tests.ts`, so Vitest does not collect them.
 `integration/tsconfig.json` compiles the directory with Node and the DOM,
 because the callbacks of `page.evaluate` run in the page, and with the types
 of `@freelensapp/extensions`, which declare `globalThis.FreelensExtensionApi`
