@@ -1848,12 +1848,14 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
     240 * 1000,
   );
 
-  // The four kinds with a page of the extension, the Clusters, since SPEC-0008 the Machines, since SPEC-0010 the
-  // MachinePools and since SPEC-0009 the MachineDeployments, are left out of the tree; the MachineSets, which have no
-  // page yet, prove that the group itself is there.
-  it("leaves no entry for the Clusters, the Machines, the MachineDeployments and the MachinePools in the Custom Resources tree of the host (7; A7, R7.13; SPEC-0008; SPEC-0009; SPEC-0010)", async () => {
+  // The five kinds with a page of the extension, the Clusters, since SPEC-0008 the Machines, since SPEC-0010 the
+  // MachinePools, since SPEC-0009 the MachineDeployments and since SPEC-0011 the KubeadmControlPlanes (P6), are left out
+  // of the tree; the MachineSets, which have no page yet, and the KubeadmControlPlaneTemplates, which have none, prove
+  // that the group of each is there.
+  it("leaves no entry for the Clusters, the Machines, the MachineDeployments, the MachinePools and the KubeadmControlPlanes in the Custom Resources tree of the host (7; A7, R7.13; SPEC-0008; SPEC-0009; SPEC-0010; SPEC-0011)", async () => {
     const cluster = opened();
     const group = "sidebar-item-custom-resource-group-cluster.x-k8s.io";
+    const controlPlanes = "sidebar-item-custom-resource-group-controlplane.cluster.x-k8s.io";
     const expand = (id: string) =>
       cluster.evaluate((target) => {
         const link = document.querySelector<HTMLElement>(`[data-testid="link-for-${target}"]`);
@@ -1872,11 +1874,17 @@ describe.skipIf(!(await appReady({ cluster: true, namespace: namespaces[0] })))(
       await expand(group);
     }
     await cluster.getByTestId(`${group}/machinesets`).waitFor(viewTimeout);
+    await cluster.getByTestId(controlPlanes).waitFor(viewTimeout);
+    if (!(await cluster.getByTestId(`${controlPlanes}/kubeadmcontrolplanetemplates`).count())) {
+      await expand(controlPlanes);
+    }
+    await cluster.getByTestId(`${controlPlanes}/kubeadmcontrolplanetemplates`).waitFor(viewTimeout);
 
     expect(await cluster.getByTestId(`${group}/clusters`).count()).toBe(0);
     expect(await cluster.getByTestId(`${group}/machines`).count()).toBe(0);
     expect(await cluster.getByTestId(`${group}/machinedeployments`).count()).toBe(0);
     expect(await cluster.getByTestId(`${group}/machinepools`).count()).toBe(0);
+    expect(await cluster.getByTestId(`${controlPlanes}/kubeadmcontrolplanes`).count()).toBe(0);
     expect(await session?.errors()).toEqual([]);
   });
 

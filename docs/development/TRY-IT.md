@@ -196,7 +196,7 @@ each part shows is in [DESIGN.md](DESIGN.md).
 <!-- pre-review: sidebar demo -->
 <!-- pre-review: overview demo -->
 1. **The page.** In the sidebar of the cluster, "Cluster API", then "Management
-   Cluster", the first of its two entries. Select `default` in the namespace
+   Cluster", the first of its entries. Select `default` in the namespace
    filter of its header. Look at:
    - the numbers of the Clusters, of their control planes, MachineDeployments,
      MachinePools and Machines, and of their ClusterClasses, by health, as

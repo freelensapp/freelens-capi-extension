@@ -110,13 +110,15 @@ import {
   KubeadmConfigStore,
   KubeadmConfigTemplate,
   KubeadmConfigTemplateStore,
-  KubeadmControlPlane,
-  KubeadmControlPlaneStore,
   MachineHealthCheck,
   MachineHealthCheckStore,
   MachineSet,
   MachineSetStore,
 } from "../api/context/context-models";
+import {
+  KubeadmControlPlane,
+  KubeadmControlPlaneStore,
+} from "../api/kubeadm-control-plane/kubeadm-control-plane-v1beta2";
 import { Machine, MachineStore } from "../api/machine/machine-v1beta2";
 import { MachineDeployment, MachineDeploymentStore } from "../api/machine-deployment/machine-deployment-v1beta2";
 import { MachinePool, MachinePoolStore } from "../api/machine-pool/machine-pool-v1beta2";

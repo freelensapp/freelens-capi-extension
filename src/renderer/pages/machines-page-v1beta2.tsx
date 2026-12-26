@@ -34,8 +34,8 @@
 // What the lists of the kinds of a Cluster share is in `kind-list.tsx` (SPEC-0010, "Notes and deviations"): the head of
 // a column, the four cases before the list, the chip of a filter and the words of an empty filter by Cluster, the
 // customizer of the header, the model of the list and the effects of its reads, and the cells of the Cluster, of the
-// activities and of the health. Which Machines are of a Cluster, `src/common/views/cluster-filter.ts` says (SPEC-0009,
-// P5); what the filter by owner reads of its value, and its words, `src/common/views/owner-address.ts`.
+// activities, of the health and of the status. Which Machines are of a Cluster, `src/common/views/cluster-filter.ts` says
+// (SPEC-0009, P5); what the filter by owner reads of its value, and its words, `src/common/views/owner-address.ts`.
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
@@ -66,6 +66,7 @@ import {
   head as columnHead,
   FilterChip,
   FilterEmptyWords,
+  HeadlineCellView,
   HealthCellView,
   headerWith,
   KindListModel,
@@ -144,6 +145,7 @@ const CLASSES = {
   state: styles.state,
   chip: styles.chip,
   chipText: styles.chipText,
+  tooltip: styles.tooltip,
   nameButton: styles.nameButton,
   link: styles.link,
 };
@@ -366,30 +368,6 @@ function ConditionView({ cell }: { cell: MachineRowCells["health"] }) {
       none={cell.none === "deleting" ? `No health: the Machine is deleting${stage}` : "No health"}
       cellTestId={CELL_TEST_ID}
     />
-  );
-}
-
-// The Status of a Machine: the headline of the message of `Ready` (SPEC-0004, P11), the whole message in the tooltip;
-// N/A, with "not written yet" in the tooltip, while the Machine has no `Ready` (SPEC-0008, "The list").
-function StatusView({ cell }: { cell: MachineRowCells["status"] }) {
-  const tooltip = cell.reported ? (
-    <div className={styles.tooltip}>
-      {cell.lines.length === 0
-        ? cell.text
-        : cell.lines.map((line, index) => (
-            <div key={`line-${index}`} style={{ paddingLeft: `${line.indentation / 2}em` }}>
-              {line.text}
-            </div>
-          ))}
-    </div>
-  ) : (
-    "Ready is not written yet"
-  );
-
-  return (
-    <WithTooltip tooltip={tooltip} expandable={false} data-testid="capi-machine-status">
-      {cell.text}
-    </WithTooltip>
   );
 }
 
@@ -701,7 +679,16 @@ const MachinesList = observer(({ machineStore, details, cluster, owner, extensio
               <ActivityCellView cell={cells.activity} cellTestId={CELL_TEST_ID} />
             ),
             cells === undefined || cells.pending ? <Spinner /> : <ConditionView cell={cells.health} />,
-            cells === undefined ? null : <StatusView cell={cells.status} />,
+            // The headline of the message of `Ready`; N/A, with "Ready is not written yet" in the tooltip, while the
+            // Machine has none (SPEC-0008, "The list").
+            cells === undefined ? null : (
+              <HeadlineCellView
+                cell={cells.status}
+                none="Ready is not written yet"
+                cellTestId={CELL_TEST_ID}
+                classes={CLASSES}
+              />
+            ),
             <KubeObjectAge object={machine} />,
           ];
         }}

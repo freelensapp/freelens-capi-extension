@@ -152,6 +152,13 @@ export function isClusterApiKind(group: string, kind: string): boolean {
   return group === CLUSTER_API_GROUP || CLUSTER_API_KINDS.has(`${group}/${kind}`);
 }
 
+// The KubeadmControlPlane, the one control plane that is a kind of Cluster API itself, so that its kind says what it is:
+// its template is another kind, and an object of any other kind is a control plane only by the reference of the Cluster
+// that names it (SPEC-0001, R1.15; SPEC-0003, P15; SPEC-0011, P1).
+export function isKubeadmControlPlane(group: string, kind: string): boolean {
+  return group === KUBEADM_CONTROL_PLANE_GROUP && kind === "KubeadmControlPlane";
+}
+
 // The fields by which the tree finds an object through a reference of another (SPEC-0005, P7).
 export type ReferenceField =
   | "spec.infrastructureRef"
@@ -329,9 +336,7 @@ export function followedReferencesOf(
   const kind = textOf(object.kind);
 
   if (controlPlane !== undefined) return controlPlaneTemplateOf(object, controlPlane.contract);
-  if (group === KUBEADM_CONTROL_PLANE_GROUP && kind === "KubeadmControlPlane") {
-    return controlPlaneTemplateOf(object, "v1beta2");
-  }
+  if (kind !== undefined && isKubeadmControlPlane(group, kind)) return controlPlaneTemplateOf(object, "v1beta2");
   if (group !== CLUSTER_API_GROUP) return [];
   switch (kind) {
     case "Cluster":

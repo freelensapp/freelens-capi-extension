@@ -7,7 +7,8 @@
 // navigate to with the navigation of the extension: the page of the Clusters (SPEC-0004), the page of the tree of a
 // Cluster (SPEC-0005, P1), the overview of the management cluster (SPEC-0006, P1), the page of the Machines
 // (SPEC-0008, "The page and its sidebar entry"), the page of the MachineDeployments (SPEC-0009, "The pages and their
-// sidebar entries") and the page of the MachinePools (SPEC-0010, "The page and its sidebar entry").
+// sidebar entries"), the page of the MachinePools (SPEC-0010, "The page and its sidebar entry") and the page of the
+// control planes of every provider (SPEC-0011, "The page and its sidebar entry").
 export const CLUSTERS_PAGE = "clusters";
 
 export const OVERVIEW_PAGE = "overview";
@@ -19,3 +20,5 @@ export const MACHINES_PAGE = "machines";
 export const MACHINE_DEPLOYMENTS_PAGE = "machine-deployments";
 
 export const MACHINE_POOLS_PAGE = "machine-pools";
+
+export const CONTROL_PLANES_PAGE = "control-planes";

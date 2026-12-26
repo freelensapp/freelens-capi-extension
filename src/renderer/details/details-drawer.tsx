@@ -4,10 +4,10 @@
  */
 
 // The frame of the details of an object that a page renders over its list (SPEC-0004, P15), in one place for the kinds
-// whose drawer shows what the page read of the object (`kind-details-drawer.tsx`) and for those with a view of their own
-// (`machine-pool-details-drawer.tsx`): the `Drawer` of the host, open while the parameter `details` of the page holds a
-// value (SPEC-0004, P6). It takes the address of the object as the page writes it, whatever its form, and what it holds
-// as its children.
+// whose drawer shows what the page read of the object (`kind-details-drawer.tsx`) and for those with a view or with
+// words of their own (`machine-pool-details-drawer.tsx`, `control-plane-details-drawer.tsx`): the `Drawer` of the host,
+// open while the parameter `details` of the page holds a value (SPEC-0004, P6). It takes the address of the object as
+// the page writes it, whatever its form, and what it holds as its children.
 //
 // The title, "<kind>: <name>", the copy of the name, the width and the closing are those of the host: it closes on its
 // icon, on Escape, through a listener on the window, and on a click anywhere outside every drawer, which a click on a
