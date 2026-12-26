@@ -599,3 +599,75 @@ Decided while drafting, under the delegation for M2:
 
 Not checked while drafting: the behaviour of the operator on a cluster, read in
 its code alone; the widths of the ten columns at 1024 px.
+
+Decided while implementing the first pull request, under the delegation for M2:
+
+- **The whole module moves** (P1): `overview-providers.ts` is gone, its notices
+  and the words of a part with no row included, since the page needs them too
+  (P11, P13).
+- **The members of `operators`** (P1): the first pull request gives each object
+  its outcome by the model, the status of its `Ready`, its two versions and its
+  contract. The settings of P9 come with the third, together with their closed
+  list and the check of "Safety", so that no setting is there before the view
+  that reads it. The overview shows neither `recordedBy` nor the contract, the
+  creation time and the `watchedNamespace` of these objects, nor the reason and
+  the time of a Deployment: the page and the details will.
+- **What sets two values apart** (P2): with more than one distinct value of the
+  objects of the operator, a semicolon stands between them and before the
+  inventory, as "v1.14.3, wanted v1.14.4; v1.13.2", since a value holds a comma.
+- **Another version of an entry** (P2) is one that differs from the version
+  installed, or from the one being installed while none is. So an entry that has
+  the version wanted, and not the one installed, is shown.
+- **An entry with no version** (P2), which the schema allows: with no other
+  version to show, the cell is N/A, and its tooltip says that the entry has none,
+  or names the source that was not read whole and could give one. Beside entries
+  alone that have two versions or more, its line in the tooltip says "no
+  version".
+- **The whole text of a cell** (P2) is the first line of its tooltip for a
+  Version that says more than one version alone, or than the word Provisioning
+  alone, and always for Namespace, since the overview can cut both cells. With
+  more than one object of the operator, a line for each object follows, with its
+  value, and none for an entry; "No version is installed yet." is said for one
+  object alone, since the line of each of two says Provisioning. With entries
+  alone that have more than one version, a line for each entry.
+- **Version and Activity can differ** (P2, P5) for an object of the operator with
+  no status yet: Version reads its two fields and says Provisioning, while the
+  model leaves its activities unknown. Each is right about what it reads, and no
+  cell derives the word of the other.
+- **An object of the operator with no namespace** (P2), which no cluster gives,
+  since the kinds are namespaced, leaves the cell Namespace to the entries and
+  then to the Deployments, and never empty.
+- **The tooltip of Controller** (P4) names each object of the operator with its
+  namespace, since a row can now hold two of one name. The Deployments and the
+  operator disagree when one of those objects does.
+- **The tooltip of Not known** (P3) says the sentence that the N/A of Version
+  says for the same sources: their nouns, the namespaces that were read and the
+  permission that covers the rest, once for each state; or that the objects were
+  not read yet, alone, while one source is pending, whatever the others say. P3
+  asks for the notice of the source: up to eight sources would give eight
+  notices, which stand over the table already.
+- **A cluster that does not serve the Clusters at `v1beta2`** makes the word Not
+  known before any object is looked at (P3), as Version and Namespace are N/A
+  there, with the same sentence: the read does not start.
+- **The tooltip of Not recorded** (P3) names each Deployment, and gives the
+  definitions by their number, whose kinds the column Kinds names. "Deleting a
+  provider leaves its definitions." shows only where the Deployments were read
+  over the whole cluster and none names it. While they were refused, read in some
+  namespaces alone or not read yet, nobody knows that the definitions are alone
+  (P11), so the sentence is left out; the word stays, since a Deployment records
+  nothing, and the notice over the table says the refusal.
+- **A source that is pending**, or a read that has not started, makes the N/A of
+  Version and of Namespace say that the objects were not read yet, whatever the
+  others say, as Recorded by does; before, it could say that the cluster does not
+  serve the inventory. Namespace waits for the Deployments too, which can name
+  it. The overview draws the rows once `providersPartEnded` says that every read
+  has ended (SPEC-0006, P15), so it never shows these sentences. Under clusterctl
+  or Operator, the tooltip of Recorded by names a pending source among those that
+  were not read over the whole cluster.
+- **A refusal of one kind of the operator** makes the word Not known for a row
+  that nothing records (P3), whatever the type that its label says: the sources
+  are judged together, as P3 writes them.
+
+Not checked in the first pull request: the rows with an object of the operator in
+the running extension, since no cluster of the tests holds one before the fourth;
+the unit cases alone prove them.
