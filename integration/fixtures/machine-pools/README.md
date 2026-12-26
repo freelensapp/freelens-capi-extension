@@ -7,7 +7,7 @@ add-on, so that no Node becomes ready. Captured once the Cluster reports
 does not become ready: the development provider keeps Machines for its pools.
 
 The objects of the namespace `freelens-capi-machine-pools` of the real project
-of the test environment, Cluster API `v1.14.4` with its development provider, at
+of the test environment, Cluster API `v1.15.1` with its development provider, at
 Kubernetes `v1.37.0`, as its controllers and its webhooks wrote them, read at
 `v1beta2`. `pnpm e2e:fixtures:capture machine-pools` captures them again, and
 `pnpm e2e:fixtures:up machine-pools` applies them to the cluster of the

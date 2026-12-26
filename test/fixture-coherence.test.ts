@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FIXTURE_STATES } from "../e2e/scripts/states.mts";
+import { FIXTURE_STATES, fixtureRelease } from "../e2e/scripts/states.mts";
 import { coherenceProblems } from "./fixture-coherence";
-import { fixtureSet, fixtureSetWithClass } from "./fixture-sets";
+import { fixtureSet, fixtureSetWithClass, STATES } from "./fixture-sets";
 
 import type { KubeObject } from "../e2e/scripts/fixtures.mts";
 
@@ -33,7 +35,12 @@ function linesOf(state: string, change: (of: (kind: string, name?: string) => Wr
     if (found === undefined) throw new Error(`No ${kind} ${name ?? ""} in ${state}`);
     return found;
   });
-  return coherenceProblems(objects as KubeObject[]);
+  return coherenceProblems(objects as KubeObject[], releaseOf(state));
+}
+
+// The release of Cluster API that the README of a set names.
+function releaseOf(state: string): string {
+  return fixtureRelease(readFileSync(join(import.meta.dirname, "../integration/fixtures", state, "README.md"), "utf8"));
 }
 
 function condition(object: Writable, type: string): Writable {
@@ -86,9 +93,39 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
   it.each(["healthy", "without-topology", "machine-pools"])(
     "is whole in %s, captured from the real project at rest",
     (state) => {
-      expect(coherenceProblems(fixtureSet(state))).toEqual([]);
+      expect(coherenceProblems(fixtureSet(state), releaseOf(state))).toEqual([]);
     },
   );
+
+  it("is whole in machine-pool-without-machines, derived from machine-pools by hand", () => {
+    const state = "machine-pool-without-machines";
+
+    expect(coherenceProblems(fixtureSet(state), releaseOf(state))).toEqual([]);
+  });
+
+  // The controller writes the condition from v1.15 on, on a pool whose provider keeps Machines, also while there is none
+  // (the rule of a MachinePool).
+  it("has the condition MachinesUpToDate on a MachinePool of v1.15 whose provider keeps Machines, and on no other", () => {
+    const read = STATES.flatMap((state) =>
+      fixtureSet(state)
+        .filter((each) => each.kind === "MachinePool" && each.status !== undefined)
+        .map((each) => [each.metadata.name, releaseOf(state), condition(each, "MachinesUpToDate")?.reason]),
+    );
+
+    expect(read).toEqual([
+      [`${POOL_STATES}-autoscaled`, "v1.15.1", undefined],
+      [`${POOL_STATES}-many`, "v1.15.1", undefined],
+      [`${POOL_STATES}-no-machine-yet`, "v1.15.1", "NoReplicas"],
+      [`${POOL_STATES}-paused`, "v1.15.1", undefined],
+      [`${POOL_STATES}-provisioning`, "v1.15.1", undefined],
+      [`${POOL_STATES}-removed-w4f6j`, "v1.15.1", undefined],
+      [`${POOL_STATES}-scaling-up-k7v2m`, "v1.15.1", undefined],
+      [`${POOL_STATES}-two-versions-b5n8k`, "v1.15.1", undefined],
+      [`${WITHOUT_MACHINES}-mp-0-th24z`, "v1.15.1", undefined],
+      [`${POOLS}-mp-0-th24z`, "v1.15.1", "UpToDate"],
+      [`${TWO_STEPS}-mp-0-h2sgt`, "v1.14.4", undefined],
+    ]);
+  });
 
   it.each([
     ["no-status", "which no controller has read yet"],
@@ -101,7 +138,7 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
     ["machine-pool-without-machines", "whose MachinePool takes its replicas as ready"],
     ["machine-pool-states", "one of whose MachinePools has no provider ID and another no Machine yet"],
   ])("is whole in %s, %s", (state) => {
-    expect(coherenceProblems(fixtureSet(state))).toEqual([]);
+    expect(coherenceProblems(fixtureSet(state), releaseOf(state))).toEqual([]);
   });
 
   it.each([
@@ -112,7 +149,7 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
     "topology-pending",
     "topology-shared-class",
   ])("is whole in %s, written by hand", (state) => {
-    expect(coherenceProblems(fixtureSetWithClass(state))).toEqual([]);
+    expect(coherenceProblems(fixtureSetWithClass(state), releaseOf(state))).toEqual([]);
   });
 
   // The release wrote the words of the captured sets, so a line written by hand says those of one of them. The lines
@@ -206,13 +243,13 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
       "a Machine with no version, which its MachinePool counts in none",
       "machine-pools",
       (of) => {
-        const machine = of("Machine", "worker-c6khcq");
+        const machine = of("Machine", "worker-bpnyd0");
 
         machine.spec.version = undefined;
         machine.status.nodeInfo = undefined;
       },
       [
-        `MachinePool ${POOLS}-mp-0-s48vb: status.versions is [{"replicas":1,"version":"v1.37.0"}], and should be undefined`,
+        `MachinePool ${POOLS}-mp-0-th24z: status.versions is [{"replicas":1,"version":"v1.37.0"}], and should be undefined`,
       ],
     ],
     [
@@ -293,8 +330,8 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
         of("MachinePool").status.deprecated.v1beta1.unavailableReplicas = 2;
       },
       [
-        `MachinePool ${POOLS}-mp-0-s48vb: status.upToDateReplicas is 0, and should be 1`,
-        `MachinePool ${POOLS}-mp-0-s48vb: status.deprecated.v1beta1.unavailableReplicas is 2, and should be 1`,
+        `MachinePool ${POOLS}-mp-0-th24z: status.upToDateReplicas is 0, and should be 1`,
+        `MachinePool ${POOLS}-mp-0-th24z: status.deprecated.v1beta1.unavailableReplicas is 2, and should be 1`,
         `Cluster ${POOLS}: status.workers.upToDateReplicas is 1, and should be 0`,
       ],
     ],
@@ -317,8 +354,8 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
         of("MachinePool").spec.replicas = 2;
       },
       [
-        `MachinePool ${WITHOUT_MACHINES}-mp-0-s48vb: status.readyReplicas is 0, and should be 1`,
-        `MachinePool ${WITHOUT_MACHINES}-mp-0-s48vb: status.upToDateReplicas is 1, and should be 2`,
+        `MachinePool ${WITHOUT_MACHINES}-mp-0-th24z: status.readyReplicas is 0, and should be 1`,
+        `MachinePool ${WITHOUT_MACHINES}-mp-0-th24z: status.upToDateReplicas is 1, and should be 2`,
         `Cluster ${WITHOUT_MACHINES}: status.workers.desiredReplicas is 1, and should be 2`,
         `Cluster ${WITHOUT_MACHINES}: status.workers.readyReplicas is 1, and should be 0`,
       ],
@@ -593,6 +630,58 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
         `MachineHealthCheck ${HEALTHY}-md-0-m9x7h: status.currentHealthy is 2, and should be 1`,
         `MachineHealthCheck ${HEALTHY}-md-0-m9x7h: status.remediationsAllowed is 2, and should be 1`,
       ],
+    ],
+    [
+      // The Node of the one Machine of the control plane is not ready yet, and its check has not failed.
+      "a Machine on its way to unhealthy that a check with expressions does not count as healthy, in a set of v1.15",
+      "machine-pools",
+      (of) => {
+        expect(condition(of("Machine", `${POOLS}-ft5nz-q58rs`), "NodeReady").status).toBe("False");
+        of("MachineHealthCheck").status.currentHealthy = 0;
+      },
+      [`MachineHealthCheck ${POOLS}-ft5nz: status.currentHealthy is 0, and should be 1`],
+    ],
+    [
+      // The check that the quick start of v1.15.1 gives a MachineDeployment has the lists, and no expressions.
+      "a Machine on its way to unhealthy that a check with conditions does not count as healthy, in a set of v1.15",
+      "machine-pools",
+      (of) => {
+        const check = of("MachineHealthCheck");
+
+        check.spec.checks = {
+          unhealthyMachineConditions: [{ type: "NodeReady", status: "False", timeoutSeconds: 300 }],
+        };
+        check.status.currentHealthy = 0;
+      },
+      [`MachineHealthCheck ${POOLS}-ft5nz: status.currentHealthy is 0, and should be 1`],
+    ],
+    [
+      "a MachinePool whose provider keeps no Machines, and that has their condition",
+      "machine-pool-without-machines",
+      (of) => {
+        of("MachinePool").status.conditions.push({ type: "MachinesUpToDate", status: "True", reason: "NoReplicas" });
+      },
+      [
+        `MachinePool ${WITHOUT_MACHINES}-mp-0-th24z: it has the condition MachinesUpToDate, and its provider keeps no Machines`,
+      ],
+    ],
+    [
+      "a MachinePool with no Machine yet that says that not each of them is up to date",
+      "machine-pool-states",
+      (of) => {
+        condition(of("MachinePool", `${POOL_STATES}-no-machine-yet`), "MachinesUpToDate").status = "False";
+      },
+      [
+        `MachinePool ${POOL_STATES}-no-machine-yet: its condition MachinesUpToDate is False, and not what its Machines say`,
+      ],
+    ],
+    [
+      "a MachinePool that says its Machines up to date while one is not",
+      "machine-pools",
+      (of) => {
+        condition(of("MachinePool"), "MachinesUpToDate").status = "False";
+      },
+      [`MachinePool ${POOLS}-mp-0-th24z: its condition MachinesUpToDate is False, and not what its Machines say`],
     ],
     [
       "the remediations that the trigger of a MachineHealthCheck allows, by a range or by a percentage rounded down",

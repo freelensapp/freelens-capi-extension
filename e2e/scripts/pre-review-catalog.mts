@@ -444,8 +444,8 @@ export function machineAddressOf(state: string, which: string): string {
 // case finds each among the MachinePools of its set, and those of `machine-pool-states` in `MACHINE_POOL_STATES` of
 // `integration/__tests__/machine-pool-expectations.ts`.
 export const WALKED_MACHINE_POOLS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  "machine-pools": { pool: "freelens-capi-machine-pools-mp-0-s48vb" },
-  "machine-pool-without-machines": { pool: "freelens-capi-pool-without-machines-mp-0-s48vb" },
+  "machine-pools": { pool: "freelens-capi-machine-pools-mp-0-th24z" },
+  "machine-pool-without-machines": { pool: "freelens-capi-pool-without-machines-mp-0-th24z" },
   "no-status": { pool: "freelens-capi-no-status-mp-0" },
   "machine-pool-states": {
     "scaling-up": "freelens-capi-pool-states-scaling-up-k7v2m",

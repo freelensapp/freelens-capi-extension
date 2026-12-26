@@ -192,7 +192,7 @@ What follows from these steps, where a time is not that of the step itself:
   from the second of its Node, not yet ready, as on the control plane Machine
   of the captured set `machine-pools`; the `MachinesReady` of the control plane
   and the `ControlPlaneMachinesReady` of the Cluster follow it one second later,
-  as they do there.
+  as they did there as captured at `v1.14.4`.
 - A deprecated condition moves its time with its message too
   (`util/conditions/deprecated/v1beta1/setter.go:41-63`, `253-262`). The words
   of the rollout changed with each count of the Machines, "(1 replicas up to

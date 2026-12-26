@@ -613,7 +613,7 @@ describe("Nodes (The details, 5; P8)", () => {
     );
 
     expect(nodes).toEqual({ names: ["worker-b", undefined, "worker-a"], none: undefined });
-    expect(onPage(setOf(WITH_MACHINES)).nodes.names).toEqual(["freelens-capi-machine-pools-worker-c6khcq"]);
+    expect(onPage(setOf(WITH_MACHINES)).nodes.names).toEqual(["freelens-capi-machine-pools-worker-bpnyd0"]);
     // The 30 of a pool of the fixtures, which nothing sorts, and its provider IDs in the order of its spec.
     const many = stateOf("many");
     const details = onPage(many);
@@ -1001,7 +1001,7 @@ function objectOf(section: ReferenceSection | undefined): NonNullable<ReferenceS
 }
 
 describe("Bootstrap (The details, 8; P11, P15)", () => {
-  const CONFIG = "freelens-capi-machine-pools-mp-0-wl6nx";
+  const CONFIG = "freelens-capi-machine-pools-mp-0-p8zd8";
   const NODE = `bootstrap.cluster.x-k8s.io/KubeadmConfig/${CONFIG}`;
   const EXAMPLE = "bootstrap.cluster.x-k8s.io/ExampleConfig";
   // A bootstrap config of a provider in the place of that of the project, with an issue whose message is nested.
@@ -1186,7 +1186,7 @@ describe("Bootstrap (The details, 8; P11, P15)", () => {
 });
 
 describe("Infrastructure (The details, 9; P15)", () => {
-  const NAME = "freelens-capi-machine-pools-mp-0-6cl2n";
+  const NAME = "freelens-capi-machine-pools-mp-0-j85p6";
   const failing = (objects: Writable[]) => {
     const [ready, replicas] = infrastructureOf(objects).status.conditions;
 
@@ -1324,7 +1324,7 @@ describe("Conditions (The details, 12)", () => {
   it("are those of the model, with their weights, and none for a pool with no status", () => {
     const { conditions } = onPage(setOf(WITH_MACHINES));
 
-    expect(conditions?.map(({ condition }) => condition.type)).toEqual(["Paused"]);
+    expect(conditions?.map(({ condition }) => condition.type)).toEqual(["MachinesUpToDate", "Paused"]);
     expect(onPage(setOf(NO_STATUS)).conditions).toBeUndefined();
   });
 });

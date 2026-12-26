@@ -528,12 +528,12 @@ A sketch of the details of the pool of the set `machine-pools`, whose provider
 keeps Machines, with the names of that fixture and with the messages left out:
 
 ```text
-MachinePool: freelens-capi-machine-pools-mp-0-s48vb               [copy] [x]
+MachinePool: freelens-capi-machine-pools-mp-0-th24z               [copy] [x]
   (the metadata of the host)
 Status
   Health          [Unhealthy] on 0 of 1 Machines available
   Activities      Provisioning 1m18s, Unknown
-  Issues          Machine worker-c6khcq: Ready False ...
+  Issues          Machine worker-bpnyd0: Ready False ...
   ReplicasReady   False, WaitingForReplicasReady                    deprecated
   Phase           ScalingUp
 Place
@@ -546,16 +546,16 @@ Replicas
   Available       0 Machines
   Up to date      1 Machine
 Nodes             1
-                  freelens-capi-machine-pools-worker-c6khcq           [copy]
+                  freelens-capi-machine-pools-worker-bpnyd0           [copy]
 Machines          [1 Machine: 1 Unhealthy]          (the Machines, filtered)
                   kept by its provider as DevMachine
 Versions
   Wanted          v1.37.0
   Reported        v1.37.0: 1 Machine
-Bootstrap         KubeadmConfig freelens-capi-machine-pools-mp-0-wl6nx (the tree)
-                  data Secret freelens-capi-machine-pools-mp-0-wl6nx, not read
+Bootstrap         KubeadmConfig freelens-capi-machine-pools-mp-0-p8zd8 (the tree)
+                  data Secret freelens-capi-machine-pools-mp-0-p8zd8, not read
                   Data Secret created: Yes
-Infrastructure    DevMachinePool freelens-capi-machine-pools-mp-0-6cl2n
+Infrastructure    DevMachinePool freelens-capi-machine-pools-mp-0-j85p6
                   Provisioned: Yes                                  (the host)
 Template
   Node deletion   limit 10s
@@ -1368,7 +1368,7 @@ them:
   are all `Ready` and too few is Unhealthy with no issue, and its
   `InfrastructureReady` `False` is the word of the project on why; the pool of
   `machine-pools`, which has a Machine, writes `ReplicasReady` `False`
-  (`integration/fixtures/machine-pools/machinepool.yaml:67-71`).
+  (`integration/fixtures/machine-pools/machinepool.yaml:73-77`).
   `InfrastructureReady` mirrors the readiness of the infrastructure pool with
   its message, and `ReplicasReady` is set `False` `WaitingForReplicasReady`
   when the controller counts the Nodes and `status.replicas`, the deprecated
@@ -3345,11 +3345,12 @@ under the delegation for M2, each for the review of the milestone:
   provisioned takes no replicas from its infrastructure pool, whatever that one
   says, and the rule now holds `status.phase` of every pool too, by the
   comparison of fact 11. No other rule is loosened.
-- **The set and the next minor of Cluster API.** Its infrastructure pools carry
-  `status.ready`, as those of `machine-pools` do, which the definitions of
-  `v1.15.1` refuse (SPEC-0002, "Notes and deviations"). So the move to that
-  release writes this set again too, a third beside the two that the roadmap
-  counted on 2026-12-25, before it came.
+- **The set and the next minor of Cluster API.** Its infrastructure pools
+  carried `status.ready`, as those of `machine-pools` did, which the definitions
+  of `v1.15.1` refuse (SPEC-0002, "Notes and deviations"). So the move to that
+  release wrote this set again too, a third beside the two that the roadmap
+  counted on 2026-12-25, before it came; what was decided at the move, below,
+  says how.
 - **Twelve pools, not eleven.** The list with every state holds a pool that this
   spec does not count, that of `topology-states`, which came after it with
   SPEC-0012.
@@ -3422,3 +3423,34 @@ under the delegation for M2, each for the review of the milestone:
   two replicas 13 seconds after the scale. TESTING.md records the durations.
   The session of the rollout of SPEC-0009 is not on `main`, so its pull request
   holds that limit against both.
+
+Decided while implementing the move to Cluster API `v1.15.1` on 2026-12-26,
+under the delegation for M2. The set `machine-pools` was captured again at that
+release, and the sketch of the details of its pool has the new names. Its
+DevMachinePool says `status.initialization.provisioned` `true`, and no longer
+`status.ready`, which the definition of that release does not have. The set
+`machine-pool-states` (P12) was written again from the new one: the same eight
+pools, with the same states and counters. What it says otherwise than P12:
+
+- **An infrastructure pool that is ready** has
+  `status.initialization.provisioned` `true` in the place of `status.ready`
+  `true`. That of the pool that is provisioning has neither field, where P12
+  says `false`: the development provider writes the new one only once it is
+  `true`
+  (cluster-api-v1.15.1:test/infrastructure/docker/reconcilers/backends/docker/dockermachinepool_backend.go:131-138).
+  Each of the eight has the condition `Paused` too, as that release writes it.
+- **The pool whose provider has made no Machine yet** has the condition
+  `MachinesUpToDate`, `True` `NoReplicas`, and no other pool of the set has it:
+  the controller writes it on a pool whose provider keeps Machines, also while
+  there is none, and removes it from any other
+  (cluster-api-v1.15.1:core/reconcilers/machinepool/machinepool_controller_status.go:113-145).
+  It weighs Activity, and `True` it gives none ("The details", 12).
+- **The deprecated `ReplicasReady` of the pool that is provisioning** is `True`,
+  where P12 has none: once the controller reaches the workload cluster it finds
+  as many replicas as references and ready Nodes, 0 of each
+  (cluster-api-v1.15.1:core/reconcilers/machinepool/machinepool_controller_noderef.go:72-96).
+  `v1.14.4` does the same, so this corrects the set and is no change of the
+  release. The deprecated `Ready` of that pool stays `True`.
+- **The message of the upgrade of its Cluster** has a colon after the version,
+  "Cluster is upgrading to v1.37.0:"
+  (cluster-api-v1.15.1:core/reconcilers/topology/cluster/status.go:228).

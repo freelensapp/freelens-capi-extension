@@ -214,7 +214,7 @@ describe("why an object that another names is text and no link (SPEC-0004, P18; 
 describe("the Role (fact 3)", () => {
   it("is Control plane with the label cluster.x-k8s.io/control-plane present with an empty value, else Worker", () => {
     const controlPlane = rowOf("healthy", CONTROL_PLANE).machine;
-    const worker = rowOf("machine-pools", "worker-c6khcq").machine;
+    const worker = rowOf("machine-pools", "worker-bpnyd0").machine;
 
     expect(controlPlane.metadata.labels?.["cluster.x-k8s.io/control-plane"]).toBe("");
     expect(roleOf(controlPlane)).toBe("Control plane");

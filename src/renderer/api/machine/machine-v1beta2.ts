@@ -28,12 +28,15 @@ import type { ClusterApiKubeObjectCRD, Condition, MachineAddress, MachineSpec, V
 export type MachinePhase =
   "Pending" | "Provisioning" | "Provisioned" | "Running" | "Updating" | "Deleting" | "Deleted" | "Failed" | "Unknown";
 
-// The status (api/core/v1beta2/machine_types.go:556-621). The schema requires at least one of its fields.
+// The status (api/core/v1beta2/machine_types.go:556-621). The schema requires at least one of its fields. `version`, the
+// one that the Machine runs, is there from Cluster API v1.15 on (cluster-api-v1.15.1:api/core/v1beta2/machine_types.go:
+// 604-609).
 export interface MachineStatus {
   conditions?: Condition[];
   initialization?: MachineInitializationStatus;
   nodeRef?: MachineNodeReference;
   nodeInfo?: NodeSystemInfo;
+  version?: string;
   lastUpdated?: string;
   addresses?: MachineAddress[];
   failureDomain?: string;
@@ -58,8 +61,9 @@ export interface MachineInitializationStatus {
 }
 
 // What the Node reports of itself, copied by the controller as it is (SPEC-0001, R2.39; SPEC-0008, fact 4): the eleven
-// fields of the schema, ten of them required, `swap` optional (crd:1377-1441). The schema describes `kubeProxyVersion`
-// as deprecated (SPEC-0001, A5).
+// fields of the schema, ten of them required, `swap` optional (crd:1377-1441), and `runningInUserNamespace`, optional,
+// from v1.15 on (cluster-api-v1.15.1:core/config/crd/bases/cluster.x-k8s.io_machines.yaml:1437-1439). The schema
+// describes `kubeProxyVersion` as deprecated (SPEC-0001, A5).
 export interface NodeSystemInfo {
   architecture: string;
   bootID: string;
@@ -70,6 +74,7 @@ export interface NodeSystemInfo {
   machineID: string;
   operatingSystem: string;
   osImage: string;
+  runningInUserNamespace?: boolean;
   swap?: NodeSwapStatus;
   systemUUID: string;
 }
