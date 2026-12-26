@@ -607,7 +607,21 @@ export function openedProblems(where: string, reference: Reference, opened: Open
           : [
               `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details || "none"} with the filter ${opened.params.cluster || "none"}, not the MachinePool ${target}`,
             ];
-      // The page of the Machines with the filter by that owner (SPEC-0010, P3, P9).
+      // The details of that control plane, of any provider, over the list of the page of the control planes, whose value
+      // names the kind too, by their title, and no filter (SPEC-0011, P7, P11).
+      case "control-plane": {
+        const [, kind, , controlPlane] = target.split("/");
+
+        return opened.page === "control-planes" &&
+          opened.params.details === target &&
+          opened.title === `${kind}: ${controlPlane}` &&
+          (opened.params.cluster ?? "") === ""
+          ? []
+          : [
+              `${name} opened ${opened.page} "${opened.title}" at ${opened.params.details || "none"} with the filter ${opened.params.cluster || "none"}, not the control plane ${target}`,
+            ];
+      }
+      // The page of the Machines with the filter by that owner (SPEC-0010, P3, P9; SPEC-0011, P11).
       case "owner":
         return opened.page === "machines" &&
           opened.params.owner === target &&

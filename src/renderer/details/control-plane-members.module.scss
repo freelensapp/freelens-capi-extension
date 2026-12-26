@@ -1,0 +1,117 @@
+// The table of the Members of a control plane (SPEC-0011, P10). Its widths are data (`src/common/views/member-columns.ts`),
+// which each cell takes as its basis and its minimum; here is how the columns share what the box has left, what each step
+// hides, in every row at once, and that the box alone scrolls sideways, and only under the floor. The box says the steps
+// in its attribute `data-steps`. The view authors no color.
+
+// The table is in the small font of the host, its marks with it, so that eight columns fit the drawer as it opens. The
+// rows above it keep the font of the drawer.
+.box {
+  margin: 0.5em 0;
+  min-width: 0;
+  font-size: var(--font-size-small);
+}
+
+// Under the floor: the table keeps its widths, and the box takes the focus, so that the arrow keys scroll it.
+.scrolls {
+  overflow-x: auto;
+}
+
+// The reset of the host takes the outline of the focus away from every element (kit, `docs/design.md`, "Interaction and
+// performance").
+.scrolls:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+// The host gives the cells of a table one width, with a rule of three classes (`.Table.autoSize .TableCell`,
+// freelens:packages/core/src/renderer/components/table/table.scss:10-14 at v2.2.0): the basis and the minimum of a cell
+// are its own, inline, which no rule outweighs.
+.box :global(.Table) :global(.TableCell) {
+  flex-grow: 1;
+  flex-shrink: 0;
+  padding-right: 0.3em;
+  padding-left: 0.3em;
+  white-space: nowrap;
+
+  // The name takes two parts of what the box has left.
+  &.machine {
+    flex-grow: 2;
+  }
+}
+
+// The tooltip of the versions keeps its lines.
+.tooltip {
+  text-align: left;
+  white-space: pre-wrap;
+}
+
+// The name, a button or text, gives way from its middle: its end, in which the Machines of one control plane differ, is
+// never cut, and the ellipsis cuts what comes before it.
+.machine button {
+  display: block;
+  max-width: 100%;
+}
+
+.name {
+  display: flex;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.start {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.end {
+  flex: none;
+}
+
+// A cell of marks: its parts stand on one line, a mark and an activity never narrower than their words, and the text
+// after them cut with an ellipsis. Two classes outweigh those of a cell of marks (`marks.module.scss`), in whichever
+// order the two stylesheets load. The text has a margin, and the cell has no gap: the host puts an empty element after
+// the parts of a badge that has a tooltip (freelens:packages/ui-components/tooltip/src/withTooltip.tsx:52-57 at v2.2.0),
+// and a gap would part that one too, with room that the text needs.
+.box .cell {
+  display: flex;
+  align-items: center;
+
+  > * {
+    flex-shrink: 0;
+  }
+
+  > * + .text {
+    margin-left: 0.25em;
+  }
+}
+
+.activities > *,
+.health > * {
+  vertical-align: middle;
+}
+
+.box .cell > .text {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// The steps of P10, each in every row.
+.box[data-steps~="reasons"] .cell > .reason,
+.box[data-steps~="version"] .cell > .version,
+.box[data-steps~="health"] .cell > .activities + .health {
+  display: none;
+}
+
+// That of the name, whose column has the room of the ellipsis and of the end: an ellipsis that cuts a text would keep the
+// first letter of it too, so here it stands for the whole start.
+.box[data-steps~="name"] .start {
+  flex-basis: 0;
+}
+
+.box[data-steps~="name"] .start + .end::before {
+  content: "\2026";
+}

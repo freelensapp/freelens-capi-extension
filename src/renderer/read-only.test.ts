@@ -463,9 +463,12 @@ const CONTROL_PLANE_READS: readonly ModulePart[] = [
   { module: join("renderer", "details", "control-plane-details-drawer.tsx"), references: false },
   { module: join("renderer", "details", "kind-details-drawer.tsx"), references: false },
   { module: join("renderer", "details", "control-plane-details.tsx"), references: false },
+  { module: join("renderer", "details", "control-plane-members.tsx"), references: false },
   { module: join("renderer", "details", "control-plane-rollout.tsx"), references: false },
   { module: join("common", "views", "control-plane-details.ts"), references: false },
+  { module: join("common", "views", "control-plane-members.ts"), references: false },
   { module: join("common", "views", "control-plane-rollout.ts"), references: false },
+  { module: join("common", "views", "machine-counts.ts"), references: false },
   {
     module: join("renderer", "reads", "page-stores.ts"),
     from: "export function controlPlanePageKinds(",

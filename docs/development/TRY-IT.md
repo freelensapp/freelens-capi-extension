@@ -330,11 +330,13 @@ and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
 <!-- pre-review: machine-details demo-mp -->
 2. **The details.** A click on a row, or Enter on a name that Tab reaches,
    opens the details of the extension, "Machine: `<name>`". Look at the status;
-   the place, its Cluster, a button to its details, its owner, a button to its
-   node in the tree of the Cluster, the KubeadmControlPlane of the control
-   plane Machine, the MachineSet of a worker of `freelens-capi-md` and the
-   MachinePool of the Machine of `freelens-capi-mp`; the Node, its addresses
-   and what it reports, "More" for the rest, and the copy of the provider ID;
+   the place, its Cluster, a button to its details, and its owner: the
+   KubeadmControlPlane of the control plane Machine, a button to its details on
+   the page of the control planes, the MachinePool of the Machine of
+   `freelens-capi-mp`, a button to its details on the page of the MachinePools,
+   and the MachineSet of a worker of `freelens-capi-md`, a button to its node in
+   the tree of the Cluster; the Node, its addresses and what it reports, "More"
+   for the rest, and the copy of the provider ID;
    the versions, wanted and reported; the certificates of the control plane
    Machine, the time left before they expire and the threshold of its
    KubeadmControlPlane; the bootstrap object, whose KubeadmConfig is a button

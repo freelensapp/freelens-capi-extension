@@ -114,9 +114,10 @@ function StateWords({
 }
 
 // The names in the messages of details that have no links yet open nothing: each is text. The links come with the
-// sections of each kind (SPEC-0009, P11), and for the control planes, whose drawer takes these too, with the fourth
-// pull request of their spec (SPEC-0011, P11, "Pull requests"). The details of a ClusterClass take them to stay, since
-// what a class names opens from its rows (SPEC-0012, P8).
+// sections of each kind (SPEC-0009, P11), and for a control plane of another provider, whose drawer takes these too,
+// with the seventh pull request of its spec (SPEC-0011, P14, "Pull requests"). The details of a ClusterClass take them
+// to stay, since what a class names opens from its rows (SPEC-0012, P8), and so does a message in the tooltip of a cell,
+// which holds no control (SPEC-0011, P10).
 export const NO_LINKS: MessageLinks = {
   target: () => ({ form: "text" }),
   openCluster: () => undefined,

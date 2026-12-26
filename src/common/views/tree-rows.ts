@@ -77,7 +77,7 @@ export interface NodeCounts {
 type Counted = { readonly word: CountWord; readonly stale: boolean } | "pending" | undefined;
 
 // The result of the model for an object that a view counts, and whether an input of it is not loaded yet.
-type CountedResult = Pick<NodeStatus, "status" | "pending">;
+export type CountedResult = Pick<NodeStatus, "status" | "pending">;
 
 // What an object adds, by the result that the model gives it.
 function countedObject(result: CountedResult | undefined): Counted {

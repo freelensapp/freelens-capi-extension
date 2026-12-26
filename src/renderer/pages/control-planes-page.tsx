@@ -370,8 +370,8 @@ const ControlPlanesList = observer(({ clusterStore, details, extension }: Contro
   const openDetails = (value: string | undefined) => {
     if (value !== undefined) details?.set(value);
   };
-  // The details of a Cluster, on the page of the Clusters, from the Cluster column (SPEC-0004, P6).
-  const { openCluster } = viewDoors(extension);
+  // The ways to the other views, from the Cluster column (SPEC-0004, P6) and from the details (P11).
+  const host = viewDoors(extension);
   // The name of a control plane in the list, which gets the focus back when its details close (SPEC-0004, P15).
   const focusName = (value: string) => {
     const names = root.current?.querySelectorAll<HTMLElement>("[data-capi-control-plane]") ?? [];
@@ -510,7 +510,7 @@ const ControlPlanesList = observer(({ clusterStore, details, extension }: Contro
             <NamespaceSelectBadge namespace={namespace} />,
             <ClusterCellView
               cell={{ ...cells.cluster, tooltip: clusterTooltip(cells.cluster) }}
-              open={() => openCluster(namespace, cells.cluster.text)}
+              open={() => host.openCluster(namespace, cells.cluster.text)}
               cellTestId={CELL_TEST_ID}
               classes={CLASSES}
             />,
@@ -550,7 +550,7 @@ const ControlPlanesList = observer(({ clusterStore, details, extension }: Contro
         state={drawerState}
         index={index}
         templates={providerObjectsOf(kinds.templates)}
-        openCluster={openCluster}
+        host={host}
         close={() => details?.clear()}
         focusName={focusName}
       />
@@ -560,7 +560,7 @@ const ControlPlanesList = observer(({ clusterStore, details, extension }: Contro
 
 export interface ControlPlanesPageProps extends Common.Types.PageComponentProps {
   // The extension, from the registration of the page (AGENTS.md, "Renderer Components"), whose navigation opens the
-  // details of a Cluster.
+  // other views.
   readonly extension: Renderer.LensExtension;
 }
 

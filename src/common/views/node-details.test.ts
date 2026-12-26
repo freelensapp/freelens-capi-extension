@@ -915,6 +915,20 @@ describe("the node of a KubeadmControlPlane (SPEC-0011, P5)", () => {
     expect(controlPlaneOf(detailsOf(viewOf(objects, HEALTHY), ID)).references).toEqual({ infrastructure: undefined });
   });
 
+  it("hands on what the tree computed for its Machines, by the identity of their nodes (P10), and nothing where the caller gives nothing", () => {
+    const view = stateView("healthy");
+    const node = view.tree.nodes.get(ID) as ObjectNode;
+    const status = view.statuses.get(ID);
+    const conditions = view.memo.conditions(node.object, status?.context ?? { now: CAPTURE }, status?.key ?? "");
+    const given = nodeDetailsOf(view.tree, node, { status, conditions, statusOf: (id) => view.statuses.get(id) });
+    const member = machine(WORKER);
+
+    expect(view.statuses.get(member)).toBeDefined();
+    expect(controlPlaneOf(given).statusOf(member)).toBe(view.statuses.get(member));
+    expect(controlPlaneOf(given).statusOf("none")).toBeUndefined();
+    expect(controlPlaneOf(detailsOf(view, ID)).statusOf(member)).toBeUndefined();
+  });
+
   it("is that of a KubeadmControlPlane that the tree evaluated alone: no other kind has it, nor one that is not evaluated yet", () => {
     const view = stateView("healthy");
     const kamaji = detailsOf(

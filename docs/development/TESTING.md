@@ -1200,7 +1200,14 @@ outside the window. P12 lists those screenshots.
   link in a link, empty cells and rows, raw runs of digits, a value cut with no
   tooltip, boxes that overlap and a page that overflows, the rows read against
   the count of a list, the widths and the storage after a resize, what a
-  reference opened, the colors and the contrast of a mark, and the keyboard.
+  reference opened, the colors and the contrast of a mark, and the keyboard. A
+  reference says what it opens in `data-capi-opens`, `<word>:<value>`, and the
+  check fails on a word that it does not know. `control-plane` has the value
+  `<group>/<Kind>/<namespace>/<name>`, with the kind, since the page of the
+  control planes lists several: what opened must be that page, with `details` at
+  the whole value, no filter by Cluster and the title `<Kind>: <name>`
+  (SPEC-0011, P7, P11). `owner`, for the page of the Machines, takes that form
+  for a MachinePool and for a control plane alike.
   The check of the requests that are not a GET, to any group, is
   `writesOfAnyGroup` of `integration/__tests__/tree-checks.ts` ("Safety").
 - **The readers**, in `integration/__tests__/pre-review-walk.ts` with the loop

@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { templateFieldsOf, templateRows } from "../../common/views/replica-sections";
 import {
+  MachineCountsView,
   ReplicasSectionView,
   TemplateRowsView,
   TemplateSectionView,
@@ -11,13 +12,15 @@ import {
   VersionsSectionView,
 } from "./replica-sections";
 
+import type { MachineCounts } from "../../common/views/machine-counts";
 import type { ReplicasSetBy } from "../../common/views/replica-cells";
 
 // What the components of the module of SPEC-0010, P2 give the kinds that no view of the repository draws yet, as their
 // specs take them: the answer to who sets the replicas of a MachineSet, its controller (SPEC-0009, P8), and the rows of
 // a template in the section of another title, as the classes of a ClusterClass have them (SPEC-0012, "The details", 6
 // and 7); and the label of a version that comes from a deprecated field (SPEC-0028, P11), and the row Topology with the
-// test id of the caller (SPEC-0010, P1; SPEC-0011, P5). What the module draws of a MachinePool is in `machine-pool-details.test.tsx`.
+// test id of the caller (SPEC-0010, P1; SPEC-0011, P5); and the count of the Machines in each of its states (SPEC-0010,
+// P9; SPEC-0011, P10). What the module draws of a MachinePool is in `machine-pool-details.test.tsx`.
 
 const seconds = (milliseconds: number) => `${milliseconds / 1000}s`;
 
@@ -155,5 +158,77 @@ describe("the rows of a template (SPEC-0010, P2)", () => {
         .getByTestId("capi-machine-set-template-node-deletion")
         .compareDocumentPosition(within(section).getByTestId("own")) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+});
+
+describe("the count of the Machines that an object controls (SPEC-0010, P9; SPEC-0011, P10)", () => {
+  const open = vi.fn();
+  const DOOR = { open, opens: "owner:cluster.x-k8s.io/MachinePool/one/pool" } as const;
+  const show = (machines: MachineCounts, door: typeof DOOR | undefined = DOOR) =>
+    render(
+      <MachineCountsView
+        machines={machines}
+        kind="MachinePool"
+        name="pool"
+        door={door}
+        tooltip={["how they are found"]}
+        none={<b>none here</b>}
+        of={{ testIds: "capi-any", noStatus: "" }}
+      >
+        <i>after the count</i>
+      </MachineCountsView>,
+    ).container;
+
+  it("is a button that opens what the caller gives, named by the object, and text with no door, each with the tooltip and what the kind says after it", () => {
+    const counted: MachineCounts = { state: "counted", total: 3, counts: "3 Machines: 1 Unhealthy, 2 Healthy" };
+
+    show(counted);
+
+    const button = screen.getByRole("button");
+
+    expect(button.textContent).toBe("3 Machines: 1 Unhealthy, 2 Healthy");
+    expect(button.getAttribute("aria-label")).toBe("Open the 3 Machines of MachinePool pool");
+    expect(button.getAttribute("data-capi-opens")).toBe(DOOR.opens);
+    expect(screen.getByTestId("capi-any-machine-counts-tooltip").textContent).toBe("how they are found");
+    expect(screen.getByText("after the count")).toBeDefined();
+    fireEvent.click(button);
+    expect(open).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    render(
+      <MachineCountsView
+        machines={counted}
+        kind="MachinePool"
+        name="pool"
+        door={undefined}
+        tooltip={[]}
+        none={null}
+        of={{ testIds: "capi-any", noStatus: "" }}
+      />,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByTestId("capi-any-machine-counts").textContent).toBe("3 Machines: 1 Unhealthy, 2 Healthy");
+  });
+
+  it("is the number with the spinner while one of them waits for an input, and the spinner alone while they load", () => {
+    show({ state: "counted", total: 1, counts: undefined });
+    expect(screen.getByRole("button").textContent).toBe("1 Machine");
+    expect(screen.getByRole("button").getAttribute("aria-label")).toBe("Open the 1 Machine of MachinePool pool");
+    expect(screen.getByTestId("capi-details-spinner")).toBeDefined();
+    cleanup();
+
+    show({ state: "pending" });
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByTestId("capi-details-spinner")).toBeDefined();
+  });
+
+  it("is what the kind says of an object with none, and why they are not read with the answer and the permission", () => {
+    expect(show({ state: "none" }).innerHTML).toBe("<b>none here</b>");
+    cleanup();
+
+    show({ state: "not-read", why: "Not read.", messages: ["forbidden"], permission: "list on machines" });
+    expect(screen.getByTestId("capi-any-machines-unread").textContent).toBe("Not read.");
+    expect(screen.getByText("forbidden")).toBeDefined();
+    expect(screen.getByTestId("capi-any-permission").textContent).toContain("Reading it takes list on machines");
   });
 });

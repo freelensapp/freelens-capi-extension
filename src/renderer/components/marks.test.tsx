@@ -4,10 +4,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { MarkLine, MarkSpinner, MarkView } from "./marks";
+import { CLUSTER_CLASS_WORDS } from "../../common/views/words";
+import { HealthLines, MarkLine, MarkNote, MarkSpinner, MarkView } from "./marks";
 import styles from "./marks.module.scss";
 
-import type { Tone } from "../../common/views/cluster-cells";
+import type { HealthCell, Tone } from "../../common/views/cluster-cells";
 
 // The cases of SPEC-0004, "Tests", "Unit", `marks.test.tsx` (P21): each tone of SPEC-0003, P31, gives its token, a
 // background mixed from it and a border of it, and Unknown keeps the background of the badge of the host.
@@ -113,5 +114,76 @@ describe("a mark of state (P21)", () => {
     );
 
     expect([...container.children].map((line) => line.textContent)).toEqual([`Unknown: ${why}`, "Unknown"]);
+  });
+
+  it("has its note in the class of a note, and in that of the view beside it when it gives one", () => {
+    const { container } = render(
+      <>
+        <MarkNote>one</MarkNote>
+        <MarkNote className="text">two</MarkNote>
+      </>,
+    );
+
+    expect([...container.children].map((note) => note.className)).toEqual([styles.note, `${styles.note} text`]);
+  });
+});
+
+describe("the health in a tooltip (SPEC-0004, P12)", () => {
+  const health = (fields: Partial<HealthCell>): HealthCell => ({
+    mark: { word: "Healthy", tone: "ok" },
+    none: undefined,
+    stale: [],
+    poolsUnknown: 0,
+    sort: 0,
+    ...fields,
+  });
+  const linesOf = (cell: HealthCell) =>
+    [...render(<HealthLines cell={cell} />).container.children].map((line) => line.textContent);
+
+  it("is a line for the mark, then one for each cause of stale with its detail, when it began and the time of a read that is not followed", () => {
+    expect(linesOf(health({}))).toEqual(["Healthy"]);
+    cleanup();
+    expect(
+      linesOf(
+        health({
+          stale: [
+            { cause: "Not reconciled", detail: undefined, since: undefined },
+            {
+              cause: "Controller not available",
+              detail: "capi-controller-manager",
+              since: { state: "written", text: "2025-12-31T23:50:00Z" },
+              readOnce: Date.parse("2026-01-01T00:00:00Z"),
+            },
+          ],
+        }),
+      ),
+    ).toEqual([
+      "Healthy",
+      "Stale: Not reconciled",
+      expect.stringMatching(
+        /^Stale: Controller not available, capi-controller-manager, since 2025-12-31T23:50:00Z, read once at .+, not followed$/,
+      ),
+    ]);
+  });
+
+  it("says of a class whose stale status holds the topology of its Clusters that it does, after the cause", () => {
+    expect(
+      linesOf(
+        health({
+          stale: [
+            { cause: "Older generation", detail: "generation 2, observed 1", since: undefined, topologiesHeld: true },
+            { cause: "Paused", detail: undefined, since: undefined },
+          ],
+        }),
+      ),
+    ).toEqual([
+      "Healthy",
+      `Stale: Older generation, generation 2, observed 1. ${CLUSTER_CLASS_WORDS.topologiesHeld}`,
+      "Stale: Paused",
+    ]);
+  });
+
+  it("is nothing for an object with no health", () => {
+    expect(linesOf(health({ mark: undefined, none: "deleting" }))).toEqual([]);
   });
 });

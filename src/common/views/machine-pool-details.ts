@@ -18,6 +18,7 @@
 
 import { conditionViews, subjectKindsOf } from "./cluster-details";
 import { controlledMachinesOf, machineRowOf, poolObjectPartOf } from "./context";
+import { machineCountsOf } from "./machine-counts";
 import {
   clusterCell,
   countersLine,
@@ -29,22 +30,13 @@ import {
 } from "./machine-pool-cells";
 import { machinePoolStatusSection } from "./node-details";
 import { countOf, fieldsOf, labelOf, listOf, nameOf, namespaceOf, textOf } from "./objects";
-import {
-  clusterRefusal,
-  failuresOf,
-  flagOf,
-  lookup,
-  permissionOf,
-  referenceView,
-  unreadWhy,
-} from "./reference-sections";
+import { clusterRefusal, flagOf, lookup, referenceView } from "./reference-sections";
 import { countersOf, MACHINE_POOL_WORKERS, TOPOLOGY_OWNED, versionsOf } from "./replica-cells";
 import { counterRows, templateFieldsOf, topologyRow, versionRows } from "./replica-sections";
 import { addressOf } from "./tree-address";
-import { countsOfObjects, countWords } from "./tree-rows";
-import { MACHINE_DETAIL_WORDS, MACHINE_POOL_DETAIL_WORDS, MACHINE_POOL_WORDS, REPLICA_DETAIL_WORDS } from "./words";
+import { MACHINE_DETAIL_WORDS, MACHINE_POOL_DETAIL_WORDS, MACHINE_POOL_WORDS } from "./words";
 
-import type { KubeObjectData, MachineObject, MachinePoolObject } from "../status/index";
+import type { KubeObjectData, MachinePoolObject } from "../status/index";
 import type { ConditionView, SubjectTarget } from "./cluster-details";
 import type { ContextIndex, MachinePoolRow, ProviderKindObjects, StatusMemo } from "./context";
 import type { PlaceSection } from "./machine-details";
@@ -249,39 +241,23 @@ function machinesSection(input: MachinePoolDetailsInput, answer: MachineKindAnsw
   // which a Machine with no controller can carry (P9, fact 8).
   const machines = controlledMachinesOf(index, pool, CORE, namespace);
 
-  if (machines === "pending") return { state: "pending" };
-  if (machines === "held") {
-    const failures = failuresOf(index.objects.reads, index.objects.machines.key, namespace);
+  // The result of its node in the tree, else that of its row on the page of the Machines.
+  const counts = machineCountsOf(
+    index,
+    namespace,
+    machines,
+    (machine) =>
+      statusOf?.(addressOf(CORE, "Machine", nameOf(machine) ?? "")) ?? machineRowOf(index, machine, now, memo),
+  );
 
+  if (counts.state === "counted") {
     return {
-      state: "not-read",
-      why: unreadWhy("kind-not-read"),
-      messages: failures.map((failure) => failure.message),
-      permission: permissionOf("machines", CORE, failures),
-    };
-  }
-  if (typeof machines === "string") {
-    return {
-      state: "not-read",
-      why: REPLICA_DETAIL_WORDS.machinesOutside,
-      messages: [],
-      permission: undefined,
-    };
-  }
-  if (machines.length > 0) {
-    // The result of its node in the tree, else that of its row on the page of the Machines.
-    const resultOf = (machine: MachineObject) =>
-      statusOf?.(addressOf(CORE, "Machine", nameOf(machine) ?? "")) ?? machineRowOf(index, machine, now, memo);
-    const counts = countsOfObjects(machines.map(resultOf));
-
-    return {
-      state: "counted",
-      total: machines.length,
-      counts: counts.pending ? undefined : countWords(counts, { one: "Machine", many: "Machines" }),
+      ...counts,
       tooltip: MACHINE_POOL_DETAIL_WORDS.machinesCounted,
       keptAs: answer.answer === "kind" ? MACHINE_POOL_DETAIL_WORDS.machinesKeptAs(answer.kind) : undefined,
     };
   }
+  if (counts.state !== "none") return counts;
 
   const deleting = isDeleting(row);
 

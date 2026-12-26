@@ -857,6 +857,69 @@ describe("what a reference opened (P10; F17)", () => {
     ]);
   });
 
+  it("hold on the page of the Machines with the filter by a control plane as by any owner (SPEC-0011, P11)", () => {
+    const owner = "controlplane.cluster.x-k8s.io/KubeadmControlPlane/freelens-capi-healthy/freelens-capi-healthy-d2lgq";
+    const button = { tag: "button" as const, text: "1 Machine: 1 Healthy", opens: `owner:${owner}` };
+    const page: Opened = { page: "machines", params: { owner }, title: "", states: [], notFound: 0 };
+
+    expect(openedProblems(WHERE, button, page)).toEqual([]);
+    expect(openedProblems(WHERE, button, { ...page, page: "control-planes" })).toHaveLength(1);
+    expect(
+      openedProblems(WHERE, button, { ...page, params: { owner: owner.replace("KubeadmControlPlane", "Another") } }),
+    ).toHaveLength(1);
+  });
+
+  // The word of SPEC-0011, P7, whose value names the kind and the group too.
+  it("hold on the control plane that a button named, at its details on the page of the control planes, and fail on another kind, namespace or name, on another page, on another parameter, on a filter beside the details and on one that is not found (SPEC-0011, P7, P11)", () => {
+    const [group, namespace, text] = ["controlplane.cluster.x-k8s.io", "freelens-capi-healthy", "a-control-plane"];
+    const address = `${group}/KubeadmControlPlane/${namespace}/${text}`;
+    const button = { tag: "button" as const, text, opens: `control-plane:${address}` };
+    const title = `KubeadmControlPlane: ${text}`;
+    const shown: Opened = {
+      page: "control-planes",
+      params: { details: address, kubeDetails: "" },
+      title,
+      states: [],
+      notFound: 0,
+    };
+    const problem = (page: string, of: string, details: string, filter = "none") =>
+      `${WHERE}: the reference "${text}" opened ${page} "${of}" at ${details} with the filter ${filter}, not the control plane ${address}`;
+
+    expect(opensOf(button.opens)).toEqual({ what: "control-plane", target: address });
+    expect(openedProblems(WHERE, button, shown)).toEqual([]);
+    // A parameter with an empty value, which the host leaves in an address, is no filter.
+    expect(openedProblems(WHERE, button, { ...shown, params: { details: address, cluster: "" } })).toEqual([]);
+    // A control plane of the same title in another namespace, or of another group: the title alone does not tell it.
+    for (const other of [
+      `${group}/KubeadmControlPlane/another/${text}`,
+      `another.example/KubeadmControlPlane/${namespace}/${text}`,
+    ]) {
+      expect(openedProblems(WHERE, button, { ...shown, params: { details: other } })).toEqual([
+        problem("control-planes", title, other),
+      ]);
+    }
+    // Its node in the tree, which a reference to it opened before, and the page of another kind.
+    for (const page of ["cluster-tree", "machines"]) {
+      expect(openedProblems(WHERE, button, { ...shown, page })).toEqual([problem(page, title, address)]);
+    }
+    // Another name and another kind in the title of the details that are open, and details that did not open.
+    for (const other of ["KubeadmControlPlane: another", `Machine: ${text}`, ""]) {
+      expect(openedProblems(WHERE, button, { ...shown, title: other })).toEqual([
+        problem("control-planes", other, address),
+      ]);
+    }
+    // The value in another parameter, with no details open, and a filter beside the details.
+    expect(openedProblems(WHERE, button, { ...shown, params: { cluster: "a/b" }, title: "" })).toEqual([
+      problem("control-planes", "", "none", "a/b"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...shown, params: { details: address, cluster: "a/b" } })).toEqual([
+      problem("control-planes", title, address, "a/b"),
+    ]);
+    expect(openedProblems(WHERE, button, { ...shown, states: ["capi-details-not-found"] })).toEqual([
+      `${WHERE}: the reference "${text}" opened the state capi-details-not-found`,
+    ]);
+  });
+
   it("hold on the node of a KubeadmConfig that a button of the details of a Machine named, in the tree of its Cluster, and fail on the details of the host, kept open or opened, and on another node (SPEC-0008, Notes and deviations)", () => {
     // The button that the section Bootstrap of the details of a Machine draws for its KubeadmConfig, from the page of the
     // Machines, from the panel in the details of the host and from the tree: what it opens is a node of the tree.

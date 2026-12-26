@@ -37,8 +37,9 @@ import type { ApiName, HostObject } from "../../../test/host-stores";
 // `control-plane-details.test.tsx` checks, with the states of an address that opens none, with their focus (SPEC-0004,
 // P6, P13, P15) and the events that they end with (SPEC-0017, P1); the templates of the infrastructure machines, which
 // the page reads for those sections, the part of the third pull request; and what the page reads of the Machines and of
-// the MachineHealthChecks for the Rollout, the Remediation and the Certificates (P12), the part of the fifth. The
-// parameter `cluster` and its chip come with the seventh pull request, and the details of a template with the eighth.
+// the MachineHealthChecks for the Members (P10), whose count and names open the page of the Machines (P11), the part of
+// the fourth, and for the Rollout, the Remediation and the Certificates (P12), that of the fifth. The parameter
+// `cluster` and its chip come with the seventh pull request, and the details of a template with the eighth.
 // The layout of the stub records its props and renders the parts where the host calls back into the page; the
 // subscription is the host's, which the stub does not run: the test drives the loads through the adapters, as the host
 // would. The rows of every set of the fixtures are checked in `control-plane-cells.test.ts`, where a set with no line
@@ -252,6 +253,7 @@ const KUBEADM_SECTIONS = [
   "capi-details-section-status",
   "capi-control-plane-section-place",
   "capi-control-plane-section-replicas",
+  "capi-control-plane-section-members",
   "capi-control-plane-section-rollout",
   "capi-control-plane-section-remediation",
   "capi-control-plane-section-versions",
@@ -933,6 +935,25 @@ describe("the details of the extension (SPEC-0011, P7, Pull requests, 1; SPEC-00
     expect(param.get()).toBe("");
     expect(param.clear).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId("capi-control-plane-details")).toBeNull();
+  });
+
+  it("open from the Members the page of the Machines with the control plane, by the parameter owner alone, and the details of a member, by those of the extension, and stay open (P10, P11)", async () => {
+    const { param } = await opened(KUBEADM_ADDRESS);
+    const [{ metadata }] = ofKind<KubeObject>(fixtureSet("healthy"), "Machine").filter(({ metadata: { name = "" } }) =>
+      name.startsWith(`${KUBEADM_PLANE}-`),
+    );
+
+    fireEvent.click(screen.getByTestId("capi-control-plane-open-machines"));
+    expect(host.navigateExtension.mock.calls.at(-1)).toEqual(["machines", { owner: KUBEADM_ADDRESS }]);
+    // The sections after the Members may name it too, with the same test id.
+    fireEvent.click(
+      within(
+        within(screen.getByTestId("capi-control-plane-section-members")).getByTestId("capi-control-plane-member-name"),
+      ).getByRole("button"),
+    );
+    expect(host.navigateExtension.mock.calls.at(-1)).toEqual(["machines", { details: `${HEALTHY}/${metadata.name}` }]);
+    expect(host.navigateExtension).toHaveBeenCalledTimes(2);
+    expect(param.get()).toBe(KUBEADM_ADDRESS);
   });
 
   it("open the details of a control plane of another provider on a click on its row, titled with its kind, with its metadata, the owners as text, its Status and its events alone (Pull requests, 7; SPEC-0017, P1)", async () => {
@@ -2188,7 +2209,7 @@ describe("the budget of the watches of the page (SPEC-0004, P19, P34; SPEC-0011,
     },
   );
 
-  describe("in the details of a KubeadmControlPlane, its Machines and the state of their remediation (SPEC-0011, P12)", () => {
+  describe("in the details of a KubeadmControlPlane, its Machines and the state of their remediation (SPEC-0011, P10, P12)", () => {
     const SET = "control-plane-remediating";
     const SELECTED = `freelens-capi-${SET}`;
     const OUTSIDE = "outside";
@@ -2197,9 +2218,10 @@ describe("the budget of the watches of the page (SPEC-0004, P19, P34; SPEC-0011,
     const filter = [SELECTED, ...more(50)];
     const known = [...filter, OUTSIDE, "default"];
     const sections = () =>
-      ["rollout", "remediation", "certificates"].map(
+      ["members", "rollout", "remediation", "certificates"].map(
         (section) => screen.getByTestId(`capi-control-plane-section-${section}`).innerHTML,
       );
+    const members = () => screen.queryAllByTestId("capi-control-plane-member");
     const certificates = () => screen.queryAllByTestId("capi-control-plane-certificates-member");
     const pending = () => screen.getByTestId("capi-control-plane-remediation-pending-member");
     const mark = () => pending().querySelector<HTMLElement>("[data-tone]")?.dataset;
@@ -2221,6 +2243,7 @@ describe("the budget of the watches of the page (SPEC-0004, P19, P34; SPEC-0011,
 
       const alone = sections();
 
+      expect(members()).toHaveLength(3);
       expect(certificates()).toHaveLength(3);
       expect(mark()?.tone).toBe("info");
       cleanup();
@@ -2250,10 +2273,12 @@ describe("the budget of the watches of the page (SPEC-0004, P19, P34; SPEC-0011,
     it("wait with the spinner until the page loaded the Machines, and the state of a remediation until it loaded the MachineHealthChecks, though the stores hold both", async () => {
       const stores = servingTemplates([SET]);
       const waits = () =>
-        ["not-up-to-date", "remediation-pending", "certificates-members"].map(
+        ["machine-count", "not-up-to-date", "remediation-pending", "certificates-members"].map(
           (row) =>
             within(screen.getByTestId(`capi-control-plane-${row}`)).queryByTestId("capi-details-spinner") !== null,
         );
+      // Of each row of the table, whether its State waits.
+      const states = () => members().map((member) => within(member).queryByTestId("capi-details-spinner") !== null);
 
       hold(stores, [SET]);
       selectAmong(known, filter);
@@ -2261,7 +2286,8 @@ describe("the budget of the watches of the page (SPEC-0004, P19, P34; SPEC-0011,
       await loadEvery(filter, ["Cluster", "KubeadmControlPlane"]);
 
       expect(stores.machines?.items).toHaveLength(3);
-      expect(waits()).toEqual([true, true, true]);
+      expect(waits()).toEqual([true, true, true, true]);
+      expect(members()).toHaveLength(0);
       expect(certificates()).toHaveLength(0);
 
       await loadEvery(filter, ["Machine"]);
@@ -2269,10 +2295,13 @@ describe("the budget of the watches of the page (SPEC-0004, P19, P34; SPEC-0011,
       expect(stores.healthChecks?.items).toHaveLength(1);
       expect(within(pending()).getByTestId("capi-details-spinner")).toBeDefined();
       expect(mark()).toBeUndefined();
+      expect(states()).toEqual([true, true, true]);
 
       await loadEvery(filter, ["MachineHealthCheck"]);
       expect(within(pending()).queryByTestId("capi-details-spinner")).toBeNull();
       expect(mark()?.word).toBe("Progressing");
+      expect(states()).toEqual([false, false, false]);
+      expect(screen.getByTestId("capi-control-plane-machine-count").textContent).toContain("3 Machines");
     });
   });
 

@@ -7,21 +7,23 @@
 // KubeadmControlPlane"): one component over the data of `src/common/views/control-plane-details.ts`, which the drawer of
 // the page of the control planes renders after the metadata, and the details of its node in the tree after the rows of
 // the place of the node. The Status is that of a node of the tree (`node-status.tsx`), Replicas, Versions and Template
-// those of the kinds with replicas (`replica-sections.tsx`; SPEC-0010, P2), Rollout, Remediation and Certificates in
-// `control-plane-rollout.tsx` (P12). What differs is what the caller gives, the targets of the links,
-// `ControlPlaneLinks`. No mark of state is derived here (SPEC-0003, "How a view uses it").
+// those of the kinds with replicas (`replica-sections.tsx`; SPEC-0010, P2), the Members, the Machines that it controls,
+// in `control-plane-members.tsx` (P10), Rollout, Remediation and Certificates in `control-plane-rollout.tsx` (P12). What
+// differs is what the caller gives, the targets of the links, `ControlPlaneLinks`. No mark of state is derived here
+// (SPEC-0003, "How a view uses it").
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
 import { useState } from "react";
 import { StatusMemo } from "../../common/views/context";
 import { controlPlaneDetailsOf } from "../../common/views/control-plane-details";
-import { versionOf } from "../../common/views/objects";
+import { nameOf, versionOf } from "../../common/views/objects";
 import { templateRows } from "../../common/views/replica-sections";
 import { addressOf } from "../../common/views/tree-address";
 import { CONTROL_PLANE_DETAIL_WORDS } from "../../common/views/words";
 import styles from "./cluster-details.module.scss";
 import { ConditionsView, Lines, Section } from "./cluster-details-v1beta2";
+import { MembersView } from "./control-plane-members";
 import {
   MemberCertificatesView,
   OF_CONTROL_PLANE,
@@ -44,6 +46,7 @@ import type {
 } from "../../common/views/control-plane-details";
 import type { ControlPlaneOfNode } from "../../common/views/node-details";
 import type { MessageLinks } from "./cluster-details-v1beta2";
+import type { MembersLinks } from "./control-plane-members";
 import type { TreeMachineContext } from "./machine-details";
 import type { ProvidersOfNode } from "./node-status";
 import type { ReplicasTarget } from "./replica-sections";
@@ -55,14 +58,13 @@ const {
 const CORE = "cluster.x-k8s.io";
 
 // The targets of the links of the shared sections, which the caller gives (P5): the page opens the views of the
-// extension, the tree its nodes.
-export interface ControlPlaneLinks {
+// extension, the tree its nodes. Those of the Members are among them (P10, P11): the count of the Machines, one of them,
+// and the names in a message.
+export interface ControlPlaneLinks extends MembersLinks {
   // The Cluster of the control plane: its details on the page of the Clusters, or the root of the tree.
   readonly cluster: (namespace: string, name: string) => ReplicasTarget;
   // Opens a node of the tree of the Cluster of the control plane.
   readonly openNode: (node: string) => void;
-  // What the names in a message open.
-  readonly messages: MessageLinks;
   // In the tree alone: the node of the template of the infrastructure machines, where the tree holds it, and what opens
   // a node (SPEC-0005, P5). With none, the template links to the details of the host.
   readonly nodes?: {
@@ -188,7 +190,8 @@ export interface KubeadmControlPlaneSectionsProps {
 }
 
 // The sections of the details of a KubeadmControlPlane that are its own, each left out when it has nothing to show and
-// inside an error boundary of its own, keyed by the version of the object (P5).
+// inside an error boundary of its own, keyed by the version of the object (P5), and, for those that show the Machines
+// that it controls, by the versions of these too.
 export function KubeadmControlPlaneSections({
   details,
   links,
@@ -196,9 +199,11 @@ export function KubeadmControlPlaneSections({
   providers,
   reads,
 }: KubeadmControlPlaneSectionsProps): ReactElement {
-  const { place, replicas, template, conditions } = details;
+  const { place, replicas, members, template, conditions } = details;
   const resetKey = versionOf(details.object);
-  const section = (children: ReactElement) => <Section resetKey={resetKey}>{children}</Section>;
+  // Four of them draw its Machines too, which change while the control plane does not.
+  const membersKey = [resetKey, ...members.members.map(({ revision }) => revision)].join(" ");
+  const section = (children: ReactElement, key = resetKey) => <Section resetKey={key}>{children}</Section>;
   const status = section(
     <NodeStatusView
       status={details.status}
@@ -222,10 +227,11 @@ export function KubeadmControlPlaneSections({
           testIds={TEST_IDS}
         />,
       )}
-      {section(<RolloutView rollout={details.rollout} links={links.messages} />)}
-      {section(<RemediationView remediation={details.remediation} links={links.messages} />)}
+      {section(<MembersView members={members} name={nameOf(details.object) ?? ""} links={links} />, membersKey)}
+      {section(<RolloutView rollout={details.rollout} links={links.messages} />, membersKey)}
+      {section(<RemediationView remediation={details.remediation} links={links.messages} />, membersKey)}
       {section(<VersionsSectionView versions={details.versions} testIds={TEST_IDS} />)}
-      {section(<MemberCertificatesView certificates={details.certificates} links={links.messages} />)}
+      {section(<MemberCertificatesView certificates={details.certificates} links={links.messages} />, membersKey)}
       {section(
         <TemplateSectionView rows={templateRows("KubeadmControlPlane", template.fields, duration)} testIds={TEST_IDS}>
           <OwnTemplateRows template={template} links={links} />
@@ -277,6 +283,13 @@ export const NodeControlPlaneSections = observer(
         return { open: () => openNode(node), opens: `node:${node}` };
       },
       openNode,
+      // The page of the Machines is not of the tree, which shows them already: the count is text (P5).
+      machines: undefined,
+      machine: (name) => {
+        const node = addressOf(CORE, "Machine", name);
+
+        return statusOf(node) === undefined ? undefined : { open: () => openNode(node), opens: `node:${node}` };
+      },
       messages: links,
       nodes: { ...references, open: openNode },
     };

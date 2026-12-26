@@ -17,7 +17,7 @@ import styles from "./marks.module.scss";
 
 import type { ReactElement, ReactNode } from "react";
 
-import type { Mark, Time } from "../../common/views/cluster-cells";
+import type { HealthCell, Mark, Time } from "../../common/views/cluster-cells";
 
 const {
   Component: { Badge, LocaleDate, ReactiveDuration, Spinner },
@@ -115,6 +115,31 @@ export function MarkLine({ mark }: { mark: Mark }) {
   );
 }
 
+// The health in the words of a tooltip: its mark, then each cause of stale with when it began (SPEC-0004, P12); nothing
+// for an object with no health.
+export function HealthLines({ cell }: { cell: HealthCell }) {
+  if (cell.mark === undefined) return null;
+  return (
+    <>
+      <MarkLine mark={cell.mark} />
+      {cell.stale.map((cause) => (
+        <div key={cause.cause}>
+          {`Stale: ${cause.cause}`}
+          {cause.detail === undefined ? null : `, ${cause.detail}`}
+          {cause.since === undefined ? null : (
+            <>
+              {", since "}
+              <Instant since={cause.since} />
+            </>
+          )}
+          <ReadOnce at={cause.readOnce} />
+          <TopologiesHeld held={cause.topologiesHeld} />
+        </div>
+      ))}
+    </>
+  );
+}
+
 export interface MarksCellProps {
   children: ReactNode;
   // The whole content of the cell, in words.
@@ -139,9 +164,10 @@ export function MarksCell({ children, tooltip, className, "data-testid": testId 
   );
 }
 
-// A note next to the marks of a cell, such as the count of the MachinePools of unknown health.
-export function MarkNote({ children }: { children: ReactNode }) {
-  return <span className={styles.note}>{children}</span>;
+// A note next to the marks of a cell, such as the count of the MachinePools of unknown health, with a class of the view
+// that holds the cell, beside its own.
+export function MarkNote({ children, className }: { children: ReactNode; className?: string }) {
+  return <span className={className === undefined ? styles.note : `${styles.note} ${className}`}>{children}</span>;
 }
 
 // The spinner of the host in a cell of marks, for a part of the cell that still waits for its inputs: a note of the

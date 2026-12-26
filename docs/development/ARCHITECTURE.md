@@ -51,7 +51,9 @@ else:
   of a KubeadmControlPlane, and for what the controller skips of its deletion
   (SPEC-0008, "What the view reads", P5, P6), the MachinePools also for the
   filter by the pool that owns a Machine, which says that a pool is not there
-  only where they were read (SPEC-0010, P3); and the bootstrap objects and the
+  only where they were read (SPEC-0010, P3), and the control planes that its
+  Clusters name also for the filter by one of them, which reads nothing more
+  (SPEC-0011, P11); and the bootstrap objects and the
   infrastructure machines that its Machines name, each kind at the version
   that the contract label of its definition gives, of which the details show
   the name and the link alone, so that a link to one opens an object that is
@@ -155,24 +157,26 @@ else:
   name, each kind at the version that the contract label of its definition
   gives, the Machines that a control plane controls, which give the status
   model its Provisioning, its Replacing and its Remediating, and the sections
-  Rollout, Remediation and Certificates of the details of a
-  KubeadmControlPlane their rows for each member (SPEC-0011, P12), the
-  MachineHealthChecks, for the threshold of their tone, and the templates of the
-  infrastructure machines that the KubeadmControlPlanes read name, each kind at
-  the version of its contract, for the link of the details (SPEC-0011, "What the
-  view reads", "The reads"; SPEC-0003, D2, D3, P21). The rows are objects of
-  those dependent stores. The list of the KubeadmControlPlanes returns each
-  object whole, and with it, in clear, the kubeadm configuration of its spec,
-  as it has since the page of the Clusters read the kind: no model types a
-  field of that configuration, and no view reads or shows one (SPEC-0011, P3,
-  P4). The page lists no KubeadmConfig, which the tree alone lists, and no
-  KubeadmControlPlaneTemplate, which no page lists (SPEC-0011, P13), also when a
-  Cluster names one of them as its control plane. It holds the read of the
-  providers as the page of the Clusters does (SPEC-0006, P20). The stores of
-  the details outside the namespaces of the filter come with the sixth pull
-  request of SPEC-0011, the templates that the control planes of the other
-  providers name and the TenantControlPlanes with the seventh, and the read of
-  one KubeadmControlPlaneTemplate by its name with the eighth;
+  Members, Rollout, Remediation and Certificates of the details of a
+  KubeadmControlPlane their rows for each member, whose conditions the control
+  plane writes on the Machine, so that nothing is read in the workload cluster
+  (SPEC-0011, P10, P12), the MachineHealthChecks, for the threshold of their
+  tone, and the templates of the infrastructure machines that the
+  KubeadmControlPlanes read name, each kind at the version of its contract, for
+  the link of the details (SPEC-0011, "What the view reads", "The reads";
+  SPEC-0003, D2, D3, P21). The rows are objects of those dependent stores. The
+  list of the KubeadmControlPlanes returns each object whole, and with it, in
+  clear, the kubeadm configuration of its spec, as it has since the page of the
+  Clusters read the kind: no model types a field of that configuration, and no
+  view reads or shows one (SPEC-0011, P3, P4). The page lists no KubeadmConfig,
+  which the tree alone lists, and no KubeadmControlPlaneTemplate, which no page
+  lists (SPEC-0011, P13), also when a Cluster names one of them as its control
+  plane. It holds the read of the providers as the page of the Clusters does
+  (SPEC-0006, P20). The stores of the details outside the namespaces of the
+  filter come with the sixth pull request of SPEC-0011, the templates that the
+  control planes of the other providers name and the TenantControlPlanes with
+  the seventh, and the read of one KubeadmControlPlaneTemplate by its name with
+  the eighth;
 - for the page of the ClusterClasses, through the stores of the host as the
   dependent stores of its list, in the namespaces of the filter, the Clusters,
   which give the count of the Clusters of each class, by the one rule by which a
@@ -247,6 +251,19 @@ kubeconfig actions, which hand it only to the user who asked.
 - **Status.** Health, activity and the weight of each condition come from
   pure functions that the lists, the details and the overview share
   (SPEC-0001, H1 to H3). An unknown value is Unknown, never Healthy.
+- **The Machines of an object.** A Machine belongs to the object that controls
+  it, by its owner references, never by a label or a name. How many an object
+  has, by their health, is one function, `src/common/views/machine-counts.ts`,
+  for the details of a MachinePool and of a KubeadmControlPlane, over the
+  results that the model gives each Machine. The members of a control plane are
+  `control-plane-members.ts` beside it, with the cells of the list of the
+  Machines, and in the tree with the results that the tree computed for its
+  nodes, so that a member reads the same in every place; what their table gives
+  up as it narrows is a pure function too, `member-columns.ts` (SPEC-0011, P10).
+  The kinds whose Machines the page of the Machines lists by the parameter
+  `owner` are a table, `OWNER_KINDS` of `owner-address.ts`, that a kind joins
+  with a row; the control planes of the other providers join it at run time,
+  from the references of the Clusters read (SPEC-0011, P11).
 - **The host.** The pages of the extension take out the row selection and
   the row menu of the host and open their own details; the kinds that have a
   page are listed in `customResources`. The page of the tree of a Cluster has no

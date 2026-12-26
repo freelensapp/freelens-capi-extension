@@ -216,6 +216,13 @@ export function conditionCell(
   return { ...health, deletingStage: deleting?.reason };
 }
 
+// Why a Machine has no health, for the tooltip of its N/A, in its list and among the Members of its control plane
+// (SPEC-0008, "The list"; SPEC-0011, P10).
+export function noHealthWords(cell: ConditionCell): string {
+  if (cell.none !== "deleting") return "No health";
+  return `No health: the Machine is deleting${cell.deletingStage === undefined ? "" : `, at the stage ${cell.deletingStage}`}`;
+}
+
 // The words of a row that its columns show, which the search matches next to the fields that `getSearchFields()` of
 // the host gives (P3): the Cluster, the role, the Node and its mark Gone, the provider ID, the version wanted and the
 // version reported with the mark of `UpToDate`, the health, stale, each activity with its state, and the headline of

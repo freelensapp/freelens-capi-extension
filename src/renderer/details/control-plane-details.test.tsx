@@ -6,9 +6,11 @@ import { CAPTURE, fixtureSetWithClass, ofKind, STATES } from "../../../test/fixt
 import { host, Renderer } from "../../../test/freelens-extensions";
 import { withCondition, withMetadata, withoutStatus, withSpec, withStatus } from "../../../test/status-objects";
 import { treeSourceOf } from "../../../test/tree-sources";
+import { viewHostOfMocks } from "../../../test/view-host";
 import { hostObjects } from "../../../test/view-sources";
 import { buildTree, evaluateTree, indexTree } from "../../common/views/cluster-tree";
 import { controlPlaneRowOf, listedControlPlanesOf, StatusMemo } from "../../common/views/context";
+import { controlPlaneDetailsOf } from "../../common/views/control-plane-details";
 import { nodeDetailsOf } from "../../common/views/node-details";
 import { CONTROL_PLANE_DETAIL_WORDS, MACHINE_DETAIL_WORDS } from "../../common/views/words";
 import styles from "./cluster-details.module.scss";
@@ -18,22 +20,23 @@ import { ObjectDetails } from "./object-details";
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { TreeSourceOptions } from "../../../test/tree-sources";
 import type { KubeObjectData } from "../../common/status/index";
-import type { ObjectNode } from "../../common/views/cluster-tree";
+import type { NodeStatus, ObjectNode } from "../../common/views/cluster-tree";
 import type { ContextIndex, ControlPlaneRow, ProviderKindObjects } from "../../common/views/context";
 import type { ResolvedReference } from "../../common/views/references";
 import type { MessageLinks } from "./cluster-details-v1beta2";
-import type { ShownControlPlane } from "./control-plane-details-drawer";
+import type { ControlPlaneDrawerState, ShownControlPlane } from "./control-plane-details-drawer";
 
-// The cases of SPEC-0011, "Tests", "Unit", `control-plane-details.test.tsx`, for the sections of the third and of the
-// fifth pull request (P5, P12): Status, Place, Replicas, Rollout, Remediation, Versions, Certificates, Template and
-// Conditions of the KubeadmControlPlane of every set of the fixtures, in the drawer of the page and in the details of
-// its node in the tree, one content with the links that each place gives; each reference and each row in its states;
-// the row of the kubeadm configuration, which no place shows (P4); and an error in a section, which leaves the others.
-// And those of SPEC-0017 for these details (P1, P4): the line of the newest Warning first and the section Events last,
-// once each, which the details that hold the sections draw around them; its cases are in `events-section.test.tsx`. The
-// data of the sections are the cases of `control-plane-details.test.ts`, the rows of the Rollout, of the Remediation
-// and of the Certificates over made-up data those of `control-plane-rollout.test.tsx`; the page around the drawer those
-// of `control-planes-page.test.tsx`.
+// The cases of SPEC-0011, "Tests", "Unit", `control-plane-details.test.tsx`, for the sections of the third, of the
+// fourth and of the fifth pull request (P5, P10, P11, P12): Status, Place, Replicas, Members, Rollout, Remediation,
+// Versions, Certificates, Template and Conditions of the KubeadmControlPlane of every set of the fixtures, in the drawer
+// of the page and in the details of its node in the tree, one content with the links that each place gives; each
+// reference and each row in its states; the row of the kubeadm configuration, which no place shows (P4); and an error in
+// a section, which leaves the others. And those of SPEC-0017 for these details (P1, P4): the line of the newest Warning
+// first and the section Events last, once each, which the details that hold the sections draw around them; its cases are
+// in `events-section.test.tsx`. The data of the sections are the cases of `control-plane-details.test.ts`; the table of
+// the Members, the rows of the Rollout, of the Remediation and of the Certificates over made-up data those of
+// `control-plane-members.test.tsx` and of `control-plane-rollout.test.tsx`; the page around the drawer those of
+// `control-planes-page.test.tsx`.
 
 const GROUP = "controlplane.cluster.x-k8s.io";
 const KIND = "KubeadmControlPlane";
@@ -57,12 +60,17 @@ interface View {
   readonly index: ContextIndex;
   readonly row: ControlPlaneRow;
   readonly kinds: ReadonlyMap<string, ProviderKindObjects> | undefined;
-  // The node of the control plane in the tree, where the result of the node `loading` waits for an input.
-  readonly tree: (links?: MessageLinks, loading?: string) => React.JSX.Element;
+  // The node of the control plane in the tree, with the results that `resultOf` gives for the nodes, in the place of
+  // those that the tree computed.
+  readonly tree: (
+    links?: MessageLinks,
+    resultOf?: (node: string, status: NodeStatus | undefined) => NodeStatus | undefined,
+  ) => React.JSX.Element;
 }
 
 const openNode = vi.fn<(node: string) => void>();
-const openCluster = vi.fn<(namespace: string, name: string) => void>();
+const viewHost = viewHostOfMocks();
+const { openCluster } = viewHost;
 const TEXT_LINKS: MessageLinks = { target: () => ({ form: "text" }), openCluster: vi.fn(), openNode };
 // The links of a tree that holds the Machines: the name of one selects its node (SPEC-0005, P5).
 const machineNode = (name: string) => `cluster.x-k8s.io/Machine/${name}`;
@@ -95,7 +103,7 @@ function viewOf(
     index: index.context,
     row: controlPlaneRowOf(index.context, listed, CAPTURE, memo),
     kinds,
-    tree: (links = TEXT_LINKS, loading) => {
+    tree: (links = TEXT_LINKS, resultOf = (_id, status) => status) => {
       const outcome = buildTree(index, name, name);
 
       if (outcome.state !== "found") throw new Error(`No tree of ${name}`);
@@ -113,11 +121,7 @@ function viewOf(
             status,
             conditions: memo.conditions(node.object, status.context, status.key),
             context: objects,
-            statusOf: (each) => {
-              const result = statuses.get(each);
-
-              return result !== undefined && each === loading ? { ...result, pending: true } : result;
-            },
+            statusOf: (each) => resultOf(each, statuses.get(each)),
           })}
           links={links}
           openNode={openNode}
@@ -129,17 +133,17 @@ function viewOf(
   };
 }
 
-// The drawer of the page over the control plane of a view.
-function drawerOf({ index, row, kinds }: View) {
+// The drawer of the page over the control plane of a view, or in another state at its address.
+function drawerOf({ index, row, kinds }: View, state?: ControlPlaneDrawerState) {
   const { namespace = "", name = "" } = row.object.metadata;
 
   return (
     <ControlPlaneDetailsDrawer
       address={{ state: "object", group: row.group, kind: row.kind, namespace, name }}
-      state={{ state: "control-plane", object: row.object as unknown as ShownControlPlane["object"], row }}
+      state={state ?? { state: "control-plane", object: row.object as unknown as ShownControlPlane["object"], row }}
       index={index}
       templates={kinds ?? new Map()}
-      openCluster={openCluster}
+      host={viewHost}
       close={vi.fn()}
       focusName={vi.fn()}
     />
@@ -154,11 +158,13 @@ const PLACES = [
 // The events of the control plane, which the details that hold the sections draw after them, in both places (SPEC-0017,
 // P1).
 const EVENTS = "capi-details-section-events";
+const MEMBERS = "capi-control-plane-section-members";
 
 // The sections that both places share, by the ends of their test ids.
 const SHARED = [
   "capi-details-section-status",
   "capi-control-plane-section-replicas",
+  MEMBERS,
   "capi-control-plane-section-rollout",
   "capi-control-plane-section-remediation",
   "capi-control-plane-section-versions",
@@ -189,11 +195,30 @@ const wordsOf = (testId: string) => screen.getByTestId(testId).textContent;
 const tooltipOf = (testId: string) =>
   [...screen.getByTestId(testId).querySelectorAll(".value [hidden] > *")].map((line) => line.textContent);
 
-// What the buttons of the details, or of one element of them, say that they open.
+const opened = (buttons: Iterable<Element>) => [...buttons].map((button) => button.getAttribute("data-capi-opens"));
+
+// What the buttons of one element of the details say that they open; of all of them, those of the Members and of a
+// Machine that another section names left out, which have cases of their own.
 function doors(testId?: string): (string | null)[] {
-  return [...(testId === undefined ? document : screen.getByTestId(testId)).querySelectorAll("[data-capi-opens]")].map(
-    (button) => button.getAttribute("data-capi-opens"),
-  );
+  if (testId !== undefined) return opened(screen.getByTestId(testId).querySelectorAll("[data-capi-opens]"));
+  return opened(
+    [...document.querySelectorAll("[data-capi-opens]")].filter(
+      (button) => button.closest(`[data-testid="${MEMBERS}"]`) === null,
+    ),
+  ).filter((opens) => !opens?.startsWith("machine:"));
+}
+
+// The names of the Machines of a set that its control plane controls, the oldest first.
+function machinesOf(state: string, plane: KubeObjectData): string[] {
+  return ofKind<KubeObject>(fixtureSetWithClass(state), "Machine")
+    .filter(({ metadata }) =>
+      ((metadata.ownerReferences ?? []) as { kind?: string; name?: string; controller?: boolean }[]).some(
+        ({ kind, name, controller }) => kind === KIND && name === plane.metadata?.name && controller === true,
+      ),
+    )
+    .map(({ metadata }) => [String(metadata.creationTimestamp), metadata.name ?? ""])
+    .sort(([one, first], [other, second]) => (`${one}/${first}` < `${other}/${second}` ? -1 : 1))
+    .map(([, name]) => name);
 }
 
 const SETS = STATES.filter((state) => ofKind(fixtureSetWithClass(state), KIND).length > 0);
@@ -201,7 +226,7 @@ const SETS = STATES.filter((state) => ofKind(fixtureSetWithClass(state), KIND).l
 beforeEach(() => {
   host.reset();
   openNode.mockClear();
-  openCluster.mockClear();
+  for (const way of Object.values(viewHost)) way.mockClear();
   vi.setSystemTime(CAPTURE);
 });
 
@@ -239,9 +264,27 @@ describe("the shared sections of a KubeadmControlPlane (SPEC-0011, P5, The detai
       expect(
         within(screen.getByTestId("capi-control-plane-infrastructure-reference")).queryByRole("button"),
       ).toBeNull();
+      const machines = machinesOf(state, view.row.object);
+      const count = screen.queryByTestId("capi-control-plane-open-machines");
+      // Those of the table: the sections after it name some of the members too.
+      const members = () => within(screen.getByTestId(MEMBERS)).queryAllByTestId("capi-control-plane-member-name");
+      const opensOf = (names: HTMLElement[]) => opened(names.flatMap((each) => within(each).queryAllByRole("button")));
+
+      // The count opens the page of the Machines with the filter by the control plane, and a member its details (P11).
+      expect(count?.getAttribute("data-capi-opens")).toBe(
+        machines.length === 0 ? undefined : `owner:${GROUP}/${KIND}/${namespace}/${name}`,
+      );
+      expect(members().map((each) => each.textContent)).toEqual(machines);
+      expect(opensOf(members())).toEqual(machines.map((each) => `machine:${namespace}/${each}`));
+      expect(doors("capi-control-plane-section-certificates").sort()).toEqual(
+        machines.map((each) => `machine:${namespace}/${each}`).sort(),
+      );
       unmount();
 
       render(view.tree(TREE_LINKS));
+      // In the tree the count is text, and a member selects its node.
+      expect(screen.queryByTestId("capi-control-plane-open-machines")).toBeNull();
+      expect(opensOf(members())).toEqual(machines.map((each) => `node:${machineNode(each)}`));
       expect(sectionIds()).toEqual(["capi-node-section-metadata", "capi-node-section-place", ...shared, EVENTS]);
       expect(shared.map((id) => wordsOf(id))).toEqual(page);
 
@@ -259,18 +302,13 @@ describe("the shared sections of a KubeadmControlPlane (SPEC-0011, P5, The detai
       ]);
       expect(screen.queryByTestId("capi-control-plane-place-cluster")).toBeNull();
 
-      const members = ofKind<KubeObject>(fixtureSetWithClass(state), "Machine").flatMap(({ metadata }) =>
-        (metadata.ownerReferences ?? []).some((owner) => owner.controller && owner.kind === KIND && owner.name === name)
-          ? [`node:${machineNode(metadata.name ?? "")}`]
-          : [],
-      );
-
-      // Between the Cluster whose topology sets the replicas and the template, each member by its name, which the page
-      // leaves as text until the fourth pull request of the spec.
+      // Between the Cluster whose topology sets the replicas and the template, each member by its name.
       expect(doors("capi-control-plane-section-replicas")).toEqual(
         owned ? [`node:${CLUSTERS}/${cluster.metadata.name}`] : [],
       );
-      expect(doors("capi-control-plane-section-certificates").sort()).toEqual(members.sort());
+      expect(doors("capi-control-plane-section-certificates").sort()).toEqual(
+        machines.map((each) => `node:${machineNode(each)}`).sort(),
+      );
       expect(doors("capi-control-plane-section-template")).toEqual([`node:${TEMPLATES}/${template}`]);
       expect(name).not.toBe("");
     },
@@ -381,22 +419,32 @@ describe("Rollout, Remediation and Certificates (The details, 6, 7 and 9; P12)",
     },
   );
 
-  it("select the node of a member from each of the three sections in the tree, and leave the Machine that was remediated as text", () => {
-    render(viewOf("control-plane-remediating").tree(TREE_LINKS));
+  it("open a member from each of the three sections, its details from the page and its node in the tree, and leave the Machine that was remediated as text", () => {
+    const view = viewOf("control-plane-remediating");
+    const { namespace = "" } = view.row.object.metadata;
+    const first = `${REMEDIATING}-c4w7d`;
 
-    const nodes = (...ends: string[]) => ends.map((end) => `node:${machineNode(`${REMEDIATING}-${end}`)}`);
+    for (const [place, opens] of [
+      [drawerOf(view), (name: string) => `machine:${namespace}/${name}`],
+      [view.tree(TREE_LINKS), (name: string) => `node:${machineNode(name)}`],
+    ] as const) {
+      const { unmount } = render(place);
+      const members = (...ends: string[]) => ends.map((end) => opens(`${REMEDIATING}-${end}`));
 
-    expect(doors(ROLLOUT)).toEqual(nodes("c4w7d", "f2n9s"));
-    expect(doors(REMEDIATION)).toEqual(nodes("v5j8k"));
-    expect(doors(CERTIFICATES)).toEqual(nodes("c4w7d", "f2n9s", "v5j8k"));
-    // Each button says what it opens ("Keyboard and focus").
-    for (const section of [ROLLOUT, REMEDIATION, CERTIFICATES]) {
-      for (const button of within(screen.getByTestId(section)).getAllByRole("button")) {
-        expect(button.getAttribute("aria-label")).toBe(`Open Machine ${button.textContent}`);
+      expect(doors(ROLLOUT)).toEqual(members("c4w7d", "f2n9s"));
+      expect(doors(REMEDIATION)).toEqual(members("v5j8k"));
+      expect(doors(CERTIFICATES)).toEqual(members("c4w7d", "f2n9s", "v5j8k"));
+      // Each button says what it opens ("Keyboard and focus").
+      for (const section of [ROLLOUT, REMEDIATION, CERTIFICATES]) {
+        for (const button of within(screen.getByTestId(section)).getAllByRole("button")) {
+          expect(button.getAttribute("aria-label")).toBe(`Open Machine ${button.textContent}`);
+        }
       }
+      fireEvent.click(within(screen.getByTestId(CERTIFICATES)).getAllByRole("button")[0]);
+      unmount();
     }
-    fireEvent.click(within(screen.getByTestId(CERTIFICATES)).getAllByRole("button")[0]);
-    expect(openNode).toHaveBeenCalledExactlyOnceWith(machineNode(`${REMEDIATING}-c4w7d`));
+    expect(viewHost.openMachine).toHaveBeenCalledExactlyOnceWith(namespace, first);
+    expect(openNode).toHaveBeenCalledExactlyOnceWith(machineNode(first));
   });
 
   it("take in the tree the result that the tree computed for a member, and not one of their own", () => {
@@ -409,7 +457,11 @@ describe("Rollout, Remediation and Certificates (The details, 6, 7 and 9; P12)",
     expect(within(pending()).queryByTestId("capi-details-spinner")).toBeNull();
     unmount();
 
-    render(view.tree(TEXT_LINKS, machineNode(`${REMEDIATING}-v5j8k`)));
+    render(
+      view.tree(TEXT_LINKS, (id, status) =>
+        id === machineNode(`${REMEDIATING}-v5j8k`) && status !== undefined ? { ...status, pending: true } : status,
+      ),
+    );
     expect(pending().querySelector("[data-tone]")).toBeNull();
     expect(within(pending()).getByTestId("capi-details-spinner")).toBeDefined();
   });
@@ -768,6 +820,144 @@ describe("a control plane that the Cluster of its tree does not name (P2, P5)", 
   });
 });
 
+describe("Members (The details, 5; P10, P11)", () => {
+  const REMEDIATING = "control-plane-remediating";
+  const PROVISIONING = "provisioning";
+  const inMembers = (testId: string) => within(screen.getByTestId(MEMBERS)).getAllByTestId(testId);
+
+  it("say of a control plane with an external etcd that it does not manage it, with no column of etcd", () => {
+    render(drawerOf(viewOf("control-plane-external-etcd")));
+
+    expect(screen.getByTestId("capi-control-plane-members-etcd").textContent).toContain(
+      "not managed by this control plane",
+    );
+    expect(inMembers("capi-control-plane-member")[0].children).toHaveLength(6);
+  });
+
+  it("open the details of the Machine that a message of the control plane names, in every section that shows one, and leave as text a Machine that is not there", () => {
+    const view = viewOf(REMEDIATING);
+    const { namespace = "", name = "" } = view.row.object.metadata;
+    const named = `${name}-v5j8k`;
+    const buttonsIn = (testId: string) =>
+      within(screen.getByTestId(testId))
+        .queryAllByRole("button")
+        .filter((button) => button.textContent === named);
+    const { unmount } = render(drawerOf(view));
+
+    for (const part of [
+      "capi-details-section-status",
+      "capi-control-plane-members-etcd",
+      "capi-control-plane-members-components",
+      "capi-details-section-conditions",
+    ]) {
+      const [button] = buttonsIn(part);
+
+      expect(button?.getAttribute("data-capi-opens"), part).toBe(`machine:${namespace}/${named}`);
+      viewHost.openMachine.mockClear();
+      fireEvent.click(button);
+      expect(viewHost.openMachine.mock.calls, part).toEqual([[namespace, named]]);
+    }
+    unmount();
+
+    const renamed = changing("Machine", (machine) =>
+      machine.metadata.name === named ? withMetadata(machine, { name: "another" }) : machine,
+    );
+
+    render(drawerOf(viewOf(REMEDIATING, renamed)));
+    expect(wordsOf("capi-details-section-conditions")).toContain(named);
+    expect(buttonsIn("capi-details-section-conditions")).toEqual([]);
+  });
+
+  it("open the page of the Machines with this control plane from the count, by its group, its kind, its namespace and its name", () => {
+    const view = viewOf(REMEDIATING);
+    const { namespace, name } = view.row.object.metadata;
+
+    render(drawerOf(view));
+    expect(screen.getByTestId("capi-control-plane-open-machines").getAttribute("aria-label")).toBe(
+      `Open the 3 Machines of KubeadmControlPlane ${name}`,
+    );
+    fireEvent.click(screen.getByTestId("capi-control-plane-open-machines"));
+    expect(viewHost.openOwnedMachines.mock.calls).toEqual([[{ group: GROUP, kind: KIND, namespace, name }]]);
+  });
+
+  it("evaluate the model of a member again at the time that its result names, and no more once the control plane is gone", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+    vi.setSystemTime(CAPTURE);
+
+    const view = viewOf(PROVISIONING);
+    const { rerender } = render(drawerOf(view));
+    const next = controlPlaneDetailsOf({ ...view, now: CAPTURE, memo: new StatusMemo() }).nextChange;
+    const tone = () => inMembers("capi-control-plane-member-activity")[0].getAttribute("data-tone");
+    const before = tone();
+
+    if (next === undefined) throw new Error("The member of provisioning names no time");
+    // The time alone passes, and no tick of the clock of the details falls in the last instant.
+    act(() => vi.advanceTimersByTime(next - CAPTURE - 1));
+    expect(tone()).toBe(before);
+    act(() => vi.advanceTimersByTime(1));
+    expect(tone()).not.toBe(before);
+
+    const { namespace = "", name = "" } = view.row.object.metadata;
+    const address = { state: "object", group: GROUP, kind: KIND, namespace, name } as const;
+
+    rerender(drawerOf(view, { state: "not-found", address }));
+    expect(screen.getByTestId("capi-details-gone")).toBeDefined();
+    expect(inMembers("capi-control-plane-member")).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("show in the tree the result of the node of a member, and select that node from its name", () => {
+    const view = viewOf(REMEDIATING);
+    const names = machinesOf(REMEDIATING, view.row.object as unknown as KubeObjectData);
+    const healthOf = (name: string) => {
+      const row = inMembers("capi-control-plane-member").find(
+        (each) => within(each).getByTestId("capi-control-plane-member-name").textContent === name,
+      );
+
+      if (row === undefined) throw new Error(`No row of ${name}`);
+      return within(row).getByTestId("capi-control-plane-member-health").textContent;
+    };
+    const broken = names.find((name) => name.endsWith("v5j8k")) ?? "";
+    const sound = names.find((name) => name !== broken) ?? "";
+    let given: NodeStatus | undefined;
+
+    // The tree has for the sound member the result of the broken one, unlike that of its row on the page.
+    render(
+      view.tree(TREE_LINKS, (id, status) => {
+        if (id === machineNode(broken)) given = status;
+        return status;
+      }),
+    );
+    expect([healthOf(sound), healthOf(broken)]).toEqual(["Healthy", "Unhealthy"]);
+    cleanup();
+    render(view.tree(TREE_LINKS, (id, status) => (id === machineNode(sound) ? given : status)));
+    expect([healthOf(sound), healthOf(broken)]).toEqual(["Unhealthy", "Unhealthy"]);
+
+    fireEvent.click(within(screen.getByTestId(MEMBERS)).getByRole("button", { name: `Open Machine ${sound}` }));
+    expect(openNode.mock.calls).toEqual([[machineNode(sound)]]);
+  });
+
+  it("show in the tree a member that has no node there as text, with the answer of the model at the time of now", () => {
+    const view = viewOf(PROVISIONING);
+    const { members, nextChange: next } = controlPlaneDetailsOf({ ...view, now: CAPTURE, memo: new StatusMemo() });
+    const [member] = members.members;
+    const without = () => view.tree(TEXT_LINKS, (id, status) => (id === member.node ? undefined : status));
+    const tone = () => inMembers("capi-control-plane-member-activity")[0].getAttribute("data-tone");
+
+    if (next === undefined) throw new Error("The member of provisioning names no time");
+    render(without());
+    expect(inMembers("capi-control-plane-member-name")[0].textContent).toBe(member.name);
+    expect(within(screen.getByTestId(MEMBERS)).queryAllByRole("button")).toEqual([]);
+
+    const before = tone();
+
+    cleanup();
+    vi.setSystemTime(next);
+    render(without());
+    expect(tone()).not.toBe(before);
+  });
+});
+
 describe("Versions (The details, 8)", () => {
   it("labels as deprecated the version of status.version, shown while status.versions is empty, and no other", () => {
     const view = viewOf(
@@ -1027,7 +1217,11 @@ describe("an error in one section (P5; SPEC-0004, P15)", () => {
   const at = (resourceVersion: string) =>
     viewOf(
       "healthy",
-      changingPlane((plane) => withMetadata(plane, { uid: "the-plane", resourceVersion })),
+      // Each reading of the set gives new identities, and the Members are drawn again for a Machine of another one.
+      (object) => {
+        if (object.kind === KIND) return withMetadata(object, { uid: "the-plane", resourceVersion });
+        return object.kind === "Machine" ? withMetadata(object, { uid: `of-${object.metadata.name}` }) : object;
+      },
     );
 
   it.each([
@@ -1035,6 +1229,7 @@ describe("an error in one section (P5; SPEC-0004, P15)", () => {
     ["capi-details-section-status", "Rests on"],
     ["capi-control-plane-section-place", "Made from"],
     ["capi-control-plane-section-replicas", "Desired"],
+    [MEMBERS, "Components"],
     ["capi-control-plane-section-rollout", "Strategy"],
     ["capi-control-plane-section-remediation", "Max retries"],
     ["capi-control-plane-section-versions", "Wanted"],
@@ -1058,6 +1253,48 @@ describe("an error in one section (P5; SPEC-0004, P15)", () => {
       rerender(drawerOf(at("2")));
       expect(failed()).toEqual([]);
       expect(sectionIds()).toEqual([...ON_PAGE, EVENTS]);
+    },
+  );
+
+  it.each([
+    [MEMBERS, "Components"],
+    ["capi-control-plane-section-rollout", "Strategy"],
+    ["capi-control-plane-section-remediation", "Max retries"],
+    ["capi-control-plane-section-certificates", "Threshold"],
+  ])(
+    "draws %s again once a Machine that it names changes or goes, at the same resourceVersion of the control plane",
+    (id, broken) => {
+      const set = "control-plane-remediating";
+      // The last of the three members: any of them counts, and not the first alone.
+      const last = `freelens-capi-${set}-r8m2q-v5j8k`;
+      const machinesAt = (resourceVersion: string, gone = false) =>
+        viewOf(set, (object) => {
+          const { name } = object.metadata;
+
+          if (object.kind === KIND) return withMetadata(object, { uid: "the-plane", resourceVersion: "1" });
+          if (object.kind !== "Machine") return object;
+          if (name !== last) return withMetadata(object, { uid: `of-${name}`, resourceVersion: "1" });
+          // One that no control plane controls any more is no member.
+          return withMetadata(object, { uid: `of-${name}`, resourceVersion, ...(gone ? { ownerReferences: [] } : {}) });
+        });
+      const failed = () => screen.queryAllByText("Error: the member broke").map((view) => view.className);
+
+      for (const [changed, count] of [
+        [machinesAt("2"), 3],
+        [machinesAt("1", true), 2],
+      ] as const) {
+        const restore = breakRow(broken, "the member broke");
+        const { rerender, unmount } = render(drawerOf(machinesAt("1")));
+
+        restore();
+        rerender(drawerOf(machinesAt("1")));
+        expect(failed()).toEqual(["ErrorBoundary"]);
+        rerender(drawerOf(changed));
+        expect(failed()).toEqual([]);
+        expect(screen.getByTestId(id)).toBeDefined();
+        expect(within(screen.getByTestId(MEMBERS)).queryAllByTestId("capi-control-plane-member")).toHaveLength(count);
+        unmount();
+      }
     },
   );
 

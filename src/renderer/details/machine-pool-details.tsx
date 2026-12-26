@@ -65,7 +65,6 @@ import {
   Marks,
   Pending,
   Section,
-  TextButton,
   ViewState,
   viewHostOf,
 } from "./cluster-details-v1beta2";
@@ -80,10 +79,16 @@ import {
   duration,
   MetadataView,
   ReferenceSectionView,
-  Refusal,
   useClock,
 } from "./reference-sections";
-import { ReplicasSectionView, TemplateSectionView, TopologyItem, VersionsSectionView, Words } from "./replica-sections";
+import {
+  MachineCountsView,
+  ReplicasSectionView,
+  TemplateSectionView,
+  TopologyItem,
+  VersionsSectionView,
+  Words,
+} from "./replica-sections";
 
 import type { ReactElement } from "react";
 
@@ -345,66 +350,36 @@ function MachinesValue({
   name: string;
   door: Door | undefined;
 }) {
-  switch (machines.state) {
-    case "pending":
-      return <Pending />;
-    case "counted": {
-      const number = counted(machines.total, "Machine");
-      const words = machines.counts ?? number;
+  return (
+    <MachineCountsView
+      machines={machines}
+      kind="MachinePool"
+      name={name}
+      door={door}
+      tooltip={machines.state === "counted" ? [machines.tooltip] : []}
+      none={machines.state === "none" ? <NoMachines machines={machines} /> : null}
+      of={OF_MACHINE_POOL}
+    >
+      {machines.state !== "counted" || machines.keptAs === undefined ? null : (
+        <p className={styles.remark} data-testid={`${TEST_IDS}-machines-kept-as`}>
+          {machines.keptAs}
+        </p>
+      )}
+    </MachineCountsView>
+  );
+}
 
-      return (
-        <>
-          <Words
-            text={
-              door === undefined ? (
-                words
-              ) : (
-                <TextButton
-                  onOpen={door.open}
-                  opens={door.opens}
-                  testId={`${TEST_IDS}-open-machines`}
-                  label={`Open the ${number} of MachinePool ${name}`}
-                >
-                  {words}
-                </TextButton>
-              )
-            }
-            lines={[machines.tooltip]}
-            testId={`${TEST_IDS}-machine-counts`}
-          />
-          {machines.counts === undefined ? (
-            <>
-              {" "}
-              <Pending />
-            </>
-          ) : null}
-          {machines.keptAs === undefined ? null : (
-            <p className={styles.remark} data-testid={`${TEST_IDS}-machines-kept-as`}>
-              {machines.keptAs}
-            </p>
-          )}
-        </>
-      );
-    }
-    case "none":
-      return (
-        <>
-          <Words text={machines.sentence} lines={machines.tooltip} testId={`${TEST_IDS}-no-machines`} />
-          {machines.why === undefined ? null : (
-            <p className={styles.remark} data-testid={`${TEST_IDS}-machines-why`}>
-              {machines.why}
-            </p>
-          )}
-        </>
-      );
-    case "not-read":
-      return (
-        <>
-          <span data-testid={`${TEST_IDS}-machines-unread`}>{machines.why}</span>
-          <Refusal messages={machines.messages} permission={machines.permission} of={OF_MACHINE_POOL} />
-        </>
-      );
-  }
+function NoMachines({ machines }: { machines: Extract<MachinePoolMachines, { state: "none" }> }) {
+  return (
+    <>
+      <Words text={machines.sentence} lines={machines.tooltip} testId={`${TEST_IDS}-no-machines`} />
+      {machines.why === undefined ? null : (
+        <p className={styles.remark} data-testid={`${TEST_IDS}-machines-why`}>
+          {machines.why}
+        </p>
+      )}
+    </>
+  );
 }
 
 function MachinesView(props: { machines: MachinePoolMachines; name: string; door: Door | undefined }) {

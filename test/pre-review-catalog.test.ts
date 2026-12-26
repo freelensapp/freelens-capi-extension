@@ -1060,7 +1060,7 @@ describe("the node of a kind that the details of an entry of the demo open (P12)
 });
 
 describe("the parts of the details of a node (P9)", () => {
-  it("wait, on the node of the Cluster, for the parts that the view of a Cluster draws in the tree, on that of a KubeadmControlPlane for the Template of its shared sections too, on that of a ClusterClass for the Clusters of its own, and on any other for the metadata of the details of an object", () => {
+  it("wait, on the node of the Cluster, for the parts that the view of a Cluster draws in the tree, on that of a KubeadmControlPlane for the Members and the Template of its shared sections too, on that of a ClusterClass for the Clusters of its own, and on any other for the metadata of the details of an object", () => {
     const nodes = CATALOG.filter((entry) => entry.place === "node-details");
 
     for (const entry of nodes) {
@@ -1083,6 +1083,7 @@ describe("the parts of the details of a node (P9)", () => {
     ]);
     expect(nodePartsOf("KubeadmControlPlane")).toEqual([
       { testId: "capi-node-section-metadata" },
+      { testId: "capi-control-plane-section-members" },
       { testId: "capi-control-plane-section-template" },
       { testId: "capi-details-section-events" },
     ]);

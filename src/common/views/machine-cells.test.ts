@@ -10,6 +10,7 @@ import {
   conditionCell,
   machineVersionCell,
   nodeCell,
+  noHealthWords,
   referenceWords,
   roleCell,
   roleOf,
@@ -428,6 +429,15 @@ describe("the Activity and the Condition, from the status model", () => {
     expect(
       conditionCell(rowOf("healthy", CONTROL_PLANE).status, rowOf("healthy", CONTROL_PLANE).conditions).deletingStage,
     ).toBeUndefined();
+  });
+
+  it("say why a Machine has no health, with the stage of its deletion when its Deleting gives one", () => {
+    const { status, conditions } = rowOf("deleting", DELETING);
+    const cell = conditionCell(status, conditions);
+
+    expect(noHealthWords(cell)).toBe("No health: the Machine is deleting, at the stage WaitingForPreTerminateHook");
+    expect(noHealthWords({ ...cell, deletingStage: undefined })).toBe("No health: the Machine is deleting");
+    expect(noHealthWords({ ...cell, none: "no status", deletingStage: undefined })).toBe("No health");
   });
 });
 

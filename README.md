@@ -115,9 +115,9 @@ class.
 
 ### controlplane.cluster.x-k8s.io
 
-| API Version | Kind                  | Scope      | Description                                                                                                                                        |
-| ----------- | --------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| v1beta2     | `KubeadmControlPlane` | Namespaced | The kubeadm control planes of the workload clusters: a page with their list and details, which lists the control planes of the other providers too |
+| API Version | Kind                  | Scope      | Description                                                                                                                                                                        |
+| ----------- | --------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v1beta2     | `KubeadmControlPlane` | Namespaced | The kubeadm control planes of the workload clusters: a page with their list and details, the members of each among them, which lists the control planes of the other providers too |
 
 The definitions are those of the release of Cluster API, which `clusterctl
 init` or the Cluster API Operator installs. To try the extension, the demo
@@ -221,11 +221,17 @@ The page reads the kinds of the last row that its rows name, and the details of
 a Machine those that this Machine names. Without the owners or the control
 planes, the list keeps every row, and the details of a Machine say in their
 section Place what they could not read, with the message of the cluster and
-the permission. Neither lists the KubeadmConfigs: the KubeadmConfig of a
-Machine is a button that opens its node in the tree of its Cluster, and the
-tree alone lists `kubeadmconfigs`, in the namespace of its Cluster, but for a
-Cluster whose own reference names a KubeadmConfig, which Cluster API never
-writes, whose kind is then read as the control plane that the Cluster names.
+the permission. The page can list the Machines of one owner alone, a
+MachinePool, a KubeadmControlPlane or a control plane of another provider that
+a Cluster names, which the count of the Machines in the details of a
+MachinePool or of a KubeadmControlPlane opens, and it reads nothing more for
+that. From the page, the control plane that owns a Machine opens its details on
+the page of the control planes, when it was read. Neither lists the
+KubeadmConfigs: the KubeadmConfig of a Machine is a button that opens its node
+in the tree of its Cluster, and the tree alone lists `kubeadmconfigs`, in the
+namespace of its Cluster, but for a Cluster whose own reference names a
+KubeadmConfig, which Cluster API never writes, whose kind is then read as the
+control plane that the Cluster names.
 
 The page of the MachineDeployments reads these, in the namespaces that the
 namespace filter selects, or over the whole cluster when it selects every
@@ -327,13 +333,13 @@ namespace filter selects, or over the whole cluster when it selects every
 namespace or more of them than a page watches one by one (below), each needing
 `get`, `list` and `watch` there:
 
-| Read                                                                                               | Group                           | Resources                         |
-| -------------------------------------------------------------------------------------------------- | ------------------------------- | --------------------------------- |
-| The KubeadmControlPlanes, rows of the page                                                         | `controlplane.cluster.x-k8s.io` | `kubeadmcontrolplanes`            |
-| The control planes of the other providers that the Clusters name, rows of the page                 | the group of each provider      | the plural of each kind           |
-| The Clusters, which name the control planes                                                        | `cluster.x-k8s.io`              | `clusters`                        |
-| What the status of a control plane rests on beside its Cluster: its Machines and its health checks | `cluster.x-k8s.io`              | `machines`, `machinehealthchecks` |
-| The templates of the infrastructure machines that the KubeadmControlPlanes name                    | the group of each provider      | the plural of each kind           |
+| Read                                                                                                              | Group                           | Resources                         |
+| ----------------------------------------------------------------------------------------------------------------- | ------------------------------- | --------------------------------- |
+| The KubeadmControlPlanes, rows of the page                                                                        | `controlplane.cluster.x-k8s.io` | `kubeadmcontrolplanes`            |
+| The control planes of the other providers that the Clusters name, rows of the page                                | the group of each provider      | the plural of each kind           |
+| The Clusters, which name the control planes                                                                       | `cluster.x-k8s.io`              | `clusters`                        |
+| What the status and the members of a control plane rest on beside its Cluster: its Machines and its health checks | `cluster.x-k8s.io`              | `machines`, `machinehealthchecks` |
+| The templates of the infrastructure machines that the KubeadmControlPlanes name                                   | the group of each provider      | the plural of each kind           |
 
 Only the reference of a Cluster tells that an object of another provider is a
 control plane, so the page reads the kind of one when a Cluster that it read
@@ -346,15 +352,25 @@ when it has one, the pause of that Cluster is not read, and who sets the
 replicas reads "Not read." where the topology would tell. Without the
 KubeadmControlPlanes, or without the kind of another provider, the list holds
 none of them. Without the Machines, the rows keep what the control plane itself
-reports, and the activities that rest on the Machines read Unknown. Without the
-templates every cell stays as it is, and the details of a KubeadmControlPlane
-name its template as text, with why. Without the Machines, the sections Rollout,
-Remediation and Certificates of those details keep what the control plane itself
-holds, and say "Not read.", with the message of the cluster and the permission,
-in the place of the rows of its Machines. The page says each such read over its list,
-with the message of the cluster and the permission; when no control plane could
-be listed, the first of the reads that could have given one is said in the place
-of the rows.
+reports, and the activities that rest on the Machines read Unknown; the details
+of a KubeadmControlPlane keep what it reports of etcd and of its components, and
+say why its Machines were not read in the place of their count, with no table of
+the members, and their sections Rollout, Remediation and Certificates keep what
+the control plane itself holds, and say "Not read.", with the message of the
+cluster and the permission, in the place of the rows of its Machines. Without
+the templates every cell stays as it is, and the details of a
+KubeadmControlPlane name its template as text, with why. The page says each such
+read over its list, with the message of the cluster and the permission; when no
+control plane could be listed, the first of the reads that could have given one
+is said in the place of the rows.
+
+The section Members of the details of a KubeadmControlPlane shows its health of
+etcd and of the components, its Machines counted by their health, and a table
+with one row for each: its version, what it is doing and how it is, and what the
+control plane wrote of its API server, its controller manager, its scheduler
+and, when the control plane manages etcd, its etcd Pod and its etcd member. All
+of it comes from the objects of the management cluster above: nothing is read in
+the workload cluster.
 
 The list of the KubeadmControlPlanes returns each object whole, and with it, in
 clear, the kubeadm configuration of its spec, which can hold the content of

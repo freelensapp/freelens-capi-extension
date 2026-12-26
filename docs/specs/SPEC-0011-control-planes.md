@@ -1389,7 +1389,9 @@ of the five cells of the conditions, all five columns at once, so that no
 row mixes cells with a reason and cells without, each cell keeping its mark
 with its word and the reason in its tooltip, where it already is; then the
 text of the Version cell, its mark kept; then the name of the Machine, cut
-with an ellipsis and whole in its tooltip; and last the health of the State
+from its middle, with an ellipsis in the place of what comes before its last
+hyphen, since the Machines of one control plane differ in what follows it
+alone, and whole in its tooltip; and last the health of the State
 cell, whose activities are never cut. The floor is the width of the drawer
 at which the last of these steps is taken and every column still holds what
 is never cut. Under it the table keeps the widths of the floor and scrolls
@@ -3066,7 +3068,8 @@ For a later spec or the review of M2:
   of the overview.
 - For the review of M2: the table of the Members under its floor, which
   scrolls sideways inside its own box, its five columns of the conditions
-  not folded into one (P10).
+  not folded into one (P10), and its font, the small font of the host, under
+  rows in that of the drawer (the notes of the fourth pull request, below).
 - For the first provider that has them: the fields of a rollout, the fields
   that the contract names under `spec.machineTemplate` beside the reference
   to the infrastructure, the metadata, the limits of the deletion, the
@@ -3534,15 +3537,162 @@ while implementing under the delegation for M2, on 2026-12-26:
   session with the real project reads the summary of those details from the
   Status section, where it was, and did not change.
 
+The fourth pull request, the Members of a KubeadmControlPlane and the references
+to a control plane. Decided while implementing under the delegation for M2, on
+2026-12-26:
+
+- **No Machine.** "0 Machines" is text, with no button, since the page of the
+  Machines would open with no row. It is no error, and the rows etcd and
+  Components stay.
+- **Machines that are not read.** The rows etcd and Components stay, since they
+  are conditions of the control plane; the row Machines says why, with the
+  permission after a refusal, and there is no table.
+- **Not managed, with a condition.** When no Machine carries a readiness gate of
+  etcd and the control plane still holds `EtcdClusterHealthy`, the row says "not
+  managed by this control plane" first and the condition after it, and the two
+  columns of etcd stay out.
+- **The order.** The creations are compared as instants, and two Machines
+  created in the same second go by a plain comparison of their names. A Machine
+  with no `creationTimestamp` that can be read comes last.
+- **The results of the tree.** In the details of a node, each member takes the
+  result that the tree computed for the node of its Machine, so that the member
+  and its row agree; on the page the model answers for the Machine, as on the
+  page of the Machines. The view evaluates the model again at the earliest time
+  that a result of a member names too. A Machine that has no node in the tree
+  takes the answer of the model there as well. Where the host does not follow
+  the controllers and reads them once, the time of that read in the health of a
+  member is the one of the row of its control plane.
+- **What the table gives up.** The steps of P10 are a pure function of the width
+  of the box, of the members and of the columns that show, `member-columns.ts`,
+  which a `ResizeObserver` on the box feeds: a container query would not give
+  their order as data, which the unit cases read. Each column is as wide as the
+  widest mark that it holds at that moment asks for, and the State column as the
+  most activities that one member shows, so the floor changes with what the
+  members say: it is a number of each table, and not one number. With a box that
+  was not measured, as in the unit cases, no step is taken. The last step takes
+  the health out of the State cells that show an activity alone: a cell with none
+  keeps it, or it would be empty.
+- **What the rows etcd and Components show more.** The time since the last
+  transition of the condition and the mark "older generation", as the section
+  Conditions shows them for the same condition: P10 names its weight, its reason
+  and its message.
+- **An error in a section that draws the Machines.** The error boundary of the
+  Members is keyed by the version of the control plane and by those of the
+  Machines of the table, in the place of the first alone (P5): the section draws
+  a row for each Machine, and a Machine changes, or goes, while its control
+  plane does not. Those of the Rollout, of the Remediation and of the
+  Certificates, which draw some of the Machines too, have the same key.
+- **The box and the keyboard.** The box of the table is a stop of Tab only under
+  the floor, when it can scroll.
+- **The names.** On the page, a Machine named in a message is a button once the
+  page has read the Machines of the namespace and holds it; while they load, or
+  when they were not read, the name is text, also when some of them are there
+  already. No issue of a KubeadmControlPlane names a Machine as its subject, so
+  the issues gain no door. No panel of the control planes is registered yet, so
+  the count and the names have the doors of the page and of the tree alone. In
+  the tree the count is text, as the other counts of a node are (SPEC-0009, P7).
+- **A control plane that is gone.** The Members are part of the details that the
+  drawer keeps, so they stay as they were last shown.
+- **A kind of another provider in `owner`.** It is taken when a Cluster of any
+  namespace that the page read names it, and refused only when the page read the
+  Clusters of the namespace of the value and no Cluster read names it: until
+  then the value is an owner, so that a page that opens on such an address does
+  not say, while the Clusters load, that it names none. A kind of the group
+  `cluster.x-k8s.io` is of no provider, so it is refused at once. The words of a
+  refusal list the kinds of the table and then "and the control planes that the
+  Clusters read name".
+- **The owner that is a control plane.** It is one that the view read and whose
+  group is not `cluster.x-k8s.io`. An owner that was not read stays text, with
+  why.
+- **One count.** The count of the Machines of a MachinePool (SPEC-0010, P9) and
+  that of a control plane are one function and one component, and so are the
+  words for a namespace that is not selected. What a pool says of its provider
+  stays in the details of the pool.
+- **One lookup of the members.** The Members, the Rollout, the Remediation and
+  the Certificates take the Machines of the control plane, in the order of the
+  table, and the result of the model for each, from one function,
+  `memberResultsOf` of `src/common/views/control-plane-members.ts`, called once
+  for the details. How Machines that were not read are said is one function too,
+  `unreadMachines` of `src/common/views/machine-counts.ts`, for the count, for
+  the rows of those sections and for a MachinePool.
+- **The name of a Machine.** It gives way from its middle, and not from its end,
+  as P10 said first: the names of the Machines of one control plane differ in
+  their last part alone, so each row of a table that cut them at the end read
+  the same. What follows the last hyphen is never cut, and an ellipsis stands
+  for what comes before it, for the whole of it at the step of the name. An end
+  of more than ten letters, or a name with no hyphen, keeps its last ten, so
+  that no name makes the floor wide. The button and the tooltip say the whole
+  name.
+- **The widths and the floor.** Measured in Freelens 2.2.0 on the 25 control
+  planes of the fixtures that had the table then, with the drawer as it opens,
+  725 px, where the box of the table is 661 px wide: the drawer less its padding
+  and its scrollbar. In the font of the drawer, 14 px, seven of the tables
+  scrolled sideways as the details opened, those of a first provisioning, of a
+  scale up and of an upgrade among them, which P10 excludes. The widest would
+  still ask for about 717 px of the box with every column as wide as its
+  letters: a member that provisions has five conditions `Unknown` and an
+  activity with its time, beside one that is Not up to date. So the table is in
+  the small font of the host, 12 px, with its marks, while the rows etcd,
+  Components and Machines above it keep the font of the drawer. Measured again
+  in that font, on the 26 control planes that have the table now, none scrolls
+  as the details open.
+- **The numbers of the widths.** They come from the measure in the small font
+  and from the font that the host bundles, Roboto: a word is as wide as its
+  letters, never less than it was measured and at most half a pixel more. A mark
+  adds 14.8 px to its word in any font, since the padding that the host gives a
+  badge does not follow the font of its text. A time has the room of `7h59m`,
+  the longest that the host writes in its compact form, so that a column stands
+  still as time passes. With them no table of the fixtures scrolls in the drawer
+  as it opens, which a unit case holds for every one of them, over the 660 px of
+  the box, and these are the steps that each has taken there, the same in
+  Freelens:
+
+  | Control planes of the sets                                                                          | Steps taken at 725 px                 | Floor of the box |
+  | --------------------------------------------------------------------------------------------------- | ------------------------------------- | ---------------- |
+  | The 13 whose one member is healthy and does nothing                                                 | None: the reasons show too            | 323 to 338 px    |
+  | `control-plane-external-etcd`, with no column of etcd                                               | None                                  | 261 px           |
+  | `paused`, `machine-states`, `machine-pools`, `machine-pool-states`, `machine-pool-without-machines` | The reasons                           | 367 to 404 px    |
+  | `control-plane-single`, `scaling-up`                                                                | The reasons, the version and the name | 567 and 573 px   |
+  | `provisioning`, `control-plane-remediating`, `scaling-up-held`, `upgrading`, `topology-pending`     | All four                              | 573 to 636 px    |
+
+  The widest floor, that of `topology-pending`, is 701 px of the drawer, under
+  the 725 px of P10. At 725 px its columns ask for 49 px for the Machine, 98 px
+  for the Version, 129 px for the State and 72 px for each condition, and those
+  of `healthy`, with nothing given up, for 104 px, 54 px, 63 px and 83 px; what
+  the box has left goes to the columns.
+- **What a cell leaves to its text.** Each table was looked at in the narrowest
+  box of each set of steps too, where the columns have nothing over: every mark,
+  every activity and the end of every name are whole there, and so is a reason
+  no longer than `Running`, while a longer one gives way with an ellipsis. It
+  was not so at first. The host puts an empty element after the parts of a badge
+  that has a tooltip, as each cell of marks is, and the gap that parted the
+  parts of the cell stood before that one too: with no room for it, `Running`
+  lost its last letters in the 13 tables of the first row. The text has a margin
+  of its own in the place of the gap. A unit test has no layout to show it, so
+  one holds the rule of the stylesheet.
+- **The floor in the session.** Since each table has its own floor, the session
+  of the ninth pull request reads it from the attribute `data-floor` of the box,
+  in pixels of the box, and gives the drawer that width and 65 px more. The
+  steps taken are in `data-steps`.
+- **The pass.** The walk judges the word `control-plane` and waits, on the node
+  of a KubeadmControlPlane, for the section Members too. The entries of the page
+  and of its details come with the ninth pull request, so the views that the
+  catalog lists as pending are the same.
+- **What was not run.** The session of the Machines, which reads the button of
+  the owner of a control plane Machine, that of the tree, which waits for the
+  section Members, and the walk of the pass were not run in Freelens before the
+  pull request. What was looked at there, in a session made for it and not kept,
+  is the table in the widths above, the tooltips of its cells, what the name of
+  a Machine and the count open on the page, the way back from that Machine to
+  its control plane, and the section in the tree.
+
 The fifth pull request, the Rollout, the Remediation and the Certificates.
 Decided while implementing under the delegation for M2, on 2026-12-26:
 
 - **The names of the members.** Each opens what a Machine that a message names
-  opens in the same place: its node in the tree, and nothing on the page, where
-  it is text, until the fourth pull request gives the Machines of the page their
-  targets (P11). The buttons that P12 asks for come there with no change of
-  these sections. The label of each says what it opens, "Open Machine <name>"
-  ("Keyboard and focus").
+  opens in the same place: its details from the page (P11), and its node in the
+  tree. The label of each says what it opens, "Open Machine <name>" ("Keyboard
+  and focus").
 - **The Machines that are not read.** The rows Not up to date and Pending are
   hidden when no member has one, which only a read can tell. While the Machines
   load, each shows the spinner, and where they are not read, it says why, with

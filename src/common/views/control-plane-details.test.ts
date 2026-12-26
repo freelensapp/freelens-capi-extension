@@ -3,25 +3,26 @@ import { CAPTURE, fixtureSet, STATES } from "../../../test/fixture-sets";
 import { READ_NO_DEPLOYMENT } from "../../../test/provider-sources";
 import { resolved, treeSourceOf } from "../../../test/tree-sources";
 import { buildTree, evaluateTree, indexTree } from "./cluster-tree";
-import { controlPlaneRowOf, indexContext, listedControlPlanesOf, StatusMemo } from "./context";
+import { controlPlaneRowOf, indexContext, listedControlPlanesOf, machineRowOf, StatusMemo } from "./context";
 import { controlPlaneDetailsOf, madeFromOf } from "./control-plane-details";
+import { rowCells } from "./machine-cells";
 import { nodeDetailsOf } from "./node-details";
 import { templateRows } from "./replica-sections";
 import { addressOf } from "./tree-address";
 
 import type { TreeSourceOptions } from "../../../test/tree-sources";
-import type { KubeObjectData } from "../status/index";
+import type { KubeObjectData, MachineObject } from "../status/index";
 import type { MessageLineView } from "./cluster-details";
-import type { ObjectNode } from "./cluster-tree";
+import type { NodeStatus, ObjectNode } from "./cluster-tree";
 import type { ControlPlaneDetails, ControlPlaneDetailsInput } from "./control-plane-details";
-import type { ObjectReferenceView, ReferenceResult } from "./reference-sections";
+import type { ObjectReferenceView } from "./reference-sections";
 
-// The cases of SPEC-0011, "Tests", "Unit", `control-plane-details.test.ts`, for the sections of its third pull request:
-// Status, Place, Replicas, Versions, Template and Conditions of a KubeadmControlPlane, from those of the fixtures of
-// SPEC-0002, and from copies of them for the states that no fixture holds, which each case writes. The same reads give
-// the details of the page and those of its node in the tree. The rules of the Rollout, of the Remediation and of the
-// Certificates have their cases in `control-plane-rollout.test.ts`: here is that they are in the details, and when the
-// details change with the passing of time alone (P12).
+// The cases of SPEC-0011, "Tests", "Unit", `control-plane-details.test.ts`: the sections Status, Place, Replicas,
+// Versions, Template and Conditions of a KubeadmControlPlane, from those of the fixtures of SPEC-0002 and from copies of
+// them for the states that no fixture holds, which each case writes. The same reads give the details of the page and
+// those of its node in the tree. The rules of the Members have their cases in `control-plane-members.test.ts`, and those
+// of the Rollout, of the Remediation and of the Certificates in `control-plane-rollout.test.ts`: here is that they are in
+// the details, and when the details change with the passing of time alone (P10, P12).
 
 interface Writable {
   apiVersion: string;
@@ -31,6 +32,8 @@ interface Writable {
     namespace?: string;
     labels?: Record<string, string>;
     annotations?: Record<string, string>;
+    creationTimestamp?: string;
+    ownerReferences?: { kind: string; name: string; controller?: boolean }[];
   };
   spec: any;
   status?: any;
@@ -87,13 +90,16 @@ function onPage(
   const listed = listedControlPlanesOf(index).find(({ kind }) => kind === KIND);
 
   if (listed === undefined) throw new Error("No KubeadmControlPlane is listed");
+
+  const memo = new StatusMemo();
+
   return controlPlaneDetailsOf(
     change({
       index,
-      row: controlPlaneRowOf(index, listed, CAPTURE, new StatusMemo()),
+      row: controlPlaneRowOf(index, listed, CAPTURE, memo),
       kinds: source.objects.tree?.providers,
       now: CAPTURE,
-      memo: new StatusMemo(),
+      memo,
     }),
   );
 }
@@ -222,6 +228,69 @@ describe("every KubeadmControlPlane of the fixtures", () => {
 
     expect(inTree(objects)).toEqual(onPage(objects));
   });
+
+  // The Machines that a control plane controls, as the files of its set say, the oldest first (P10).
+  const controlledBy = (objects: readonly Writable[]) => {
+    const { name } = named(objects, KIND).metadata;
+
+    return objects
+      .filter(
+        ({ kind, metadata }) =>
+          kind === "Machine" &&
+          metadata.ownerReferences?.some((owner) => owner.controller && owner.kind === KIND && owner.name === name),
+      )
+      .sort((one, other) =>
+        String(one.metadata.creationTimestamp).localeCompare(String(other.metadata.creationTimestamp)),
+      );
+  };
+
+  it.each(WITH_ONE)("of %s: as Members the Machines that it controls, each cell that of their list", (state) => {
+    const objects = setOf(state);
+    const machines = controlledBy(objects);
+    const source = sourceOf(objects, {});
+    const index = indexContext({ ...source.objects, clusters: source.clusters });
+    const { members, columns } = onPage(objects).members;
+
+    expect(members.map(({ name }) => name)).toEqual(machines.map(({ metadata }) => metadata.name));
+    members.forEach((member, position) => {
+      const machine = machines[position];
+      const cells = rowCells(machineRowOf(index, machine as unknown as MachineObject, CAPTURE, new StatusMemo()));
+
+      expect(member.version).toEqual(cells.version);
+      expect(member.health).toEqual(cells.health);
+      expect(member.pending).toBe(cells.pending);
+      // The word Idle alone is left out.
+      expect(member.activity.marks).toEqual(cells.activity.marks.filter(({ word }) => word !== "Idle"));
+      expect(member.nodeName).toBe(machine.status?.nodeRef?.name);
+      expect([...member.conditions]).toEqual(
+        columns.map((type) => {
+          const written = machine.status?.conditions?.find((condition: { type: string }) => condition.type === type);
+
+          return [
+            type,
+            written === undefined
+              ? undefined
+              : expect.objectContaining({
+                  condition: expect.objectContaining({ status: written.status, reason: written.reason }),
+                }),
+          ];
+        }),
+      );
+    });
+  });
+
+  it.each(WITH_ONE)("of %s: the columns of etcd where a Machine carries a gate of it, or where none tells", (state) => {
+    const objects = setOf(state);
+    const machines = controlledBy(objects);
+    const gated = machines.some(({ spec }) =>
+      spec.readinessGates?.some(({ conditionType }: { conditionType: string }) => /^Etcd/.test(conditionType)),
+    );
+    const { columns, summaries } = onPage(objects).members;
+
+    expect(summaries[0].notManaged).toBe(machines.length > 0 && !gated);
+    expect(columns).toHaveLength(summaries[0].notManaged ? 3 : 5);
+    expect(summaries[0].notManaged).toBe(state === "control-plane-external-etcd");
+  });
 });
 
 describe("the members of the control plane in its details (P12)", () => {
@@ -238,13 +307,17 @@ describe("the members of the control plane in its details (P12)", () => {
 
     return onPage(objects, {}, (input) => {
       const status = { ...input.row.status, changesAt: controlPlane };
-      const memberResult: ReferenceResult = { status: { ...status, changesAt: member }, pending: false };
-      const noResult: ReferenceResult = { status: { ...status, changesAt: undefined }, pending: false };
+      const resultAt = (changesAt: number | undefined): NodeStatus => ({
+        status: { ...status, changesAt },
+        context: { now: CAPTURE },
+        key: "of-the-node",
+        pending: false,
+      });
 
       return {
         ...input,
         row: { ...input.row, status },
-        statusOf: (node) => (node === addressOf("cluster.x-k8s.io", "Machine", MEMBER) ? memberResult : noResult),
+        statusOf: (node) => resultAt(node === addressOf("cluster.x-k8s.io", "Machine", MEMBER) ? member : undefined),
       };
     }).nextChange;
   }
@@ -264,25 +337,35 @@ describe("the members of the control plane in its details (P12)", () => {
   });
 
   it("take the state of a member from its node in the tree, and from its row on the page", () => {
-    const states = (statusOf?: ControlPlaneDetailsInput["statusOf"]) => {
-      const { pending } = onPage(setOf(REMEDIATING), {}, (input) => ({ ...input, statusOf })).remediation;
+    // With the activity that the tree gives to the node of the member, in the place of its own; the page has no node.
+    const states = (activity?: object) => {
+      const { pending } = onPage(setOf(REMEDIATING), {}, (input) => {
+        const { status } = input.row;
+        const result = {
+          status: { ...status, activities: { ...status.activities, activities: [activity] } },
+          context: { now: CAPTURE },
+          key: "of-the-node",
+          pending: false,
+        } as unknown as NodeStatus;
+
+        return activity === undefined
+          ? input
+          : {
+              ...input,
+              statusOf: (node) => (node === addressOf("cluster.x-k8s.io", "Machine", MEMBER) ? result : undefined),
+            };
+      }).remediation;
 
       return pending.state === "read" ? pending.rows.map(({ name, state }) => [name, state]) : pending.state;
     };
 
     expect(states()).toEqual([[MEMBER, { word: "Progressing", tone: "info" }]]);
     expect(
-      states((node) => {
-        const activity = {
-          name: "Remediating",
-          state: "Blocked",
-          tone: "warning",
-          condition: { type: "OwnerRemediated" },
-        };
-
-        return node === addressOf("cluster.x-k8s.io", "Machine", MEMBER)
-          ? ({ status: { activities: { state: "read", activities: [activity] } }, pending: false } as never)
-          : undefined;
+      states({
+        name: "Remediating",
+        state: "Blocked",
+        tone: "warning",
+        condition: { type: "OwnerRemediated" },
       }),
     ).toEqual([[MEMBER, { word: "Blocked", tone: "warning" }]]);
   });
@@ -360,14 +443,15 @@ describe("Place, the Cluster (The details, 3; P2)", () => {
     const source = sourceOf(objects, {});
     const index = indexContext({ ...source.objects, clusters: source.clusters });
     const [listed] = listedControlPlanesOf(index);
-    const row = controlPlaneRowOf(index, listed, CAPTURE, new StatusMemo());
+    const memo = new StatusMemo();
+    const row = controlPlaneRowOf(index, listed, CAPTURE, memo);
     // The row that the page builds for a namespace whose Clusters it did not read.
     const { place } = controlPlaneDetailsOf({
       index,
       row: { ...row, cluster: { state: "not-read", label: NAMESPACE } },
       kinds: undefined,
       now: CAPTURE,
-      memo: new StatusMemo(),
+      memo,
     });
 
     expect(place.cluster).toMatchObject({ name: NAMESPACE, read: "not-read", messages: [], permission: undefined });
