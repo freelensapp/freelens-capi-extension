@@ -1183,11 +1183,15 @@ export async function entryDrawn(frame: Frame, entry: Entry, timeout?: number): 
       },
       timeout,
     );
-    // The events of the object read, where its details have their section, so that no check, no link that the walk
-    // follows and no screenshot meets the spinner that the section shows until then (SPEC-0017, P6).
+    // The events of the object read, where its details have their section, and those of the tree, which its column
+    // Events reads last, also behind the details of a node: so that no check, no link that the walk follows and no
+    // screenshot meets the spinner that each shows until then (SPEC-0017, P6, P12).
     await until(
       `the events of ${entry.place} ${entry.state} to be read`,
-      async () => (await root.getByTestId("capi-events-loading").count()) === 0,
+      async () =>
+        (await root.getByTestId("capi-events-loading").count()) === 0 &&
+        (await frame.getByTestId("capi-tree-events-loading").count()) === 0,
+      timeout,
     );
   } catch (error) {
     // The parts that the entry did not find, and the error views in the place of the page or of a part of it, so that a

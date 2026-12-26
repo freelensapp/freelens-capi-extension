@@ -4151,3 +4151,43 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
   not, the model is told nothing, and the binding counts as before. The nodes of
   the resources keep the three words of P17 until the pull request of the
   details of a ClusterResourceSet (SPEC-0014, "Pull requests").
+- Amended by SPEC-0017, in its second pull request, as its "Changes to the
+  approved specs" says. The entry for P17 is of its first pull request, which
+  left its note to this one:
+  - for P6, P13 and P23, the read of the page of the tree holds one more store,
+    of the Warning events of the namespace of the Cluster, one list and one
+    watch with the selector `type=Warning`. It is built once the first loads of
+    the tree have ended, as that of the tenants (SPEC-0028, P16), so the first
+    rows and what they expand never wait for it, and no event changes what is
+    expanded. The refresh reads it again with the others, and is disabled until
+    its first list has ended too. The views of one object, which take the same
+    read with other kinds, have no such store (SPEC-0017, P8, P13). Its watch
+    enters no budget (SPEC-0004, P19): each store of the tree reads one
+    namespace, with one watch, about twenty in all;
+  - for P9, the tree has eight columns: Events, between Status and Age, says
+    whether the cluster keeps a Warning about the object of the row, then how
+    many of the objects under it have one, in words with no tone. It is N/A for
+    a virtual node with none below, for an entry of a binding and for an object
+    of another namespace, and the word of the cell Condition for a node that
+    cannot be read (SPEC-0017, P10);
+  - for P9, "A narrow window", decided while implementing on 2026-12-26, under
+    the delegation for M2, and not by the maintainer: the column Condition,
+    which never shrank, now gives the room of its counts, from 14em down to
+    11.05em, which hold its two marks, the word of the health and "stale"; the
+    name goes down to 9em, from 10em, and Replicas and Version to 2.95em, from
+    3em. Activity and Status still never shrink. Without this, eight columns
+    would need more than the 709 px that a row has in a window of 1016 px. The
+    widths were measured in the app (SPEC-0017, "Notes and deviations", the
+    widths of the tree);
+  - for P15, a node matches the word "Warning" too, when its row says it of its
+    own object, and no other word of the column: neither "None" nor "below",
+    which is a count of what is under it (SPEC-0017, P10);
+  - for P17, the details of a node end with the section Events, and the line of
+    the newest Warning is their first, when there is one, as in the drawers of
+    the other views; they read the events of their object by its `uid`, and not
+    from the store of the tree (SPEC-0017, P1, P2, P4);
+  - for P19, the events have the notice of a kind of the tree when their list is
+    refused or fails, at first or at a refresh, with the words of the value
+    `events` of `KindFeeds`, and one of their own when their watch alone is
+    refused. They give the tree no node, not even that of a kind that cannot be
+    read, and take away none (SPEC-0017, P12).

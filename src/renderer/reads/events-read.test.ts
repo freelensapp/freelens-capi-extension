@@ -7,7 +7,7 @@
 import { autorun, runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { host, Renderer } from "../../../test/freelens-extensions";
-import { EVENTS_PERMISSION } from "../../common/views/events";
+import { EVENTS_PERMISSION } from "../../common/views/read-state";
 import { eventsStoreOf, ObjectEventsRead } from "./events-read";
 
 import type { StubWatch, StubWatchOptions } from "../../../test/freelens-extensions";

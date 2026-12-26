@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   CATALOG,
+  TREE_COLUMNS as CATALOG_TREE_COLUMNS,
   CLUSTER_CLASSES_COLUMN_IDS,
   CLUSTER_CLASSES_COLUMNS,
   clusterAddressOf,
@@ -82,6 +83,7 @@ import { TREE_CLUSTERS } from "../integration/__tests__/tree-expectations";
 import { statusOf } from "../src/common/status/index";
 import { buildTree, indexTree } from "../src/common/views/cluster-tree";
 import { namesShown } from "../src/common/views/machine-pool-details";
+import { COLUMN_TITLES, TREE_COLUMNS } from "../src/common/views/tree-cells";
 import { MACHINE_POOL_DETAIL_WORDS, MACHINE_WORDS } from "../src/common/views/words";
 import { fixtureSet, fixtureSetWithClass, ofKind } from "./fixture-sets";
 import { treeSourceOf } from "./tree-sources";
@@ -906,6 +908,10 @@ describe("the subtree that the readers of a place read (P10)", () => {
 });
 
 describe("the page of the tree that an entry opens (P5)", () => {
+  it("read the columns of the tree by the titles of the heads of its page (SPEC-0017, P10)", () => {
+    expect(CATALOG_TREE_COLUMNS).toEqual(TREE_COLUMNS.map((column) => COLUMN_TITLES[column]));
+  });
+
   // The function of the walk that opens an entry, and the one of the sessions of the tree that it opens the page with,
   // read as text: they drive Freelens, which no unit case starts.
   const bodyOf = (file: string, head: string) => {

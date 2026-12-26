@@ -75,30 +75,45 @@
 // The columns (P9). Every cell is one line: the rows of the table of the host have one height, 33 px, and a second
 // line runs into the next row. Its content sits in an element that cuts it with an ellipsis (`.content`), since the
 // cell of the host lays out its content as a flexible box whose text it cuts with none (H22), and its tooltip carries
-// it whole. In a narrow window the columns of the domain give their room first, Replicas and Version the most and the
-// name the least, and the columns of state keep their minimum width and never shrink, so that the state of every row
-// stays in view, as the list of the Clusters does. The numbers are in em of the font of the table, 14 px.
+// it whole.
+//
+// The numbers are in em of the font of the table, 14 px, and the pixels were measured in Freelens 2.2.0 on the trees of
+// every set of the fixtures (SPEC-0017, "Notes and deviations"). A row has for its eight columns the width of the table
+// less 16 px of its own padding and the 16 px of the scrollbar of a long tree: 973 px, 69.5em, in a window 1280 px
+// wide, 717 px, 51.2em, in one 1024 px wide, and 709 px, 50.6em, in one 1016 px wide. The bases add up to 68em, 952 px,
+// so that every column has its basis at 1280 px; the minimums add up to 50.6em, 708.4 px, so that nothing scrolls
+// sideways from 1016 px of window up. A cell has 16 px less than its column, its padding, and a word that something
+// follows needs 9.4 px more, the ellipsis of what is cut after it.
+//
+// In a narrow window the columns of the domain give their room first, Replicas and Version the most and the name the
+// least. Of the columns of state, Activity and Status never shrink; Events gives its room before Status does, down to
+// the word "Warning" (SPEC-0017, P10), and Condition gives the start of its counts, down to its two marks, so that the
+// state of every row stays in view, as the list of the Clusters does.
 .table :global(.TableCell) {
   white-space: nowrap;
   overflow: hidden;
 
   // 18em holds the indentation of a few levels, the button that expands and a kind and a name of about 25 characters;
-  // a deeper or longer name is cut, whole in its tooltip.
+  // a deeper or longer name is cut, whole in its tooltip. At 1024 px it has what the others leave it, 135 px, a little
+  // more than its minimum, 9em, 126 px: the padding, the button and 16 px for each level leave 35 px of them, two
+  // letters, to a row at the fourth level under the Cluster, such as the Machine of a worker, and 19 px, one letter, to
+  // a deeper one, which its tooltip and its details name.
   &.name {
     flex: 3 0.5 18em;
-    min-width: 10em;
+    min-width: 9em;
   }
 
-  // 3.5em holds the counters of a row, such as `2/3`.
+  // 3.5em holds the counters of a row, such as `2/3`, and so does its minimum, 2.95em, 41.3 px, which holds the word of
+  // most rows too, N/A, 24.9 px.
   &.replicas {
     flex: 0.5 4 3.5em;
-    min-width: 3em;
+    min-width: 2.95em;
   }
 
-  // 5em holds a version such as `v1.37.0`.
+  // 5em holds a version such as `v1.37.0`; its minimum, 2.95em, 41.3 px, N/A and the start of a version.
   &.version {
     flex: 0.5 4 5em;
-    min-width: 3em;
+    min-width: 2.95em;
   }
 
   // 8.5em holds the first mark of the widest word of the closed set of activities, "Provisioning", as the list does.
@@ -108,15 +123,26 @@
   }
 
   // 14em holds the word of a health and the word "stale", each in its badge, and the start of the counts of P11; what
-  // does not fit is cut, and the tooltip carries it.
+  // does not fit is cut, and the tooltip carries it. Its minimum, 11.05em, 154.7 px, holds the two marks, "Unhealthy" and
+  // "stale", after which the counts start at 128.7 px, and the ellipsis of those counts: with less room the ellipsis
+  // takes the place of the second mark.
   &.condition {
-    flex: 2.5 0 14em;
-    min-width: 14em;
+    flex: 2.5 0.75 14em;
+    min-width: 11.05em;
   }
 
+  // 6em, 84 px, holds the start of a headline, such as "Machine n"; it is wider in a wide window, and never narrower.
   &.status {
     flex: 2 0 6em;
     min-width: 6em;
+  }
+
+  // 8.5em, 119 px, holds "Warning, 4m25s", 100.5 px, the longest that an age of the last hour is written; its minimum,
+  // 5.65em, 79.1 px, holds "Not found", 62.2 px, and the word "Warning" with the ellipsis of its age, 60.7 px. What is
+  // cut, the count of the objects below among it, is whole in the tooltip (SPEC-0017, P10).
+  &.events {
+    flex: 1 2 8.5em;
+    min-width: 5.65em;
   }
 
   // 4.5em holds the compact age of the host, as the list does.

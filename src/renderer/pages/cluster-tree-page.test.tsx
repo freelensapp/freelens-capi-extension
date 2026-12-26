@@ -23,6 +23,7 @@ import { objectsOfStates } from "../../../test/view-sources";
 import { TreeBuilds } from "../../common/views/cluster-tree";
 import { nodeDetailsOf } from "../../common/views/node-details";
 import { COLUMN_TITLES, TREE_COLUMNS } from "../../common/views/tree-cells";
+import { eventsCellOf } from "../../common/views/tree-events";
 import { rowDomId } from "../../common/views/tree-keys";
 import { ROW_HEIGHT } from "../../common/views/tree-rows";
 import { ClusterPanel } from "../details/cluster-details-v1beta2";
@@ -33,6 +34,7 @@ import { ClusterTreePage } from "./cluster-tree-page";
 import type { Renderer as Extensions } from "@freelensapp/extensions";
 
 import type { ReadRow } from "../../../integration/__tests__/tree-outline";
+import type { StubWatch, StubWatchOptions } from "../../../test/freelens-extensions";
 import type { HostObject } from "../../../test/host-stores";
 import type { Cluster } from "../api/cluster/cluster-v1beta2";
 
@@ -41,7 +43,8 @@ import type { Cluster } from "../api/cluster/cluster-v1beta2";
 // its `selectedItemId` and the scroll of the list's element; the element of the tree, its keys and the attributes of
 // its rows and cells; the text of every cell inside the element that cuts it; the names, the buttons and the focus; the
 // details of a node, their closing and the focus back; the clicks on the rows and the details of the host; the search;
-// the reads of the page, which it publishes to no one; and the refresh.
+// the reads of the page, which it publishes to no one; and the refresh. Then those of SPEC-0017, "Tests", "Unit" (P8 to
+// P13): the column Events, its reads and its notices.
 // The `Table` of the stub draws the rows that `getTableRow` gives inside an element of the class `VirtualList`, around
 // the element of the class `list` that scrolls, as the virtual list of the host does, and records its props. jsdom lays
 // nothing out: a case gives that element its height and its scroll, and the frames that the page asks for run when the
@@ -52,6 +55,14 @@ vi.mock("../../common/views/node-details", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../common/views/node-details")>();
 
   return { ...actual, nodeDetailsOf: vi.fn(actual.nodeDetailsOf) };
+});
+
+// The function of the cell Events of a node, which a case makes give what the fixtures hold in no state (SPEC-0017,
+// P10).
+vi.mock("../../common/views/tree-events", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../common/views/tree-events")>();
+
+  return { ...actual, eventsCellOf: vi.fn(actual.eventsCellOf) };
 });
 
 const EXTENSION = new Renderer.LensExtension({
@@ -287,6 +298,8 @@ const refusal = (resource: string) =>
   new Error("Failed to load", {
     cause: { kind: "Status", code: 403, message: `${resource} is forbidden in "${HEALTHY}"` },
   });
+
+const answerOf = (message: string) => new Error("Failed to load", { cause: { kind: "Status", code: 403, message } });
 
 beforeEach(() => {
   host.reset();
@@ -776,6 +789,8 @@ describe("the table of the tree (P9, P13, P16)", () => {
       condition: row.condition,
       counts: row.counts,
       status: row.status.replace(/ at .+$/, " at <instant>"),
+      events: row.events,
+      eventsBelow: row.eventsBelow,
       pending: row.pending,
     });
     const read = () => readDrawnRows(tree(), { prefix: ROW_ID_PREFIX, height: ROW_HEIGHT });
@@ -2211,6 +2226,334 @@ describe("the reads of the page (P6, P23)", () => {
     await settle();
 
     expect(refresh().dataset.disabled).toBeUndefined();
+  });
+});
+
+describe("the column Events of the tree (SPEC-0017, P8 to P13)", () => {
+  const EVENTS = "/api/v1/events";
+  const LIST_REFUSED = 'events is forbidden: User "reader" cannot list resource "events" in API group ""';
+  const WATCH_REFUSED = 'events is forbidden: User "reader" cannot watch resource "events" in API group ""';
+  const PERMISSION =
+    "Reading them takes list and watch on events of the core group, in that namespace or over the whole cluster.";
+  const HELD_BACK =
+    "Until they can be read, the column Events reads Not read. The health, the activity and the counts of the tree do not rest on events.";
+  const MESSAGE = "what the writer of the event says";
+  const NONE = "No Warning is kept about it. This does not say that it is healthy.";
+
+  interface EventsStore extends OwnStore {
+    readonly api: OwnStore["api"] & {
+      readonly watches: StubWatch[];
+      watch(options: StubWatchOptions): () => void;
+    };
+    readonly subscribe: ReturnType<typeof vi.fn>;
+  }
+
+  const objects = objectsOfStates(["healthy"]);
+
+  // An event about an object of healthy, by the identity of its node, or about the object of a uid that the case gives.
+  function eventAbout(about: string, name: string, how: { reason?: string; at?: string; type?: string } = {}) {
+    const [, kind, object] = about.split("/");
+    const found = objects.find((each) => each.kind === kind && each.metadata?.name === object);
+
+    return hostObject({
+      apiVersion: "v1",
+      kind: "Event",
+      metadata: { name, namespace: HEALTHY },
+      type: how.type ?? "Warning",
+      ...(how.reason === undefined ? {} : { reason: how.reason }),
+      message: MESSAGE,
+      involvedObject: { kind, name: object, uid: found?.metadata?.uid ?? about },
+      ...(how.at === undefined ? {} : { lastTimestamp: how.at }),
+    });
+  }
+
+  const OLD = "2026-01-01T00:00:00Z";
+  const MIDDLE = "2026-01-01T01:00:00Z";
+  const NEW = "2026-01-01T02:00:00Z";
+
+  // Two reasons about a Machine, one of them twice; a Warning with no time about another; one about its MachineSet with
+  // no reason; and those that no row says: a Normal one, one about a Pod.
+  const SOME = () => [
+    eventAbout(MACHINE, "drain-1", { reason: "FailedDrainNode", at: OLD }),
+    eventAbout(MACHINE, "drain-2", { reason: "FailedDrainNode", at: NEW }),
+    eventAbout(MACHINE, "remediation", { reason: "RemediationRestricted", at: MIDDLE }),
+    eventAbout(OTHER_MACHINE, "no-time", { reason: "FailedCreate" }),
+    eventAbout(MACHINE_SET, "no-reason", { at: MIDDLE }),
+    eventAbout(DEPLOYMENT, "normal", { reason: "SuccessfulCreate", at: NEW, type: "Normal" }),
+    eventAbout("uid-of-a-pod", "pod", { reason: "BackOff", at: NEW }),
+  ];
+
+  async function openedWith(events: readonly HostObject[], failures: readonly Error[] = [], details = "") {
+    const built = host.builtStores.length;
+
+    serveTree(objects);
+    host.cluster.set(EVENTS, {
+      items: [...events],
+      failures: failures.map((error) => ({ namespace: HEALTHY, error })),
+    });
+    render(pageOf(paramsOf(ADDRESS, details)));
+    await settle();
+    await settle();
+    return { built, store: ownStore("Event", built) as EventsStore };
+  }
+
+  const cellOf = (id: string) => within(rowOf(id)).getByTestId("capi-tree-events");
+  const textOf = (id: string) => cellOf(id).textContent;
+  const belowOf = (id: string) => within(rowOf(id)).queryByTestId("capi-tree-events-below")?.textContent ?? null;
+  const tooltipOf = (id: string) =>
+    [...(within(rowOf(id)).getByTestId("capi-tree-events-tooltip").firstElementChild?.children ?? [])].map(
+      (line) => line.textContent,
+    );
+  const noticesShown = () => [...document.querySelectorAll<HTMLElement>('[data-testid^="capi-notice-"]')];
+  // The text of each notice, its icon left out.
+  const linesOf = (notice: HTMLElement) =>
+    [...(notice.lastElementChild?.children ?? [])].map((line) => line.textContent ?? "");
+  // What the rows say but in the column Events, with their attributes: the whole of each other cell, its tooltip too.
+  const others = () =>
+    rowElements().map((row) => [
+      row.id,
+      row.getAttribute("aria-level"),
+      row.getAttribute("aria-expanded"),
+      ...[...row.children].filter((cell) => !cell.classList.contains(styles.events)).map((cell) => cell.innerHTML),
+    ]);
+
+  it("stands between Status and Age, and reads one list and one watch once the tree is shown, which never waits for them, the spinner alone in the cells of the objects meanwhile", async () => {
+    const release = host.deferLoadsOf(EVENTS);
+    const { built, store } = await openedWith(SOME());
+
+    expect(rowIds()[0]).toBe(ROOT);
+    expect(rowOf(ROOT).children[TREE_COLUMNS.indexOf("events")].classList).toContain(styles.events);
+    expect(TREE_COLUMNS.slice(-3)).toEqual(["status", "events", "age"]);
+    expect(within(rowOf(ROOT)).getByTestId("capi-tree-events-loading")).toBeDefined();
+    expect(within(rowOf(ROOT)).queryByTestId("capi-tree-events")).toBeNull();
+    expect(within(rowOf(ROOT)).queryByTestId("capi-tree-events-tooltip")).toBeNull();
+    // What no read of the events can change is said at once.
+    expect(textOf(WORKERS)).toBe("N/A");
+    expect(noticesShown()).toEqual([]);
+    expect(store.subscribe).not.toHaveBeenCalled();
+
+    release();
+    await settle();
+
+    expect(screen.queryByTestId("capi-tree-events-loading")).toBeNull();
+    expect(rowElements().length).toBeGreaterThan(4);
+    expect(store.loadAll).toHaveBeenCalledTimes(1);
+    expect(store.subscribe).toHaveBeenCalledTimes(1);
+    expect((host.builtStores.slice(built) as OwnStore[]).filter(({ api }) => api.kind === "Event")).toHaveLength(1);
+  });
+
+  it("says of each object its newest Warning with its age, each reason once in the tooltip, and never a message, a Normal event or an event of an object that is no node", async () => {
+    await openedWith(SOME(), [], DEV_MACHINE);
+
+    expect(textOf(MACHINE)).toBe(`Warning, ${NEW}`);
+    expect(tooltipOf(MACHINE)).toEqual([`FailedDrainNode, ${NEW}`, `RemediationRestricted, ${MIDDLE}`]);
+    expect(within(cellOf(MACHINE)).getByTestId("host-duration").textContent).toBe(NEW);
+    // No time, then no reason.
+    expect(textOf(OTHER_MACHINE)).toBe("Warning");
+    expect(tooltipOf(OTHER_MACHINE)).toEqual(["FailedCreate"]);
+    expect(textOf(MACHINE_SET)).toBe(`Warning, ${MIDDLE}2 below`);
+    expect(tooltipOf(MACHINE_SET)[0]).toBe(`N/A, ${MIDDLE}`);
+    expect(textOf(DEV_MACHINE)).toBe("None");
+    expect(tooltipOf(DEV_MACHINE)).toEqual([NONE]);
+
+    const shown = tree().textContent ?? "";
+
+    expect(shown).not.toContain(MESSAGE);
+    expect(shown).not.toContain("SuccessfulCreate");
+    expect(shown).not.toContain("BackOff");
+    // Words alone: no mark with a tone, no control and no stop of Tab (P10; "Theme, keyboard, words").
+    for (const row of rowElements()) {
+      const cell = row.children[TREE_COLUMNS.indexOf("events")];
+
+      expect(cell.querySelectorAll("[data-tone], button, a, [tabindex]"), row.id).toHaveLength(0);
+      expect(cell.textContent, row.id).not.toBe("");
+    }
+  });
+
+  it("counts the objects under a row that have a Warning, expanded or not, after what it says of its own, in the place of N/A on a virtual node, and names the newest", async () => {
+    await openedWith(SOME(), [], MACHINE);
+
+    const newest = `FailedDrainNode, on Machine ${MACHINE.split("/")[2]}, ${NEW}`;
+
+    expect(belowOf(MACHINE_SET)).toBe("2 below");
+    expect(tooltipOf(MACHINE_SET)).toEqual([`N/A, ${MIDDLE}`, `2 below, the newest: ${newest}`]);
+    expect(textOf(DEPLOYMENT)).toBe("None3 below");
+    expect(tooltipOf(DEPLOYMENT)).toEqual([NONE, `3 below, the newest: ${newest}`]);
+    expect(textOf(WORKERS)).toBe("3 below");
+    expect(tooltipOf(WORKERS)).toEqual([`3 below, the newest: ${newest}`]);
+    expect(textOf(ROOT)).toBe("None3 below");
+    expect(belowOf(MACHINE)).toBeNull();
+    expect(belowOf(CONTROL_PLANE)).toBeNull();
+
+    fireEvent.click(within(rowOf(WORKERS)).getByTestId("capi-tree-expander"));
+    expect(rowOf(WORKERS).getAttribute("aria-expanded")).toBe("false");
+    expect(textOf(WORKERS)).toBe("3 below");
+  });
+
+  it("names the newest below with no age and no reason when it has none", async () => {
+    await openedWith([eventAbout(OTHER_MACHINE, "bare")]);
+
+    expect(tooltipOf(WORKERS)).toEqual([`1 below, the newest: N/A, on Machine ${OTHER_MACHINE.split("/")[2]}`]);
+  });
+
+  it("shows the spinner of an object that still loads beside the count of those under it", async () => {
+    const real = vi.mocked(eventsCellOf).getMockImplementation() as typeof eventsCellOf;
+
+    onTestFinished(() => void vi.mocked(eventsCellOf).mockImplementation(real));
+    vi.mocked(eventsCellOf).mockImplementation((of, node, ...rest) => {
+      const cell = real(of, node, ...rest);
+
+      return node.id === MACHINE_SET ? { ...cell, own: { form: "pending" } } : cell;
+    });
+    await openedWith(SOME(), [], MACHINE);
+
+    expect(within(cellOf(MACHINE_SET)).getByTestId("capi-tree-events-loading")).toBeDefined();
+    expect(textOf(MACHINE_SET)).toBe("2 below");
+    expect(tooltipOf(MACHINE_SET)).toHaveLength(1);
+  });
+
+  it("says N/A, with why, for a row that is no object, and the word of the cell Condition for a node that was not read", async () => {
+    serveTree(objects, { KubeadmConfig: [refusal("kubeadmconfigs.bootstrap.cluster.x-k8s.io")] });
+    host.cluster.set(EVENTS, { items: [], failures: [] });
+    render(pageOf(paramsOf(ADDRESS, CONFIG)));
+    await settle();
+    await settle();
+
+    expect(textOf(WORKERS)).toBe("N/A");
+    expect(tooltipOf(WORKERS)).toEqual(["It is no object, so no event is about it."]);
+    for (const id of [CONFIG, "kind:bootstrap.cluster.x-k8s.io/KubeadmConfig"]) {
+      expect(textOf(id), id).toBe("Not read");
+      expect(within(rowOf(id)).getByTestId("capi-tree-condition").textContent, id).toBe("Not read");
+      expect(tooltipOf(id), id).toEqual(["Not read", "The object was not read, so its events cannot be told."]);
+    }
+  });
+
+  it("lets the search match the word Warning alone of the column", async () => {
+    await openedWith(SOME());
+
+    const matching = (words: string) => {
+      fireEvent.change(search(), { target: { value: words } });
+      return screen.getByTestId("capi-tree-matches").textContent;
+    };
+
+    expect(matching("warning")).toBe("3 nodes match");
+    expect(rowIds()).toEqual([ROOT, WORKERS, DEPLOYMENT, MACHINE_SET, MACHINE, OTHER_MACHINE]);
+    for (const words of ["below", "none", "FailedDrainNode"]) expect(matching(words), words).toBe("0 nodes match");
+  });
+
+  it("follows the watch: a Warning that comes, whose time moves and that goes changes its cell and the counts above it, with no other list and no other change of the page", async () => {
+    const { store } = await openedWith([], [], MACHINE);
+    const before = others();
+
+    expect(textOf(MACHINE)).toBe("None");
+    expect(textOf(WORKERS)).toBe("N/A");
+
+    act(() => runInAction(() => store.items.push(eventAbout(MACHINE, "one", { reason: "FailedDrainNode", at: OLD }))));
+    expect(textOf(MACHINE)).toBe(`Warning, ${OLD}`);
+    expect(textOf(WORKERS)).toBe("1 below");
+    expect(others()).toEqual(before);
+
+    act(() =>
+      runInAction(() => store.items.replace([eventAbout(MACHINE, "one", { reason: "FailedDrainNode", at: NEW })])),
+    );
+    expect(textOf(MACHINE)).toBe(`Warning, ${NEW}`);
+    expect(others()).toEqual(before);
+
+    act(() => runInAction(() => store.items.replace([])));
+    expect(textOf(MACHINE)).toBe("None");
+    expect(textOf(WORKERS)).toBe("N/A");
+    expect(others()).toEqual(before);
+    expect(store.loadAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("changes no other cell, no row, no order and no expansion at first, whatever the events", async () => {
+    await openedWith([]);
+
+    const [ids, cells] = [rowIds(), others()];
+
+    cleanup();
+    await openedWith(SOME());
+    expect(rowIds()).toEqual(ids);
+    expect(others()).toEqual(cells);
+    expect(textOf(WORKERS)).toBe("3 below");
+    expect(noticesShown()).toEqual([]);
+  });
+
+  it("reads Not read, with the message, after a refusal of the first list, under one notice with the permission, the rest of the tree as it is, and what the refresh reads once it works", async () => {
+    await openedWith([]);
+
+    const cells = others();
+
+    cleanup();
+
+    const { store } = await openedWith(SOME(), [answerOf(LIST_REFUSED)], ROOT);
+
+    expect(textOf(CONTROL_PLANE)).toBe("Not read");
+    expect(tooltipOf(CONTROL_PLANE)).toEqual(["Not read", LIST_REFUSED]);
+    expect(textOf(WORKERS)).toBe("N/A");
+    expect(noticesShown().map(linesOf)).toEqual([
+      ["The events could not all be read", LIST_REFUSED, PERMISSION, HELD_BACK],
+    ]);
+    expect(noticesShown()[0].compareDocumentPosition(tree()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The details of the root say nothing of it: their own section of the events reads by itself (P6).
+    expect(screen.getByTestId("capi-tree-details").textContent).not.toContain(HELD_BACK);
+    expect(screen.getByTestId("capi-tree-details").textContent).not.toContain("The events could not all be read");
+    expect(others().map((row) => row.slice(1))).toEqual(cells.map((row) => row.slice(1)));
+
+    fireEvent.click(screen.getByTestId("capi-tree-refresh"));
+    await settle();
+    expect(textOf(CONTROL_PLANE)).toBe("None");
+    expect(textOf(WORKERS)).toBe("3 below");
+    expect(noticesShown()).toEqual([]);
+    expect(store.loadAll).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads Not read after a refresh that failed, under one notice with its time and with no permission", async () => {
+    const { store } = await openedWith(SOME());
+
+    host.cluster.get(EVENTS)?.failures.push({ namespace: HEALTHY, error: new Error("socket hang up") });
+    fireEvent.click(screen.getByTestId("capi-tree-refresh"));
+    await settle();
+
+    expect(textOf(ROOT)).toBe("Not read");
+    expect(belowOf(WORKERS)).toBeNull();
+    expect(noticesShown().map(linesOf)).toEqual([
+      [expect.stringMatching(/^The events could not be read again, at .+/), "socket hang up", HELD_BACK],
+    ]);
+    expect(store.loadAll).toHaveBeenCalledTimes(2);
+    expect(rowIds()[0]).toBe(ROOT);
+  });
+
+  it("keeps what was read when the cluster refuses the watch, under a notice with its time, the message, the permission and the refresh, which reads them again", async () => {
+    const { store } = await openedWith(SOME());
+    const [{ abortController }] = store.subscribe.mock.calls[0];
+
+    store.api.watch({ namespace: HEALTHY, abortController, callback: vi.fn() });
+    store.api.watches[0].options.callback?.(
+      null,
+      new Response(JSON.stringify({ kind: "Status", code: 403, message: WATCH_REFUSED }), { status: 403 }),
+    );
+    // The body of an answer takes more than the tasks of a promise.
+    await act(async () => {
+      for (let turn = 0; turn < 5; turn++) await new Promise((resolve) => setImmediate(resolve));
+    });
+
+    expect(textOf(WORKERS)).toBe("3 below");
+    expect(noticesShown().map(linesOf)).toEqual([
+      [
+        expect.stringMatching(/^The events were read once, at .+, and are not followed$/),
+        WATCH_REFUSED,
+        PERMISSION,
+        "Refresh the tree to read them again.",
+      ],
+    ]);
+    expect(noticesShown()[0].dataset.testid).toBe("capi-notice-events-not-followed");
+
+    fireEvent.click(screen.getByTestId("capi-tree-refresh"));
+    await settle();
+    expect(noticesShown()).toEqual([]);
+    expect(textOf(WORKERS)).toBe("3 below");
+    expect(store.loadAll).toHaveBeenCalledTimes(2);
   });
 });
 

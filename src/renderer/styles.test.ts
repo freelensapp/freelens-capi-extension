@@ -394,10 +394,13 @@ describe("the columns of the list (P7)", () => {
   });
 });
 
-describe("the tree of a Cluster (SPEC-0005, P9, P18)", () => {
+describe("the tree of a Cluster (SPEC-0005, P9, P18; SPEC-0017, P10)", () => {
   const tree = readFileSync(join(RENDERER, "pages", "cluster-tree.module.scss"), "utf8");
   const columns = columnsOf(tree);
-  const state = ["activity", "condition", "status"];
+  // The columns of state that never shrink, and those that give some of their room (SPEC-0017, P10).
+  const whole = ["activity", "status"];
+  const giving = ["condition", "events"];
+  const state = [...whole, ...giving];
   const domain = ["name", "replicas", "version", "age"];
 
   it("holds one line in every cell, which cuts what overflows", () => {
@@ -420,11 +423,48 @@ describe("the tree of a Cluster (SPEC-0005, P9, P18)", () => {
     expect([...columns.keys()].sort()).toEqual([...state, ...domain].sort());
   });
 
-  it("keeps a minimum width in the columns of state, which never shrink", () => {
-    for (const name of state) {
-      expect(columns.get(name)?.shrink, name).toBe(0);
-      expect(columns.get(name)?.minWidth, name).toBeDefined();
+  it("keeps a minimum width in the columns of state, of which Activity and Status never shrink", () => {
+    for (const name of state) expect(columns.get(name)?.minWidth, name).toBeDefined();
+    for (const name of whole) expect(columns.get(name)?.shrink, name).toBe(0);
+  });
+
+  it("shrinks Condition and Events down to their minimum, Events the more, which gives its room before Status does", () => {
+    for (const name of giving) {
+      const column = columns.get(name);
+
+      expect(column?.shrink, name).toBeGreaterThan(0);
+      expect(pixelsOf(column?.minWidth), name).toBeLessThan(pixelsOf(column?.basis));
     }
+    expect(columns.get("events")?.shrink).toBeGreaterThan(columns.get("condition")?.shrink ?? 0);
+  });
+
+  // What a cell of the tree holds, in px, as measured in Freelens 2.2.0 on the fixtures (SPEC-0017, "Notes and
+  // deviations"): the start of the counts after the two marks "Unhealthy" and "stale", each word of the cell Events, and
+  // the ellipsis that follows a word when what is after it is cut, and takes the place of a mark that leaves it no room.
+  // A cell has 8 px of padding on each side.
+  const ELLIPSIS = 9.4;
+  const MEASURED = { counts: 128.7, warning: 51.3, notFound: 62.2, warningOfTheHour: 100.5, none: 24.9 };
+  const roomOf = (length: string | undefined) => pixelsOf(length) - 16;
+
+  it("holds in the minimum of Condition the widest word of a health with stale, in that of Events the word Warning and Not found, and in those of Replicas and Version N/A, each whole beside what is cut after it", () => {
+    const smallest = (name: string) => roomOf(columns.get(name)?.minWidth);
+
+    expect(smallest("condition")).toBeGreaterThanOrEqual(MEASURED.counts + ELLIPSIS);
+    expect(smallest("events")).toBeGreaterThanOrEqual(MEASURED.warning + ELLIPSIS);
+    expect(smallest("events")).toBeGreaterThanOrEqual(MEASURED.notFound);
+    for (const name of ["replicas", "version"]) expect(smallest(name), name).toBeGreaterThanOrEqual(MEASURED.none);
+  });
+
+  it("holds in the basis of Events a Warning with the longest age of the last hour", () => {
+    expect(roomOf(columns.get("events")?.basis)).toBeGreaterThanOrEqual(MEASURED.warningOfTheHour);
+  });
+
+  it("gives every column its basis in a window 1280 px wide, and never scrolls sideways from 1016 px up", () => {
+    const sum = (widths: readonly number[]) => widths.reduce((total, width) => total + width, 0);
+
+    // What a row has for its columns in such windows, beside the scrollbar of a long tree, as measured.
+    expect(sum([...columns.values()].map((column) => pixelsOf(column.basis)))).toBeLessThanOrEqual(973);
+    expect(sum([...columns.values()].map(smallestOf))).toBeLessThanOrEqual(709);
   });
 
   it("shrinks the columns of the domain, Replicas and Version the most and the name the least", () => {

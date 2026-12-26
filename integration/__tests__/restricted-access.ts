@@ -11,13 +11,13 @@
 //
 // What an identity may read is said as an access: in `default` and in the namespaces of the fixtures, every kind that
 // the page of the Clusters, the tree of a Cluster, the page of the Machines (SPEC-0008), that of the MachinePools
-// (SPEC-0010) and that of the ClusterClasses (SPEC-0012) read, and the events, which the details of an object read in its
-// namespace (SPEC-0017, P2), but those that the access refuses there, or every such kind over the whole cluster; the
-// definitions, listed, or read by their names alone; the kinds of the read of the providers, which every view makes over
-// the whole cluster (SPEC-0006, P3, P20), granted apart, over the whole cluster or in some namespaces, and by default
-// nowhere but what the start page of the host reads; and in every access, the namespaces over the whole cluster, as the
-// frame of a cluster lists them, and what the start page of the host reads in `default`, so that no other read of the
-// session is refused. Every role grants `get`, `list` and `watch` alone.
+// (SPEC-0010) and that of the ClusterClasses (SPEC-0012) read, and the events, which the details of an object and the
+// tree of a Cluster read in its namespace (SPEC-0017, P2, P8), but those that the access refuses there, or every such
+// kind over the whole cluster; the definitions, listed, or read by their names alone; the kinds of the read of the
+// providers, which every view makes over the whole cluster (SPEC-0006, P3, P20), granted apart, over the whole cluster
+// or in some namespaces, and by default nowhere but what the start page of the host reads; and in every access, the
+// namespaces over the whole cluster, as the frame of a cluster lists them, and what the start page of the host reads in
+// `default`, so that no other read of the session is refused. Every role grants `get`, `list` and `watch` alone.
 
 import { IDENTITY_NAMESPACE } from "../../e2e/scripts/commands.mts";
 import { printedObjects } from "../../e2e/scripts/fixtures.mts";
@@ -142,9 +142,9 @@ export const CLASS_TEMPLATE_KINDS: readonly Kind[] = [
   { group: DEVELOPMENT, version: "v1beta2", plural: "devmachinepooltemplates" },
 ];
 
-// The events of the core group, which the details of an object list and watch in its namespace (SPEC-0017, P2), and
-// which the details of the host, open over a page, list too: those of each namespace of the filter, for their store,
-// and those of their object alone, by a field selector, in its namespace
+// The events of the core group, which the details of an object and the tree of a Cluster list and watch in its
+// namespace (SPEC-0017, P2, P8), and which the details of the host, open over a page, list too: those of each namespace
+// of the filter, for their store, and those of their object alone, by a field selector, in its namespace
 // (freelens:packages/core/src/renderer/components/events/kube-event-details.tsx:103-106, 157-161).
 export const EVENTS: Kind = { group: "", version: "v1", plural: "events" };
 

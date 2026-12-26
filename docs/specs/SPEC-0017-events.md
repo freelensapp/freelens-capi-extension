@@ -556,6 +556,7 @@ Not checked, and to check in the pull request named:
   the host, not the app, showed both so at drawers of 300 to 1000 px; under 725
   px some heads of the columns end in an ellipsis, as the host cuts them.
 - The width of the tree with the new column at 1280 and 1024 px (second).
+  Measured in the app with that pull request ("The widths of the tree", below).
 - E12, which no pinned source shows. The session writes the counts and deletes
   an Event itself, so it proves how a folded event and one that went are shown,
   not that the cluster folds or deletes them.
@@ -629,3 +630,71 @@ What the next two pull requests find ready:
 SPEC-0014 to SPEC-0016, whose messages the same function cuts (SPEC-0014, P12),
 find `shownMessage` with the row of the events alone: each adds its own member of
 `MessageSource`.
+
+Decided while implementing the second pull request, on 2026-12-26, under the
+delegation for M2, and not by the maintainer:
+
+| Rule    | Decision                                                                                                                                                                         | Why, in one line                                                                                                                        |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| P9, P10 | The rules of the column are a module of their own, `src/common/views/tree-events.ts`, and its test holds the cases of the objects below, which "Tests" gives to `events.test.ts` | `events.ts` knows no tree; it gives the warnings of a list by the `uid` of their object, in one pass                                    |
+| P8      | The store is made once for the life of the read, and for the page of the tree alone: a view of one object, which takes the same read with other kinds, builds none               | Those views have the section, which reads its own events (P2)                                                                           |
+| P8      | A list that is refused or that fails starts no watch                                                                                                                             | It is the rule of the drawer (P2), and a user refused both gets one notice, not two                                                     |
+| P8      | The refresh of the tree is disabled until the first list of the events has ended                                                                                                 | The rule of every first load of the read, that of the tenants included (SPEC-0005, P23)                                                 |
+| P8      | The watch of the events enters no budget of the watches (SPEC-0004, P19)                                                                                                         | Each store of the tree reads one namespace, with one watch, about twenty in all                                                         |
+| P10     | A row that is no object, and an object of another namespace, read N/A in every state of the read                                                                                 | What they say never depends on it                                                                                                       |
+| P10     | No row counts a Warning below it until the events are read; a virtual node reads N/A until then                                                                                  | A count that is not known is never shown                                                                                                |
+| P10     | "`<n>` below" counts each object once, whatever the number of its reasons                                                                                                        | It counts objects, as the counts of SPEC-0005, P11                                                                                      |
+| P10     | The line of the count in the tooltip starts with the words of the cell, as "2 below, the newest: `<reason>`, on `<object>`, `<age>`"                                             | A cell that is cut is whole in its tooltip                                                                                              |
+| P10     | The tooltip of a node not read or not found, and that of "Not read" while the events are held back, start with the word of the cell too                                          | Its smallest width cuts "Not found" before a count of the objects below                                                                 |
+| P10     | A row whose own part still loads and that has such objects under it shows the spinner and the count together                                                                     | P10 wants the count on every row with such objects, and a reference still being read can have some; the cell Condition does the same    |
+| P10     | An object with no namespace, and a Cluster with none, count as in `default` when the two are compared                                                                            | The events of such an object are written there (E12)                                                                                    |
+| P10     | A Warning with no valid time reads "Warning" alone, after those with a time in the tooltip; one with no reason reads N/A there                                                   | No age is made up, and a missing value is N/A                                                                                           |
+| P10     | The column Condition, which never shrank (SPEC-0005, P9), gives 2.95em in a narrow window; the name goes down to 9em, from 10em, and Replicas and Version to 2.95em, from 3em    | Eight columns do not fit a window of 1016 px otherwise; Status gives nothing, as P10 asks                                               |
+| P12     | The cells read "Not read" also when a list that the store starts by itself, after a watch that ended, fails while the store still holds its events                               | The tree holds back every kind so (SPEC-0005, "Notes and deviations"); the section, which shows the rows of one object, keeps them (P6) |
+| P12     | The tooltip of "Not read" says once a message that the first load and the refresh both gave; the notice says each answer                                                         | One cause needs one line in a cell, and the notice is that of every kind of the tree                                                    |
+| P12     | After a first list that failed and a refresh that failed again, the title of the notice is a third: "The events could not all be read, and could not be read again at `<time>`"  | It is that of every kind of the tree, and P12 names only the title of each failure alone                                                |
+| P12     | The events are none of the kinds that the read gives to the details of the root                                                                                                  | Those details would say in their Status the refusal that their own section says (P6)                                                    |
+| P12     | `EVENTS_PERMISSION` is in `src/common/views/read-state.ts`, no longer in `events.ts`                                                                                             | The notices use it, and `events.ts` imports from that module                                                                            |
+| P12     | The notice of a list that is not followed takes the place of the notice of the kind, and never stands beside it                                                                  | While the events are held back nothing was read that could be not followed                                                              |
+| Safety  | `events-read.ts` gives the kind too, as `EVENT_KIND`, and the read of the tree takes it there                                                                                    | The case of "Safety" lets no other module name it                                                                                       |
+
+The second pull request comes after the move to `v1.15.1`, as "Pull requests"
+asks. What it rests on was read again at that release on 2026-12-26: the 55
+lines of `core/` and `controlplane/` that call `Event` or `Eventf` of a
+recorder, the tests left out, are the same as at `v1.14.4`, with the same
+reasons and types, but for the name of a variable in the message of
+`FailedDeleteNode`, and no other controller calls one (E8, E9, E11).
+
+The widths of the tree were worked out first, and then measured in Freelens
+2.2.0, on 2026-12-26, on the trees of the 37 states of the fixtures, every node
+expanded, in windows 1280 and 1024 px wide, and, for the two states about whose
+objects the measure wrote Warnings, 1016 px too. Beside the scrollbar of a long
+tree a row has 973 px for its eight columns at 1280 px, 717 at 1024 and 709 at
+1016, 32 more than was worked out, and with the first widths:
+
+- at 1024 px the word "Warning" was cut by the ellipsis of its age, against P10,
+  and so were "Not found" and the N/A of Replicas, which most rows read;
+- there too, the counts after "Unhealthy" and "stale" started at 128.7 of 134.5
+  px, which left no room for their ellipsis, 9.4 px: it took the place of the
+  word "stale";
+- at 1280 px "Warning, 4m25s", an age of less than ten minutes, was cut.
+
+The widths that the tree has now hold them all: 8.5em and a smallest width of
+5.65em for Events, a smallest width of 11.05em for Condition, and one of 2.95em
+for Replicas and for Version, which had 3em before the column came. The bases
+add up to 952 px, the smallest widths to 708.4, and nothing scrolls sideways
+from 1016 px up. The name gives the rest: at 1024 px it has 135 px, where the
+widths before the column left it 171. The indentation takes 16 px of them for
+each level, so a row at the fourth level under the Cluster, such as the Machine
+of a worker, shows there two letters of its kind, and its DevMachine, at the
+fifth, one; both are whole in their tooltip and in their details.
+
+The second pull request takes `eventsStoreOf` as the first left it. It does not
+use `isAbout`, which compares an event with one object: the warnings of the tree
+are grouped by `uid` once for all its nodes.
+
+What the third pull request finds open: the check of "Safety" of the session of
+the tree, `writesOfTheFrame`, does not look at the requests to the core group,
+where the Events are, and the third, whose session writes Events, decides
+whether it does; and no session reads yet that a tree asks for its events with
+one list and one watch and with the selector.

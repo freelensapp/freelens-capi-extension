@@ -46,7 +46,11 @@ export interface ReadRow {
   readonly counts: string | null;
   // The text of its cell Status.
   readonly status: string;
-  // A cell of state that shows the spinner of the host, while its inputs load.
+  // The whole text of its cell Events, empty while it shows the spinner of the host, and the count of the objects under
+  // it that have a Warning, null for none (SPEC-0017, P10).
+  readonly events: string;
+  readonly eventsBelow: string | null;
+  // A cell of state, or the cell Events, that shows the spinner of the host, while its inputs load.
   readonly pending: boolean;
 }
 
@@ -103,7 +107,10 @@ export function readDrawnRows(element: Element, { prefix, height }: { prefix: st
       condition: words(row.querySelector('[data-testid="capi-tree-condition"]')) ?? "",
       counts: words(row.querySelector('[data-testid="capi-tree-counts"]')),
       status: words(status) ?? "",
-      pending: activity === null || status === null,
+      events: words(row.querySelector('[data-testid="capi-tree-events"]')) ?? "",
+      eventsBelow: words(row.querySelector('[data-testid="capi-tree-events-below"]')),
+      pending:
+        activity === null || status === null || row.querySelector('[data-testid="capi-tree-events-loading"]') !== null,
       top: rowBox.top - box.top,
       bottom: rowBox.bottom - box.top,
     };

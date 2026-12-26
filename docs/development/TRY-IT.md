@@ -261,13 +261,17 @@ and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
    MachineSets and their Machines; the ClusterClass; Add-ons, with the
    ClusterResourceSet of kindnet and what its binding records it applied; and
    Health checks. Each row shows its replicas, its version, its activities, its
-   health and the counts of the objects that it holds, by health, and its
-   status, each whole in its tooltip. The tree opens with the Cluster expanded
-   and every node expanded under which, or at which, an object needs a look:
-   its health Unhealthy, Degraded or Unknown; an activity other than Idle and
-   Paused, or Paused by its own annotation; a mark of freshness other than
-   Paused; or it could not be read or was not found. What is all Healthy and
-   Idle stays collapsed, with its counts.
+   health and the counts of the objects that it holds, by health, its status,
+   and in Events "Warning" with its age when the cluster keeps a Warning about
+   its object, "None" when it keeps none, and how many objects under it have
+   one, as "2 below", each whole in its tooltip. A Warning is no state: the
+   project writes some while a healthy Cluster rolls out, and the cluster
+   deletes them after a time, one hour by default. The tree opens with the
+   Cluster expanded and every node expanded under which, or at which, an object
+   needs a look: its health Unhealthy, Degraded or Unknown; an activity other
+   than Idle and Paused, or Paused by its own annotation; a mark of freshness
+   other than Paused; or it could not be read or was not found. What is all
+   Healthy and Idle stays collapsed, with its counts.
 <!-- pre-review: node-details demo-md -->
 <!-- pre-review: node-details demo-mp -->
 3. **The details and the keys.** A click on a row, or Enter, opens the details

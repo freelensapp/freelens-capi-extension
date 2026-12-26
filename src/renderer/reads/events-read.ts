@@ -4,10 +4,11 @@
  */
 
 // The read of the events about one object, for the drawer that shows it (SPEC-0017, P2, P5, P6), and the store that it
-// reads them with. This is the one module of the extension that names the API and the model of the Events of the host
-// (SPEC-0017, "Safety"; src/renderer/read-only.test.ts), and it never names the store in which the host keeps those of
-// the namespaces of its filter: to load or to subscribe that one would change what the host holds, and the namespace of
-// the object can be out of the filter.
+// reads them with; the read of the tree of a Cluster takes its store of the Warning events from here too
+// (cluster-namespace-read.ts; SPEC-0017, P8). This is the one module of the extension that names the API and the model
+// of the Events of the host (SPEC-0017, "Safety"; src/renderer/read-only.test.ts), and it never names the store in
+// which the host keeps those of the namespaces of its filter: to load or to subscribe that one would change what the
+// host holds, and the namespace of the object can be out of the filter.
 //
 // So the store and its API are of the extension's own and are never registered, as those of the Deployments of the
 // providers (providers-read.ts): the versions from which the watches of the host start again stay as they are. The list
@@ -30,6 +31,9 @@ import type { KubeObjectData } from "../../common/status/index";
 import type { EventsState } from "../../common/views/events";
 import type { ReadEvent, ReadFailure, ReadsState } from "../../common/views/read-state";
 import type { Load, ReadsListener } from "./store-adapter";
+
+// The kind of the Events, for the notice of a view that reads them: no other module writes it ("Safety").
+export const EVENT_KIND = "Event";
 
 type HostEvent = Renderer.K8sApi.KubeEvent;
 type EventsApi = Renderer.K8sApi.KubeApi<HostEvent, Renderer.K8sApi.KubeEventData>;

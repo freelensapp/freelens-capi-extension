@@ -179,8 +179,9 @@ export async function allRows(tree: Locator): Promise<DrawnRow[]> {
   ).sort((one, other) => one.index - other.index);
 }
 
-// The test ids of the cells of marks of a row, the cells of Activity and Condition (P9; SPEC-0004, P12).
-const MARKS_CELLS = ["capi-tree-activity", "capi-tree-condition"];
+// The test ids of the cells of marks of a row, the cells of Activity and Condition (P9; SPEC-0004, P12), and the cell
+// Events, which holds no mark and sets its two notes as they do (SPEC-0017, P10).
+const MARKS_CELLS = ["capi-tree-activity", "capi-tree-condition", "capi-tree-events"];
 
 // The cells of marks of the rows that the virtual list draws now, each with its parts in their order in the document:
 // its marks, its notes and its spinners, with their words and where their boxes start and end along the line. After
@@ -217,7 +218,8 @@ export function allMarksCells(tree: Locator): Promise<MeasuredMarksCell[]> {
   );
 }
 
-// Every row of the tree, once none of them shows the spinner of the host in a cell of state.
+// Every row of the tree, once none of them shows the spinner of the host in a cell of state or in the cell Events,
+// whose read starts only when the first loads of the tree have ended (SPEC-0017, P8).
 export async function settledRows(tree: Locator): Promise<DrawnRow[]> {
   let rows: DrawnRow[] = [];
 

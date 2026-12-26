@@ -278,8 +278,19 @@ else:
   that fails starts no watch, a watch that the cluster refuses is ended and
   said, and nothing is polled. The panel in the details of the host reads no
   event, since the host draws a section of its own there (SPEC-0017, P2, P6, P7;
-  `src/renderer/reads/events-read.ts`). The Warning events of the objects of a
-  tree come with the second pull request of SPEC-0017.
+  `src/renderer/reads/events-read.ts`);
+- for the page of the tree of a Cluster, once the first loads of the tree have
+  ended, the Warning events of its namespace: one list and one watch of the
+  Events of the core group, at `v1`, whatever the number of nodes, in the
+  namespace of the Cluster alone and by the field selector `type=Warning`,
+  through one more store of the same module, which the read of the tree holds,
+  refreshes and ends with its others. The tree neither waits for it nor fails
+  with it, the rules above for a list or a watch that is refused hold for it
+  too, and an event about an object that is no node of the tree is neither drawn
+  nor counted. The details of a node, open over the tree, read the events of
+  their object by the requests of the point above (SPEC-0017, P8, P9, P12;
+  `src/renderer/reads/cluster-namespace-read.ts`,
+  `src/common/views/tree-events.ts`).
 
 It never reads a workload cluster, and never a Secret outside the two
 kubeconfig actions, which hand it only to the user who asked.
@@ -353,6 +364,9 @@ kubeconfig actions, which hand it only to the user who asked.
   rows the kinds that it reads give a number alone (SPEC-0016, P11): a page
   takes its adapters from the one and its notices from the
   other, and decides nothing itself (SPEC-0004, P19, "Notes and deviations").
+  The page of the tree of a Cluster has no budget and needs none: each of its
+  stores, that of its Warning events among them, reads one namespace, with one
+  watch.
 - **The stores of a view of one Cluster.** The details of a Cluster, and the
   panel in the details of the host, take their Cluster and its context from the
   stores of the page when the filter of the page selects the namespace of the
@@ -367,6 +381,9 @@ kubeconfig actions, which hand it only to the user who asked.
   ClusterClass, as one read whose kinds are a parameter; it shows the tree once
   the first load of each has ended, and its refresh loads every store again,
   keeping what they hold until each answers (SPEC-0005, P6, P13, P23). The
+  stores that it builds only then, for the tenant of a KamajiControlPlane and
+  for the Warning events of the namespace, are none of those first loads, and
+  are refreshed and ended with the others (SPEC-0028, P16; SPEC-0017, P8). The
   details of a Machine follow the same rule for one Machine: the page of the
   Machines publishes its reads while it is mounted, with its Machines and the
   objects of the providers that they name, and a view of one Machine whose

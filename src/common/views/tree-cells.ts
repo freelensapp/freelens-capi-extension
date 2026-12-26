@@ -4,14 +4,16 @@
  */
 
 // The cells of a row of the tree of a Cluster (SPEC-0005, P9 to P12), as pure functions of its node, of the result of
-// the model for its object and of the counts of what it holds. Seven columns, after the grammar of the list of
-// SPEC-0004: Name, Replicas, Version, Activity, Condition, Status and Age. Every cell is one line, and no cell is
-// empty: where a column does not apply it says N/A, with why in its tooltip; a node that cannot be read says "Not read"
-// or "Not found" in its cells of state, never N/A, which says that a kind has no status (P12). Every mark of state
-// comes from the model, and every word is one of the closed sets of SPEC-0003 or of the project, never reworded.
+// the model for its object, of the counts of what it holds and of the Warning events. Eight columns, after the grammar
+// of the list of SPEC-0004: Name, Replicas, Version, Activity, Condition, Status, Events, whose rules are those of
+// `tree-events.ts` (SPEC-0017, P10), and Age. Every cell is one line, and no cell is empty: where a column does not
+// apply it says N/A, with why in its tooltip; a node that cannot be read says "Not read" or "Not found" in its cells of
+// state, never N/A, which says that a kind has no status (P12). Every mark of state comes from the model, and every
+// word is one of the closed sets of SPEC-0003 or of the project, never reworded.
 //
 // The search of the tree matches the words that a row shows (P15): those of `nodeWords` of `tree-rows.ts`, with the
-// words of the cells Version and Status of this module (`searchWordsOf`).
+// words of the cells Version and Status of this module, and of the cell Events the word Warning alone
+// (`searchWordsOf`).
 
 import { parseTime } from "../parsers/time";
 import {
@@ -38,6 +40,7 @@ import { countOf, fieldsOf, listOf, textOf } from "./objects";
 import { isKubeadmControlPlane } from "./references";
 import { replicasStatusCell } from "./replica-cells";
 import { addressOf } from "./tree-address";
+import { eventsCellOf, TREE_EVENT_WORDS } from "./tree-events";
 import { countWords, nodeWords, VIRTUAL_NAMES } from "./tree-rows";
 import { NO_HEALTH_WORDS, ROLE_WORDS } from "./words";
 
@@ -56,10 +59,20 @@ import type {
 import type { InfrastructurePoolRead } from "./machine-pool-cells";
 import type { Notice } from "./read-state";
 import type { CountersWord } from "./replica-cells";
+import type { EventsBelow, EventsCell, EventsRead } from "./tree-events";
 import type { NodeCounts, TreeRow } from "./tree-rows";
 
 // The columns of the tree, in their order (P9).
-export const TREE_COLUMNS = ["name", "replicas", "version", "activity", "condition", "status", "age"] as const;
+export const TREE_COLUMNS = [
+  "name",
+  "replicas",
+  "version",
+  "activity",
+  "condition",
+  "status",
+  "events",
+  "age",
+] as const;
 
 export type TreeColumn = (typeof TREE_COLUMNS)[number];
 
@@ -70,6 +83,7 @@ export const COLUMN_TITLES: Readonly<Record<TreeColumn, string>> = {
   activity: "Activity",
   condition: "Condition",
   status: "Status",
+  events: "Events",
   age: "Age",
 };
 
@@ -777,6 +791,8 @@ export interface TreeCells {
   readonly activity: ActivityView;
   readonly condition: ConditionView;
   readonly status: StatusView;
+  // What the row says of the Warning events about its object and about those under it (SPEC-0017, P10).
+  readonly events: EventsCell;
   // The object whose age the age component of the host shows; undefined for a row with no object read, N/A.
   readonly age: KubeObjectData | undefined;
   readonly ageNotApplicable: WordsCell | undefined;
@@ -792,6 +808,10 @@ export interface CellInputs {
   // How many MachinePools of the Cluster have no Machines, which the cell Replicas of Workers says, from the result of
   // the Cluster (`poolsWithoutMachinesOf` of `context.ts`).
   readonly poolsWithoutMachines?: number;
+  // The read of the events of the tree, still pending by default, as for the details of a node, which show none of its
+  // cell, and the count of the objects under the node that have a Warning (SPEC-0017, P10, P12).
+  readonly events?: EventsRead;
+  readonly eventsBelow?: EventsBelow;
 }
 
 function ageOf(node: TreeNode): WordsCell | undefined {
@@ -812,13 +832,14 @@ function ageOf(node: TreeNode): WordsCell | undefined {
 export function treeCellsOf(tree: ClusterTree, row: TreeRow, inputs: CellInputs): TreeCells {
   const { node } = row;
   const status = statusView(tree, node, inputs.status, inputs.conditions);
+  const condition = conditionView(node, inputs.status, inputs.counts);
 
   return {
     name: nameCell(row),
     replicas: replicasCell(tree, node, inputs.conditions, inputs.poolsWithoutMachines ?? 0),
     version: versionCellOf(tree, node),
     activity: activityView(node, inputs.status),
-    condition: conditionView(node, inputs.status, inputs.counts),
+    condition,
     status:
       node.form === "kind" && inputs.notice !== undefined && status.form === "words"
         ? {
@@ -829,6 +850,13 @@ export function treeCellsOf(tree: ClusterTree, row: TreeRow, inputs: CellInputs)
             },
           }
         : status,
+    events: eventsCellOf(
+      tree,
+      node,
+      inputs.events ?? { state: "pending" },
+      inputs.eventsBelow,
+      condition.own?.form === "words" ? condition.own.words.text : undefined,
+    ),
     age: node.form === "object" ? node.object : undefined,
     ageNotApplicable: ageOf(node),
   };
@@ -841,8 +869,15 @@ function noticeLines(notice: Notice): TooltipLine[] {
 // The search (P15)
 
 // The words of a row that the search matches: those of its name and of its marks of state (`nodeWords`), and those
-// of its cells Version and Status, the headline, else the reason, or the words of P10 and P12, never N/A.
-export function searchWordsOf(tree: ClusterTree, node: TreeNode, status: NodeStatus | undefined): string[] {
+// of its cells Version and Status, the headline, else the reason, or the words of P10 and P12, never N/A; and the word
+// Warning when its cell Events says one, and no other word of that column (SPEC-0017, P10).
+export function searchWordsOf(
+  tree: ClusterTree,
+  node: TreeNode,
+  status: NodeStatus | undefined,
+  // Whether its cell Events says a Warning, the one word of that column that the search matches (SPEC-0017, P10).
+  warned = false,
+): string[] {
   const version = versionCellOf(tree, node);
   const cell = statusView(tree, node, status, undefined);
 
@@ -850,5 +885,6 @@ export function searchWordsOf(tree: ClusterTree, node: TreeNode, status: NodeSta
     ...nodeWords(tree, node, status),
     ...(version.text === "N/A" ? [] : version.text.split(", ")),
     ...(cell.form === "words" && cell.words.text !== "N/A" ? [cell.words.text] : []),
+    ...(warned ? [TREE_EVENT_WORDS.warning] : []),
   ];
 }

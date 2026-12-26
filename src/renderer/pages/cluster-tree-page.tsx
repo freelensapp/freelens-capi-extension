@@ -19,6 +19,12 @@
 // are built once for each change of what they read, and the model is evaluated with the time of each render, and
 // again at the earliest time that a result names (P16).
 //
+// The column Events says of each object whether the cluster keeps a Warning about it, and how many objects under it
+// have one, from the one read of the Warning events of the namespace that the read of the tree makes once its first
+// loads have ended (SPEC-0017, P8 to P13). An event changes its cell, those of the rows above it, their match in the
+// search and the notices of the events, and nothing else of the page: no other cell, no expansion and no order of the
+// rows.
+//
 // The scroll of the list:
 //
 // - the virtual list of the host scrolls to its `selectedItemId` at every render, so the page gives it only in the
@@ -57,7 +63,8 @@ import { detailsAddressOf } from "../../common/views/details-address";
 import { nodeDetailsOf, subjectNodes } from "../../common/views/node-details";
 import { readOnceAt, treeNotices } from "../../common/views/read-state";
 import { parseNodeAddress, parseTreeCluster } from "../../common/views/tree-address";
-import { COLUMN_TITLES, searchWordsOf, TREE_COLUMNS, treeCellsOf } from "../../common/views/tree-cells";
+import { COLUMN_TITLES, objectText, searchWordsOf, TREE_COLUMNS, treeCellsOf } from "../../common/views/tree-cells";
+import { eventsBelowOf, hasWarning, TREE_EVENT_WORDS } from "../../common/views/tree-events";
 import {
   activeDescendant,
   activeOf,
@@ -86,6 +93,7 @@ import {
   withReveals,
 } from "../../common/views/tree-rows";
 import {
+  Duration,
   Instant,
   MarkLine,
   MarkNote,
@@ -111,6 +119,7 @@ import type { Common } from "@freelensapp/extensions";
 import type { CSSProperties, ReactNode } from "react";
 
 import type { ConditionsResult } from "../../common/status/index";
+import type { Time } from "../../common/views/cluster-cells";
 import type { ClusterTree, NodeStatus, TreeIndex, TreeNode, TreeOutcome } from "../../common/views/cluster-tree";
 import type { ClusterViewState } from "../../common/views/cluster-view";
 import type { NodeDetails } from "../../common/views/node-details";
@@ -124,6 +133,7 @@ import type {
   TreeCells,
   WordsCell,
 } from "../../common/views/tree-cells";
+import type { EventsCell } from "../../common/views/tree-events";
 import type { RowsChange, RowsState, SearchReveals, TreeRow, TreeSearch } from "../../common/views/tree-rows";
 import type { MessageLinks, ViewHost } from "../details/cluster-details-v1beta2";
 import type { DrawerContent } from "../details/tree-details-drawer";
@@ -323,6 +333,71 @@ function StatusCellView({ status }: { status: StatusView }) {
       tooltip={tooltipOf(words.tooltip)}
       data-testid="capi-tree-status"
     />
+  );
+}
+
+// The age of an event after the words that it dates, in the duration component of the host, which ages by itself;
+// nothing for an event with no time or with one that is not valid (SPEC-0017, P10).
+function EventAge({ lastSeen }: { lastSeen: Time | undefined }) {
+  if (lastSeen?.state !== "written") return null;
+  return (
+    <>
+      {", "}
+      <Duration since={lastSeen} />
+    </>
+  );
+}
+
+// The cell Events (SPEC-0017, P10): what the row says of its own object, then how many objects under it have a Warning,
+// in words with no tone, on one line in one element that cuts them, the whole of them in its tooltip: each reason with
+// its age, or why the words say what they say, then the newest Warning under the row. Never a message ("Safety").
+function EventsCellView({ cell }: { cell: EventsCell }) {
+  const { own, below } = cell;
+
+  const spinner = own?.form === "pending" ? <MarkSpinner data-testid="capi-tree-events-loading" /> : null;
+
+  if (spinner !== null && below === undefined) return spinner;
+
+  const tooltip = (
+    <>
+      {own?.form === "warning"
+        ? own.warnings.map(({ reason, lastSeen }, index) => (
+            <div key={`${index}-${reason}`}>
+              {reason ?? TREE_EVENT_WORDS.notApplicable}
+              <EventAge lastSeen={lastSeen} />
+            </div>
+          ))
+        : null}
+      {own?.form === "words" ? own.tooltip.map((line, index) => <div key={`${index}-${line}`}>{line}</div>) : null}
+      {below === undefined ? null : (
+        <div data-testid="capi-tree-events-below-tooltip">
+          {TREE_EVENT_WORDS.newestBelow(
+            below.count,
+            below.newest.reason ?? TREE_EVENT_WORDS.notApplicable,
+            objectText(below.node),
+          )}
+          <EventAge lastSeen={below.newest.lastSeen} />
+        </div>
+      )}
+    </>
+  );
+
+  return (
+    <MarksCell className={styles.content} tooltip={tooltip} data-testid="capi-tree-events">
+      {spinner}
+      {own?.form === "warning" ? (
+        <MarkNote>
+          {TREE_EVENT_WORDS.warning}
+          <EventAge lastSeen={own.warnings[0]?.lastSeen} />
+        </MarkNote>
+      ) : null}
+      {own?.form === "words" ? <MarkNote>{own.text}</MarkNote> : null}
+      {below === undefined ? null : (
+        <MarkNote>
+          <span data-testid="capi-tree-events-below">{TREE_EVENT_WORDS.below(below.count)}</span>
+        </MarkNote>
+      )}
+    </MarksCell>
   );
 }
 
@@ -726,10 +801,15 @@ const TreeContent = observer((props: TreeContentProps) => {
     found !== undefined && index !== undefined ? evaluateTree(found, index, now, memo) : new Map();
   const counts = found === undefined ? new Map() : countsOf(found, statuses);
   const poolsWithoutMachines = found === undefined ? 0 : poolsWithoutMachinesOf(statuses.get(found.root.id)?.context);
+  // The Warning events of the namespace, and those of the objects under each node (SPEC-0017, P8 to P10).
+  const events = read.events();
+  const eventsBelow = found === undefined ? new Map() : eventsBelowOf(found, events);
   const matched: TreeSearch | undefined =
     found === undefined
       ? undefined
-      : searchTree(found, search, (node) => searchWordsOf(found, node, statuses.get(node.id)));
+      : searchTree(found, search, (node) =>
+          searchWordsOf(found, node, statuses.get(node.id), hasWarning(found, node, events)),
+        );
   const rowsState = found === undefined ? undefined : page.rowsFor(found, statuses, addressId, matched);
   const rows =
     found === undefined || rowsState === undefined
@@ -742,7 +822,16 @@ const TreeContent = observer((props: TreeContentProps) => {
         );
   const active =
     found === undefined ? undefined : activeOf(found, rows, page.active ?? found.root.id, matched, page.activeAbove);
-  const notices = shown ? treeNotices(read.reads, read.kinds(), providersObjects(), found !== undefined) : [];
+  const eventsKind = read.eventsKind();
+  const notices = shown
+    ? treeNotices(
+        read.reads,
+        [...read.kinds(), ...(eventsKind === undefined ? [] : [eventsKind])],
+        providersObjects(),
+        found !== undefined,
+        read.eventsRefusal(),
+      )
+    : [];
   const next = [...statuses.values()]
     .map((status) => status.status.changesAt)
     .filter((instant): instant is number => instant !== undefined && instant > now)
@@ -936,6 +1025,8 @@ const TreeContent = observer((props: TreeContentProps) => {
       conditions: conditionsOf(node),
       notice: noticeOf(node),
       poolsWithoutMachines,
+      events,
+      eventsBelow: eventsBelow.get(node.id),
     });
     const selected = node.id === addressId;
     const stopPress = (event: React.MouseEvent) => event.preventDefault();
@@ -1030,6 +1121,9 @@ const TreeContent = observer((props: TreeContentProps) => {
         </TableCell>
         <TableCell className={styles.status} {...(CELL_ATTRIBUTES as object)}>
           <StatusCellView status={cells.status} />
+        </TableCell>
+        <TableCell className={styles.events} {...(CELL_ATTRIBUTES as object)}>
+          <EventsCellView cell={cells.events} />
         </TableCell>
         <TableCell className={styles.age} {...(CELL_ATTRIBUTES as object)}>
           {cells.age === undefined ? (

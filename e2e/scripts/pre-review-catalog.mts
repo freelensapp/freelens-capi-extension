@@ -316,7 +316,16 @@ export const CLUSTERS_COLUMN_IDS = [
   "age",
 ] as const;
 
-export const TREE_COLUMNS = ["Name", "Replicas", "Version", "Activity", "Condition", "Status", "Age"] as const;
+export const TREE_COLUMNS = [
+  "Name",
+  "Replicas",
+  "Version",
+  "Activity",
+  "Condition",
+  "Status",
+  "Events",
+  "Age",
+] as const;
 
 // The ids of the heads of the columns of the list of the overview, whose cells the rule of the empty cells reads
 // (SPEC-0006, P6).

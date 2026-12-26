@@ -15,7 +15,7 @@
 // whole cluster; and the notice of SPEC-0004, P34 over a list and a tree for a read that is not followed. A refusal
 // gives no notice over a list or a tree: it takes no row, and the model notes the controllers that it does not know.
 
-import { isNotFollowed, readOnceAt, readOnceWords, TIME } from "./read-state";
+import { heldFailures, isNotFollowed, readOnceAt, readOnceWords, TIME } from "./read-state";
 
 import type { KubeObjectData } from "../status/index";
 import type { KindDescriptor, ReadFailure, ReadsState } from "./read-state";
@@ -89,7 +89,7 @@ export function sourceOf(
     return { ...base, state: "pending", items: [], cover: undefined };
   }
 
-  const failures = [...(kind.loadHold?.failures ?? []), ...(kind.refreshHold?.failures ?? [])];
+  const failures = heldFailures(kind);
   const held = kind.loadHold !== undefined || kind.refreshHold !== undefined;
   const cover: SourceCover = last.overWholeCluster
     ? { over: "cluster" }

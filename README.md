@@ -52,15 +52,16 @@ Freelens opens for a Cluster, after its metadata. A read that the cluster
 refuses or that fails is said as such, with the permission it takes, never as an
 empty list.
 
-The row Tree of the details opens the tree of the Cluster, "Cluster Tree":
-every object that makes the Cluster, those of its providers included, one row
-each, under the object or the group that holds it, as `clusterctl describe
-cluster` places them, live. Each row shows its replicas, its version, its
-activities, its health with how many objects of each health it holds, and its
-status; the tree opens on the objects that need a look. A click on a row, or
-Enter, opens the details of its object over the tree; the keys of a tree move
-through it; the search keeps the rows that match and those above them; and the
-refresh in the header reads the whole tree again. A node that cannot be read
+The row Tree of the details opens the tree of the Cluster, "Cluster Tree": every
+object that makes the Cluster, those of its providers included, one row each,
+under the object or the group that holds it, as `clusterctl describe cluster`
+places them, live. Each row shows its replicas, its version, its activities, its
+health with how many objects of each health it holds, its status, and whether a
+Warning event is kept about its object, with its age, and about how many of the
+objects under it; the tree opens on the objects that need a look. A click on a
+row, or Enter, opens the details of its object over the tree; the keys of a tree
+move through it; the search keeps the rows that match and those above them; and
+the refresh in the header reads the whole tree again. A node that cannot be read
 says why, with the permission it takes.
 
 "Cluster Classes" lists the ClusterClasses of the namespaces that the namespace
@@ -560,26 +561,32 @@ extension offers neither.
 The details that the extension opens for an object, a Cluster, a Machine, a
 MachineDeployment, a MachineSet, a MachinePool, a control plane of any provider,
 a KubeadmControlPlaneTemplate, a ClusterClass, an IPAddressClaim or a node of
-the tree, end with the events about it. While they are open, the extension
+the tree, end with the events about it, and the tree
+says which of its objects have a Warning. While they are open, the extension
 reads:
 
-| Read                                               | Group          | Resources |
-| -------------------------------------------------- | -------------- | --------- |
-| The events about the object whose details are open | the core group | `events`  |
+| Read                                                                  | Group          | Resources |
+| --------------------------------------------------------------------- | -------------- | --------- |
+| The events about the object whose details are open                    | the core group | `events`  |
+| The Warning events of the namespace of the Cluster whose tree is open | the core group | `events`  |
 
-at `v1`, by the `uid` of the object, in its namespace alone, whatever namespaces
-the filter selects, or in `default` for an object with no namespace. It needs
-`list` and `watch` there, and the link of an event, which opens its details in
-Freelens, needs `get`. Without `list` the section of the events says that they
-could not be read, and without `watch` that they were read once and are not
-followed, each with the message of the cluster and the permission; every other
-part of the details stays. The message of an event shows as it was written, but
-for those of the reasons `FailedInitialization` and `FailedScaleUp`, which can
-repeat the content of a file or the password hash of a user from the
-configuration of a kubeadm control plane: the section says so in their place,
-and the details of Freelens for that event show them. The panels of the
-extension in the details of Freelens read no event, since Freelens lists there
-the events of the object itself.
+at `v1`: the first by the `uid` of the object, in its namespace alone, whatever
+namespaces the filter selects, or in `default` for an object with no namespace;
+the second by their type, in the namespace of the Cluster alone, once the tree
+is read. Each needs `list` and `watch` there, and the link of an event, which
+opens its details in Freelens, needs `get`. Without `list` the section of the
+events says that they could not be read, and without `watch` that they were read
+once and are not followed, each with the message of the cluster and the
+permission; every other part of the details stays. Without them the tree says
+the same in a notice above it, and stays: without `list` its column Events reads
+"Not read", and without `watch` it keeps what it read until the tree is
+refreshed. No message of an event shows in the tree. In the details, the message
+of an event shows as it was written, but for those of the reasons
+`FailedInitialization` and `FailedScaleUp`, which can repeat the content of a
+file or the password hash of a user from the configuration of a kubeadm control
+plane: the section says so in their place, and the details of Freelens for that
+event show them. The panels of the extension in the details of Freelens read no
+event, since Freelens lists there the events of the object itself.
 
 The version of the kind of a provider comes from the contract label of its
 definition. Freelens lists the definitions itself; for a user who may not list

@@ -25,7 +25,9 @@ import type { ProviderSource, ProvidersObjects } from "./providers";
 // until another ends, which a watch does not. Of the 256, the frame holds about 11 itself, a view of one Cluster over
 // the page up to about 12, the events of the object that the details show one (SPEC-0017, P2), and the read of the
 // providers its share, the 25 below; the few left serve the lists and the GETs. Measured in Freelens at v2.2.0 on
-// 2026-12-25: with 200 watches of a page none waits, with 260 the last 15 get no answer.
+// 2026-12-25: with 200 watches of a page none waits, with 260 the last 15 get no answer. The page of the tree of a
+// Cluster has no budget and needs none: each of its stores, that of its Warning events among them (SPEC-0017, P8),
+// reads one namespace, with one watch.
 export const WATCH_BUDGET = 200;
 
 // The share of the read of the providers, which every view holds beside the reads of its page (SPEC-0006, P3, P20).
@@ -193,7 +195,10 @@ export type KindFeeds =
   // The Clusters and the Machines of the page of the providers (SPEC-0016, P13): the Clusters that each provider serves,
   // the Machines for those of the bootstrap providers alone.
   | "provider-clusters"
-  | "provider-machines";
+  | "provider-machines"
+  // The Warning events of the namespace of the Cluster of a tree (SPEC-0017, P8, P12), which its column Events alone
+  // shows: no node of the tree, and no input of a health, of an activity or of a count.
+  | "events";
 
 interface RunningLoad {
   readonly id: number;
@@ -671,6 +676,20 @@ export interface Notice {
   readonly at: number | undefined;
 }
 
+// What a user needs to read the events, which a refusal says under the message of the cluster, in the details of an
+// object and over a tree (SPEC-0017, P6, P12, P14).
+export const EVENTS_PERMISSION =
+  "Reading them takes list and watch on events of the core group, in that namespace or over the whole cluster.";
+
+// The words of the notices of the events over a tree (SPEC-0017, P12): what the column reads until they can be read;
+// and the title and the last line of a list that was read and whose watch the cluster refused.
+export const TREE_EVENTS_NOTICE = {
+  heldBack:
+    "Until they can be read, the column Events reads Not read. The health, the activity and the counts of the tree do not rest on events.",
+  notFollowed: `The events were read once, at ${TIME}, and are not followed`,
+  refresh: "Refresh the tree to read them again.",
+} as const;
+
 // The page of the providers lists and follows the Clusters and the Machines that it counts, and gets none by its name
 // (SPEC-0016, "The reads").
 const LISTED_ALONE: readonly KindFeeds[] = ["provider-clusters", "provider-machines"];
@@ -698,11 +717,13 @@ export function refusedPermissionOf(
     : undefined;
 }
 
-// The permission that a refused read takes, or no line when none of its failures is a refusal.
+// The permission that a refused read takes, or no line when none of its failures is a refusal. The events are of the core
+// group, which has no name for the words of a kind, and take no `get` (SPEC-0017, P12).
 export function refusalLine(descriptor: PermissionKind, failures: readonly ReadFailure[]): string[] {
-  return failures.some((failure) => failure.refused)
-    ? [`Reading them takes ${permissionOf(descriptor)}, in those namespaces or over the whole cluster.`]
-    : [];
+  if (!failures.some((failure) => failure.refused)) return [];
+  return descriptor.feeds === "events"
+    ? [EVENTS_PERMISSION]
+    : [`Reading them takes ${permissionOf(descriptor)}, in those namespaces or over the whole cluster.`];
 }
 
 // What a kind with replicas is without its Clusters, a MachinePool (SPEC-0010) and a MachineDeployment (SPEC-0009, P8).
@@ -738,6 +759,7 @@ const FEEDS_WORDS: Record<
     | "claim-pools"
     | "provider-clusters"
     | "provider-machines"
+    | "events"
   >,
   string
 > = {
@@ -794,6 +816,7 @@ function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
     case "machine-no-section":
     case "deployment-templates":
     case "control-plane-templates":
+    case "events":
       return "";
     case "infrastructure":
       return `Until they can be read, the details of the ${noun} of those namespaces show their infrastructure cluster as text, with no health.`;
@@ -869,6 +892,8 @@ function treeLines({ feeds }: KindDescriptor): string[] {
       "Until they can be read, the details of the node of the control plane show its tenant as text, with the reason.",
     ];
   }
+  // Nor are the events, which no health, no activity and no count of the tree takes (SPEC-0017, P12, P13).
+  if (feeds === "events") return [TREE_EVENTS_NOTICE.heldBack];
 
   const unread = NAMES_PROVIDER_KINDS.includes(feeds)
     ? ", and so do the objects that only they name, since the tree learns their kinds from them"
@@ -883,6 +908,12 @@ function treeLines({ feeds }: KindDescriptor): string[] {
   ];
 }
 
+// The failures that hold a kind back, those of its load, then those of its refresh; none for a kind that is not held
+// back, or that no load named yet.
+export function heldFailures(reads: KindReads | undefined): readonly ReadFailure[] {
+  return [...(reads?.loadHold?.failures ?? []), ...(reads?.refreshHold?.failures ?? [])];
+}
+
 // The notice of a kind of the context that the page holds back (P25): after a load that failed, after a refresh that
 // failed, or after both, with the failures of each, and the lines that the view of the page gives it.
 function contextNotice(descriptor: KindDescriptor, reads: KindReads, lines: readonly string[]): Notice | undefined {
@@ -890,7 +921,7 @@ function contextNotice(descriptor: KindDescriptor, reads: KindReads, lines: read
 
   if (loadHold === undefined && refreshHold === undefined) return undefined;
 
-  const failures = [...(loadHold?.failures ?? []), ...(refreshHold?.failures ?? [])];
+  const failures = heldFailures(reads);
   const title =
     loadHold === undefined
       ? `The ${descriptor.noun} could not be read again, at ${TIME}`
@@ -985,21 +1016,41 @@ function providersNotice(providers: ProvidersObjects, at: number): Notice {
 // the reload of its watch fails (freelens:packages/core/src/common/k8s-api/kube-object.store.ts:813-847, at v2.2.0).
 const CLUSTER_OF_THE_TREE_KEPT = "The tree shows its Cluster as it was last read.";
 
+// The notice of the events of a tree that were read and are not followed, since the cluster refused their watch
+// (SPEC-0017, P12); none before a list of them has ended.
+function eventsNotFollowed({ last }: KindReads, refusal: ReadFailure | undefined): Notice | undefined {
+  if (last === undefined || refusal === undefined) return undefined;
+  return {
+    id: "events:not-followed",
+    tone: "info",
+    title: TREE_EVENTS_NOTICE.notFollowed,
+    messages: [refusal.message],
+    lines: [EVENTS_PERMISSION, TREE_EVENTS_NOTICE.refresh],
+    at: last.endedAt,
+  };
+}
+
 // The notices that the tree of a Cluster shows above it (SPEC-0005, P19, "Partial", "A refresh that failed"): one for
 // each kind that it reads and holds back, after a load or a refresh that failed, with the message of each answer, the
 // permission it takes, the nodes it leaves unread and the inputs of the model it leaves out, and the one of a read of
 // the providers that is not followed (SPEC-0006, P20). The Clusters are said in the place of the tree while the page
-// shows none; a refresh of them that failed and left the tree there, `treeShown`, is said above it.
+// shows none; a refresh of them that failed and left the tree there, `treeShown`, is said above it. The events that were
+// read, and whose watch the cluster refused, have a notice of their own in the place of that of their kind,
+// `eventsRefusal` (SPEC-0017, P12), since their store tells no reducer of it.
 export function treeNotices(
   state: ReadsState,
   kinds: readonly (KindDescriptor & { readonly key: string })[],
   providers?: ProvidersObjects,
   treeShown = false,
+  eventsRefusal?: ReadFailure,
 ): Notice[] {
   const once = readOnceAt(providers);
   const noticeOf = (descriptor: KindDescriptor & { readonly key: string }): Notice | undefined => {
     const reads = kindOf(state, descriptor.key);
 
+    if (descriptor.feeds === "events") {
+      return contextNotice(descriptor, reads, treeLines(descriptor)) ?? eventsNotFollowed(reads, eventsRefusal);
+    }
     if (descriptor.feeds !== "rows") return contextNotice(descriptor, reads, treeLines(descriptor));
     if (!treeShown || reads.refreshHold === undefined) return undefined;
     return contextNotice(descriptor, reads, [CLUSTER_OF_THE_TREE_KEPT]);
