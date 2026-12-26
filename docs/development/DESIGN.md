@@ -1182,6 +1182,15 @@ variable (SPEC-0006, P4, P16).
   object, the mark is Controller not available, and a controller that the
   model does not know is a note, never a mark (SPEC-0003, P24; SPEC-0006,
   P10, P20).
+- The version of a provider is the one that its object of the Cluster API
+  Operator has installed: `v1.14.3, wanted v1.14.4` while the object asks for
+  another, higher or lower, and `Provisioning v1.14.4` while none is installed,
+  or `Provisioning` alone while none is set either. An entry of the inventory
+  with another version follows, as `inventory v1.13.2`, and the tooltip says that
+  the operator does not update it; the namespace of a provider names the entry
+  the same way. Where entries alone name the provider, the cell gives what they
+  say, with no word before it. Two values that differ carry no tone: no rule of
+  the model reads them (SPEC-0016, P2).
 - The root entry of the sidebar is "Cluster API". A page whose title would
   collide with one of the host is qualified with the word of the domain:
   "Workload Clusters" (SPEC-0004, P4), and "Management Cluster", the overview,

@@ -49,9 +49,11 @@ import {
   slicesOf,
 } from "../../common/views/overview-counts";
 import { filterButtons, filteredClusters } from "../../common/views/overview-filter";
+import { reasonsOf, shownReasons } from "../../common/views/overview-reasons";
 import {
   clustersWords,
   contractWords,
+  controllerSourceLines,
   controllerWhy,
   kindsWords,
   namespaceWords,
@@ -61,8 +63,7 @@ import {
   providersPartEnded,
   typeWords,
   versionWords,
-} from "../../common/views/overview-providers";
-import { reasonsOf, shownReasons } from "../../common/views/overview-reasons";
+} from "../../common/views/provider-rows";
 import { providersVersion } from "../../common/views/providers";
 import { countReadOf, failureOf, isListReady, listNotices, listOutcome, TIME } from "../../common/views/read-state";
 import { addressOf } from "../../common/views/tree-address";
@@ -101,8 +102,8 @@ import type { OverviewCluster, WhereCell } from "../../common/views/overview-cel
 import type { ChangeRow } from "../../common/views/overview-changes";
 import type { OverviewObject, Panel, PanelKind, PanelRead } from "../../common/views/overview-counts";
 import type { FilterButton, FilterCluster } from "../../common/views/overview-filter";
-import type { ProviderDefinitions, ProviderRow, ProvidersNotice } from "../../common/views/overview-providers";
 import type { ReasonGroup, Reasons } from "../../common/views/overview-reasons";
+import type { ProviderDefinitions, ProviderRow, ProvidersNotice } from "../../common/views/provider-rows";
 import type { ReadsState } from "../../common/views/read-state";
 import type { ClusterApi } from "../api/cluster/cluster-v1beta2";
 import type { ViewHost } from "../details/cluster-details-v1beta2";
@@ -1007,26 +1008,9 @@ function ProvidersNoticeView({ notice }: { notice: ProvidersNotice }) {
   );
 }
 
-// The source of the column Controller, for its tooltip (P10): each Deployment of the provider with its name, its
-// namespace, its `Available` and its available replicas, "no replica runs" for one that writes `Available` `True` with
-// none, its object of the operator with its health, and whether the two disagree.
-export function controllerSourceLines(row: ProviderRow): string[] {
-  return [
-    ...row.deployments.map(
-      (deployment) =>
-        `Deployment ${deployment.namespace}/${deployment.name}: Available ${deployment.available ?? "not written"}, ${deployment.availableReplicas} available ${deployment.availableReplicas === 1 ? "replica" : "replicas"}${deployment.noReplicaRuns ? ", no replica runs" : ""}`,
-    ),
-    ...(row.operator === undefined
-      ? []
-      : [
-          `${row.operator.kind} ${row.operator.name}: Ready ${row.operator.ready ?? "not written"}, ${row.operator.health}`,
-        ]),
-    ...(row.disagree ? ["The Deployments and the object of the Cluster API Operator do not agree."] : []),
-  ];
-}
-
 // The column Controller (P10): Available, or Not available, with the instant since when where the status gives one,
-// the reason of a controller that is not available, and the source; "Not known", always with why.
+// the reason of a controller that is not available, and the source, a line for each Deployment and for each object of the
+// operator, whose namespace tells apart two of one name (SPEC-0016, P1); "Not known", always with why.
 function ControllerView({ row }: { row: ProviderRow }) {
   const { controller } = row;
 
@@ -1092,9 +1076,10 @@ function Words({ text, tooltip }: { text: string; tooltip: string | readonly str
   );
 }
 
-// The providers (P10): a row for each provider, the count of its Clusters a door; the notices of the read over the
-// table (P15), each once every read that the part says has ended, in their order, so that the part says the same
-// words whatever the order in which the reads end.
+// The providers (P10): a row for each provider, the count of its Clusters a door, every cell in the words of the
+// functions that the views of the providers share, the versions and the namespaces among them (SPEC-0016, P2); the
+// notices of the read over the table (P15), each once every read that the part says has ended, in their order, so that
+// the part says the same words whatever the order in which the reads end.
 function ProvidersView({
   rows,
   notices,
@@ -1151,7 +1136,7 @@ function ProvidersView({
                   <Words {...typeWords(row)} />
                 </TableCell>
                 <TableCell className={styles.version}>
-                  <Words {...versionWords(row.version)} />
+                  <Words {...versionWords(row)} />
                 </TableCell>
                 <TableCell className={styles.namespace}>
                   <Words {...namespaceWords(row)} />

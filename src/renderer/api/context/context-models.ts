@@ -512,10 +512,10 @@ export class ProviderDeployment extends Renderer.K8sApi.LensExtensionKubeObject<
 // that `clusterctl` keeps of each provider that it installed, in the namespace of that provider, which the read of the
 // providers reads for the overview alone, for the versions, the types and the namespaces of the providers (SPEC-0006,
 // P3, P10, P20; C2). Its fields stand beside its metadata, at the top of the object, where the constructor of the host
-// copies them (SPEC-0006, H14), and the kind has no status. Of them the model types those that the overview reads,
-// written from the schema of the definition of the release, which requires none of them and gives `type` no closed set
-// of values (`providers.yaml`): the deprecated `watchedNamespace` is not read, and the type of a provider is told among
-// those of R2.87 by the functions of the views. It is not in `customResources`, since it has no page (SPEC-0004, P1).
+// copies them (SPEC-0006, H14), and the kind has no status. The model types the four of them, written from the schema of
+// the definition of the release, which requires none of them and gives `type` no closed set of values
+// (`providers.yaml`): the type of a provider is told among those of R2.87 by the functions of the views, whose rows keep
+// every field of each entry (SPEC-0016, P1). It is not in `customResources`, since it has no page (SPEC-0004, P1).
 export interface InventoryFields {
   // The name of the provider, such as `kubeadm` for the bootstrap provider of kubeadm.
   readonly providerName?: string;
@@ -523,6 +523,9 @@ export interface InventoryFields {
   readonly type?: string;
   // The version of its components that `clusterctl` installed, such as `v1.14.4`.
   readonly version?: string;
+  // The one namespace that the provider watches, deprecated by the release
+  // (cluster-api-v1.15.1:cmd/clusterctl/api/v1alpha3/provider_type.go:54-58).
+  readonly watchedNamespace?: string;
 }
 
 export class ClusterctlProvider
@@ -534,6 +537,7 @@ export class ClusterctlProvider
   declare readonly providerName?: string;
   declare readonly type?: string;
   declare readonly version?: string;
+  declare readonly watchedNamespace?: string;
 
   static readonly kind = "Provider";
   static readonly namespaced = true;
