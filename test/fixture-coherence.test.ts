@@ -8,8 +8,9 @@ import { fixtureSet, fixtureSetWithClass, STATES } from "./fixture-sets";
 import type { KubeObject } from "../e2e/scripts/fixtures.mts";
 
 // The cases of the agreement inside a fixture set (SPEC-0012, P15): sets captured from the real project, on which a
-// rule that finds something is wrong; the six sets of a managed topology, written by hand, with the words of their
-// messages; and each rule with a copy of a set that a case changes, and every line that the change gives.
+// rule that finds something is wrong; the six sets of a managed topology and the one of the IP addresses (SPEC-0015,
+// P15), written by hand, with the words of their messages; and each rule with a copy of a set that a case changes, and
+// every line that the change gives.
 
 // An object of a set, which a case changes.
 type Writable = Record<string, any>;
@@ -148,6 +149,7 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
     "topology-deferred",
     "topology-pending",
     "topology-shared-class",
+    "ip-addresses",
   ])("is whole in %s, written by hand", (state) => {
     expect(coherenceProblems(fixtureSetWithClass(state), releaseOf(state))).toEqual([]);
   });
@@ -193,6 +195,15 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
     ],
     ["topology-pending", ["* MachineDeployments NAME, NAME, NAME, ... (N more) pending upgrade to version VERSION"]],
     ["topology-shared-class", []],
+    // The words of a pool and of the providers of the claims, which the test environment does not run.
+    [
+      "ip-addresses",
+      [
+        "The range of the pool has no prefix",
+        "The address is not allocated yet",
+        "No free address in AddressPool ready",
+      ],
+    ],
   ])("says in the messages of %s the words of a captured set, but for these", (state, own) => {
     const captured = new Set(FIXTURE_STATES.filter((each) => each.capture).flatMap((each) => wordsOf(each.name)));
 
@@ -247,10 +258,27 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
 
         machine.spec.version = undefined;
         machine.status.nodeInfo = undefined;
+        machine.status.version = undefined;
       },
       [
         `MachinePool ${POOLS}-mp-0-th24z: status.versions is [{"replicas":1,"version":"v1.37.0"}], and should be undefined`,
       ],
+    ],
+    [
+      "a Machine of v1.15 that does not repeat the version of its kubelet",
+      "ip-addresses",
+      (of) => {
+        of("Machine").status.version = undefined;
+      },
+      ['Machine freelens-capi-ip-addresses-control-plane-q7m4t: status.version is undefined, and should be "v1.37.0"'],
+    ],
+    [
+      "a Machine of v1.14 that repeats it, in a field that this release has not",
+      "healthy",
+      (of) => {
+        of("Machine", `${HEALTHY}-d2lgq-zqlcx`).status.version = "v1.37.0";
+      },
+      [`Machine ${HEALTHY}-d2lgq-zqlcx: status.version is "v1.37.0", and should be undefined`],
     ],
     [
       "a KubeadmControlPlane that counts other Machines than its own, and so its Cluster",
@@ -854,6 +882,26 @@ describe("the agreement of the objects of a set (SPEC-0012, P15)", () => {
         `KubeadmControlPlane ${HEALTHY}-d2lgq: .status.conditions.0.lastTransitionTime is 2025-12-31T23:50:00Z, before`,
         `MachineSet ${HEALTHY}-md-0-m9x7h-m5gtb: .metadata.creationTimestamp is 2026-01-01T00:00:01Z, before its creation or after`,
       ],
+    ],
+    [
+      "a claim whose address is for another claim, and one whose address is not in the set",
+      "ip-addresses",
+      (of) => {
+        of("IPAddressClaim", "no-condition").status.addressRef.name = "gone";
+        of("IPAddress", "fulfilled-v6").spec.claimRef.name = "released";
+      },
+      [
+        "IPAddressClaim fulfilled-v6: its address fulfilled-v6 is for the claim released",
+        "IPAddressClaim no-condition: its address gone is not in the set",
+      ],
+    ],
+    [
+      "an address of another pool than its claim",
+      "ip-addresses",
+      (of) => {
+        of("IPAddress", "other").spec.poolRef.name = "not-ready";
+      },
+      ["IPAddress other: spec.poolRef is "],
     ],
   ])("says %s", (_what, state, change, lines) => {
     expect(linesOf(state, change)).toEqual(lines.map((line) => expect.stringContaining(line)));

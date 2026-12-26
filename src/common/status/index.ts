@@ -34,7 +34,7 @@ import {
   KUBEADM_CONTROL_PLANE_TEMPLATE_RULE,
 } from "./control-plane";
 import { isFields } from "./fields";
-import { freshnessOf } from "./freshness";
+import { freshnessOf, withOwnCluster } from "./freshness";
 import { deprecatedFailureOf, healthOf, identityOf, phaseOf, unknownHealth } from "./health";
 import { MACHINE_DRAIN_RULE_RULE, MACHINE_HEALTH_CHECK_RULE, remediationOf } from "./health-checks";
 import { MACHINE_DEPLOYMENT_RULE, MACHINE_POOL_RULE, MACHINE_RULE, MACHINE_SET_RULE } from "./machines";
@@ -57,6 +57,7 @@ import type { Tone } from "./tone";
 import type { KubeObjectData, StatusContext } from "./types";
 
 export { readContractReady, readyFieldsOf } from "./contract";
+export { CLUSTER_NAME_LABEL, claimAddress, claimClusterName } from "./ip-address-claim";
 
 export type { Activities, Activity, ActivityName, ActivityState, ActivityTone, Threshold } from "./activity";
 export type { ConditionsResult, Polarity, Weight, WeightedCondition } from "./conditions";
@@ -74,6 +75,7 @@ export type {
   Phase,
 } from "./health";
 export type { RemediationMark } from "./health-checks";
+export type { ClaimAddress } from "./ip-address-claim";
 export type { HealthTone, Tone, ToneSetter } from "./tone";
 export type * from "./types";
 
@@ -213,9 +215,10 @@ function earliest(...instants: (number | undefined)[]): number | undefined {
 
 export function statusOf(object: KubeObjectData, given: StatusContext): ObjectStatus {
   const read = objectOf(object);
-  const context = contextOf(given);
+  const inputs = contextOf(given);
   const identity = identityOf(read);
-  const { rule, known } = ruleOf(identity, context);
+  const { rule, known } = ruleOf(identity, inputs);
+  const context = withOwnCluster(rule, read, inputs);
   const conditions: ConditionsResult = rule.hasStatus
     ? readConditions(read, conditionsKindOf(rule), context)
     : { state: "read", conditions: [], notes: [] };

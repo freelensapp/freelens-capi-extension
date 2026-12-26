@@ -25,8 +25,8 @@
 //   of the book names a condition of it, and a template of a provider has no status (P16).
 
 import { conditionOf, upgradeSettled } from "./conditions";
-import { fieldOf, readFields, readText, UNREADABLE } from "./fields";
 import { everyOtherCondition, noStatusRule, summaryHealth, summaryTypeOf, unknownHealth, wordOf } from "./health";
+import { claimAddress } from "./ip-address-claim";
 
 import type { WeightedCondition } from "./conditions";
 import type { Health, HealthInput, HealthOutcome, Issue, KindRule, Note, PauseRequest } from "./health";
@@ -37,16 +37,14 @@ function ipAddressClaimHealth(input: HealthInput): HealthOutcome {
     return { health: summaryHealth(input.conditions, "Ready", () => false), notes: [] };
   }
 
-  const reference = readFields(fieldOf(input.status, "addressRef"));
-  const name = readText(fieldOf(reference, "name"));
-  const address = name === UNREADABLE || name === "" ? undefined : name;
+  // An address that cannot be read is noted by the activity of the claim, which reads it with a `Ready` too.
+  const address = claimAddress(input.object).name;
   const restsOn = { form: "address", address } as const;
-  const notes: Note[] = [];
 
-  if (reference === UNREADABLE) notes.push({ code: "field-unreadable", field: "status.addressRef" });
-  if (name === UNREADABLE) notes.push({ code: "field-unreadable", field: "status.addressRef.name" });
-
-  return { health: address === undefined ? unknownHealth(restsOn) : { health: "Healthy", restsOn, issues: [] }, notes };
+  return {
+    health: address === undefined ? unknownHealth(restsOn) : { health: "Healthy", restsOn, issues: [] },
+    notes: [],
+  };
 }
 
 export const IP_ADDRESS_CLAIM_RULE: KindRule = {

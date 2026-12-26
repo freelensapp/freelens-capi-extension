@@ -1,0 +1,8 @@
+apiVersion: ipam.test-environment.freelens.app/v1alpha1
+kind: PrefixPool
+metadata:
+  creationTimestamp: "2025-12-31T23:15:00Z"
+  name: unreported
+  namespace: freelens-capi-ip-addresses
+spec:
+  prefix: fd00:10:10::/64

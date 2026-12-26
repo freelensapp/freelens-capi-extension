@@ -164,6 +164,37 @@ describe("Paused", () => {
     });
   });
 
+  it("is read for an IPAddressClaim that names its Cluster by the label alone (SPEC-0015, P5)", () => {
+    const labelled = withMetadata(withSpec(ipAddressClaim, { clusterName: undefined }), {
+      labels: { "cluster.x-k8s.io/cluster-name": "freelens-capi-healthy" },
+    });
+    const context = (cluster?: KubeObjectData) => contextOf({ cluster: cluster as never, provider: "ipam-test" });
+
+    expect(causesOf(labelled, context(pausedCluster))).toContain("Paused");
+    expect(causesOf(labelled, context(withMetadata(healthy.cluster, { annotations: pausedByAnnotation })))).toContain(
+      "Paused",
+    );
+    expect(causesOf(labelled, context(healthy.cluster))).not.toContain("Paused");
+    expect(notesOf(labelled, context())).toContainEqual({ code: "input-not-given", input: "cluster" });
+  });
+
+  it("is not read for an IPAddressClaim from a Cluster that its label names and its field does not (SPEC-0015, P5)", () => {
+    const claimOf = (clusterName: unknown) =>
+      withMetadata(withSpec(ipAddressClaim, { clusterName }), {
+        labels: { "cluster.x-k8s.io/cluster-name": "freelens-capi-healthy" },
+      });
+    const context = contextOf({ cluster: pausedCluster as never, provider: "ipam-test" });
+    const notGiven = { code: "input-not-given", input: "cluster" };
+
+    expect(causesOf(claimOf("another"), context)).not.toContain("Paused");
+    expect(notesOf(claimOf("another"), context)).toContainEqual(notGiven);
+    // The same claim with one name, and with a field that is not text, which cannot be compared.
+    for (const clusterName of ["freelens-capi-healthy", undefined, 5]) {
+      expect(causesOf(claimOf(clusterName), context), String(clusterName)).toContain("Paused");
+      expect(notesOf(claimOf(clusterName), context), String(clusterName)).not.toContainEqual(notGiven);
+    }
+  });
+
   it("is read for an IPAddressClaim from the annotation of its Cluster, and not from its own", () => {
     const context = (cluster: KubeObjectData) => contextOf({ cluster: cluster as never, provider: "ipam-test" });
     const annotatedCluster = withMetadata(healthy.cluster, { annotations: pausedByAnnotation });

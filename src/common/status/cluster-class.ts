@@ -10,10 +10,10 @@
 //   it is Degraded from `RefVersionsUpToDate` and from a condition of a third party (R2.33, R2.34, H1). An older
 //   generation is a mark, which says that the topology of its Clusters is not reconciled until the class is: the
 //   project counts such a class as not reconciled, and its Clusters carry the failure in their own health (P8).
-// - ExtensionConfig: `Discovered` sums it up, and only a condition of a third party makes it Degraded (R2.37, H1). It
-//   writes no status while `RuntimeSDK` is off, while the registry warms up or while its CA cannot be injected, and
-//   `Discovered` keeps its last value meanwhile, which nothing marks, since the feature gates are not read (A10). The
-//   generation of `Discovered` marks a change of its spec not yet observed.
+// - ExtensionConfig: `Discovered` sums it up, and only a condition of a third party makes it Degraded (R2.37, H1). Its
+//   `Discovered` keeps its last value while `RuntimeSDK` is off, which nothing marks, since the feature gates are not
+//   read (A10), and while its CA cannot be injected, which freshness.ts marks when the object holds no bundle
+//   (SPEC-0015, P12). The generation of `Discovered` marks a change of its spec not yet observed.
 //
 // Both honour only their own annotation of pause (P19; SPEC-0001, R2.3).
 

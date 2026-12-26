@@ -562,3 +562,9 @@ export const CONTROL_PLANE_MEMBER_WORDS = {
   noMachines: "0 Machines",
   counted: "The Machines that this control plane controls, by their owner references.",
 } as const;
+
+// The sentence of the mark CA not injected of an ExtensionConfig, with the Secret as its annotation names it
+// (SPEC-0015, P12).
+export function caNotInjectedSentence(secret: string): string {
+  return `The controller runs no discovery until it can copy the CA from the Secret ${secret}`;
+}

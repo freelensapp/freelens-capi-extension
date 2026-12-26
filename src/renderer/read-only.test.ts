@@ -16,8 +16,10 @@
 // the MachineDeployments names no such kind for a list either, and takes the references of a MachineDeployment through
 // the one function that leaves it out. The page of the control planes is held to the same rule (SPEC-0011, P13). And the
 // "Safety" of SPEC-0017: one module names the API, the store or the model of the Events of the host, `events-read.ts`,
-// and one reads what an Event says, `events.ts` of the views, which gives no message but through `shownMessage`. The
-// test reads the files with the modules of Node, which tests may import (AGENTS.md, "Biome").
+// and one reads what an Event says, `events.ts` of the views, which gives no message but through `shownMessage`. And the
+// endpoint and the settings of an ExtensionConfig of SPEC-0015 (P14), which one parser names, `extension-config.ts`,
+// checked in the two folders of the model too. The test reads the files with the modules of Node, which tests may import
+// (AGENTS.md, "Biome").
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -96,6 +98,33 @@ const VARIABLE_FIELD = new RegExp(
   ].join("|"),
 );
 const NAMES_MODULE = join("common", "views", "variable-names.ts");
+
+// The endpoint and the settings of an ExtensionConfig can hold a credential, in a URL, a path or a value (SPEC-0015,
+// P14): one module names the two fields, `extension-config.ts`, matched as the variables above are, but for a quoted
+// name, found wherever it stands, since the model and its parsers read a field with `fieldOf`. In that module nothing
+// walks the values of a record, none of the parts of a URL that no view may show is named, nothing writes a whole URL or
+// a text into another, and nothing throws, since the message of an error can quote a text.
+const EXTENSION_NAMES = "clientConfig|settings";
+const EXTENSION_FIELD = new RegExp(
+  [
+    `(?:\\?\\.|\\.)\\s*(?:${EXTENSION_NAMES})\\b`,
+    `\\b(?:${EXTENSION_NAMES})\\s*\\??\\s*:`,
+    `[{,]\\s*(?:${EXTENSION_NAMES})\\s*[,}=]`,
+    `["'\`](?:${EXTENSION_NAMES})["'\`]`,
+  ].join("|"),
+);
+const EXTENSION_MODULE = join("common", "parsers", "extension-config.ts");
+const EXTENSION_FOLDERS = [...FOLDERS, join(SOURCES, "common", "status"), join(SOURCES, "common", "parsers")];
+const HIDDEN_PART = new RegExp(
+  [
+    "\\bObject\\s*\\.\\s*(?:entries|values)\\b",
+    "\\b(?:username|password|search|searchParams|hash|href|console|throw)\\b",
+    "\\b(?:toString|toJSON|stringify|String)\\b",
+    // A template literal with a value in it, and a text joined to a value.
+    "\\$\\{",
+    "[\"'`]\\s*\\+|\\+\\s*[\"'`]",
+  ].join("|"),
+);
 
 // The members that the code of that module may name, the closed list of SPEC-0012, P1: the fields on the way to the
 // lists, the names, and the members that are a boolean, a word of a closed set or a name alone. Any other name fails the
@@ -585,6 +614,23 @@ describe("the variables and the patches, read for their names alone (SPEC-0005, 
     const called = membersOf(modules.find((each) => each.name === NAMES_MODULE)?.source ?? "");
 
     expect([...LANGUAGE_MEMBERS].filter((name) => !called.includes(name))).toEqual([]);
+  });
+});
+
+describe("the endpoint and the settings of an ExtensionConfig (SPEC-0015, P14)", () => {
+  const modules = EXTENSION_FOLDERS.flatMap(modulesOf);
+
+  it("are named by extension-config.ts alone, in the views and in the model", () => {
+    const naming = modules.filter((module) => EXTENSION_FIELD.test(codeOf(module.source))).map((module) => module.name);
+
+    expect(modules.map((module) => module.name)).toContain(join("common", "status", "freshness.ts"));
+    expect(naming).toEqual([EXTENSION_MODULE]);
+  });
+
+  it("are read there with no walk of a value, no hidden part of a URL, no text of a whole one, no error and no log", () => {
+    const module = modules.find((each) => each.name === EXTENSION_MODULE);
+
+    expect(codeOf(module?.source ?? "href")).not.toMatch(HIDDEN_PART);
   });
 });
 
@@ -1139,6 +1185,49 @@ describe("the patterns of the check, each on a line written for it", () => {
     ["const overridesApplied = 0;"],
   ])("finds no read or declaration of the variables or the patches in a name that holds the word: %s", (line) => {
     expect(VARIABLE_FIELD.test(line)).toBe(false);
+  });
+
+  it.each([
+    ["const url = extension.spec.clientConfig.url;"],
+    ["const all = spec?.settings ?? {};"],
+    ['const config = spec["clientConfig"];'],
+    ["const { settings } = spec;"],
+    ["const { clientConfig: endpoint } = spec;"],
+    ["const { settings = {} } = spec;"],
+    ["interface ExtensionConfigSpec { settings?: Record<string, string> }"],
+    ['const endpoint = readFields(fieldOf(spec, "clientConfig"));'],
+  ])("finds a read or a declaration of the endpoint or the settings of an ExtensionConfig in %s", (line) => {
+    expect(EXTENSION_FIELD.test(line)).toBe(true);
+  });
+
+  it.each([
+    ['const settings = readFields(fieldOf(spec, "checks"));'],
+    ["if (settings === UNREADABLE) return;"],
+    ["const keys = settingKeysOf(extension);"],
+    ["const clientConfigured = true;"],
+  ])("finds none in a name of another thing, or in one that holds the word: %s", (line) => {
+    expect(EXTENSION_FIELD.test(line)).toBe(false);
+  });
+
+  it.each([
+    ["for (const [key, value] of Object.entries(record)) {"],
+    ["const texts = Object.values(record);"],
+    ["const user = url.username;"],
+    ["const { password } = url;"],
+    ["const query = url.search + url.searchParams;"],
+    ["return url.hash;"],
+    ["return url.href;"],
+    ["console.error(error);"],
+    ["const whole = `${url}`;"],
+    ["const whole = JSON.stringify(url);"],
+    ["const whole = url.toString();"],
+    ["const whole = url.toJSON();"],
+    ["const whole = String(url);"],
+    ['const whole = url + "";'],
+    ['const whole = "at " + url;'],
+    ["throw new Error(text);"],
+  ])("finds a value, a hidden part of a URL, a whole URL, an error or a log in %s", (line) => {
+    expect(codeOf(line)).toMatch(HIDDEN_PART);
   });
 
   it.each([

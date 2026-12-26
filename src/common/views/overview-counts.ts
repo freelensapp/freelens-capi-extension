@@ -21,6 +21,7 @@
 //   and the passes, in which a change that comes during a pass is folded into one more pass after it ends, at most one
 //   waiting, and never restarts one.
 
+import { CLUSTER_NAME_LABEL } from "../status/index";
 import { fieldsOf, labelOf, nameOf, namespaceOf, textOf } from "./objects";
 
 import type { Activity, KubeObjectData, ObjectStatus } from "../status/index";
@@ -251,8 +252,6 @@ export function panelOf(kind: PanelKind, objects: readonly OverviewObject[], rea
 }
 
 // The objects that the panels count
-
-const CLUSTER_NAME_LABEL = "cluster.x-k8s.io/cluster-name";
 
 // The id of a Cluster, `<namespace>/<name>`.
 export function clusterIdOf(cluster: KubeObjectData): string {
