@@ -134,6 +134,56 @@ export const REPLICA_WORDS = {
   versionsNotWritten: "status.versions is not written",
 } as const;
 
+// The words of the section Topology of the details of a Cluster (SPEC-0012, P11, P12, "Words"; DESIGN.md, "Words"): why
+// its class shows no health; the versions that the class allows; the headline of an upgrade that the model does not
+// report, and an empty plan; the step and the concurrency; what a part says of its object, of its version, of the
+// annotations of its entry, of the entry that holds it and of the class that the control plane does not name; and the
+// states of a stage. "Not read." and "not set by the topology" are those of the kinds with replicas, above.
+export const TOPOLOGY_WORDS = {
+  classNotFound: (namespace: string) => `Not found in ${namespace}, which the view read`,
+  classOutside: (namespace: string) => `This view does not read the ClusterClasses of the namespace ${namespace}.`,
+  classNotRead: (namespace: string) => `The ClusterClasses of the namespace ${namespace} could not be read.`,
+  allowed: "allowed by the class:",
+  asked: "(asked)",
+  notReported: "Not reported as upgrading",
+  upgradeUnreadNote:
+    "Whether a Cluster is upgrading is read from its condition TopologyReconciled, which does not say it here: the row Reconciled shows what is there.",
+  none: "none",
+  planNote:
+    "The topology controller writes these versions again at each reconcile that computes its plan, and keeps them as they were at one that does not. For the workers it writes one list, which is the plan of the MachinePools when the Cluster has both kinds.",
+  stepAt: (version: string) => `control plane at ${version}`,
+  concurrencyNote:
+    "How many MachineDeployments, and how many MachinePools, the Cluster lets upgrade at once, each kind counted apart.",
+  noObject: "no object yet",
+  noClassNote: "The control plane of a topology names no class: a ClusterClass defines one control plane.",
+  pinnedAt: (version: string) => `pinned at ${version}`,
+  heldBy: (entry: string) => `held by ${entry}`,
+  // Its colon is written by the view: the check of Safety takes the name with a colon after it for a declaration of the
+  // overrides (`src/renderer/read-only.test.ts`; SPEC-0012, P1).
+  overriding: "overrides",
+  notSet: "Not set:",
+  notSetNote:
+    "The variables that the ClusterClass defines and the Cluster does not set, by the names of its spec and of its status together.",
+  deferUpgrade: "defer-upgrade",
+  deferUpgradeNote:
+    "topology.cluster.x-k8s.io/defer-upgrade asks the topology controller to leave this entry at its version.",
+  holdSequence: "hold-upgrade-sequence",
+  holdSequenceNote: (kind: "MachineDeployment" | "MachinePool") =>
+    `topology.cluster.x-k8s.io/hold-upgrade-sequence asks the topology controller to leave this entry, and the ${kind} entries after it, at their version. It holds no entry of the other kind.`,
+  done: MACHINE_DETAIL_WORDS.done,
+  inProgress: MACHINE_DETAIL_WORDS.inProgress,
+  notYet: MACHINE_DETAIL_WORDS.notYet,
+  atStep: (version: string) => `at the step ${version}`,
+  inProgressNote: {
+    MachineDeployment:
+      "Its status.versions holds a version other than the one it asks. Cluster API decides from its Machines whether it is upgrading, and this list can lag behind them.",
+    MachinePool:
+      "Its status.versions holds a version other than the one it asks. Cluster API decides from the Nodes that its status names whether it is upgrading, and from no Machine.",
+  },
+  notYetNote:
+    "The topology controller upgrades as many MachineDeployments, and as many MachinePools, at once as the annotation topology.cluster.x-k8s.io/upgrade-concurrency of the Cluster says, and one of each kind where the Cluster does not set it, at Cluster API v1.14.4.",
+} as const;
+
 // The words of the view of the MachineDeployments (SPEC-0009, "Words"; DESIGN.md, "Words"): the column Up to date (P2);
 // "Current MachineSet", over the message of its Scaling up in the tooltip of that column (P2) and under the MachineSets
 // of the details (P9); "paused by spec.paused" (P6, P9); and the tooltip of the Condition of a MachineDeployment that is

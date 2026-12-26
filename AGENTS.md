@@ -333,7 +333,9 @@ src/
                                  #   list of the Machines is filtered (owner-address.ts; SPEC-0010, P3), the
                                  #   state and the sections of the details, those of a Machine in machine-details.ts
                                  #   (SPEC-0008, P1, P5, P6), those of a MachinePool in machine-pool-details.ts
-                                 #   (SPEC-0010, P1), what the two share in reference-sections.ts and the rows of
+                                 #   (SPEC-0010, P1), the section Topology of a Cluster with the stages of its upgrade
+                                 #   in cluster-topology.ts (SPEC-0012, P11, P12), what a Machine and a MachinePool
+                                 #   share in reference-sections.ts and the rows of
                                  #   every kind with replicas in replica-sections.ts (SPEC-0010, P2), and the tree of a
                                  #   Cluster, its rows, its
                                  #   address, its cells, its keys, the details of its nodes, the annotations that they
@@ -782,11 +784,13 @@ A new kind, or a new version of a kind, takes the same set of files as
      and `KubeadmControlPlaneRolloutBeforeSpec`, named as their Go structs and
      typed with that field alone (SPEC-0008, P5; SPEC-0004, "Safety"). No model
      types a field that holds what a variable is set to, the model of a
-     Cluster included: the variables of a topology and of its parts, and the
-     variables and the patches of a ClusterClass, whose names one function of
-     `src/common/views/` reads, and whose names the check of Safety finds
-     nowhere else, read or declared (SPEC-0005, "Notes and deviations", the
-     names of the variables and of the patches).
+     Cluster included: the variables of a topology and the overrides of its
+     parts, and the variables and the patches of a ClusterClass, whose names
+     one module of `src/common/views/` reads, `variable-names.ts`, and whose
+     names the check of Safety finds nowhere else, read or declared, a comment
+     and a text included: "overrides:" in either fails it (SPEC-0005, "Notes
+     and deviations", the names of the variables and of the patches; SPEC-0012,
+     P1).
    - A field is optional in the interface when the CRD does not require it.
      `controller-gen` decides that from the markers, not from the `json` tag:
      `+required` (or `+kubebuilder:validation:Required`) makes the field
