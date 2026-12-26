@@ -9,11 +9,11 @@
 // of the Node and the versions are facts of the spec and the status of the Machine, not states, and the words are those
 // of the project as written (SPEC-0008, "Words"), never reworded.
 
-import { activityCell, healthCell, statusCell } from "./cluster-cells";
+import { activityCell, conditionOf, healthCell, statusCell } from "./cluster-cells";
 import { fieldsOf, nameOf, textOf } from "./objects";
 import { MACHINE_WORDS } from "./words";
 
-import type { ConditionsResult, KubeObjectData, MachineObject, ObjectStatus, WeightedCondition } from "../status/index";
+import type { ConditionsResult, KubeObjectData, MachineObject, ObjectStatus } from "../status/index";
 import type { ActivityCell, HealthCell, Mark, StatusCell } from "./cluster-cells";
 import type { MachineClusterInput, MachineRow } from "./context";
 
@@ -58,24 +58,34 @@ export interface ClusterCell {
   readonly sort: readonly [string, string, string];
 }
 
-// Why the Cluster that an object names is text and no link (SPEC-0004, P18; SPEC-0008, "The list", Cluster), from how
-// the context gives that Cluster; undefined for a Cluster that the view read. The lists of the Machines and of the
-// MachinePools share it (SPEC-0010, "The list", Cluster).
-export function clusterLinkWords(cluster: MachineClusterInput, name: string, namespace: string): string | undefined {
-  switch (cluster) {
+// Why an object of Cluster API that another names in its namespace is text and no link (SPEC-0004, P18), by the kind
+// and its plural, from how the context gives that object: the Cluster of an object (SPEC-0008, "The list", Cluster),
+// and the MachineDeployment of a MachineSet (SPEC-0009, P4, P11).
+export function referenceWords(
+  kind: string,
+  noun: string,
+  state: Exclude<MachineClusterInput, object>,
+  name: string,
+  namespace: string,
+): string {
+  switch (state) {
     case "pending":
-      return "The Clusters of this namespace are still loading.";
+      return `The ${noun} of this namespace are still loading.`;
     case "held":
-      return "The Clusters of this namespace could not be read, and are held back until a load of them ends well.";
+      return `The ${noun} of this namespace could not be read, and are held back until a load of them ends well.`;
     case "not-read":
-      return `The Clusters of the namespace ${namespace} are not read: it is not selected in the namespace filter.`;
+      return `The ${noun} of the namespace ${namespace} are not read: it is not selected in the namespace filter.`;
     case "not-found":
-      return `No Cluster named ${name} in the namespace ${namespace}, which was read.`;
+      return `No ${kind} named ${name} in the namespace ${namespace}, which was read.`;
     case "not-served":
-      return "This cluster serves no Cluster at cluster.x-k8s.io/v1beta2.";
-    default:
-      return undefined;
+      return `This cluster serves no ${kind} at cluster.x-k8s.io/v1beta2.`;
   }
+}
+
+// The same words of the Cluster that an object names; undefined for a Cluster that the view read. The lists of the
+// Machines and of the kinds with replicas share it (SPEC-0009, "The lists", Cluster; SPEC-0010, "The list", Cluster).
+export function clusterLinkWords(cluster: MachineClusterInput, name: string, namespace: string): string | undefined {
+  return typeof cluster === "object" ? undefined : referenceWords("Cluster", "Clusters", cluster, name, namespace);
 }
 
 export function clusterCell(row: MachineRow): ClusterCell {
@@ -95,10 +105,6 @@ export function clusterCell(row: MachineRow): ClusterCell {
         : clusterLinkWords(row.cluster, name, namespace),
     sort: [name ?? LAST, String(roleCell(machine).sort), nameOf(machine) ?? ""],
   };
-}
-
-function conditionOf(conditions: ConditionsResult, type: string): WeightedCondition | undefined {
-  return conditions.state === "read" ? conditions.conditions.find((condition) => condition.type === type) : undefined;
 }
 
 // The Node of a Machine (SPEC-0008, "The list", Node): `status.nodeRef.name`; with the mark Gone once the Node was

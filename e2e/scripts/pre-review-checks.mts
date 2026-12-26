@@ -474,6 +474,7 @@ export function opensOf(value: string): { readonly what: string; readonly target
 const LISTS_OF_A_CLUSTER: ReadonlyMap<string, string> = new Map([
   ["machines", "Machines"],
   ["machine-deployments", "MachineDeployments"],
+  ["machine-sets", "MachineSets"],
   ["machine-pools", "MachinePools"],
 ]);
 

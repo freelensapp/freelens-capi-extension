@@ -16,7 +16,7 @@ import { activityCell, healthCell, statusCell as summaryCell } from "./cluster-c
 import { clusterLinkWords } from "./machine-cells";
 import { fieldsOf, labelOf, nameOf, namespaceOf, textOf } from "./objects";
 import { isKubeadmControlPlane } from "./references";
-import { noVersionWords, setByAnswers, TOPOLOGY_OWNED, versionCellOf } from "./replica-cells";
+import { LAST, noVersionWords, setByAnswers, TOPOLOGY_OWNED, versionCellOf } from "./replica-cells";
 import { controlPlaneNodeUnit, replicaCounters, replicasOf } from "./tree-cells";
 import { CONTROL_PLANE_WORDS, MACHINE_POOL_WORDS, REPLICA_WORDS } from "./words";
 
@@ -24,9 +24,6 @@ import type { ObjectStatus } from "../status/index";
 import type { ActivityCell, HealthCell, StatusCell } from "./cluster-cells";
 import type { ControlPlaneRow } from "./context";
 import type { ObjectVersions, ReplicasAnswer, ReplicasSetBy, ReplicaVersionCell } from "./replica-cells";
-
-// A name that sorts after every name, for a control plane that no Cluster read names ("The list", Cluster).
-const LAST = "\uffff";
 
 // The Cluster of a control plane (P2): the Cluster that names it, a link to its details, with the names of the others
 // that name it in the tooltip; else the value of the label of the name of its Cluster as text, or N/A with no such
@@ -256,7 +253,7 @@ export function conditionCell({ kind, status, controllersReadOnce }: ControlPlan
   const issues = [...new Set(weighing.flatMap((issue) => (issue.form === "condition" ? [issue.type] : [])))];
 
   if (cell.none === "deleting") {
-    return { ...cell, tooltip: [CONTROL_PLANE_WORDS.deleting(kind), ...deletionLines(status)], issues };
+    return { ...cell, tooltip: [REPLICA_WORDS.deleting(kind), ...deletionLines(status)], issues };
   }
   return {
     ...cell,

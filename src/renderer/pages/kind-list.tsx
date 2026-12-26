@@ -3,10 +3,10 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// What the lists of the kinds of a Cluster share, the page of the Machines (SPEC-0008), that of the MachineDeployments
-// (SPEC-0009), that of the MachinePools (SPEC-0010), that of the control planes of every provider (SPEC-0011) and that of
-// the ClusterClasses (SPEC-0012), in one place, so that a change of one of these rules is made once (SPEC-0010, "Notes
-// and deviations"):
+// What the lists of the kinds of a Cluster share, the page of the Machines (SPEC-0008), those of the MachineDeployments
+// and of the MachineSets (SPEC-0009), that of the MachinePools (SPEC-0010), that of the control planes of every
+// provider (SPEC-0011) and that of the ClusterClasses (SPEC-0012), in one place, so that a change of one of these rules
+// is made once (SPEC-0010, "Notes and deviations"):
 //
 // - Around the rows, the head of a column, whether the cluster serves a kind, from the registry of the host and its
 //   store of definitions, with the state that the page shows before its list (SPEC-0004, P20), the chip of a filter,
@@ -15,14 +15,15 @@
 //   deviations", the words of the Empty state; SPEC-0009, P15).
 // - Behind the rows, the model of a list, which keeps its reads and the indexes of its context for the mount of its page,
 //   and what the page does with those reads from its effects.
-// - In the rows, the cells that the lists draw alike: the Cluster, but for a ClusterClass, which is of none, the
-//   activities, the health and the headline of the status; the Status of a MachinePool is a cell of its own (SPEC-0010,
-//   "The list").
+// - In the rows, the cells that the lists draw alike: an object that the row names, the Cluster among them, but for a
+//   ClusterClass, which is of none, the activities, the health, the headline of the status, and a text with the lines
+//   of its tooltip; the Status of a MachinePool is a cell of its own (SPEC-0010, "The list").
 //
 // Each takes the kind, the noun and the prefix of the test ids of its page, and the class names of the stylesheet of its
 // page, which keeps the rules, but those of the chip, which every page draws alike: `filter-chip.module.scss` has them.
 // Which objects are of a Cluster, and which Clusters of a ClusterClass, `src/common/views/cluster-filter.ts` says. The
-// page of the Clusters (SPEC-0004) takes the chip and the customizer of the header from here (SPEC-0012, P4).
+// page of the Clusters (SPEC-0004) takes the chip and the customizer of the header from here (SPEC-0012, P4). The two
+// pages of SPEC-0009 share the whole body of their list, `replica-list.tsx`, over this module.
 
 import { Renderer } from "@freelensapp/extensions";
 import { computed } from "mobx";
@@ -422,27 +423,27 @@ export function useKindListReads(
 
 // The cells below take in `cellTestId` the prefix of the test ids of the cells of a row, such as `capi-machine`.
 
-// The Cluster of an object (SPEC-0008, "The list", Cluster): a link to its details on the page of the Clusters when
-// the view read it (SPEC-0004, P6), else text, with why in the tooltip (SPEC-0004, P18). With no tooltip the host gives
-// the cell its own text, whole.
-export function ClusterCellView({
+// An object that a row names: a link to its details when the view read it, whose click stops at it, so that the row
+// does not open its own (SPEC-0004, P6), else text, with why in the tooltip (SPEC-0004, P18). With no tooltip the host
+// gives the cell its own text, whole.
+export function ReferenceCellView({
   cell,
   open,
-  cellTestId,
+  testId,
   classes,
 }: {
   cell: { readonly text: string; readonly link: boolean; readonly tooltip: ReactElement | string | undefined };
   open: () => void;
-  cellTestId: string;
+  testId: string;
   classes: { readonly nameButton: string; readonly link: string };
 }) {
   return (
-    <WithTooltip tooltip={cell.tooltip} expandable={false} data-testid={`${cellTestId}-cluster`}>
+    <WithTooltip tooltip={cell.tooltip} expandable={false} data-testid={testId}>
       {cell.link ? (
         <button
           type="button"
           className={`${classes.nameButton} ${classes.link}`}
-          data-testid={`${cellTestId}-cluster-link`}
+          data-testid={`${testId}-link`}
           onClick={(event) => {
             event.stopPropagation();
             open();
@@ -457,6 +458,14 @@ export function ClusterCellView({
   );
 }
 
+// The Cluster of an object (SPEC-0008, "The list", Cluster), a reference to the page of the Clusters.
+export function ClusterCellView({
+  cellTestId,
+  ...cell
+}: { cellTestId: string } & Omit<Parameters<typeof ReferenceCellView>[0], "testId">) {
+  return <ReferenceCellView {...cell} testId={`${cellTestId}-cluster`} />;
+}
+
 // The lines of a tooltip, each on a line of its own.
 export function TooltipLines({ lines }: { lines: readonly string[] }) {
   return (
@@ -465,6 +474,35 @@ export function TooltipLines({ lines }: { lines: readonly string[] }) {
         <div key={`line-${index}`}>{line}</div>
       ))}
     </>
+  );
+}
+
+// A cell of one text, with lines of its own in the tooltip and no mark: the versions of the kinds with replicas and the
+// Revision of a MachineSet (SPEC-0009, P3, P4), the Kind, the Version and Initialized of a control plane (SPEC-0011,
+// "The list", P8), and the Clusters, the two references and the Workers of a ClusterClass (SPEC-0012, "The list"). A
+// list may give its text as a link, its child. With no line the host gives the cell its own text, whole.
+export function LinesCellView({
+  cell,
+  testId,
+  classes,
+  children,
+}: {
+  cell: { readonly text: string; readonly tooltip: readonly string[] };
+  testId: string;
+  classes: { readonly tooltip: string };
+  children?: ReactElement;
+}) {
+  const tooltip =
+    cell.tooltip.length === 0 ? undefined : (
+      <div className={classes.tooltip}>
+        <TooltipLines lines={cell.tooltip} />
+      </div>
+    );
+
+  return (
+    <WithTooltip tooltip={tooltip} expandable={false} data-testid={testId}>
+      {children ?? cell.text}
+    </WithTooltip>
   );
 }
 
@@ -549,9 +587,10 @@ export function MessageLines({ lines }: { lines: readonly FlatLine[] }) {
   );
 }
 
-// The Status of an object that a condition sums up: the headline of the message of that condition, else its reason,
-// with the whole message in the tooltip, each line as the project nests it (SPEC-0004, P11); N/A while the object
-// writes no such condition, with why, `none`, in the tooltip.
+// The Status of an object: the headline of the message of the condition that sums it up, else its reason, with the
+// whole message in the tooltip, each line as the project nests it (SPEC-0004, P11), and N/A while the object writes no
+// such condition, with why, `none`, in the tooltip; or, for a MachineSet, which no condition sums up, what its health
+// rests on, with its lines nested alike (SPEC-0009, "The lists", Status).
 export function HeadlineCellView({
   cell,
   none,

@@ -38,7 +38,7 @@
 //
 // What the lists of the kinds of a Cluster share is in `kind-list.tsx`: the head of a column, the four cases before the
 // list, the words of the Empty state, the customizer of the header, the model of the list and the effects of its reads,
-// and the cells of the Cluster, of the activities, of the health and of the status.
+// and the cells of the Cluster, of the activities, of the health, of the status and of one text with its lines.
 
 import { Renderer } from "@freelensapp/extensions";
 import { observer } from "mobx-react";
@@ -71,6 +71,7 @@ import {
   KindListModel,
   kindAvailability,
   kindAvailabilityWords,
+  LinesCellView,
   olderVersionWords,
   PageState,
   TooltipLines,
@@ -267,24 +268,6 @@ function ReplicasView({ cell }: { cell: ControlPlaneRowCells["replicas"] }) {
       data-testid={`${CELL_TEST_ID}-replicas`}
     >
       {cell.text}
-    </WithTooltip>
-  );
-}
-
-// A cell of one text whose tooltip is made of lines: the Kind, with its group and "externally managed", the Version,
-// with the count of each version, and Initialized (SPEC-0011, "The list"; P8).
-function LinesView({ cell, text, lines }: { cell: string; text: string; lines: readonly string[] }) {
-  return (
-    <WithTooltip
-      tooltip={
-        <div className={styles.tooltip}>
-          <TooltipLines lines={lines} />
-        </div>
-      }
-      expandable={false}
-      data-testid={`${CELL_TEST_ID}-${cell}`}
-    >
-      {text}
     </WithTooltip>
   );
 }
@@ -531,10 +514,16 @@ const ControlPlanesList = observer(({ clusterStore, details, extension }: Contro
               cellTestId={CELL_TEST_ID}
               classes={CLASSES}
             />,
-            <LinesView cell="kind" text={cells.kind.text} lines={cells.kind.tooltip} />,
+            // The Kind, with its group and "externally managed" in the tooltip, the Version, with the count of each
+            // version, and Initialized (SPEC-0011, "The list"; P8).
+            <LinesCellView cell={cells.kind} testId={`${CELL_TEST_ID}-kind`} classes={CLASSES} />,
             <ReplicasView cell={cells.replicas} />,
-            <LinesView cell="version" text={cells.version.text} lines={cells.version.tooltip} />,
-            <LinesView cell="initialized" text={cells.initialized.text} lines={[cells.initialized.tooltip]} />,
+            <LinesCellView cell={cells.version} testId={`${CELL_TEST_ID}-version`} classes={CLASSES} />,
+            <LinesCellView
+              cell={{ text: cells.initialized.text, tooltip: [cells.initialized.tooltip] }}
+              testId={`${CELL_TEST_ID}-initialized`}
+              classes={CLASSES}
+            />,
             cells.pending ? <Spinner /> : <ActivityCellView cell={cells.activity} cellTestId={CELL_TEST_ID} />,
             // After the health and its causes of stale, the types of the issues that the model returns (P9).
             cells.pending ? (

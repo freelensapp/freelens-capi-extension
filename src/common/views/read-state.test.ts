@@ -2111,6 +2111,86 @@ describe("the readiness of a list whose rows come from several kinds (SPEC-0011,
   });
 });
 
+describe("the notices of the page of the MachineSets (SPEC-0009, The states that are not the happy one, Restricted)", () => {
+  const SETS = "/apis/cluster.x-k8s.io/v1beta2/machinesets";
+  const setRows: KindDescriptor & { key: string } = {
+    key: SETS,
+    kind: "MachineSet",
+    noun: "MachineSets",
+    resource: "machinesets",
+    group: "cluster.x-k8s.io",
+    feeds: "rows",
+  };
+
+  it("say Restricted with the noun MachineSets and the permission on machinesets of cluster.x-k8s.io", () => {
+    const restricted = listNotices(
+      run([FILTER_AB, ...load(SETS, 1, ["a", "b"], [REFUSED_A, REFUSED_B])]),
+      setRows,
+      [],
+      0,
+    );
+
+    expect(restricted.inPlaceOfRows?.title).toBe(
+      "You may not list the MachineSets of the namespaces that the filter selects",
+    );
+    expect(restricted.inPlaceOfRows?.lines[0]).toBe(
+      "Listing them takes get, list and watch on machinesets of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+    );
+  });
+
+  it("say of the Clusters, of the MachineDeployments and of the Machines held back what the rows leave out, and of a template of a provider the permission alone", () => {
+    const context: (KindDescriptor & { key: string })[] = [
+      { ...clusters, feeds: "set-clusters" },
+      {
+        key: "/apis/cluster.x-k8s.io/v1beta2/machinedeployments",
+        kind: "MachineDeployment",
+        noun: "MachineDeployments",
+        resource: "machinedeployments",
+        group: "cluster.x-k8s.io",
+        feeds: "set-owners",
+      },
+      machines,
+      {
+        key: "/apis/infrastructure.cluster.x-k8s.io/v1beta2/devmachinetemplates",
+        kind: "DevMachineTemplate",
+        noun: "DevMachineTemplate objects",
+        resource: "devmachinetemplates",
+        group: "infrastructure.cluster.x-k8s.io",
+        feeds: "deployment-templates",
+      },
+    ];
+    const state = run([
+      FILTER_AB,
+      ...context.flatMap(({ key }, index) => load(key, index + 1, ["a", "b"], [REFUSED_A])),
+      ...load(SETS, 9, ["a", "b"]),
+    ]);
+    const notices = listNotices(state, setRows, context, 2);
+
+    expect(notices.overList.map((notice) => notice.title)).toEqual([
+      "The Clusters could not all be read",
+      "The MachineDeployments could not all be read",
+      "The Machines could not all be read",
+      "The DevMachineTemplate objects could not all be read",
+    ]);
+    // No topology sets the replicas of a MachineSet, so nothing is said of who sets them (P8).
+    expect(notices.overList[0].lines).toEqual([
+      "Reading them takes get, list and watch on clusters of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+      "Until they can be read, the MachineSets of those namespaces are evaluated without them, which the status model notes: their pause is not read, and the Cluster column is text.",
+    ]);
+    // No model of a MachineSet takes a MachineDeployment: two columns alone read it (P4).
+    expect(notices.overList[1].lines).toEqual([
+      "Reading them takes get, list and watch on machinedeployments of cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+      "Until they can be read, for the MachineSets of those namespaces the MachineDeployment column is text, and their revision carries no word.",
+    ]);
+    expect(notices.overList[2].lines[1]).toMatch(/^Until they can be read, the MachineSets of those namespaces /);
+    expect(notices.overList[3].lines).toEqual([
+      "Reading them takes get, list and watch on devmachinetemplates of infrastructure.cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+    ]);
+    expect(notices.notCounted).toBe(false);
+    expect(notices.inPlaceOfRows).toBeUndefined();
+  });
+});
+
 describe("how a kind was read that a view counts (SPEC-0012, P4; SPEC-0006, P4)", () => {
   const count = (events: readonly ReadEvent[]) => countReadOf(run(events), CLUSTERS);
   const NOTHING = { everyNamespace: false, namespaces: [], held: [], waiting: [], failures: [] };

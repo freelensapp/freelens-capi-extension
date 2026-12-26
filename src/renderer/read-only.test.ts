@@ -318,31 +318,26 @@ const MACHINE_POOL_READS: readonly ModulePart[] = [
   },
 ];
 
-// The rule of the KubeadmConfigTemplates for the page of the MachineDeployments (SPEC-0009, P12, "Safety"): the list of
-// the kind returns, in clear, the content of the files that the spec of each holds, so the tree alone lists it. The
-// page, what it takes of `kind-list.tsx`, its drawer with the shell and the frame that it takes, and the parts
-// of `page-stores.ts` that name its kinds and make their stores name no KubeadmConfigTemplate for a list, by its model,
-// its store, its key among the kinds of a view or its plural, its definition by its name among them, and no
-// KubeadmConfig, and take the references of a MachineDeployment through `providerTemplateReferencesOf`, which leaves the
-// KubeadmConfigTemplate out, never through the functions that `EVERY_POOL_REFERENCE` finds, which name it. The stores
-// themselves are proved by behaviour: `reads/page-stores.test.ts` and `pages/machine-deployments-page-v1beta2.test.tsx`
-// give a MachineDeployment that names a KubeadmConfigTemplate and expect no store of the kind.
+// The rule of the KubeadmConfigTemplates for the pages of the MachineDeployments and of the MachineSets (SPEC-0009,
+// P12, "Safety"): the list of the kind returns, in clear, the content of the files that the spec of each holds, so the
+// tree alone lists it. Each page, what it takes of `replica-list.tsx` and of `kind-list.tsx`, its drawer with the shell
+// and the frame that it takes, the model of its kind and the parts of `page-stores.ts` that name its kinds and make
+// their stores name no KubeadmConfigTemplate for a list, by its model, its store, its key among the kinds of a view or
+// its plural, its definition by its name among them, and no KubeadmConfig, and take the references of an object through
+// `providerTemplateReferencesOf`, which leaves the KubeadmConfigTemplate out, never through the functions that
+// `EVERY_POOL_REFERENCE` finds, which name it. The stores themselves are proved by behaviour:
+// `reads/page-stores.test.ts` and the test of each page give an object that names a KubeadmConfigTemplate and expect no
+// store of the kind.
 const KUBEADM_TEMPLATE_LIST =
   /\bKubeadmConfig(?:Template)?(?:Store)?\b|\bkubeadmConfig(?:Template)?s\b|["'`]kubeadmconfig(?:template)?s(?:["'`]|\.)/;
 const PROVIDER_TEMPLATE_REFERENCES = /\bproviderTemplateReferencesOf\s*\(/;
 
-const MACHINE_DEPLOYMENT_READS: readonly ModulePart[] = [
-  { module: join("renderer", "pages", "machine-deployments-page-v1beta2.tsx"), references: false },
+// What the two pages take alike.
+const REPLICA_LIST_READS: readonly ModulePart[] = [
+  { module: join("renderer", "pages", "replica-list.tsx"), references: false },
   { module: join("renderer", "pages", "kind-list.tsx"), references: false },
-  { module: join("renderer", "details", "machine-deployment-details-drawer.tsx"), references: false },
   { module: join("renderer", "details", "kind-details-drawer.tsx"), references: false },
   { module: join("renderer", "details", "details-drawer.tsx"), references: false },
-  {
-    module: join("renderer", "reads", "page-stores.ts"),
-    from: "export function machineDeploymentPageKinds(",
-    to: "\n}\n",
-    references: true,
-  },
   {
     module: join("renderer", "reads", "page-stores.ts"),
     from: "function providerKinds(",
@@ -351,11 +346,40 @@ const MACHINE_DEPLOYMENT_READS: readonly ModulePart[] = [
   },
 ];
 
+const MACHINE_DEPLOYMENT_READS: readonly ModulePart[] = [
+  { module: join("renderer", "pages", "machine-deployments-page-v1beta2.tsx"), references: false },
+  { module: join("renderer", "details", "machine-deployment-details-drawer.tsx"), references: false },
+  {
+    module: join("renderer", "api", "machine-deployment", "machine-deployment-v1beta2.ts"),
+    references: false,
+  },
+  {
+    module: join("renderer", "reads", "page-stores.ts"),
+    from: "export function machineDeploymentPageKinds(",
+    to: "\n}\n",
+    references: true,
+  },
+  ...REPLICA_LIST_READS,
+];
+
+const MACHINE_SET_READS: readonly ModulePart[] = [
+  { module: join("renderer", "pages", "machine-sets-page-v1beta2.tsx"), references: false },
+  { module: join("renderer", "details", "machine-set-details-drawer.tsx"), references: false },
+  { module: join("renderer", "api", "machine-set", "machine-set-v1beta2.ts"), references: false },
+  {
+    module: join("renderer", "reads", "page-stores.ts"),
+    from: "export function machineSetPageKinds(",
+    to: "\n}\n",
+    references: true,
+  },
+  ...REPLICA_LIST_READS,
+];
+
 // The same rule for the page of the control planes (SPEC-0011, P13, "Safety"), whose rows are objects of several kinds:
-// the page, its drawer, the sections of its details, with the modules of their data, and the part of `page-stores.ts`
-// that names its kinds name no KubeadmConfig kind for a list, and follow no reference of a Machine, those that the
-// sections name among them, or of a pool: the one that they follow is that of a KubeadmControlPlane to the template of
-// its infrastructure machines
+// the page, its drawer, with the module of the shell that gives it the Status section of a row, the sections of its
+// details, with the modules of their data, and the part of `page-stores.ts` that names its kinds name no KubeadmConfig
+// kind for a list, and follow no reference of a Machine, those that the sections name among them, or of a pool: the one
+// that they follow is that of a KubeadmControlPlane to the template of its infrastructure machines
 // (`controlPlaneTemplateOf`). What the page reads of another provider is what a Cluster names as its control plane, and
 // those templates, never another kind of Cluster API, which the cases of `reads/page-stores.test.ts` and of
 // `pages/control-planes-page.test.tsx` prove by behaviour. The rule on the KubeadmControlPlaneTemplates comes with the
@@ -363,6 +387,7 @@ const MACHINE_DEPLOYMENT_READS: readonly ModulePart[] = [
 const CONTROL_PLANE_READS: readonly ModulePart[] = [
   { module: join("renderer", "pages", "control-planes-page.tsx"), references: false },
   { module: join("renderer", "details", "control-plane-details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "kind-details-drawer.tsx"), references: false },
   { module: join("renderer", "details", "control-plane-details.tsx"), references: false },
   { module: join("renderer", "details", "control-plane-rollout.tsx"), references: false },
   { module: join("common", "views", "control-plane-details.ts"), references: false },
@@ -654,13 +679,13 @@ describe("the KubeadmConfigs, listed by the tree alone (SPEC-0008, Safety; decid
   );
 
   it.each(
-    MACHINE_DEPLOYMENT_READS.map((part) => [
-      `${part.module}${part.from === undefined ? "" : `, ${part.from.trim()}`}`,
-      part,
-    ]),
+    [["MachineDeployments", MACHINE_DEPLOYMENT_READS] as const, ["MachineSets", MACHINE_SET_READS] as const].flatMap(
+      ([noun, parts]) =>
+        parts.map((part) => [noun, `${part.module}${part.from === undefined ? "" : `, ${part.from.trim()}`}`, part]),
+    ),
   )(
-    "are named for a list, as their templates, nowhere in the page of the MachineDeployments (SPEC-0009, P12): %s",
-    (_name, part) => {
+    "are named for a list, as their templates, nowhere in the page of the %s (SPEC-0009, P12): %s",
+    (_noun, _name, part) => {
       const code = partOf(modules, part as ModulePart);
 
       expect(code).toBeDefined();

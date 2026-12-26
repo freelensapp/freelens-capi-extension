@@ -9,7 +9,7 @@
 // (SPEC-0003, "How a view uses it"); the templates and the classes of workers are facts of the spec. No cell and no
 // word of the search reads the variables or the patches of a class (P1, P5).
 
-import { activityCell, headlineOf, healthCell, statusCell } from "./cluster-cells";
+import { activityCell, conditionOf, headlineOf, healthCell, statusCell } from "./cluster-cells";
 import { classTemplateOf } from "./cluster-class-details";
 import { fieldsOf, listOf, nameOf, namespaceOf, textOf } from "./objects";
 import { refusalLine } from "./read-state";
@@ -246,10 +246,9 @@ function statusOfClass(row: ClusterClassRow): StatusCell {
   const { conditions, status } = row;
   const { health } = status;
   const says = (type: string): boolean => {
-    const found =
-      conditions.state === "read" ? conditions.conditions.find((condition) => condition.type === type) : undefined;
+    const message = conditionOf(conditions, type)?.parsedMessage;
 
-    return found?.parsedMessage.state === "read" && (headlineOf(found.parsedMessage) ?? "") !== "";
+    return message?.state === "read" && (headlineOf(message) ?? "") !== "";
   };
   const issues = health.health === "none" ? [] : health.issues;
   const type = ["VariablesReady", ...issues.flatMap((issue) => (issue.form === "condition" ? [issue.type] : []))].find(

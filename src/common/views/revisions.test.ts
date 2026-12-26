@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fixtureSet, ofKind } from "../../../test/fixture-sets";
-import { byRevision, isCurrent, REVISION_ANNOTATION, revisionOf } from "./revisions";
+import { byRevision, isCurrent, REVISION_ANNOTATION, revisionOf, revisionSort } from "./revisions";
 
 import type { KubeObjectData } from "../status/index";
 
@@ -132,5 +132,43 @@ describe("the order of the MachineSets (P9)", () => {
       ["freelens-capi-rolling-out-md-0-t96dp-xkg62", "1"],
     ]);
     expect(byRevision(onDelete).map((set) => revisionOf(set))).toEqual(["2", "1"]);
+  });
+});
+
+describe("the sort of the column Revision (P4, P6)", () => {
+  // As the host sorts a column in its ascending order, two numbers by their difference, from the reverse of the order.
+  const sorted = (...sets: readonly KubeObjectData[]) =>
+    names(
+      [...sets].reverse().sort((one, other) => {
+        const [a, b] = [revisionSort(one), revisionSort(other)];
+
+        return a === b ? 0 : a < b ? -1 : 1;
+      }),
+    );
+
+  it("gives the number of the revision, the highest first, so by number and never by text", () => {
+    expect(sorted(object("ten", "10"), object("nine", "9"), object("two", "2"), object("minus", "-1"))).toEqual([
+      "ten",
+      "nine",
+      "two",
+      "minus",
+    ]);
+    // A sign as the project parses it.
+    expect(revisionSort(object("plus", "+3"))).toBe(revisionSort(object("three", "3")));
+  });
+
+  it("puts those with no number last, a missing one, an empty one and a text alike", () => {
+    for (const revision of [undefined, "", "1a", "next"]) {
+      expect(revisionSort(object("none", revision))).toBe(Number.POSITIVE_INFINITY);
+    }
+    expect(sorted(object("one", "1"), object("zero", "0"), object("text", "9a"))).toEqual(["one", "zero", "text"]);
+  });
+
+  it("gives the MachineSets of the fixtures the order of the MachineSets of a MachineDeployment", () => {
+    const { sets } = rolloutOf("rollout-states", "freelens-capi-rollout-states-on-delete");
+    const own = sets.filter((set) => nameOf(set).includes("on-delete"));
+
+    expect(own).toHaveLength(2);
+    expect(sorted(...byRevision(own))).toEqual(names(byRevision(own)));
   });
 });

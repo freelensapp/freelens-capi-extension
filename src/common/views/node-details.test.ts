@@ -16,6 +16,7 @@ import {
   listedControlPlanesOf,
   machineDeploymentRowOf,
   machinePoolRowOf,
+  machineSetRowOf,
   StatusMemo,
 } from "./context";
 import { replicasSetBy } from "./control-plane-cells";
@@ -25,6 +26,7 @@ import {
   controlPlaneStatusSection,
   machineDeploymentStatusSection,
   machinePoolStatusSection,
+  machineSetStatusSection,
   machineStatusSection,
   nodeDetailsOf,
   subjectNodes,
@@ -32,10 +34,22 @@ import {
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { TreeSourceOptions } from "../../../test/tree-sources";
-import type { ClusterClassObject, KubeObjectData, MachineDeploymentObject, MachinePoolObject } from "../status/index";
+import type {
+  ClusterClassObject,
+  KubeObjectData,
+  MachineDeploymentObject,
+  MachinePoolObject,
+  MachineSetObject,
+} from "../status/index";
 import type { MessageLineView } from "./cluster-details";
 import type { ClusterTree, NodeStatus, ObjectNode, ReferenceNode } from "./cluster-tree";
-import type { ContextObjects, ControlPlaneRow, ListedControlPlane, MachineDeploymentRow } from "./context";
+import type {
+  ContextObjects,
+  ControlPlaneRow,
+  ListedControlPlane,
+  MachineDeploymentRow,
+  MachineSetRow,
+} from "./context";
 import type { ControlPlaneOfNode, Fact, MachinePoolOfNode, NodeDetails } from "./node-details";
 import type { ReadFailure } from "./read-state";
 import type { ResolvedReference } from "./references";
@@ -544,6 +558,78 @@ describe("the Status section of a MachineDeployment, from its row (SPEC-0009, Th
     expect(section.restsOn.text).toBe("Available, not written yet");
     expect(section.summary).toBeUndefined();
     expect(section.phase).toBeUndefined();
+  });
+});
+
+// The Status section of a MachineSet (SPEC-0009, "The details", Status; "Pull requests", 3), which the drawer of its
+// page shows from the row of the list, and which its node of the tree shows from the tree.
+describe("the Status section of a MachineSet, from its row (SPEC-0009, The details, Status)", () => {
+  function rowOf(objects: readonly Writable[]): MachineSetRow {
+    const source = treeSourceOf(objects as unknown as KubeObjectData[]);
+
+    return machineSetRowOf(
+      indexContext({ ...source.objects, clusters: source.clusters }),
+      named(objects, "MachineSet") as unknown as MachineSetObject,
+      CAPTURE,
+      new StatusMemo(),
+    );
+  }
+
+  it.each(["healthy", "scaling-up-held", "machine-states", "kamaji-paused", "deleting", "no-status"])(
+    "is that of its node in the tree of its Cluster, for the one of %s",
+    (state) => {
+      const objects = setOf(state);
+      const { name } = named(objects, "MachineSet").metadata;
+      const { status } = detailsOf(viewOf(objects, TREE_CLUSTERS[state]), `cluster.x-k8s.io/MachineSet/${name}`);
+
+      expect(status).toBeDefined();
+      expect(machineSetStatusSection(rowOf(objects))).toEqual(status);
+    },
+  );
+
+  it("says that the health rests on its replicas, with MachinesReady, and gives no summary and no phase", () => {
+    const section = machineSetStatusSection(rowOf(setOf("scaling-up-held")));
+
+    expect(section.pending).toBe(false);
+    expect(section.health.mark).toMatchObject({ word: "Unhealthy" });
+    expect(section.restsOn).toEqual({
+      text: "1 of 2 Machines available",
+      tooltip: [
+        { indentation: 0, text: "1 of 2 Machines available" },
+        { indentation: 0, text: "MachinesReady: True, Ready" },
+      ],
+    });
+    // A MachineSet has neither `Available` nor a phase (facts 1 and 7).
+    expect(section.summary).toBeUndefined();
+    expect(section.phase).toBeUndefined();
+    expect(section.activities.map((activity) => [activity.name, activity.since])).toEqual([
+      ["Scaling up", { state: "written", text: "2025-12-31T23:59:40Z" }],
+    ]);
+  });
+
+  it("gives no health to one that is deleting, and why, with its activity", () => {
+    const section = machineSetStatusSection(rowOf(setOf("deleting")));
+
+    expect(section.health).toMatchObject({ mark: undefined, none: "deleting" });
+    expect(section.restsOn).toEqual({
+      text: "N/A",
+      tooltip: [{ indentation: 0, text: "No health: it is deleting. The stage of its deletion is in its details." }],
+    });
+    expect(section.activities.map((activity) => activity.name)).toEqual(["Deleting"]);
+  });
+
+  it("shows the deprecated failure of the project when it wrote one", () => {
+    const objects = setOf("healthy");
+
+    // No fixture holds one: the case writes it.
+    named(objects, "MachineSet").status.deprecated = {
+      v1beta1: { failureReason: "InvalidConfiguration", failureMessage: "a template is missing" },
+    };
+    expect(machineSetStatusSection(rowOf(objects)).failure).toEqual({
+      reason: "InvalidConfiguration",
+      message: "a template is missing",
+    });
+    expect(machineSetStatusSection(rowOf(setOf("healthy"))).failure).toBeUndefined();
   });
 });
 

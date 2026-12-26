@@ -1,0 +1,175 @@
+// The page of the MachineSets (SPEC-0009, "The pages and their sidebar entries", "The lists"). The view authors
+// no color (SPEC-0009, "The theme").
+
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+// The notices over the list, above the layout (SPEC-0004, P25, P34).
+.notices {
+  flex: 0 0 auto;
+  padding: 0.5em 1em 0;
+}
+
+.list {
+  flex: 1 1 auto;
+  min-height: 0;
+
+  // The columns (SPEC-0004, P7, applied to the MachineSets). The layout of the host copies the class of each
+  // head cell to the cells of its column. Two classes of the host and two of the page outweigh the rule of the host
+  // that gives every cell its flex.
+  //
+  // Every cell is one line (kit, `docs/design.md`, "Lists"): the rows of the host have one height, and a second line
+  // runs into the next row. What does not fit is cut with an ellipsis by the badge that holds it, and its tooltip
+  // carries it whole. So is a title of the head (see below), rather than kept whole by the minimum of its column.
+  //
+  // The numbers are in em of the font of the list, 14 px, by the method of the list of the MachineDeployments
+  // (`machine-deployments-page.module.scss`), and were measured in Freelens 2.2.0 on the 41 MachineSets of the
+  // fixtures, in windows 1280, 1024 and 1600 px wide: nothing scrolls sideways in the three. In the order of the
+  // columns they are 88, 57, 87, 122, 74, 71, 71, 92, 103, 74 and 63 px at 1280 px, and 56, 35, 53, 69, 46, 42, 67, 73,
+  // 91, 53 and 63 px at 1024 px, which add up to the 902 px and, but for their rounding, to the 646 px of a list with
+  // no scrollbar. Beside a scrollbar a row has for its eleven columns 886 px, 63.3em, and 630 px, 45em: the bases add
+  // up to 63em, so that each column is at its basis or a little over it at 1280 px, and the minimums to 44.25em, so
+  // that nothing scrolls sideways at 1024 px.
+  //
+  // At 1280 px every title is whole but "Namespace" and "MachineDeployment"; at 1024 px "Namespace", "Cluster",
+  // "MachineDeployment", "Revision", "Replicas" and "Status" are cut.
+  //
+  // Every column but the Age shrinks, the columns of state less than those of the domain, down to a minimum that keeps
+  // the start of what they show (SPEC-0004, P7). There is one column more than in the list of the MachineDeployments,
+  // so the name, the Cluster and the Status have less room than theirs there.
+  :global(.Table) :global(.TableCell) {
+    white-space: nowrap;
+    overflow: hidden;
+
+    // The names of the MachineSets of one MachineDeployment share all but their last letters, and are cut at every
+    // width, whole in their tooltip: the columns MachineDeployment and Revision tell the rows apart.
+    &.name {
+      flex: 3 1 6em;
+      min-width: 4em;
+    }
+
+    // It gives its room first, twice as fast as the name: the namespace filter of the host says which namespaces the
+    // list reads.
+    &.namespace {
+      flex: 1 2 4em;
+      min-width: 2.5em;
+    }
+
+    &.cluster {
+      flex: 2 1 6em;
+      min-width: 3.75em;
+    }
+
+    // The widest basis of the list. Its title, the longest of any list of the extension, is cut at 1280 px all the
+    // same, and so is a name longer than the column, each whole in its tooltip.
+    &.machineDeployment {
+      flex: 2 1 8.5em;
+      min-width: 4em;
+    }
+
+    // The number with its word, such as "1 Current", whole at 1280 px. It gives its room as fast as the Replicas, after
+    // the namespace.
+    &.revision {
+      flex: 0.5 1.5 5.25em;
+      min-width: 3.25em;
+    }
+
+    &.replicas {
+      flex: 0.5 1.5 5em;
+      min-width: 3em;
+    }
+
+    // A version such as `v1.37.0`, which its minimum holds too: 4.75em, as in the list of the MachineDeployments.
+    // "wanted v1.37.0, reported v1.36.4" is cut, whole in the tooltip (SPEC-0009, P3).
+    &.version {
+      flex: 0.5 0.25 5em;
+      min-width: 4.75em;
+    }
+
+    &.activity {
+      flex: 1 0.5 6.5em;
+      min-width: 4.75em;
+    }
+
+    // The basis and the minimum of the list of the MachineDeployments: 7.25em holds the word of a health whole, and at
+    // 1024 px "Unhealthy" loses its last letters.
+    &.condition {
+      flex: 1 0.25 7.25em;
+      min-width: 6em;
+    }
+
+    // "2 of 2 Machines available", cut after its counts, whole in the tooltip. It takes three parts of the room of a
+    // wide window, as the name does.
+    &.status {
+      flex: 3 1 5em;
+      min-width: 3.75em;
+    }
+
+    // The compact age of the host, whole at every width: the column neither grows nor shrinks, so that the age never
+    // needs its click to expand.
+    &.age {
+      flex: 0 0 4.5em;
+      min-width: 4.5em;
+    }
+  }
+}
+
+// The titles of the head are cut as the cells are, with an ellipsis, and not kept whole: a minimum that held each
+// title would keep the columns from giving their room in a narrow window (SPEC-0004, P7). Each title is in a badge of
+// the host whose tooltip carries it whole. The host puts the title of a head cell in a box of its own, `content`
+// (table-cell.tsx:150 of Freelens at v2.2.0), an item of the flex cell that, with the minimum of a flex item, is never
+// narrower than its title, so that the cell cuts the title with no ellipsis. With no minimum the box takes the width of
+// its cell, and the badge, never wider than the box, cuts the title with its ellipsis.
+.list :global(.TableHead) :global(.TableCell) > :global(.content) {
+  min-width: 0;
+}
+
+// A state before the list, under the title of the page (SPEC-0004, P20).
+.state {
+  padding: 1em;
+}
+
+.title {
+  padding: 1em 1em 0;
+}
+
+.tooltip {
+  white-space: pre-wrap;
+  text-align: left;
+}
+
+// The name of a row, a button that opens the details, so that the keyboard reaches them (SPEC-0004, P13): it reads as
+// the text of the cell, truncated, and shows the focus with an outline of its own (below). The links of the
+// columns Cluster and MachineDeployment are the same button, which opens the details of the object on its page
+// (SPEC-0004, P6).
+.nameButton {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+// The focus of the name, which the reset of the host takes away from every element, and which the badge of the cell
+// would cut outside the box of the button: an outline in a token of the theme, drawn inside the box (kit,
+// `docs/design.md`, "Interaction and performance").
+.nameButton:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+// The links of the columns Cluster and MachineDeployment, in the color of the links of the host (SPEC-0004, P6, P18).
+.link {
+  color: var(--primary);
+}

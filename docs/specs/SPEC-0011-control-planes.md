@@ -3334,7 +3334,7 @@ milestone:
   `src/renderer/details/details-drawer.tsx`, with the metadata of the host of
   `src/renderer/details/reference-sections.tsx`. The drawer does not take the
   shell over that frame, `KindDetailsDrawer` of
-  `src/renderer/details/kind-details-drawer.tsx`, which the MachineDeployments
+  `src/renderer/details/kind-details-drawer.tsx`, which the kinds of SPEC-0009
   use: the shell takes an address `<namespace>/<name>`, and its words for an
   object that it does not show know nothing of the Cluster that names a control
   plane. The pages keep their words and their test ids. The versions of a

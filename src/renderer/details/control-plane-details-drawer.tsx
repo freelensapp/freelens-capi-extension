@@ -25,7 +25,8 @@
 // still live, since they outlive their object (SPEC-0017, P6).
 //
 // The words of a value that names none, the kind in the address and the two cases of a control plane that is gone are of
-// this page alone, so the shell of `kind-details-drawer.tsx`, whose address is `<namespace>/<name>`, does not serve it.
+// this page alone, so the shell of `kind-details-drawer.tsx`, whose address is `<namespace>/<name>`, does not serve it;
+// its Status section from a row does.
 // The title is "<Kind>: <name>" (P6).
 
 import { observer } from "mobx-react";
@@ -47,7 +48,7 @@ import { Pending, Section } from "./cluster-details-v1beta2";
 import { KubeadmControlPlaneSections } from "./control-plane-details";
 import { DetailsDrawer } from "./details-drawer";
 import { ObjectEvents } from "./events-section";
-import { NodeStatusView } from "./node-status";
+import { NO_LINKS, RowStatusView } from "./kind-details-drawer";
 import { clusterOwnerNameOf, KeptAt, MetadataView, useClock } from "./reference-sections";
 
 import type { Renderer } from "@freelensapp/extensions";
@@ -57,7 +58,6 @@ import type { ContextIndex, ControlPlaneRow, ProviderKindObjects } from "../../c
 import type { ControlPlaneDetails } from "../../common/views/control-plane-details";
 import type { ObjectAddress } from "../../common/views/details-address";
 import type { ControlPlanePageKinds, ReadKind } from "../reads/page-stores";
-import type { MessageLinks } from "./cluster-details-v1beta2";
 import type { ReplicasTarget } from "./replica-sections";
 
 const DETAILS_TEST_ID = "capi-control-plane-details";
@@ -188,14 +188,6 @@ function titleOf(address: ObjectAddress): string {
   if (address.state === "object") return `${address.kind}: ${address.name}`;
   return address.state === "invalid" ? "Control plane" : "";
 }
-
-// The names in the messages of these details open nothing yet: each is text (the links come with the fourth pull
-// request, SPEC-0011, P11, "Pull requests").
-const NO_LINKS: MessageLinks = {
-  target: () => ({ form: "text" }),
-  openCluster: () => undefined,
-  openNode: () => undefined,
-};
 
 // The words of a state with no control plane, with the test id of each. Of the sentences on an address that names none,
 // three are those of P7, as the spec writes them; the fourth, on a kind of Cluster API that a Cluster names and that is
@@ -364,12 +356,7 @@ const DrawerBody = observer(({ state, index, templates, openCluster }: BodyProps
             // A control plane of another provider, whose sections come with the seventh pull request (P14).
             <>
               <MetadataView object={object} />
-              <NodeStatusView
-                status={controlPlaneStatusSection(row)}
-                links={NO_LINKS}
-                providers={ofProviders}
-                testId="capi-details-section-status"
-              />
+              <RowStatusView section={controlPlaneStatusSection(row)} />
             </>
           ) : (
             <>

@@ -32,6 +32,15 @@ function numberOf(revision: string): bigint | undefined {
   return /^[+-]?\d+$/.test(revision) ? BigInt(revision.replace(/^\+/, "")) : undefined;
 }
 
+// What the column Revision sorts by (P4), the highest first in the ascending order of the host: the number of the
+// revision, negated, by the parser of `byRevision`, so that the list and the MachineSets of a MachineDeployment come in
+// one order; those with no number last. Two revisions past 2^53 may tie, and the name then tells them apart.
+export function revisionSort(set: KubeObjectData): number {
+  const number = numberOf(revisionOf(set));
+
+  return number === undefined ? Number.POSITIVE_INFINITY : Number(-number);
+}
+
 // The MachineSets with the highest revision first (P9), by number and never by text, those with no number last (P4),
 // then by the name, as "The lists" orders them. The creation time takes no part: MachineSets restored together have the
 // same one.

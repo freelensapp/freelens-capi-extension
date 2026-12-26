@@ -91,6 +91,23 @@ else:
   providers as the page of the Clusters does (SPEC-0006, P20); the sections of
   the details of a MachineDeployment, and the stores of the details outside the
   namespaces of the filter (SPEC-0009, P13), come with that pull request;
+- for the page of the MachineSets, through the stores of the host as the
+  dependent stores of its list, in the namespaces of the filter, what the
+  status model reads of a MachineSet, the Clusters, for its pause and the
+  Cluster of a row, the Machines that it controls, which give its activities,
+  and the MachineHealthChecks, for the threshold of their tone (SPEC-0009,
+  "What the view reads"); the MachineDeployments, which no model of a
+  MachineSet takes, for the link to the one that controls it and for its
+  revision, which tells whether the MachineSet is the current one (SPEC-0009,
+  P4); and the infrastructure machine templates and the bootstrap templates of
+  a provider that its MachineSets name, each kind at the version that the
+  contract label of its definition gives, of which the list shows nothing, for
+  the links that the details show from the fifth pull request of SPEC-0009,
+  and never a KubeadmConfigTemplate (SPEC-0009, P12). The page holds the read
+  of the providers as the page of the Clusters does (SPEC-0006, P20); the
+  sections of the details of a MachineSet, and the stores of the details
+  outside the namespaces of the filter (SPEC-0009, P13), come with that pull
+  request;
 - for the page of the MachinePools, through the stores of the host as the
   dependent stores of its list, in the namespaces of the filter, what the
   status model reads of a pool, the Clusters, for its pause, the Cluster of a

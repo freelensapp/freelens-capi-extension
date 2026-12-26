@@ -5,7 +5,7 @@
 
 // The words of the views that the closed sets of SPEC-0003 give (DESIGN.md, "Words").
 
-import type { ActivityName, ProviderRole } from "../status/index";
+import type { ActivityName, Health, ProviderRole } from "../status/index";
 import type { StageId, StageState } from "./machine-details";
 
 // The activities in the order of the closed set of SPEC-0003, "The closed sets", in which the views list them and
@@ -110,18 +110,29 @@ export const ROLE_WORDS = {
   template: "template",
 } as const satisfies Record<ProviderRole, string>;
 
+// Why an object has no health, by what the status model says of it (SPEC-0003, "Health"), in the tooltip of its N/A:
+// the words of the tree (SPEC-0005, P10, P11), which the Status of a MachineSet takes in its list (SPEC-0009, "The
+// lists").
+export const NO_HEALTH_WORDS = {
+  deleting: "No health: it is deleting. The stage of its deletion is in its details.",
+  "no status": "Its kind has no status.",
+} as const satisfies Record<Extract<Health, { health: "none" }>["because"], string>;
+
 // The words of who sets the replicas of an object that a kind with replicas shares (SPEC-0009, P8; SPEC-0010, P7,
-// "Words"): the three answers of the topology of its Cluster, and the bounds that the annotations of the object give
-// to an autoscaler, each value as written and N/A for the one that is missing, with their tooltip; a control plane,
-// which is no entry of a list of its topology, has "no topology found" in the place of the third (SPEC-0011, P8). Then
-// why a value of such an object is missing, and why no version is reported (SPEC-0009, "Notes and deviations"): at 0, in
-// the word of what its counters count, or with none while that word is pending; and past 0, the field that is not
-// written.
+// "Words"): the three answers of the topology of its Cluster, and, for a control plane, which is no entry of a list of
+// its topology, "no topology found" in the place of the third (SPEC-0011, P8); that of the MachineDeployment that
+// controls a MachineSet; and the bounds that the annotations of the object give to an autoscaler, each value as written
+// and N/A for the one that is missing, with their tooltip. Then why a value of such an object is missing, and why no
+// version is reported (SPEC-0009, "Notes and deviations"): at 0, in the word of what its counters count, or with none
+// while that word is pending; and past 0, the field that is not written. Last, the tooltip of the Condition of an object
+// that is deleting, alone while its `Deleting` has no message (SPEC-0009, "The lists", Condition), and over the reason
+// and the message of that condition for a control plane (SPEC-0011, "The list", Condition).
 export const REPLICA_WORDS = {
   setByTopology: "set by the topology of its Cluster",
   notSetByTopology: "not set by the topology",
   noTopologyEntry: "no entry of the topology found",
   noTopology: "no topology found",
+  setByOwner: "set by its MachineDeployment",
   autoscalerBounds: (min: string | undefined, max: string | undefined) =>
     `Autoscaler bounds: ${min ?? "N/A"} to ${max ?? "N/A"}`,
   autoscalerBoundsNote:
@@ -135,6 +146,7 @@ export const REPLICA_WORDS = {
     pending: "no version is reported",
   },
   versionsNotWritten: "status.versions is not written",
+  deleting: (kind: string) => `No health: the ${kind} is deleting`,
 } as const;
 
 // The words of the section Topology of the details of a Cluster (SPEC-0012, P11, P12, "Words"; DESIGN.md, "Words"): why
@@ -189,13 +201,35 @@ export const TOPOLOGY_WORDS = {
 
 // The words of the view of the MachineDeployments (SPEC-0009, "Words"; DESIGN.md, "Words"): the column Up to date (P2);
 // "Current MachineSet", over the message of its Scaling up in the tooltip of that column (P2) and under the MachineSets
-// of the details (P9); "paused by spec.paused" (P6, P9); and the tooltip of the Condition of a MachineDeployment that is
-// deleting and whose `Deleting` has no message ("The lists", Condition).
+// of the details (P9); and "paused by spec.paused" (P6, P9).
 export const MACHINE_DEPLOYMENT_WORDS = {
   upToDate: "Up to date",
   currentMachineSet: "Current MachineSet",
   rolloutPaused: "paused by spec.paused",
-  deleting: "No health: the MachineDeployment is deleting",
+} as const;
+
+// The words of the list of the MachineSets (SPEC-0009, P4, "Words"; DESIGN.md, "Words"): "Stand-alone", for a
+// MachineSet that no MachineDeployment controls, with what its tooltip says of its owners and of a label that names a
+// MachineDeployment; "Current" and "Old", what a revision is to its MachineDeployment, with the sentences of its
+// tooltip, by where the annotation is and what it holds.
+export const MACHINE_SET_WORDS = {
+  standAlone: "Stand-alone",
+  ownedByCluster: "No MachineDeployment controls it: its Cluster owns it.",
+  noOwner: "No MachineDeployment controls it: it has no owner yet.",
+  // The group of a controller that is not of Cluster API is named, since its kind may be called MachineDeployment too;
+  // the core group, that of the kinds of `v1`, has no name to say.
+  controlledBy: ({ group, kind, name }: { readonly group: string; readonly kind: string; readonly name: string }) =>
+    `No MachineDeployment controls it: ${kind} ${name}${group === "" || group === "cluster.x-k8s.io" ? "" : ` of ${group}`} does.`,
+  notControlled: "No MachineDeployment controls it.",
+  notAdopted: (name: string) =>
+    `Its label cluster.x-k8s.io/deployment-name names the MachineDeployment ${name}, which has not adopted it.`,
+  current: "Current",
+  old: "Old",
+  sameRevision: "Its MachineDeployment is at this revision.",
+  otherRevision: (revision: string) => `Its MachineDeployment is at revision ${revision}.`,
+  noRevisionOnOwner: "Its MachineDeployment carries no revision, so this MachineSet is not the current one.",
+  noRevisionOnEither:
+    "not written yet, neither here nor on its MachineDeployment: the project takes the two for equal.",
 } as const;
 
 // The words of the view of the MachinePools (SPEC-0010, "Words"; DESIGN.md, "Words"): the column Nodes; "set outside
@@ -340,7 +374,8 @@ export const MACHINE_POOL_DETAIL_WORDS = {
 // control plane that no Cluster read names, by the label of its name or with none, and of one that several name (P2);
 // "externally managed", which the search matches, and its sentence in the tooltip of the Kind (P8, P9); why a control
 // plane has no replicas ("The list", Replicas); the three words of Initialized, which the search matches (P8, P9), and
-// why one is Unknown; the label of the issues in the tooltip of the Condition; and "No health: the <Kind> is deleting".
+// why one is Unknown; and the label of the issues in the tooltip of the Condition, whose "No health: the <Kind> is
+// deleting" is that of the kinds with replicas, above.
 export const CONTROL_PLANE_WORDS = {
   noCluster: (namespace: string) =>
     `No Cluster that the view read in the namespace ${namespace} names this control plane.`,
@@ -352,7 +387,6 @@ export const CONTROL_PLANE_WORDS = {
   initialized: (word: "Yes" | "No" | "Unknown") => `Initialized: ${word}`,
   noStatus: "no status yet",
   issues: "Issues",
-  deleting: (kind: string) => `No health: the ${kind} is deleting`,
 } as const;
 
 // The words of the details of a KubeadmControlPlane (SPEC-0011, "The details of a KubeadmControlPlane", "Words";

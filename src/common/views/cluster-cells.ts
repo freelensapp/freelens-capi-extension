@@ -23,6 +23,7 @@ import type {
   KubeObjectData,
   Note,
   ObjectStatus,
+  WeightedCondition,
 } from "../status/index";
 
 // The tones of SPEC-0003, P31: Healthy and the weight Ok; progress, Idle and the weights Activity and At rest; a
@@ -476,6 +477,12 @@ export interface FlatLine {
   readonly text: string;
 }
 
+// The condition of a type among those of an object, as the model weighs them; undefined when it holds none, and when
+// its conditions were not given or cannot be read.
+export function conditionOf(conditions: ConditionsResult | undefined, type: string): WeightedCondition | undefined {
+  return conditions?.state === "read" ? conditions.conditions.find((condition) => condition.type === type) : undefined;
+}
+
 // The status of a Cluster (P11): the headline of the message of `Available`, else its reason; N/A when the Cluster has
 // no `Available` yet. The tooltip holds the whole message, each line with its indentation, as the parser nests it.
 export interface StatusCell {
@@ -491,6 +498,18 @@ export function flatLinesOf(lines: readonly MessageLine[]): FlatLine[] {
     { indentation: line.indentation, text: line.written.slice(line.indentation) },
     ...flatLinesOf(line.children),
   ]);
+}
+
+// A condition as a tooltip writes it (SPEC-0005, P10): its type, status and reason on the first line, then its whole
+// message, line by line; a message that the parser did not read stays as written, on one line.
+export function conditionLines(condition: WeightedCondition): FlatLine[] {
+  const { message, parsedMessage } = condition;
+  const written = message === undefined || message === "" ? [] : [{ indentation: 0, text: message }];
+
+  return [
+    { indentation: 0, text: `${condition.type}: ${condition.status ?? "N/A"}, ${condition.reason ?? "N/A"}` },
+    ...(parsedMessage.state === "read" ? flatLinesOf(parsedMessage.lines) : written),
+  ];
 }
 
 // A line that has words of its own: not empty, and more than the subject that starts it.
@@ -533,8 +552,7 @@ export function headlineOf(message: Extract<ConditionMessage, { state: "read" }>
 // The condition that sums the object up is `Available` for a Cluster (P11), and `Ready` for a Machine (SPEC-0008, "The
 // list", Status): the page of each gives its type.
 export function statusCell(conditions: ConditionsResult, type = "Available"): StatusCell {
-  const available =
-    conditions.state === "read" ? conditions.conditions.find((condition) => condition.type === type) : undefined;
+  const available = conditionOf(conditions, type);
 
   if (available === undefined) return { text: "N/A", lines: [], reported: false };
 
@@ -566,10 +584,9 @@ export function searchWords(cells: {
 
 // The reason of a condition as written, or none for a condition that is not there or that has an empty one.
 function reasonOf(conditions: ConditionsResult, type: string): string | undefined {
-  const written =
-    conditions.state === "read" ? conditions.conditions.find((condition) => condition.type === type) : undefined;
+  const written = conditionOf(conditions, type)?.reason;
 
-  return written?.reason === "" ? undefined : written?.reason;
+  return written === "" ? undefined : written;
 }
 
 // The cells of one row of the list, from the result of the model for its Cluster.
