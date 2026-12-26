@@ -25,18 +25,19 @@ const COMMAND_MODULE = join(import.meta.dirname, "..", "e2e", "scripts", "pre-re
 // A process that stands for an invocation of Vitest: it starts a grandchild that never ends, says its own id and that of
 // the grandchild, and on a TERM says that the end of the command has begun, then waits until the case lets it end, so
 // that the second signal of the case comes while the command waits for it, whatever the time that a runner takes; it
-// ends by itself after 8 seconds, within the grace of the command, and after 20 seconds with no TERM.
+// ends by itself after 8 seconds, within the grace of the command, and after 20 seconds with no TERM. Its ids come last:
+// the case sends its signal as soon as it reads them, and a TERM before the handler is there would end the process.
 const VITEST = [
   'const { spawn } = require("node:child_process");',
   'const { appendFileSync, existsSync } = require("node:fs");',
   'const grandchild = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });',
-  "appendFileSync(process.env.FAKE_MARKER, JSON.stringify({ file: process.argv[1], pid: process.pid, grandchild: grandchild.pid }) + '\\n');",
   'process.on("SIGTERM", () => {',
   "  appendFileSync(process.env.FAKE_TERMED, JSON.stringify({ pid: process.pid }) + '\\n');",
   "  setInterval(() => { if (existsSync(process.env.FAKE_RELEASE)) process.exit(143); }, 50);",
   "  setTimeout(() => process.exit(143), 8000);",
   "});",
   "setTimeout(() => process.exit(0), 20000);",
+  "appendFileSync(process.env.FAKE_MARKER, JSON.stringify({ file: process.argv[1], pid: process.pid, grandchild: grandchild.pid }) + '\\n');",
 ].join("\n");
 
 // The command, reduced to what it does around the sessions of one walk: the line of the run, the handlers of the
