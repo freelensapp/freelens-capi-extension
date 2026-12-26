@@ -69,6 +69,7 @@ import {
   readFixtureSet,
   roundTripDifferences,
   secondsBetween,
+  setFailuresMessage,
   timesInsideText,
 } from "./fixtures.mts";
 import {
@@ -125,7 +126,7 @@ import { FIXTURE_STATES, fixtureReadme, PRE_DRAIN_HOOK, PRE_TERMINATE_HOOK, read
 import { parseDocuments } from "./yaml.mts";
 import type { SpawnSyncReturns } from "node:child_process";
 
-import type { KubeObject, ScriptsCluster } from "./fixtures.mts";
+import type { KubeObject, ScriptsCluster, SetFailure } from "./fixtures.mts";
 import type { ConntrackHost } from "./host.mts";
 import type { KamajiProject, KamajiState, KamajiVersions } from "./kamaji.mts";
 import type { RepositoryProvider } from "./manifests.mts";
@@ -2293,10 +2294,12 @@ function fixturesDown(states: readonly SetState[]): void {
 // deletion, which only the API server writes, apart. Each set is removed after its check. Every difference is
 // reported, and makes the command fail.
 function fixturesCheck(states: readonly SetState[]): void {
-  const failures: string[] = [];
+  const failures: SetFailure[] = [];
 
   verifyTarget(DEFINITIONS);
   for (const state of states) {
+    const problems: string[] = [];
+
     try {
       const runAt = applyFixtures(state);
       const read = readNamespace(definitions, state.namespace, DEFINITIONS_RESOURCES).map(
@@ -2304,22 +2307,20 @@ function fixturesCheck(states: readonly SetState[]): void {
       );
       const found = roundTripDifferences(readFixtureSet(folderOf(state)), read);
 
-      if (found.length) failures.push(`${state.name}:\n  ${found.join("\n  ")}`);
+      if (found.length) problems.push(...found);
       else console.log(`${state.name}: every object reads back as its file`);
     } catch (error) {
-      failures.push(`${state.name}: ${message(error)}`);
+      problems.push(message(error));
     } finally {
       try {
         removeFixtures(state);
       } catch (error) {
-        failures.push(`${state.name}, removing it: ${message(error)}`);
+        problems.push(`removing it: ${message(error)}`);
       }
     }
+    if (problems.length) failures.push({ set: state.name, problems });
   }
-  ensure(
-    !failures.length,
-    `${failures.length} of ${states.length} fixture sets do not read back as their files:\n${failures.join("\n")}`,
-  );
+  ensure(!failures.length, setFailuresMessage(failures, states.length));
   console.log(`The ${states.length} fixture sets read back as their files`);
 }
 

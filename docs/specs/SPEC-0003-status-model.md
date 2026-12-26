@@ -85,7 +85,8 @@ Excluded:
 - The events of the objects (SPEC-0017).
 - What `v1.15` changes (R1.29 to R1.33), reasons and messages included: the
   drift watch at the start of a milestone brings it in; as amended on
-  2026-12-25, it enters inside M2 ("Notes and deviations").
+  2026-12-25, it enters inside M2, and as amended on 2026-12-26 the rules that
+  are true on both releases are here before it ("Notes and deviations").
 
 ## Design
 
@@ -223,7 +224,8 @@ on any kind that writes them, a control plane of a provider included, and
 from the fields that the table under "Activity" names. An activity is
 Blocked when the project names a failure or a stop (D4); Unknown when
 the reason of its condition is `InternalError` or, on a kind of Cluster API,
-a reason this release does not define for that condition; and Progressing
+a reason that the closed sets of "Activity" do not hold for that condition;
+and Progressing
 otherwise. The reasons of a condition of a provider are an open set (R2.26,
 R2.51), so there only `InternalError` makes the state Unknown. The activity
 Unknown takes the place of Idle when a source of activity cannot be read: a
@@ -391,7 +393,9 @@ earliest time at which the tone would change.
 #### What is no issue of health
 
 **P4.** Proposed: `UpToDate` on a Machine, `MachinesUpToDate` on a
-MachineSet, a MachineDeployment and a KubeadmControlPlane, and
+MachineSet, a MachineDeployment, a KubeadmControlPlane and a MachinePool,
+which `v1.15` alone writes on the last
+(cluster-api-v1.15.1:core/reconcilers/machinepool/machinepool_controller_status.go:113-172), and
 `ControlPlaneMachinesUpToDate` and `WorkerMachinesUpToDate` on a Cluster say
 that a change is pending, not that something is wrong: they weigh Activity
 when `False`, never Issue, and an object whose only `False` conditions of
@@ -410,7 +414,11 @@ note that its Machines differ from its spec: a MachineDeployment under
 Cluster, whose `RollingOut` aggregates those of its parts, shows Rolling out
 while its control plane or one of its MachineDeployments does, and the note
 otherwise, when the view gave `parts`. So a MachineDeployment under
-`OnDelete`, or with a paused rollout, is never Degraded for good.
+`OnDelete`, or with a paused rollout, is never Degraded for good. A
+MachinePool carries no such note: the controller sets the `UpToDate` of its
+Machines to `False` only while they are deleting, so its `MachinesUpToDate`
+`False` says that a Machine goes away, and not that one differs from the spec
+(cluster-api-v1.15.1:core/reconcilers/machinepool/machinepool_controller.go:461-483).
 
 **P5.** Proposed: the `Available` of a Machine that is `False` with the
 reason `WaitingForMinReadySeconds` is not an issue, and weighs Activity. It
@@ -745,7 +753,7 @@ how long it has lasted, through the duration component of the host.
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | Deleting       | every kind                                                                                                                     | `metadata.deletionTimestamp` is set                                                                                                                                                                                                                                                                                                 | the deletion timestamp                                                               | `DeletingNode` on a Machine; on a Cluster, a `TopologyReconciled` whose message says `Following hooks are blocking delete`; while paused (P18, P33) | H2, R2.25, R2.49, R2.81                              |
 | Paused         | every kind with a status                                                                                                       | `Paused` is `True`, or the pause is requested (P19)                                                                                                                                                                                                                                                                                 | the transition of `Paused` to `True`; none when it is only requested                 | never                                                                                                                                               | H2, R4.59                                            |
-| Rollout paused | MachineDeployment                                                                                                              | `spec.paused` is true while `RollingOut` is `True`; it takes the place of Rolling out                                                                                                                                                                                                                                               | none: no time is written for it                                                      | while paused (P33)                                                                                                                                  | H2, R2.65, R4.44                                     |
+| Rollout paused | MachineDeployment                                                                                                              | `spec.paused` is true while `RollingOut` is `True`; it takes the place of Rolling out                                                                                                                                                                                                                                               | none: no time is written for it                                                      | the reason `RolloutBlocked`; while paused (P18, P33)                                                                                                | H2, R2.65, R4.44, P18                                |
 | Provisioning   | Cluster                                                                                                                        | its control plane is not initialized, or one of its parts is Provisioning (D3)                                                                                                                                                                                                                                                      | its creation, else the start of the Provisioning of the part                         | `TopologyReconciled` is `False` `ClusterCreating`; while paused (P18, P33)                                                                          | H2, R2.11, R2.23, R2.28, D3                          |
 | Provisioning   | Machine                                                                                                                        | its phase is `Pending`, `Provisioning` or `Provisioned`, and it has no Node; or it is not `Available` and younger than its threshold; or its `Available` is `False` `WaitingForMinReadySeconds` (D3)                                                                                                                                | its creation                                                                         | while paused (P33)                                                                                                                                  | H2, R2.42, R2.43, D3, P5                             |
 | Provisioning   | MachineSet, MachineDeployment, MachinePool, KubeadmControlPlane                                                                | one of its Machines is Provisioning; a MachinePool with no Machine as P17 says, and never at 0 replicas                                                                                                                                                                                                                             | the creation of the oldest of those Machines; none for a MachinePool with no Machine | while paused (P33)                                                                                                                                  | H2, R2.66, R2.68, D3, P17                            |
@@ -754,14 +762,14 @@ how long it has lasted, through the duration component of the host.
 | Upgrading      | Cluster with a topology                                                                                                        | `TopologyReconciled` is `False` with `ClusterUpgrading`, `MachineDeploymentsUpgradeDeferred` or `MachinePoolsUpgradeDeferred`                                                                                                                                                                                                       | the transition of `TopologyReconciled` (P34)                                         | a deferred reason, or a message that says `Following hooks are blocking upgrade`; while paused (P18, P33)                                           | H2, R2.23                                            |
 | Upgrading      | KubeadmControlPlane, and a control plane through the contract                                                                  | the project says that it is upgrading: `spec.version` is greater than an entry of `status.versions`, or than `status.version` when the list is absent or empty, or differs from it only by words of its build metadata; never when neither is set or the version is empty, and never for a downgrade, which reads Rolling out (P28) | none: no time is written (P34)                                                       | while paused (P33)                                                                                                                                  | H2, R2.75; internal/contract/controlplane.go:295-352 |
 | Upgrading      | a kind of the operator                                                                                                         | `status.installedVersion` is set and differs from `spec.version` (P14)                                                                                                                                                                                                                                                              | none: no time is written (P34)                                                       | as P14 says                                                                                                                                         | P14                                                  |
-| Rolling out    | every kind that writes `RollingOut`: Cluster, MachineDeployment, KubeadmControlPlane, a control plane of a provider            | `RollingOut` is `True` while its controller rolls the object, not under `OnDelete`; a Cluster through a part that rolls out (P4)                                                                                                                                                                                                    | its transition                                                                       | while paused (P33)                                                                                                                                  | H2, R2.19, R2.62, R2.64, R2.78, P1, P4               |
+| Rolling out    | every kind that writes `RollingOut`: Cluster, MachineDeployment, KubeadmControlPlane, a control plane of a provider            | `RollingOut` is `True` while its controller rolls the object, not under `OnDelete`; a Cluster through a part that rolls out (P4)                                                                                                                                                                                                    | its transition                                                                       | the reason `RolloutBlocked`; while paused (P18, P33)                                                                                                | H2, R2.19, R2.62, R2.64, R2.78, P1, P4, P18          |
 | Scaling up     | every kind that writes `ScalingUp`: Cluster, MachineSet, MachineDeployment, KubeadmControlPlane, a control plane of a provider | `ScalingUp` is `True`                                                                                                                                                                                                                                                                                                               | its transition                                                                       | while paused (P33), and never for a message that says ` is blocked because` (D4)                                                                    | H2, R2.19, R2.57, R2.59, R2.62, R2.78, P1            |
 | Scaling up     | MachinePool                                                                                                                    | P20                                                                                                                                                                                                                                                                                                                                 | none: no time is written (P34)                                                       | while paused (P33)                                                                                                                                  | P20                                                  |
 | Scaling down   | every kind that writes `ScalingDown`, as Scaling up                                                                            | `ScalingDown` is `True`                                                                                                                                                                                                                                                                                                             | its transition                                                                       | as Scaling up (D4, P33)                                                                                                                             | H2, R2.19, R2.57, R2.62, R2.78, P1                   |
 | Scaling down   | MachinePool                                                                                                                    | P20                                                                                                                                                                                                                                                                                                                                 | none: no time is written (P34)                                                       | while paused (P33)                                                                                                                                  | P20                                                  |
 | Remediating    | every kind that writes `Remediating`: Cluster, MachineSet, MachineDeployment, KubeadmControlPlane                              | `Remediating` is `True`                                                                                                                                                                                                                                                                                                             | its transition                                                                       | none of its Machines in remediation can be remediated (P21); while paused (P33)                                                                     | H2, R2.31, R2.57, R2.62, R2.78                       |
 | Remediating    | Machine                                                                                                                        | P21                                                                                                                                                                                                                                                                                                                                 | the transition of that condition                                                     | the reasons of P21; while paused (P33)                                                                                                              | P21                                                  |
-| Updating       | Machine                                                                                                                        | `Updating` is `True`                                                                                                                                                                                                                                                                                                                | its transition                                                                       | the reason `InPlaceUpdateFailed`; while paused (P18, P33)                                                                                           | H2, R2.45; api/core/v1beta2/machine_types.go:177-186 |
+| Updating       | Machine                                                                                                                        | `Updating` is `True`                                                                                                                                                                                                                                                                                                                | its transition                                                                       | the reason `InPlaceUpdateFailed` or `InPlaceUpdateBlocked`; while paused (P18, P33)                                                                 | H2, R2.45; api/core/v1beta2/machine_types.go:177-186 |
 | Replacing      | MachineSet, MachineDeployment, MachinePool, KubeadmControlPlane                                                                | one of its Machines is deleting, and it has fewer Machines that are not deleting than `spec.replicas` (D3)                                                                                                                                                                                                                          | the deletion timestamp of the oldest of those Machines                               | while paused (P33)                                                                                                                                  | D3                                                   |
 | Idle           | every kind with a status                                                                                                       | every source was read and none of the above holds                                                                                                                                                                                                                                                                                   | none                                                                                 | never                                                                                                                                               | H2, P1                                               |
 | Unknown        | every kind with a status                                                                                                       | a source cannot be read (P1)                                                                                                                                                                                                                                                                                                        | none                                                                                 | never                                                                                                                                               | P1                                                   |
@@ -774,8 +782,15 @@ Progressing with one of these reasons, unless D4 makes it Blocked:
 `InPlaceUpdateFailed` for `Updating`; and the stages of `Deleting` of R2.25,
 R2.49 and R2.81, with `Deleting` on a MachineSet and a MachineDeployment
 (api/core/v1beta2/machineset_types.go:253;
-api/core/v1beta2/machinedeployment_types.go:229). `InternalError` and any
-other reason give the state Unknown (P1).
+api/core/v1beta2/machinedeployment_types.go:229). `v1.15` adds three, which
+`v1.14.4` never writes, and the sets hold them too:
+`WaitingForRolloutDecision` and `RolloutBlocked` for `RollingOut`, on a
+MachineDeployment and a KubeadmControlPlane
+(cluster-api-v1.15.1:api/core/v1beta2/machinedeployment_types.go:163-169;
+cluster-api-v1.15.1:api/controlplane/kubeadm/v1beta2/kubeadm_control_plane_types.go:250-256),
+and `InPlaceUpdateBlocked` for `Updating`
+(cluster-api-v1.15.1:api/core/v1beta2/machine_types.go:203-204). `InternalError`
+and any other reason give the state Unknown (P1).
 
 **D3.** Decided: the activities that the Machines of an object make, with
 no clock:
@@ -870,11 +885,20 @@ Read as Blocked, it made every normal rollout read blocked; read as a wait
 within a clock, it needed the holds that D1 removes. The message, shown as
 the project wrote it, says which.
 
-**P18.** Proposed: at `v1.14.4`, D4 counts these, each a failure or a stop
-that the project names:
+**P18.** Proposed: D4 counts these, each a failure or a stop that the project
+names, at `v1.14.4` where a bullet names no release:
 
 - `Updating` `True` `InPlaceUpdateFailed` on a Machine (R2.45;
   core/reconcilers/machine/machine_controller_inplace_update.go:102-106).
+- `Updating` `True` `InPlaceUpdateBlocked` on a Machine, which `v1.15` writes
+  when an extension answers that the update in place is blocked
+  (cluster-api-v1.15.1:core/reconcilers/machine/machine_controller_inplace_update.go:258-261).
+- `RollingOut` `True` `RolloutBlocked` on a MachineDeployment and a
+  KubeadmControlPlane, which `v1.15` writes when an extension allows no
+  operation that the rollout can use
+  (cluster-api-v1.15.1:core/reconcilers/machinedeployment/machinedeployment_status.go:236-247;
+  cluster-api-v1.15.1:controlplane/kubeadm/reconcilers/kubeadmcontrolplane/status.go:312-322).
+  `WaitingForRolloutDecision` is progress: the project waits for an answer.
 - `Deleting` `True` `DeletingNode` on a Machine, which the controller writes
   only when it fails to delete the Node, with "Error deleting Node"
   (core/reconcilers/machine/machine_controller.go:666-676).
@@ -1417,7 +1441,8 @@ where a value it does not know maps to Unknown.
   Cluster, and on its ClusterClass when the Cluster has none; a gate with a
   `polarity` outside the set; `TopologyReconciled` `False` with each reason
   of R2.23, and with a reason outside it; the conditions of P4 and P5,
-  which weigh Activity; the wait of P14, which weighs Issue, and a stale
+  `MachinesUpToDate` of a MachinePool among them, which weigh Activity;
+  the wait of P14, which weighs Issue, and a stale
   `ProviderUpgraded`, which weighs At rest;
   a condition with an older `observedGeneration`; a condition of a provider
   with a `severity`; the order of the conditions as stored; the two lists of
@@ -1493,7 +1518,12 @@ where a value it does not know maps to Unknown.
   plane that the project calls upgrading, with a greater version and with
   other words of build metadata, one with no version in its status or an
   empty one, and a downgrade, which reads Rolling out and not Upgrading;
-  each case of Blocked of D4, P14, P18, P21 and P33; `CannotBeRemediated`
+  each case of Blocked of D4, P14, P18, P21 and P33, `RolloutBlocked` and
+  `InPlaceUpdateBlocked` of `v1.15` among them, the first also on a control
+  plane of a provider and under `spec.paused`;
+  `WaitingForRolloutDecision`, Progressing, and in the tone of a warning past
+  the threshold of Rolling out; a rollout with the reason `RollingOut` whose
+  message alone says that it is blocked, Progressing; `CannotBeRemediated`
   for a Machine that a rollout removes, Progressing; an owner whose Machines
   in remediation are all Blocked, Blocked; `WaitingForBeforeDeleteHook`
   alone, Progressing, and with the text of a blocking hook in
@@ -2714,3 +2744,51 @@ second, and reads `src/common/parsers/` too.
   SPEC-0013 ([ROADMAP.md](../development/ROADMAP.md), "Changes of scope"). No
   rule of the model changes with this note: what that release asks of one, its
   reasons and its messages included, comes with the pull request that brings it.
+- Amended on 2026-12-26, so that the model says nothing false on a management
+  cluster at `v1.15` where one rule is true on both releases. The pinned release
+  does not change, and no rule asks which release it reads. The sources of
+  `v1.15.1`, commit `b56eefa`, are cited as `cluster-api-v1.15.1:`. Decided while
+  implementing, under the delegation for M2, for the review of the milestone:
+  - P4 names the MachinePool for `MachinesUpToDate`, which weighed Issue there,
+    as a condition that P4 did not name, whenever a Machine of the pool was
+    deleting. It gives the weight alone, and no note that the Machines differ
+    from the spec. The health of a pool does not change (P10).
+  - The closed sets hold `WaitingForRolloutDecision`, `RolloutBlocked` and
+    `InPlaceUpdateBlocked`, which read Unknown; P1 names those sets, where it
+    named what the release defines. The first is progress, with the threshold of
+    Rolling out; the other two are stops that the project names, so Blocked
+    (D4, P18). The `RollingOut` of a Cluster never carries them, since its
+    aggregate writes a reason of its own
+    (cluster-api-v1.15.1:core/reconcilers/cluster/cluster_controller_status.go:930-947):
+    a Cluster is Blocked through its parts, as before.
+  - `RolloutBlocked` under `spec.paused` reads Rollout paused, Blocked: the
+    name says the stop of the user, and the state the one that a resume does not
+    lift. A rollout that `spec.paused` alone holds stays Progressing. `v1.15.1`
+    leaves the pair only from an earlier reconcile, since a paused rollout asks
+    no extension
+    (cluster-api-v1.15.1:core/reconcilers/machinedeployment/machinedeployment_controller.go:353-359).
+  - A reason that names a stop is read on any kind that writes the condition, as
+    `InPlaceUpdateFailed` was: a control plane of a provider that writes
+    `RolloutBlocked` reads Blocked too, and its other reasons stay an open set
+    (P1).
+  - `InternalError` keeps the state Unknown (P1), also for `RollingOut`,
+    where `v1.15` writes it and `v1.14.4` never does
+    (cluster-api-v1.15.1:core/reconcilers/machinedeployment/machinedeployment_status.go:236-238):
+    it says that the controller failed to tell, and not that the rollout stopped.
+    The same holds for `Updating` on a Machine, where `v1.15` writes it for an
+    error that `v1.14.4` calls `InPlaceUpdateFailed`, a failure of the call of
+    the hook among them
+    (cluster-api-v1.15.1:core/reconcilers/machine/machine_controller_inplace_update.go:98-101,
+    187-226; core/reconcilers/machine/machine_controller_inplace_update.go:88-91,
+    102-106): the update reads Blocked at `v1.14.4` and Unknown at `v1.15`.
+  - Not done: P17 for an infrastructure machine pool, provisioned when either
+    field is true. For the pair `status.initialization.provisioned` `false` with
+    `status.ready` `true`, the controller of `v1.14.4` reads `status.ready`
+    alone, so the pool is provisioned
+    (core/reconcilers/machinepool/machinepool_controller_phases.go:284-289;
+    controllers/external/util.go:270-278), and `v1.15.1` reads `status.ready`
+    only when the first field is not set, so it is not
+    (cluster-api-v1.15.1:internal/contract/infrastructure_machinepool.go:46-57,
+    75-92). No rule is right on both, and nothing in the object tells the
+    release: the rule stays the one of the pinned release, and changes with the
+    pin. No provider is known that writes the pair.

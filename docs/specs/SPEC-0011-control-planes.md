@@ -3056,10 +3056,11 @@ For a later spec or the review of M2:
 
 - For SPEC-0014: which fields of a kubeadm configuration may show, for the
   KubeadmConfig, its template and the two kinds of this spec at once (P4).
-- For the spec that adopts `v1.15`: whether the reasons `RolloutBlocked` and
-  `WaitingForRolloutDecision` of `RollingOut` make the activity Rolling out
-  Blocked in the status model, which today reads none of them (fact 16;
-  SPEC-0003, D4).
+- Answered on 2026-12-26, before the move to `v1.15`, decided while
+  implementing, under the delegation for M2, for the review of the milestone:
+  of the reasons of `RollingOut` of fact 16, `RolloutBlocked` makes the activity
+  Rolling out Blocked, `WaitingForRolloutDecision` leaves it Progressing, and
+  `InternalError` gives Unknown (SPEC-0003, P1, P18 and "Notes and deviations").
 - For the review of M2: the parameter `cluster` of this page, which no view
   opens ("The page and its sidebar entry"), and the doors of the cards
   of the overview.

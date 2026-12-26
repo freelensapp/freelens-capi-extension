@@ -457,10 +457,9 @@ the sources where this spec needs more than SPEC-0001 holds:
     set
     (cluster-api-v1.15.0-beta.1:api/core/v1beta2/machinedeployment_types.go:25-31;
     cluster-api-v1.15.0-beta.1:api/core/v1beta2/machineset_types.go:29-35). The
-    view shows a reason as written, and the status model reads a reason that
-    this release does not define as the state Unknown of its activity
-    (SPEC-0003, P1), which is for the maintenance of the model to follow when
-    the extension moves to that release.
+    view shows a reason as written, and the status model reads the two, which
+    this release never writes: `WaitingForRolloutDecision` as progress and
+    `RolloutBlocked` as Blocked (SPEC-0003, P1, P18, as amended on 2026-12-26).
 12. **What the host and the tool show of them.** The list of the host for either
     kind shows the printer columns of fact 1 without Paused, and for a
     MachineDeployment two columns titled Available, one for the condition and
@@ -2762,3 +2761,9 @@ the details as its key, a string (SPEC-0001, "Notes and deviations"), and the
 session with the real project runs on 2.2.0, the one release of its workflow
 (SPEC-0002, "Notes and deviations"). The other sentences of this spec stay as
 approved.
+
+Amended on 2026-12-26, decided while implementing, under the delegation for M2,
+for the review of the milestone: fact 11 left the two reasons that `v1.15` adds
+to `RollingOut` to the maintenance of the status model, which read them as
+Unknown. SPEC-0003 now holds them ("Notes and deviations" there), and fact 11
+says so. No rule of this spec changes.
