@@ -895,7 +895,7 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
       // The details of the node of a KubeadmControlPlane show the sections that its page shows, in the place of the
       // facts of the node, after the rows Topology and Made from, whose template is text there, since it is no node of
       // the tree (SPEC-0011, P5).
-      for (const section of ["replicas", "rollout", "remediation", "versions", "certificates", "template"]) {
+      for (const section of ["replicas", "members", "rollout", "remediation", "versions", "certificates", "template"]) {
         await drawer.getByTestId(`capi-control-plane-section-${section}`).waitFor(viewTimeout);
       }
 

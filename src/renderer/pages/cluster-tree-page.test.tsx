@@ -1465,6 +1465,7 @@ describe("the details of a node (P15, P17)", () => {
       "capi-control-plane-place-made-from",
       "capi-details-section-status",
       "capi-control-plane-section-replicas",
+      "capi-control-plane-section-members",
       "capi-control-plane-section-rollout",
       "capi-control-plane-section-remediation",
       "capi-control-plane-section-versions",

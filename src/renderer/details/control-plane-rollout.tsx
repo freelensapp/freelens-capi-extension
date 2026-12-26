@@ -19,13 +19,13 @@ import { Words } from "./replica-sections";
 
 import type { ReactElement, ReactNode } from "react";
 
+import type { MemberRows } from "../../common/views/control-plane-members";
 import type {
   ControlPlaneCertificates,
   ControlPlaneRemediation,
   ControlPlaneRollout,
   ControlPlaneStrategy,
   LastRemediation,
-  MemberRows,
   NotUpToDateMember,
   PendingRemediation,
 } from "../../common/views/control-plane-rollout";

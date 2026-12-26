@@ -13,12 +13,13 @@
 // parameter with an empty value, which the history of the host would add once more without it (SPEC-0006, P2;
 // `treeParams`).
 
-import { detailsAddressOf } from "../../common/views/details-address";
+import { detailsAddressOf, objectAddressOf } from "../../common/views/details-address";
 import { ownerAddressOf } from "../../common/views/owner-address";
 import { treeParams } from "../../common/views/tree-address";
 import {
   CLUSTER_CLASSES_PAGE,
   CLUSTERS_PAGE,
+  CONTROL_PLANES_PAGE,
   MACHINE_DEPLOYMENTS_PAGE,
   MACHINE_POOLS_PAGE,
   MACHINES_PAGE,
@@ -45,6 +46,10 @@ export function viewDoors(extension: Renderer.LensExtension): ViewHost {
     // The details of a MachineDeployment on the page of the MachineDeployments (SPEC-0009, P4, P11).
     openMachineDeployment: (namespace, name) =>
       void extension.navigate(MACHINE_DEPLOYMENTS_PAGE, { details: detailsAddressOf(namespace, name) }),
+    // The details of a control plane on the page of the control planes, whose parameter names the kind too (SPEC-0011,
+    // P7, P11).
+    openControlPlane: (controlPlane) =>
+      void extension.navigate(CONTROL_PLANES_PAGE, { details: objectAddressOf(controlPlane) }),
     // The page of a kind with the filter by a Cluster, by the id of the page (SPEC-0008, P2; SPEC-0009, P5; SPEC-0010,
     // "The page and its sidebar entry").
     openList: (page, namespace, cluster) =>

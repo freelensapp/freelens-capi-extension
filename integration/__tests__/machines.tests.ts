@@ -812,6 +812,15 @@ describe.skipIf(definitions === undefined)("the page of the Machines", () => {
             `${name}: the Versions section reads ${JSON.stringify(sections.versions)}, expected the version ${JSON.stringify(wanted)} of its file`,
           );
         }
+        if (state === "healthy") {
+          // The control plane that owns the Machine is a button that opens its details on the page of the control
+          // planes (SPEC-0011, P11), in the metadata and in the section Place.
+          const owner = `control-plane:controlplane.cluster.x-k8s.io/KubeadmControlPlane/${namespaceOf(state)}/${TREE_CLUSTERS.healthy}-d2lgq`;
+
+          for (const testId of ["capi-details-owners", "capi-machine-place-owner"]) {
+            await view.getByTestId(testId).locator(`[data-capi-opens="${owner}"]`).waitFor(viewTimeout);
+          }
+        }
         if (state === "deleting") {
           const expected = expectedOf(state, name).stages;
 

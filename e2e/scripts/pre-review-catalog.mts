@@ -622,10 +622,10 @@ export function nodeByRole(rows: readonly TreeRowPlace[], kind: string): string 
 // The parts of the details of a node of the tree, by its kind (P9): the node of the Cluster opens the view of a Cluster
 // in the tree, with its metadata and its status and no row Tree (`ClusterView ... inTree` of
 // `src/renderer/details/tree-details-drawer.tsx`); any other node the details of an object, whose first section is its
-// metadata (`src/renderer/details/object-details.tsx`), and that of a KubeadmControlPlane and that of a ClusterClass also
-// the sections of their page, of which the Template is there for every control plane, with the row of its kubeadm
-// configuration (SPEC-0011, P4, P5), and the Clusters for every class (SPEC-0012, P7); and all of them end with the
-// events of their object (SPEC-0017, P1).
+// metadata (`src/renderer/details/object-details.tsx`), and that of a KubeadmControlPlane and that of a ClusterClass
+// also the sections of their page, of which the Members and the Template are there for every control plane, the second
+// with the row of its kubeadm configuration (SPEC-0011, P4, P5, P10), and the Clusters for every class (SPEC-0012, P7);
+// and all of them end with the events of their object (SPEC-0017, P1).
 export function nodePartsOf(kind: string): readonly Part[] {
   if (kind === "Cluster") {
     return [{ testId: "capi-details-section-metadata" }, { testId: "capi-details-section-status" }, EVENTS_SECTION];
@@ -633,6 +633,7 @@ export function nodePartsOf(kind: string): readonly Part[] {
   if (kind === "KubeadmControlPlane") {
     return [
       { testId: "capi-node-section-metadata" },
+      { testId: "capi-control-plane-section-members" },
       { testId: "capi-control-plane-section-template" },
       EVENTS_SECTION,
     ];

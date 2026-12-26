@@ -183,6 +183,14 @@ export type SubjectTarget =
   | { readonly form: "cluster"; readonly namespace: string; readonly name: string }
   | { readonly form: "machine"; readonly namespace: string; readonly name: string; readonly node: string }
   | { readonly form: "machine-pool"; readonly namespace: string; readonly name: string }
+  // A control plane, which opens its details on the page of the control planes (SPEC-0011, P7, P11).
+  | {
+      readonly form: "control-plane";
+      readonly group: string;
+      readonly kind: string;
+      readonly namespace: string;
+      readonly name: string;
+    }
   | { readonly form: "tree"; readonly node: string }
   | { readonly form: "host"; readonly selfLink: string }
   | { readonly form: "text" };

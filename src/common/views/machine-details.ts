@@ -29,7 +29,8 @@
 // the details of a Cluster show it.
 
 import { certificatesOf, certificatesThresholdOf, startOf } from "./certificates";
-import { conditionViews, messageLines } from "./cluster-details";
+import { conditionOf } from "./cluster-cells";
+import { conditionViews, messageLines, subjectKindsOf } from "./cluster-details";
 import { inputStateOf } from "./context";
 import { clusterCell, machineVersionCell, nodeCell, roleOf } from "./machine-cells";
 import { countOf, fieldsOf, labelOf, listOf, metadataOf, nameOf, namespaceOf, ownersOf, textOf } from "./objects";
@@ -48,10 +49,10 @@ import { gatesOf as readinessGatesOf, taintsOf } from "./replica-sections";
 import { addressOf } from "./tree-address";
 import { MACHINE_DETAIL_WORDS, MACHINE_WORDS, STAGE_LABELS } from "./words";
 
-import type { ConditionsResult, MachineObject, WeightedCondition } from "../status/index";
+import type { MachineObject, WeightedCondition } from "../status/index";
 import type { CertificatesSection, CertificatesThreshold, Start } from "./certificates";
 import type { Mark, Time } from "./cluster-cells";
-import type { ConditionView, MessageLineView } from "./cluster-details";
+import type { ConditionView, MessageLineView, SubjectTarget } from "./cluster-details";
 import type { ContextIndex, MachineClusterInput, MachineRow, ProviderKindObjects } from "./context";
 import type { Role } from "./machine-cells";
 import type { ReadFailure } from "./read-state";
@@ -77,11 +78,6 @@ const KUBEADM_KIND = "KubeadmControlPlane";
 // The label of the name of the control plane of a control plane Machine, a hash when the name is longer than 63
 // characters (fact 3; api/core/v1beta2/machine_types.go:52).
 const CONTROL_PLANE_NAME_LABEL = "cluster.x-k8s.io/control-plane-name";
-
-// The condition of a type, of the conditions that the model read.
-export function conditionOf(conditions: ConditionsResult, type: string): WeightedCondition | undefined {
-  return conditions.state === "read" ? conditions.conditions.find((condition) => condition.type === type) : undefined;
-}
 
 function written(value: unknown): string | undefined {
   const text = textOf(value);
@@ -114,6 +110,25 @@ export type OwnerRead =
     }
   | { readonly state: "pending"; readonly kind: string; readonly name: string }
   | { readonly state: "none" };
+
+// Whether an owner that the view read is a control plane, of any provider: the one kind of owner that is found and is of
+// no group of the kinds of Cluster API themselves (SPEC-0011, P11).
+export function isControlPlaneOwner({ group }: Extract<OwnerRead, { state: "found" }>): boolean {
+  return group !== CORE;
+}
+
+// What a name in a message of a Machine opens on its page and in its panel (SPEC-0011, P11; SPEC-0004, P18): the control
+// plane that owns the Machine, when the view read it, under its kind alone or in the plural, its details, in the
+// namespace of the Machine, where its owners are; every other name is text.
+export function machineSubjectTarget(owner: OwnerRead, namespace: string, kind: string, name: string): SubjectTarget {
+  const named =
+    owner.state === "found" &&
+    isControlPlaneOwner(owner) &&
+    subjectKindsOf(owner.kind).includes(kind) &&
+    owner.name === name;
+
+  return named ? { form: "control-plane", group: owner.group, kind: owner.kind, namespace, name } : { form: "text" };
+}
 
 export interface PlaceSection {
   // The Cluster that `spec.clusterName` names, in the namespace of the Machine, with how the view read it.

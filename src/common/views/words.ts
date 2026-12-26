@@ -534,3 +534,30 @@ export const CONTROL_PLANE_DETAIL_WORDS = {
   expiry: "Expiry",
   noThreshold: "no threshold: this control plane rolls nothing for the certificates",
 } as const;
+
+// The words of the Members of a control plane (SPEC-0011, P10, "Words"; DESIGN.md, "Words"): the title of the section,
+// its rows, the heads of its table, those of the conditions by their type, the Node in the tooltip of a member, the row
+// etcd of a control plane whose Machines carry no readiness gate of etcd, and a control plane with no Machine.
+export const CONTROL_PLANE_MEMBER_WORDS = {
+  title: "Members",
+  etcd: "etcd",
+  components: "Components",
+  machines: "Machines",
+  machine: "Machine",
+  version: "Version",
+  state: "State",
+  conditions: {
+    APIServerPodHealthy: "API server",
+    ControllerManagerPodHealthy: "Controller manager",
+    SchedulerPodHealthy: "Scheduler",
+    EtcdPodHealthy: "etcd Pod",
+    EtcdMemberHealthy: "etcd member",
+  },
+  node: (name: string) => `Node: ${name}`,
+  noNode: "no Node yet",
+  notManaged: "not managed by this control plane",
+  notManagedNote:
+    "Its Machines carry no readiness gate of etcd, which a KubeadmControlPlane sets only when it manages etcd.",
+  noMachines: "0 Machines",
+  counted: "The Machines that this control plane controls, by their owner references.",
+} as const;

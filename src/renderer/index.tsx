@@ -128,8 +128,8 @@ export default class CapiRenderer extends Renderer.LensExtension {
     },
     // The page of the Machines, with its parameters `cluster`, the address of the Cluster whose Machines alone its
     // list shows (SPEC-0008, P2), `owner`, the address of the owner whose Machines alone it shows, a MachinePool
-    // (SPEC-0009, P10; SPEC-0010, P3), and `details`, the address of the Machine whose details are open over its list
-    // (SPEC-0008, "The page and its sidebar entry"; SPEC-0004, P6).
+    // or a control plane (SPEC-0009, P10; SPEC-0010, P3; SPEC-0011, P11), and `details`, the address of the Machine whose
+    // details are open over its list (SPEC-0008, "The page and its sidebar entry"; SPEC-0004, P6).
     {
       id: MACHINES_PAGE,
       params: { cluster: "", owner: "", details: "" },

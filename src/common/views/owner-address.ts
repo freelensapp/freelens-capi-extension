@@ -8,9 +8,10 @@
 // with its namespace, and the page then lists the Machines that this object controls, and no other. The count of the
 // Machines in the details of an owner opens the page with it, and with no other parameter.
 //
-// The page takes the kinds of `OWNER_KINDS` alone. A value of another form, and one of the right form whose kind is not
-// among them, name no owner: the page shows no row, and says why with the value as written. A value is only compared
-// with what the page read, and never sent.
+// The page takes the kinds of `OWNER_KINDS` and those of control plane that the Clusters that it read name, of any
+// provider (SPEC-0011, P11), and no other. A value of another form, and one of the right form whose kind is not among
+// them, name no owner: the page shows no row, and says why with the value as written. A value is only compared with what
+// the page read, and never sent.
 //
 // The words of the chip of the filter, and those that stand in the place of its rows, are here too, each a sentence of
 // the two specs, so that the page draws them and decides none.
@@ -28,11 +29,22 @@ export interface OwnerAddress {
   readonly name: string;
 }
 
-// The kinds of owner whose Machines the page lists: the MachinePool (SPEC-0010, P3). A spec that gives another kind of
-// owner its view adds it here (SPEC-0009, P10).
+const CORE = "cluster.x-k8s.io";
+
+// The kinds of owner whose Machines the page lists whatever it read: the MachinePool (SPEC-0010, P3) and the
+// KubeadmControlPlane (SPEC-0011, P11). A spec that gives another kind of owner its view adds its row here, and nothing
+// else in this file (SPEC-0009, P10).
 export const OWNER_KINDS: readonly Pick<OwnerAddress, "group" | "kind">[] = [
-  { group: "cluster.x-k8s.io", kind: "MachinePool" },
+  { group: CORE, kind: "MachinePool" },
+  { group: "controlplane.cluster.x-k8s.io", kind: "KubeadmControlPlane" },
 ];
+
+// The kinds of control plane that the Clusters read name, which the page takes too (SPEC-0011, P11), by `group/kind`, and
+// whether the page read the Clusters of a namespace: until it did, a kind that no Cluster names is not refused.
+export interface NamedControlPlanes {
+  readonly kinds: { has(id: string): boolean };
+  readonly clustersRead: (namespace: string) => boolean;
+}
 
 // What the parameter `owner` names: nothing, when it is empty or not there; an owner; or none, as written, for a value
 // of another form and for one whose kind the page does not take (decided while implementing under the delegation for
@@ -48,7 +60,20 @@ export function ownerAddressOf({ group, kind, namespace, name }: OwnerAddress): 
   return addressOf(group, kind, name, namespace);
 }
 
-export function parseOwnerAddress(value: string | undefined): OwnerFilter {
+// Whether the page takes a kind that `OWNER_KINDS` does not hold, as that of a control plane of another provider
+// (SPEC-0011, P11): one that a Cluster read names, and, until the page read the Clusters of the namespace of the owner,
+// one that a Cluster may yet name. A kind of the core group is of no provider, so it is refused before any read
+// (both decided while implementing under the delegation for M2).
+function isProviderControlPlane(
+  { group, kind, namespace }: Omit<OwnerAddress, "name">,
+  controlPlanes: NamedControlPlanes | undefined,
+): boolean {
+  if (controlPlanes === undefined || group === CORE) return false;
+
+  return controlPlanes.kinds.has(`${group}/${kind}`) || !controlPlanes.clustersRead(namespace);
+}
+
+export function parseOwnerAddress(value: string | undefined, controlPlanes?: NamedControlPlanes): OwnerFilter {
   if (value === undefined || value === "") return { state: "closed" };
 
   const [group, kind, ...object] = value.split("/");
@@ -58,10 +83,13 @@ export function parseOwnerAddress(value: string | undefined): OwnerFilter {
   if (group === "" || kind === undefined || kind === "" || address.state !== "cluster") {
     return { state: "invalid", value };
   }
-  if (!OWNER_KINDS.some((owner) => owner.group === group && owner.kind === kind)) {
-    return { state: "unknown-kind", value };
-  }
-  return { state: "owner", group, kind, namespace: address.namespace, name: address.name };
+
+  const { namespace, name } = address;
+  const taken =
+    OWNER_KINDS.some((owner) => owner.group === group && owner.kind === kind) ||
+    isProviderControlPlane({ group, kind, namespace }, controlPlanes);
+
+  return taken ? { state: "owner", group, kind, namespace, name } : { state: "unknown-kind", value };
 }
 
 // Whether an owner controls an object: the owner reference with `controller` set names its group, its kind and its
@@ -110,7 +138,7 @@ export function ownerEmptyWords(
   if (filter.state === "unknown-kind") {
     const kinds = OWNER_KINDS.map(({ group, kind }) => `${kind} of ${group}`).join(", ");
 
-    return `The address names no owner that this page takes: the value of owner is "${filter.value}", and it takes ${kinds}.`;
+    return `The address names no owner that this page takes: the value of owner is "${filter.value}", and it takes ${kinds} and the control planes that the Clusters read name.`;
   }
 
   const { kind, namespace, name } = filter;

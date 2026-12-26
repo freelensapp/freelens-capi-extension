@@ -34,9 +34,11 @@ import { useRef, useState } from "react";
 import { UNREAD_WORDS } from "../../common/views/cluster-details";
 import { StatusMemo } from "../../common/views/context";
 import { controlPlaneDetailsOf } from "../../common/views/control-plane-details";
+import { memberSubjectTarget } from "../../common/views/control-plane-members";
 import { detailsAddressOf, objectAddressOf } from "../../common/views/details-address";
 import { controlPlaneStatusSection } from "../../common/views/node-details";
-import { versionOf } from "../../common/views/objects";
+import { nameOf, namespaceOf, versionOf } from "../../common/views/objects";
+import { ownerAddressOf } from "../../common/views/owner-address";
 import { providersLines } from "../../common/views/providers";
 import { isLoaded, namespaceRead, readOnceAt } from "../../common/views/read-state";
 import { isKubeadmControlPlane } from "../../common/views/references";
@@ -58,6 +60,8 @@ import type { ContextIndex, ControlPlaneRow, ProviderKindObjects } from "../../c
 import type { ControlPlaneDetails } from "../../common/views/control-plane-details";
 import type { ObjectAddress } from "../../common/views/details-address";
 import type { ControlPlanePageKinds, ReadKind } from "../reads/page-stores";
+import type { ViewHost } from "./cluster-details-v1beta2";
+import type { ControlPlaneLinks } from "./control-plane-details";
 import type { ReplicasTarget } from "./replica-sections";
 
 const DETAILS_TEST_ID = "capi-control-plane-details";
@@ -176,8 +180,9 @@ export interface ControlPlaneDetailsDrawerProps {
   // by `group/kind`, which the sections of a KubeadmControlPlane take.
   readonly index: ContextIndex;
   readonly templates: ReadonlyMap<string, ProviderKindObjects>;
-  // Opens the details of a Cluster, on the page of the Clusters (SPEC-0004, P6).
-  readonly openCluster: (namespace: string, name: string) => void;
+  // The ways to the other views: the details of the Cluster (SPEC-0004, P6), those of a Machine, and the page of the
+  // Machines with the filter by the control plane (P11).
+  readonly host: Pick<ViewHost, "openCluster" | "openMachine" | "openOwnedMachines">;
   // Clears the parameter of the page.
   readonly close: () => void;
   // Gives the focus to the name of a control plane in the list, by its address.
@@ -294,7 +299,7 @@ interface Kept extends ShownControlPlane {
   readonly at: number;
 }
 
-type BodyProps = Pick<ControlPlaneDetailsDrawerProps, "index" | "templates" | "openCluster"> & {
+type BodyProps = Pick<ControlPlaneDetailsDrawerProps, "index" | "templates" | "host"> & {
   readonly state: Exclude<ControlPlaneDrawerState, { state: "closed" }>;
 };
 
@@ -302,8 +307,10 @@ type BodyProps = Pick<ControlPlaneDetailsDrawerProps, "index" | "templates" | "o
 // an error in them leaves the list, and the last ones are kept here, since the body stays mounted while the details are
 // open on one address, its key: for a control plane that is not there any more, or that no Cluster names any more ("The
 // states that are not the happy one"). An observer: the templates of the infrastructure machines are read as the details
-// are computed, and no index of the page holds them.
-const DrawerBody = observer(({ state, index, templates, openCluster }: BodyProps) => {
+// are computed, and no index of the page holds them. They are computed again at the earliest time that they name, as that
+// at which the model says something else of a member, whose Machine is no row of the page (SPEC-0003, "How a view uses
+// it").
+const DrawerBody = observer(({ state, index, templates, host }: BodyProps) => {
   const kept = useRef<Kept | undefined>(undefined);
   const [memo] = useState(() => new StatusMemo());
   const providers = providersObjects();
@@ -339,9 +346,26 @@ const DrawerBody = observer(({ state, index, templates, openCluster }: BodyProps
   const { object, row, details, at } = shown;
   const ofProviders = { lines: providersLines(providers), readOnce: readOnceAt(providers) };
   const clusterDoor = (namespace: string, name: string): ReplicasTarget => ({
-    open: () => openCluster(namespace, name),
+    open: () => host.openCluster(namespace, name),
     opens: `cluster:${detailsAddressOf(namespace, name)}`,
   });
+  const { group, kind, object: plane } = row;
+  const owner = { group, kind, namespace: namespaceOf(plane) ?? "", name: nameOf(plane) ?? "" };
+  const links: ControlPlaneLinks = {
+    cluster: clusterDoor,
+    openNode: NO_LINKS.openNode,
+    // The Machines of a control plane are in its namespace (P10, P11).
+    machines: { open: () => host.openOwnedMachines(owner), opens: `owner:${ownerAddressOf(owner)}` },
+    machine: (machine) => ({
+      open: () => host.openMachine(owner.namespace, machine),
+      opens: `machine:${detailsAddressOf(owner.namespace, machine)}`,
+    }),
+    messages: {
+      ...NO_LINKS,
+      target: (subject, name) => memberSubjectTarget(index, plane, subject, name),
+      openMachine: host.openMachine,
+    },
+  };
 
   return (
     <div className={styles.details} data-testid={`${DETAILS_TEST_ID}-view`}>
@@ -369,12 +393,7 @@ const DrawerBody = observer(({ state, index, templates, openCluster }: BodyProps
                   )}
                 />
               </Section>
-              <KubeadmControlPlaneSections
-                details={details}
-                links={{ cluster: clusterDoor, openNode: NO_LINKS.openNode, messages: NO_LINKS }}
-                inTree={false}
-                providers={ofProviders}
-              />
+              <KubeadmControlPlaneSections details={details} links={links} inTree={false} providers={ofProviders} />
             </>
           )}
         </ObjectEvents>

@@ -6,7 +6,8 @@
 // The sections that the details of the kinds with replicas share (SPEC-0010, P2; SPEC-0009, P13): Replicas, Versions
 // and Template, over the rows that `src/common/views/replica-sections.ts` gives as data. Each view gives what differs:
 // the rows of its object, already worded, the targets of the answers to who sets the replicas, which it opens where it
-// does, the test ids of its kind, and, as children, the rows of its own, which come after those shared. The rows of a
+// does, the test ids of its kind, and, as children, the rows of its own, which come after those shared; and the count of
+// the Machines that an object controls (SPEC-0010, P9; SPEC-0011, P10), `MachineCountsView`. The rows of a
 // template stand alone too, `TemplateRowsView`, for details that place them in a section of another title, as the parts
 // of a class of SPEC-0012 do.
 
@@ -15,12 +16,15 @@ import { Fragment } from "react";
 import { answerTexts } from "../../common/views/replica-cells";
 import styles from "./cluster-details.module.scss";
 import { Deprecated, Pending, TextButton } from "./cluster-details-v1beta2";
+import { Refusal } from "./reference-sections";
 
 import type { ReactElement, ReactNode } from "react";
 
+import type { MachineCounts } from "../../common/views/machine-counts";
 import type { ReplicasAnswer, ReplicasSetBy } from "../../common/views/replica-cells";
 import type { CounterRow, TemplateRow, TopologyRow, VersionRows } from "../../common/views/replica-sections";
 import type { Opens } from "./cluster-details-v1beta2";
+import type { DetailsKind } from "./reference-sections";
 
 const {
   Component: { DrawerItem, DrawerTitle, WithTooltip },
@@ -189,6 +193,80 @@ export function VersionsSectionView({
       {children}
     </div>
   );
+}
+
+// The Machines that an object controls, counted by their health (SPEC-0010, P9; SPEC-0011, P10): a button that opens
+// them on the page of the Machines, where the caller gives that door, else text; the spinner of the host in the place of
+// the counts while one of them waits for an input of the model; or why they are not read, with the answer of the cluster
+// and the permission. What the view of the kind says of a count goes after it, its `children`, and what it says of an
+// object with no Machine is its own, `none`.
+export function MachineCountsView({
+  machines,
+  kind,
+  name,
+  door,
+  tooltip,
+  none,
+  of,
+  children,
+}: {
+  machines: MachineCounts;
+  // The object that controls them, for the label of the button.
+  kind: string;
+  name: string;
+  door: ReplicasTarget | undefined;
+  tooltip: readonly string[];
+  none: ReactNode;
+  of: DetailsKind;
+  children?: ReactNode;
+}): ReactElement {
+  switch (machines.state) {
+    case "pending":
+      return <Pending />;
+    case "counted": {
+      const number = `${machines.total} ${machines.total === 1 ? "Machine" : "Machines"}`;
+      const words = machines.counts ?? number;
+
+      return (
+        <>
+          <Words
+            text={
+              door === undefined ? (
+                words
+              ) : (
+                <TextButton
+                  onOpen={door.open}
+                  opens={door.opens}
+                  testId={`${of.testIds}-open-machines`}
+                  label={`Open the ${number} of ${kind} ${name}`}
+                >
+                  {words}
+                </TextButton>
+              )
+            }
+            lines={tooltip}
+            testId={`${of.testIds}-machine-counts`}
+          />
+          {machines.counts === undefined ? (
+            <>
+              {" "}
+              <Pending />
+            </>
+          ) : null}
+          {children}
+        </>
+      );
+    }
+    case "none":
+      return <>{none}</>;
+    case "not-read":
+      return (
+        <>
+          <span data-testid={`${of.testIds}-machines-unread`}>{machines.why}</span>
+          <Refusal messages={machines.messages} permission={machines.permission} of={of} />
+        </>
+      );
+  }
 }
 
 // The rows of the template of the Machines (SPEC-0010, P2), each value on a line of its own, the whole of one that the

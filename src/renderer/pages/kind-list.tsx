@@ -32,7 +32,7 @@ import { availabilityOf, CLUSTER_GROUP, CLUSTER_VERSION } from "../../common/vie
 import { contextVersions, indexContext, StatusMemo } from "../../common/views/context";
 import { isLoaded } from "../../common/views/read-state";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
-import { Instant, MarkLine, MarksCell, MarkView, ReadOnce, TopologiesHeld } from "../components/marks";
+import { HealthLines, MarkLine, MarksCell, MarkView } from "../components/marks";
 import { DefinitionReads } from "../reads/definitions";
 import { frameContextOf } from "../reads/frame-context";
 import { PageReads, storeKey } from "../reads/page-reads";
@@ -545,21 +545,7 @@ export function HealthCellView({
 
   const tooltip = (
     <>
-      <MarkLine mark={cell.mark} />
-      {cell.stale.map((cause) => (
-        <div key={cause.cause}>
-          {`Stale: ${cause.cause}`}
-          {cause.detail === undefined ? null : `, ${cause.detail}`}
-          {cause.since === undefined ? null : (
-            <>
-              {", since "}
-              <Instant since={cause.since} />
-            </>
-          )}
-          <ReadOnce at={cause.readOnce} />
-          <TopologiesHeld held={cause.topologiesHeld} />
-        </div>
-      ))}
+      <HealthLines cell={cell} />
       {children}
     </>
   );

@@ -8,21 +8,16 @@
 // open: over the list of its page, and in the details of its node in the tree. They give identities and never the target
 // of a link, which the caller gives the component (`src/renderer/details/control-plane-details.tsx`). What a cell of the
 // list says of the same fact is its function, called here (`control-plane-cells.ts`); the counters, the versions and the
-// template are those of the kinds with replicas (`replica-sections.ts`; SPEC-0010, P2); the Rollout, the Remediation and
-// the Certificates, which rest on the Machines that it controls, are in `control-plane-rollout.ts` (P12). The Members
-// come with their pull request ("Pull requests", 4).
+// template are those of the kinds with replicas (`replica-sections.ts`; SPEC-0010, P2); the Members, the Machines that it
+// controls, are in `control-plane-members.ts` (P10), and the Rollout, the Remediation and the Certificates, which name
+// some of them, in `control-plane-rollout.ts` (P12).
 //
 // Nothing here reads the kubeadm configuration of a control plane (P4): one row says that it is not shown.
 
 import { conditionViews } from "./cluster-details";
 import { clusterCell, replicasSetBy, versionsOf } from "./control-plane-cells";
-import {
-  memberCertificatesSection,
-  memberResultsOf,
-  memberStatusesOf,
-  remediationSection,
-  rolloutSection,
-} from "./control-plane-rollout";
+import { controlPlaneMembersOf, memberResultsOf, memberStatusesOf } from "./control-plane-members";
+import { memberCertificatesSection, remediationSection, rolloutSection } from "./control-plane-rollout";
 import { nextChangeOf } from "./next-change";
 import { controlPlaneStatusSection } from "./node-details";
 import { annotationOf, fieldsOf, labelOf, nameOf, namespaceOf, textOf } from "./objects";
@@ -36,9 +31,10 @@ import { CONTROL_PLANE_DETAIL_WORDS, CONTROL_PLANE_WORDS } from "./words";
 import type { KubeObjectData } from "../status/index";
 import type { ConditionView, MessageLineView } from "./cluster-details";
 import type { ContextIndex, ControlPlaneRow, MachineClusterInput, ProviderKindObjects, StatusMemo } from "./context";
+import type { ControlPlaneMembers, ControlPlaneMembersInput } from "./control-plane-members";
 import type { ControlPlaneCertificates, ControlPlaneRemediation, ControlPlaneRollout } from "./control-plane-rollout";
 import type { NodeStatusSection } from "./node-details";
-import type { ClusterPlace, ObjectReference, ReferenceResult } from "./reference-sections";
+import type { ClusterPlace, ObjectReference } from "./reference-sections";
 import type { ReplicasSetBy } from "./replica-cells";
 import type { CounterRow, TemplateFields, TopologyRow, VersionRows } from "./replica-sections";
 import type { ReplicaCounter } from "./tree-cells";
@@ -52,7 +48,7 @@ export interface ControlPlaneDetailsInput {
   readonly now: number;
   readonly memo: StatusMemo;
   // In the tree, what it computed for each of its nodes, by the identity of the node.
-  readonly statusOf?: (node: string) => ReferenceResult | undefined;
+  readonly statusOf?: ControlPlaneMembersInput["statusOf"];
 }
 
 // Place ("The details", 3)
@@ -99,6 +95,7 @@ export interface ControlPlaneDetails {
   readonly status: NodeStatusSection;
   readonly place: ControlPlanePlace;
   readonly replicas: ControlPlaneReplicas;
+  readonly members: ControlPlaneMembers;
   readonly rollout: ControlPlaneRollout;
   readonly remediation: ControlPlaneRemediation;
   readonly versions: VersionRows;
@@ -202,6 +199,7 @@ export function controlPlaneDetailsOf(input: ControlPlaneDetailsInput): ControlP
     status: controlPlaneStatusSection(row),
     place,
     replicas: replicasSection(row),
+    members: controlPlaneMembersOf(row, members),
     rollout,
     remediation: remediationSection(row, members),
     versions: versionRows(versionsOf(row)),

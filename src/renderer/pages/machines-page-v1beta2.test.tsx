@@ -14,12 +14,15 @@ import {
   definition,
   FakeStore,
   hostObject,
+  OTHER_CONTROL_PLANE_API,
+  OTHER_CONTROL_PLANE_DEFINITION,
   serve,
   TREE_APIS,
 } from "../../../test/host-stores";
 import { machineDetailsOf } from "../../common/views/machine-details";
 import { mountedPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
+import styles from "./machines-page.module.scss";
 import { COLUMNS, MachinePageSource, MachinesPage, TABLE_ID } from "./machines-page-v1beta2";
 import { viewDoors } from "./view-doors";
 
@@ -58,6 +61,10 @@ vi.mock("../../common/views/machine-details", async (importOriginal) => {
 // `machine-pool-without-machines`, its chip beside that of the Cluster, both filters together, what the list says for
 // each value that gives no row, the owner of a Machine that is a MachinePool, a link to the details of that pool on
 // its page, and the doors that every view of the extension takes from `view-doors.ts`.
+//
+// And those of SPEC-0011 with its fourth pull request (P11): the same filter with a KubeadmControlPlane and with a
+// control plane of another provider that a Cluster names, and the owner of a control plane Machine, a link to the
+// details of that control plane on its page.
 
 type LayoutProps = {
   store: Adapter;
@@ -1613,7 +1620,7 @@ describe("the filter by the owner of the Machines (SPEC-0010, P3; SPEC-0009, P10
       "a kind that the page takes no owner of",
       `cluster.x-k8s.io/Cluster/${POOLS}/${POOLS}`,
       "capi-machines-owner-unknown-kind",
-      `The address names no owner that this page takes: the value of owner is "cluster.x-k8s.io/Cluster/${POOLS}/${POOLS}", and it takes MachinePool of cluster.x-k8s.io.`,
+      `The address names no owner that this page takes: the value of owner is "cluster.x-k8s.io/Cluster/${POOLS}/${POOLS}", and it takes MachinePool of cluster.x-k8s.io, KubeadmControlPlane of controlplane.cluster.x-k8s.io and the control planes that the Clusters read name.`,
     ],
   ])(
     "says that %s names no owner, as written, under a chip that holds it and removes it, and shows no row",
@@ -1671,18 +1678,241 @@ describe("the filter by the owner of the Machines (SPEC-0010, P3; SPEC-0009, P10
   });
 });
 
-describe("the doors to the MachinePools and to the Machines of an owner (SPEC-0010, P3, P9, P14; view-doors.ts)", () => {
+describe("the filter by a control plane, and the control plane that owns a Machine (SPEC-0011, P11)", () => {
+  const POOLS = "freelens-capi-machine-pools";
+  const NAME = `${POOLS}-xcx9m`;
+  // The one Machine that the control plane controls; the other of its Cluster is of its MachinePool.
+  const MACHINE = `${NAME}-m5lvm`;
+  const NAMESPACES = [HEALTHY, POOLS];
+  const KUBEADM = { group: "controlplane.cluster.x-k8s.io", kind: "KubeadmControlPlane" };
+  const OTHER = { group: "controlplane.dev.example", kind: "ExampleControlPlane" };
+
+  type Kind = typeof KUBEADM;
+
+  const addressOf = ({ group, kind }: Kind, name = NAME, namespace = POOLS) => `${group}/${kind}/${namespace}/${name}`;
+
+  // The objects of machine-pools with the control plane of its Cluster of another kind, as its Cluster names it and as
+  // its Machine is owned by it.
+  function objectsOf({ group, kind }: Kind): KubeObject[] {
+    const objects = structuredClone(fixtureSet("machine-pools")) as KubeObject[];
+
+    for (const object of objects) {
+      if (object.kind === "Cluster") {
+        (object.spec as { controlPlaneRef: object }).controlPlaneRef = { apiGroup: group, kind, name: NAME };
+      }
+      for (const owner of (object.metadata.ownerReferences ?? []) as { kind: string; apiVersion: string }[]) {
+        if (owner.kind === KUBEADM.kind) Object.assign(owner, { apiVersion: `${group}/v1alpha3`, kind });
+      }
+      if (object.kind === KUBEADM.kind) Object.assign(object, { apiVersion: `${group}/v1alpha3`, kind });
+    }
+    return objects;
+  }
+
+  // The page over the Machines of healthy and of machine-pools, whose control plane is of the kind given, with nothing
+  // loaded yet.
+  function mounted(of: Kind, value: string, { namespaces = NAMESPACES, details = "" } = {}) {
+    const stores = serve(undefined, [...DEFINITIONS, OTHER_CONTROL_PLANE_DEFINITION]);
+    const others = new FakeStore(OTHER_CONTROL_PLANE_API);
+    const objects = [...fixtureSet("healthy"), ...objectsOf(of)];
+    const held = (kind: string) =>
+      ofKind<KubeObject>(objects, kind).map((object) => hostObject(object as unknown as Record<string, unknown>));
+    const owner = detailsParam(value);
+
+    host.registerApi(OTHER_CONTROL_PLANE_API, others);
+    stores.clusters?.set(held("Cluster"));
+    stores.machines?.set(held("Machine"));
+    stores.machinePools?.set(held("MachinePool"));
+    stores.machineSets?.set(held("MachineSet"));
+    stores.kubeadmControlPlanes?.set(held(KUBEADM.kind));
+    others.set(held(OTHER.kind));
+    select(namespaces);
+    render(pageOf(detailsParam(details), detailsParam(), owner));
+    return {
+      stores,
+      controlPlanes: of.kind === KUBEADM.kind ? (stores.kubeadmControlPlanes as FakeStore) : others,
+      owner,
+      load: (kinds?: string[]) => loadEvery(namespaces, kinds),
+    };
+  }
+
+  // The same page with every store loaded, the kinds of control plane once the Clusters are read.
+  async function openedOf(of: Kind, value: string, options: Parameters<typeof mounted>[2] = {}) {
+    const page = mounted(of, value, options);
+
+    await page.load();
+    await page.load([KUBEADM.kind, OTHER.kind]);
+    return page;
+  }
+
+  const ownerChip = () => screen.queryByTestId("capi-machines-owner-chip") as HTMLButtonElement | null;
+
+  // The words that stand in the place of the rows, by the id of their case, and no others of the page.
+  function wordsOf(testId: string): string | null {
+    const shown = screen.queryAllByTestId(/^capi-machines-(empty|filter-|owner-(?!chip))/);
+
+    expect(shown.map((words) => words.dataset.testid)).toEqual([testId]);
+    expect(rowNames()).toEqual([]);
+    return shown[0].textContent;
+  }
+
+  const EACH = [
+    ["a KubeadmControlPlane", KUBEADM],
+    ["a control plane of another provider that a Cluster names", OTHER],
+  ] as const;
+
+  it.each(EACH)(
+    "lists the Machines that the control plane controls alone, under a chip with its kind and its name, which a click removes with the parameter: %s",
+    async (_case, of) => {
+      const { owner } = await openedOf(of, addressOf(of));
+      const button = ownerChip() as HTMLButtonElement;
+
+      expect(rowNames()).toEqual([MACHINE]);
+      expect(screen.getByTestId("host-header").textContent).toContain("1 item");
+      expect(button.textContent).toBe(`${of.kind} ${NAME}`);
+      expect(button.getAttribute("aria-label")).toBe(`Remove the filter by ${of.kind} ${NAME}`);
+
+      fireEvent.click(button);
+
+      expect(owner.clear).toHaveBeenCalledTimes(1);
+      expect(ownerChip()).toBeNull();
+      expect(rowNames()).toHaveLength(5);
+    },
+  );
+
+  it.each(EACH)(
+    "says that there is no such control plane once the page read those of its namespace, that its namespace is not selected, and that it has no Machines, as of any owner: %s",
+    async (_case, of) => {
+      const { controlPlanes, stores, owner } = await openedOf(of, addressOf(of, "another"));
+
+      expect(wordsOf("capi-machines-owner-missing")).toBe(
+        `The address names no owner that the page read: no ${of.kind} another in the namespace ${POOLS}, which it read.`,
+      );
+
+      // The control plane itself, deleted while its Machine is still there.
+      act(() => owner.set(addressOf(of)));
+      expect(rowNames()).toEqual([MACHINE]);
+
+      const items = [...controlPlanes.items];
+
+      act(() => controlPlanes.set([]));
+      expect(wordsOf("capi-machines-owner-missing")).toMatch(new RegExp(`no ${of.kind} ${NAME} in the namespace`));
+      act(() => controlPlanes.set(items));
+
+      act(() => owner.set(addressOf(of, "another", "default")));
+      expect(wordsOf("capi-machines-owner-outside")).toBe(
+        `The namespace default of the ${of.kind} another is not selected in the namespace filter, so the page has not read its Machines.`,
+      );
+
+      act(() => {
+        owner.set(addressOf(of));
+        stores.machines?.set(stores.machines.items.filter((machine) => machine.getName() !== MACHINE));
+      });
+      expect(wordsOf("capi-machines-empty")).toBe(`No Machines of ${of.kind} ${NAME} in ${POOLS}`);
+    },
+  );
+
+  it("takes a kind of another provider until the Clusters of its namespace are read, and refuses it, as written, once they are and none names it", async () => {
+    const value = `controlplane.dev.example/UnnamedControlPlane/${POOLS}/another`;
+    const { load, owner } = mounted(KUBEADM, value);
+
+    await load(["Machine"]);
+    expect(ownerChip()?.textContent).toBe("UnnamedControlPlane another");
+    expect(wordsOf("capi-machines-empty")).toBe(`No Machines of UnnamedControlPlane another in ${POOLS}`);
+
+    await load(["Cluster"]);
+    expect(ownerChip()?.textContent).toBe(value);
+    expect(wordsOf("capi-machines-owner-unknown-kind")).toBe(
+      `The address names no owner that this page takes: the value of owner is "${value}", and it takes MachinePool of cluster.x-k8s.io, KubeadmControlPlane of controlplane.cluster.x-k8s.io and the control planes that the Clusters read name.`,
+    );
+
+    // The kind that a Cluster names stays an owner once the Clusters are read, as it was before.
+    act(() => owner.set(addressOf(KUBEADM)));
+    expect(rowNames()).toEqual([MACHINE]);
+  });
+
+  it("keeps a kind of another provider that a Cluster names before and after the Clusters are read, and takes it again once a Cluster names it", async () => {
+    const { stores, load } = mounted(OTHER, addressOf(OTHER));
+
+    await load(["Machine"]);
+    expect(rowNames()).toEqual([MACHINE]);
+    await load(["Cluster"]);
+    expect(rowNames()).toEqual([MACHINE]);
+
+    // No Cluster names the kind any more, as the namespace, which was read, says; then one does again.
+    const clusters = [...(stores.clusters?.items ?? [])];
+
+    act(() => stores.clusters?.set(clusters.filter((cluster) => cluster.getNs() === HEALTHY)));
+    expect(wordsOf("capi-machines-owner-unknown-kind")).toContain(addressOf(OTHER));
+    act(() => stores.clusters?.set(clusters));
+    expect(rowNames()).toEqual([MACHINE]);
+    expect(ownerChip()?.textContent).toBe(`${OTHER.kind} ${NAME}`);
+  });
+
+  it("shows the Machines that name the control plane, and refuses no kind, while the Clusters of its namespace could not be read", async () => {
+    const { stores, owner, load } = mounted(OTHER, addressOf(OTHER));
+
+    stores.clusters &&
+      (stores.clusters.failures = [
+        new Error("Failed to load /apis/cluster.x-k8s.io/v1beta2/clusters", {
+          cause: { kind: "Status", code: 403, message: "clusters.cluster.x-k8s.io is forbidden" },
+        }),
+      ]);
+    await load();
+
+    expect(ownerChip()?.textContent).toBe(`${OTHER.kind} ${NAME}`);
+    expect(rowNames()).toEqual([MACHINE]);
+
+    // A kind that no Cluster read names: a Cluster that the page could not read may name it.
+    act(() => owner.set(`controlplane.dev.example/UnnamedControlPlane/${POOLS}/another`));
+    expect(wordsOf("capi-machines-empty")).toBe(`No Machines of UnnamedControlPlane another in ${POOLS}`);
+  });
+
+  it.each(EACH)("reads no store more with the filter than without it: %s", async (_case, of) => {
+    const kindsOf = () => adaptersOf(lastLayout()).map((adapter) => adapter.api.kind);
+    const { owner } = await openedOf(of, "");
+    const without = kindsOf();
+    const mounts = host.layoutMounts;
+
+    expect(without).toContain(of.kind);
+    act(() => owner.set(addressOf(of)));
+
+    expect(rowNames()).toEqual([MACHINE]);
+    expect(kindsOf()).toEqual(without);
+    expect(host.layoutMounts).toBe(mounts);
+  });
+
+  it.each(EACH)(
+    "opens the control plane that owns a Machine on the page of the control planes, from the metadata and from the section Place: %s",
+    async (_case, of) => {
+      await openedOf(of, "", { details: `${POOLS}/${MACHINE}` });
+
+      for (const testId of ["capi-details-owners", "capi-machine-place-owner"]) {
+        const link = within(screen.getByTestId(testId)).getByRole("button");
+
+        expect(link.textContent, testId).toBe(NAME);
+        expect(link.getAttribute("data-capi-opens"), testId).toBe(`control-plane:${addressOf(of)}`);
+        host.navigateExtension.mockClear();
+        fireEvent.click(link);
+        expect(host.navigateExtension.mock.calls, testId).toEqual([["control-planes", { details: addressOf(of) }]]);
+      }
+    },
+  );
+});
+
+describe("the doors to the MachinePools, to a control plane and to the Machines of an owner (SPEC-0010, P3, P9, P14; SPEC-0011, P7, P11; view-doors.ts)", () => {
   it("each open one page with one parameter, which clears the others of that page, and one entry of the history", () => {
     const doors = viewDoors(EXTENSION);
 
     doors.openMachinePool("team-a", "blue");
     doors.openList("machine-pools", "team-a", "prod");
     doors.openOwnedMachines({ group: "cluster.x-k8s.io", kind: "MachinePool", namespace: "team-a", name: "blue" });
+    doors.openControlPlane({ group: "a.example", kind: "ExampleControlPlane", namespace: "team-a", name: "blue" });
 
     expect(host.navigateExtension.mock.calls).toEqual([
       ["machine-pools", { details: "team-a/blue" }],
       ["machine-pools", { cluster: "team-a/prod" }],
       ["machines", { owner: "cluster.x-k8s.io/MachinePool/team-a/blue" }],
+      ["control-planes", { details: "a.example/ExampleControlPlane/team-a/blue" }],
     ]);
   });
 });
@@ -1900,6 +2130,11 @@ describe("the marks of the Node and of the Version (SPEC-0008, The list, P4; DES
     expect(mark.textContent).toBe("Updating");
     expect(cell.firstElementChild).toBe(mark);
     expect(mark.nextElementSibling?.textContent).toBe("wanted v1.37.0, reported v1.36.4");
+    // The tooltip gives a line to each version and to the mark, in the class of the page that keeps the lines.
+    const lines = within(row).getByTestId("capi-machine-version-tooltip").querySelector(`.${styles.tooltip}`);
+
+    expect(lines).not.toBeNull();
+    expect(lines?.textContent?.split("\n").length).toBeGreaterThan(2);
     expect(mark.nextElementSibling?.className).not.toBe("");
   });
 });

@@ -13,7 +13,7 @@ import {
 } from "../../../test/status-objects";
 import { UNREAD_WORDS } from "./cluster-details";
 import { indexContext, machineRowOf, StatusMemo } from "./context";
-import { DELETING_REASONS, machineDetailsOf } from "./machine-details";
+import { DELETING_REASONS, isControlPlaneOwner, machineDetailsOf, machineSubjectTarget } from "./machine-details";
 import { NO_READS, reduceReads } from "./read-state";
 import { addressOf } from "./tree-address";
 import { MACHINE_DETAIL_WORDS, MACHINE_WORDS, STAGE_LABELS, STAGE_STATE_WORDS } from "./words";
@@ -22,7 +22,7 @@ import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { MachineObject } from "../status/index";
 import type { MessageLineView } from "./cluster-details";
 import type { ProviderKindObjects } from "./context";
-import type { MachineDetails, StageId, StageView } from "./machine-details";
+import type { MachineDetails, OwnerRead, StageId, StageView } from "./machine-details";
 import type { ReadEvent } from "./read-state";
 import type { ResolvedReference } from "./references";
 
@@ -658,6 +658,79 @@ describe("the Certificates section (SPEC-0008, The details 6; P5; fact 8)", () =
       tone: undefined,
       why: "The project wrote a time that is not valid.",
     });
+  });
+});
+
+// The owner that the view read, of a Machine of a set, and one of a provider that no set holds.
+function foundOwner(owner: OwnerRead): Extract<OwnerRead, { state: "found" }> {
+  if (owner.state !== "found") throw new Error(`The owner is ${owner.state}`);
+  return owner;
+}
+
+const PROVIDER_OWNER: OwnerRead = {
+  state: "found",
+  group: "controlplane.dev.example",
+  kind: "ExampleControlPlane",
+  name: "a-control-plane",
+  node: "controlplane.dev.example/ExampleControlPlane/a-control-plane",
+};
+
+describe("the control plane that owns a Machine (SPEC-0011, P11)", () => {
+  it("is an owner of any provider, and never a MachineSet, a MachinePool or the Cluster of a stand-alone Machine", () => {
+    const ownerOf = (state: string, name: string) => foundOwner(detailsOf([state], name).place.owner);
+    const standAlone = foundOwner({
+      state: "found",
+      group: CORE,
+      kind: "Cluster",
+      name: HEALTHY,
+      node: addressOf(CORE, "Cluster", HEALTHY),
+    });
+
+    expect(isControlPlaneOwner(ownerOf("healthy", CONTROL_PLANE))).toBe(true);
+    expect(isControlPlaneOwner(foundOwner(PROVIDER_OWNER))).toBe(true);
+    expect(isControlPlaneOwner(ownerOf("healthy", WORKER))).toBe(false);
+    expect(isControlPlaneOwner(ownerOf("machine-pools", "worker-c6khcq"))).toBe(false);
+    expect(isControlPlaneOwner(standAlone)).toBe(false);
+  });
+
+  it("is what its name in a message of the Machine opens, under its kind alone and in the plural, and every other name is text (SPEC-0004, P18)", () => {
+    const { owner } = detailsOf(["healthy"], CONTROL_PLANE).place;
+    const targetOf = (kind: string, name: string, of = owner) => machineSubjectTarget(of, HEALTHY, kind, name);
+
+    for (const kind of ["KubeadmControlPlane", "KubeadmControlPlanes"]) {
+      expect(targetOf(kind, KUBEADM_CONTROL_PLANE), kind).toEqual({
+        form: "control-plane",
+        group: "controlplane.cluster.x-k8s.io",
+        kind: "KubeadmControlPlane",
+        namespace: HEALTHY,
+        name: KUBEADM_CONTROL_PLANE,
+      });
+      expect(targetOf(kind, "another"), kind).toEqual({ form: "text" });
+    }
+    expect(targetOf("ExampleControlPlane", "a-control-plane", PROVIDER_OWNER)).toEqual({
+      form: "control-plane",
+      group: "controlplane.dev.example",
+      kind: "ExampleControlPlane",
+      namespace: HEALTHY,
+      name: "a-control-plane",
+    });
+    // The name of the control plane under another kind.
+    expect(targetOf("KubeadmControlPlaneTemplate", KUBEADM_CONTROL_PLANE)).toEqual({ form: "text" });
+    expect(targetOf("Machine", KUBEADM_CONTROL_PLANE)).toEqual({ form: "text" });
+  });
+
+  it("is text in a message while the view did not read it, and so is an owner of the core group that it read", () => {
+    const heldBack = detailsOf(["healthy"], CONTROL_PLANE, { held: ["KubeadmControlPlane"] }).place.owner;
+    const loading = detailsOf(["healthy"], CONTROL_PLANE, { pending: ["KubeadmControlPlane"] }).place.owner;
+    const machineSet = detailsOf(["healthy"], WORKER).place.owner;
+
+    expect([heldBack.state, loading.state, machineSet.state]).toEqual(["unread", "pending", "found"]);
+    for (const owner of [heldBack, loading, { state: "none" } as const]) {
+      expect(machineSubjectTarget(owner, HEALTHY, "KubeadmControlPlane", KUBEADM_CONTROL_PLANE)).toEqual({
+        form: "text",
+      });
+    }
+    expect(machineSubjectTarget(machineSet, HEALTHY, "MachineSet", MACHINE_SET)).toEqual({ form: "text" });
   });
 });
 

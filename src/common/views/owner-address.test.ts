@@ -12,11 +12,12 @@ import {
 } from "./owner-address";
 
 import type { KubeObjectData } from "../status/index";
-import type { OwnerAddress, SetOwnerFilter } from "./owner-address";
+import type { NamedControlPlanes, OwnerAddress, SetOwnerFilter } from "./owner-address";
 
-// The cases of the parameter `owner` of the page of the Machines (SPEC-0009, P10, P15; SPEC-0010, P3): the address of an
-// owner written and read, each answer of a value, the Machines that an owner controls, and the words of the chip and of
-// the list with no row.
+// The cases of the parameter `owner` of the page of the Machines (SPEC-0009, P10, P15; SPEC-0010, P3; SPEC-0011, P11):
+// the address of an owner written and read, each answer of a value, those of a control plane of another provider by what
+// the page read of the Clusters among them, the Machines that an owner controls, and the words of the chip and of the
+// list with no row.
 
 const NAMESPACE = "freelens-capi-machine-pools";
 const POOL = "freelens-capi-machine-pools-mp-0-s48vb";
@@ -63,6 +64,72 @@ describe("the address of the owner of the Machines (SPEC-0009, P10; SPEC-0010, P
     ["the kind in another case", `cluster.x-k8s.io/machinepool/${NAMESPACE}/${POOL}`],
   ])("names no owner that the page takes, as written, with %s", (_case, value) => {
     expect(parseOwnerAddress(value)).toEqual({ state: "unknown-kind", value });
+  });
+});
+
+describe("the address of a control plane as the owner of the Machines (SPEC-0011, P11)", () => {
+  const PROVIDER = "controlplane.dev.example/ExampleControlPlane";
+  // What the page read of the Clusters: the kinds that they name, by `group/kind`, and the namespaces read.
+  const named = (kinds: readonly string[], namespaces: readonly string[]): NamedControlPlanes => ({
+    kinds: new Set(kinds),
+    clustersRead: (namespace) => namespaces.includes(namespace),
+  });
+  const providerOwner = {
+    state: "owner",
+    group: "controlplane.dev.example",
+    kind: "ExampleControlPlane",
+    namespace: NAMESPACE,
+    name: "a-control-plane",
+  };
+
+  it("takes a KubeadmControlPlane by its own row, whatever the page read of the Clusters", () => {
+    const address = `controlplane.cluster.x-k8s.io/KubeadmControlPlane/${NAMESPACE}/a-control-plane`;
+    const owner = {
+      state: "owner",
+      group: "controlplane.cluster.x-k8s.io",
+      kind: "KubeadmControlPlane",
+      namespace: NAMESPACE,
+      name: "a-control-plane",
+    };
+
+    for (const controlPlanes of [undefined, named([], []), named([], [NAMESPACE])]) {
+      expect(parseOwnerAddress(address, controlPlanes)).toEqual(owner);
+    }
+  });
+
+  it("takes the kind of another provider that a Cluster read names, and, while the Clusters of its namespace are not read, one that a Cluster may yet name", () => {
+    const value = `${PROVIDER}/${NAMESPACE}/a-control-plane`;
+
+    expect(parseOwnerAddress(value, named([PROVIDER], [NAMESPACE]))).toEqual(providerOwner);
+    expect(parseOwnerAddress(value, named([PROVIDER], []))).toEqual(providerOwner);
+    expect(parseOwnerAddress(value, named([], []))).toEqual(providerOwner);
+    expect(parseOwnerAddress(value, named([], ["another"]))).toEqual(providerOwner);
+  });
+
+  it("refuses, as written, a kind that no Cluster names once those of its namespace were read, the same kind of another group among them, and one that nothing is known of", () => {
+    const value = `${PROVIDER}/${NAMESPACE}/a-control-plane`;
+
+    expect(parseOwnerAddress(value, named([], [NAMESPACE]))).toEqual({ state: "unknown-kind", value });
+    expect(parseOwnerAddress(value, named(["another.example/ExampleControlPlane"], [NAMESPACE]))).toEqual({
+      state: "unknown-kind",
+      value,
+    });
+    expect(parseOwnerAddress(value)).toEqual({ state: "unknown-kind", value });
+  });
+
+  it("refuses a kind of the core group that has no row before the Clusters are read, since it is of no provider, and a value of another form as one", () => {
+    const value = `cluster.x-k8s.io/Cluster/${NAMESPACE}/a-cluster`;
+
+    expect(parseOwnerAddress(value, named([], []))).toEqual({ state: "unknown-kind", value });
+    // A value with no group, which has the form of the parameter of a node.
+    expect(parseOwnerAddress(`ExampleControlPlane/${NAMESPACE}/a-control-plane`, named([], []))).toEqual({
+      state: "invalid",
+      value: `ExampleControlPlane/${NAMESPACE}/a-control-plane`,
+    });
+    expect(parseOwnerAddress(`/ExampleControlPlane/${NAMESPACE}/a-control-plane`, named([], []))).toEqual({
+      state: "invalid",
+      value: `/ExampleControlPlane/${NAMESPACE}/a-control-plane`,
+    });
   });
 });
 
@@ -141,6 +208,10 @@ describe("the words of the filter by owner (SPEC-0009, P10, P15; SPEC-0010, P3)"
       text: `MachinePool ${POOL}`,
       label: `Remove the filter by MachinePool ${POOL}`,
     });
+    expect(ownerChipWords(filterOf("controlplane.cluster.x-k8s.io/KubeadmControlPlane/a/b"))).toEqual({
+      text: "KubeadmControlPlane b",
+      label: "Remove the filter by KubeadmControlPlane b",
+    });
   });
 
   it("show a value that names no owner on the chip as written", () => {
@@ -175,7 +246,7 @@ describe("the words of the filter by owner (SPEC-0009, P10, P15; SPEC-0010, P3)"
         'The address names no owner: the value of owner is "a/b", which is not <group>/<Kind>/<namespace>/<name>.',
       );
       expect(ownerEmptyWords(filterOf("cluster.x-k8s.io/MachineSet/a/b"), read)).toBe(
-        'The address names no owner that this page takes: the value of owner is "cluster.x-k8s.io/MachineSet/a/b", and it takes MachinePool of cluster.x-k8s.io.',
+        'The address names no owner that this page takes: the value of owner is "cluster.x-k8s.io/MachineSet/a/b", and it takes MachinePool of cluster.x-k8s.io, KubeadmControlPlane of controlplane.cluster.x-k8s.io and the control planes that the Clusters read name.',
       );
     }
   });

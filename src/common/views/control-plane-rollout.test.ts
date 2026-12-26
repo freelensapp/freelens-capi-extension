@@ -3,26 +3,16 @@ import { CAPTURE, fixtureSet, STATES } from "../../../test/fixture-sets";
 import { READ_NO_DEPLOYMENT } from "../../../test/provider-sources";
 import { treeSourceOf } from "../../../test/tree-sources";
 import { controlPlaneRowOf, indexContext, listedControlPlanesOf, StatusMemo } from "./context";
-import {
-  memberCertificatesSection,
-  memberResultsOf,
-  memberStatusesOf,
-  remediationSection,
-  rolloutSection,
-} from "./control-plane-rollout";
+import { memberResultsOf, memberStatusesOf } from "./control-plane-members";
+import { memberCertificatesSection, remediationSection, rolloutSection } from "./control-plane-rollout";
 import { CONTROL_PLANE_DETAIL_WORDS } from "./words";
 
 import type { TreeSourceOptions } from "../../../test/tree-sources";
 import type { KubeObjectData } from "../status/index";
 import type { MessageLineView } from "./cluster-details";
-import type {
-  ControlPlaneCertificates,
-  ControlPlaneRemediation,
-  ControlPlaneRollout,
-  MemberResult,
-  MemberRows,
-} from "./control-plane-rollout";
-import type { ReferenceResult } from "./reference-sections";
+import type { NodeStatus } from "./cluster-tree";
+import type { MemberResult, MemberRows } from "./control-plane-members";
+import type { ControlPlaneCertificates, ControlPlaneRemediation, ControlPlaneRollout } from "./control-plane-rollout";
 
 // The cases of SPEC-0011, "Tests", "Unit", for the Rollout, the Remediation and the Certificates of a
 // KubeadmControlPlane (P12), from the fixtures of SPEC-0002, and from copies of them for the states that no fixture
@@ -112,7 +102,7 @@ function indexOf(objects: readonly Writable[], options: TreeSourceOptions = {}) 
 function sectionsOf(
   objects: readonly Writable[],
   options: TreeSourceOptions = {},
-  statusOf?: (node: string) => ReferenceResult | undefined,
+  statusOf?: (node: string) => NodeStatus | undefined,
 ): Sections {
   const own = indexOf(objects);
   const listed = listedControlPlanesOf(own).find(({ kind }) => kind === KIND);
@@ -485,8 +475,9 @@ describe("Remediation (The details, 7; P12)", () => {
 
   it("waits for a result that still loads, and takes that of the tree when it gives one", () => {
     const objects = setOf(REMEDIATING);
-    const own = rows(sectionsOf(objects).members)[2].result;
-    const stateBy = (statusOf: (node: string) => ReferenceResult | undefined) =>
+    const { status, pending } = rows(sectionsOf(objects).members)[2].result;
+    const own: NodeStatus = { status, context: { now: CAPTURE }, key: "of-the-node", pending };
+    const stateBy = (statusOf: (node: string) => NodeStatus | undefined) =>
       rows(sectionsOf(objects, {}, statusOf).remediation.pending).map(({ state }) => state);
     const asked: string[] = [];
 

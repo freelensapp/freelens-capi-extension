@@ -301,17 +301,18 @@ src/
                                  #   template of Machines has (replica-sections.tsx; SPEC-0010, P2); the sections of a
                                  #   KubeadmControlPlane (control-plane-details.tsx; SPEC-0011, P5), one content for the
                                  #   drawer of its page and for its node in the tree, over the same rows, with its
-                                 #   Rollout, its Remediation and its Certificates in control-plane-rollout.tsx (P12),
-                                 #   and the expiry of the certificates of a Machine, which its own details and those of
-                                 #   its control plane share (certificates.tsx; SPEC-0008, P5); the frame of the drawers
-                                 #   of the kinds (details-drawer.tsx), and on it the shell of the kinds whose whole
-                                 #   details are not there yet, the MachineDeployments and the MachineSets (SPEC-0009),
-                                 #   from the row of their list alone (kind-details-drawer.tsx), and the drawer of a
-                                 #   control plane of any provider (SPEC-0011), from the row of its list too, with those
-                                 #   sections for a KubeadmControlPlane (control-plane-details-drawer.tsx); how the
-                                 #   drawers close and give the focus back, in one module (drawer-focus.ts); and the
-                                 #   events of the object of a drawer, its last section and the line of its newest
-                                 #   Warning (events-section.tsx; SPEC-0017, P1, P4)
+                                 #   Members in control-plane-members.tsx (P10), its Rollout, its Remediation and its
+                                 #   Certificates in control-plane-rollout.tsx (P12), and the expiry of the certificates
+                                 #   of a Machine, which its own details and those of its control plane share
+                                 #   (certificates.tsx; SPEC-0008, P5); the frame of the drawers of the kinds
+                                 #   (details-drawer.tsx), and on it the shell of the kinds whose whole details are not
+                                 #   there yet, the MachineDeployments and the MachineSets (SPEC-0009), from the row of
+                                 #   their list alone (kind-details-drawer.tsx), and the drawer of a control plane of
+                                 #   any provider (SPEC-0011), from the row of its list too, with those sections for a
+                                 #   KubeadmControlPlane (control-plane-details-drawer.tsx); how the drawers close and
+                                 #   give the focus back, in one module (drawer-focus.ts); and the events of the object
+                                 #   of a drawer, its last section and the line of its newest Warning
+                                 #   (events-section.tsx; SPEC-0017, P1, P4)
   renderer/reads/                # How a view reads the stores of the host: the adapter of each store, the reads of a
                                  #   mount, the stores of the page, the definitions, the context of the frame, and the
                                  #   stores of its own that a view of one Cluster, of one Machine (SPEC-0008, P7), of
@@ -354,14 +355,18 @@ src/
                                  #   sections of the details, those of a Machine in machine-details.ts (SPEC-0008, P1,
                                  #   P5, P6), those of a MachinePool in machine-pool-details.ts (SPEC-0010, P1), those
                                  #   of a KubeadmControlPlane in control-plane-details.ts (SPEC-0011, P5), with its
-                                 #   members, its rollout and its remediation in control-plane-rollout.ts (P12), those
-                                 #   of a ClusterClass, with the reading of a template that it names or holds, in
-                                 #   cluster-class-details.ts (SPEC-0012, P7, P8, P16), the certificates of a control
-                                 #   plane Machine in certificates.ts (SPEC-0008, P5), the section Topology of a Cluster
-                                 #   with the stages of its upgrade in cluster-topology.ts (SPEC-0012, P11, P12), what a
-                                 #   Machine, a MachinePool, a KubeadmControlPlane and a ClusterClass share in
-                                 #   reference-sections.ts and the rows of every kind with replicas in
-                                 #   replica-sections.ts (SPEC-0010, P2), and the tree of a Cluster, its rows, its
+                                 #   Members, which are also the lookup of its Machines for its other sections, in
+                                 #   control-plane-members.ts and what their table gives up as it narrows in
+                                 #   member-columns.ts (P10), its rollout and its remediation in
+                                 #   control-plane-rollout.ts (P12), those of a ClusterClass, with the reading of a
+                                 #   template that it names or holds, in cluster-class-details.ts (SPEC-0012, P7, P8,
+                                 #   P16), the certificates of a control plane Machine in certificates.ts (SPEC-0008,
+                                 #   P5), the section Topology of a Cluster with the stages of its upgrade in
+                                 #   cluster-topology.ts (SPEC-0012, P11, P12), what a Machine, a MachinePool, a
+                                 #   KubeadmControlPlane and a ClusterClass share in reference-sections.ts, the count of
+                                 #   the Machines of an object by their health in machine-counts.ts and the rows of
+                                 #   every kind with replicas in replica-sections.ts (SPEC-0010, P2), and the tree of a
+                                 #   Cluster, its rows, its
                                  #   address, its cells, its keys, the details of its nodes, the annotations that they
                                  #   show, the selector of a ClusterResourceSet, the names of the variables and of the
                                  #   patches with the few members that a view shows beside them (variable-names.ts;
@@ -854,7 +859,10 @@ first child of the root entry, with the order 10, before that of the Clusters,
 with the order 20 (SPEC-0006, P1, P2), and the page of the Machines,
 `machines`, with its parameters `cluster`, the Cluster whose Machines alone it
 lists, `owner`, the object whose Machines alone it lists, a MachinePool of
-`cluster.x-k8s.io` and no other kind yet (SPEC-0009, P10; SPEC-0010, P3), and
+`cluster.x-k8s.io`, a KubeadmControlPlane, or a control plane of another
+provider that a Cluster read names (SPEC-0009, P10; SPEC-0010, P3; SPEC-0011,
+P11), where a kind joins with a row of `OWNER_KINDS` of
+`src/common/views/owner-address.ts` and never with a branch, and
 `details` (SPEC-0008, P2), whose entry is the third child,
 "Machines", text only, with the order 30; each kind that M2 gives a page takes
 the next child, by tens (SPEC-0008, P10). The pages of the MachineDeployments,
@@ -1193,15 +1201,31 @@ made there is another component at each render, and would mount again.
   names is text in the tree, as it is no node of it, and on the page until the eighth pull request of SPEC-0011. Its
   sections Rollout, Remediation and Certificates (P12) are in `src/renderer/details/control-plane-rollout.tsx`, over
   `src/common/views/control-plane-rollout.ts`, which reads `spec.rollout`, `spec.remediation` and
-  `status.lastRemediation` of the control plane and, once for the three, the Machines that it controls: a section takes
-  the members as pending, not read with why, or read, and never shows an empty list for Machines that were not read.
-  They name a member through `SubjectName` of `src/renderer/details/cluster-details-v1beta2.tsx`, as a message names a
-  Machine, so that the caller decides what the name opens, and draw the name with `Breakable` of
-  `src/renderer/components/breakable.tsx`, as the label of a condition, so that a long one wraps at its words. The
-  expiry of the certificates of a Machine, its tone and its reasons come from `certificatesOf` of
-  `src/common/views/certificates.ts` and are drawn by `CertificatesExpiry` of
+  `status.lastRemediation` of the control plane. They take the Machines that it controls from the lookup of the Members,
+  `memberResultsOf` of `src/common/views/control-plane-members.ts`, called once for the details with one result of the
+  model for each: a section takes the members as pending, not read with why, or read, and never shows an empty list for
+  Machines that were not read. They name a member through `SubjectName` of
+  `src/renderer/details/cluster-details-v1beta2.tsx`, as a message names a Machine, so that the caller decides what the
+  name opens, and draw the name with `Breakable` of `src/renderer/components/breakable.tsx`, as the label of a
+  condition, so that a long one wraps at its words. The expiry of the certificates of a Machine, its tone and its
+  reasons come from `certificatesOf` of `src/common/views/certificates.ts` and are drawn by `CertificatesExpiry` of
   `src/renderer/details/certificates.tsx`, for the details of a Machine and for those of its control plane: write no
   second one, or a Machine reads differently in the two (SPEC-0008, P5).
+- The Members of a KubeadmControlPlane (SPEC-0011, P10) are `MembersView` of
+  `src/renderer/details/control-plane-members.tsx`, over `src/common/views/control-plane-members.ts`: the Machines that
+  the control plane controls, by their owner references, each with the result of the status model and the cells of the
+  list of the Machines, and in the tree with the result that the tree computed for its node. No health of a member is
+  derived there: a condition brings its weight from `conditionsOf`. The count, and how Machines that were not read are
+  said, come from `src/common/views/machine-counts.ts`, for a MachinePool too. What the table gives up as it narrows,
+  and the floor under which it scrolls inside its own box, are `memberLayoutOf` of `src/common/views/member-columns.ts`,
+  a pure function, since a stylesheet alone would give a unit case no order to read. Its numbers are those of the font
+  of the table, the small font of the host: a table in another font, or a mark with another padding, needs others, and a
+  unit case fails for a control plane of the fixtures that asks for more than the drawer as it opens. A cell of its
+  marks is a badge with a tooltip, after whose parts the host puts an empty element: the text of a cell stands apart
+  from its mark by a margin of its own and never by a gap of the cell, which that element would take from the text.
+- The four sections of a KubeadmControlPlane that draw its Machines, the Members, the Rollout, the Remediation and the
+  Certificates, take the versions of these into the key of their error boundary, beside that of the control plane: a
+  Machine changes, or goes, while its control plane does not, and an error would stay in its place (SPEC-0011, P5).
 - The ways of a view to the others are the members of `ViewHost` (`src/renderer/details/cluster-details-v1beta2.tsx`),
   all required, which one function, `viewDoors` of `src/renderer/pages/view-doors.ts`, makes for every page and for
   every panel in the details of the host. One of them, `openList`, opens the page of any kind with the filter by a

@@ -223,6 +223,22 @@ as "SPEC-0003, P31", and the kit as `kit` with its file.
     object, which shows the counts alone, nor an entry of a binding. The counts
     are words of the cell, not a control: the row is the door (SPEC-0005,
     P11).
+- A nested table of the details whose cells hold marks gives way in steps as the
+  drawer gets narrower, and each step is taken in every row at once. In the
+  table of the Members of a control plane the first takes out the reasons of the
+  conditions, in all their columns; then the text of the version goes, its mark
+  kept; then the name of the Machine goes, but for its end; and last the health
+  goes from each State cell that shows an activity. The mark of a condition and
+  an activity are never cut, and what gave way is whole in the tooltip of its
+  cell. The columns take their widths from the marks that their rows show, and
+  the width at which the last step is taken and every column still holds what is
+  never cut is the floor of the table: down to it nothing scrolls sideways, and
+  under it the table keeps its widths and scrolls inside a box of its own, which
+  is a stop of Tab only then, while the drawer and the other sections do not
+  scroll sideways (SPEC-0011, P10). A table must not scroll in the drawer as it
+  first opens, 725 px wide: that of the Members is in the small font of the host
+  for it, and its widths come from the letters of that font and from what a mark
+  was measured to add to them in the app (SPEC-0011, "Notes and deviations").
 - The columns of state sort worst first: the health Unhealthy, Degraded,
   Unknown, Healthy, then no health; the activities in the order of the closed
   set of SPEC-0003 by the first of a row, then Unknown alone, then Idle; a
@@ -772,6 +788,42 @@ variable (SPEC-0006, P4, P16).
   the kubeadm configuration rolls the Machines out, and that of the labels, of
   the annotations or of the three limits of the deletion reaches them in place
   (SPEC-0011, P4, "The details of a KubeadmControlPlane").
+- The section Members of a KubeadmControlPlane, after its Replicas, has three
+  rows and a table (SPEC-0011, P10). "etcd" and "Components" show the condition
+  by which the control plane sums up each, `EtcdClusterHealthy` and
+  `ControlPlaneComponentsHealthy`, with its weight as a mark, its reason, the
+  mark "older generation" when it was written for an older generation of the
+  object, the time since its last transition and its message nested, as the
+  section Conditions shows it, and N/A, with "not written yet", for one that it
+  does not report. When it has Machines and none carries a readiness gate of
+  etcd, the row etcd says "not managed by this control plane", with "Its
+  Machines carry no readiness gate of etcd, which a KubeadmControlPlane sets
+  only when it manages etcd.", then the condition, when the object still holds
+  one, and the table has no column of etcd; when the template of the control
+  plane names a gate of etcd itself, the view concludes nothing from the gates,
+  and shows both. "Machines" counts those that it controls, by their owner
+  references, worst first, as "3 Machines: 1 Unhealthy, 2 Healthy", a button to
+  the page of the Machines with the filter by the control plane, labelled "Open
+  the 3 Machines of KubeadmControlPlane <name>", and text in the tree; "0
+  Machines" is text in every place, and Machines that the view did not read say
+  "Not read." and why: neither has a table. While one of them waits for an
+  input, the spinner of the host stands in the place of the counts.
+- The table of the Members has one row for each Machine, the oldest first and
+  then by name: "Machine", whose tooltip gives the whole name and then "Node:
+  <name>" or "no Node yet", since the messages of etcd and of the components
+  name a member by its Node; "Version", the cell of the list of the Machines;
+  "State", the activities of the Machine and then its health, as the cells
+  Activity and Condition of that list show them, with no word Idle and the
+  tooltips of both, one after the other; and "API server", "Controller manager",
+  "Scheduler", "etcd Pod" and "etcd member", the conditions that the control
+  plane writes on the Machine, each the mark of its weight with its word and
+  then the reason as written, as "Ok Running", or N/A, with "not written yet"
+  (SPEC-0011, P10, "Words"). It is in the small font of the host, its marks with
+  it, under rows in the font of the drawer, so that its columns fit the drawer
+  as it opens. The name of a Machine gives way from its middle: what follows its
+  last hyphen, where the Machines of one control plane differ, is never cut, and
+  an ellipsis stands for what comes before it; its button and its tooltip say
+  the whole name (SPEC-0011, "Notes and deviations").
 - The section Rollout of a KubeadmControlPlane has "Strategy", the type as
   written, or N/A with "not set", and "max surge <n>", as written, or N/A in the
   same way, with "With 1 the control plane creates a Machine before it deletes
@@ -1007,16 +1059,19 @@ variable (SPEC-0006, P4, P16).
   is not `<namespace>/<name>`, that the address names no Cluster, with the
   value as written (SPEC-0008, "The states that are not the happy one", "Notes
   and deviations"). The filter by the owner of the Machines shows as a chip of
-  its own, "MachinePool <name>", labelled "Remove the filter by MachinePool
-  <name>", and says "No Machines of MachinePool <name> in <namespace>", or, with
-  the filter by Cluster beside it, "No Machines of <cluster> in <namespace> are
-  of MachinePool <name> in <namespace>"; that the namespace of the pool is not
-  selected, so that the page has not read its Machines; that no such pool is in
-  the namespace, which the page read; and, for a value that is not
-  `<group>/<Kind>/<namespace>/<name>`, or that names a kind that the page does
-  not take, that the address names no owner, with the value as written, which
-  is then the text of the chip (SPEC-0009, P10, P15; SPEC-0010, P3, "Notes and
-  deviations").
+  its own, the kind and the name of the owner, as "MachinePool <name>" or
+  "KubeadmControlPlane <name>", labelled "Remove the filter by MachinePool
+  <name>", and says, with the kind of its owner, "No Machines of MachinePool
+  <name> in <namespace>", or, with the filter by Cluster beside it, "No Machines
+  of <cluster> in <namespace> are of MachinePool <name> in <namespace>"; that
+  the namespace of the owner is not selected, so that the page has not read its
+  Machines; that no such owner is in the namespace, which the page read; and,
+  for a value that is not `<group>/<Kind>/<namespace>/<name>`, or that names a
+  kind that the page does not take, that the address names no owner, with the
+  value as written, which is then the text of the chip, and, for such a kind,
+  the kinds that the page takes, "and the control planes that the Clusters read
+  name" (SPEC-0009, P10, P15; SPEC-0010, P3, "Notes and deviations"; SPEC-0011,
+  P11).
 - The list of the MachineDeployments with no row says "No MachineDeployments
   in the selected namespaces", and under the filter by Cluster "No
   MachineDeployments of <cluster> in <namespace>"; for a namespace that the
@@ -1247,10 +1302,13 @@ variable (SPEC-0006, P4, P16).
   keeps its own metadata and its own section Place; the links differ, and the
   events, which the panel leaves to the host ("The details of the host").
   From the first two, the Cluster opens its details, an owner that is a
-  MachinePool its own on their page (SPEC-0010, P14), any other owner and a
+  MachinePool its own on their page (SPEC-0010, P14), and so does one that is a
+  control plane, of any provider (SPEC-0011, P11), any other owner and a
   KubeadmConfig the tree of the Cluster at their node, a bootstrap object of
   another provider and the infrastructure machine are links to the details of
-  the host, and a name in a message is text; from the third, each selects a
+  the host, and a name in a message is text, but for that of the control plane
+  that owns the Machine, when the view read it, which opens its details; from
+  the third, each selects a
   node of the tree, a KubeadmConfig always, the other two objects where the
   tree holds them, and otherwise a link to the details of the host, or text
   with why for one that the tree did not read (SPEC-0008, P1, "Notes and
@@ -1317,21 +1375,22 @@ variable (SPEC-0006, P4, P16).
   its namespace is not selected, until the sixth reads it. From the page, the
   Cluster of a KubeadmControlPlane, in its row, among the owners and beside who
   sets the replicas, opens its details, the template of the infrastructure
-  machines is a link to the details of the host, and a name in a message is
-  text; in the tree the Cluster beside who sets the replicas, the template and a
-  name in a message each select their node, where the tree holds it (SPEC-0011,
-  P5, P8, "Notes and deviations"). From the details of a Machine, the control
-  plane that owns it opens at its node in the tree until the fourth moves it to
-  the page; from the details of a Cluster, its control plane keeps opening where
-  it does (SPEC-0011, P11, "Pull requests"). The members that the sections
-  Rollout, Remediation and Certificates of a KubeadmControlPlane name open what a
-  Machine named in a message opens there: their node in the tree, and nothing on
-  the page, where they are text, until the fourth gives them their details; each
-  of their buttons has the label "Open Machine <name>" (SPEC-0011, "Keyboard and
-  focus", "Notes and deviations"). A value that names no object has a state of
-  its own, and reads nothing; whether a value of the right form names a control
-  plane of another provider, the page says once the Clusters of its namespace
-  are read, since they alone tell it.
+  machines is a link to the details of the host, the count of its Machines opens
+  the page of the Machines with the filter by the control plane, and the name of
+  a member, in the Members, in the Rollout, in the Remediation and in the
+  Certificates, and that of a Machine in a message, when the view read it, the
+  details of that Machine on their page; every other name in a message is text.
+  In the tree the Cluster beside who sets the replicas, the template, a member
+  and a name in a message each select their node, where the tree holds it, and
+  the count is text. The button of a member has the label "Open Machine <name>"
+  in each place (SPEC-0011, P5, P8, P10, P11, P12, "Keyboard and focus", "Notes
+  and deviations"). From the page of the Machines and from its panel, the
+  control plane that owns a Machine opens its details on the page of the control
+  planes; inside the tree it selects its node, and from the details of a Cluster
+  its control plane keeps opening where it does (SPEC-0011, P11). A value that
+  names no object has a state of its own, and reads nothing; whether a value of
+  the right form names a control plane of another provider, the page says once
+  the Clusters of its namespace are read, since they alone tell it.
 - **The Machines of one Cluster.** The page of the Machines takes a second
   parameter, `cluster`, `<namespace>/<name>` of a Cluster, and then lists the
   Machines of that Cluster alone, counted in its header, under a chip after the
@@ -1367,11 +1426,16 @@ variable (SPEC-0006, P4, P16).
   Machines that this object controls, by their owner references and never by a
   label, by the rules of the filter by Cluster: its chip, after that of the
   Cluster, clears it alone, and with both filters a Machine shows when both
-  hold. The kinds that it takes are a closed list, the MachinePool of
-  `cluster.x-k8s.io` for now. The count of the Machines in the details of a pool
-  opens the page with it and with no other parameter, so that the filter by
-  Cluster and the details that were open there go (SPEC-0009, P10; SPEC-0010,
-  P3, P9).
+  hold. The kinds that it takes are a list, the MachinePool of
+  `cluster.x-k8s.io` and the KubeadmControlPlane of
+  `controlplane.cluster.x-k8s.io` for now, and, beside it, the control planes of
+  the other providers that the Clusters read name. A kind that is on neither is
+  refused at once when it is of the group `cluster.x-k8s.io`, and otherwise only
+  once the Clusters of the namespace of the value are read, since they alone
+  tell whether it is a control plane. The count of the Machines in
+  the details of a pool or of a KubeadmControlPlane opens the page with it and
+  with no other parameter, so that the filter by Cluster and the details that
+  were open there go (SPEC-0009, P10; SPEC-0010, P3, P9; SPEC-0011, P10, P11).
 - **The overview.** A page of its own, `overview`, titled "Management Cluster",
   with two parameters: `details`, as a page of a kind has it, for the details of
   a Cluster over the overview, and `show`, what its list shows, one value of a
@@ -1413,9 +1477,13 @@ variable (SPEC-0006, P4, P16).
   tree beside its name ("An address for the details"; SPEC-0008, "Changes to
   the approved specs"). A MachineDeployment and a MachineSet have a page of
   their kind too, and inside a view of one Cluster a reference to either keeps
-  opening its node; from the list of the MachineSets, the MachineDeployment of
-  a row opens its details on its page (SPEC-0009, P11). In the
-  details of a Cluster, its
+  opening its node; from the list of the MachineSets, the MachineDeployment of a
+  row opens its details on its page (SPEC-0009, P11). A control plane has a page
+  too: a reference to one from the page of another kind, or from the panel of
+  that kind, opens its details there, also for a control plane of another
+  provider, whose details carry the link to those of the host, while the views
+  of one Cluster, its details and its tree, keep what they do (SPEC-0011, P11).
+  In the details of a Cluster, its
   infrastructure cluster and a control plane of a provider keep the link to the
   details of the host, which SPEC-0001, A6 gives an object of a provider; in the
   tree, their node opens the details of the extension, which carry that link

@@ -28,8 +28,9 @@
 // as an address of the frame, so that Back gives the list of before. `owner` holds `<group>/<Kind>/<namespace>/<name>`
 // of an object that controls Machines (SPEC-0009, P10; SPEC-0010, P3): the list then shows the Machines of that owner
 // alone, by their owner references, under a chip of its own, which works as that of the Cluster; the details of the
-// owner set it, alone. With both, both filters hold and both chips show. The page publishes its reads while it is
-// mounted, for the panel of a Machine in the details of the host (P7; SPEC-0004, P16).
+// owner set it, alone. A control plane of any provider that a Cluster read names is such an owner (SPEC-0011, P11), and
+// the page reads nothing more for it. With both, both filters hold and both chips show. The page publishes its reads
+// while it is mounted, for the panel of a Machine in the details of the host (P7; SPEC-0004, P16).
 //
 // What the lists of the kinds of a Cluster share is in `kind-list.tsx` (SPEC-0010, "Notes and deviations"): the head of
 // a column, the four cases before the list, the chip of a filter and the words of an empty filter by Cluster, the
@@ -44,13 +45,14 @@ import { versionRanks } from "../../common/views/cluster-cells";
 import { listedOf } from "../../common/views/cluster-filter";
 import { machineRowOf } from "../../common/views/context";
 import { detailsAddressOf, parseDetailsAddress } from "../../common/views/details-address";
-import { rowCells } from "../../common/views/machine-cells";
+import { noHealthWords, rowCells } from "../../common/views/machine-cells";
 import { nextChangeOf } from "../../common/views/next-change";
 import { controlledBy, ownerChipWords, ownerEmptyWords, parseOwnerAddress } from "../../common/views/owner-address";
 import { isListReady, listNotices, namespaceRead } from "../../common/views/read-state";
 import { MACHINE_WORDS } from "../../common/views/words";
 import { Cluster } from "../api/cluster/cluster-v1beta2";
 import { Machine } from "../api/machine/machine-v1beta2";
+import { MachineVersionView } from "../components/machine-version";
 import { MarkNote, MarksCell, MarkView } from "../components/marks";
 import { NoticeView } from "../components/notice";
 import { MachineDetailsDrawer } from "../details/machine-details-drawer";
@@ -88,7 +90,7 @@ import type { Availability } from "../../common/views/availability";
 import type { ContextIndex, ContextObjects, KindObjects, ProviderKindObjects } from "../../common/views/context";
 import type { DetailsAddress } from "../../common/views/details-address";
 import type { MachineRowCells } from "../../common/views/machine-cells";
-import type { OwnerFilter } from "../../common/views/owner-address";
+import type { NamedControlPlanes, OwnerFilter } from "../../common/views/owner-address";
 import type { KindDescriptor, NamespaceRead, ReadsState } from "../../common/views/read-state";
 import type { MachineApi } from "../api/machine/machine-v1beta2";
 import type { ViewHost } from "../details/cluster-details-v1beta2";
@@ -213,14 +215,29 @@ export function listedMachines(items: readonly Machine[], filter: DetailsAddress
     : listed.filter((machine) => controlledBy(machine as unknown as KubeObjectData, owner));
 }
 
-// Whether the page knows that the owner of the filter is not there: it read the kind of the owner in the namespace of
-// the owner, and holds no such object (SPEC-0009, P10). While that kind is not served, not selected, still loading or
-// held back, the page does not know it and never says it: it shows the Machines whose owner references name the owner,
-// or the words of a list with none (SPEC-0009, P15; decided while implementing under the delegation for M2).
-function isOwnerMissing(state: ReadsState, { owners }: MachinePageKinds, owner: OwnerFilter): boolean {
+// The kinds of control plane that the Clusters read name, and of which namespaces the page read the Clusters, by which
+// the filter by owner takes a control plane of another provider (SPEC-0011, P11).
+function namedControlPlanesOf(state: ReadsState, { clusters, controlPlanes }: MachinePageKinds): NamedControlPlanes {
+  const { store } = clusters;
+
+  return {
+    kinds: controlPlanes,
+    clustersRead: (namespace) =>
+      store !== undefined && namespaceRead(state, storeKey(store), namespace).state === "read",
+  };
+}
+
+// Whether the page knows that the owner of the filter is not there: it read the kind of the owner, one of the owner
+// kinds or of the control planes that the Clusters read name (SPEC-0011, P11), in the namespace of the owner, and holds
+// no such object (SPEC-0009, P10). While that kind is not served, not selected, named by no Cluster read, still loading
+// or held back, the page does not know it and never says it: it shows the Machines whose owner references name the
+// owner, or the words of a list with none (SPEC-0009, P15; decided while implementing under the delegation for M2).
+function isOwnerMissing(state: ReadsState, { owners, controlPlanes }: MachinePageKinds, owner: OwnerFilter): boolean {
   if (owner.state !== "owner") return false;
 
-  const store = Object.values(owners).find((kind) => kind.group === owner.group && kind.kind === owner.kind)?.store;
+  const store = [...Object.values(owners), ...controlPlanes.values()].find(
+    (kind) => kind.group === owner.group && kind.kind === owner.kind,
+  )?.store;
 
   return (
     store !== undefined &&
@@ -328,37 +345,9 @@ function NodeView({ cell }: { cell: MachineRowCells["node"] }) {
   );
 }
 
-// The Version of a Machine (P4): the version wanted, both when the kubelet reports another, and the mark of UpToDate,
-// before the versions, which are its note, so that the column, which holds one version, never cuts the mark off.
-function VersionView({ cell }: { cell: MachineRowCells["version"] }) {
-  const tooltip = <div className={styles.tooltip}>{cell.tooltip.join("\n")}</div>;
-
-  if (cell.mark === undefined) {
-    return (
-      <WithTooltip tooltip={tooltip} expandable={false} data-testid="capi-machine-version">
-        {cell.text}
-      </WithTooltip>
-    );
-  }
-  return (
-    <MarksCell tooltip={tooltip} data-testid="capi-machine-version">
-      <MarkView mark={cell.mark} data-testid="capi-machine-version-mark" />
-      <MarkNote>{cell.text}</MarkNote>
-    </MarksCell>
-  );
-}
-
 // The health, and N/A for a deleting Machine, with the stage of its deletion (SPEC-0008, "The list").
 function ConditionView({ cell }: { cell: MachineRowCells["health"] }) {
-  const stage = cell.deletingStage === undefined ? "" : `, at the stage ${cell.deletingStage}`;
-
-  return (
-    <HealthCellView
-      cell={cell}
-      none={cell.none === "deleting" ? `No health: the Machine is deleting${stage}` : "No health"}
-      cellTestId={CELL_TEST_ID}
-    />
-  );
+  return <HealthCellView cell={cell} none={noHealthWords(cell)} cellTestId={CELL_TEST_ID} />;
 }
 
 // What the list says in the place of its rows when it is ready with none. With no filter, or with that by Cluster, the
@@ -443,7 +432,10 @@ const MachinesList = observer(({ machineStore, details, cluster, owner, extensio
   const filterValue = cluster?.get();
   const ownerValue = owner?.get();
   const filter = useMemo(() => parseDetailsAddress(filterValue), [filterValue]);
-  const ownerFilter = useMemo(() => parseOwnerAddress(ownerValue), [ownerValue]);
+  // Read at each render, since the Clusters that load change whether the page takes the kind of the owner, and kept by
+  // the value and the state that it gives, which tell all of it, so that the rows are not computed again for nothing.
+  const readOwner = parseOwnerAddress(ownerValue, namedControlPlanesOf(state, kinds));
+  const ownerFilter = useMemo(() => readOwner, [ownerValue, readOwner.state]);
   const ownerMissing = isOwnerMissing(state, kinds, ownerFilter);
   // Keyed on the array that the model computes anew for each change of the Machines or of the reads, never on the array
   // of the store, which the host changes in place (AGENTS.md, "Rules That Fail Silently").
@@ -660,7 +652,9 @@ const MachinesList = observer(({ machineStore, details, cluster, owner, extensio
               </WithTooltip>
             ),
             cells === undefined ? null : <NodeView cell={cells.node} />,
-            cells === undefined ? null : <VersionView cell={cells.version} />,
+            cells === undefined ? null : (
+              <MachineVersionView cell={cells.version} cellTestId={CELL_TEST_ID} tooltipClass={styles.tooltip} />
+            ),
             cells === undefined || cells.pending ? (
               <Spinner />
             ) : (

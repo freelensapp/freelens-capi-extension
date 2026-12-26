@@ -21,6 +21,7 @@ import { viewHostOfMocks } from "../../../test/view-host";
 import { hostObjects, keyOf, objectsOfStates, RESOLVED, sourceOf } from "../../../test/view-sources";
 import { parseConditionMessage } from "../../common/parsers/condition-message";
 import { conditionsOf } from "../../common/status/index";
+import { messageLines } from "../../common/views/cluster-details";
 import { clusterPartsOf, indexContext, StatusMemo } from "../../common/views/context";
 import { reduceReads } from "../../common/views/read-state";
 import { CLUSTER_CLASS_WORDS, TOPOLOGY_WORDS } from "../../common/views/words";
@@ -28,7 +29,7 @@ import { MACHINE_DEPLOYMENTS_PAGE, MACHINE_POOLS_PAGE, MACHINE_SETS_PAGE, MACHIN
 import { publishPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
-import { ClusterPanel, ClusterView, IssuesRow, TopologyView } from "./cluster-details-v1beta2";
+import { ClusterPanel, ClusterView, IssuesRow, Lines, TopologyView } from "./cluster-details-v1beta2";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { HostObject } from "../../../test/host-stores";
@@ -1356,6 +1357,34 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
 
     expect(screen.queryByTestId("capi-details-section-tree")).toBeNull();
     expect(screen.getByTestId("capi-details-section-status")).toBeDefined();
+  });
+
+  it("show a control plane named in a message as a button that opens its details on the page of the control planes, from a view that gives the way to them, and as text from one that gives none (SPEC-0011, P7, P11)", () => {
+    const controlPlane = {
+      group: "controlplane.dev.example",
+      kind: "ExampleControlPlane",
+      namespace: "team-a",
+      name: "blue",
+    };
+    const openControlPlane = vi.fn<ViewHost["openControlPlane"]>();
+    const others = { openCluster: vi.fn(), openNode: vi.fn() };
+    const links = { target: () => ({ form: "control-plane" as const, ...controlPlane }), ...others };
+    const lines = messageLines(parseConditionMessage("* ExampleControlPlane blue: waiting"));
+    const { rerender } = render(<Lines lines={lines} links={{ ...links, openControlPlane }} />);
+    const button = screen.getByRole("button");
+
+    expect(button.textContent).toBe("blue");
+    expect(button.getAttribute("data-capi-opens")).toBe(
+      "control-plane:controlplane.dev.example/ExampleControlPlane/team-a/blue",
+    );
+    fireEvent.click(button);
+    expect(openControlPlane.mock.calls).toEqual([[controlPlane]]);
+    expect(others.openCluster).not.toHaveBeenCalled();
+    expect(others.openNode).not.toHaveBeenCalled();
+
+    rerender(<Lines lines={lines} links={links} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByTestId("capi-details-line").textContent).toBe("* ExampleControlPlane blue: waiting");
   });
 
   it("show a Cluster named in a message as a button that opens its details only when the view read it", () => {

@@ -53,7 +53,7 @@ import {
 import { topologySectionOf } from "../../common/views/cluster-topology";
 import { CLUSTERS_PERMISSION, clusterViewOf } from "../../common/views/cluster-view";
 import { clusterPartsOf, StatusMemo } from "../../common/views/context";
-import { detailsAddressOf } from "../../common/views/details-address";
+import { detailsAddressOf, objectAddressOf } from "../../common/views/details-address";
 import { nameOf, namespaceOf, versionOf } from "../../common/views/objects";
 import { providersLines } from "../../common/views/providers";
 import { TIME } from "../../common/views/read-state";
@@ -176,6 +176,9 @@ export interface ViewHost {
   // Opens the details of a MachineDeployment on the page of the MachineDeployments, through its parameter `details`
   // (SPEC-0009, P4, P11).
   readonly openMachineDeployment: (namespace: string, name: string) => void;
+  // Opens the details of a control plane, of any provider, on the page of the control planes, through its parameter
+  // `details`, which holds the kind too (SPEC-0011, P7, P11).
+  readonly openControlPlane: (controlPlane: OwnerAddress) => void;
   // Opens the page of a kind with the filter by a Cluster, through its parameter `cluster` (SPEC-0008, P2; SPEC-0009,
   // P5; SPEC-0010, "The page and its sidebar entry").
   readonly openList: (page: ListPage, namespace: string, cluster: string) => void;
@@ -197,6 +200,7 @@ export function viewHostOf({
   openMachine,
   openMachinePool,
   openMachineDeployment,
+  openControlPlane,
   openList,
   openOwnedMachines,
   openClustersOfClass,
@@ -208,6 +212,7 @@ export function viewHostOf({
     openMachine,
     openMachinePool,
     openMachineDeployment,
+    openControlPlane,
     openList,
     openOwnedMachines,
     openClustersOfClass,
@@ -229,6 +234,7 @@ export type Opens =
   | `tree:${string}`
   | `machine:${string}`
   | `machine-pool:${string}`
+  | `control-plane:${string}`
   | `${ListPage}:${string}`
   | `owner:${string}`
   // The details of a ClusterClass, and the page of the Clusters with the filter by a class, each with the address of
@@ -274,13 +280,15 @@ export function TextButton({
 // details of the host of an object of a provider (P18; SPEC-0005, P5). A view that is not the tree also says how it
 // opens the details of a Machine on the page of the Machines (SPEC-0008, "Changes to the approved specs"); with none,
 // a Machine named in a message opens its node, as the tree keeps it. The view of one MachinePool says how it opens the
-// details of a pool on the page of its kind (SPEC-0010, P14).
+// details of a pool on the page of its kind (SPEC-0010, P14), and those of a Machine and of a control plane how they
+// open the details of a control plane (SPEC-0011, P11).
 export interface MessageLinks {
   readonly target: (kind: string, name: string) => SubjectTarget;
   readonly openCluster: (namespace: string, name: string) => void;
   readonly openNode: (node: string) => void;
   readonly openMachine?: (namespace: string, name: string) => void;
   readonly openMachinePool?: (namespace: string, name: string) => void;
+  readonly openControlPlane?: (controlPlane: OwnerAddress) => void;
 }
 
 // The lines of a message as the project wrote them, each with its bullet, nested as the parser gives them, and the
@@ -359,6 +367,21 @@ export function SubjectName({
           label={label}
         >
           {children}
+        </TextButton>
+      );
+    }
+    case "control-plane": {
+      const { openControlPlane } = links;
+      const { form: _form, ...controlPlane } = target;
+
+      return openControlPlane === undefined ? (
+        name
+      ) : (
+        <TextButton
+          onOpen={() => openControlPlane(controlPlane)}
+          opens={`control-plane:${objectAddressOf(controlPlane)}`}
+        >
+          {name}
         </TextButton>
       );
     }

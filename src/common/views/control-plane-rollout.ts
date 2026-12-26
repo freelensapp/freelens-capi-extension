@@ -5,54 +5,26 @@
 
 // The sections Rollout, Remediation and Certificates of the details of a KubeadmControlPlane (SPEC-0011, P12), as pure
 // functions of its row and of the Machines that it controls: what the object holds, in the words of the project, and
-// nothing computed from a message. The members come once for the three, with how they are not read.
+// nothing computed from a message. The members are those of the section Members (`control-plane-members.ts`, P10), with
+// how they are not read.
 
 import { certificatesOf, certificatesThresholdOf, startOf } from "./certificates";
-import { activityTone } from "./cluster-cells";
+import { activityTone, conditionOf } from "./cluster-cells";
 import { messageLines } from "./cluster-details";
 import { compareText } from "./cluster-tree";
-import { controlledMachinesOf, machineRowOf } from "./context";
 import { machineVersionCell } from "./machine-cells";
-import { conditionOf } from "./machine-details";
-import { countOf, fieldsOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
-import { failuresOf, permissionOf, unreadWhy } from "./reference-sections";
+import { countOf, fieldsOf, textOf } from "./objects";
 import { rolloutAfterOf } from "./replica-sections";
-import { addressOf } from "./tree-address";
-import { CONTROL_PLANE_DETAIL_WORDS, REPLICA_DETAIL_WORDS, REPLICA_WORDS } from "./words";
+import { CONTROL_PLANE_DETAIL_WORDS, REPLICA_WORDS } from "./words";
 
-import type { MachineObject, ObjectStatus } from "../status/index";
 import type { CertificatesSection, CertificatesThreshold } from "./certificates";
 import type { Mark, Time } from "./cluster-cells";
 import type { MessageLineView } from "./cluster-details";
-import type { ContextIndex, ControlPlaneRow, MachineRow, StatusMemo } from "./context";
+import type { ControlPlaneRow } from "./context";
+import type { MemberResult, MemberRows } from "./control-plane-members";
 import type { Fields } from "./objects";
-import type { ReferenceResult, Refused } from "./reference-sections";
+import type { ReferenceResult } from "./reference-sections";
 import type { RolloutAfter } from "./replica-sections";
-
-export interface MemberResultsInput {
-  readonly index: ContextIndex;
-  readonly row: ControlPlaneRow;
-  readonly now: number;
-  readonly memo: StatusMemo;
-  // In the tree, what it computed for each of its nodes, by the identity of the node.
-  readonly statusOf?: (node: string) => ReferenceResult | undefined;
-}
-
-// A Machine that the control plane controls: its conditions, and what the model computes for it, that of its node in the
-// tree, else that of its row on the page of the Machines.
-export interface MemberResult {
-  readonly name: string;
-  readonly machine: MachineObject;
-  readonly conditions: MachineRow["conditions"];
-  readonly result: ReferenceResult;
-}
-
-// The rows of a section that has one for each member that it names: the spinner while the Machines load, or why they are
-// not read, with the answers of the cluster and, after a refusal, the permission.
-export type MemberRows<T> =
-  | { readonly state: "pending" }
-  | ({ readonly state: "not-read"; readonly why: string } & Refused)
-  | { readonly state: "read"; readonly rows: readonly T[] };
 
 // The words of a row, and the lines of its tooltip: why a number is N/A, then what the row means.
 export interface RowWords {
@@ -137,8 +109,6 @@ export interface ControlPlaneCertificates {
   readonly members: MemberRows<MemberCertificates>;
 }
 
-const CORE = "cluster.x-k8s.io";
-
 // A value as the object writes it: a number, or a text that is not empty; undefined while unset.
 function asWritten(value: unknown): string | undefined {
   return typeof value === "number" ? String(value) : textOf(value) || undefined;
@@ -161,47 +131,6 @@ function rowsOf<T>(members: MemberRows<MemberResult>, rowOf: (member: MemberResu
 
       return row === undefined ? [] : [row];
     }),
-  };
-}
-
-// The Machines that a control plane controls, with their results, the oldest first, then by name. They are those of its
-// owner references, never of a label. How they are not read is told as the Machines of a MachinePool are (SPEC-0010, P9).
-export function memberResultsOf({ index, row, now, memo, statusOf }: MemberResultsInput): MemberRows<MemberResult> {
-  const namespace = namespaceOf(row.object) ?? "";
-  const machines = controlledMachinesOf(index, row.object, row.group, namespace);
-
-  if (machines === "pending") return { state: "pending" };
-  if (machines === "held") {
-    const failures = failuresOf(index.objects.reads, index.objects.machines.key, namespace);
-
-    return {
-      state: "not-read",
-      why: unreadWhy("kind-not-read"),
-      messages: failures.map((failure) => failure.message),
-      permission: permissionOf("machines", CORE, failures),
-    };
-  }
-  if (typeof machines === "string") {
-    return { state: "not-read", why: REPLICA_DETAIL_WORDS.machinesOutside, messages: [], permission: undefined };
-  }
-
-  const createdAt = (machine: MachineObject) => startOf(metadataOf(machine)?.creationTimestamp)?.instant;
-
-  return {
-    state: "read",
-    rows: machines
-      .map((machine) => ({ machine, name: nameOf(machine) ?? "", created: createdAt(machine) }))
-      .sort((one, other) => compareInstants(one.created, other.created) || compareText(one.name, other.name))
-      .map(({ machine, name }) => {
-        const own = machineRowOf(index, machine, now, memo);
-
-        return {
-          name,
-          machine,
-          conditions: own.conditions,
-          result: statusOf?.(addressOf(CORE, "Machine", name)) ?? own,
-        };
-      }),
   };
 }
 
@@ -340,9 +269,4 @@ export function memberCertificatesSection(
       certificates: certificatesOf(machine, threshold, now),
     })),
   };
-}
-
-// The results of the model that these sections rest on, for the clock of the view.
-export function memberStatusesOf(members: MemberRows<MemberResult>): readonly ObjectStatus[] {
-  return members.state === "read" ? members.rows.map(({ result }) => result.status) : [];
 }
