@@ -50,6 +50,7 @@ import {
   selectNamespaces,
   uninstallExtensionNamed,
 } from "./extension-helpers";
+import { writeSearch } from "./list-search";
 import { clusterListsBetween } from "./real-project-checks";
 
 import type { Frame, Locator } from "playwright";
@@ -359,12 +360,12 @@ describe.skipIf(project === undefined)("S6: the Clusters with the Sveltos extens
 
     const sveltosSearch = await openSveltosPage();
 
-    await sveltosSearch.fill(SVELTOS_SEARCH);
+    await writeSearch(sveltosSearch, SVELTOS_SEARCH);
     await expect.poll(sveltosRows, viewTimeout).toEqual([`${NAMESPACE}/${MD}`]);
 
     const ownSearch = await openOwnPage();
 
-    await ownSearch.fill(OWN_SEARCH);
+    await writeSearch(ownSearch, OWN_SEARCH);
     await expect.poll(ownRows, viewTimeout).toEqual([`${NAMESPACE}/${MD}`]);
     expect(watches?.failures()).toEqual([]);
     expect(await opened().session.errors()).toEqual([]);
@@ -379,7 +380,7 @@ describe.skipIf(project === undefined)("S6: the Clusters with the Sveltos extens
       // only when the filter changes or the page opens, so the update came through the watch.
       const ownSearch = await openOwnPage();
 
-      await ownSearch.fill(OWN_SEARCH);
+      await writeSearch(ownSearch, OWN_SEARCH);
       await expect.poll(ownRows, viewTimeout).toEqual(md);
       setLabel(null);
       await expect.poll(ownRows, followTimeout).toEqual([]);
@@ -388,29 +389,29 @@ describe.skipIf(project === undefined)("S6: the Clusters with the Sveltos extens
       // the label set again with that page open reaches it through its watch.
       const sveltosSearch = await openSveltosPage();
 
-      await sveltosSearch.fill(SVELTOS_SEARCH);
+      await writeSearch(sveltosSearch, SVELTOS_SEARCH);
       await expect.poll(sveltosRows, viewTimeout).toEqual([]);
       await sveltosFollows(LABEL.value, md, []);
 
       // This page shows the label when it opens, although it closed with the label removed, and closes with it set.
       const searchAgain = await openOwnPage();
 
-      await searchAgain.fill(OWN_SEARCH);
+      await writeSearch(searchAgain, OWN_SEARCH);
       await expect.poll(ownRows, viewTimeout).toEqual(md);
 
       // The label removed with the page of the Sveltos extension open reaches it through its watch, and this page, which
       // closed with the label set, shows the removal when it opens.
       const sveltosAgain = await openSveltosPage();
 
-      await sveltosAgain.fill(SVELTOS_SEARCH);
+      await writeSearch(sveltosAgain, SVELTOS_SEARCH);
       await expect.poll(sveltosRows, viewTimeout).toEqual(md);
       await sveltosFollows(null, [], md);
 
       const lastSearch = await openOwnPage();
 
-      await lastSearch.fill(OWN_SEARCH);
+      await writeSearch(lastSearch, OWN_SEARCH);
       await expect.poll(ownRows, viewTimeout).toEqual([]);
-      await lastSearch.fill("");
+      await writeSearch(lastSearch, "");
       await expect.poll(ownRows, viewTimeout).toEqual([`${NAMESPACE}/${MD}`, `${NAMESPACE}/${MP}`]);
 
       // Neither watch disturbed the other: no watch of the group of Cluster API failed, and no process logged an error.

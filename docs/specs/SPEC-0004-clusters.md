@@ -3215,3 +3215,28 @@ No question is open.
   - for P29 and P33, the sessions run on 2.2.0 alone and find an extension by
     its card on the Extensions page (SPEC-0002 and SPEC-0028, "Notes and
     deviations").
+- Decided while implementing under the delegation for M2, after two runs in CI
+  in which the list showed the row of a Cluster and then showed it no more,
+  for the 60 s and the 30 s of a wait, until the next case changed the filter:
+  the cause was the session, not the reads. The host keeps the last search of
+  a list for the namespaces of the filter, and an input of the search that
+  mounts takes it back and takes the focus
+  (freelens:packages/core/src/renderer/components/input/search-input-url.tsx:100-117;
+  freelens:packages/core/src/renderer/components/input/search-input.tsx:28).
+  The page mounts its layout again as a store joins it, once the first load of
+  the Clusters names the kinds of a provider (P19), so the list has a new input
+  a moment after the page opens. `fill` of Playwright selects the text of the
+  input and then inserts its own, in two steps: in a session that repeated the
+  two sequences on Freelens 2.2.0, with every event of the inputs recorded, the
+  new input came 8 to 12 ms before the text in the three records read, and
+  the text landed after the search that it had taken back, nothing selected.
+  The input then held the name twice, the header said "Filtered: 0 / 2", and
+  every kind of the page was loaded, with no request waiting. The host keeps a
+  search for each selection of namespaces, so the next case, which changed the
+  filter, had another. It happened in 18 of 6520 openings of the page with a
+  plain fill. The sessions now write the search of a list of the host with
+  `writeSearch` of `integration/__tests__/list-search.ts`, which reads the
+  input after each fill and fills again until it holds the text alone: 20 of
+  its 2634 fills were made again, and no row was late in 2616 openings. A text
+  that a user types or pastes in those milliseconds would land the same way,
+  which was not tried and which the page does not prevent.

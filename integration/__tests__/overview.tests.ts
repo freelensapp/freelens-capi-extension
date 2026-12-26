@@ -85,6 +85,7 @@ import {
   selectNamespaces,
 } from "./extension-helpers";
 import { entryBeforeOpening, extensionPageAddress, ROOT_ENTRY } from "./extension-pages";
+import { writeSearch } from "./list-search";
 import {
   EXPECTED_CHANGES,
   EXPECTED_LOOKS,
@@ -1178,7 +1179,7 @@ describe.skipIf(definitions === undefined)("the overview of a management cluster
   async function search(overview: Locator, words: string) {
     const input = listOf(overview).locator('input[placeholder^="Search"]');
 
-    await input.fill(words);
+    await writeSearch(input, words);
     // The search of the host filters 250 ms after its input changes.
     await new Promise((resolve) => setTimeout(resolve, 400));
     await rendered(listOf(overview));
