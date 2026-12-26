@@ -859,11 +859,19 @@ variable (SPEC-0006, P4, P16).
   keep their last value for the grace period of the controller.". Its section
   Place says "managed by the topology of its Cluster" or "Not managed by a
   topology", and "Made from", the kind and the name of the template that its
-  annotations name, as text, with the group in the tooltip and, in the tree,
-  "The template is no node of this tree."; the row is hidden without those
-  annotations. The version of `status.version` shows in its Versions, with the
-  label "deprecated", only while `status.versions` holds none (SPEC-0011, P5,
-  "The details of a KubeadmControlPlane"; SPEC-0028, P11).
+  annotations name, with the group in the tooltip; the row is hidden without
+  those annotations. On the page a KubeadmControlPlaneTemplate is a button,
+  labelled "Open KubeadmControlPlaneTemplate <name>", and text with why while
+  the view does not know its namespace, which is that of the class of the
+  Cluster: "The template is in the namespace of the class of its Cluster, which
+  this view does not know.", with what the tooltip of that Cluster says under
+  it, or "The Cluster of this control plane names no class.". In the tree it is
+  text, with "The template is no node of this tree." and, for one that the page
+  opens, "It opens from the details of the control plane on the page "Control
+  Planes".". A template of any other kind is text in each place (SPEC-0011,
+  P13). The version of `status.version` shows in its Versions, with the label
+  "deprecated", only while `status.versions` holds none (SPEC-0011, P5, "The
+  details of a KubeadmControlPlane"; SPEC-0028, P11).
 - After the rows of the template, the section Template of a KubeadmControlPlane
   has "Infrastructure", the template of its infrastructure machines, with the
   message of `ScalingUp` under it while that condition is `False` and has one;
@@ -1019,6 +1027,30 @@ variable (SPEC-0006, P4, P16).
   and the `<namespace>/<name>` of each Cluster that a provider serves, while
   they were counted (SPEC-0016, P6). In the ascending sort of any of its
   columns, the rows with no value come last.
+- The details of a KubeadmControlPlaneTemplate begin with how it was read,
+  "Shown as it was read at <instant>. It is not followed: these details read it
+  again when they open again.". A template is no control plane, and decides
+  nothing yet: a row whose field it does not set reads "not set", and what a
+  control plane does then is in its tooltip alone. Its section Status says "A
+  KubeadmControlPlaneTemplate has no status.", and shows Deleting for one that
+  is deleting. Its Rollout has "Strategy", with "The webhook of a
+  KubeadmControlPlane then sets RollingUpdate with a max surge of 1 on a control
+  plane whose spec leaves it unset." while it is not set, and "max surge not
+  set" after a type that is set alone; "Rollout after", hidden when unset; and
+  "Certificates threshold", with "A control plane whose spec leaves it unset
+  rolls nothing for the certificates.". Its Remediation has the three settings
+  of a KubeadmControlPlane, with "A control plane whose spec leaves it unset
+  retries with no bound.", "A control plane whose spec leaves it unset starts a
+  retry at once." and "A control plane whose spec leaves it unset takes 1h, the
+  default of the controller.". Its Template has "Control plane labels" and
+  "Control plane annotations", which a control plane made from it starts with,
+  each hidden when the template sets none; then the rows of the template of a
+  KubeadmControlPlane, above, the note of the taints among them, but for the
+  Infrastructure and the readiness gates, which the kind has no field for, and
+  with no row for a limit of the Node deletion that is not set; and at its end
+  "The topology of a Cluster writes the replicas, the version and the
+  infrastructure template of the control planes made from this template."
+  (SPEC-0011, P13, "Notes and deviations").
 - A version is the one that the project gives the object. A Cluster with no
   version in its topology and none copied from its control plane shows the one
   that its control plane reports, its `status.versions`, else its
@@ -1277,9 +1309,20 @@ variable (SPEC-0006, P4, P16).
   that of a control plane; "The address names no control plane: a Cluster of the
   namespace <namespace> names <Kind> <name> as its control plane, but a <Kind>
   is none, so the page does not read it.", for a kind of Cluster API other than
-  the KubeadmControlPlane; and "The address names no control plane that the view
-  read: no <Kind> <name> in the namespace <namespace>, which it read.", for an
-  object that is not there.
+  the KubeadmControlPlane and its template; and "The address names no control
+  plane that the view read: no <Kind> <name> in the namespace <namespace>, which
+  it read.", for an object that is not there. A KubeadmControlPlaneTemplate
+  opens its own details, also when a Cluster names it as its control plane, and
+  has its own words. One that is not there says two sentences, always both,
+  whatever opened the address: "No KubeadmControlPlaneTemplate <name> in the
+  namespace <namespace>." and "What named it, as the annotations of a control
+  plane made from it, may name a template that is gone since.". One that could
+  not be read says "The KubeadmControlPlaneTemplate <name> of the namespace
+  <namespace> could not be read.", with the message of the cluster and, when the
+  read was refused, the permission, "get on kubeadmcontrolplanetemplates of
+  controlplane.cluster.x-k8s.io"; an answer that holds no object is a read that
+  failed, "The answer of the cluster holds no object." (SPEC-0011, P7, P15,
+  "Notes and deviations").
 - The list of the ClusterClasses with no row says "No ClusterClasses in the
   selected namespaces", followed, with no search, by "Cluster API takes
   ClusterClasses only while its feature gate ClusterTopology is on.", which
@@ -1374,7 +1417,8 @@ variable (SPEC-0006, P4, P16).
   (SPEC-0009, "The pages and their sidebar entries"; SPEC-0010, P10; SPEC-0012,
   P3). The page of the control planes, whose rows are of several kinds, has the
   role for its title, "Control Planes", and its details the kind of their
-  object, "KubeadmControlPlane: <name>" (SPEC-0011, P6).
+  object, "KubeadmControlPlane: <name>" (SPEC-0011, P6) or
+  "KubeadmControlPlaneTemplate: <name>" (SPEC-0011, P13).
   The page of the IPAddressClaims is titled "IP Addresses", after what an
   operator looks for, and its details "IPAddressClaim: <name>" (SPEC-0015, "Two
   pages"). The page of the providers is "Providers", and its details have the
@@ -1571,9 +1615,15 @@ variable (SPEC-0006, P4, P16).
   count is text, and no Cluster is named. A template of a provider that a class
   names is a link to the details of the host from the page and from the panel,
   and in the tree a button to its node where the tree holds it, and text with
-  why otherwise. A KubeadmConfigTemplate and a KubeadmControlPlaneTemplate that
-  a class names are text, but for one that the tree holds, inside the tree, and
-  never open the details of the host (SPEC-0012, P8, "Notes and deviations").
+  why otherwise. A KubeadmControlPlaneTemplate that a class names is, from the
+  page and from the panel, a button that opens its details on the page of the
+  control planes, labelled "Open KubeadmControlPlaneTemplate <name>": no view
+  lists the kind, so the button departs from the rule of a link to an object
+  that the view read, as the one to a class does, and the details say when the
+  template is not there or could not be read. A KubeadmConfigTemplate is text
+  there, and in the tree the two are text, but for one that the tree holds.
+  Neither ever opens the details of the host (SPEC-0012, P8, "Notes and
+  deviations").
   The parameter `details` of the page of the control planes, `control-planes`,
   names the kind too, `<group>/<Kind>/<namespace>/<name>`, since the rows of the
   page are of several kinds, and two of them in one namespace can share a name
@@ -1582,8 +1632,20 @@ variable (SPEC-0006, P4, P16).
   provider, until the seventh pull request of SPEC-0011 gives it its own, the
   metadata, the owners as text, the Status section of the row and the events;
   those of a control plane in a namespace that the page does not read say that
-  its namespace is not selected, until the sixth reads it. From the page, the
-  Cluster of a KubeadmControlPlane, in its row, among the owners and beside who
+  its namespace is not selected, until the sixth reads it. The kind of the
+  address can also be KubeadmControlPlaneTemplate, which has no list and no
+  entry of the sidebar: its details are read by its name each time they open,
+  whatever namespaces the filter selects, and are not followed; they have the
+  metadata of the host, its sections and the events. The ClusterClass among its
+  owners is a button, labelled "Open ClusterClass <name>", which opens the
+  details of that class in the namespace of the template; any other owner is
+  text, and with no such owner no class is looked for. No row of the list takes
+  the focus when these details close (SPEC-0011, P13, P15, "Notes and
+  deviations"; SPEC-0012, P9). From the page, the template that a
+  KubeadmControlPlane was made from opens its details there, when it is a
+  KubeadmControlPlaneTemplate and the view knows the class of the Cluster, whose
+  namespace is that of the template (SPEC-0011, P13); the Cluster of a
+  KubeadmControlPlane, in its row, among the owners and beside who
   sets the replicas, opens its details, the template of the infrastructure
   machines is a link to the details of the host, the count of its Machines opens
   the page of the Machines with the filter by the control plane, and the name of
@@ -2261,9 +2323,9 @@ the way from it to the objects behind it, as the overview does (SPEC-0006):
 ## What the details never show
 
 The details of a KubeadmConfig, a KubeadmConfigTemplate, a KubeadmControlPlane,
-a ClusterClass, a Cluster and of every object of a provider leave the
-annotations out of the metadata of the host, through `hideFields`, and show
-them in a row of their own, every annotation but
+a KubeadmControlPlaneTemplate, a ClusterClass, a Cluster and of every object of
+a provider leave the annotations out of the metadata of the host, through
+`hideFields`, and show them in a row of their own, every annotation but
 `kubectl.kubernetes.io/last-applied-configuration`, whose presence alone they
 say: the host shows that annotation, which copies the spec of an object applied
 with `kubectl apply`, and the spec of these kinds can hold the fields that
@@ -2274,10 +2336,20 @@ Cluster, in its metadata in the drawer of the host that holds the panel of the
 extension, just above the panel (SPEC-0005, P20). The annotations that the
 template of a MachineDeployment, of a MachinePool or of a KubeadmControlPlane
 gives its Machines follow the same rule in the section Template of its details
-(SPEC-0010, P2).
+(SPEC-0010, P2), and so do those that a KubeadmControlPlaneTemplate gives the
+control planes made from it and their Machines (SPEC-0011, P13).
 
-The kubeadm configuration of a KubeadmControlPlane never shows: its details say
-so in a row of their own, "not shown", with why (SPEC-0011, P4).
+The kubeadm configuration of a KubeadmControlPlane and that of a
+KubeadmControlPlaneTemplate never show: the details of each say so in a row of
+their own, "not shown", with why (SPEC-0011, P4, P13). The managed fields of
+both, and of a KubeadmConfig and a KubeadmConfigTemplate, can hold values of it
+in the names of their fields, as those of an extra argument: in place of the
+Managed Fields of the host, their details show who wrote the object, one line
+for each manager as "kubectl: Apply" or "manager: Update (status)", and "The
+fields that each wrote are not shown, since their names can hold values of the
+kubeadm configuration.". The details of the host, which the extension cannot
+change, still show them. The managed fields of every other kind are those of the
+host (SPEC-0011, "Notes and deviations").
 
 The details of a Cluster show the names of its variables, those that a part of
 its topology overrides among them, and those of a ClusterClass the names of its

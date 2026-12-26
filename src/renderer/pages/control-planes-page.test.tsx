@@ -38,8 +38,10 @@ import type { ApiName, HostObject } from "../../../test/host-stores";
 // P6, P13, P15) and the events that they end with (SPEC-0017, P1); the templates of the infrastructure machines, which
 // the page reads for those sections, the part of the third pull request; and what the page reads of the Machines and of
 // the MachineHealthChecks for the Members (P10), whose count and names open the page of the Machines (P11), the part of
-// the fourth, and for the Rollout, the Remediation and the Certificates (P12), that of the fifth. The parameter
-// `cluster` and its chip come with the seventh pull request, and the details of a template with the eighth.
+// the fourth, and for the Rollout, the Remediation and the Certificates (P12), that of the fifth; and the details of a
+// KubeadmControlPlaneTemplate, which the page opens by its address and which read that one template by one `get` (P13,
+// P15), that of the eighth, whose states are the cases of `control-plane-template-details-drawer.test.tsx`. The
+// parameter `cluster` and its chip come with the seventh pull request.
 // The layout of the stub records its props and renders the parts where the host calls back into the page; the
 // subscription is the host's, which the stub does not run: the test drives the loads through the adapters, as the host
 // would. The rows of every set of the fixtures are checked in `control-plane-cells.test.ts`, where a set with no line
@@ -91,6 +93,31 @@ const EVERY_DEFINITION = [...DEFINITIONS, KAMAJI_CONTROL_PLANES];
 const LABEL = "cluster.x-k8s.io/cluster-name";
 // The kind of the infrastructure templates that the KubeadmControlPlanes of the fixtures name.
 const TEMPLATE_KIND = "DevMachineTemplate";
+
+// The API of the KubeadmControlPlaneTemplates as the host registers it. Its `get` answers with the template of healthy,
+// under the name and in the namespace asked, unless the case gives another answer.
+function templatesApi(answer?: () => Promise<unknown>) {
+  const [template] = objectsOf(["healthy"], "KubeadmControlPlaneTemplate");
+  const get = vi.fn(async ({ name, namespace }: { name: string; namespace: string }) =>
+    answer === undefined
+      ? hostObject({ ...template, metadata: { ...template.metadata, uid: `uid-of-${name}`, name, namespace } })
+      : answer(),
+  );
+
+  return {
+    kind: "KubeadmControlPlaneTemplate",
+    apiVersionWithGroup: `${GROUP}/v1beta2`,
+    apiBase: `/apis/${GROUP}/v1beta2/kubeadmcontrolplanetemplates`,
+    apiResource: "kubeadmcontrolplanetemplates",
+    isNamespaced: true,
+    get,
+    list: vi.fn(),
+    watch: vi.fn(),
+  };
+}
+
+const templateAddress = (name: string, namespace = HEALTHY) =>
+  `${GROUP}/KubeadmControlPlaneTemplate/${namespace}/${name}`;
 
 // The parameter of the page as the host gives it, with its writes recorded.
 function detailsParam(initial = "") {
@@ -314,6 +341,11 @@ const eventOf = (plane: HostObject, name: string, fields: Fields = {}) => ({
 async function openWithEvents(param: ReturnType<typeof detailsParam>, address: string, events: Fields[]) {
   host.cluster.set("/api/v1/events", { items: events, failures: [] });
   act(() => param.set(address));
+  await settled();
+}
+
+// The end of what the details read by themselves as they open.
+async function settled() {
   for (let turn = 0; turn < 4; turn++) await act(async () => undefined);
 }
 
@@ -430,12 +462,7 @@ describe("the list layout of the page (SPEC-0011, The page and its sidebar entry
   // The host of a cluster that serves the kinds of Cluster API that no page lists too, each with its definition.
   function servingUnread() {
     const labels = { "cluster.x-k8s.io/v1beta2": "v1beta2" };
-    const templates = {
-      kind: "KubeadmControlPlaneTemplate",
-      apiVersionWithGroup: `${GROUP}/v1beta2`,
-      apiBase: `/apis/${GROUP}/v1beta2/kubeadmcontrolplanetemplates`,
-      isNamespaced: true,
-    };
+    const templates = templatesApi();
     const stores = serving([
       ...EVERY_DEFINITION,
       definition("kubeadmconfigs.bootstrap.cluster.x-k8s.io", "bootstrap.cluster.x-k8s.io", "KubeadmConfig", labels),
@@ -454,7 +481,7 @@ describe("the list layout of the page (SPEC-0011, The page and its sidebar entry
       return store;
     });
 
-    return { stores, unread };
+    return { stores, unread, templates };
   }
 
   async function expectUnread(unread: readonly FakeStore[], address: string) {
@@ -478,35 +505,61 @@ describe("the list layout of the page (SPEC-0011, The page and its sidebar entry
     expect(host.crdGet).not.toHaveBeenCalled();
   }
 
-  it("gets no store of a KubeadmConfig, of a KubeadmConfigTemplate or of a KubeadmControlPlaneTemplate, with each served and defined (P13)", async () => {
-    const { stores, unread } = servingUnread();
-
+  // The stores of BOTH, with the Cluster of healthy naming an object of a kind of Cluster API that is no control plane.
+  function holdNaming(stores: Stores, apiGroup: string, kind: string) {
     hold(stores, BOTH);
-    await expectUnread(unread, `${GROUP}/KubeadmControlPlaneTemplate/${HEALTHY}/some-template`);
-  });
+    stores.clusters?.set([
+      ...objectsOf(["healthy"], "Cluster", (object) =>
+        withFields(object, "spec", { controlPlaneRef: { apiGroup, kind, name: "some-name" } }),
+      ),
+      ...objectsOf(["kamaji-healthy"], "Cluster"),
+    ]);
+  }
 
   it.each([
-    ["KubeadmControlPlaneTemplate", GROUP],
-    ["KubeadmConfig", "bootstrap.cluster.x-k8s.io"],
+    ["that no Cluster names", (stores: Stores) => hold(stores, BOTH)],
+    [
+      "that a Cluster names as its control plane",
+      (stores: Stores) => holdNaming(stores, GROUP, "KubeadmControlPlaneTemplate"),
+    ],
   ])(
-    "gets no store of a %s that a Cluster names as its control plane, and says in the details that it is none (P13, Safety)",
-    async (kind, apiGroup) => {
-      const { stores, unread } = servingUnread();
+    "gets no store of a KubeadmConfig, of a KubeadmConfigTemplate or of a KubeadmControlPlaneTemplate, with each served and defined, and opens the details of a template %s, by one get of that template and no list, no watch (P13, P15, Safety)",
+    async (_name, holdStores) => {
+      const { stores, unread, templates } = servingUnread();
 
-      hold(stores, BOTH);
-      stores.clusters?.set([
-        ...objectsOf(["healthy"], "Cluster", (object) =>
-          withFields(object, "spec", { controlPlaneRef: { apiGroup, kind, name: "some-name" } }),
-        ),
-        ...objectsOf(["kamaji-healthy"], "Cluster"),
-      ]);
-      await expectUnread(unread, `${apiGroup}/${kind}/${HEALTHY}/some-name`);
+      holdStores(stores);
+      await expectUnread(unread, templateAddress("some-name"));
 
-      expect(screen.getByTestId("capi-details-no-control-plane").textContent).toBe(
-        `The address names no control plane: a Cluster of the namespace ${HEALTHY} names ${kind} some-name as its control plane, but a ${kind} is none, so the page does not read it.`,
-      );
+      expect(title()).toBe("KubeadmControlPlaneTemplate: some-name");
+      expect(
+        within(screen.getByTestId("capi-control-plane-details")).getByTestId("capi-template-details-view"),
+      ).toBeDefined();
+      expect(screen.queryByTestId("capi-details-no-control-plane")).toBeNull();
+      expect(templates.get.mock.calls).toEqual([[{ name: "some-name", namespace: HEALTHY }]]);
+      expect(templates.list).not.toHaveBeenCalled();
+      expect(templates.watch).not.toHaveBeenCalled();
     },
   );
+
+  it("reads no KubeadmControlPlaneTemplate while the details of none are open", async () => {
+    const { stores, unread, templates } = servingUnread();
+
+    hold(stores, BOTH);
+    await expectUnread(unread, KUBEADM_ADDRESS);
+
+    expect(templates.get).not.toHaveBeenCalled();
+  });
+
+  it("gets no store of a KubeadmConfig that a Cluster names as its control plane, and says in the details that it is none (P13, Safety)", async () => {
+    const { stores, unread } = servingUnread();
+
+    holdNaming(stores, "bootstrap.cluster.x-k8s.io", "KubeadmConfig");
+    await expectUnread(unread, `bootstrap.cluster.x-k8s.io/KubeadmConfig/${HEALTHY}/some-name`);
+
+    expect(screen.getByTestId("capi-details-no-control-plane").textContent).toBe(
+      `The address names no control plane: a Cluster of the namespace ${HEALTHY} names KubeadmConfig some-name as its control plane, but a KubeadmConfig is none, so the page does not read it.`,
+    );
+  });
 
   it("sends the GET of the definition of the kind of another provider by its name, from an effect, when the store of definitions fails after the page mounted, and none for the KubeadmControlPlanes (SPEC-0004, P3)", async () => {
     await opened();
@@ -1031,31 +1084,113 @@ describe("the details of the extension (SPEC-0011, P7, Pull requests, 1; SPEC-00
     expect(stores.clusters?.loadAll).toHaveBeenCalledTimes(1);
   });
 
+  it("say, of a kind of another provider that no Cluster of its namespace names, that the address names no control plane, once those Clusters are read, the spinner before", async () => {
+    const stores = serving();
+
+    hold(stores, BOTH);
+    select([HEALTHY, KAMAJI]);
+    render(pageOf(detailsParam(`${GROUP}/KamajiControlPlane/${HEALTHY}/some-name`)));
+    await loadEvery([HEALTHY, KAMAJI], ["KubeadmControlPlane"]);
+
+    expect(title()).toBe(`KamajiControlPlane: some-name`);
+    expect(screen.queryByTestId("capi-details-unnamed")).toBeNull();
+    expect(within(screen.getByTestId("capi-control-plane-details")).getByTestId("capi-details-spinner")).toBeDefined();
+
+    await loadEvery([HEALTHY, KAMAJI]);
+
+    expect(screen.getByTestId("capi-details-unnamed").textContent).toBe(
+      `The address names no control plane: no Cluster of the namespace ${HEALTHY}, which was read, names KamajiControlPlane some-name as its control plane.`,
+    );
+  });
+
+  it("open the details of a KubeadmControlPlaneTemplate whatever the filter selects, before anything of the page is read (P7, P13, P15)", async () => {
+    const templates = templatesApi();
+
+    serving();
+    host.registerApi(templates);
+    select([KAMAJI]);
+    render(pageOf(detailsParam(templateAddress("some-template"))));
+    await settled();
+
+    expect(title()).toBe("KubeadmControlPlaneTemplate: some-template");
+    expect(screen.getByTestId("capi-template-details-view")).toBeDefined();
+    expect(screen.queryByTestId("capi-details-outside")).toBeNull();
+    expect(templates.get.mock.calls).toEqual([[{ name: "some-template", namespace: HEALTHY }]]);
+  });
+
+  it("say, of a KubeadmControlPlaneTemplate that is not found, both sentences, and not those of a control plane (P7)", async () => {
+    serving();
+    host.registerApi(templatesApi(() => Promise.reject(Object.assign(new Error("not found"), { code: 404 }))));
+    select([HEALTHY]);
+    render(pageOf(detailsParam(templateAddress("some-template"))));
+    await settled();
+
+    expect(title()).toBe("KubeadmControlPlaneTemplate: some-template");
+    expect([...screen.getByTestId("capi-details-not-found").children].map((line) => line.textContent)).toEqual([
+      `No KubeadmControlPlaneTemplate some-template in the namespace ${HEALTHY}.`,
+      "What named it, as the annotations of a control plane made from it, may name a template that is gone since.",
+    ]);
+  });
+
+  it("read a KubeadmControlPlaneTemplate again each time they open, and another one as its own, and give the focus to no row as they close (P13, P15)", async () => {
+    const templates = templatesApi();
+    const { param } = await opened();
+    const open = async (value: string) => {
+      act(() => param.set(value));
+      await settled();
+    };
+    const names = () => templates.get.mock.calls.map(([{ name }]) => name);
+    const shownName = () => screen.getByTestId("capi-details-section-metadata").textContent;
+
+    host.registerApi(templates);
+    await open(templateAddress("one"));
+    expect(shownName()).toContain("one");
+    await open(templateAddress("two"));
+    expect(shownName()).toContain("two");
+    expect(names()).toEqual(["one", "two"]);
+
+    fireEvent.click(screen.getByTestId("capi-control-plane-details-close"));
+    expect(screen.queryByTestId("capi-control-plane-details")).toBeNull();
+    expect(document.activeElement?.hasAttribute("data-capi-control-plane")).toBe(false);
+
+    await open(templateAddress("two"));
+    expect(names()).toEqual(["one", "two", "two"]);
+  });
+
+  it("say, of a KubeadmControlPlaneTemplate in a cluster that serves its provider at an older version alone, that the cluster serves no such kind, and read none", async () => {
+    const templates = templatesApi();
+
+    serving(EVERY_DEFINITION, ["kubeadmControlPlanes"]);
+    host.registerApi(OLDER_KUBEADM_CONTROL_PLANES_API);
+    host.registerApi(templates);
+    select([HEALTHY]);
+    render(pageOf(detailsParam(templateAddress("some-template"))));
+    await settled();
+
+    expect(screen.getByTestId("capi-details-not-served").textContent).toBe(
+      `This cluster serves no KubeadmControlPlaneTemplate at ${GROUP}/v1beta2.`,
+    );
+    expect(templates.get).not.toHaveBeenCalled();
+  });
+
   it.each([
-    ["a kind of another provider", "KamajiControlPlane"],
-    // Until the eighth pull request adds the kind to those of the parameter.
-    ["a KubeadmControlPlaneTemplate", "KubeadmControlPlaneTemplate"],
+    ["KubeadmControlPlaneTemplate", templateAddress("some-template")],
+    ["KubeadmControlPlane", KUBEADM_ADDRESS],
   ])(
-    "say, of %s that no Cluster of its namespace names, that the address names no control plane, once those Clusters are read, the spinner before",
-    async (_name, kind) => {
-      const stores = serving();
+    "say, of a %s in a cluster that does not have its provider, that the cluster serves no such kind, and read none",
+    async (kind, address) => {
+      const templates = templatesApi();
 
-      hold(stores, BOTH);
-      select([HEALTHY, KAMAJI]);
-      render(pageOf(detailsParam(`${GROUP}/${kind}/${HEALTHY}/some-name`)));
-      await loadEvery([HEALTHY, KAMAJI], ["KubeadmControlPlane"]);
+      serving([DEFINITIONS[0], KAMAJI_CONTROL_PLANES], ["kubeadmControlPlanes"]);
+      host.registerApi(templates);
+      select([HEALTHY]);
+      render(pageOf(detailsParam(address)));
+      await settled();
 
-      expect(title()).toBe(`${kind}: some-name`);
-      expect(screen.queryByTestId("capi-details-unnamed")).toBeNull();
-      expect(
-        within(screen.getByTestId("capi-control-plane-details")).getByTestId("capi-details-spinner"),
-      ).toBeDefined();
-
-      await loadEvery([HEALTHY, KAMAJI]);
-
-      expect(screen.getByTestId("capi-details-unnamed").textContent).toBe(
-        `The address names no control plane: no Cluster of the namespace ${HEALTHY}, which was read, names ${kind} some-name as its control plane.`,
+      expect(screen.getByTestId("capi-details-not-served").textContent).toBe(
+        `This cluster serves no ${kind} at ${GROUP}/v1beta2.`,
       );
+      expect(templates.get).not.toHaveBeenCalled();
     },
   );
 

@@ -328,6 +328,17 @@ export function failureOf(error: unknown): ReadFailure {
   return { refused: false, message: textOf(error) };
 }
 
+// Whether a failure is the answer that the object is not there, a 404: the client of the host gives it as an error of its
+// own with the code of the answer, or as a `Status`, or as the cause of an error (SPEC-0011, P15). Told by the code
+// alone, as a refusal.
+export function isNotFound(error: unknown): boolean {
+  for (let cause: unknown = error, depth = 0; cause !== undefined && depth < 8; depth++) {
+    if (isRecord(cause) && cause.code === 404) return true;
+    cause = cause instanceof Error ? cause.cause : undefined;
+  }
+  return false;
+}
+
 function kindOf(state: ReadsState, kind: string): KindReads {
   return state.kinds[kind] ?? NO_KIND_READS;
 }

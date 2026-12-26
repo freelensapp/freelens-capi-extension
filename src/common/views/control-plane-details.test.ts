@@ -501,6 +501,95 @@ describe("Place, Topology and Made from (The details, 3; fact 3)", () => {
   });
 });
 
+describe("where the KubeadmControlPlaneTemplate of Made from opens (P13; SPEC-0001, R3.12, R3.13)", () => {
+  const TEMPLATE_KIND = "KubeadmControlPlaneTemplate";
+  const opens = (objects: readonly Writable[], options: TreeSourceOptions = {}) =>
+    onPage(objects, options).place.madeFromTemplate;
+  const known = (namespace: string, name = "quick-start-control-plane") => ({
+    state: "known",
+    address: { group: GROUP, kind: TEMPLATE_KIND, namespace, name },
+  });
+  const annotated = (annotations: Record<string, string>) =>
+    setOf("healthy", (controlPlane) => {
+      controlPlane.metadata.annotations = annotations;
+    });
+
+  it("is the namespace of the Cluster, for a class that its reference names with no namespace or with an empty one, on the page and in the tree", () => {
+    expect(opens(setOf("healthy"))).toEqual(known(NAMESPACE));
+    expect(inTree(setOf("healthy")).place.madeFromTemplate).toEqual(known(NAMESPACE));
+    expect(
+      opens(
+        setOf("healthy", (_controlPlane, objects) => {
+          named(objects, "Cluster").spec.topology.classRef.namespace = "";
+        }),
+      ),
+    ).toEqual(known(NAMESPACE));
+  });
+
+  it("is the namespace of the class that the reference names, where that is another", () => {
+    const shared = setOf("topology-shared-class");
+    const { namespace } = named(shared, "Cluster").spec.topology.classRef;
+
+    expect(namespace).not.toBe(named(shared, "Cluster").metadata.namespace);
+    expect(opens(shared)).toEqual(
+      known(namespace, named(shared, KIND).metadata.annotations?.[CLONED_NAME] ?? "no annotation"),
+    );
+  });
+
+  it("is that of the class of the first Cluster, when several name the control plane", () => {
+    const several = setOf("healthy", (_controlPlane, objects) => {
+      const second = structuredClone(named(objects, "Cluster"));
+
+      second.metadata.name = "zz-second";
+      second.spec.topology.classRef.namespace = "another";
+      objects.push(second);
+    });
+
+    expect(opens(several)).toEqual(known(NAMESPACE));
+  });
+
+  it("is not known while the Cluster loads, is refused, or names it no more, with why and the words of its cell", () => {
+    const why = "The template is in the namespace of the class of its Cluster, which this view does not know.";
+    const unnamed = setOf("healthy", (_controlPlane, objects) => {
+      named(objects, "Cluster").spec.controlPlaneRef.name = "another";
+    });
+
+    for (const [name, place] of [
+      ["pending", onPage(setOf("healthy"), { pending: [CLUSTER] }).place],
+      ["refused", onPage(setOf("healthy"), { failures: { [CLUSTER]: [FORBIDDEN] } }).place],
+      ["unnamed", onPage(unnamed).place],
+    ] as const) {
+      const { madeFromTemplate: template } = place;
+
+      expect(template?.state, name).toBe("unknown");
+      if (template?.state !== "unknown") continue;
+      expect(template.why[0], name).toBe(why);
+      // The words of the cell of the Cluster, which say why it is not known.
+      expect(template.why.length, name).toBeGreaterThan(1);
+      expect(template.why.slice(1).join(" "), name).toBe(place.cell.tooltip);
+    }
+  });
+
+  it("is not known for a Cluster that names no class", () => {
+    const without = setOf("healthy", (_controlPlane, objects) => {
+      delete named(objects, "Cluster").spec.topology;
+    });
+
+    expect(opens(without)).toEqual({ state: "unknown", why: ["The Cluster of this control plane names no class."] });
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ["another kind of its group", { [CLONED_KIND]: `KamajiControlPlaneTemplate.${GROUP}`, [CLONED_NAME]: "one" }],
+    ["the kind in another group", { [CLONED_KIND]: `${TEMPLATE_KIND}.example.test`, [CLONED_NAME]: "one" }],
+    ["a value with no dot", { [CLONED_KIND]: TEMPLATE_KIND, [CLONED_NAME]: "one" }],
+    ["no name", { [CLONED_KIND]: `${TEMPLATE_KIND}.${GROUP}` }],
+    ["no annotation", {}],
+  ])("is nowhere for %s, whatever the Cluster says", (_name, annotations) => {
+    expect(opens(annotated(annotations))).toBeUndefined();
+    expect(opens(annotated(annotations), { pending: [CLUSTER] })).toBeUndefined();
+  });
+});
+
 describe("Replicas (The details, 4; P8)", () => {
   const setBy = (change?: Change, options?: TreeSourceOptions) => healthy(change, options).replicas.setBy;
   const topology =

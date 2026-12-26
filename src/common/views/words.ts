@@ -589,6 +589,10 @@ export const CONTROL_PLANE_DETAIL_WORDS = {
   madeFrom: "Made from",
   madeFromGroup: (group: string) => `A template of ${group}.`,
   madeFromNoNode: "The template is no node of this tree.",
+  madeFromOnPage: 'It opens from the details of the control plane on the page "Control Planes".',
+  madeFromNamespace: "The template is in the namespace of the class of its Cluster, which this view does not know.",
+  madeFromNoClass: "The Cluster of this control plane names no class.",
+  openTemplate: (name: string) => `Open KubeadmControlPlaneTemplate ${name}`,
   infrastructure: "Infrastructure",
   machineNames: "Machine names",
   machineNamesNote: "It names the Machines created from now on: a change of it renames none.",
@@ -628,6 +632,38 @@ export const CONTROL_PLANE_DETAIL_WORDS = {
   threshold: "Threshold",
   expiry: "Expiry",
   noThreshold: "no threshold: this control plane rolls nothing for the certificates",
+} as const;
+
+// The words of the details of a KubeadmControlPlaneTemplate (SPEC-0011, P7, P13, "Words"; DESIGN.md, "Words"): how it was
+// read, and that it is not there, two sentences, always both; that its kind has no status; and "not set" for a field
+// that it does not set, with what a control plane whose spec leaves that field unset does. The other words of its rows
+// are those of a control plane, above.
+export const CONTROL_PLANE_TEMPLATE_WORDS = {
+  readAt: "Shown as it was read at ",
+  readAgain: ". It is not followed: these details read it again when they open again.",
+  notFound: (name: string, namespace: string) =>
+    `No KubeadmControlPlaneTemplate ${name} in the namespace ${namespace}.`,
+  goneSince:
+    "What named it, as the annotations of a control plane made from it, may name a template that is gone since.",
+  unread: (name: string, namespace: string) =>
+    `The KubeadmControlPlaneTemplate ${name} of the namespace ${namespace} could not be read.`,
+  permission: "get on kubeadmcontrolplanetemplates of controlplane.cluster.x-k8s.io",
+  noObject: "The answer of the cluster holds no object.",
+  openClass: (name: string) => `Open ClusterClass ${name}`,
+  noStatus: "A KubeadmControlPlaneTemplate has no status.",
+  notSet: "not set",
+  strategyUnset:
+    "The webhook of a KubeadmControlPlane then sets RollingUpdate with a max surge of 1 on a control plane whose spec leaves it unset.",
+  maxSurgeNotSet: "max surge not set",
+  threshold: "Certificates threshold",
+  thresholdUnset: "A control plane whose spec leaves it unset rolls nothing for the certificates.",
+  maxRetriesUnset: "A control plane whose spec leaves it unset retries with no bound.",
+  retryPeriodUnset: "A control plane whose spec leaves it unset starts a retry at once.",
+  minHealthyPeriodUnset: "A control plane whose spec leaves it unset takes 1h, the default of the controller.",
+  controlPlaneLabels: "Control plane labels",
+  controlPlaneAnnotations: "Control plane annotations",
+  writtenByTopology:
+    "The topology of a Cluster writes the replicas, the version and the infrastructure template of the control planes made from this template.",
 } as const;
 
 // The words of the Members of a control plane (SPEC-0011, P10, "Words"; DESIGN.md, "Words"): the title of the section,

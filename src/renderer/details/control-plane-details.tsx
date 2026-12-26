@@ -34,6 +34,7 @@ import {
 import { NodeStatusView } from "./node-status";
 import { ClusterValue, duration, ReferenceValue, useClock } from "./reference-sections";
 import { ReplicasSectionView, TemplateSectionView, TopologyItem, VersionsSectionView, Words } from "./replica-sections";
+import { TemplateButton } from "./template-door";
 
 import type { ReactElement } from "react";
 
@@ -42,9 +43,10 @@ import type {
   ControlPlaneDetails,
   ControlPlanePlace,
   ControlPlaneTemplate,
-  MadeFrom,
+  MadeFromTemplate,
 } from "../../common/views/control-plane-details";
 import type { ControlPlaneOfNode } from "../../common/views/node-details";
+import type { OwnerAddress } from "../../common/views/owner-address";
 import type { MessageLinks } from "./cluster-details-v1beta2";
 import type { MembersLinks } from "./control-plane-members";
 import type { TreeMachineContext } from "./machine-details";
@@ -63,6 +65,9 @@ const CORE = "cluster.x-k8s.io";
 export interface ControlPlaneLinks extends MembersLinks {
   // The Cluster of the control plane: its details on the page of the Clusters, or the root of the tree.
   readonly cluster: (namespace: string, name: string) => ReplicasTarget;
+  // The details of the KubeadmControlPlaneTemplate that it was made from (P13); undefined in the tree, where the row is
+  // text (P5).
+  readonly template: ((template: OwnerAddress) => ReplicasTarget) | undefined;
   // Opens a node of the tree of the Cluster of the control plane.
   readonly openNode: (node: string) => void;
   // In the tree alone: the node of the template of the infrastructure machines, where the tree holds it, and what opens
@@ -75,32 +80,56 @@ export interface ControlPlaneLinks extends MembersLinks {
 
 // Place ("The details", 3)
 
-// The template that the control plane was made from, as text in every place, with its group in the tooltip, and, in the
-// tree, that it is no node of it (P5).
-function MadeFromItem({ madeFrom, inTree }: { madeFrom: MadeFrom | undefined; inTree: boolean }) {
+// Why the template that the control plane was made from opens nothing where the row is text: in the tree, that it is no
+// node of it, and where it opens, for one that the page opens (P5); elsewhere, that the view does not know the namespace
+// of the template (P13). Nothing for a template of another kind, which no view opens.
+function whyMadeFromIsText(template: MadeFromTemplate | undefined, inTree: boolean): readonly string[] {
+  if (inTree) {
+    return [
+      CONTROL_PLANE_DETAIL_WORDS.madeFromNoNode,
+      ...(template?.state === "known" ? [CONTROL_PLANE_DETAIL_WORDS.madeFromOnPage] : []),
+    ];
+  }
+  return template?.state === "unknown" ? template.why : [];
+}
+
+// The template that the control plane was made from, with its group in the tooltip: a button that opens its details, for
+// a KubeadmControlPlaneTemplate whose namespace the view knows, and text otherwise, with why, as in the tree, which gives
+// no door (P5, P13).
+function MadeFromItem({
+  place: { madeFrom, madeFromTemplate },
+  doorOf,
+}: {
+  place: ControlPlanePlace;
+  doorOf: ControlPlaneLinks["template"];
+}) {
   if (madeFrom === undefined) return null;
 
   const { text, group } = madeFrom;
+  const ofGroup = group === undefined ? [] : [CONTROL_PLANE_DETAIL_WORDS.madeFromGroup(group)];
 
   return (
     <DrawerItem name={CONTROL_PLANE_DETAIL_WORDS.madeFrom} data-testid={`${TEST_IDS}-place-made-from`}>
-      <Words
-        text={text}
-        lines={[
-          ...(group === undefined ? [] : [CONTROL_PLANE_DETAIL_WORDS.madeFromGroup(group)]),
-          ...(inTree ? [CONTROL_PLANE_DETAIL_WORDS.madeFromNoNode] : []),
-        ]}
-      />
+      {doorOf !== undefined && madeFromTemplate?.state === "known" ? (
+        <TemplateButton
+          text={text}
+          name={madeFromTemplate.address.name}
+          door={doorOf(madeFromTemplate.address)}
+          lines={ofGroup}
+        />
+      ) : (
+        <Words text={text} lines={[...ofGroup, ...whyMadeFromIsText(madeFromTemplate, doorOf === undefined)]} />
+      )}
     </DrawerItem>
   );
 }
 
 // The rows of Place that are the object's own, which every place shows (P5).
-function OwnPlaceRows({ place, inTree }: { place: ControlPlanePlace; inTree: boolean }) {
+function OwnPlaceRows({ place, links }: { place: ControlPlanePlace; links: ControlPlaneLinks }) {
   return (
     <>
       <TopologyItem topology={place.topology} testIds={TEST_IDS} />
-      <MadeFromItem madeFrom={place.madeFrom} inTree={inTree} />
+      <MadeFromItem place={place} doorOf={links.template} />
     </>
   );
 }
@@ -125,7 +154,7 @@ function PlaceView({ place, links }: { place: ControlPlanePlace; links: ControlP
           </p>
         )}
       </DrawerItem>
-      <OwnPlaceRows place={place} inTree={false} />
+      <OwnPlaceRows place={place} links={links} />
     </div>
   );
 }
@@ -217,7 +246,7 @@ export function KubeadmControlPlaneSections({
   return (
     <>
       {/* In the tree the rows of the object's own place come first, after those of the place of the node. */}
-      {inTree ? section(<OwnPlaceRows place={place} inTree />) : status}
+      {inTree ? section(<OwnPlaceRows place={place} links={links} />) : status}
       {inTree ? status : section(<PlaceView place={place} links={links} />)}
       {section(
         <ReplicasSectionView
@@ -282,6 +311,7 @@ export const NodeControlPlaneSections = observer(
 
         return { open: () => openNode(node), opens: `node:${node}` };
       },
+      template: undefined,
       openNode,
       // The page of the Machines is not of the tree, which shows them already: the count is text (P5).
       machines: undefined,

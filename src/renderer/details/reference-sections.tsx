@@ -23,7 +23,7 @@ import { annotationsOf } from "../../common/views/annotations";
 import { UNREAD_WORDS } from "../../common/views/cluster-details";
 import { MACHINE_DETAIL_WORDS } from "../../common/views/words";
 import styles from "./cluster-details.module.scss";
-import { AnnotationsRow, HostMeta, Pending, TextButton } from "./cluster-details-v1beta2";
+import { AnnotationsRow, HostMeta, ManagedFieldsRow, Pending, TextButton } from "./cluster-details-v1beta2";
 
 import type { ReactElement, ReactNode } from "react";
 
@@ -121,8 +121,9 @@ export function capitalized(words: string): string {
 }
 
 // The metadata of the host, with the namespace as its badge, the owners each where the host puts it (SPEC-0004, P32),
-// and the annotations in a row of their own, after the labels (SPEC-0005, P20). The caller draws the name of an owner
-// that its view read, a link to its details (SPEC-0004, P6); every other is text.
+// the annotations in a row of their own, after the labels (SPEC-0005, P20), and the managed fields last, with no field
+// of an object that holds a kubeadm configuration (SPEC-0011, P4). The caller draws the name of an owner that its view
+// read, a link to its details (SPEC-0004, P6); every other is text.
 export function MetadataView({
   object,
   ownerName,
@@ -154,7 +155,7 @@ export function MetadataView({
           ))}
         </DrawerItem>
       )}
-      <HostMeta object={object} shown={["managedFields"]} />
+      <ManagedFieldsRow object={object} />
     </div>
   );
 }

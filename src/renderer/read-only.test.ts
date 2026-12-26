@@ -16,11 +16,15 @@
 // page of the MachineDeployments, its details and the read of one name no such kind for a list either, nor does the
 // page of the MachineSets, and each takes the references of its objects through the one function that leaves it out.
 // The page of the control planes is held to the same rule (SPEC-0011, P13), and so is that of the providers (SPEC-0016,
-// "The reads"). And the "Safety" of SPEC-0017: one module names the API, the store or the model of the Events of the
-// host, `events-read.ts`, and one reads what an Event says, `events.ts` of the views, which gives no message but through
-// `shownMessage`. And the endpoint and the settings of an ExtensionConfig of SPEC-0015 (P14), which one parser names,
-// `extension-config.ts`, checked in the two folders of the model too. The test reads the files with the modules of Node,
-// which tests may import (AGENTS.md, "Biome").
+// "The reads"). The KubeadmControlPlaneTemplates are held to a rule of their own: one module reads one of them, by one
+// `get` of its name, `control-plane-template-read.ts`, and none lists, watches or keeps a store of the kind (SPEC-0011,
+// P15, "Safety"). And the managed fields of an object, whose names can hold a value of a kubeadm configuration
+// (SPEC-0011, P4): one module names the component of the host that draws them, and one row asks it for them. And the
+// "Safety" of SPEC-0017: one module names the API, the store or the model of the Events of the host, `events-read.ts`,
+// and one reads what an Event says, `events.ts` of the views, which gives no message but through `shownMessage`. And the
+// endpoint and the settings of an ExtensionConfig of SPEC-0015 (P14), which one parser names, `extension-config.ts`,
+// checked in the two folders of the model too. The test reads the files with the modules of Node, which tests may import
+// (AGENTS.md, "Biome").
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -504,8 +508,8 @@ const MACHINE_SET_READS: readonly ModulePart[] = [
 // that they follow is that of a KubeadmControlPlane to the template of its infrastructure machines
 // (`controlPlaneTemplateOf`). What the page reads of another provider is what a Cluster names as its control plane, and
 // those templates, never another kind of Cluster API, which the cases of `reads/page-stores.test.ts` and of
-// `pages/control-planes-page.test.tsx` prove by behaviour. The rule on the KubeadmControlPlaneTemplates comes with the
-// eighth pull request of the spec, which reads one of them.
+// `pages/control-planes-page.test.tsx` prove by behaviour. The details of a KubeadmControlPlaneTemplate, which open in the
+// same drawer, and the button that opens them are held to it too; the read of that template has the rule below.
 const CONTROL_PLANE_READS: readonly ModulePart[] = [
   { module: join("renderer", "pages", "control-planes-page.tsx"), references: false },
   { module: join("renderer", "details", "control-plane-details-drawer.tsx"), references: false },
@@ -513,7 +517,11 @@ const CONTROL_PLANE_READS: readonly ModulePart[] = [
   { module: join("renderer", "details", "control-plane-details.tsx"), references: false },
   { module: join("renderer", "details", "control-plane-members.tsx"), references: false },
   { module: join("renderer", "details", "control-plane-rollout.tsx"), references: false },
+  { module: join("renderer", "details", "control-plane-template-details.tsx"), references: false },
+  { module: join("renderer", "details", "control-plane-template-details-drawer.tsx"), references: false },
+  { module: join("renderer", "details", "template-door.tsx"), references: false },
   { module: join("common", "views", "control-plane-details.ts"), references: false },
+  { module: join("common", "views", "control-plane-template-details.ts"), references: false },
   { module: join("common", "views", "control-plane-members.ts"), references: false },
   { module: join("common", "views", "control-plane-rollout.ts"), references: false },
   { module: join("common", "views", "machine-counts.ts"), references: false },
@@ -524,6 +532,49 @@ const CONTROL_PLANE_READS: readonly ModulePart[] = [
     references: false,
   },
 ];
+
+// The read of one KubeadmControlPlaneTemplate (SPEC-0011, P13, P15, "Safety"; decided by the maintainer on 2026-12-08):
+// one template by its name, with one `get`, only while its details are open, with no list, no watch and no store of the
+// kind, since each answer holds the kubeadm configuration in clear (SPEC-0001, R3.36). No module names a store or an
+// API of the kind, by a class of its own or as a key among the kinds of a view; its plural stands in no text but the
+// model, which names its definition, and the words, which name the permission; and the class of the model is imported,
+// as a value or as a type, and the API of the kind asked of the host, by `control-plane-template-read.ts` alone. In
+// that module one call of `get` is of the API, the other being that of the observable that holds the state, told apart
+// by what stands before the dot; and nothing names a list, a watch, a subscription or a load, however it is called,
+// takes a store, builds an API or a store, or repeats a request with time. That the one `get` leaves only while the
+// details are open is proved by behaviour, in the cases of the read and of the drawer.
+const TEMPLATE_READ_MODULE = join("renderer", "reads", "control-plane-template-read.ts");
+const TEMPLATE_MODEL_MODULE = join(
+  "renderer",
+  "api",
+  "kubeadm-control-plane",
+  "kubeadm-control-plane-template-v1beta2.ts",
+);
+const WORDS_MODULE = join("common", "views", "words.ts");
+const TEMPLATE_STORE = /\bKubeadmControlPlaneTemplate(?:Store|Api)\b|\bkubeadmControlPlaneTemplates\b/;
+const TEMPLATE_PLURAL = /["'`][^"'`\n]*\bkubeadmcontrolplanetemplates\b/g;
+const TEMPLATE_CLASS = new RegExp(
+  [
+    "\\b(?:import|export)\\s+(?:type\\s+)?\\{[^}]*\\bKubeadmControlPlaneTemplate\\b[^}]*\\}\\s*from\\b",
+    "\\*\\s*(?:as\\s+\\w+\\s+)?from\\s*[\"'`][^\"'`]*kubeadm-control-plane-template-v1beta2",
+    "\\bimport\\s*\\(\\s*[\"'`][^\"'`]*kubeadm-control-plane-template-v1beta2",
+  ].join("|"),
+);
+const TEMPLATE_API =
+  /\bgetApi(?:ByKind)?\s*\([^;]*?(?:["'`]KubeadmControlPlaneTemplate["'`]|\bKubeadmControlPlaneTemplate\b|\bCONTROL_PLANE_TEMPLATE\b)/;
+const TEMPLATE_MORE_THAN_A_GET = new RegExp(
+  [
+    "\\b(?:list|watch|subscribe|load\\w*|reload\\w*)\\b",
+    "\\b(?:getStore|storeOfModel)\\b",
+    "\\bnew\\s+[\\w.]*(?:KubeApi|KubeObjectStore)\\b",
+    "\\b(?:setInterval|setTimeout|reaction|autorun)\\s*\\(",
+  ].join("|"),
+);
+
+// What each call of a `get` in a code is called on, in order; "" for one that stands alone, taken out of its object.
+function getsIn(code: string): string[] {
+  return [...code.matchAll(/([\w#$.?)\]]*?)(?:\?\.|\.|(?<![\w#$.]))\s*\bget\s*\(/g)].map(([, of]) => of);
+}
 
 // The rule of the templates of the kubeadm providers for the page of the ClusterClasses (SPEC-0012, P8, P13, "Safety"):
 // the list of a KubeadmConfigTemplate and that of a KubeadmControlPlaneTemplate return the content of the files that
@@ -708,6 +759,51 @@ describe("the annotation that kubectl apply writes, never shown (SPEC-0005, P20,
 
     expect(code).toMatch(HOLDS_LAST_APPLIED);
     expect(code).not.toMatch(READS_LAST_APPLIED);
+  });
+});
+
+// The managed fields of the host, asked for by one row, which leaves them out for an object that holds a kubeadm
+// configuration: the names of the fields there can hold its values (SPEC-0011, P4). The component of the host that draws
+// the metadata, these fields among them, is named by the module of that row alone, once where it takes it and once where
+// it draws it. The name of the field stands as a text there alone too, in the list of the fields of that component and
+// in the row, so that a `shown` that another module filled from a variable is found as one that is written out.
+describe("the managed fields of the host, shown by one row alone (SPEC-0011, P4, Safety)", () => {
+  const ROW_MODULE = join("renderer", "details", "cluster-details-v1beta2.tsx");
+  const HOST_METADATA = /\bKubeObjectMeta\b/g;
+  const SHOWN = /\bshown=\{[^}]*(?:managedFields|META_FIELDS)/g;
+  const FIELD_AS_TEXT = /["'`]managedFields["'`]/g;
+  const modules = FOLDERS.flatMap(modulesOf);
+  // The module of each place where the code of the views has a pattern.
+  const placesOf = (pattern: RegExp) =>
+    modules.flatMap((module) => (codeOf(module.source).match(pattern) ?? []).map(() => module.name));
+
+  it("are drawn by a component of the host that the module of that row alone names", () => {
+    expect(placesOf(HOST_METADATA)).toEqual([ROW_MODULE, ROW_MODULE]);
+    expect(placesOf(/<KubeObjectMeta\b/g)).toEqual([ROW_MODULE]);
+  });
+
+  it("are asked of the host once, by the module of that row", () => {
+    expect(placesOf(SHOWN)).toEqual([ROW_MODULE]);
+    expect(placesOf(FIELD_AS_TEXT)).toEqual([ROW_MODULE, ROW_MODULE]);
+  });
+
+  it.each([
+    ["the component of the host", HOST_METADATA, "return <Renderer.Component.KubeObjectMeta object={object} />;"],
+    ["the component of the host", HOST_METADATA, "const { KubeObjectMeta: Metadata } = Renderer.Component;"],
+    ["the component of the host", HOST_METADATA, 'const Metadata = Renderer.Component["KubeObjectMeta"];'],
+    ["a row that asks for them", SHOWN, '<HostMeta object={object} shown={["labels", "managedFields"]} />'],
+    ["a row that asks for them", SHOWN, "<HostMeta object={object} shown={META_FIELDS} />"],
+    ["the field as a text", FIELD_AS_TEXT, "const fields: MetaField[] = ['managedFields'];"],
+  ])("finds %s in a planted line", (_what, pattern, line) => {
+    expect(line.match(pattern)).toHaveLength(1);
+  });
+
+  it.each([
+    ["const metadata: Renderer.K8sApi.KubeObjectMetadata = object.metadata;"],
+    ['<HostMeta object={object} shown={["labels", "finalizers"]} />'],
+    ["const entries = listOf(fieldsOf(object.metadata)?.managedFields);"],
+  ])("finds nothing in a line that asks for none: %s", (line) => {
+    for (const pattern of [HOST_METADATA, SHOWN, FIELD_AS_TEXT]) expect(line.match(pattern)).toBeNull();
   });
 });
 
@@ -1083,6 +1179,111 @@ describe("the KubeadmConfigs, listed by the tree alone (SPEC-0008, Safety; decid
   });
 });
 
+describe("the KubeadmControlPlaneTemplates, one read by its name while its details are open (SPEC-0011, P15, Safety; decided by the maintainer on 2026-12-08)", () => {
+  const modules = FOLDERS.flatMap(modulesOf);
+  const naming = (pattern: RegExp) =>
+    modules.filter((module) => codeOf(module.source).search(pattern) !== -1).map((module) => module.name);
+
+  it("have no store and no API of their own, and no place among the kinds of a view, in any module", () => {
+    expect(naming(TEMPLATE_STORE)).toEqual([]);
+  });
+
+  it("have their plural in the texts of the model and of the words alone, once for each use", () => {
+    const uses = modules.flatMap((module) => {
+      const found = codeOf(module.source).match(TEMPLATE_PLURAL) ?? [];
+
+      return found.length === 0 ? [] : [[module.name, found.length]];
+    });
+
+    // The base of the API and the plural of the definition; the permission that a refused read names.
+    expect(new Map(uses as [string, number][])).toEqual(
+      new Map([
+        [TEMPLATE_MODEL_MODULE, 2],
+        [WORDS_MODULE, 1],
+      ]),
+    );
+  });
+
+  it("have their model imported, and their API asked of the host, by the module of the read alone", () => {
+    expect(naming(TEMPLATE_CLASS)).toEqual([TEMPLATE_READ_MODULE]);
+    expect(naming(TEMPLATE_API)).toEqual([TEMPLATE_READ_MODULE]);
+  });
+
+  it("are read there with one get of the API, and with nothing that lists, watches or keeps them", () => {
+    const code = codeOf(modules.find((module) => module.name === TEMPLATE_READ_MODULE)?.source ?? "");
+
+    expect(getsIn(code).toSorted()).toEqual(["api", "this.#state"]);
+    expect(code).not.toMatch(TEMPLATE_MORE_THAN_A_GET);
+  });
+
+  it.each([
+    ["const store = new KubeadmControlPlaneTemplateStore(api);"],
+    ["const api = new KubeadmControlPlaneTemplateApi({ objectConstructor });"],
+    ["  kubeadmControlPlaneTemplates: storeOfModel(model),"],
+  ])("finds a planted line that builds a store or an API of the kind: %s", (line) => {
+    expect(line).toMatch(TEMPLATE_STORE);
+  });
+
+  it.each([
+    ['const plural = "kubeadmcontrolplanetemplates";'],
+    ['definitions.request("kubeadmcontrolplanetemplates.controlplane.cluster.x-k8s.io");'],
+    ["await client.get(`/apis/controlplane.cluster.x-k8s.io/v1beta2/kubeadmcontrolplanetemplates`);"],
+  ])("finds a planted line that names the plural of the kind: %s", (line) => {
+    expect(line.search(TEMPLATE_PLURAL)).not.toBe(-1);
+  });
+
+  it.each([
+    ['import { KubeadmControlPlaneTemplate } from "../api/x/kubeadm-control-plane-template-v1beta2";'],
+    ['import type { KubeadmControlPlaneTemplate } from "../api/x/kubeadm-control-plane-template-v1beta2";'],
+    ['import {\n  Other,\n  type KubeadmControlPlaneTemplate,\n} from "../api/x/models";'],
+    ['export { KubeadmControlPlaneTemplate as Template } from "./kubeadm-control-plane-template-v1beta2";'],
+    ['import * as model from "../api/x/kubeadm-control-plane-template-v1beta2";'],
+    ['const model = await import("../api/x/kubeadm-control-plane-template-v1beta2");'],
+  ])("finds a planted line that takes the class of the model: %s", (line) => {
+    expect(line).toMatch(TEMPLATE_CLASS);
+  });
+
+  it.each([
+    ['import type { KubeadmControlPlaneTemplateSpec } from "../api/x/kubeadm-control-plane-template-v1beta2";'],
+    ['import { KubeadmControlPlane } from "../api/x/kubeadm-control-plane-v1beta2";'],
+    ['import { CONTROL_PLANE_TEMPLATE } from "../../common/views/references";'],
+  ])("finds no class of the model in %s", (line) => {
+    expect(line).not.toMatch(TEMPLATE_CLASS);
+  });
+
+  it.each([
+    ['const api = apiManager.getApiByKind("KubeadmControlPlaneTemplate", version);'],
+    ["const api = apiManager.getApi((each) => each.kind === CONTROL_PLANE_TEMPLATE.kind);"],
+  ])("finds a planted line that asks the host for the API of the kind: %s", (line) => {
+    expect(line).toMatch(TEMPLATE_API);
+  });
+
+  it.each([
+    ["const all = await api.list({ namespace });"],
+    ["const stop = api.watch({ namespace });"],
+    ['await (api as unknown as Record<string, () => Promise<unknown>>)["list"]();'],
+    ["const { list } = api as unknown as { list: () => Promise<unknown> };"],
+    ["const stop = store.subscribe();"],
+    ["void store.loadAll({ namespaces });"],
+    ["await store.load({ name, namespace });"],
+    ["const store = apiManager.getStore(api);"],
+    ["const store = storeOfModel(KubeadmControlPlaneTemplate);"],
+    ["const api = new Renderer.K8sApi.KubeApi({ objectConstructor });"],
+    ["const store = new Renderer.K8sApi.KubeObjectStore(api);"],
+    ["setInterval(() => void this.#read(), 1000);"],
+  ])("finds a planted line that does more in the read than its one get: %s", (line) => {
+    expect(line).toMatch(TEMPLATE_MORE_THAN_A_GET);
+  });
+
+  it("tells a get of the API from that of the observable, and counts each, one taken out of its object among them", () => {
+    expect(getsIn("return this.#state.get();")).toEqual(["this.#state"]);
+    expect(getsIn("await api?.get({ name }); await api.get({ name });")).toEqual(["api", "api"]);
+    expect(getsIn("await this.#host.findApi()?.get({ name });")).toHaveLength(1);
+    expect(getsIn("const { get } = api; await get({ name });")).toEqual([""]);
+    expect(getsIn("get state() { return this.target(); }")).toEqual([]);
+  });
+});
+
 describe("the patterns of the check, each on a line written for it", () => {
   it.each([
     ['kubeadmConfigs: { ...CONTEXT_KINDS.kubeadmConfigs, feeds: "machine-objects" },'],
@@ -1250,6 +1451,8 @@ describe("the patterns of the check, each on a line written for it", () => {
     ["const { initConfiguration } = spec;"],
     // The mistake that a model of the KubeadmControlPlane could make (SPEC-0011, P3, "Safety").
     ["export interface KubeadmControlPlaneSpec { kubeadmConfigSpec?: unknown }"],
+    // A read of the configuration of a template, which the one `get` of it returns whole (SPEC-0011, P4, P15).
+    ["const configuration = template.spec.template.spec?.kubeadmConfigSpec;"],
   ])("finds a field of R3.36 in %s", (line) => {
     expect(SECRET_FIELD.test(line)).toBe(true);
   });

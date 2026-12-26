@@ -32,6 +32,7 @@ import {
   CountersRow,
   Deprecated,
   HostMeta,
+  ManagedFieldsRow,
   Pending,
   Section,
   TenantValue,
@@ -98,7 +99,7 @@ function MetadataSection({ details, openNode }: { details: NodeDetails; openNode
           ))}
         </DrawerItem>
       )}
-      <HostMeta object={object} shown={["managedFields"]} />
+      <ManagedFieldsRow object={object} />
     </div>
   );
 }

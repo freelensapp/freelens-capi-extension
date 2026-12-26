@@ -52,6 +52,7 @@ import { poolActivityCell, statusCell as poolStatusCell } from "./machine-pool-c
 import { countOf, fieldsOf, groupOf, listOf, metadataOf, nameOf, namespaceOf, ownersOf, textOf } from "./objects";
 import { readOnceAt } from "./read-state";
 import {
+  CONTROL_PLANE_TEMPLATE,
   classReferenceOf,
   contractReferenceOf,
   controlPlaneTemplateOf,
@@ -829,6 +830,15 @@ export function operatorStatusSection(object: ProviderOperatorObject): NodeStatu
     { status, conditions, pending: false, cluster: "not-found" },
     "Ready",
   );
+}
+
+// The activities that the model gives a KubeadmControlPlaneTemplate, a kind with no status (SPEC-0011, P13): Deleting,
+// for one that is deleting, as the section Status of every kind shows it (SPEC-0003, P16).
+export function controlPlaneTemplateActivities(object: KubeObjectData, status: ObjectStatus): NodeActivity[] {
+  const subject = { ...CONTROL_PLANE_TEMPLATE, name: nameOf(object) ?? "", object };
+
+  // It is of no Cluster, so no pause of one reaches it.
+  return activitiesOf(subject, status, activityCell(status), undefined);
 }
 
 // The Machine of a node, with what the tree computed for it (SPEC-0008, P1): its row, and the nodes of the tree of the

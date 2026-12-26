@@ -54,6 +54,7 @@ import {
   partProblems,
   pngSize,
   rawDigitProblems,
+  readsAsItOpens,
   rowCountProblems,
   savedProblems,
   storageFileOf,
@@ -720,7 +721,8 @@ export async function readWidths(frame: Frame, list?: Locator): Promise<Widths> 
 }
 
 // What the frame shows once a reference was followed (P10): the page and the parameters of its address, the parameter
-// of the details of the host as `kubeDetails`, the title of the drawer of the extension, the title and the words of
+// of the details of the host as `kubeDetails`, the title of the drawer of the extension, with whether it shows a
+// KubeadmControlPlaneTemplate that was read, by the test id of its view (SPEC-0011, P15), the title and the words of
 // the details of the host over it (`.KubeObjectDetails`), the states of an object that is not found that show, by their
 // test ids, and the active row of the tree, whose id the element of the tree names in `aria-activedescendant`
 // (`capi-tree-row-<node>`). The GETs answered 404 are counted by the recorder of the responses, apart.
@@ -744,6 +746,7 @@ export async function readOpened(frame: Frame, notFound: number): Promise<Opened
           .at(-1) ?? "",
       params: { ...params, kubeDetails: params["kube-details"] ?? "" },
       title: titleOf(own),
+      templateShown: document.querySelector("[data-testid='capi-template-details-view']") !== null,
       treeTitle: document.querySelector("[data-testid='capi-tree-title']")?.textContent?.trim(),
       hostTitle: host === null ? undefined : titleOf(host),
       hostText: host === null ? undefined : (host.textContent ?? "").trim(),
@@ -1617,7 +1620,8 @@ export async function followReferences(
     // of a load that failed; the details of a Cluster by their title; a node by the row that the tree makes active; the
     // tree by its rows; the details of a Machine by their title (SPEC-0008, "Changes to the approved specs"), those of
     // a MachinePool (SPEC-0010, P14), those of a MachineSet (SPEC-0009, P9, P11), those of a ClusterClass (SPEC-0012,
-    // P9), and those of a control plane, whose kind the value names, as that of any provider (SPEC-0011, P7, P11); and,
+    // P9), and those of a control plane, whose kind the value names, as that of any provider (SPEC-0011, P7, P11), with
+    // what they read as they open for a KubeadmControlPlaneTemplate, whose title comes before it (SPEC-0011, P15); and,
     // by the address, the page of the Clusters, that of the Machines, of the MachineDeployments, of the MachineSets or
     // of the MachinePools with its filter by a Cluster (SPEC-0008, P2; SPEC-0009, P10; SPEC-0010, "The page and its
     // sidebar entry"), that of the Machines with its filter by an owner (SPEC-0009, P10), and that of the Clusters with
@@ -1640,7 +1644,11 @@ export async function followReferences(
         case "machine-set":
           return moved && shown.title.startsWith("MachineSet: ");
         case "control-plane":
-          return moved && shown.title.startsWith(`${value.split("/")[1]}: `);
+          return (
+            moved &&
+            shown.title.startsWith(`${value.split("/")[1]}: `) &&
+            (!readsAsItOpens(value) || shown.templateShown === true)
+          );
         case "cluster-class":
           return moved && shown.title.startsWith("ClusterClass: ");
         case "node":

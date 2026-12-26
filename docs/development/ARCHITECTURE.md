@@ -184,10 +184,21 @@ else:
   lists (SPEC-0011, P13), also when a Cluster names one of them as its control
   plane. It holds the read of the providers as the page of the Clusters does
   (SPEC-0006, P20). The stores of the details outside the namespaces of the
-  filter come with the sixth pull request of SPEC-0011, the templates that the
-  control planes of the other providers name and the TenantControlPlanes with
-  the seventh, and the read of one KubeadmControlPlaneTemplate by its name with
-  the eighth;
+  filter come with the sixth pull request of SPEC-0011, and the templates that
+  the control planes of the other providers name and the TenantControlPlanes with
+  the seventh;
+- for the details of a KubeadmControlPlaneTemplate, which open on that page, the
+  one template, with one `get` of its name in its namespace each time they open,
+  through the API that the host registers for the kind, and nothing else: no
+  list, no watch and no store of the kind, in any view, since a list returns the
+  kubeadm configuration of every template in clear. The answer holds that of the
+  one template, which no model types and no view shows. The details keep the
+  answer while they are open, say when it was read, and do not follow the
+  template; its class comes from its own owner references. One module names the
+  kind for a read, `src/renderer/reads/control-plane-template-read.ts`, and the
+  check of Safety, `src/renderer/read-only.test.ts`, holds it to that one `get`
+  and every other module to no read of the kind (SPEC-0011, P4, P13, P15,
+  "Safety");
 - for the page of the ClusterClasses, through the stores of the host as the
   dependent stores of its list, in the namespaces of the filter, the Clusters,
   which give the count of the Clusters of each class, by the one rule by which a

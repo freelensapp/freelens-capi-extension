@@ -199,6 +199,17 @@ export function isKubeadmControlPlane(group: string, kind: string): boolean {
   return group === KUBEADM_CONTROL_PLANE_GROUP && kind === "KubeadmControlPlane";
 }
 
+// The template of a KubeadmControlPlane, a kind of Cluster API too, which no page lists and whose details open by its
+// address on the page of the control planes (SPEC-0011, P7, P13).
+export const CONTROL_PLANE_TEMPLATE = {
+  group: KUBEADM_CONTROL_PLANE_GROUP,
+  kind: "KubeadmControlPlaneTemplate",
+} as const;
+
+export function isKubeadmControlPlaneTemplate(group: string, kind: string): boolean {
+  return group === CONTROL_PLANE_TEMPLATE.group && kind === CONTROL_PLANE_TEMPLATE.kind;
+}
+
 // The fields by which the tree finds an object through a reference of another (SPEC-0005, P7).
 export type ReferenceField =
   | "spec.infrastructureRef"
@@ -269,10 +280,16 @@ export function isKubeadmConfig(group: string, kind: string): boolean {
   return group === "bootstrap.cluster.x-k8s.io" && kind === "KubeadmConfig";
 }
 
+// The KubeadmConfigTemplate, from which a MachineDeployment and a MachineSet make the KubeadmConfig of each Machine: a
+// kind of the same group, whose spec holds the same configuration (SPEC-0001, A3).
+export function isKubeadmConfigTemplate(group: string, kind: string): boolean {
+  return group === "bootstrap.cluster.x-k8s.io" && kind === "KubeadmConfigTemplate";
+}
+
 // The bootstrap objects of Cluster API that only the tree lists, a KubeadmConfig and the KubeadmConfigTemplate of a
 // MachineDeployment or of a MachineSet: every view opens them at their node in the tree (SPEC-0009, P11, P12).
 export function opensInTree(group: string, kind: string): boolean {
-  return isKubeadmConfig(group, kind) || (group === "bootstrap.cluster.x-k8s.io" && kind === "KubeadmConfigTemplate");
+  return isKubeadmConfig(group, kind) || isKubeadmConfigTemplate(group, kind);
 }
 
 // The references of a Machine whose objects a view of Machines reads, the page of the Machines and the read of one
@@ -626,7 +643,7 @@ export type ClassTemplateRule = "provider" | "bootstrap-template" | "control-pla
 export function classTemplateRuleOf(apiVersion: string, kind: string): ClassTemplateRule {
   const group = groupOf(apiVersion);
 
-  if (group === "bootstrap.cluster.x-k8s.io" && kind === "KubeadmConfigTemplate") return "bootstrap-template";
-  if (group === KUBEADM_CONTROL_PLANE_GROUP && kind === "KubeadmControlPlaneTemplate") return "control-plane-template";
+  if (isKubeadmConfigTemplate(group, kind)) return "bootstrap-template";
+  if (isKubeadmControlPlaneTemplate(group, kind)) return "control-plane-template";
   return isClusterApiKind(group, kind) ? "cluster-api" : "provider";
 }

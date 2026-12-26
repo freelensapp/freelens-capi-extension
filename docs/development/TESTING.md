@@ -41,6 +41,28 @@ compares the row of `clusterctl describe cluster` that the README of each Kamaji
 set keeps with the details that the extension gives the set (SPEC-0028, P6). The
 status model is read on the fixtures by `src/common/status/fixtures.test.ts`
 (SPEC-0003, "Tests"), the Kamaji sets among them (SPEC-0028, "Tests").
+
+The read of one KubeadmControlPlaneTemplate is proven by unit cases until the
+session of its view, which comes with the ninth pull request of SPEC-0011. In
+Freelens the walk of the pass alone meets it before: it opens the details of the
+template from its button, in the details of the class of `healthy` and in those
+of the class of the demo, and fails when they do not show the template
+(SPEC-0007, P10; SPEC-0011, "Notes and deviations").
+`src/renderer/reads/control-plane-template-read.test.ts` gives the read an API
+whose `list` and `watch` are watched too, and expects one `get`, with the name
+and the namespace of the template, none before the details start it or before the
+host has the API of the kind, and the state of each answer: read, not found,
+refused and failed. The cases of the drawer and of the page expect one `get`
+more each time that the details open. `src/renderer/read-only.test.ts`, the
+check of Safety, reads the code: it fails on a store, a list, a watch, a load, a
+subscription or a second `get` of the kind in the module of the read, and on a
+read of the kind in any other, and each of its rules is seen failing on a line
+planted for it. The answer holds the kubeadm configuration in clear, so cases
+give the details a template with marked texts in it, the content of a file, the
+hash of a password and a command, and expect none of them in what the functions
+of the view return, nor in what the details draw, their tooltips included. No
+case takes a snapshot of a template (SPEC-0011, P15, "Safety", "Tests").
+
 `pnpm test:integration` runs the integration tests, described in `AGENTS.md`:
 the session of the template, which installs the extension, the session of the
 fixtures, the sessions of the Clusters of SPEC-0004, that of the fixtures of
@@ -2693,9 +2715,11 @@ neither from the frame nor through the scripts (SPEC-0012, "Safety", "Tests").
   `integration/__tests__/cluster-classes-checks.ts`), and on one for the
   KubeadmControlPlaneTemplates or for the KubeadmConfigTemplates sent while the
   frame shows the page of the ClusterClasses or the details of the host of a
-  class (`kubeadmTemplateRequests` of the same module), out of which the tree,
-  which reads both, is left. The list of the definitions, which the frame of a
-  cluster keeps, is none of these (SPEC-0004, S2).
+  class (`kubeadmTemplateRequests` of the same module). That leaves out the
+  tree, which lists the KubeadmConfigTemplates, and the details of a
+  KubeadmControlPlaneTemplate on the page of the control planes, which get the
+  one that they show (SPEC-0011, P15). The list of the definitions, which the
+  frame of a cluster keeps, is none of these (SPEC-0004, S2).
 - **What a view may not show.** The set `topology-states` holds texts marked
   `never-shown-` in places that a view leaves out, the values of the variables
   and what the patches write among them (SPEC-0012, P15). The session takes them

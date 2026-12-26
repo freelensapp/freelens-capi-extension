@@ -54,6 +54,7 @@ import { topologySectionOf } from "../../common/views/cluster-topology";
 import { CLUSTERS_PERMISSION, clusterViewOf } from "../../common/views/cluster-view";
 import { clusterPartsOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf, objectAddressOf } from "../../common/views/details-address";
+import { MANAGED_FIELDS_NOT_SHOWN, managersOf } from "../../common/views/managed-fields";
 import { nameOf, namespaceOf, versionOf } from "../../common/views/objects";
 import { providersLines } from "../../common/views/providers";
 import { TIME } from "../../common/views/read-state";
@@ -178,8 +179,8 @@ export interface ViewHost {
   readonly openMachineDeployment: (namespace: string, name: string) => void;
   // Those of a MachineSet on the page of the MachineSets, the same way (SPEC-0009, P11).
   readonly openMachineSet: (namespace: string, name: string) => void;
-  // Opens the details of a control plane, of any provider, on the page of the control planes, through its parameter
-  // `details`, which holds the kind too (SPEC-0011, P7, P11).
+  // Opens the details of a control plane, of any provider, or of a KubeadmControlPlaneTemplate, on the page of the
+  // control planes, through its parameter `details`, which holds the kind too (SPEC-0011, P7, P11, P13).
   readonly openControlPlane: (controlPlane: OwnerAddress) => void;
   // Opens the page of a kind with the filter by a Cluster, through its parameter `cluster` (SPEC-0008, P2; SPEC-0009,
   // P5; SPEC-0010, "The page and its sidebar entry").
@@ -228,12 +229,12 @@ export function viewHostOf({
 // page of the Clusters says its Cluster in `data-capi-cluster` (SPEC-0007, P10): the details of a Cluster, with their
 // address, a node of the tree, with its id, the tree of a Cluster, with the address of the Cluster, the details of a
 // Machine on the page of the Machines, of a MachinePool on the page of the MachinePools, of a MachineSet on the page of
-// the MachineSets or of a control plane on the page of the control planes, with their address, which for a control
-// plane holds its kind too (SPEC-0011, P7), the page of a kind with the filter by a Cluster, with the address of the
-// Cluster (SPEC-0008, P2; SPEC-0009, P5, P10), the page of the Machines with the filter by their owner, with the
-// address of the owner (SPEC-0009, P10; SPEC-0010, "The pass of SPEC-0007"), or the page of the Clusters. It changes
-// nothing that the view shows; the walk of the pass reads it to tell a reference from any other control, and to know
-// what the reference should open.
+// the MachineSets, or of a control plane or a KubeadmControlPlaneTemplate on the page of the control planes, with their
+// address, which on that last page holds the kind too (SPEC-0011, P7), the page of a kind with the filter by a Cluster,
+// with the address of the Cluster (SPEC-0008, P2; SPEC-0009, P5, P10), the page of the Machines with the filter by their
+// owner, with the address of the owner (SPEC-0009, P10; SPEC-0010, "The pass of SPEC-0007"), or the page of the
+// Clusters. It changes nothing that the view shows; the walk of the pass reads it to tell a reference from any other
+// control, and to know what the reference should open.
 export type Opens =
   | `cluster:${string}`
   | `node:${string}`
@@ -1798,6 +1799,26 @@ export function AnnotationsRow({ annotations }: { annotations: ShownAnnotations 
   );
 }
 
+// The managed fields, those of the host, which opens each entry to the names of its fields; of an object that holds a
+// kubeadm configuration, whose names can hold values of it, who wrote it alone, and that the rest is not shown
+// (SPEC-0011, P4). No view asks the host for them out of here, which the check of Safety asserts.
+export function ManagedFieldsRow({ object }: { object: Renderer.K8sApi.KubeObject }) {
+  const managers = managersOf(object as unknown as KubeObjectData);
+
+  if (managers === undefined) return <HostMeta object={object} shown={["managedFields"]} />;
+  if (managers.length === 0) return null;
+  return (
+    <DrawerItem name="Managed Fields" data-testid="capi-details-managed-fields">
+      {managers.map((manager, index) => (
+        <div key={`${manager}-${index}`} className={styles.annotation}>
+          {manager}
+        </div>
+      ))}
+      <p className={styles.remark}>{MANAGED_FIELDS_NOT_SHOWN}</p>
+    </DrawerItem>
+  );
+}
+
 // The metadata of the host, with the namespace as its badge, which selects it in the filter, the owners as text, each
 // where the host puts it (P32), and the annotations in a row of their own, after the labels (SPEC-0005, P20).
 function MetadataView({ cluster }: { cluster: Renderer.K8sApi.KubeObject }) {
@@ -1822,7 +1843,7 @@ function MetadataView({ cluster }: { cluster: Renderer.K8sApi.KubeObject }) {
           ))}
         </DrawerItem>
       )}
-      <HostMeta object={cluster} shown={["managedFields"]} />
+      <ManagedFieldsRow object={cluster} />
     </div>
   );
 }

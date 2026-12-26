@@ -60,7 +60,8 @@ export interface ProvidersOfNode {
   readonly readOnce: number | undefined;
 }
 
-function ActivityRow({ activity, links }: { activity: NodeActivity; links: MessageLinks }) {
+// One activity of an object, with its start, and what holds it.
+export function ActivityRow({ activity, links }: { activity: NodeActivity; links: MessageLinks }) {
   return (
     <div data-testid="capi-details-activity-row">
       <MarkView mark={activity.mark} data-testid="capi-details-activity" />
