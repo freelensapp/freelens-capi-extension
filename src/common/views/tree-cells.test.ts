@@ -381,6 +381,30 @@ describe("each form of what the health rests on, in the cell Status (P10)", () =
     );
   });
 
+  it("the pools of machine-pool-states: the note of the model, N/A for the one that is deleting, and seven without Machines among the workers", () => {
+    const view = stateView("machine-pool-states");
+    const rests = [...view.tree.nodes.values()]
+      .filter((node) => node.form === "object" && node.kind === "MachinePool")
+      .map((node) => statusText(cellsOf(view, outlineText(node))));
+    const note =
+      "This MachinePool has no Machines: its counters count the instances of its provider, whatever the readiness of their Nodes.";
+
+    // The tree keeps this one sentence, also for the pool whose provider keeps Machines and has made none (SPEC-0010, P4).
+    expect(rests.filter((text) => text === note)).toHaveLength(7);
+    expect(rests.filter((text) => text !== note)).toEqual(["N/A"]);
+    expect(statusText(cellsOf(view, "MachinePool freelens-capi-pool-states-removed-w4f6j"))).toBe("N/A");
+    expect(poolsWithoutMachinesOf(view.statuses.get(view.tree.root.id)?.context)).toBe(7);
+    // The words of its counters follow what each provider keeps.
+    expect(
+      ["no-machine-yet", "scaling-up-k7v2m"].map((pool) =>
+        tooltipOf(cellsOf(view, `MachinePool freelens-capi-pool-states-${pool}`).replicas.tooltip).slice(0, 3),
+      ),
+    ).toEqual([
+      ["Desired: 2 Machines", "Current: 2 Machines", "Ready: 0 Machines"],
+      ["Desired: 5 replicas", "Current: 3 replicas", "Ready: 3 replicas"],
+    ]);
+  });
+
   it("a MachinePool with no Machine at 0 replicas, which is Healthy, as the case writes it", () => {
     const objects = setOf("machine-pool-without-machines");
     const pool = named(objects, "MachinePool");

@@ -3,6 +3,8 @@
 // access lets it read, the objects of RBAC that grant an access, the reviews that ask the cluster about it, the
 // refusals that a step expects, and its kubeconfig.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CONTROLLERS_NAMESPACE } from "../integration/__tests__/controllers-deployments";
 import { EXPECTED_MACHINES } from "../integration/__tests__/machine-expectations";
@@ -25,6 +27,7 @@ import {
   INFRASTRUCTURE,
   INFRASTRUCTURE_DEFINITION,
   INFRASTRUCTURE_MACHINE,
+  INFRASTRUCTURE_POOL,
   INVENTORY,
   identityObjects,
   KAMAJI_CONTROL_PLANE,
@@ -34,6 +37,11 @@ import {
   listPath,
   MACHINE_DEFINITION,
   MACHINE_OWNER_KINDS,
+  MACHINE_POOL_DEFINITION,
+  MACHINE_POOL_NAMESPACES,
+  MACHINE_POOLS_ACCESSES,
+  MACHINE_POOLS_PAGE_DEFINITIONS,
+  MACHINE_POOLS_PAGE_KINDS,
   MACHINE_TEMPLATE_DEFINITION,
   MACHINES_ACCESSES,
   MACHINES_PAGE_DEFINITIONS,
@@ -82,6 +90,8 @@ import type { ReadEvent, ReadFailure } from "../src/common/views/read-state";
 
 const HEALTHY = "freelens-capi-healthy";
 const PAUSED = "freelens-capi-paused";
+// The definition of the bootstrap configs, which the page of the Machines and that of the MachinePools never read.
+const KUBEADM_CONFIGS = "kubeadmconfigs.bootstrap.cluster.x-k8s.io";
 
 const kind = (plural: string) => READ_KINDS.find((each) => each.plural === plural) as Kind;
 
@@ -154,6 +164,25 @@ describe("the screenshots of the restricted session that keep an element in view
   });
 });
 
+describe("the cases of the restricted session", () => {
+  it("have each a number of its own, from 1 on and none left out, in whatever order they run, but the second part of case 14, which has that of the first", () => {
+    const session = readFileSync(
+      join(import.meta.dirname, "..", "integration", "__tests__", "clusters-restricted.tests.ts"),
+      "utf8",
+    );
+    const cases = [...session.matchAll(/^ +"case (\d+)(, second part)?: /gm)];
+    const numbered = (second: boolean) =>
+      cases
+        .filter(([, , part]) => (part !== undefined) === second)
+        .map(([, number]) => Number(number))
+        .sort((one, other) => one - other);
+
+    expect(numbered(true)).toEqual([14]);
+    expect(numbered(false).length).toBeGreaterThanOrEqual(24);
+    expect(numbered(false)).toEqual(numbered(false).map((_, place) => place + 1));
+  });
+});
+
 describe("the identity of the restricted session (P23)", () => {
   it("is granted the kinds that the page reads, at the versions that it reads them, and the infrastructure cluster of the fixtures", () => {
     expect(PAGE_KINDS).toEqual(
@@ -199,9 +228,9 @@ describe("the identity of the restricted session (P23)", () => {
     expect(new Set(READ_KINDS.map((kind) => `${kind.plural}.${kind.group}`)).size).toBe(READ_KINDS.length);
   });
 
-  it("is granted get, list and watch on the events of the core group in default and in every namespace of the fixtures, in every access, for the details of an object, and over the whole cluster in the access over the whole cluster alone (SPEC-0017, P2, P14)", () => {
+  it("is granted get, list and watch on the events of the core group in default and in every namespace of the fixtures, in every access, those of the pages of the Machines and of the MachinePools among them, for the details of an object, and over the whole cluster in the access over the whole cluster alone (SPEC-0017, P2, P14)", () => {
     expect(EVENTS).toEqual({ group: "", version: "v1", plural: "events" });
-    for (const access of ACCESSES) {
+    for (const access of [...ACCESSES, ...Object.values(MACHINES_ACCESSES), ...Object.values(MACHINE_POOLS_ACCESSES)]) {
       const objects = accessObjects(access);
       const roles = new Map(objectsOfKind(objects, "ClusterRole").map((role) => [role.metadata.name, role.rules]));
       // The namespaces where a binding grants the three verbs on the events, one over the whole cluster as `every`.
@@ -251,16 +280,22 @@ describe("the identity of the restricted session (P23)", () => {
     }
   });
 
-  it("may get by their names the definitions that the tree of healthy reads, beside those of the references of a Cluster", () => {
+  it("may get by their names the definitions that the tree of healthy reads, beside those of the references of a Cluster, and that of the infrastructure pools", () => {
     expect(NAMED_DEFINITIONS).toEqual([
       CONTROL_PLANE_DEFINITION,
       KAMAJI_CONTROL_PLANE_DEFINITION,
       INFRASTRUCTURE_DEFINITION,
       MACHINE_DEFINITION,
       MACHINE_TEMPLATE_DEFINITION,
+      MACHINE_POOL_DEFINITION,
     ]);
     expect(KAMAJI_CONTROL_PLANE_DEFINITION).toBe(`${KAMAJI_CONTROL_PLANE.plural}.${KAMAJI_CONTROL_PLANE.group}`);
-    for (const name of [INFRASTRUCTURE_DEFINITION, MACHINE_DEFINITION, MACHINE_TEMPLATE_DEFINITION]) {
+    for (const name of [
+      INFRASTRUCTURE_DEFINITION,
+      MACHINE_DEFINITION,
+      MACHINE_TEMPLATE_DEFINITION,
+      MACHINE_POOL_DEFINITION,
+    ]) {
       const [plural, ...group] = name.split(".");
 
       expect(PROVIDER_KINDS, name).toContainEqual({ group: group.join("."), version: "v1beta2", plural });
@@ -474,6 +509,7 @@ describe("the identity of the restricted session (P23)", () => {
       `/apis/apiextensions.k8s.io/v1/customresourcedefinitions/${INFRASTRUCTURE_DEFINITION}`,
       `/apis/apiextensions.k8s.io/v1/customresourcedefinitions/${MACHINE_DEFINITION}`,
       `/apis/apiextensions.k8s.io/v1/customresourcedefinitions/${MACHINE_TEMPLATE_DEFINITION}`,
+      `/apis/apiextensions.k8s.io/v1/customresourcedefinitions/${MACHINE_POOL_DEFINITION}`,
     ]);
   });
 
@@ -846,6 +882,95 @@ describe("the page of the Machines for the restricted identity (SPEC-0008)", () 
       expect(refusedLists(whole, NAMESPACES, READ_KINDS), name).toEqual([]);
       expect(refusedDefinitions(whole), name).toEqual(allowsDefinitions(access) ? [] : [DEFINITIONS_PATH]);
       expect(allowsProviders(whole, DEPLOYMENTS, HEALTHY), name).toBe(true);
+      expect(allowsProviders(whole, DEPLOYMENTS, undefined), name).toBe(false);
+    }
+  });
+});
+
+describe("the page of the MachinePools for the restricted identity (SPEC-0010, The reads)", () => {
+  const { machinePoolsRefused, machinesRefused, clustersRefused, definitionRefused, providersRefused } =
+    MACHINE_POOLS_ACCESSES;
+  const POOLS = "freelens-capi-machine-pools";
+  const WITHOUT_MACHINES = "freelens-capi-pool-without-machines";
+  const pathOf = (plural: string, namespace: string) =>
+    `/apis/cluster.x-k8s.io/v1beta2/namespaces/${namespace}/${plural}`;
+
+  it("reads the MachinePools, their Clusters, their Machines, the MachineHealthChecks and the infrastructure pools that the pools of the fixtures name, with the definition of these alone, and never the KubeadmConfigs", () => {
+    expect(MACHINE_POOLS_PAGE_KINDS.map((each) => `${each.plural}.${each.group}`).sort()).toEqual([
+      "clusters.cluster.x-k8s.io",
+      "devmachinepools.infrastructure.cluster.x-k8s.io",
+      "machinehealthchecks.cluster.x-k8s.io",
+      "machinepools.cluster.x-k8s.io",
+      "machines.cluster.x-k8s.io",
+    ]);
+    expect(MACHINE_POOLS_PAGE_DEFINITIONS).toEqual([MACHINE_POOL_DEFINITION]);
+    expect(MACHINE_POOL_DEFINITION).toBe(`${INFRASTRUCTURE_POOL.plural}.${INFRASTRUCTURE_POOL.group}`);
+
+    // The infrastructure pools and the bootstrap configs of the pools of every set: one kind of each, and of the two
+    // the page reads the first alone (P11).
+    const references = new Set(
+      STATES.flatMap((state) => fixtureSet(state).filter((object) => object.kind === "MachinePool")).flatMap((pool) => {
+        const { spec } = (pool.spec as unknown as { template: { spec: Record<string, any> } }).template;
+
+        return [spec.infrastructureRef, spec.bootstrap.configRef]
+          .filter((reference) => reference !== undefined)
+          .map((reference) => `${reference.kind.toLowerCase()}s.${reference.apiGroup}`);
+      }),
+    );
+
+    expect([...references].sort()).toEqual([MACHINE_POOL_DEFINITION, KUBEADM_CONFIGS].sort());
+    // Every kind and definition of the page is one that the identity is granted, or refused, by an access.
+    for (const each of MACHINE_POOLS_PAGE_KINDS) expect(READ_KINDS).toContainEqual(each);
+    for (const name of MACHINE_POOLS_PAGE_DEFINITIONS) expect(NAMED_DEFINITIONS).toContain(name);
+  });
+
+  it("refuses with the accesses of cases 20 to 24 what each case says, in the namespaces of its pools alone, and grants no Secret", () => {
+    const refusedBy = (access: Access) => refusedLists(access, NAMESPACES, MACHINE_POOLS_PAGE_KINDS);
+
+    expect(MACHINE_POOL_NAMESPACES).toEqual([POOLS, WITHOUT_MACHINES]);
+    // Case 20: the MachinePools of the first namespace, so that the page is Partial with both and Restricted with it.
+    expect(refusedBy(machinePoolsRefused)).toEqual([pathOf("machinepools", POOLS)]);
+    // Case 21: the Machines of both, so that the counters are read in both their words.
+    expect(refusedBy(machinesRefused)).toEqual([pathOf("machines", POOLS), pathOf("machines", WITHOUT_MACHINES)]);
+    // Case 22: the Clusters of the first.
+    expect(refusedBy(clustersRefused)).toEqual([pathOf("clusters", POOLS)]);
+    // Case 23: the definition of the infrastructure pools, in a frame that may not list the definitions, and no other
+    // definition that a view of that frame reads by its name.
+    expect(refusedBy(definitionRefused)).toEqual([]);
+    expect(refusedDefinitions(definitionRefused)).toEqual([
+      DEFINITIONS_PATH,
+      `${DEFINITIONS_PATH}/${MACHINE_POOL_DEFINITION}`,
+    ]);
+    // Case 24: nothing of the views, and the read of the providers refused over the whole cluster and in the namespaces.
+    expect(refusedBy(providersRefused)).toEqual([]);
+    for (const namespace of [undefined, POOLS, WITHOUT_MACHINES]) {
+      expect(allowsProviders(providersRefused, DEPLOYMENTS, namespace)).toBe(false);
+    }
+    for (const [name, access] of Object.entries(MACHINE_POOLS_ACCESSES)) {
+      // The accesses but that of case 23 let the frame list the definitions.
+      expect(allowsDefinitions(access), name).toBe(access !== definitionRefused);
+
+      const named = objectsOfKind(accessObjects(access), "ClusterRole").flatMap((role) =>
+        ((role.rules ?? []) as { resources?: string[] }[]).flatMap((rule) => rule.resources ?? []),
+      );
+
+      expect(
+        named.filter((resource) => resource === "secrets" || resource === "*"),
+        name,
+      ).toEqual([]);
+    }
+  });
+
+  it("grants under the planted run of cases 20 to 24 each access with nothing refused, a frame that may not list the definitions kept so, and the read of the providers in the namespaces of the pools", () => {
+    for (const [name, access] of Object.entries(MACHINE_POOLS_ACCESSES)) {
+      const whole = grantedWhole(access, MACHINE_POOL_NAMESPACES);
+
+      expect(refusedLists(whole, NAMESPACES, READ_KINDS), name).toEqual([]);
+      expect(refusedDefinitions(whole), name).toEqual(allowsDefinitions(access) ? [] : [DEFINITIONS_PATH]);
+      for (const namespace of MACHINE_POOL_NAMESPACES) {
+        expect(allowsProviders(whole, DEPLOYMENTS, namespace), name).toBe(true);
+      }
+      expect(allowsProviders(whole, DEPLOYMENTS, HEALTHY), name).toBe(false);
       expect(allowsProviders(whole, DEPLOYMENTS, undefined), name).toBe(false);
     }
   });

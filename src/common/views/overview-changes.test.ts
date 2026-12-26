@@ -374,7 +374,7 @@ describe("eight rows, then the count", () => {
       "freelens-capi-control-plane-remediating Provisioning",
     ]);
     expect(rows.map((row) => row.state)).toEqual([...Array(3).fill("Blocked"), ...Array(5).fill("Progressing")]);
-    expect(more).toBe(38);
+    expect(more).toBe(40);
   });
 
   it("counts none when the rows fit", () => {

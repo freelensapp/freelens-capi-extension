@@ -179,21 +179,21 @@ vi.mock("./pages/cluster-tree-page", async (importOriginal) => {
 // sidebar, no new panel, `customResources` with the model of Cluster alone; and the root entry that the sessions wait
 // for in the sidebar of a frame before they open a page of the extension, by the id that the host gives it ("Notes and
 // deviations"). And those of SPEC-0010, "Tests", "Unit", for its first pull request: the page of the MachinePools with
-// the parameters `cluster` and `details`; the child "Machine Pools" of the root entry, at 60 (P10); and its two
-// registrations among those of `PENDING_VIEWS`. For its second one: the panel of the MachinePools, the third, at
-// priority 250, registered as it is too and given the ways to the other views (P1, P3, P9, P14), and pending in the
-// catalog; and the parameter `owner` of the page of the Machines (SPEC-0009, P10; SPEC-0010, P3). And those of
-// SPEC-0009, "Tests", "Unit", for its second pull request: the page of the MachineDeployments with the parameters
-// `cluster` and `details`; the fourth child of the root entry, "Machine Deployments", at 40; `customResources` with its
-// model; no panel of the MachineDeployments yet; and its two registrations among those of `PENDING_VIEWS`. Those of
-// SPEC-0011, "Tests", "Unit", for its first pull request: the page of the control planes with the parameter `details`
-// alone (P7); the sixth child of the root entry, "Control Planes", at 70 (P6); the model of KubeadmControlPlane in
-// `customResources`; no panel of the control planes yet, and no page, no entry and no model of the
-// KubeadmControlPlaneTemplates (P13); and its two registrations among those of `PENDING_VIEWS`. And those of SPEC-0012,
-// "Tests", "Unit", for its second pull request: eight pages, the last that of the ClusterClasses with the parameter
-// `details` alone (P2); the last child of the root entry, "Cluster Classes", at 80 (P3); `customResources` with its
-// model; no panel of the ClusterClasses yet; the parameter `class` of the page of the Clusters (P4); and its two
-// registrations among those of `PENDING_VIEWS`.
+// the parameters `cluster` and `details`; the child "Machine Pools" of the root entry, at 60 (P10). For its second one:
+// the panel of the MachinePools, the third, at priority 250, registered as it is too and given the ways to the other
+// views (P1, P3, P9, P14); and the parameter `owner` of the page of the Machines (SPEC-0009, P10; SPEC-0010, P3). For
+// its third one: the three registrations out of `PENDING_VIEWS`, each with its entries in the catalog of the walk
+// (SPEC-0010, "The pass of SPEC-0007"). And those of SPEC-0009, "Tests", "Unit", for its second pull request: the page
+// of the MachineDeployments with the parameters `cluster` and `details`; the fourth child of the root entry, "Machine
+// Deployments", at 40; `customResources` with its model; no panel of the MachineDeployments yet; and its two
+// registrations among those of `PENDING_VIEWS`. Those of SPEC-0011, "Tests", "Unit", for its first pull request: the
+// page of the control planes with the parameter `details` alone (P7); the sixth child of the root entry, "Control
+// Planes", at 70 (P6); the model of KubeadmControlPlane in `customResources`; no panel of the control planes yet, and no
+// page, no entry and no model of the KubeadmControlPlaneTemplates (P13); and its two registrations among those of
+// `PENDING_VIEWS`. And those of SPEC-0012, "Tests", "Unit", for its second pull request: eight pages, the last that of
+// the ClusterClasses with the parameter `details` alone (P2); the last child of the root entry, "Cluster Classes", at 80
+// (P3); `customResources` with its model; no panel of the ClusterClasses yet; the parameter `class` of the page of the
+// Clusters (P4); and its two registrations among those of `PENDING_VIEWS`.
 
 function extension(): Renderer.LensExtension {
   return new (CapiRenderer as unknown as new (manifest: { name: string }) => Renderer.LensExtension)({
@@ -777,21 +777,18 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
       "clusterPageMenus clusters under cluster-api",
     );
     expect(viewName({ field: "clusterPages", id: "clusters" })).toBe("clusterPages clusters");
-    // The four entries of the sidebar that have their entries are opened on the demo cluster alone, each by an entry of
+    // The five entries of the sidebar that have their entries are opened on the demo cluster alone, each by an entry of
     // the demo, and the page of the overview on both clusters, its entries on the demo cluster with the walk of the
     // demo, joined with the sessions of the overview (SPEC-0007, P7, P17), and the page of the Machines and the panel of
-    // the Machines on both clusters, with the pull request of their sessions (SPEC-0008): of those no view is pending.
-    // The page of the MachineDeployments and its entry of the sidebar are pending until the seventh pull request of
-    // SPEC-0009 brings the sessions of its two pages, the page of the MachinePools, its entry and the panel of the
-    // MachinePools until the third pull request of SPEC-0010 brings theirs, the page of the control planes and its entry
-    // until the ninth of SPEC-0011 brings theirs, and the page of the ClusterClasses and its entry until the fifth of
-    // SPEC-0012 brings theirs.
+    // the Machines on both clusters, with the pull request of their sessions (SPEC-0008), and so the page of the
+    // MachinePools, and their panel on the cluster of the definitions, with that of theirs (SPEC-0010, "The pass of
+    // SPEC-0007"): of those no view is pending. The page of the MachineDeployments and its entry of the sidebar are
+    // pending until the seventh pull request of SPEC-0009 brings the sessions of its two pages, the page of the control
+    // planes and its entry until the ninth of SPEC-0011 brings theirs, and the page of the ClusterClasses and its entry
+    // until the fifth of SPEC-0012 brings theirs.
     expect(Object.keys(PENDING_VIEWS)).toEqual([
       "clusterPages machine-deployments",
       "clusterPageMenus machine-deployments under cluster-api",
-      "clusterPages machine-pools",
-      "clusterPageMenus machine-pools under cluster-api",
-      "kubeObjectDetailItems MachinePool cluster.x-k8s.io/v1beta2",
       "clusterPages control-planes",
       "clusterPageMenus control-planes under cluster-api",
       "clusterPages cluster-classes",
@@ -801,10 +798,6 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
     expect(
       viewName({ field: "clusterPageMenus", id: "machine-deployments", parentId: "cluster-api" }) in PENDING_VIEWS,
     ).toBe(true);
-    expect(viewName({ field: "clusterPages", id: "machine-pools" }) in PENDING_VIEWS).toBe(true);
-    expect(viewName({ field: "clusterPageMenus", id: "machine-pools", parentId: "cluster-api" }) in PENDING_VIEWS).toBe(
-      true,
-    );
     expect(viewName({ field: "clusterPages", id: CONTROL_PLANES_PAGE }) in PENDING_VIEWS).toBe(true);
     expect(viewName({ field: "clusterPageMenus", id: CONTROL_PLANES_PAGE, parentId: ROOT_MENU }) in PENDING_VIEWS).toBe(
       true,
@@ -813,10 +806,17 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
     expect(
       viewName({ field: "clusterPageMenus", id: "cluster-classes", parentId: "cluster-api" }) in PENDING_VIEWS,
     ).toBe(true);
-    expect(
-      viewName({ field: "kubeObjectDetailItems", kind: "MachinePool", apiVersions: ["cluster.x-k8s.io/v1beta2"] }) in
-        PENDING_VIEWS,
-    ).toBe(true);
+    for (const view of [
+      viewName({ field: "clusterPages", id: "machine-pools" }),
+      viewName({ field: "clusterPageMenus", id: "machine-pools", parentId: "cluster-api" }),
+      viewName({ field: "kubeObjectDetailItems", kind: "MachinePool", apiVersions: ["cluster.x-k8s.io/v1beta2"] }),
+    ]) {
+      expect(view in PENDING_VIEWS, view).toBe(false);
+      expect(
+        CATALOG.some((entry) => viewName(entry.view) === view),
+        view,
+      ).toBe(true);
+    }
     expect(
       viewName({ field: "kubeObjectDetailItems", kind: "Machine", apiVersions: ["cluster.x-k8s.io/v1beta2"] }),
     ).toBe("kubeObjectDetailItems Machine cluster.x-k8s.io/v1beta2");
@@ -829,6 +829,7 @@ describe("the registrations against the catalog of the walk (SPEC-0007, P5)", ()
       "clusterPageMenus clusters under cluster-api",
       "clusterPageMenus overview under cluster-api",
       "clusterPageMenus machines under cluster-api",
+      "clusterPageMenus machine-pools under cluster-api",
     ]);
     expect(CATALOG.some((entry) => viewName(entry.view) in PENDING_VIEWS)).toBe(false);
     expect(CATALOG.some((entry) => viewName(entry.view) === "clusterPages overview")).toBe(true);

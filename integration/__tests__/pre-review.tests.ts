@@ -29,7 +29,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDefinitions } from "../../e2e/scripts/commands.mts";
 import { fixtureResourcesOn } from "../../e2e/scripts/fixtures.mts";
-import { CATALOG, entryName } from "../../e2e/scripts/pre-review-catalog.mts";
+import { CATALOG, DEFINITIONS_ENTRY_SECONDS, entryName, placeEnds } from "../../e2e/scripts/pre-review-catalog.mts";
 import { closingRecord } from "../../e2e/scripts/pre-review-report.mts";
 import { statesOf } from "../../e2e/scripts/sets.mts";
 import {
@@ -76,23 +76,21 @@ const WINDOW_MINUTES = 25;
 // the one that runs the walk. The step has 1500 seconds, which is also the window of the marks of the fixtures, so it
 // cannot grow. It took 931 of them in CI before the Machines of SPEC-0008, 206 of them the places of the walk, and 890
 // on a workstation with the cases and the entries of the Machines, 243 of them the places and 311 the cases of the
-// restricted session. The places share 15 minutes, each a minute and a share of the rest by its number of entries,
-// eight places and 115 entries since the set `rollout-states`, the three sets of a control plane and the six of a managed
-// topology added their details and their trees, two entries each (SPEC-0009, P14; SPEC-0011, P16; SPEC-0012, P15). Two
-// runs in CI measured 103 of them, before the six, in December 2026, 242 seconds for the eight places together and 334:
-// the page of the Clusters 70 s, where they took 15 and 23; the details of a Cluster 195, 40 and 66; the panel 78, 17 and
-// 29; the tree 213, 84 and 98; the details of a node 92, 11 and 17; the overview 74, 23 and 27; the page of the Machines
-// 74, 36 and 47; the details of a Machine 100, 16 and 27: each limit more than one and a half times the slower, until a
-// run with the 115 is measured, whose seconds this comment then records (SPEC-0011 and SPEC-0012, "Notes and
-// deviations"). The step took 521 and 746 seconds in them. With 900 seconds for the places, the sessions before and after
-// the walk must end within 600, which those of the step no longer did together, 725 in CI before the cases 16 to 19 of
-// the restricted session: that session, the longest of them, runs in a step of its own of the workflow, which leaves it
-// out of this one, and the session of the Machines in another (SPEC-0008, "Notes and deviations";
+// restricted session. The places share 15 minutes, ten places and 137 entries since the sets `rollout-states`, the three
+// of a control plane, the six of a managed topology and `machine-pool-states` added their details and their trees, two
+// entries each (SPEC-0009, P14; SPEC-0011, P16; SPEC-0012, P15; SPEC-0010, P12), and the page of the MachinePools and its
+// details came (SPEC-0010, "The pass of SPEC-0007"). Each has a share by the seconds that its entries take, after those of
+// the places before it, whose rest it has too (`placeEnds`): the end of a place is at least one and a half times what the
+// entries up to it took at the rate of the slowest of four full runs in CI of 26 December 2026. The one of them that
+// opened the MachinePools took 489 seconds for the places and 968 for the step (SPEC-0010, "Notes and deviations").
+// With 900 seconds for the places, the sessions before and after the walk must end within 600, which those of the step no longer did together, 725 in CI before the cases 16 to 19 of the
+// restricted session: that session, the longest of them, runs in a step of its own of the workflow, which leaves it out
+// of this one, and the session of the Machines in another (SPEC-0008, "Notes and deviations";
 // docs/development/TESTING.md, "Continuous integration").
 const PLACES_SECONDS = 15 * 60;
 
-// The seconds that one entry may still take once its place stops opening entries: the longest wait of the readers of
-// an entry is a minute, and the first run opened and checked an entry in 6 seconds at most.
+// The seconds that the last entry of the walk may still take once its place stops opening entries: the longest wait of
+// the readers of an entry is a minute, and the first run opened and checked an entry in 6 seconds at most.
 const LAST_ENTRY_SECONDS = 30;
 
 const states = statesOf(["all"]);
@@ -100,11 +98,7 @@ const everyState = states.map((state) => state.namespace);
 const healthy = states.find((state) => state.name === "healthy")?.namespace ?? "freelens-capi-healthy";
 const entries: readonly Entry[] = CATALOG.filter((entry) => entry.cluster === "definitions");
 const places: readonly Place[] = [...new Set(entries.map((entry) => entry.place))];
-
-// The limit of a place, in seconds: a minute, and its share of the rest by its number of entries.
-function limitOf(group: readonly Entry[]): number {
-  return 60 + Math.floor(((PLACES_SECONDS - 60 * places.length) * group.length) / entries.length);
-}
+const ends = placeEnds(entries, DEFINITIONS_ENTRY_SECONDS, PLACES_SECONDS, LAST_ENTRY_SECONDS);
 
 async function open(): Promise<DefinitionsSession | undefined> {
   try {
@@ -134,6 +128,9 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
   // The loop of the place that drives the frame, until it ends: a case that reaches its limit fails, and its loop opens
   // no entry after it, but ends the one in flight, so the next case, and the end, start once it has ended.
   let driving: Promise<void> = Promise.resolve();
+  // When the first place started, in milliseconds, from which the ends of the places count (`placeEnds`).
+  let walkStarted: number | undefined;
+  const walkSecond = () => Math.round((Date.now() - (walkStarted ?? Date.now())) / 1000);
   // Under the command (P2, P13): when the walk started, the problems of the case of the theme, which every entry records
   // as its check of the theme, and the failure of the environment after which the walk ends (P16).
   const started = new Date().toISOString();
@@ -337,14 +334,16 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
 
   for (const place of places) {
     const group = entries.filter((entry) => entry.place === place);
-    const limit = limitOf(group);
+    const end = ends.get(place) ?? 0;
 
     it(
-      `opens the entries of the place ${place}, ${group.length} of them, and checks each, within ${limit} s (2; P6, P9 to P11)`,
+      `opens the entries of the place ${place}, ${group.length} of them, and checks each, before the second ${end} of the walk (2; P6, P9 to P11)`,
       async ({ signal }) => {
-        // The loop opens no entry after this, so that the entry in flight ends within the limit of the place, which
-        // Vitest counts from the start of the case, the wait for the loop before it included.
-        const deadline = Date.now() + (limit - LAST_ENTRY_SECONDS) * 1000;
+        // The loop opens no entry after the end of its place, so that the entry in flight ends within the limit of the
+        // case, which Vitest counts from the start of the case, the wait for the loop before it included.
+        walkStarted ??= Date.now();
+
+        const deadline = walkStarted + end * 1000;
 
         await driving;
 
@@ -386,18 +385,17 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
                 recordNotRun(left, `the environment failed: ${environmentFailure}`);
               break;
             }
-            // A place that reached its limit, or the time after which its last entry would pass it, stops driving the
-            // frame, and names every entry that it did not open.
+            // A place that reached its end stops driving the frame, and names every entry that it did not open.
             if (signal.aborted || Date.now() > deadline) {
               problems.push(
                 ...group
                   .slice(index)
                   .map(
                     (left) =>
-                      `${left.place} ${left.state}: not opened, the place took ${Math.round((Date.now() - begun) / 1000)} s of its ${limit}`,
+                      `${left.place} ${left.state}: not opened, the place took ${Math.round((Date.now() - begun) / 1000)} s, and the walk is at its second ${walkSecond()}, past the ${end} of the place`,
                   ),
               );
-              for (const left of group.slice(index)) recordNotRun(left, "the place reached its limit");
+              for (const left of group.slice(index)) recordNotRun(left, "the place reached its end");
               break;
             }
 
@@ -521,7 +519,9 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
             console.log(`measured: ${line}`);
             writeRecord({ type: "measured", text: line });
           }
-          console.log(`the place ${place} took ${Math.round((Date.now() - begun) / 1000)} s of its ${limit}`);
+          console.log(
+            `the place ${place} took ${Math.round((Date.now() - begun) / 1000)} s, to the second ${walkSecond()} of its ${end}`,
+          );
           writeRecord({
             type: "measured",
             text: `the place ${place} took ${Math.round((Date.now() - begun) / 1000)} s`,
@@ -532,7 +532,7 @@ describe.skipIf(definitions === undefined)("the walk of the pass on the cluster 
           ended();
         }
       },
-      limit * 1000,
+      (end + LAST_ENTRY_SECONDS) * 1000,
     );
   }
 

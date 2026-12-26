@@ -5065,8 +5065,9 @@ implementing under the delegation for M2:
   selects some namespaces and not all (freelens:packages/core/src/common/k8s-api/kube-object.store.ts:571-573);
   every request of a frame shares one HTTP/2 session, on which the browser of
   the host never opens more than 256 streams, whatever its proxy allows; the
-  session selects the namespaces of the states one by one, 29 then and 35 since
-  the sets of SPEC-0012, and the list gives the layout 10 stores, so the frame
+  session selects the namespaces of the states one by one, 29 then, 35 since
+  the sets of SPEC-0012 and 36 since that of SPEC-0010, P12, and the list gives
+  the layout 10 stores, so the frame
   asked for 290 watches. Measured on Freelens 2.1.0 in dev, on the fixtures of
   every state, through the requests that the session records: 45 watches had no
   answer in each of 43 choices of the 29 namespaces, of two stores that change
@@ -5189,7 +5190,7 @@ stays:
   The session was not run, on this code or on the code before it, as this entry
   was written. That the check fails on the code before is expected from the
   measure, not seen: 15 watches waited with 26 namespaces on 2.2.0, and 45 on
-  2.1.0 with the 29 that the fixtures then had, 35 now. What this session and the restricted one take of
+  2.1.0 with the 29 that the fixtures then had, 36 now. What this session and the restricted one take of
   the requests, the watches that wait, those that are open, the namespaces that
   they cover and whether the frame is quiet, is in
   `integration/__tests__/request-checks.ts`, each with its unit cases, seen

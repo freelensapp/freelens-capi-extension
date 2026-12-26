@@ -4,23 +4,34 @@
  */
 
 // The readers of the page of the Machines and of the details of a Machine (SPEC-0008), shared by the session of the
-// Machines, the restricted session and the walk of the pass: they open the page by its address, find a row by a search
-// of its name once the search of the host applies, read the rows that the virtual list of the host draws by scrolling
-// it, and read the sections of the details by their test ids, each control that opens something told by what it opens.
+// Machines, the restricted session and the walk of the pass: what `list-page.ts` shares, which opens the page by its
+// address, finds a row by a search of its name once the search of the host applies, reads the rows that the virtual list
+// of the host draws by scrolling it, and reads the sections of the details by their test ids, each control that opens
+// something told by what it opens, with the cells, the sections and the stages of a Machine.
 // A cell of the page is found by what it holds, its test id, never by the class of its column, which the CSS module of
 // the page names (AGENTS.md, "Workflows"). They wait on content, never on a time, and change nothing. Its name does not
 // match `*.tests.ts`, so Vitest does not collect it as a session.
 
-import { extensionPageAddress, navigateCluster } from "./extension-helpers";
-import { listedRows, waitForRow, writeSearch } from "./list-search";
-import { rendered, titleOf, until } from "./tree-page";
+import { extensionPageAddress } from "./extension-helpers";
+import { drawerDetailsOf, everyRow, openListPage, rowBySearch, rowsOfList, sectionTexts } from "./list-page";
 
 import type { Frame, Locator } from "playwright";
 
-const viewTimeout = { timeout: 60 * 1000 };
+import type { ListKind } from "./list-page";
+
+export { scrollerOf } from "./list-page";
 
 // The id of the page of the Machines, which its registration gives (SPEC-0008, P2).
 export const MACHINES_PAGE = "machines";
+
+// The list of the Machines, for the readers of `list-page.ts`.
+export const MACHINE_LIST: ListKind = {
+  kind: "Machine",
+  plural: "Machines",
+  pageTestId: "capi-machines",
+  cellTestId: "capi-machine",
+  nameAttribute: "data-capi-machine",
+};
 
 // The titles of the columns of the list, in their order (SPEC-0008, "The list").
 export const MACHINE_COLUMNS = [
@@ -65,9 +76,6 @@ export function sectionTestId(section: string): string {
 // "Machine: <name>".
 export const MACHINE_DRAWER = "capi-machine-details";
 
-// The search of the layout of the host, in its header, by the placeholder that the layout gives it.
-const SEARCH = 'input[placeholder^="Search"]';
-
 /** A row of the list as the session reads it from the cells of the page. */
 export interface ReadMachineRow {
   readonly name: string;
@@ -89,9 +97,11 @@ export interface ReadMachineRow {
   readonly status: string;
 }
 
-// The parameters of the address of the page (SPEC-0008, P2; SPEC-0004, P6), each `<namespace>/<name>`.
+// The parameters of the address of the page (SPEC-0008, P2; SPEC-0004, P6), each `<namespace>/<name>`, but `owner`, the
+// object whose Machines alone the page lists, `<group>/<kind>/<namespace>/<name>` (SPEC-0009, P10; SPEC-0010, P3).
 export interface MachinesParams {
   readonly cluster?: string;
+  readonly owner?: string;
   readonly details?: string;
 }
 
@@ -100,6 +110,7 @@ export function machinesAddress(params: MachinesParams = {}): string {
   const query = new URLSearchParams();
 
   if (params.cluster !== undefined) query.set("cluster", params.cluster);
+  if (params.owner !== undefined) query.set("owner", params.owner);
   if (params.details !== undefined) query.set("details", params.details);
 
   const search = query.toString();
@@ -118,37 +129,12 @@ export async function openMachinesPage(
   params: MachinesParams = {},
   options: { readonly navigated?: () => Promise<void> } = {},
 ): Promise<Locator> {
-  await navigateCluster(frame, machinesAddress(params));
-  await options.navigated?.();
-
-  const page = frame.getByTestId("capi-machines-page");
-
-  await page
-    .locator(".TableHead")
-    .waitFor(viewTimeout)
-    .catch((error: unknown) => {
-      throw new Error(
-        `The page of the Machines at ${machinesAddress(params)} showed no head of its list: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    });
-  return page;
-}
-
-// The rows of the list that hold the name of a Machine, in the order in which the list draws them, by a selector of CSS
-// with `:has`: an inner locator of Playwright that starts from the page, an ancestor of the rows, finds nothing inside
-// a row, and one of the main page belongs to another frame than the frame of the cluster.
-function rowsOf(page: Locator): Locator {
-  return page.locator('.TableRow:has([data-testid="capi-machine-name"])');
-}
-
-// The row of a Machine, by the end of the address that its name carries, `<namespace>/<name>`.
-function rowNamed(page: Locator, name: string): Locator {
-  return page.locator(`.TableRow:has([data-capi-machine$="/${name}"])`);
+  return openListPage(frame, MACHINE_LIST, machinesAddress(params), options);
 }
 
 // Each row that the list draws now, read in the frame from its cells by their test ids.
 function drawnRows(page: Locator): Promise<ReadMachineRow[]> {
-  return rowsOf(page).evaluateAll((rows) =>
+  return rowsOfList(page, MACHINE_LIST).evaluateAll((rows) =>
     rows.map((row) => {
       const one = (testId: string) => row.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
       // The text of a cell without the marks that it holds before its note.
@@ -188,90 +174,14 @@ function drawnRows(page: Locator): Promise<ReadMachineRow[]> {
   );
 }
 
-/** The element of the virtual list of the layout that scrolls, on the page of a list of the extension. */
-export function scrollerOf(page: Locator): Locator {
-  return page.locator(".VirtualList .list, .VirtualList > div").first();
-}
-
-/**
- * Every row of the list, in its order, read by scrolling the virtual list of the host from its top to its end, once
- * the marks of every drawn row show no spinner: a row comes in the order in which the list first draws it. The list is
- * scrolled back to its top at the end.
- */
+/** Every row of the list, in its order, read by scrolling the virtual list of the host from its top to its end. */
 export async function machineRows(page: Locator): Promise<ReadMachineRow[]> {
-  await rowsOf(page)
-    .first()
-    .waitFor(viewTimeout)
-    .catch((error: unknown) => {
-      throw new Error(
-        `The page of the Machines drew no row: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    });
-
-  const scroller = scrollerOf(page);
-  const seen = new Map<string, ReadMachineRow>();
-  const keep = (rows: readonly ReadMachineRow[]) => {
-    for (const row of rows) {
-      const key = `${row.namespace}/${row.name}`;
-
-      if (!seen.has(key)) seen.set(key, row);
-    }
-  };
-
-  // A list that the host does not draw in a virtual list holds every row at once.
-  if ((await scroller.count()) === 0) {
-    await until(
-      "the rows of the page of the Machines to show their marks with no spinner",
-      async () => (await rowsOf(page).locator(".Spinner").count()) === 0,
-    );
-    keep(await drawnRows(page));
-    return [...seen.values()];
-  }
-  await scroller.evaluate((element) => {
-    element.scrollTop = 0;
-  });
-  for (;;) {
-    await rendered(scroller);
-    await until(
-      "the rows of the page of the Machines to show their marks with no spinner",
-      async () => (await rowsOf(page).locator(".Spinner").count()) === 0,
-    );
-    keep(await drawnRows(page));
-
-    const moved = await scroller.evaluate((element) => {
-      const before = element.scrollTop;
-
-      element.scrollTop = before + element.clientHeight / 2;
-      return element.scrollTop !== before;
-    });
-
-    if (!moved) break;
-  }
-  await scroller.evaluate((element) => {
-    element.scrollTop = 0;
-  });
-  await rendered(scroller);
-  return [...seen.values()];
+  return everyRow(page, MACHINE_LIST, drawnRows);
 }
 
-/**
- * The row of a Machine, found by a search of its name once the list shows only the rows that the search keeps and the
- * marks of the row no longer show the spinner. The search of the host filters the list 250 ms after its input changes
- * (freelens:packages/core/src/renderer/components/input/search-input-url.tsx:41): until then the row is where the whole
- * list has it, and a hover or a click there lands on nothing once the row moves to the top.
- */
+/** The row of a Machine, found by a search of its name once the search applies and its marks show no spinner. */
 export async function machineRow(page: Locator, name: string): Promise<Locator> {
-  await writeSearch(page.locator(SEARCH), name);
-  await waitForRow(() => listedRows(page, "data-capi-machine"), name);
-
-  const row = rowNamed(page, name);
-
-  await until(
-    `the row of ${name} to show its marks with no spinner`,
-    async () =>
-      (await row.getByTestId("capi-machine-activities").count()) > 0 && (await row.locator(".Spinner").count()) === 0,
-  );
-  return row;
+  return rowBySearch(page, MACHINE_LIST, name);
 }
 
 /** The row of a Machine as the session reads it, found by `machineRow`. */
@@ -296,23 +206,7 @@ export function machineDrawer(frame: Frame): Locator {
  * its Status section, and gives the view.
  */
 export async function machineDetailsOf(frame: Frame, name: string): Promise<Locator> {
-  const drawer = machineDrawer(frame);
-
-  await until(`the details of the Machine ${name}, titled "Machine: ${name}"`, async () => {
-    return (await titleOf(drawer)) === `Machine: ${name}`;
-  });
-
-  const view = drawer.getByTestId("capi-machine-details-view");
-
-  await view
-    .getByTestId("capi-details-section-status")
-    .waitFor(viewTimeout)
-    .catch((error: unknown) => {
-      throw new Error(
-        `The details of the Machine ${name} showed no Status section: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    });
-  return view;
+  return drawerDetailsOf(frame, MACHINE_LIST, name);
 }
 
 /**
@@ -322,28 +216,10 @@ export async function machineDetailsOf(frame: Frame, name: string): Promise<Loca
  * space.
  */
 export async function readSections(view: Locator): Promise<Record<string, string>> {
-  const ids = MACHINE_SECTIONS.map((section) => [section, sectionTestId(section)] as const);
-
-  return view.evaluate((element, sections) => {
-    const read: Record<string, string> = {};
-
-    for (const [section, testId] of sections) {
-      const found = element.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
-
-      if (found === null) continue;
-
-      const copy = found.cloneNode(true) as HTMLElement;
-
-      for (const hidden of copy.querySelectorAll<HTMLElement>("[hidden]")) hidden.remove();
-      for (const control of copy.querySelectorAll<HTMLElement>("[data-capi-opens], a[href]")) {
-        const opens = control.dataset.capiOpens ?? "link";
-
-        control.textContent = `[${(control.textContent ?? "").trim()}](${opens})`;
-      }
-      read[section] = (copy.textContent ?? "").replace(/\s+/g, " ").trim();
-    }
-    return read;
-  }, ids);
+  return sectionTexts(
+    view,
+    MACHINE_SECTIONS.map((section) => [section, sectionTestId(section)] as const),
+  );
 }
 
 /** A stage of the Deletion section, by its id, its state and its whole text. */

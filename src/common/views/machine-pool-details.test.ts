@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MACHINE_POOL_STATES } from "../../../integration/__tests__/machine-pool-expectations";
 import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
 import { READ_NO_DEPLOYMENT } from "../../../test/provider-sources";
 import { at } from "../../../test/status-objects";
@@ -19,8 +20,8 @@ import type { ReferenceResult, ReferenceSection } from "./reference-sections";
 
 // The cases of SPEC-0010, "Tests", "Unit", `machine-pool-details.test.ts`: the sections of the details of a MachinePool
 // from the pools of the fixtures of SPEC-0002, `machine-pools`, whose provider keeps Machines and has made one,
-// `machine-pool-without-machines`, whose provider keeps none, and `no-status`; and from copies of them for the states
-// that no fixture holds yet, which each case writes (the set of P12 comes with the third pull request of the spec).
+// `machine-pool-without-machines`, whose provider keeps none, `no-status`, and the eight of `machine-pool-states` (P12);
+// and from copies of them for the states that no fixture holds, which each case writes.
 // The same reads give the details of the page and of the panel, and those of the node of the pool in the tree.
 
 interface Writable {
@@ -60,6 +61,14 @@ function named(objects: readonly Writable[], kind: string, name?: string): Writa
 
   if (found === undefined) throw new Error(`No ${kind} ${name ?? ""} in the set`);
   return found;
+}
+
+// The set of P12 with one of its eight pools, by what it is, before the others: the pool that the details below read.
+function stateOf(pool: keyof typeof MACHINE_POOL_STATES.pools): Writable[] {
+  const objects = structuredClone(fixtureSet(MACHINE_POOL_STATES.state)) as unknown as Writable[];
+  const found = named(objects, "MachinePool", MACHINE_POOL_STATES.pools[pool]);
+
+  return [found, ...objects.filter((object) => object !== found)];
 }
 
 // The Machines that the pool of a set controls.
@@ -371,7 +380,20 @@ describe("Replicas (The details, 4; P4)", () => {
   );
 
   it("says that the numbers of a deleting pool are those of the start of its deletion, and nothing of another", () => {
-    expect(onPage(setOf(WITH_MACHINES, deleting)).replicas.asItWas).toBe(
+    const { replicas, status, place } = onPage(stateOf("deleting"));
+
+    expect(status.health).toMatchObject({ mark: undefined, none: "deleting" });
+    expect(replicas.counters.map(({ text }) => text)).toEqual([
+      "2 replicas",
+      "2 replicas",
+      "2 replicas",
+      "2 replicas",
+      "2 replicas",
+    ]);
+    // Its labels name a topology whose Cluster has no such item any more.
+    expect(place.topology.text).toBe("removed, managed by the topology of its Cluster");
+    expect(replicas.setBy.text).toBe("no entry of the topology found");
+    expect(replicas.asItWas).toBe(
       "This MachinePool is deleting: its counters, its versions and its Nodes are as they were when the deletion started.",
     );
     expect(onPage(setOf(WITH_MACHINES)).replicas.asItWas).toBeUndefined();
@@ -385,6 +407,19 @@ describe("Replicas (The details, 4; P4)", () => {
     ]);
     expect(replicas.readyNodes).toMatchObject({ text: "Ready Nodes: 0 of 1", label: "deprecated" });
     expect(onPage(setOf(WITH_MACHINES)).replicas.readyNodes).toBeUndefined();
+  });
+
+  it.each([
+    ["scalingUp", "set by the topology of its Cluster", undefined],
+    ["twoVersions", "not set by the topology", undefined],
+    ["deleting", "no entry of the topology found", undefined],
+    ["autoscaled", "set outside Cluster API: external-autoscaler", "Autoscaler bounds: 2 to 6"],
+    ["paused", undefined, undefined],
+  ] as const)("says who sets the replicas of the pool %s of machine-pool-states", (pool, text, bounds) => {
+    const { setBy } = onPage(stateOf(pool)).replicas;
+
+    expect(setBy.text).toBe(text);
+    expect(setBy.bounds?.text).toBe(bounds);
   });
 });
 
@@ -518,6 +553,22 @@ describe("Status (The details, 2; P4, P15)", () => {
     expect(line?.children.map(({ text }) => text)).toEqual(["quota exceeded"]);
   });
 
+  it("shows the InfrastructureReady that mirrors an infrastructure pool that is not ready, beside a deprecated Ready that is True", () => {
+    const { status, bootstrap, infrastructure } = onPage(stateOf("provisioning"));
+
+    expect(
+      status.deprecatedConditions?.map(({ condition: each, lines }) => [
+        each.type,
+        each.reason,
+        lines.map(({ text }) => text),
+      ]),
+    ).toEqual([["InfrastructureReady", "NotReady", ["Waiting for the instances of the pool"]]]);
+    expect(status.notes).toContain("Ready (deprecated): True, N/A");
+    expect(status.issues).toEqual([]);
+    expect(bootstrap?.reference).toBeUndefined();
+    expect(infrastructure?.flag.answer).toMatchObject({ answer: "No" });
+  });
+
   it("shows them on a pool with Machines, which has no deprecated Ready among its notes, and on one with none", () => {
     const withMachines = onPage(setOf(WITH_MACHINES));
     const without = onPage(setOf(WITHOUT_MACHINES));
@@ -563,6 +614,15 @@ describe("Nodes (The details, 5; P8)", () => {
 
     expect(nodes).toEqual({ names: ["worker-b", undefined, "worker-a"], none: undefined });
     expect(onPage(setOf(WITH_MACHINES)).nodes.names).toEqual(["freelens-capi-machine-pools-worker-c6khcq"]);
+    // The 30 of a pool of the fixtures, which nothing sorts, and its provider IDs in the order of its spec.
+    const many = stateOf("many");
+    const details = onPage(many);
+
+    expect(details.nodes.names).toHaveLength(30);
+    expect(details.nodes.names).toEqual(many[0].status.nodeRefs.map(({ name }: { name: string }) => name));
+    expect(details.nodes.names).not.toEqual([...details.nodes.names].sort());
+    expect(details.providerIds).toEqual({ ids: many[0].spec.providerIDList, nodes: 30 });
+    expect(namesShown(details.nodes.names.length, 0)).toEqual({ shown: 20, more: 10 });
   });
 
   it("says that none was written before the deletion of a deleting pool, first of the four", () => {
@@ -587,7 +647,7 @@ describe("Nodes (The details, 5; P8)", () => {
   it("says that it lists no provider ID, also for a pool with no status", () => {
     const words = "No Node references yet. This MachinePool lists no provider ID.";
 
-    expect(nodesOf((_objects, pool) => emptied(pool, [])).none).toBe(words);
+    expect(onPage(stateOf("provisioning")).nodes.none).toBe(words);
     expect(onPage(setOf(NO_STATUS)).nodes.none).toBe(words);
   });
 
@@ -740,9 +800,16 @@ describe("Machines (The details, 6; P9)", () => {
   });
 
   it("says that there is none yet where the provider keeps Machines, with what its counters read then", () => {
-    const [named_] = CASES;
+    const details = onPage(stateOf("noMachineYet"));
 
-    expect(noneOf(caseOf(WITHOUT_MACHINES, named_))).toEqual({
+    expect(countersOf(details)).toEqual([
+      "Desired: 2 Machines",
+      "Current: 2 Machines",
+      "Ready: 0 Machines",
+      "Available: 0 Machines",
+      "Up to date: 0 Machines",
+    ]);
+    expect(noneOf(details)).toEqual({
       state: "none",
       sentence: "None yet: its provider keeps Machines for this pool, as DevMachine.",
       tooltip: [
@@ -881,6 +948,10 @@ describe("Versions (The details, 7; P5)", () => {
   it("hold the one wanted and each reported with its count, in the order of the status, as written", () => {
     expect(versionsOf("v1.37.0", [["v1.37.0", 1]])).toEqual(["v1.37.0", "v1.37.0: 1 Machine"]);
     expect(versionsOf("v1.37.0", [["v1.36.0", 2]])).toEqual(["v1.37.0", "v1.36.0: 2 Machines"]);
+    expect(onPage(stateOf("twoVersions")).versions).toMatchObject({
+      wanted: { text: "v1.37.0" },
+      reported: [{ text: "v1.36.4: 1 replica" }, { text: "v1.37.0: 1 replica" }],
+    });
     expect(
       versionsOf("v1.37.0", [
         ["v1.37.0", 1],
@@ -1075,16 +1146,13 @@ describe("Bootstrap (The details, 8; P11, P15)", () => {
   });
 
   it("says in the place of the reference that the user gave the bootstrap data, in a Secret that the view does not read", () => {
-    const { bootstrap } = onPage(
-      setOf(WITH_MACHINES, (_objects, pool) => {
-        pool.spec.template.spec.bootstrap = { dataSecretName: "mine" };
-      }),
-    );
+    const secret = "freelens-capi-pool-states-provisioning-user-data";
+    const { bootstrap } = onPage(stateOf("provisioning"));
 
     expect(bootstrap).toEqual({
       reference: undefined,
-      noReference: "No bootstrap config: its bootstrap data are in the Secret mine, which the view does not read.",
-      dataSecretName: "mine",
+      noReference: `No bootstrap config: its bootstrap data are in the Secret ${secret}, which the view does not read.`,
+      dataSecretName: secret,
       flag: { label: "Data Secret created", answer: { answer: "Yes", since: undefined }, tooltip: undefined },
     });
     expect(
@@ -1139,6 +1207,18 @@ describe("Infrastructure (The details, 9; P15)", () => {
       answer: { answer: "Yes", since: undefined },
       tooltip: undefined,
     });
+  });
+
+  it("gives the issue of an infrastructure pool that is not ready yet, which provisions, as its node in the tree does", () => {
+    const objects = stateOf("provisioning");
+    const page = objectOf(onPage(objects).infrastructure).result?.status;
+
+    expect(page?.health).toMatchObject({
+      health: "Unhealthy",
+      issues: [{ condition: { type: "ReplicasReady", message: "Waiting for the instances of the pool" } }],
+    });
+    expect(page?.activities).toMatchObject({ activities: [{ name: "Provisioning" }] });
+    expect(objectOf(inTree(objects).infrastructure).result?.status).toEqual(page);
   });
 
   it("gives its issues, with their message nested, as its node in the tree does", () => {
@@ -1279,6 +1359,15 @@ describe("the details of the node of a pool in the tree (P1)", () => {
       expect({ ...tree, bootstrap: undefined }).toEqual({ ...page, bootstrap: undefined });
       expect(objectOf(page.bootstrap).result).toBeUndefined();
       expect(objectOf(tree.bootstrap).result).toBeDefined();
+    },
+  );
+
+  it.each(Object.keys(MACHINE_POOL_STATES.pools) as (keyof typeof MACHINE_POOL_STATES.pools)[])(
+    "read as those of the page for the pool %s of machine-pool-states",
+    (pool) => {
+      const page = onPage(stateOf(pool));
+
+      expect({ ...inTree(stateOf(pool)), bootstrap: undefined }).toEqual({ ...page, bootstrap: undefined });
     },
   );
 

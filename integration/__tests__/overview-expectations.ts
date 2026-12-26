@@ -84,6 +84,19 @@ export const EXPECTED_CHANGES: Readonly<Record<string, ChangeExpectation>> = {
     ],
     past: [],
   },
+  // The set of SPEC-0010, P12: the Cluster provisions through its control plane, the oldest of its parts that do, and
+  // upgrades, since a pool of its topology has a Node at an older version. Past the thresholds it still provisions,
+  // through the pool that has no Node, whose Provisioning has no start.
+  "machine-pool-states": {
+    capture: [
+      "freelens-capi-pool-states/freelens-capi-pool-states | Provisioning Progressing | since -77s | progress | KubeadmControlPlane freelens-capi-pool-states-xcx9m",
+      "freelens-capi-pool-states/freelens-capi-pool-states | Upgrading Progressing | since -5s | progress | N/A From its condition TopologyReconciled",
+    ],
+    past: [
+      "freelens-capi-pool-states/freelens-capi-pool-states | Upgrading Progressing | since -5s | warning | N/A From its condition TopologyReconciled",
+      "freelens-capi-pool-states/freelens-capi-pool-states | Provisioning Progressing | no start | warning | MachinePool freelens-capi-pool-states-provisioning",
+    ],
+  },
   "machine-pools": {
     capture: [
       "freelens-capi-machine-pools/freelens-capi-machine-pools | Provisioning Progressing | since -77s | progress | KubeadmControlPlane freelens-capi-machine-pools-xcx9m",
@@ -340,6 +353,13 @@ export const EXPECTED_REASONS: Readonly<Record<string, readonly string[]>> = {
     "KubeadmControlPlane | Degraded, in progress | MachinesReady False NotReady | 1 | 1",
     "Machine | Unhealthy, in progress | Ready False NotReady | 1 | 1",
     "MachinePool | Unknown | This MachinePool has no Machines: its counters count the instances of its provider, whatever the readiness of their Nodes. | 1 | 1",
+  ],
+  // The set of SPEC-0010, P12: the MachinePool that is deleting, within its 15 minutes, is no reason.
+  "machine-pool-states": [
+    "Cluster | Degraded, in progress | ControlPlaneMachinesReady False NotReady | 1 | 1",
+    "KubeadmControlPlane | Degraded, in progress | MachinesReady False NotReady | 1 | 1",
+    "Machine | Unhealthy, in progress | Ready False NotReady | 1 | 1",
+    "MachinePool | Unknown | This MachinePool has no Machines: its counters count the instances of its provider, whatever the readiness of their Nodes. | 7 | 1",
   ],
   "machine-pools": [
     "Machine | Unhealthy, in progress | Ready False NotReady | 2 | 1",
@@ -726,6 +746,15 @@ export const EXPECTED_PANELS: Readonly<Record<string, Readonly<Record<string, re
     Machine: ["Unhealthy, in progress 1"],
     ClusterClass: ["Healthy 1"],
   },
+  // The set of SPEC-0010, P12: seven MachinePools with no Machine, the paused one among them, and one deleting.
+  "machine-pool-states": {
+    Cluster: ["Degraded, in progress 1"],
+    ControlPlane: ["Degraded, in progress 1"],
+    MachineDeployment: [],
+    MachinePool: ["With no health 1", "Unknown (1 stale) 7"],
+    Machine: ["Unhealthy, in progress 1"],
+    ClusterClass: ["Healthy 1"],
+  },
   "machine-pools": {
     Cluster: ["Degraded, in progress 1"],
     ControlPlane: ["Degraded, in progress 1"],
@@ -857,6 +886,7 @@ export const EXPECTED_LOOKS: Readonly<Record<string, readonly string[]>> = {
   "kamaji-upgrading": [],
   "kamaji-version-refused": ["freelens-capi-kamaji-version-refused/freelens-capi-kamaji-version-refused"],
   "machine-pool-without-machines": ["freelens-capi-pool-without-machines/freelens-capi-pool-without-machines"],
+  "machine-pool-states": ["freelens-capi-pool-states/freelens-capi-pool-states"],
   "machine-pools": ["freelens-capi-machine-pools/freelens-capi-machine-pools"],
   "machine-states": ["freelens-capi-machine-states/freelens-capi-machine-states"],
   "control-plane-single": ["freelens-capi-control-plane-single/freelens-capi-control-plane-single"],

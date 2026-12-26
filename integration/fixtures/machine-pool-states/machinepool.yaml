@@ -1,0 +1,823 @@
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachinePool
+metadata:
+  annotations:
+    cluster.x-k8s.io/cluster-api-autoscaler-node-group-max-size: "6"
+    cluster.x-k8s.io/cluster-api-autoscaler-node-group-min-size: "2"
+    cluster.x-k8s.io/replicas-managed-by: external-autoscaler
+  creationTimestamp: "2025-12-31T23:58:52Z"
+  finalizers:
+  - machinepool.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-pool-states
+  name: freelens-capi-pool-states-autoscaled
+  namespace: freelens-capi-pool-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-pool-states
+spec:
+  clusterName: freelens-capi-pool-states
+  providerIDList:
+  - docker:////freelens-capi-pool-states-worker-kgqpjx
+  - docker:////freelens-capi-pool-states-worker-rhgjrm
+  - docker:////freelens-capi-pool-states-worker-pcznh6
+  - docker:////freelens-capi-pool-states-worker-6gx49p
+  replicas: 3
+  template:
+    spec:
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: KubeadmConfig
+          name: freelens-capi-pool-states-autoscaled
+        dataSecretName: freelens-capi-pool-states-autoscaled
+      clusterName: freelens-capi-pool-states
+      deletion:
+        nodeDeletionTimeoutSeconds: 10
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: DevMachinePool
+        name: freelens-capi-pool-states-autoscaled
+      version: v1.37.0
+status:
+  availableReplicas: 4
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:58:53Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  deprecated:
+    v1beta1:
+      availableReplicas: 4
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:55Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:59:44Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
+        reason: Ready
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:59:55Z"
+        status: "True"
+        type: ReplicasReady
+      readyReplicas: 4
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: true
+  nodeRefs:
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-kgqpjx
+    uid: cd26556d-9adc-4663-80e7-22397a2a7d67
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-rhgjrm
+    uid: fd94c1dc-557f-478f-9b59-c8ab500ab612
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-pcznh6
+    uid: 9e93fa15-63eb-4538-9093-addc82d44e13
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-6gx49p
+    uid: 09f47abd-fed7-47e8-9d0a-60ff6fb15878
+  observedGeneration: 1
+  phase: Scaling
+  readyReplicas: 4
+  replicas: 4
+  upToDateReplicas: 3
+  versions:
+  - replicas: 4
+    version: v1.37.0
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachinePool
+metadata:
+  creationTimestamp: "2025-12-31T23:58:52Z"
+  finalizers:
+  - machinepool.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-pool-states
+  name: freelens-capi-pool-states-many
+  namespace: freelens-capi-pool-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-pool-states
+spec:
+  clusterName: freelens-capi-pool-states
+  providerIDList:
+  - docker:////freelens-capi-pool-states-worker-nlnn7r
+  - docker:////freelens-capi-pool-states-worker-wvmx8k
+  - docker:////freelens-capi-pool-states-worker-bjlzlw
+  - docker:////freelens-capi-pool-states-worker-xbrrm9
+  - docker:////freelens-capi-pool-states-worker-2ncp6f
+  - docker:////freelens-capi-pool-states-worker-zltz9k
+  - docker:////freelens-capi-pool-states-worker-298266
+  - docker:////freelens-capi-pool-states-worker-5km5n5
+  - docker:////freelens-capi-pool-states-worker-z5pb68
+  - docker:////freelens-capi-pool-states-worker-td7cmc
+  - docker:////freelens-capi-pool-states-worker-4rm5r5
+  - docker:////freelens-capi-pool-states-worker-chdsjd
+  - docker:////freelens-capi-pool-states-worker-9kctfq
+  - docker:////freelens-capi-pool-states-worker-kmp69z
+  - docker:////freelens-capi-pool-states-worker-xs8crb
+  - docker:////freelens-capi-pool-states-worker-tldg2c
+  - docker:////freelens-capi-pool-states-worker-ddjbdm
+  - docker:////freelens-capi-pool-states-worker-9sgztp
+  - docker:////freelens-capi-pool-states-worker-7gmz4h
+  - docker:////freelens-capi-pool-states-worker-8rk7ml
+  - docker:////freelens-capi-pool-states-worker-2v2bqk
+  - docker:////freelens-capi-pool-states-worker-pgz6cl
+  - docker:////freelens-capi-pool-states-worker-h9htdk
+  - docker:////freelens-capi-pool-states-worker-rd575t
+  - docker:////freelens-capi-pool-states-worker-rfdqvj
+  - docker:////freelens-capi-pool-states-worker-r482kj
+  - docker:////freelens-capi-pool-states-worker-4zjmtx
+  - docker:////freelens-capi-pool-states-worker-v97l8b
+  - docker:////freelens-capi-pool-states-worker-57l6lp
+  - docker:////freelens-capi-pool-states-worker-5qdf5f
+  replicas: 30
+  template:
+    spec:
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: KubeadmConfig
+          name: freelens-capi-pool-states-many
+        dataSecretName: freelens-capi-pool-states-many
+      clusterName: freelens-capi-pool-states
+      deletion:
+        nodeDeletionTimeoutSeconds: 10
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: DevMachinePool
+        name: freelens-capi-pool-states-many
+      version: v1.37.0
+status:
+  availableReplicas: 30
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:58:53Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  deprecated:
+    v1beta1:
+      availableReplicas: 30
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:55Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:59:44Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
+        reason: Ready
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:59:55Z"
+        status: "True"
+        type: ReplicasReady
+      readyReplicas: 30
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: true
+  nodeRefs:
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-nlnn7r
+    uid: c00945e6-d6c7-429d-8519-77e12659f1c2
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-wvmx8k
+    uid: b2faf3c5-cd55-4834-ae38-d96582f2cf13
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-bjlzlw
+    uid: 4cce34be-21b2-4d0c-beba-869b928469ee
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-xbrrm9
+    uid: 6ff9e52b-e4f7-474a-94ae-40359311e981
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-2ncp6f
+    uid: aee5c90e-a644-4c62-91b6-93b02f003d30
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-zltz9k
+    uid: 667667a9-12ba-4311-bcf0-4f8ffc8f11a6
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-298266
+    uid: 8d6f8c1f-3480-4be3-813d-5307702d12e2
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-5km5n5
+    uid: 3fd7bd89-7f11-4a18-99d4-95289408a066
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-z5pb68
+    uid: 15ab2ce8-589b-4147-9334-ec26a2b0307c
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-td7cmc
+    uid: 34bb16ae-b521-4d27-afc5-a24590d37fee
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-4rm5r5
+    uid: f3aaabe2-5643-4a23-99de-0a45145b1095
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-chdsjd
+    uid: ef34509c-7a84-49e7-9847-df4aba2eec66
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-9kctfq
+    uid: fc23c65e-3fd3-4835-b6c8-f30f3bc61a6d
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-kmp69z
+    uid: a6a52c40-1f1a-482e-b414-1b4c331c8db0
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-xs8crb
+    uid: 23f8d71d-5f39-4282-8164-02e82863b311
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-tldg2c
+    uid: 091a1884-dc5e-4675-b154-5daf4cb42e8f
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-ddjbdm
+    uid: bb24db44-c4bc-4619-83c3-5c52a800aea7
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-9sgztp
+    uid: b0da16c2-535e-4b09-8b65-9fb7bbb08dfa
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-7gmz4h
+    uid: 770829b6-b55c-40ee-9f23-5e5a05a35b6f
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-8rk7ml
+    uid: 180a40ef-b6ee-4781-92ff-dea9e7cd013d
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-2v2bqk
+    uid: e5e9779e-775d-4693-88bb-d97af43ff510
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-pgz6cl
+    uid: cd6277cc-b1a5-4ffa-b071-2a36b29d6f56
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-h9htdk
+    uid: 245df8df-460e-49cc-9144-90eebfd7e5e5
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-rd575t
+    uid: cda1b81e-969a-4421-8f82-65b1392d7ff8
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-rfdqvj
+    uid: 2413ef6f-7e8f-4ea0-ad3a-14b77afbef79
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-r482kj
+    uid: a35a95c4-7ca9-4087-8fcd-e07377cafad8
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-4zjmtx
+    uid: 614a8c37-2c46-4974-aca7-c403bf8a46c5
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-v97l8b
+    uid: 8247eca4-235e-45bc-94a9-a05db3af70b7
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-57l6lp
+    uid: 249f2127-0dfc-422e-a20f-9df0ef2c6bdf
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-5qdf5f
+    uid: faacc793-485c-4301-a9a8-12d46b6c95ad
+  observedGeneration: 1
+  phase: Running
+  readyReplicas: 30
+  replicas: 30
+  upToDateReplicas: 30
+  versions:
+  - replicas: 30
+    version: v1.37.0
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachinePool
+metadata:
+  creationTimestamp: "2025-12-31T23:58:52Z"
+  finalizers:
+  - machinepool.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-pool-states
+  name: freelens-capi-pool-states-no-machine-yet
+  namespace: freelens-capi-pool-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-pool-states
+spec:
+  clusterName: freelens-capi-pool-states
+  providerIDList:
+  - docker:////freelens-capi-pool-states-worker-x4gckm
+  - docker:////freelens-capi-pool-states-worker-jzws5b
+  replicas: 2
+  template:
+    spec:
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: KubeadmConfig
+          name: freelens-capi-pool-states-no-machine-yet
+        dataSecretName: freelens-capi-pool-states-no-machine-yet
+      clusterName: freelens-capi-pool-states
+      deletion:
+        nodeDeletionTimeoutSeconds: 10
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: DevMachinePool
+        name: freelens-capi-pool-states-no-machine-yet
+      version: v1.37.0
+status:
+  availableReplicas: 0
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:58:53Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  deprecated:
+    v1beta1:
+      availableReplicas: 2
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:55Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:59:44Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
+        reason: Ready
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:59:55Z"
+        status: "True"
+        type: ReplicasReady
+      readyReplicas: 2
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: true
+  nodeRefs:
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-x4gckm
+    uid: 55fde37e-ce3f-469e-83e5-53436b53624c
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-jzws5b
+    uid: 96ce8ab5-2f92-4bef-b664-aa606050c1bc
+  observedGeneration: 1
+  phase: Running
+  readyReplicas: 0
+  replicas: 2
+  upToDateReplicas: 0
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachinePool
+metadata:
+  annotations:
+    cluster.x-k8s.io/paused: ""
+  creationTimestamp: "2025-12-31T23:58:52Z"
+  finalizers:
+  - machinepool.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-pool-states
+  name: freelens-capi-pool-states-paused
+  namespace: freelens-capi-pool-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-pool-states
+spec:
+  clusterName: freelens-capi-pool-states
+  providerIDList:
+  - docker:////freelens-capi-pool-states-worker-7z6c4d
+  replicas: 1
+  template:
+    spec:
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: KubeadmConfig
+          name: freelens-capi-pool-states-paused
+        dataSecretName: freelens-capi-pool-states-paused
+      clusterName: freelens-capi-pool-states
+      deletion:
+        nodeDeletionTimeoutSeconds: 10
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: DevMachinePool
+        name: freelens-capi-pool-states-paused
+      version: v1.37.0
+status:
+  availableReplicas: 1
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:59:57Z"
+    message: MachinePool has the cluster.x-k8s.io/paused annotation
+    observedGeneration: 1
+    reason: Paused
+    status: "True"
+    type: Paused
+  deprecated:
+    v1beta1:
+      availableReplicas: 1
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:55Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:59:44Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
+        reason: Ready
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:59:55Z"
+        status: "True"
+        type: ReplicasReady
+      readyReplicas: 1
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: true
+  nodeRefs:
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-7z6c4d
+    uid: aef8a4c3-e30b-40a6-8363-3340509a6c4a
+  observedGeneration: 1
+  phase: Running
+  readyReplicas: 1
+  replicas: 1
+  upToDateReplicas: 1
+  versions:
+  - replicas: 1
+    version: v1.37.0
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachinePool
+metadata:
+  creationTimestamp: "2025-12-31T23:58:52Z"
+  finalizers:
+  - machinepool.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-pool-states
+  name: freelens-capi-pool-states-provisioning
+  namespace: freelens-capi-pool-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-pool-states
+spec:
+  clusterName: freelens-capi-pool-states
+  replicas: 1
+  template:
+    spec:
+      bootstrap:
+        dataSecretName: freelens-capi-pool-states-provisioning-user-data
+      clusterName: freelens-capi-pool-states
+      deletion:
+        nodeDeletionTimeoutSeconds: 10
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: DevMachinePool
+        name: freelens-capi-pool-states-provisioning
+      version: v1.37.0
+status:
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:58:53Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  deprecated:
+    v1beta1:
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:58:53Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:58:53Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:58:54Z"
+        message: Waiting for the instances of the pool
+        reason: NotReady
+        status: "False"
+        type: InfrastructureReady
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: false
+  observedGeneration: 1
+  phase: Provisioning
+  upToDateReplicas: 1
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachinePool
+metadata:
+  creationTimestamp: "2025-12-31T23:58:37Z"
+  deletionTimestamp: "2025-12-31T23:59:57Z"
+  finalizers:
+  - machinepool.cluster.x-k8s.io
+  generation: 2
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-pool-states
+    topology.cluster.x-k8s.io/owned: ""
+    topology.cluster.x-k8s.io/pool-name: removed
+  name: freelens-capi-pool-states-removed-w4f6j
+  namespace: freelens-capi-pool-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-pool-states
+spec:
+  clusterName: freelens-capi-pool-states
+  providerIDList:
+  - docker:////freelens-capi-pool-states-worker-m7l275
+  - docker:////freelens-capi-pool-states-worker-2t42nc
+  replicas: 2
+  template:
+    metadata:
+      labels:
+        cluster.x-k8s.io/cluster-name: freelens-capi-pool-states
+        topology.cluster.x-k8s.io/owned: ""
+        topology.cluster.x-k8s.io/pool-name: removed
+    spec:
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: KubeadmConfig
+          name: freelens-capi-pool-states-removed-2l4nb
+        dataSecretName: freelens-capi-pool-states-removed-2l4nb
+      clusterName: freelens-capi-pool-states
+      deletion:
+        nodeDeletionTimeoutSeconds: 10
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: DevMachinePool
+        name: freelens-capi-pool-states-removed-6gvc5
+      version: v1.37.0
+status:
+  availableReplicas: 2
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:58:38Z"
+    message: ""
+    observedGeneration: 2
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  deprecated:
+    v1beta1:
+      availableReplicas: 2
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:55Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:59:44Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
+        reason: Ready
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:59:55Z"
+        status: "True"
+        type: ReplicasReady
+      readyReplicas: 2
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: true
+  nodeRefs:
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-m7l275
+    uid: ab68635b-e630-492b-8b3f-925288867021
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-2t42nc
+    uid: af4fef53-6ed0-4ece-b103-8506ef48b081
+  observedGeneration: 2
+  phase: Deleting
+  readyReplicas: 2
+  replicas: 2
+  upToDateReplicas: 2
+  versions:
+  - replicas: 2
+    version: v1.37.0
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachinePool
+metadata:
+  creationTimestamp: "2025-12-31T23:58:37Z"
+  finalizers:
+  - machinepool.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-pool-states
+    topology.cluster.x-k8s.io/owned: ""
+    topology.cluster.x-k8s.io/pool-name: scaling-up
+  name: freelens-capi-pool-states-scaling-up-k7v2m
+  namespace: freelens-capi-pool-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-pool-states
+spec:
+  clusterName: freelens-capi-pool-states
+  providerIDList:
+  - docker:////freelens-capi-pool-states-worker-9l4g6r
+  - docker:////freelens-capi-pool-states-worker-zk4bt2
+  - docker:////freelens-capi-pool-states-worker-tctlh7
+  replicas: 5
+  template:
+    metadata:
+      labels:
+        cluster.x-k8s.io/cluster-name: freelens-capi-pool-states
+        topology.cluster.x-k8s.io/owned: ""
+        topology.cluster.x-k8s.io/pool-name: scaling-up
+    spec:
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: KubeadmConfig
+          name: freelens-capi-pool-states-scaling-up-b5bkp
+        dataSecretName: freelens-capi-pool-states-scaling-up-b5bkp
+      clusterName: freelens-capi-pool-states
+      deletion:
+        nodeDeletionTimeoutSeconds: 10
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: DevMachinePool
+        name: freelens-capi-pool-states-scaling-up-rtlhp
+      version: v1.37.0
+status:
+  availableReplicas: 3
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:58:38Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  deprecated:
+    v1beta1:
+      availableReplicas: 3
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:55Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:59:44Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
+        reason: Ready
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:59:55Z"
+        status: "True"
+        type: ReplicasReady
+      readyReplicas: 3
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: true
+  nodeRefs:
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-9l4g6r
+    uid: 7bcc2fc0-8d40-48cf-9638-122bce419793
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-zk4bt2
+    uid: 28efa4af-d25b-4967-86d8-2374850a802d
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-tctlh7
+    uid: 29a17227-8026-43ed-85f1-fee2dcf03796
+  observedGeneration: 1
+  phase: ScalingUp
+  readyReplicas: 3
+  replicas: 3
+  upToDateReplicas: 5
+  versions:
+  - replicas: 3
+    version: v1.37.0
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachinePool
+metadata:
+  creationTimestamp: "2025-12-31T23:58:37Z"
+  finalizers:
+  - machinepool.cluster.x-k8s.io
+  labels:
+    cluster.x-k8s.io/cluster-name: freelens-capi-pool-states
+    topology.cluster.x-k8s.io/owned: ""
+    topology.cluster.x-k8s.io/pool-name: two-versions
+  name: freelens-capi-pool-states-two-versions-b5n8k
+  namespace: freelens-capi-pool-states
+  ownerReferences:
+  - apiVersion: cluster.x-k8s.io/v1beta2
+    kind: Cluster
+    name: freelens-capi-pool-states
+spec:
+  clusterName: freelens-capi-pool-states
+  providerIDList:
+  - docker:////freelens-capi-pool-states-worker-9czkgd
+  - docker:////freelens-capi-pool-states-worker-lj2gjp
+  replicas: 2
+  template:
+    metadata:
+      labels:
+        cluster.x-k8s.io/cluster-name: freelens-capi-pool-states
+        topology.cluster.x-k8s.io/owned: ""
+        topology.cluster.x-k8s.io/pool-name: two-versions
+    spec:
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: KubeadmConfig
+          name: freelens-capi-pool-states-two-versions-xcglj
+        dataSecretName: freelens-capi-pool-states-two-versions-xcglj
+      clusterName: freelens-capi-pool-states
+      deletion:
+        nodeDeletionTimeoutSeconds: 10
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: DevMachinePool
+        name: freelens-capi-pool-states-two-versions-8rsmh
+      version: v1.37.0
+status:
+  availableReplicas: 2
+  conditions:
+  - lastTransitionTime: "2025-12-31T23:58:38Z"
+    message: ""
+    observedGeneration: 1
+    reason: NotPaused
+    status: "False"
+    type: Paused
+  deprecated:
+    v1beta1:
+      availableReplicas: 2
+      conditions:
+      - lastTransitionTime: "2025-12-31T23:59:55Z"
+        status: "True"
+        type: Ready
+      - lastTransitionTime: "2025-12-31T23:59:44Z"
+        status: "True"
+        type: BootstrapReady
+      - lastTransitionTime: "2025-12-31T23:59:54Z"
+        reason: Ready
+        status: "True"
+        type: InfrastructureReady
+      - lastTransitionTime: "2025-12-31T23:59:55Z"
+        status: "True"
+        type: ReplicasReady
+      readyReplicas: 2
+  initialization:
+    bootstrapDataSecretCreated: true
+    infrastructureProvisioned: true
+  nodeRefs:
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-9czkgd
+    uid: 97eb8df4-2d3d-444f-83fd-4c6b58ee236f
+  - apiVersion: v1
+    kind: Node
+    name: freelens-capi-pool-states-worker-lj2gjp
+    uid: 46588113-6097-4416-a6ab-4c8823c3807a
+  observedGeneration: 1
+  phase: Running
+  readyReplicas: 2
+  replicas: 2
+  upToDateReplicas: 2
+  versions:
+  - replicas: 1
+    version: v1.36.4
+  - replicas: 1
+    version: v1.37.0

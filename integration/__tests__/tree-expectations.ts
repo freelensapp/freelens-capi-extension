@@ -34,6 +34,7 @@ export const TREE_CLUSTERS: Readonly<Record<string, string>> = {
   deleting: "freelens-capi-deleting",
   healthy: "freelens-capi-healthy",
   "machine-pool-without-machines": "freelens-capi-pool-without-machines",
+  "machine-pool-states": "freelens-capi-pool-states",
   "machine-pools": "freelens-capi-machine-pools",
   "machine-states": "freelens-capi-machine-states",
   "control-plane-remediating": "freelens-capi-control-plane-remediating",
@@ -360,6 +361,45 @@ Cluster freelens-capi-pool-without-machines
   ClusterClass quick-start
   Health checks
     MachineHealthCheck freelens-capi-pool-without-machines-xcx9m
+`,
+  // The set of SPEC-0010, P12: its eight MachinePools by name, none with a Machine, each over its infrastructure pool
+  // and its KubeadmConfig, but the one whose bootstrap data is a Secret of a user, which is no node.
+  "machine-pool-states": `
+Cluster freelens-capi-pool-states
+  DevCluster freelens-capi-pool-states-gpth7 (infrastructure cluster)
+  KubeadmControlPlane freelens-capi-pool-states-xcx9m
+    Machine freelens-capi-pool-states-xcx9m-m5lvm
+      DevMachine freelens-capi-pool-states-xcx9m-m5lvm (infrastructure machine)
+      KubeadmConfig freelens-capi-pool-states-xcx9m-m5lvm
+    Templates
+      DevMachineTemplate freelens-capi-pool-states-z92dz (template)
+  Workers
+    MachinePool freelens-capi-pool-states-autoscaled
+      DevMachinePool freelens-capi-pool-states-autoscaled (infrastructure machine pool)
+      KubeadmConfig freelens-capi-pool-states-autoscaled
+    MachinePool freelens-capi-pool-states-many
+      DevMachinePool freelens-capi-pool-states-many (infrastructure machine pool)
+      KubeadmConfig freelens-capi-pool-states-many
+    MachinePool freelens-capi-pool-states-no-machine-yet
+      DevMachinePool freelens-capi-pool-states-no-machine-yet (infrastructure machine pool)
+      KubeadmConfig freelens-capi-pool-states-no-machine-yet
+    MachinePool freelens-capi-pool-states-paused
+      DevMachinePool freelens-capi-pool-states-paused (infrastructure machine pool)
+      KubeadmConfig freelens-capi-pool-states-paused
+    MachinePool freelens-capi-pool-states-provisioning
+      DevMachinePool freelens-capi-pool-states-provisioning (infrastructure machine pool)
+    MachinePool freelens-capi-pool-states-removed-w4f6j
+      DevMachinePool freelens-capi-pool-states-removed-6gvc5 (infrastructure machine pool)
+      KubeadmConfig freelens-capi-pool-states-removed-2l4nb
+    MachinePool freelens-capi-pool-states-scaling-up-k7v2m
+      DevMachinePool freelens-capi-pool-states-scaling-up-rtlhp (infrastructure machine pool)
+      KubeadmConfig freelens-capi-pool-states-scaling-up-b5bkp
+    MachinePool freelens-capi-pool-states-two-versions-b5n8k
+      DevMachinePool freelens-capi-pool-states-two-versions-8rsmh (infrastructure machine pool)
+      KubeadmConfig freelens-capi-pool-states-two-versions-xcglj
+  ClusterClass quick-start
+  Health checks
+    MachineHealthCheck freelens-capi-pool-states-xcx9m
 `,
   "machine-pools": `
 Cluster freelens-capi-machine-pools
@@ -1712,6 +1752,71 @@ export const EXPECTED_MARKS: Readonly<Record<string, readonly ExpectedMarks[]>> 
       tones: IN_FLIGHT,
       activities: ["Provisioning"],
       note: POOL_NOTE,
+    },
+  ],
+  // The set of SPEC-0010, P12. No pool has a Machine, so the health of each but the one that is deleting is Unknown, and
+  // so is a part of the activity of each, for the conditions that no MachinePool writes. One scales up; the one whose
+  // replicas something outside Cluster API sets does not, though it has more than it asks; the one that is provisioning
+  // has no Node, and its infrastructure pool is Unhealthy and Provisioning; the one that is paused is stale. The Cluster
+  // is Degraded for the Machine of its control plane, provisions through it and through that pool, and upgrades, since a
+  // pool of its topology has a Node at an older version.
+  "machine-pool-states": [
+    {
+      text: "MachinePool freelens-capi-pool-states-scaling-up-k7v2m",
+      health: "Unknown",
+      tones: VAGUE,
+      activities: ["Scaling up", "Unknown"],
+    },
+    ...unknown(
+      "MachinePool freelens-capi-pool-states-autoscaled",
+      "MachinePool freelens-capi-pool-states-two-versions-b5n8k",
+      "MachinePool freelens-capi-pool-states-many",
+      "MachinePool freelens-capi-pool-states-no-machine-yet",
+    ),
+    ...deleting(
+      "MachinePool freelens-capi-pool-states-removed-w4f6j",
+      "DevMachinePool freelens-capi-pool-states-removed-6gvc5 (infrastructure machine pool)",
+    ),
+    {
+      text: "MachinePool freelens-capi-pool-states-paused",
+      health: "Unknown",
+      tones: VAGUE,
+      activities: ["Paused", "Unknown"],
+      stale: true,
+    },
+    {
+      text: "MachinePool freelens-capi-pool-states-provisioning",
+      health: "Unknown",
+      tones: VAGUE,
+      activities: ["Provisioning", "Unknown"],
+    },
+    {
+      text: "DevMachinePool freelens-capi-pool-states-provisioning (infrastructure machine pool)",
+      health: "Unhealthy",
+      tones: IN_FLIGHT,
+      activities: ["Provisioning"],
+    },
+    ...healthyIdle(
+      "DevMachinePool freelens-capi-pool-states-autoscaled (infrastructure machine pool)",
+      "DevMachinePool freelens-capi-pool-states-many (infrastructure machine pool)",
+      "DevMachinePool freelens-capi-pool-states-no-machine-yet (infrastructure machine pool)",
+      "DevMachinePool freelens-capi-pool-states-paused (infrastructure machine pool)",
+      "DevMachinePool freelens-capi-pool-states-scaling-up-rtlhp (infrastructure machine pool)",
+      "DevMachinePool freelens-capi-pool-states-two-versions-8rsmh (infrastructure machine pool)",
+      "KubeadmConfig freelens-capi-pool-states-autoscaled",
+      "KubeadmConfig freelens-capi-pool-states-many",
+      "KubeadmConfig freelens-capi-pool-states-no-machine-yet",
+      "KubeadmConfig freelens-capi-pool-states-paused",
+      "KubeadmConfig freelens-capi-pool-states-removed-2l4nb",
+      "KubeadmConfig freelens-capi-pool-states-scaling-up-b5bkp",
+      "KubeadmConfig freelens-capi-pool-states-two-versions-xcglj",
+    ),
+    {
+      text: "Cluster freelens-capi-pool-states",
+      health: "Degraded",
+      tones: IN_FLIGHT,
+      activities: ["Provisioning", "Upgrading"],
+      note: "7 MachinePools of unknown health",
     },
   ],
   remediation: [

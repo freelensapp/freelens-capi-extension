@@ -11,7 +11,9 @@
 // the tree that the tool prints of a Cluster with every row of an object shown, against the tree of the extension, and
 // the Machines that `kubectl get machines --output wide` prints, against the list and the details of the Machines, with
 // the time of the certificates of a control plane Machine (SPEC-0008, "With the real project",
-// `machines-real.tests.ts`). Its name does not match `*.tests.ts`, so Vitest does not collect it as a session.
+// `machines-real.tests.ts`), and a MachinePool as kubectl reads it with a jsonpath, against its row, its Machines, its
+// health and the end of a scale of it (SPEC-0010, "With the real project", `machine-pools-real.tests.ts`). Its name does
+// not match `*.tests.ts`, so Vitest does not collect it as a session.
 
 // The cells of the row of a Cluster in the table of `clusterctl describe cluster`: REPLICAS, the current of the
 // desired Machines, AVAILABLE, READY and UP TO DATE, and the STATUS and REASON of its `Available` (R4.21, R4.22).
@@ -666,4 +668,272 @@ export function certificatesDifference(annotation: string | undefined, shown: st
   return Date.parse(instant) === written
     ? undefined
     : `The row Expiry shows ${instant}, and the annotation ${CERTIFICATES_EXPIRY} ${annotation.trim()}`;
+}
+
+// The MachinePools (SPEC-0010, "With the real project")
+
+// A MachinePool as the scripts read it with `kubectl get machinepools` and `MACHINE_POOL_PATH`: the replicas asked, the
+// four counters of its status, the version wanted, the names of its node references, and what names its infrastructure
+// pool and its entry in the topology of its Cluster. A field that the object does not hold is undefined, never 0.
+export interface PrintedMachinePool {
+  readonly name: string;
+  readonly desired: number | undefined;
+  readonly current: number | undefined;
+  readonly ready: number | undefined;
+  readonly available: number | undefined;
+  readonly upToDate: number | undefined;
+  readonly version: string | undefined;
+  readonly nodes: readonly string[];
+  readonly infrastructure: string | undefined;
+  readonly topologyName: string | undefined;
+}
+
+// The jsonpath that gives a line for each MachinePool, its fields between bars, which no name of an object holds; the
+// names of the node references come joined by spaces.
+export const MACHINE_POOL_PATH = `{range .items[*]}${[
+  "{.metadata.name}",
+  "{.spec.replicas}",
+  "{.status.replicas}",
+  "{.status.readyReplicas}",
+  "{.status.availableReplicas}",
+  "{.status.upToDateReplicas}",
+  "{.spec.template.spec.version}",
+  "{.status.nodeRefs[*].name}",
+  "{.spec.template.spec.infrastructureRef.name}",
+  "{.metadata.labels.topology\\.cluster\\.x-k8s\\.io/pool-name}",
+].join('{"|"}')}{"\\n"}{end}`;
+
+// The MachinePools that kubectl prints with `MACHINE_POOL_PATH`. A line with another number of fields is refused.
+export function printedMachinePools(output: string): PrintedMachinePool[] {
+  return output
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => {
+      const fields = line.split("|").map((field) => field.trim());
+
+      if (fields.length !== 10) throw new Error(`Not a MachinePool of the jsonpath: "${line}"`);
+
+      const count = (field: string) => (field === "" ? undefined : Number(field));
+      const [name, desired, current, ready, available, upToDate, version, nodes, infrastructure, topologyName] = fields;
+
+      return {
+        name,
+        desired: count(desired),
+        current: count(current),
+        ready: count(ready),
+        available: count(available),
+        upToDate: count(upToDate),
+        version: version || undefined,
+        nodes: nodes.split(/\s+/).filter((node) => node !== ""),
+        infrastructure: infrastructure || undefined,
+        topologyName: topologyName || undefined,
+      };
+    });
+}
+
+// The row of a MachinePool as the session reads it from the list: the text of its cells Replicas, Nodes and Version, the
+// words of its activities, the lines of the tooltip of its Replicas cell, read with them in one call, and the names in
+// the tooltip of its Nodes cell (SPEC-0010, P4), the first five.
+export interface ShownMachinePool {
+  readonly name: string;
+  readonly replicas: string;
+  readonly nodes: string;
+  readonly version: string;
+  readonly activities: readonly string[];
+  readonly replicasLines: readonly string[];
+  readonly nodeNames: readonly string[];
+}
+
+const POOL_COUNTERS = [
+  ["Desired", "desired"],
+  ["Current", "current"],
+  ["Ready", "ready"],
+  ["Available", "available"],
+  ["Up to date", "upToDate"],
+] as const;
+
+const saidCount = (count: number | undefined) => (count === undefined ? "N/A" : String(count));
+const sameNames = (one: readonly string[], other: readonly string[]) =>
+  [...one].sort().join(" ") === [...other].sort().join(" ");
+
+// What differs between a MachinePool that kubectl reads and its row (SPEC-0010, "With the real project"): each counter of
+// the tooltip of the Replicas cell, which must have its line, the cell itself, the available of the desired, the number
+// of its Nodes with their names, and the version wanted. Empty when they agree.
+export function machinePoolDifferences(printed: PrintedMachinePool, shown: ShownMachinePool): string[] {
+  const counters = replicaCountersOf(shown.replicasLines);
+  const differences = POOL_COUNTERS.flatMap(([label, field]) => {
+    const line = label.toLowerCase();
+
+    if (!counters.has(line)) return [`${printed.name}: the tooltip of its Replicas has no line ${label}`];
+    return counters.get(line) === printed[field]
+      ? []
+      : [
+          `${printed.name}: ${label} ${saidCount(counters.get(line))} in the list, ${saidCount(printed[field])} in kubectl`,
+        ];
+  });
+  const replicas = `${saidCount(printed.available)}/${saidCount(printed.desired)}`;
+
+  if (shown.replicas !== replicas) {
+    differences.push(`${printed.name}: Replicas "${shown.replicas}" in the list, "${replicas}" in kubectl`);
+  }
+  if (shown.nodes !== String(printed.nodes.length)) {
+    differences.push(`${printed.name}: ${shown.nodes} Nodes in the list, ${printed.nodes.length} in kubectl`);
+  }
+  // The tooltip holds the first five names, and those of a pool with more are not compared: that of the real project
+  // has two at most.
+  if (printed.nodes.length > 0 && printed.nodes.length <= 5 && !sameNames(shown.nodeNames, printed.nodes)) {
+    differences.push(
+      `${printed.name}: the Nodes ${shown.nodeNames.join(", ") || "none"} in the list, ${printed.nodes.join(", ")} in kubectl`,
+    );
+  }
+  if (wantedOf(shown.version) !== (printed.version ?? "N/A")) {
+    differences.push(
+      `${printed.name}: the version "${shown.version}" in the list, "${printed.version ?? "N/A"}" in kubectl`,
+    );
+  }
+  return differences;
+}
+
+// The Machines that `clusterctl describe cluster` prints right under the row of a MachinePool, with `TREE_FLAGS`, which
+// give each Machine a row of its own (SPEC-0001, R4.11); undefined when the tool prints no row of that MachinePool.
+export function describedMachinesOf(rows: readonly DescribedRow[], pool: string): string[] | undefined {
+  const index = rows.findIndex((row) => row.object?.kind === "MachinePool" && row.object.name === pool);
+
+  if (index === -1) return undefined;
+  return rows.flatMap((row) => (row.parent === index && row.object?.kind === "Machine" ? [row.object.name] : []));
+}
+
+// What differs between the Machines that the tool prints under a MachinePool and those of the view (SPEC-0010, "With
+// the real project"): the number that the count of the section Machines says, "1 Machine: 1 Unhealthy", the names that
+// the page of the Machines lists under the chip of the pool, and the kind after the count against that of the status of
+// the infrastructure pool, "kept by its provider as DevMachine" (P6). Empty when they agree.
+export function poolMachinesDifferences(
+  described: readonly string[] | undefined,
+  kind: string,
+  shown: { readonly count: string; readonly keptAs: string; readonly listed: readonly string[] },
+): string[] {
+  if (described === undefined) return ["clusterctl prints no row of the MachinePool"];
+
+  const counted = /^(\d+) Machines?\b/.exec(shown.count.trim())?.[1];
+  const keptAs = /^kept by its provider as (\S+)$/.exec(shown.keptAs.trim())?.[1];
+
+  return [
+    ...(described.length > 0 ? [] : ["clusterctl prints no Machine under the MachinePool"]),
+    ...(counted === String(described.length)
+      ? []
+      : [`the section Machines says "${shown.count}", and clusterctl prints ${described.length}`]),
+    ...(sameNames(shown.listed, described)
+      ? []
+      : [
+          `the page of the Machines lists ${shown.listed.join(", ") || "none"} under the chip, and clusterctl prints ${described.join(", ") || "none"}`,
+        ]),
+    ...(kind !== "" && keptAs === kind
+      ? []
+      : [`the section Machines says "${shown.keptAs}", and the infrastructure pool "${kind}"`]),
+  ];
+}
+
+// What is wrong with the health of a MachinePool one of whose Machines is not healthy (SPEC-0010, "With the real
+// project"; SPEC-0003, P14): Unhealthy, with an issue at least, each naming a Machine of the pool and a condition of it
+// that is not True, `Machine <name>: <type> <status>`, with the status that the scripts read of that condition of that
+// Machine, given by the name of the Machine and the type of the condition.
+export function poolHealthProblems(
+  health: string,
+  issues: readonly string[],
+  conditions: ReadonlyMap<string, ReadonlyMap<string, string>>,
+): string[] {
+  return [
+    ...(health === "Unhealthy" ? [] : [`the health of the MachinePool reads "${health}", not Unhealthy`]),
+    ...(issues.length > 0 ? [] : ["the details of the MachinePool show no issue"]),
+    ...issues.flatMap((issue) => {
+      const read = /^Machine (\S+): (\S+) (\S+)$/.exec(issue.trim());
+
+      if (read === null) return [`the issue "${issue}" names no Machine with a condition`];
+
+      const [, name, type, status] = read;
+      const machine = conditions.get(name);
+
+      if (machine === undefined) return [`the issue "${issue}" names a Machine that is not of the MachinePool`];
+      if (machine.get(type) !== status)
+        return [`the issue "${issue}": ${type} is ${machine.get(type) ?? "not written"}`];
+      return status === "True" ? [`the issue "${issue}" is of a condition that is True`] : [];
+    }),
+  ];
+}
+
+// Desired and Current as a read of the row of a MachinePool holds them in the tooltip of its Replicas cell, and what is
+// wrong with its Activity: Scaling up when, and only when, Current is below Desired (SPEC-0010, "With the real
+// project"; SPEC-0003, P20; `src/common/status/activity.ts`, `readPoolScale`). Both are of one object, since the session
+// reads them in one call. A tooltip with no line or no count of either says nothing, and is refused.
+export function scaleOfRow({ name, activities, replicasLines }: ShownMachinePool): {
+  readonly desired: number;
+  readonly current: number;
+  readonly problem: string | undefined;
+} {
+  const counters = replicaCountersOf(replicasLines);
+  const desired = counters.get("desired");
+  const current = counters.get("current");
+
+  if (desired === undefined || current === undefined) {
+    throw new Error(`${name}: the tooltip of its Replicas gives no Desired and Current: ${replicasLines.join("; ")}`);
+  }
+
+  const below = current < desired;
+
+  return {
+    desired,
+    current,
+    problem:
+      activities.includes("Scaling up") === below
+        ? undefined
+        : `${name}: ${below ? "no Scaling up" : "Scaling up"} with Current ${current} and Desired ${desired}: ${activities.join(", ") || "no activity"}`,
+  };
+}
+
+// What a side holds of a MachinePool at the end of a scale: the replicas asked, the current ones, the names of its node
+// references, and those of its Machines, undefined where the reading does not cover them, as the row of the list.
+export interface PoolEnd {
+  readonly desired: number | undefined;
+  readonly current: number | undefined;
+  readonly nodes: readonly string[];
+  readonly machines: readonly string[] | undefined;
+}
+
+// What is not yet as a scale to a number of replicas leaves it, on the side of the scripts and on that of the view
+// (SPEC-0010, "With the real project"): on both that number asked, current, of node references and of Machines, and the
+// same names. Empty once both agree on the end.
+export function scaleEndProblems(wanted: number, scripts: PoolEnd, view: PoolEnd): string[] {
+  const of = (side: string, end: PoolEnd) =>
+    (
+      [
+        ["Desired", end.desired],
+        ["Current", end.current],
+        ["node references", end.nodes.length],
+        ["Machines", end.machines === undefined ? wanted : end.machines.length],
+      ] as const
+    ).flatMap(([what, count]) => (count === wanted ? [] : [`${side}: ${what} ${saidCount(count)}, not ${wanted}`]));
+
+  return [
+    ...of("kubectl", scripts),
+    ...of("the view", view),
+    ...(sameNames(scripts.nodes, view.nodes)
+      ? []
+      : [`the Nodes ${view.nodes.join(", ") || "none"} in the view, ${scripts.nodes.join(", ") || "none"} in kubectl`]),
+    ...(scripts.machines === undefined || view.machines === undefined || sameNames(scripts.machines, view.machines)
+      ? []
+      : [
+          `the Machines ${view.machines.join(", ") || "none"} in the view, ${scripts.machines.join(", ") || "none"} in kubectl`,
+        ]),
+  ];
+}
+
+// The words after the count asked of a pool whose replicas the topology of its Cluster sets (P7), in the first line of
+// the tooltip of its Replicas cell and in the row Desired of its details, with the number: what is wrong with a text
+// that should say them.
+export function desiredProblem(text: string, wanted: number): string | undefined {
+  const read = /(\d+) Machines?\b.*set by the topology of its Cluster/.exec(text.replace(/\s+/g, " "));
+
+  return Number(read?.[1]) === wanted
+    ? undefined
+    : `Desired reads "${text.trim()}", not ${wanted} set by the topology of its Cluster`;
 }

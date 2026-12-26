@@ -648,14 +648,21 @@ describe("the references of a MachinePool whose objects its page and its details
   });
 
   it("keeps the infrastructure pool of each pool of the fixtures, and leaves its KubeadmConfig out", () => {
-    expect(WITH_POOLS).toEqual(expect.arrayContaining(["machine-pools", "machine-pool-without-machines", "no-status"]));
+    expect(WITH_POOLS).toEqual(
+      expect.arrayContaining(["machine-pools", "machine-pool-without-machines", "machine-pool-states", "no-status"]),
+    );
+
+    const withoutConfig: string[] = [];
 
     for (const state of WITH_POOLS) {
       for (const each of fixtureSet(state).filter((object) => object.kind === "MachinePool") as KubeObjectData[]) {
         const references = machinePoolObjectReferencesOf(each);
 
-        // The pools of the fixtures name a KubeadmConfig, which the tree alone lists.
-        expect(templateReferencesOf(each).map(({ reference }) => reference.kind)).toContain("KubeadmConfig");
+        // The pools of the fixtures name a KubeadmConfig, which the tree alone lists, but the one whose bootstrap data the
+        // user gave.
+        if (!templateReferencesOf(each).some(({ reference }) => reference.kind === "KubeadmConfig")) {
+          withoutConfig.push(each.metadata.name);
+        }
         expect(
           references.map(({ reference, field, role }) => [reference.apiGroup, reference.kind, field, role]),
         ).toEqual([
@@ -669,6 +676,7 @@ describe("the references of a MachinePool whose objects its page and its details
         expect(references[0].from).toBe(each);
       }
     }
+    expect(withoutConfig).toEqual(["freelens-capi-pool-states-provisioning"]);
   });
 
   it("keeps the bootstrap config of another provider, with the role of a bootstrap config, after the infrastructure pool (P11, P15)", () => {

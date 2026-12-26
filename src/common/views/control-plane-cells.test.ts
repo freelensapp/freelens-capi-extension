@@ -154,6 +154,9 @@ const LINES: Readonly<Record<string, readonly string[]>> = {
   "kamaji-version-refused": [
     "freelens-capi-kamaji-version-refused | freelens-capi-kamaji-version-refused | KamajiControlPlane | 1/1 | wanted v1.38.0, reported v1.36.4 | Yes | Upgrading, Unknown | Degraded, stale, TenantControlPlaneCreated | Available",
   ],
+  "machine-pool-states": [
+    "freelens-capi-pool-states-xcx9m | freelens-capi-pool-states | KubeadmControlPlane | 0/1, set by the topology of its Cluster | v1.37.0 | Yes | Provisioning | Degraded, MachinesReady | Available",
+  ],
   "machine-pool-without-machines": [
     "freelens-capi-pool-without-machines-xcx9m | freelens-capi-pool-without-machines | KubeadmControlPlane | 0/1, set by the topology of its Cluster | v1.37.0 | Yes | Provisioning | Degraded, MachinesReady | Available",
   ],
