@@ -10,6 +10,7 @@ import type {
   MachineReadinessGate,
   MachineTaint,
   ObjectMeta,
+  UnhealthyExpression,
   UnhealthyMachineCondition,
   UnhealthyNodeCondition,
   V1Beta1Condition,
@@ -18,6 +19,7 @@ import type {
   ClusterClassDeprecatedStatus,
   ClusterClassSpec,
   ClusterClassStatus,
+  ClusterClassTemplate,
   ClusterClassTemplateReference,
   ClusterClassUpgrade,
   ClusterClassUpgradeExternal,
@@ -107,6 +109,10 @@ const reference = fields<ClusterClassTemplateReference>({
   name: needed("string"),
   apiVersion: needed("string"),
 });
+// The inline template of v1.15 (cluster-api-v1.15.1:api/core/v1beta2/clusterclass_types.go:1670-1687), and the two ways
+// in which a part of a class has its template.
+const inline = fields<ClusterClassTemplate>({ apiVersion: needed("string"), kind: needed("string") });
+const template = { templateRef: optional(reference), template: optional(inline) };
 const metadata = fields<ObjectMeta>({
   labels: optional({ map: "string" }),
   annotations: optional({ map: "string" }),
@@ -136,6 +142,8 @@ const machineConditions = listOf(
     timeoutSeconds: needed("number"),
   }),
 );
+// The expressions of v1.15 (cluster-api-v1.15.1:api/core/v1beta2/machinehealthcheck_types.go:283-319).
+const expressions = listOf(fields<UnhealthyExpression>({ expression: needed("string"), message: needed("string") }));
 const remediationTemplate = fields<MachineHealthCheckRemediationTemplateReference>({
   kind: needed("string"),
   name: needed("string"),
@@ -143,16 +151,14 @@ const remediationTemplate = fields<MachineHealthCheckRemediationTemplateReferenc
 });
 
 const infrastructure = fields<InfrastructureClass>({
-  templateRef: needed(reference),
+  ...template,
   naming: optional(fields<InfrastructureClassNamingSpec>({ template: optional("string") })),
 });
 
 const controlPlane = fields<ControlPlaneClass>({
   metadata: optional(metadata),
-  templateRef: needed(reference),
-  machineInfrastructure: optional(
-    fields<ControlPlaneClassMachineInfrastructureTemplate>({ templateRef: needed(reference) }),
-  ),
+  ...template,
+  machineInfrastructure: optional(fields<ControlPlaneClassMachineInfrastructureTemplate>(template)),
   healthCheck: optional(
     fields<ControlPlaneClassHealthCheck>({
       checks: optional(
@@ -160,6 +166,7 @@ const controlPlane = fields<ControlPlaneClass>({
           nodeStartupTimeoutSeconds: optional("number"),
           unhealthyNodeConditions: optional(nodeConditions),
           unhealthyMachineConditions: optional(machineConditions),
+          unhealthyExpressions: optional(expressions),
         }),
       ),
       remediation: optional(
@@ -190,8 +197,8 @@ const controlPlane = fields<ControlPlaneClass>({
 const deploymentClass = fields<MachineDeploymentClass>({
   metadata: optional(metadata),
   class: needed("string"),
-  bootstrap: needed(fields<MachineDeploymentClassBootstrapTemplate>({ templateRef: needed(reference) })),
-  infrastructure: needed(fields<MachineDeploymentClassInfrastructureTemplate>({ templateRef: needed(reference) })),
+  bootstrap: needed(fields<MachineDeploymentClassBootstrapTemplate>(template)),
+  infrastructure: needed(fields<MachineDeploymentClassInfrastructureTemplate>(template)),
   healthCheck: optional(
     fields<MachineDeploymentClassHealthCheck>({
       checks: optional(
@@ -199,6 +206,7 @@ const deploymentClass = fields<MachineDeploymentClass>({
           nodeStartupTimeoutSeconds: optional("number"),
           unhealthyNodeConditions: optional(nodeConditions),
           unhealthyMachineConditions: optional(machineConditions),
+          unhealthyExpressions: optional(expressions),
         }),
       ),
       remediation: optional(
@@ -248,8 +256,8 @@ const deploymentClass = fields<MachineDeploymentClass>({
 const poolClass = fields<MachinePoolClass>({
   metadata: optional(metadata),
   class: needed("string"),
-  bootstrap: needed(fields<MachinePoolClassBootstrapTemplate>({ templateRef: needed(reference) })),
-  infrastructure: needed(fields<MachinePoolClassInfrastructureTemplate>({ templateRef: needed(reference) })),
+  bootstrap: needed(fields<MachinePoolClassBootstrapTemplate>(template)),
+  infrastructure: needed(fields<MachinePoolClassInfrastructureTemplate>(template)),
   failureDomains: optional(listOf("string")),
   naming: optional(fields<MachinePoolClassNamingSpec>({ template: optional("string") })),
   deletion: optional(
@@ -413,10 +421,10 @@ describe("the types of a ClusterClass", () => {
     expect(full.spec.kubernetesVersions).toEqual(["v1.35.2", "v1.36.4", "v1.37.0"]);
     expect(upgrade?.external?.generateUpgradePlanExtension).toBe("generate-upgrade-plan.test-environment");
     expect(availabilityGates).toEqual([{ conditionType: "example.com/BackupsReady", polarity: "Positive" }]);
-    expect(cluster.templateRef.name).toBe("topology-full-cluster");
+    expect(cluster.templateRef?.name).toBe("topology-full-cluster");
     expect(cluster.naming?.template).toBe("{{ .cluster.name }}-{{ .random }}");
-    expect(plane.templateRef.apiVersion).toBe("controlplane.cluster.x-k8s.io/v1beta2");
-    expect(plane.machineInfrastructure?.templateRef.kind).toBe("DevMachineTemplate");
+    expect(plane.templateRef?.apiVersion).toBe("controlplane.cluster.x-k8s.io/v1beta2");
+    expect(plane.machineInfrastructure?.templateRef?.kind).toBe("DevMachineTemplate");
     expect(plane.healthCheck?.remediation?.triggerIf?.unhealthyLessThanOrEqualTo).toBe(1);
     expect(plane.deletion?.nodeDrainTimeoutSeconds).toBe(600);
     expect([first.class, second.class, pool.class]).toEqual(["default-worker", "batch-worker", "default-worker"]);
@@ -444,6 +452,35 @@ describe("the types of a ClusterClass", () => {
       "RefVersionsUpToDate",
       "VariablesReconciled",
     ]);
+  });
+
+  it("read what v1.15 adds to a class: the expressions of its health checks, and an inline template, its kind and its version alone, in the place of a reference", () => {
+    const quickStart = ofKind<Fixture>(fixtureSet("machine-pools"), "ClusterClass")[0].spec;
+    const checks = [quickStart.controlPlane, ...(quickStart.workers?.machineDeployments ?? [])].map(
+      ({ healthCheck }) => healthCheck?.checks,
+    );
+
+    expect(checks.map((check) => check?.unhealthyExpressions?.map(({ message }) => message))).toEqual([
+      ["Node is unhealthy", "Machine is unhealthy"],
+      undefined,
+    ]);
+
+    // Every part of a class that has a template, in the one form and in the other.
+    const classWith = (part: Pick<InfrastructureClass, "template" | "templateRef">): ClusterClassSpec => ({
+      infrastructure: part,
+      controlPlane: { ...part, machineInfrastructure: part },
+      workers: {
+        machineDeployments: [{ class: "a", bootstrap: part, infrastructure: part }],
+        machinePools: [{ class: "a", bootstrap: part, infrastructure: part }],
+      },
+    });
+    const { name, ...minimal } = TEMPLATE;
+
+    expect(misfits(classWith(PART), spec, "spec")).toEqual([]);
+    expect(misfits(classWith({ template: minimal }), spec, "spec")).toEqual([]);
+    expect(misfits(classWith({ template: { ...minimal, name } as ClusterClassTemplate }), spec, "spec")).toHaveLength(
+      7,
+    );
   });
 
   it("reads a field that the types do not declare, a required one missing, and a value of another kind as misfits", () => {

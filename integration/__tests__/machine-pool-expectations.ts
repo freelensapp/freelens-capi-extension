@@ -13,8 +13,8 @@ export const MACHINE_POOL_STATES = {
   state: "machine-pool-states",
   namespace: "freelens-capi-pool-states",
   cluster: "freelens-capi-pool-states",
-  controlPlane: "freelens-capi-pool-states-xcx9m",
-  controlPlaneMachine: "freelens-capi-pool-states-xcx9m-m5lvm",
+  controlPlane: "freelens-capi-pool-states-ft5nz",
+  controlPlaneMachine: "freelens-capi-pool-states-ft5nz-q58rs",
   pools: {
     // Scales up, 3 of 5, "set by the topology of its Cluster".
     scalingUp: "freelens-capi-pool-states-scaling-up-k7v2m",
@@ -64,7 +64,7 @@ const NO_MACHINES_YET =
 export const EXPECTED_MACHINE_POOLS: Readonly<Record<string, readonly ExpectedMachinePool[]>> = {
   "machine-pools": [
     {
-      name: "freelens-capi-machine-pools-mp-0-s48vb",
+      name: "freelens-capi-machine-pools-mp-0-th24z",
       replicas: "0/1",
       nodes: "1",
       version: "v1.37.0",
@@ -164,7 +164,7 @@ export const EXPECTED_MACHINE_POOLS: Readonly<Record<string, readonly ExpectedMa
   ],
   "machine-pool-without-machines": [
     {
-      name: "freelens-capi-pool-without-machines-mp-0-s48vb",
+      name: "freelens-capi-pool-without-machines-mp-0-th24z",
       replicas: "1/1",
       nodes: "1",
       version: "v1.37.0",
@@ -188,7 +188,7 @@ export const EXPECTED_MACHINE_POOLS: Readonly<Record<string, readonly ExpectedMa
 
 /** Every pool of the fixtures, each `<namespace>/<name>`, in the default order of the list (P13). */
 export const MACHINE_POOLS_ORDER: readonly string[] = [
-  "freelens-capi-machine-pools/freelens-capi-machine-pools-mp-0-s48vb",
+  "freelens-capi-machine-pools/freelens-capi-machine-pools-mp-0-th24z",
   "freelens-capi-no-status/freelens-capi-no-status-mp-0",
   `${MACHINE_POOL_STATES.namespace}/${MACHINE_POOL_STATES.pools.autoscaled}`,
   `${MACHINE_POOL_STATES.namespace}/${MACHINE_POOL_STATES.pools.many}`,
@@ -198,7 +198,7 @@ export const MACHINE_POOLS_ORDER: readonly string[] = [
   `${MACHINE_POOL_STATES.namespace}/${MACHINE_POOL_STATES.pools.deleting}`,
   `${MACHINE_POOL_STATES.namespace}/${MACHINE_POOL_STATES.pools.scalingUp}`,
   `${MACHINE_POOL_STATES.namespace}/${MACHINE_POOL_STATES.pools.twoVersions}`,
-  "freelens-capi-pool-without-machines/freelens-capi-pool-without-machines-mp-0-s48vb",
+  "freelens-capi-pool-without-machines/freelens-capi-pool-without-machines-mp-0-th24z",
   "freelens-capi-topology-states/freelens-capi-topology-states-mp-0-h2sgt",
 ];
 
@@ -232,7 +232,7 @@ const NO_PROVIDER_ID = "No Node references yet. This MachinePool lists no provid
 
 /** The words of the details of each pool that the session opens, by its name. */
 export const EXPECTED_POOL_DETAILS: Readonly<Record<string, ExpectedPoolDetails>> = {
-  "freelens-capi-machine-pools-mp-0-s48vb": {
+  "freelens-capi-machine-pools-mp-0-th24z": {
     counters: ["1 Machine", "1 Machine", "0 Machines", "0 Machines", "1 Machine"],
     setBy: "set by the topology of its Cluster",
     asItWas: false,
@@ -244,7 +244,7 @@ export const EXPECTED_POOL_DETAILS: Readonly<Record<string, ExpectedPoolDetails>
     infrastructureIssues: [],
     deprecatedConditions: ["ReplicasReady: False, WaitingForReplicasReady"],
   },
-  "freelens-capi-pool-without-machines-mp-0-s48vb": {
+  "freelens-capi-pool-without-machines-mp-0-th24z": {
     counters: ["1 replica", "1 replica", "1 replica", "1 replica", "1 replica"],
     setBy: "set by the topology of its Cluster",
     readyNodes: "0 of 1",

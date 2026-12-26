@@ -80,7 +80,7 @@ export const EXPECTED_CHANGES: Readonly<Record<string, ChangeExpectation>> = {
   "kamaji-version-refused": NONE,
   "machine-pool-without-machines": {
     capture: [
-      "freelens-capi-pool-without-machines/freelens-capi-pool-without-machines | Provisioning Progressing | since -77s | progress | KubeadmControlPlane freelens-capi-pool-without-machines-xcx9m",
+      "freelens-capi-pool-without-machines/freelens-capi-pool-without-machines | Provisioning Progressing | since -115s | progress | KubeadmControlPlane freelens-capi-pool-without-machines-ft5nz",
     ],
     past: [],
   },
@@ -89,7 +89,7 @@ export const EXPECTED_CHANGES: Readonly<Record<string, ChangeExpectation>> = {
   // through the pool that has no Node, whose Provisioning has no start.
   "machine-pool-states": {
     capture: [
-      "freelens-capi-pool-states/freelens-capi-pool-states | Provisioning Progressing | since -77s | progress | KubeadmControlPlane freelens-capi-pool-states-xcx9m",
+      "freelens-capi-pool-states/freelens-capi-pool-states | Provisioning Progressing | since -115s | progress | KubeadmControlPlane freelens-capi-pool-states-ft5nz",
       "freelens-capi-pool-states/freelens-capi-pool-states | Upgrading Progressing | since -5s | progress | N/A From its condition TopologyReconciled",
     ],
     past: [
@@ -99,7 +99,7 @@ export const EXPECTED_CHANGES: Readonly<Record<string, ChangeExpectation>> = {
   },
   "machine-pools": {
     capture: [
-      "freelens-capi-machine-pools/freelens-capi-machine-pools | Provisioning Progressing | since -77s | progress | KubeadmControlPlane freelens-capi-machine-pools-xcx9m",
+      "freelens-capi-machine-pools/freelens-capi-machine-pools | Provisioning Progressing | since -115s | progress | KubeadmControlPlane freelens-capi-machine-pools-ft5nz",
     ],
     past: [],
   },

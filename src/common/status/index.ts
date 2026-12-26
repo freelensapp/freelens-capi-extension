@@ -17,6 +17,9 @@
 // `Provider` at `v1alpha3` and the kinds of the operator at `v1alpha2`; an object of a provider is read by the role
 // that the context gives. An object of a kind the model does not know is Unknown, with a note. The model reads no
 // clock and sends no request, keeps no state, and never throws.
+//
+// Beside them, `readyFieldsOf` and `readContractReady` read the field of a contract that says that an object of a
+// provider is ready (P17), for the view that shows it as a fact of the object.
 
 import { CONTRACT_LABELS } from "../parsers/contract-label";
 import { activitiesOf } from "./activity";
@@ -53,8 +56,11 @@ import type { RemediationMark } from "./health-checks";
 import type { Tone } from "./tone";
 import type { KubeObjectData, StatusContext } from "./types";
 
+export { readContractReady, readyFieldsOf } from "./contract";
+
 export type { Activities, Activity, ActivityName, ActivityState, ActivityTone, Threshold } from "./activity";
 export type { ConditionsResult, Polarity, Weight, WeightedCondition } from "./conditions";
+export type { ContractReady } from "./contract";
 export type { FreshnessCause, FreshnessMark } from "./freshness";
 export type {
   AppliedToCluster,

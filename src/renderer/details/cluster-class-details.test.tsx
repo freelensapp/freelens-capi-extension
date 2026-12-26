@@ -287,6 +287,20 @@ describe("the sections of the details of a ClusterClass (SPEC-0012, The details 
     expect(Common.logger.error).not.toHaveBeenCalled();
   });
 
+  it("say how many expressions a health check has, after its conditions, and neither an expression nor its message", () => {
+    const quickStart = named(fixtureSet("machine-pools") as unknown as Writable[], "ClusterClass");
+    const { healthCheck } = quickStart.spec.controlPlane;
+
+    page((clusterClass) => {
+      clusterClass.spec.controlPlane.healthCheck = healthCheck;
+    });
+    expect(rows("controlPlane").at(-1)).toBe("Health check: Node conditions: 0Machine conditions: 0Expressions: 2");
+    for (const { expression, message } of healthCheck.checks.unhealthyExpressions) {
+      expect(document.body.textContent).not.toContain(message);
+      expect(document.body.textContent).not.toContain(expression);
+    }
+  });
+
   it("show one group of rows for each class of workers, titled by its kind and its name, with the rows that the type of its kind can have", () => {
     page();
 

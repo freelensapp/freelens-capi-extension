@@ -332,6 +332,7 @@ export const CLUSTER_CLASS_DETAIL_WORDS = {
   nodeStartupTimeout: "Node startup timeout",
   nodeConditions: "Node conditions",
   machineConditions: "Machine conditions",
+  expressions: "Expressions",
   trigger: "Trigger",
   maxInFlight: "maxInFlight",
   remediationTemplate: "Remediation template",

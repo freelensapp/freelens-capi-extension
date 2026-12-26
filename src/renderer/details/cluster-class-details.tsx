@@ -393,6 +393,7 @@ function HealthCheckRow({
       {startup === undefined ? null : <div>{`${WORDS.nodeStartupTimeout}: ${duration(startup * 1000)}`}</div>}
       <div>{`${WORDS.nodeConditions}: ${healthCheck.nodeConditions}`}</div>
       <div>{`${WORDS.machineConditions}: ${healthCheck.machineConditions}`}</div>
+      {healthCheck.expressions === 0 ? null : <div>{`${WORDS.expressions}: ${healthCheck.expressions}`}</div>}
       {trigger.length === 0 ? null : <div>{`${WORDS.trigger}: ${trigger.join(", ")}`}</div>}
       {maxInFlight === undefined ? null : <div>{`${WORDS.maxInFlight}: ${maxInFlight}`}</div>}
       {remediation === undefined ? null : (
