@@ -162,10 +162,11 @@ const DrawerBody = observer(({ address, contentOf, namespace, name, source, host
       // the infrastructure machines among them, whose items the sections read as they render (SPEC-0005, P6). Not the
       // KubeadmConfigs of its model: the section Bootstrap opens a KubeadmConfig at its node with no read of it
       // (decided by the maintainer on 2026-12-08). Those of a MachinePool take the same, the infrastructure pools among
-      // the kinds; the mark and the issues of its KubeadmConfig are those of its node (SPEC-0010, P1, P11).
-      const { machine, machinePool } = content.details;
+      // the kinds; the mark and the issues of its KubeadmConfig are those of its node (SPEC-0010, P1, P11). Those of a
+      // KubeadmControlPlane take them too, the template of its infrastructure machines among the kinds (SPEC-0011, P5).
+      const { machine, machinePool, controlPlane } = content.details;
       const shared =
-        machine === undefined && machinePool === undefined
+        machine === undefined && machinePool === undefined && controlPlane === undefined
           ? undefined
           : { index: source.index(), objects: source.objects().tree?.providers };
 
@@ -177,6 +178,7 @@ const DrawerBody = observer(({ address, contentOf, namespace, name, source, host
           providers={{ lines: providersLines(providers), readOnce: readOnceAt(providers) }}
           machine={machine === undefined ? undefined : shared}
           machinePool={machinePool === undefined ? undefined : shared}
+          controlPlane={controlPlane === undefined ? undefined : shared}
         />
       );
     }

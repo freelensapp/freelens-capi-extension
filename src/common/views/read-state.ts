@@ -157,6 +157,9 @@ export type KindFeeds =
   // name the control planes of the other providers, which are rows for that alone, and are the `cluster` of the model
   // of every row and the target of the link of the Cluster column.
   | "control-plane-clusters"
+  // The templates of the infrastructure machines that the KubeadmControlPlanes of that page name (SPEC-0011, "The
+  // reads"): no model takes them, and no cell of the list shows one; the section Template of the details links one.
+  | "control-plane-templates"
   // The KubeadmControlPlanes of that page, each of which is a row, whether a Cluster names it or not (SPEC-0011, P1).
   | "kubeadm-control-planes"
   // The control planes of the other providers, which are the rows of that page that a Cluster names (SPEC-0011, P1).
@@ -666,6 +669,7 @@ const FEEDS_WORDS: Record<
     | "pool-configs"
     | "deployment-templates"
     | "control-plane-clusters"
+    | "control-plane-templates"
     | "kubeadm-control-planes"
     | "provider-control-planes"
     | "class-clusters"
@@ -705,7 +709,8 @@ const FEEDS_WORDS: Record<
 // names one show, its text with why, as a reference to an object that was not read (SPEC-0010, P11; SPEC-0004, P18).
 // The three kinds of the page of the control planes give it its rows: the notice of one says which rows the list goes
 // without, and that of the Clusters what the Cluster column of the others is then (SPEC-0011, "The states that are not
-// the happy one", Restricted; P2).
+// the happy one", Restricted; P2). The templates that its KubeadmControlPlanes name leave nothing out of it, since no
+// cell of it shows one (SPEC-0011, "The reads").
 function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
   switch (feeds) {
     case "rows":
@@ -716,6 +721,7 @@ function whatItLeavesOut(feeds: KindFeeds, noun: string): string {
     case "machine-objects":
     case "machine-no-section":
     case "deployment-templates":
+    case "control-plane-templates":
       return "";
     case "infrastructure":
       return `Until they can be read, the details of the ${noun} of those namespaces show their infrastructure cluster as text, with no health.`;

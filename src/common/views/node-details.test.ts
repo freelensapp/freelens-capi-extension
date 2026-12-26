@@ -18,6 +18,7 @@ import {
   machinePoolRowOf,
   StatusMemo,
 } from "./context";
+import { replicasSetBy } from "./control-plane-cells";
 import { machineKindOf } from "./machine-pool-cells";
 import {
   clusterClassStatusSection,
@@ -32,9 +33,10 @@ import {
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { TreeSourceOptions } from "../../../test/tree-sources";
 import type { ClusterClassObject, KubeObjectData, MachineDeploymentObject, MachinePoolObject } from "../status/index";
+import type { MessageLineView } from "./cluster-details";
 import type { ClusterTree, NodeStatus, ObjectNode, ReferenceNode } from "./cluster-tree";
-import type { ContextObjects, ControlPlaneRow, MachineDeploymentRow } from "./context";
-import type { Fact, MachinePoolOfNode, NodeDetails } from "./node-details";
+import type { ContextObjects, ControlPlaneRow, ListedControlPlane, MachineDeploymentRow } from "./context";
+import type { ControlPlaneOfNode, Fact, MachinePoolOfNode, NodeDetails } from "./node-details";
 import type { ReadFailure } from "./read-state";
 import type { ResolvedReference } from "./references";
 
@@ -47,7 +49,7 @@ import type { ResolvedReference } from "./references";
 // owner that cannot be read; the annotations of the kinds of P20 without the one that `kubectl apply` writes, whose
 // presence alone they say; and the names of the variables and of the patches of the class, with none of their values.
 // And those of a MachinePool, whose sections are those that every view of one shares (SPEC-0010, P1): what its node
-// gives them, and its Status section. A value that the fixtures do not hold is written by the case into a copy of a
+// gives them, and its Status section; and those of a KubeadmControlPlane, by the same rule (SPEC-0011, P5). A value that the fixtures do not hold is written by the case into a copy of a
 // fixture, which the case says.
 
 interface Writable {
@@ -742,6 +744,99 @@ describe("the node of a MachinePool (SPEC-0010, P1)", () => {
   });
 });
 
+// The node of a KubeadmControlPlane (SPEC-0011, P5), whose sections are those of its page.
+describe("the node of a KubeadmControlPlane (SPEC-0011, P5)", () => {
+  const ID = "controlplane.cluster.x-k8s.io/KubeadmControlPlane/freelens-capi-healthy-d2lgq";
+  const TEMPLATE = "infrastructure.cluster.x-k8s.io/DevMachineTemplate/freelens-capi-healthy-rclml";
+  const controlPlaneOf = (details: NodeDetails): ControlPlaneOfNode => {
+    if (details.controlPlane === undefined) throw new Error("The node has no KubeadmControlPlane");
+    return details.controlPlane;
+  };
+
+  it("gives no facts, and the row that its page builds, from what the tree read and computed", () => {
+    for (const options of [{}, { pending: ["cluster.x-k8s.io/Machine"] }]) {
+      const source = treeSourceOf(setOf("healthy") as unknown as KubeObjectData[], options);
+      const index = indexContext({ ...source.objects, clusters: source.clusters });
+      const [listed] = listedControlPlanesOf(index);
+      const view = stateView("healthy", options);
+      const details = detailsOf(view, ID);
+      const { row } = controlPlaneOf(details);
+      const page = controlPlaneRowOf(index, listed, CAPTURE, new StatusMemo());
+
+      expect(sections(details)).toEqual(["metadata", "place", "status", "conditions"]);
+      expect(details.facts).toEqual([]);
+      expect({ ...row, inputs: undefined }).toEqual({ ...page, inputs: undefined });
+      expect(row.pending).toBe("pending" in options);
+      expect(row.status).toBe(view.statuses.get(ID)?.status);
+      expect(row.cluster).toMatchObject({ state: "named", object: { metadata: { name: HEALTHY } } });
+    }
+  });
+
+  it("has no Cluster for a control plane that the tree holds by its label and that no Cluster names, as on its page (P2)", () => {
+    // healthy, with a second KubeadmControlPlane, a copy of its own under a name that no Cluster names.
+    const objects = setOf("healthy");
+    const unnamed = structuredClone(named(objects, "KubeadmControlPlane"));
+
+    unnamed.metadata.name = "unnamed-plane";
+    objects.push(unnamed);
+
+    const source = treeSourceOf(objects as unknown as KubeObjectData[]);
+    const index = indexContext({ ...source.objects, clusters: source.clusters });
+    const listed = listedControlPlanesOf(index).find(({ object }) => object.metadata.name === "unnamed-plane");
+    const page = controlPlaneRowOf(index, listed as ListedControlPlane, CAPTURE, new StatusMemo());
+    const view = viewOf(objects, HEALTHY);
+    const { row } = controlPlaneOf(detailsOf(view, "controlplane.cluster.x-k8s.io/KubeadmControlPlane/unnamed-plane"));
+
+    expect(row.cluster).toEqual({ state: "unnamed", label: HEALTHY });
+    expect(row.cluster).toEqual(page.cluster);
+    expect(replicasSetBy(row).answers.map(({ text }) => text)).toEqual(["Not read."]);
+    expect(replicasSetBy(row)).toEqual(replicasSetBy(page));
+    expect(controlPlaneOf(detailsOf(view, ID)).row.cluster.state).toBe("named");
+  });
+
+  it("says which inputs of the model the tree gave it", () => {
+    const given = { cluster: "given", machines: "given", healthChecks: "given", controllers: "not-read" };
+    const inputsOf = (options?: TreeSourceOptions) =>
+      controlPlaneOf(detailsOf(stateView("healthy", options), ID)).row.inputs;
+
+    expect(inputsOf()).toEqual(given);
+    expect(inputsOf({ providers: providersOf(source("deployments", [])) })).toEqual({ ...given, controllers: "given" });
+    expect(inputsOf({ failures: { "cluster.x-k8s.io/Machine": [REFUSED] } })).toEqual({
+      ...given,
+      machines: "not-read",
+    });
+  });
+
+  it("holds the node of the template of its infrastructure machines, read or not, and none where it names none", () => {
+    const refused = { failures: { "infrastructure.cluster.x-k8s.io/DevMachineTemplate": [REFUSED] } };
+    const objects = setOf("healthy");
+
+    delete named(objects, "KubeadmControlPlane").spec.machineTemplate.spec.infrastructureRef;
+    expect(controlPlaneOf(detailsOf(stateView("healthy"), ID)).references).toEqual({ infrastructure: TEMPLATE });
+    expect(controlPlaneOf(detailsOf(stateView("healthy", refused), ID)).references).toEqual({
+      infrastructure: TEMPLATE,
+    });
+    expect(controlPlaneOf(detailsOf(viewOf(objects, HEALTHY), ID)).references).toEqual({ infrastructure: undefined });
+  });
+
+  it("is that of a KubeadmControlPlane that the tree evaluated alone: no other kind has it, nor one that is not evaluated yet", () => {
+    const view = stateView("healthy");
+    const kamaji = detailsOf(
+      stateView("kamaji-healthy"),
+      "controlplane.cluster.x-k8s.io/KamajiControlPlane/freelens-capi-kamaji-healthy",
+    );
+    const waiting = nodeDetailsOf(view.tree, view.tree.nodes.get(ID) as ObjectNode, {
+      status: undefined,
+      conditions: undefined,
+    });
+
+    expect(kamaji.controlPlane).toBeUndefined();
+    expect(kamaji.facts.length).toBeGreaterThan(0);
+    expect(detailsOf(view, machine(WORKER)).controlPlane).toBeUndefined();
+    expect([waiting.controlPlane, waiting.facts, waiting.loading]).toEqual([undefined, [], true]);
+  });
+});
+
 describe("the status of a node (P17)", () => {
   it("shows the phase with its remark for a Machine and a MachinePool, and with none for a MachineDeployment", () => {
     const view = stateView("machine-pools");
@@ -790,41 +885,36 @@ describe("the status of a node (P17)", () => {
 describe("the facts of each kind (P17)", () => {
   const view = stateView("healthy");
 
-  it("of a control plane, a MachineDeployment and a MachineSet: every counter with its unit, the version, and the templates as links", () => {
-    const controlPlane = detailsOf(
-      view,
-      "controlplane.cluster.x-k8s.io/KubeadmControlPlane/freelens-capi-healthy-d2lgq",
-    );
+  it("of a MachineDeployment and a MachineSet: every counter with its unit, the version, and the templates as links", () => {
     const deployment = detailsOf(view, "cluster.x-k8s.io/MachineDeployment/freelens-capi-healthy-md-0-m9x7h");
 
-    expect(factOf(controlPlane, "Machines")).toEqual({
+    expect(factOf(deployment, "Machines")).toEqual({
       name: "Machines",
       form: "counters",
       counters: [
-        { label: "desired Machines", count: 1 },
-        { label: "current Machines", count: 1 },
-        { label: "ready Machines", count: 1 },
-        { label: "available Machines", count: 1 },
-        { label: "up to date Machines", count: 1 },
+        { label: "desired Machines", count: 2 },
+        { label: "current Machines", count: 2 },
+        { label: "ready Machines", count: 2 },
+        { label: "available Machines", count: 2 },
+        { label: "up to date Machines", count: 2 },
       ],
       unit: "Machines",
     });
-    expect(factOf(controlPlane, "Version")).toMatchObject({ text: "v1.37.0" });
-    expect(factOf(controlPlane, "Templates")).toEqual({
+    expect(factOf(deployment, "Version")).toMatchObject({ text: "v1.37.0" });
+    expect(factOf(deployment, "Templates")).toEqual({
       name: "Templates",
       form: "links",
       links: [
         {
-          node: "infrastructure.cluster.x-k8s.io/DevMachineTemplate/freelens-capi-healthy-rclml",
-          text: "DevMachineTemplate freelens-capi-healthy-rclml",
-          field: "spec.machineTemplate.spec.infrastructureRef",
+          node: "infrastructure.cluster.x-k8s.io/DevMachineTemplate/freelens-capi-healthy-md-0-xp9c7",
+          text: "DevMachineTemplate freelens-capi-healthy-md-0-xp9c7",
+          field: "spec.template.spec.infrastructureRef",
         },
-      ],
-    });
-    expect(factOf(deployment, "Templates")).toMatchObject({
-      links: [
-        { text: "DevMachineTemplate freelens-capi-healthy-md-0-xp9c7" },
-        { text: "KubeadmConfigTemplate freelens-capi-healthy-md-0-2wh2v" },
+        {
+          node: "bootstrap.cluster.x-k8s.io/KubeadmConfigTemplate/freelens-capi-healthy-md-0-2wh2v",
+          text: "KubeadmConfigTemplate freelens-capi-healthy-md-0-2wh2v",
+          field: "spec.template.spec.bootstrap.configRef",
+        },
       ],
     });
     // The MachineSet names the same templates, which sit under the MachineDeployment: its details link to their rows.
@@ -1018,21 +1108,6 @@ describe("the facts of each kind (P17)", () => {
 
     expect(node?.form === "object" ? node.role : undefined).toBe("control-plane");
     expect(factOf(detailsOf(view, id), "Tenant")).toBeUndefined();
-  });
-
-  it("of the KubeadmControlPlane of healthy: the version of its Machines from its status.version, and no row Versions (SPEC-0028, P11)", () => {
-    const details = detailsOf(
-      stateView("healthy"),
-      "controlplane.cluster.x-k8s.io/KubeadmControlPlane/freelens-capi-healthy-d2lgq",
-    );
-
-    expect(factOf(details, "Version of its Machines")).toEqual({
-      name: "Version of its Machines",
-      form: "text",
-      text: "v1.37.0",
-    });
-    expect(factOf(details, "Versions")).toBeUndefined();
-    expect(details.facts.some((fact) => "deprecated" in fact && fact.deprecated === true)).toBe(false);
   });
 
   it("of a control plane of a provider that writes status.versions: each version with its count in replicas, oldest first, under the name of that field and with no label (SPEC-0028, P11)", () => {
@@ -1456,6 +1531,116 @@ describe("the Status section of a control plane, from its row (SPEC-0011, The de
     expect(pauses()).toEqual([["Paused", "own"]]);
   });
 
+  describe("what the project writes of an activity, of a KubeadmControlPlane alone", () => {
+    const textsOf = (lines: readonly MessageLineView[] = []): string[] =>
+      lines.flatMap(({ text, children }) => [text, ...textsOf(children)]);
+    const PAUSED = "Nothing of this control plane is reconciled meanwhile, its scale and its remediation included.";
+    // Each activity of the control plane of the objects, with its lines and its remark.
+    const wordsOf = (objects: readonly unknown[]) =>
+      controlPlaneStatusSection(rowOf(objects)).activities.map(({ name, lines, remark }) => [
+        name,
+        textsOf(lines),
+        remark,
+      ]);
+
+    it.each([
+      ["RollingOut", "Rolling out"],
+      ["ScalingUp", "Scaling up"],
+      ["ScalingDown", "Scaling down"],
+      ["Remediating", "Remediating"],
+    ])("nests the message of %s, one line under another, and nothing for one that has none", (type, name) => {
+      const written = (message: string) =>
+        (fixtureSet("healthy") as KubeObject[]).map((object) =>
+          object.kind === "KubeadmControlPlane"
+            ? withCondition(object, type, { status: "True", reason: type, message })
+            : object,
+        );
+
+      expect(wordsOf(written("The first line\n* the second"))).toEqual([
+        [name, ["The first line", "the second"], undefined],
+      ]);
+      expect(controlPlaneStatusSection(rowOf(written(""))).activities[0]).not.toHaveProperty("lines");
+    });
+
+    it("gives each activity of control-plane-remediating its own message", () => {
+      const words = wordsOf(setOf("control-plane-remediating"));
+
+      expect(words.map(([name, lines]) => [name, lines?.[0]])).toEqual([
+        ["Provisioning", undefined],
+        ["Rolling out", "Rolling out 2 not up-to-date replicas"],
+        ["Remediating", expect.stringContaining("can't remediate this machine")],
+      ]);
+    });
+
+    it("says of a pause its form as written and that nothing is reconciled, also before its condition is written", () => {
+      const annotated = setOf("healthy");
+
+      named(annotated, "KubeadmControlPlane").metadata.annotations = { "cluster.x-k8s.io/paused": "" };
+      expect(wordsOf(setOf("paused"))).toEqual([["Paused", ["Cluster spec.paused is set to true"], PAUSED]]);
+      expect(wordsOf(annotated)).toEqual([["Paused", [], PAUSED]]);
+    });
+
+    it("adds nothing to a deletion, whose stage says what it waits for", () => {
+      const objects = (fixtureSet("healthy") as KubeObject[]).map((object) =>
+        object.kind === "KubeadmControlPlane"
+          ? withCondition(withMetadata(object, { deletionTimestamp: at(-30) }), "Deleting", {
+              status: "True",
+              reason: "WaitingForWorkersDeletion",
+              message: "Some workers are there",
+            })
+          : object,
+      );
+      const [activity] = controlPlaneStatusSection(rowOf(objects)).activities;
+
+      expect(textsOf(activity.stage?.lines)).toEqual(["Some workers are there"]);
+      expect(activity).not.toHaveProperty("lines");
+      expect(activity).not.toHaveProperty("remark");
+    });
+
+    // The Cluster of a set with a workload cluster that cannot be reached, written by the case.
+    const unreachable = (state: string) =>
+      (fixtureSet(state) as KubeObject[]).map((object) =>
+        object.kind === "Cluster"
+          ? withCondition(
+              withCondition(object, "RemoteConnectionProbe", { status: "False", reason: "ProbeFailed" }),
+              "ControlPlaneInitialized",
+              { status: "True", reason: "Initialized" },
+            )
+          : object,
+      );
+
+    it("says that the checks keep their last value while the workload cluster cannot be reached, and only then", () => {
+      const section = controlPlaneStatusSection(rowOf(unreachable("healthy")));
+
+      expect(section.health.stale.map(({ cause }) => cause)).toEqual(["Workload cluster unreachable"]);
+      expect(section.unreachable).toBe(
+        "The checks of etcd and of the components keep their last value for the grace period of the controller.",
+      );
+      // Another mark of freshness, that of a pause, is not it.
+      const paused = controlPlaneStatusSection(rowOf(setOf("paused")));
+
+      expect(paused.health.stale.map(({ cause }) => cause)).toEqual(["Paused"]);
+      expect(paused).not.toHaveProperty("unreachable");
+    });
+
+    it("says none of the three of a control plane of another provider", () => {
+      const objects = unreachable("kamaji-healthy");
+
+      named(objects as unknown as Writable[], "Cluster").spec = {
+        ...named(objects as unknown as Writable[], "Cluster").spec,
+        paused: true,
+      };
+
+      const section = controlPlaneStatusSection(rowOf(objects));
+
+      expect(section.health.stale.map(({ cause }) => cause)).toContain("Workload cluster unreachable");
+      expect(section.activities.map(({ name }) => name)).toEqual(["Paused"]);
+      expect(section).not.toHaveProperty("unreachable");
+      expect(section.activities[0]).not.toHaveProperty("lines");
+      expect(section.activities[0]).not.toHaveProperty("remark");
+    });
+  });
+
   it("says that Available is not written yet for that of no-status, with no summary", () => {
     const section = controlPlaneStatusSection(rowOf(setOf("no-status")));
 
@@ -1469,10 +1654,17 @@ describe("the Status section of a control plane, from its row (SPEC-0011, The de
       const row = rowOf(setOf(state));
       // The read of the providers of both sources: read, with no Deployment.
       const view = stateView(state, { providers: READ_NO_DEPLOYMENT });
-      const node = detailsOf(view, `${row.group}/${row.kind}/${row.object.metadata.name}`).status;
+      const { status: node, controlPlane } = detailsOf(view, `${row.group}/${row.kind}/${row.object.metadata.name}`);
       const section = controlPlaneStatusSection(row);
 
       expect(node).toBeDefined();
+      // The details of the node of a KubeadmControlPlane show the section of its row, the same one (P5).
+      if (controlPlane !== undefined) {
+        expect(row.kind).toBe("KubeadmControlPlane");
+        expect(controlPlaneStatusSection(controlPlane.row)).toEqual(section);
+        return;
+      }
+      expect(row.kind).toBe("KamajiControlPlane");
       expect({ ...section, restsOn: undefined, summary: undefined }).toEqual({
         ...node,
         restsOn: undefined,

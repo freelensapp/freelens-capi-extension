@@ -72,17 +72,20 @@ import {
 import { ObjectEvents } from "./events-section";
 import { NodeStatusView } from "./node-status";
 import {
+  ClusterValue,
   CopyButton,
+  clusterOwnerNameOf,
   Disclosure,
+  DoorButton,
   duration,
   MetadataView,
   ReferenceSectionView,
   Refusal,
   useClock,
 } from "./reference-sections";
-import { ReplicasSectionView, TemplateSectionView, VersionsSectionView, Words } from "./replica-sections";
+import { ReplicasSectionView, TemplateSectionView, TopologyItem, VersionsSectionView, Words } from "./replica-sections";
 
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement } from "react";
 
 import type { MachinePoolObject } from "../../common/status/index";
 import type { ReadFailureView } from "../../common/views/cluster-details";
@@ -97,13 +100,12 @@ import type {
 } from "../../common/views/machine-pool-details";
 import type { MachinePoolOfNode } from "../../common/views/node-details";
 import type { ReferenceResult, ReferenceSection } from "../../common/views/reference-sections";
-import type { TopologyRow } from "../../common/views/replica-sections";
 import type { MachinePool } from "../api/machine-pool/machine-pool-v1beta2";
 import type { ClusterSource } from "../reads/cluster-source";
 import type { MessageLinks, ViewHost } from "./cluster-details-v1beta2";
 import type { TreeMachineContext } from "./machine-details";
 import type { ProvidersOfNode } from "./node-status";
-import type { DetailsKind, OwnerReference } from "./reference-sections";
+import type { DetailsKind } from "./reference-sections";
 import type { ReplicasTarget } from "./replica-sections";
 
 const {
@@ -153,70 +155,21 @@ export interface MachinePoolLinks {
   };
 }
 
-function DoorButton({ door, children }: { door: Door; children: ReactNode }) {
-  return (
-    <TextButton onOpen={door.open} opens={door.opens}>
-      {children}
-    </TextButton>
-  );
-}
-
 // Place ("The details", 3)
-
-// The Cluster of the pool, a button, when the view read it; else text with why, as the details of a Machine say it
-// (SPEC-0004, P18; SPEC-0005, P12).
-function ClusterValue({
-  cluster,
-  row,
-  links,
-}: {
-  cluster: MachinePoolPlace["cluster"];
-  row: MachinePoolRow;
-  links: MachinePoolLinks;
-}) {
-  // The words of the Cluster column of the list.
-  const cell = clusterCell(row);
-
-  if (typeof cluster.read === "object") {
-    return <DoorButton door={links.cluster(cluster.namespace, cluster.name)}>{cluster.name}</DoorButton>;
-  }
-  if (cluster.read === "pending") {
-    return (
-      <>
-        {`${cell.text} `}
-        <Pending />
-      </>
-    );
-  }
-  return (
-    <>
-      {cell.text}
-      <p className={styles.remark} data-testid={`${TEST_IDS}-place-cluster-unread`}>
-        {cluster.read === "not-found" ? (cell.tooltip ?? "") : `Not read. ${cell.tooltip ?? ""}`}
-      </p>
-      <Refusal messages={cluster.messages} permission={cluster.permission} of={OF_MACHINE_POOL} />
-    </>
-  );
-}
-
-// Whether a topology owns the pool, the row of Place that every view shows: after the Cluster, or, in the tree, after
-// the rows of the place of the node (P1).
-function TopologyItem({ topology }: { topology: TopologyRow }) {
-  return (
-    <DrawerItem name="Topology" data-testid={`${TEST_IDS}-place-topology`}>
-      <Words text={topology.text} lines={topology.tooltip === undefined ? [] : [topology.tooltip]} />
-    </DrawerItem>
-  );
-}
 
 function PlaceView({ place, row, links }: { place: MachinePoolPlace; row: MachinePoolRow; links: MachinePoolLinks }) {
   return (
     <div data-testid={`${TEST_IDS}-section-place`}>
       <DrawerTitle>Place</DrawerTitle>
       <DrawerItem name="Cluster" data-testid={`${TEST_IDS}-place-cluster`}>
-        <ClusterValue cluster={place.cluster} row={row} links={links} />
+        <ClusterValue
+          cluster={place.cluster}
+          cell={clusterCell(row)}
+          door={links.cluster(place.cluster.namespace, place.cluster.name)}
+          of={OF_MACHINE_POOL}
+        />
       </DrawerItem>
-      <TopologyItem topology={place.topology} />
+      <TopologyItem topology={place.topology} testIds={TEST_IDS} />
     </div>
   );
 }
@@ -688,7 +641,7 @@ export const NodeMachinePoolSections = observer(
     return (
       <>
         <Section resetKey={versionOf(row.pool)}>
-          <TopologyItem topology={details.place.topology} />
+          <TopologyItem topology={details.place.topology} testIds={TEST_IDS} />
         </Section>
         <MachinePoolSections details={details} row={row} links={poolLinks} place={false} providers={providers} />
       </>
@@ -714,23 +667,6 @@ export interface MachinePoolViewProps {
   // The metadata of the host, which the details of the extension show and the panel leaves to the host (SPEC-0004,
   // P16, P32); and with them the events of the MachinePool, for the same reason (SPEC-0017, P7).
   readonly metadata: boolean;
-}
-
-// The name of an owner in the metadata of the host: the Cluster of the pool, a link to its details when the view read
-// it, and any other text ("The details", 1; SPEC-0004, P6, P32).
-function ownerNameOf(
-  cluster: MachinePoolPlace["cluster"],
-  links: MachinePoolLinks,
-): (owner: OwnerReference) => ReactNode {
-  return ({ apiVersion, kind, name }) =>
-    typeof cluster.read === "object" &&
-    kind === "Cluster" &&
-    name === cluster.name &&
-    apiVersion.startsWith(`${CORE}/`) ? (
-      <DoorButton door={links.cluster(cluster.namespace, name)}>{name}</DoorButton>
-    ) : (
-      name
-    );
 }
 
 // What a view showed of its MachinePool, kept for one that is not there any more.
@@ -826,7 +762,10 @@ export const MachinePoolView = observer(({ source, namespace, name, host, metada
       ) : null}
       {metadata ? (
         <Section resetKey={resetKey}>
-          <MetadataView object={row.pool as unknown as MachinePool} ownerName={ownerNameOf(cluster, links)} />
+          <MetadataView
+            object={row.pool as unknown as MachinePool}
+            ownerName={clusterOwnerNameOf(cluster, links.cluster(cluster.namespace, cluster.name))}
+          />
         </Section>
       ) : null}
       <MachinePoolSections

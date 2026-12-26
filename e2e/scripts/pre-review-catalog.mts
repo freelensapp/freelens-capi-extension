@@ -534,11 +534,21 @@ export function nodeByRole(rows: readonly TreeRowPlace[], kind: string): string 
 // The parts of the details of a node of the tree, by its kind (P9): the node of the Cluster opens the view of a Cluster
 // in the tree, with its metadata and its status and no row Tree (`ClusterView ... inTree` of
 // `src/renderer/details/tree-details-drawer.tsx`); any other node the details of an object, whose first section is its
-// metadata (`src/renderer/details/object-details.tsx`); and both end with its events (SPEC-0017, P1).
+// metadata (`src/renderer/details/object-details.tsx`), and that of a KubeadmControlPlane also the sections of its page,
+// of which the Template is there for every one, with the row of its kubeadm configuration (SPEC-0011, P4, P5); and all
+// of them end with the events of their object (SPEC-0017, P1).
 export function nodePartsOf(kind: string): readonly Part[] {
-  return kind === "Cluster"
-    ? [{ testId: "capi-details-section-metadata" }, { testId: "capi-details-section-status" }, EVENTS_SECTION]
-    : [{ testId: "capi-node-section-metadata" }, EVENTS_SECTION];
+  if (kind === "Cluster") {
+    return [{ testId: "capi-details-section-metadata" }, { testId: "capi-details-section-status" }, EVENTS_SECTION];
+  }
+  if (kind === "KubeadmControlPlane") {
+    return [
+      { testId: "capi-node-section-metadata" },
+      { testId: "capi-control-plane-section-template" },
+      EVENTS_SECTION,
+    ];
+  }
+  return [{ testId: "capi-node-section-metadata" }, EVENTS_SECTION];
 }
 
 // The details of a node of the tree of a state: the first node of a kind in the order of the tree, or the first node

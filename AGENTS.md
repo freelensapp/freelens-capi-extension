@@ -294,15 +294,18 @@ src/
                                  #   content too (machine-pool-details.tsx) for the same three places (P1), over what
                                  #   they share with those of a Machine, the metadata of the host, a reference, a copy
                                  #   control and a disclosure (reference-sections.tsx), and over the rows that every kind
-                                 #   with a template of Machines has (replica-sections.tsx; SPEC-0010, P2); the frame of
+                                 #   with a template of Machines has (replica-sections.tsx; SPEC-0010, P2); the sections
+                                 #   of a KubeadmControlPlane (control-plane-details.tsx; SPEC-0011, P5), one content for
+                                 #   the drawer of its page and for its node in the tree, over the same rows; the frame of
                                  #   the drawers of the kinds (details-drawer.tsx), and on it the shell of the kinds
                                  #   whose whole details are not there yet, the MachineDeployments (SPEC-0009) and the
                                  #   ClusterClasses (SPEC-0012), from the row of their list alone
                                  #   (kind-details-drawer.tsx), and the drawer of a control plane of any provider
-                                 #   (SPEC-0011), from the row of its list too (control-plane-details-drawer.tsx); how
-                                 #   the drawers close and give the focus back, in one module (drawer-focus.ts); and the
-                                 #   events of the object of a drawer, its last section and the line of its newest
-                                 #   Warning (events-section.tsx; SPEC-0017, P1, P4)
+                                 #   (SPEC-0011), from the row of its list too, with those sections for a
+                                 #   KubeadmControlPlane (control-plane-details-drawer.tsx); how the drawers close and
+                                 #   give the focus back, in one module (drawer-focus.ts); and the events of the object
+                                 #   of a drawer, its last section and the line of its newest Warning
+                                 #   (events-section.tsx; SPEC-0017, P1, P4)
   renderer/reads/                # How a view reads the stores of the host: the adapter of each store, the reads of a
                                  #   mount, the stores of the page, the definitions, the context of the frame, and the
                                  #   stores of its own that a view of one Cluster, of one Machine (SPEC-0008, P7) or of
@@ -343,9 +346,10 @@ src/
                                  #   of the Machines is filtered (owner-address.ts; SPEC-0010, P3), the
                                  #   state and the sections of the details, those of a Machine in machine-details.ts
                                  #   (SPEC-0008, P1, P5, P6), those of a MachinePool in machine-pool-details.ts
-                                 #   (SPEC-0010, P1), the section Topology of a Cluster with the stages of its upgrade
-                                 #   in cluster-topology.ts (SPEC-0012, P11, P12), what a Machine and a MachinePool
-                                 #   share in reference-sections.ts and the rows of
+                                 #   (SPEC-0010, P1), those of a KubeadmControlPlane in control-plane-details.ts
+                                 #   (SPEC-0011, P5), the section Topology of a Cluster with the stages of its upgrade
+                                 #   in cluster-topology.ts (SPEC-0012, P11, P12), what a Machine, a MachinePool and a
+                                 #   KubeadmControlPlane share in reference-sections.ts and the rows of
                                  #   every kind with replicas in replica-sections.ts (SPEC-0010, P2), and the tree of a
                                  #   Cluster, its rows, its
                                  #   address, its cells, its keys, the details of its nodes, the annotations that they
@@ -673,14 +677,17 @@ dependent stores (SPEC-0011, P1). Those stores are the KubeadmControlPlanes,
 when the cluster serves them at `v1beta2`, through their model and with no
 `get` of their definition; the control planes of the other providers that the
 Clusters read name, each kind at the version of its contract through its
-definition; and the Machines and the MachineHealthChecks that the status model
-reads of a control plane. It holds no store of a KubeadmConfig, which the tree
+definition; the Machines and the MachineHealthChecks that the status model
+reads of a control plane; and the templates of the infrastructure machines that
+the KubeadmControlPlanes read name, each kind through its definition too. It
+holds no store of a KubeadmConfig, which the tree
 alone lists, or of a KubeadmControlPlaneTemplate, which no page lists
 (SPEC-0011, P13), also when a Cluster names one of them as its control plane:
 of the kinds of Cluster API it follows the reference to a KubeadmControlPlane
 alone. The cases of its reads prove it, and `src/renderer/read-only.test.ts`
-checks the KubeadmConfigs in the module of the page, in that of its drawer and
-in `controlPlanePageKinds`. It holds the read of the providers. A load of the
+checks the KubeadmConfigs in the module of the page, in that of its drawer, in
+those of the sections of a KubeadmControlPlane and in `controlPlanePageKinds`.
+It holds the read of the providers. A load of the
 Clusters that fails in one namespace holds them back for the status and for the
 Cluster of a row in every namespace of that load, as on every page, while the
 rows, the kinds of the other providers and the details take the Clusters of the
@@ -695,12 +702,14 @@ that give the rows among them (SPEC-0004, P19; SPEC-0011, "Notes and
 deviations"). The list of the KubeadmControlPlanes returns their kubeadm
 configuration in clear, as it has since the page of the Clusters read the kind,
 and no module of the extension reads or declares the field that holds it, which
-the check of Safety asserts (SPEC-0011, P4, "Safety"). Until the third pull
-request of SPEC-0011 the details of a control plane are a drawer with the
-metadata of the host, the Status section of the row of the page and the events
-of the control plane (SPEC-0017, P1); the page publishes no reads, and until the
-sixth a control plane outside the namespaces of the filter is read by no store
-of its own: its drawer says that its namespace is not selected.
+the check of Safety asserts (SPEC-0011, P4, "Safety"). The details of a
+KubeadmControlPlane are a drawer with the metadata of the host and its sections,
+from the row of the page and its dependent stores, and those of a control plane
+of another provider, until the seventh pull request of SPEC-0011, the metadata
+and the Status section of the row; both have the events of the control plane
+(SPEC-0017, P1). The page publishes no reads, and until the sixth a control
+plane outside the namespaces of the filter is read by no store of its own: its
+drawer says that its namespace is not selected.
 
 The page of the ClusterClasses reads through the stores of the host too, with
 the Clusters as the one dependent store of its list (`clusterClassPageKinds` of
@@ -1063,9 +1072,10 @@ the MachinePools, the headline of the status.
   of the ClusterClasses, `src/renderer/details/cluster-class-details-drawer.tsx`, is the same shell, until the third
   pull request of SPEC-0012 (SPEC-0012, "Pull requests", 2, 3). The page of the control planes has its drawer in the
   same frame (`src/renderer/details/control-plane-details-drawer.tsx`), titled with the kind of the object, as
-  "KubeadmControlPlane: <name>", with the same parts from the row of its page and words of its own for an object that it
-  does not show, since a control plane of another provider is found through its Cluster, until the third pull request of
-  SPEC-0011 gives it its sections (SPEC-0011, "Pull requests", 1).
+  "KubeadmControlPlane: <name>", with words of its own for an object that it does not show, since a control plane of
+  another provider is found through its Cluster. It shows the sections of a KubeadmControlPlane after its metadata, and,
+  for a control plane of another provider, the same parts from the row of its page, until the seventh pull request of
+  SPEC-0011 gives it its sections (SPEC-0011, "Pull requests", 3, 7).
   The drawers share how they close and when they give the focus back, `useDrawerClose` and `focusBackLater` of
   `src/renderer/details/drawer-focus.ts`, so that a change of that rule is made once. The sections of a Machine are
   one component, `MachineSections` of `src/renderer/details/machine-details.tsx`, over the pure functions of
@@ -1086,6 +1096,12 @@ the MachinePools, the headline of the status.
   `replica-sections.tsx`, over `src/common/views/replica-sections.ts`, which takes data and no object of a kind, and
   holds the words of the template that differ by kind, so that the kinds of SPEC-0009 call it and copy nothing
   (SPEC-0010, P2).
+- The sections of a KubeadmControlPlane follow it too (SPEC-0011, P5): `KubeadmControlPlaneSections` of
+  `src/renderer/details/control-plane-details.tsx`, over `src/common/views/control-plane-details.ts`, for the drawer of
+  its page, and `NodeControlPlaneSections` for the details of its node in the tree, in the place of the facts of the
+  node, over the shared modules above. The row of its kubeadm configuration says "not shown" and reads nothing: no
+  module names the field that holds it, which the check of Safety asserts (P4). The template that the row Made from
+  names is text in the tree, as it is no node of it, and on the page until the eighth pull request of SPEC-0011.
 - The ways of a view to the others are the members of `ViewHost` (`src/renderer/details/cluster-details-v1beta2.tsx`),
   all required, which one function, `viewDoors` of `src/renderer/pages/view-doors.ts`, makes for every page and for
   every panel in the details of the host. One of them, `openList`, opens the page of any kind with the filter by a
@@ -1244,8 +1260,12 @@ mechanism; this is the list to check a change against.
   of `PageReads`, which keeps the budget (`src/renderer/reads/page-reads.ts`),
   and shows the notices of `listNotices`, those of `listNoticesOfSources` where
   its rows are of several kinds, or that of `pastBudgetNotice` where it builds
-  its own, which say what was read once (`src/common/views/read-state.ts`). A
-  page that hands the layout a store of the host, or leaves out that notice,
+  its own, which say what was read once (`src/common/views/read-state.ts`). Past
+  the budget a store can hold the objects of every namespace, so a page takes
+  its rows, and the objects that name another kind that it reads, from the
+  namespaces that it loaded, as `loadedOf` of `src/renderer/pages/kind-list.tsx`
+  gives them, and not from all the items of the store. A page that hands the
+  layout a store of the host, leaves out that notice, or takes all those items,
   compiles, and works while few namespaces are selected (SPEC-0004, P19 and
   "Notes and deviations").
 - **A cluster page gets the extension from its registration.** The host passes
@@ -2070,7 +2090,10 @@ logged by either process:
   page have arrived, read from the resource timing of the frame; the ways in
   from the details of a Cluster and from the panel in the details of the host,
   and one Back, with the address of the frame before the click, after it and
-  after the Back logged; the details of a node over the page, Escape and their
+  after the Back logged; the details of a node over the page, those of the
+  KubeadmControlPlane with the sections of its page in the place of the facts,
+  and the button of its infrastructure template, which selects the node of the
+  template (SPEC-0011, P5); Escape and their
   icon with the focus on the tree, and the details of the host of a DevMachine
   over them; the states that are not the happy one; Tab and the keys of P18 on
   `healthy`, each move whole in view at the first frame that names its row, the

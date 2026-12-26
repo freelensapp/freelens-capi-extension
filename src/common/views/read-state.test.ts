@@ -1662,6 +1662,39 @@ describe("the notices of a list whose rows come from several kinds (SPEC-0011, P
     expect(two.notCounted).toBe(true);
   });
 
+  it("say the permission alone of a kind of template of the infrastructure machines that could not be read, which no row and no cell takes", () => {
+    const template: KindDescriptor & { key: string } = {
+      key: "/apis/infrastructure.cluster.x-k8s.io/v1beta2/devmachinetemplates",
+      kind: "DevMachineTemplate",
+      noun: "DevMachineTemplate objects",
+      resource: "devmachinetemplates",
+      group: "infrastructure.cluster.x-k8s.io",
+      feeds: "control-plane-templates",
+    };
+    const state = run([
+      FILTER_AB,
+      ...load(CLUSTERS, 1, ["a", "b"]),
+      ...load(KUBEADM, 2, ["a", "b"]),
+      ...load(KAMAJI, 3, ["a", "b"]),
+      ...load(template.key, 4, ["a", "b"], [REFUSED_A]),
+    ]);
+    const { inPlaceOfRows, overList, notCounted } = listNoticesOfSources(
+      state,
+      controlPlaneRows,
+      controlPlaneSources,
+      [template],
+      2,
+    );
+
+    expect(overList.map(({ title, lines }) => [title, ...lines])).toEqual([
+      [
+        "The DevMachineTemplate objects could not all be read",
+        "Reading them takes get, list and watch on devmachinetemplates of infrastructure.cluster.x-k8s.io, in those namespaces or over the whole cluster.",
+      ],
+    ]);
+    expect([inPlaceOfRows, notCounted]).toEqual([undefined, false]);
+  });
+
   it("say a definition that could not be read with its reason and its permission, and nothing of a kind that the cluster does not serve", () => {
     const state = run([FILTER_AB, ...load(CLUSTERS, 1, ["a", "b"])]);
     const unread = {

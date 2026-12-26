@@ -1,0 +1,265 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+// The sections of the details of a KubeadmControlPlane that are the control plane's (SPEC-0011, P5, "The details of a
+// KubeadmControlPlane"): one component over the data of `src/common/views/control-plane-details.ts`, which the drawer of
+// the page of the control planes renders after the metadata, and the details of its node in the tree after the rows of
+// the place of the node. The Status is that of a node of the tree (`node-status.tsx`), Replicas, Versions and Template
+// those of the kinds with replicas (`replica-sections.tsx`; SPEC-0010, P2). What differs is what the caller gives, the
+// targets of the links, `ControlPlaneLinks`. No mark of state is derived here (SPEC-0003, "How a view uses it").
+
+import { Renderer } from "@freelensapp/extensions";
+import { observer } from "mobx-react";
+import { controlPlaneDetailsOf } from "../../common/views/control-plane-details";
+import { versionOf } from "../../common/views/objects";
+import { templateRows } from "../../common/views/replica-sections";
+import { addressOf } from "../../common/views/tree-address";
+import { CONTROL_PLANE_DETAIL_WORDS } from "../../common/views/words";
+import styles from "./cluster-details.module.scss";
+import { ConditionsView, Lines, Section } from "./cluster-details-v1beta2";
+import { NodeStatusView } from "./node-status";
+import { ClusterValue, duration, ReferenceValue } from "./reference-sections";
+import { ReplicasSectionView, TemplateSectionView, TopologyItem, VersionsSectionView, Words } from "./replica-sections";
+
+import type { ReactElement } from "react";
+
+import type { ReadFailureView } from "../../common/views/cluster-details";
+import type {
+  ControlPlaneDetails,
+  ControlPlanePlace,
+  ControlPlaneTemplate,
+  MadeFrom,
+} from "../../common/views/control-plane-details";
+import type { ControlPlaneOfNode } from "../../common/views/node-details";
+import type { MessageLinks } from "./cluster-details-v1beta2";
+import type { TreeMachineContext } from "./machine-details";
+import type { ProvidersOfNode } from "./node-status";
+import type { DetailsKind } from "./reference-sections";
+import type { ReplicasTarget } from "./replica-sections";
+
+const {
+  Component: { DrawerItem, DrawerTitle },
+} = Renderer;
+
+const CORE = "cluster.x-k8s.io";
+
+// What begins the test ids of the details of a control plane.
+const TEST_IDS = "capi-control-plane";
+
+// What the parts that the details of other kinds draw too say of a control plane (`reference-sections.tsx`).
+const OF_CONTROL_PLANE: DetailsKind = { testIds: TEST_IDS, noStatus: CONTROL_PLANE_DETAIL_WORDS.noStatus };
+
+// The targets of the links of the shared sections, which the caller gives (P5): the page opens the views of the
+// extension, the tree its nodes.
+export interface ControlPlaneLinks {
+  // The Cluster of the control plane: its details on the page of the Clusters, or the root of the tree.
+  readonly cluster: (namespace: string, name: string) => ReplicasTarget;
+  // Opens a node of the tree of the Cluster of the control plane.
+  readonly openNode: (node: string) => void;
+  // What the names in a message open.
+  readonly messages: MessageLinks;
+  // In the tree alone: the node of the template of the infrastructure machines, where the tree holds it, and what opens
+  // a node (SPEC-0005, P5). With none, the template links to the details of the host.
+  readonly nodes?: {
+    readonly infrastructure: string | undefined;
+    readonly open: (node: string) => void;
+  };
+}
+
+// Place ("The details", 3)
+
+// The template that the control plane was made from, as text in every place, with its group in the tooltip, and, in the
+// tree, that it is no node of it (P5).
+function MadeFromItem({ madeFrom, inTree }: { madeFrom: MadeFrom | undefined; inTree: boolean }) {
+  if (madeFrom === undefined) return null;
+
+  const { text, group } = madeFrom;
+
+  return (
+    <DrawerItem name={CONTROL_PLANE_DETAIL_WORDS.madeFrom} data-testid={`${TEST_IDS}-place-made-from`}>
+      <Words
+        text={text}
+        lines={[
+          ...(group === undefined ? [] : [CONTROL_PLANE_DETAIL_WORDS.madeFromGroup(group)]),
+          ...(inTree ? [CONTROL_PLANE_DETAIL_WORDS.madeFromNoNode] : []),
+        ]}
+      />
+    </DrawerItem>
+  );
+}
+
+// The rows of Place that are the object's own, which every place shows (P5).
+function OwnPlaceRows({ place, inTree }: { place: ControlPlanePlace; inTree: boolean }) {
+  return (
+    <>
+      <TopologyItem topology={place.topology} testIds={TEST_IDS} />
+      <MadeFromItem madeFrom={place.madeFrom} inTree={inTree} />
+    </>
+  );
+}
+
+function PlaceView({ place, links }: { place: ControlPlanePlace; links: ControlPlaneLinks }) {
+  const { cluster, cell, others } = place;
+
+  return (
+    <div data-testid={`${TEST_IDS}-section-place`}>
+      <DrawerTitle>Place</DrawerTitle>
+      <DrawerItem name="Cluster" data-testid={`${TEST_IDS}-place-cluster`}>
+        <ClusterValue
+          cluster={cluster}
+          cell={cell}
+          door={links.cluster(cluster.namespace, cluster.name)}
+          of={OF_CONTROL_PLANE}
+        />
+        {/* That other Clusters name the control plane too (P2). */}
+        {others === undefined ? null : (
+          <p className={styles.remark} data-testid={`${TEST_IDS}-place-other-clusters`}>
+            {others}
+          </p>
+        )}
+      </DrawerItem>
+      <OwnPlaceRows place={place} inTree={false} />
+    </div>
+  );
+}
+
+// Template ("The details", 10)
+
+// The rows of the object's own spec, after those of its machine template: the template of the infrastructure machines,
+// with the message of a `ScalingUp` that is `False` nested under it (fact 10); the template of the names of its
+// Machines; that the kubeadm configuration is not shown (P4); and what a change of the spec does to the Machines.
+function OwnTemplateRows({ template, links }: { template: ControlPlaneTemplate; links: ControlPlaneLinks }) {
+  const { infrastructure, infrastructureLines, machineNames } = template;
+
+  return (
+    <>
+      {infrastructure === undefined && infrastructureLines.length === 0 ? null : (
+        <DrawerItem name={CONTROL_PLANE_DETAIL_WORDS.infrastructure} data-testid={`${TEST_IDS}-infrastructure`}>
+          {infrastructure === undefined ? (
+            "N/A"
+          ) : (
+            <ReferenceValue
+              reference={infrastructure}
+              node={links.nodes?.infrastructure}
+              links={links}
+              testId={`${TEST_IDS}-infrastructure-reference`}
+              of={OF_CONTROL_PLANE}
+            />
+          )}
+          {infrastructureLines.length === 0 ? null : (
+            <div data-testid={`${TEST_IDS}-infrastructure-message`}>
+              <Lines lines={infrastructureLines} links={links.messages} />
+            </div>
+          )}
+        </DrawerItem>
+      )}
+      {machineNames === undefined ? null : (
+        <DrawerItem name={CONTROL_PLANE_DETAIL_WORDS.machineNames} data-testid={`${TEST_IDS}-machine-names`}>
+          <Words text={machineNames} lines={[CONTROL_PLANE_DETAIL_WORDS.machineNamesNote]} />
+        </DrawerItem>
+      )}
+      <DrawerItem
+        name={CONTROL_PLANE_DETAIL_WORDS.kubeadmConfiguration}
+        data-testid={`${TEST_IDS}-kubeadm-configuration`}
+      >
+        <Words text={CONTROL_PLANE_DETAIL_WORDS.notShown} lines={[CONTROL_PLANE_DETAIL_WORDS.notShownNote]} />
+      </DrawerItem>
+      <p className={styles.remark} data-testid={`${TEST_IDS}-template-change`}>
+        {CONTROL_PLANE_DETAIL_WORDS.templateChange}
+      </p>
+    </>
+  );
+}
+
+export interface KubeadmControlPlaneSectionsProps {
+  readonly details: ControlPlaneDetails;
+  readonly links: ControlPlaneLinks;
+  // The section Place with its Cluster, on the page; in the tree the rows of the place of the node say where it stands,
+  // and the rows Topology and Made from follow them.
+  readonly inTree: boolean;
+  readonly providers: ProvidersOfNode;
+  // The reads of its kind that failed, for a view with no notice of its own above it.
+  readonly reads?: readonly ReadFailureView[];
+}
+
+// The sections of the details of a KubeadmControlPlane that are its own, each left out when it has nothing to show and
+// inside an error boundary of its own, keyed by the version of the object (P5).
+export function KubeadmControlPlaneSections({
+  details,
+  links,
+  inTree,
+  providers,
+  reads,
+}: KubeadmControlPlaneSectionsProps): ReactElement {
+  const { place, replicas, template, conditions } = details;
+  const resetKey = versionOf(details.object);
+  const section = (children: ReactElement) => <Section resetKey={resetKey}>{children}</Section>;
+  const status = section(
+    <NodeStatusView
+      status={details.status}
+      links={links.messages}
+      providers={providers}
+      reads={reads}
+      testId="capi-details-section-status"
+    />,
+  );
+
+  return (
+    <>
+      {/* In the tree the rows of the object's own place come first, after those of the place of the node. */}
+      {inTree ? section(<OwnPlaceRows place={place} inTree />) : status}
+      {inTree ? status : section(<PlaceView place={place} links={links} />)}
+      {section(
+        <ReplicasSectionView
+          counters={replicas.counters}
+          setBy={replicas.setBy}
+          targets={{ cluster: links.cluster(place.cluster.namespace, place.cluster.name) }}
+          testIds={TEST_IDS}
+        />,
+      )}
+      {section(<VersionsSectionView versions={details.versions} testIds={TEST_IDS} />)}
+      {section(
+        <TemplateSectionView rows={templateRows("KubeadmControlPlane", template.fields, duration)} testIds={TEST_IDS}>
+          <OwnTemplateRows template={template} links={links} />
+        </TemplateSectionView>,
+      )}
+      {conditions === undefined ? null : section(<ConditionsView conditions={conditions} links={links.messages} />)}
+    </>
+  );
+}
+
+export interface NodeControlPlaneSectionsProps {
+  readonly controlPlane: ControlPlaneOfNode;
+  // What the sections take of the read of the tree, as those of a Machine (SPEC-0005, P6).
+  readonly context: TreeMachineContext;
+  // What the names in a message open, in the tree.
+  readonly links: MessageLinks;
+  // Selects a node of the tree and opens its details, in the same page (SPEC-0005, P5).
+  readonly openNode: (node: string) => void;
+  readonly providers: ProvidersOfNode;
+}
+
+// The shared sections for the node of a KubeadmControlPlane in the tree of its Cluster (P5; SPEC-0005, P17): its Cluster
+// is the root of the tree, when the root names it (P2), and the template of its infrastructure machines its node, where
+// the tree holds it. An observer: the kinds that the template is looked up in are read as the sections render, and no
+// index holds them.
+export const NodeControlPlaneSections = observer(
+  ({ controlPlane, context, links, openNode, providers }: NodeControlPlaneSectionsProps) => {
+    const { row, references } = controlPlane;
+    const details = controlPlaneDetailsOf({ index: context.index, row, kinds: context.objects });
+    const treeLinks: ControlPlaneLinks = {
+      cluster: (_namespace, name) => {
+        const node = addressOf(CORE, "Cluster", name);
+
+        return { open: () => openNode(node), opens: `node:${node}` };
+      },
+      openNode,
+      messages: links,
+      nodes: { ...references, open: openNode },
+    };
+
+    return <KubeadmControlPlaneSections details={details} links={treeLinks} inTree providers={providers} />;
+  },
+);

@@ -21,7 +21,9 @@
 //    Machine's, its Status among them, are one content wherever its details open, the pure functions of
 //    `machine-details.ts` (SPEC-0008, P1), and the details of its node give them the row of the Machine, with what
 //    the tree computed for it, and the nodes of the tree of the two objects that it names. A MachinePool has none here
-//    either: its sections are those of `machine-pool-details.ts`, by the same rule (SPEC-0010, P1).
+//    either: its sections are those of `machine-pool-details.ts`, by the same rule (SPEC-0010, P1). Nor has a
+//    KubeadmControlPlane, whose sections are those of `control-plane-details.ts` (SPEC-0011, P5); a control plane of
+//    another provider keeps its facts.
 // 5. Conditions: each with its weight, its type, its status and its reason as written, the instant of its last
 //    transition, a mark of an older generation, and its message, nested.
 //
@@ -43,11 +45,18 @@ import {
   UNREAD_WORDS,
 } from "./cluster-details";
 import { pausedByAnnotation, unreadWords } from "./cluster-tree";
+import { clusterLabelOf } from "./context";
 import { summaryTypeOf } from "./control-plane-cells";
 import { poolActivityCell, statusCell as poolStatusCell } from "./machine-pool-cells";
 import { countOf, fieldsOf, listOf, metadataOf, nameOf, namespaceOf, ownersOf, textOf } from "./objects";
 import { readOnceAt } from "./read-state";
-import { contractReferenceOf, isClusterApiKind, isKubeadmControlPlane, objectReferenceOf } from "./references";
+import {
+  contractReferenceOf,
+  controlPlaneTemplateOf,
+  isClusterApiKind,
+  isKubeadmControlPlane,
+  objectReferenceOf,
+} from "./references";
 import { isKamajiControlPlane, tenantRowOf } from "./tenant";
 import { addressOf } from "./tree-address";
 import {
@@ -61,9 +70,10 @@ import {
 } from "./tree-cells";
 import { VIRTUAL_NAMES } from "./tree-rows";
 import { variableNamesOf } from "./variable-names";
-import { ROLE_WORDS } from "./words";
+import { CONTROL_PLANE_DETAIL_WORDS, ROLE_WORDS } from "./words";
 
 import type {
+  Activity,
   ClusterObject,
   ConditionsResult,
   Issue,
@@ -79,6 +89,7 @@ import type { ClusterTree, NodeStatus, ObjectNode, Placement, ReferenceNode, Tre
 import type {
   ClusterClassRow,
   ContextObjects,
+  ControlPlaneClusterInput,
   ControlPlaneRow,
   MachineDeploymentRow,
   MachinePoolRow,
@@ -140,6 +151,10 @@ export interface NodeActivity {
   // The stage of a deletion, the reason and the message of its condition (R2.25, R2.49, R2.81).
   readonly stage: { readonly reason: string | undefined; readonly lines: readonly MessageLineView[] } | undefined;
   readonly pause: NodePause | undefined;
+  // The message of the condition of the activity, nested, and what the view says of the activity beside it; set on a
+  // KubeadmControlPlane alone (SPEC-0011, "The details", 2).
+  readonly lines?: readonly MessageLineView[];
+  readonly remark?: string;
   // The object that makes it hold, when it is another.
   readonly source: { readonly kind: string | undefined; readonly name: string | undefined } | undefined;
 }
@@ -173,6 +188,9 @@ export interface NodeStatusSection {
   // reason and its message as written, after the notes, under the label "deprecated": nothing weighs them, so the
   // details show no weight of theirs (SPEC-0010, P15; SPEC-0001, A5).
   readonly deprecatedConditions?: readonly ConditionView[];
+  // What follows from a workload cluster that cannot be reached, under that mark of freshness; set on a
+  // KubeadmControlPlane alone (SPEC-0011, "The details", 2; fact 7).
+  readonly unreachable?: string;
   // The phase as the project writes it, with the remark that the project tells no software to decide on it, where
   // the type of the phase says so (P17).
   readonly phase:
@@ -240,6 +258,17 @@ export interface NodeDetails {
   // For the node of a MachinePool that the tree read and evaluated: what the sections of its details that every view of
   // a MachinePool shares take, in the same place (SPEC-0010, P1).
   readonly machinePool?: MachinePoolOfNode;
+  // For the node of a KubeadmControlPlane that the tree read and evaluated, in the same place (SPEC-0011, P5).
+  readonly controlPlane?: ControlPlaneOfNode;
+}
+
+// The KubeadmControlPlane of a node of the tree, for the sections of its details that every view of one shares
+// (SPEC-0011, P5).
+export interface ControlPlaneOfNode {
+  // The row of the control plane, as its page builds one, with what the tree computed for its node.
+  readonly row: ControlPlaneRow;
+  // The node of the tree of the template of its infrastructure machines, where it holds it.
+  readonly references: { readonly infrastructure: string | undefined };
 }
 
 // The MachinePool of a node of the tree, for the sections of its details that every view of a MachinePool shares
@@ -624,18 +653,53 @@ function heldNode(tree: ClusterTree, value: unknown): string | undefined {
   return id !== undefined && tree.nodes.has(id) ? id : undefined;
 }
 
+// What the details of a KubeadmControlPlane say of an activity beside its mark (SPEC-0011, "The details", 2): the lines
+// of the message of its condition, nested, for a rollout, a scale and a remediation, which count the Machines and say
+// what holds them (facts 8, 10, 11), and for a pause the form that pauses it, as written, with what follows from it
+// (fact 13). The stage of a deletion is that of every node (`activitiesOf`).
+function activityWords({ name, condition }: Activity): Pick<NodeActivity, "lines" | "remark"> {
+  const lines = condition === undefined ? [] : messageLines(condition.parsedMessage);
+  const nested = lines.length === 0 ? {} : { lines };
+
+  switch (name) {
+    case "Rolling out":
+    case "Scaling up":
+    case "Scaling down":
+    case "Remediating":
+      return nested;
+    case "Paused":
+      return { ...nested, remark: CONTROL_PLANE_DETAIL_WORDS.nothingReconciled };
+    default:
+      return {};
+  }
+}
+
 // The Status section of a control plane of the list, from its row (SPEC-0011, "The details of a KubeadmControlPlane",
 // 2): that of a node of the tree, with the condition that sums it up, `Available`, or `Ready` for one of another
 // provider that writes that one alone, and with the pause of the Cluster that names it (P2). It has no phase: a
-// KubeadmControlPlane writes none, and that of another provider is no field of the contract.
+// KubeadmControlPlane writes none, and that of another provider is no field of the contract. That of a
+// KubeadmControlPlane alone says what the project writes of each activity, and, while the workload cluster cannot be
+// reached, that the checks of etcd and of the components keep their last value (fact 7).
 export function controlPlaneStatusSection(row: ControlPlaneRow): NodeStatusSection {
-  const { group, kind, object, cluster } = row;
-
-  return rowStatusSection(
+  const { group, kind, object, cluster, status } = row;
+  const section = rowStatusSection(
     { group, kind, name: nameOf(object) ?? "", object },
     { ...row, cluster: cluster.state === "named" ? { object: cluster.object } : "not-found" },
     summaryTypeOf(row),
   );
+
+  if (!isKubeadmControlPlane(group, kind)) return section;
+
+  // `activitiesOf` keeps the activities of the model, one for one and in their order.
+  const read = status.activities.state === "read" ? status.activities.activities : [];
+
+  return {
+    ...section,
+    activities: section.activities.map((activity, index) => ({ ...activity, ...activityWords(read[index]) })),
+    ...(status.freshness.some(({ cause }) => cause === "Workload cluster unreachable")
+      ? { unreachable: CONTROL_PLANE_DETAIL_WORDS.checksKeepLast }
+      : {}),
+  };
 }
 
 // The Machine of a node, with what the tree computed for it (SPEC-0008, P1): its row, and the nodes of the tree of the
@@ -705,6 +769,51 @@ function machinePoolOfNode(
       infrastructure: heldNode(tree, template?.infrastructureRef),
     },
     statusOf: inputs.statusOf ?? (() => undefined),
+  };
+}
+
+// The Cluster of the KubeadmControlPlane of a node, by the rule of its page (SPEC-0011, P2): the root of the tree when
+// its reference names the control plane, and none, with the name in its label, for one that the tree holds by that label
+// alone, as under Other objects. The tree looks at its own Cluster alone, so it says no other that names it.
+function clusterOfNode(tree: ClusterTree, { object, namedBy }: ObjectNode): ControlPlaneClusterInput {
+  return namedBy.some(({ id, field }) => id === tree.root.id && field === "spec.controlPlaneRef")
+    ? { state: "named", object: tree.root.object as ClusterObject, others: [] }
+    : { state: "unnamed", label: clusterLabelOf(object) };
+}
+
+// The KubeadmControlPlane of a node, by the same rule (SPEC-0011, P5): its row, whose status is the one that the tree
+// computed with its root as the Cluster, as for every node, and whose Machines are those that the tree gave the model for
+// its node; and the node of the template of its infrastructure machines. It is read at `v1beta2` alone (SPEC-0001, A2).
+function controlPlaneOfNode(
+  tree: ClusterTree,
+  node: ObjectNode,
+  status: NodeStatus,
+  conditions: ConditionsResult,
+  inputs: NodeDetailsInputs,
+): ControlPlaneOfNode {
+  const { group, kind, object } = node;
+  const { context } = status;
+
+  return {
+    row: {
+      id: `${group}/${kind}`,
+      group,
+      kind,
+      object,
+      contract: "v1beta2",
+      status: status.status,
+      conditions,
+      pending: status.pending,
+      cluster: clusterOfNode(tree, node),
+      inputs: {
+        cluster: "given",
+        machines: context.machines === undefined ? "not-read" : "given",
+        healthChecks: context.healthChecks === undefined ? "not-read" : "given",
+        controllers: context.controllers === undefined ? "not-read" : "given",
+      },
+      controllersReadOnce: readOnceAt(inputs.context?.providers),
+    },
+    references: { infrastructure: heldNode(tree, controlPlaneTemplateOf(object, "v1beta2")[0]?.reference) },
   };
 }
 
@@ -843,8 +952,8 @@ function factsOf(
   const spec = fieldsOf(object.spec);
   const facts: Fact[] = [];
   const isCore = node.group === CORE;
-  const kubeadm = isKubeadmControlPlane(node.group, node.kind);
-  const controlPlane = kubeadm || node.role === "control-plane";
+  // The control plane of another provider: a KubeadmControlPlane, a kind of Cluster API, has no role.
+  const controlPlane = node.role === "control-plane";
 
   if (controlPlane || (isCore && ["MachineDeployment", "MachineSet"].includes(node.kind))) {
     const unit = controlPlane ? controlPlaneNodeUnit(node) : "Machines";
@@ -857,13 +966,8 @@ function factsOf(
     });
     facts.push(
       ...text("Version", textOf(fieldAt(object, controlPlane ? "spec.version" : "spec.template.spec.version"))),
-      // The version of the Machines of a KubeadmControlPlane, and the versions that a control plane of a provider
-      // reports, by its contract (SPEC-0028, P11).
-      ...(!controlPlane
-        ? []
-        : kubeadm
-          ? text("Version of its Machines", textOf(fieldAt(object, "status.version")))
-          : reportedVersions(node, unit)),
+      // The versions that a control plane of a provider reports, by its contract (SPEC-0028, P11).
+      ...(controlPlane ? reportedVersions(node, unit) : []),
     );
 
     const templates = namedLinks(tree, node).filter((link) => isTemplate(tree, link.node));
@@ -872,7 +976,8 @@ function factsOf(
   }
   // A Machine has no fact of its kind here: its version, its provider ID, its Node and the objects that it names are
   // in the sections that every view of a Machine shares (SPEC-0008, P1), which take the place of its facts. Nor has a
-  // MachinePool, whose counters, versions and references are in its own (SPEC-0010, P1).
+  // MachinePool, whose counters, versions and references are in its own (SPEC-0010, P1), nor a KubeadmControlPlane, by
+  // the same rule (SPEC-0011, P5).
   if (node.role !== undefined) {
     facts.push(...readyFact(node));
     if (node.role === "infrastructure-machine") facts.push(...text("Provider ID", textOf(spec?.providerID)));
@@ -1069,8 +1174,8 @@ export function nodeDetailsOf(
   }
 
   const { status, conditions } = inputs;
-  const evaluated =
-    node.group === CORE && status !== undefined && conditions !== undefined ? { status, conditions } : undefined;
+  const given = status !== undefined && conditions !== undefined ? { status, conditions } : undefined;
+  const evaluated = node.group === CORE ? given : undefined;
   const row: TreeRow = { node, depth: 0, expandable: false, expanded: false };
   const cells = treeCellsOf(tree, row, { status: inputs.status, counts: undefined, conditions: inputs.conditions });
   const restsOn: WordsCell = cells.status.form === "words" ? cells.status.words : { text: "", tooltip: [] };
@@ -1101,6 +1206,10 @@ export function nodeDetailsOf(
       : {}),
     ...(node.kind === "MachinePool" && evaluated !== undefined
       ? { machinePool: machinePoolOfNode(tree, node, evaluated.status, evaluated.conditions, inputs) }
+      : {}),
+    // Of another group than the two above, so by its own test.
+    ...(isKubeadmControlPlane(node.group, node.kind) && given !== undefined
+      ? { controlPlane: controlPlaneOfNode(tree, node, given.status, given.conditions, inputs) }
       : {}),
   };
 }

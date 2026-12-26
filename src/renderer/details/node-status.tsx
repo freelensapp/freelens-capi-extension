@@ -10,7 +10,9 @@
 // (SPEC-0010, P15), the phase and the deprecated failure fields. The details of a Machine show the same section
 // wherever they open, over the list of the page of the Machines, in the panel in the details of the host and in the tree
 // of its Cluster (SPEC-0008, "The details", 2; P1), and those of a MachinePool in the same three places (SPEC-0010, "The
-// details", 2; P1), so it stands in a module of its own, which the details of a node and those of the two kinds render.
+// details", 2; P1), and those of a KubeadmControlPlane over the list of its page and in the tree (SPEC-0011, P5), with
+// the message of each of its activities; so it stands in a module of its own, which the details of a node and those of
+// these kinds render.
 // A read of the Machines, or of the MachinePools, that failed is said in its row Freshness by the view of one of them,
 // as the details of a Cluster say theirs (SPEC-0004, P25), and by the tree in its notices alone.
 
@@ -72,6 +74,18 @@ function ActivityRow({ activity, links }: { activity: NodeActivity; links: Messa
           {"Stage: "}
           {activity.stage.reason ?? "N/A"}
           <Lines lines={activity.stage.lines} links={links} />
+        </div>
+      )}
+      {/* What the view says of the activity, and the message of its condition, for a KubeadmControlPlane (SPEC-0011,
+          "The details", 2). */}
+      {activity.remark === undefined ? null : (
+        <p className={styles.remark} data-testid="capi-details-activity-remark">
+          {activity.remark}
+        </p>
+      )}
+      {activity.lines === undefined || activity.lines.length === 0 ? null : (
+        <div data-testid="capi-details-activity-message">
+          <Lines lines={activity.lines} links={links} />
         </div>
       )}
     </div>
@@ -203,6 +217,12 @@ export function NodeStatusView({
               <Since since={cause.since} lasting />
               <ReadOnce at={cause.cause === "Controller not available" ? providers.readOnce : undefined} />
               <TopologiesHeld held={cause.topologiesHeld} />
+              {/* What follows from it for the checks of a KubeadmControlPlane (SPEC-0011, "The details", 2; fact 7). */}
+              {cause.cause === "Workload cluster unreachable" && status.unreachable !== undefined ? (
+                <p className={styles.remark} data-testid="capi-details-unreachable">
+                  {status.unreachable}
+                </p>
+              ) : null}
             </div>
           ))}
           {reads.map((view) => (

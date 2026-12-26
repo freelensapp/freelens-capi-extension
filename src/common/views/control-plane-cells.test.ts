@@ -18,11 +18,14 @@ import {
   initializedCell,
   kindCell,
   replicasCell,
+  replicasSetBy,
   rowCells,
   statusCell,
   summaryTypeOf,
   versionCell,
+  versionsOf,
 } from "./control-plane-cells";
+import { versionRows } from "./replica-sections";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { SourceOptions } from "../../../test/view-sources";
@@ -655,6 +658,36 @@ describe("the Version of a control plane (P8; SPEC-0010, P5; SPEC-0028, P11)", (
     expect(versionCell(rowOf("kamaji-healthy", none(0))).tooltip[1]).toBe(
       "Reported: N/A, no replica reports a version",
     );
+  });
+});
+
+// The row Desired and the rows of the versions of the details take these two (SPEC-0011, "The details", 4, 8), so that
+// they never differ from the cells of the list.
+describe("what the details take of the cells, for every set of the fixtures (P8)", () => {
+  it.each(Object.keys(LINES))("is, for %s, who sets the replicas and the versions of its cells", (state) => {
+    for (const row of rowsOf(fixtureSet(state))) {
+      const cell = versionCell(row);
+      const { wanted, reported } = versionRows(versionsOf(row));
+      const setBy = replicasSetBy(row);
+
+      // A control plane of another provider that keeps no replicas has no words of who sets them in its cell.
+      if (replicasCell(row).text !== "N/A") {
+        expect([setBy.text, setBy.pending]).toEqual([replicasCell(row).setBy, replicasCell(row).setByPending]);
+      }
+      expect(setBy.bounds).toBeUndefined();
+      expect(wanted.text).toBe(cell.wanted ?? "N/A");
+      expect(reported.map(({ text }) => text.split(": ")[0])).toEqual(cell.reported);
+      expect(reported.some((entry) => entry.deprecated === true)).toBe(cell.tooltip[1].includes("(deprecated)"));
+    }
+  });
+
+  it("leaves an empty status.version out, and waits for the Clusters that would tell who sets the replicas", () => {
+    expect(versionsOf(rowOf("kamaji-provisioning"))).not.toHaveProperty("deprecated");
+    expect(versionsOf(rowOf("kamaji-healthy"))).toMatchObject({ word: "replicas", deprecated: "v1.36.4" });
+    expect(replicasSetBy(rowOf("healthy", undefined, { pending: ["clusters"] }))).toMatchObject({
+      answers: [],
+      pending: true,
+    });
   });
 });
 

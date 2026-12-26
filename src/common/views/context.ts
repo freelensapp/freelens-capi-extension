@@ -1388,13 +1388,18 @@ export interface ControlPlaneRow extends ListedControlPlane {
   readonly controllersReadOnce: number | undefined;
 }
 
+// The name in the label of the name of the Cluster of an object, which a view shows as text where no Cluster that it read
+// names the object (SPEC-0011, P2); none for a label that is not there, or that is empty.
+export function clusterLabelOf(object: KubeObjectData): string | undefined {
+  return labelOf(object, CLUSTER_NAME_LABEL) || undefined;
+}
+
 function clusterOfControlPlane(
   index: ContextIndex,
   { id, object }: ListedControlPlane,
   namespace: string,
 ): ControlPlaneClusterInput {
-  const written = labelOf(object, CLUSTER_NAME_LABEL);
-  const label = written === "" ? undefined : written;
+  const label = clusterLabelOf(object);
   const state = inputStateOf(index.objects.reads, index.objects.clusters?.key, namespace);
 
   if (state !== "given") return { state, label };

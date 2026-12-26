@@ -840,6 +840,7 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
       const plane = rowWith(rows, "KubeadmControlPlane freelens-capi-healthy-d2lgq");
       const machine = rowWith(rows, "Machine freelens-capi-healthy-d2lgq-zqlcx");
       const devMachine = rowWith(rows, `DevMachine ${PAUSED_WORKER} (infrastructure machine)`);
+      const template = rowWith(rows, "DevMachineTemplate freelens-capi-healthy-rclml (template)");
       const healthChecks = rowWith(rows, "Health checks");
 
       // A click on a row opens its details, over the page and the dock, from 480 px of the frame, the names of the
@@ -890,6 +891,30 @@ describe.skipIf(definitions === undefined)("the tree of a Cluster", () => {
             .map((row) => row.id),
         ),
       ).toEqual([]);
+
+      // The details of the node of a KubeadmControlPlane show the sections that its page shows, in the place of the
+      // facts of the node, after the rows Topology and Made from, whose template is text there, since it is no node of
+      // the tree (SPEC-0011, P5).
+      for (const section of ["replicas", "versions", "template"]) {
+        await drawer.getByTestId(`capi-control-plane-section-${section}`).waitFor(viewTimeout);
+      }
+
+      const madeFrom = drawer.getByTestId("capi-control-plane-place-made-from");
+
+      expect(await drawer.getByTestId("capi-control-plane-place-topology").textContent()).toContain(
+        "managed by the topology of its Cluster",
+      );
+      expect(await madeFrom.textContent()).toContain("KubeadmControlPlaneTemplate quick-start-control-plane");
+      expect(await madeFrom.locator("button, a").count()).toBe(0);
+      expect(await drawer.getByTestId("capi-node-section-facts").count()).toBe(0);
+
+      // The template of its infrastructure machines is a node of the tree: its button selects it, in the same page.
+      await drawer.getByTestId("capi-control-plane-infrastructure-reference").getByRole("button").click();
+      await detailsShow("DevMachineTemplate: freelens-capi-healthy-rclml");
+      expect(addressOf().details).toBe(template.id);
+      await noHostDetails();
+      await clickName(tree, plane.id);
+      await detailsShow("KubeadmControlPlane: freelens-capi-healthy-d2lgq");
 
       // A click on another row shows that node; a click on a virtual row leaves them as they are.
       await clickName(tree, machine.id);

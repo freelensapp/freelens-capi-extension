@@ -23,11 +23,18 @@ import { MACHINE_DETAIL_WORDS } from "../../common/views/words";
 import styles from "./cluster-details.module.scss";
 import { AnnotationsRow, HostMeta, Pending, TextButton } from "./cluster-details-v1beta2";
 
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import type { KubeObjectData } from "../../common/status/index";
 import type { Time } from "../../common/views/cluster-cells";
-import type { NodeReferenceView, ObjectReferenceView, ReferenceSection } from "../../common/views/reference-sections";
+import type {
+  ClusterPlace,
+  NodeReferenceView,
+  ObjectReference,
+  ObjectReferenceView,
+  ReferenceSection,
+} from "../../common/views/reference-sections";
+import type { Opens } from "./cluster-details-v1beta2";
 
 const {
   Component: { DrawerItem, DrawerTitle, MaybeLink, NamespaceSelectBadge, WithTooltip },
@@ -43,6 +50,68 @@ export type OwnerReference = ReturnType<HostObject["getOwnerRefs"]>[number];
 export interface DetailsKind {
   readonly testIds: string;
   readonly noStatus: string;
+}
+
+// What a button of the details opens, and what it says that it opens, for the walk of the pass (SPEC-0007, P10).
+interface Door {
+  readonly open: () => void;
+  readonly opens: Opens;
+}
+
+// A button of the details over a door.
+export function DoorButton({ door, children }: { door: Door; children: ReactNode }): ReactElement {
+  return (
+    <TextButton onOpen={door.open} opens={door.opens}>
+      {children}
+    </TextButton>
+  );
+}
+
+export interface ClusterValueProps {
+  readonly cluster: ClusterPlace;
+  // The cell of the Cluster column of the list.
+  readonly cell: { readonly text: string; readonly tooltip?: string | undefined };
+  readonly door: Door;
+  readonly of: DetailsKind;
+}
+
+// The Cluster of an object in the row of its section Place, a button when the view read it, else text with why, in the
+// words of the Cluster column of its list, for every kind (SPEC-0004, P18; SPEC-0005, P12).
+export function ClusterValue({ cluster, cell, door, of }: ClusterValueProps): ReactElement {
+  if (typeof cluster.read === "object") return <DoorButton door={door}>{cluster.name}</DoorButton>;
+  if (cluster.read === "pending") {
+    return (
+      <>
+        {`${cell.text} `}
+        <Pending />
+      </>
+    );
+  }
+  // Text, with why: "Not read." and the reason, or the reason alone for a Cluster that its namespace, which was read,
+  // does not hold (DESIGN.md, "Words"; SPEC-0005, P12).
+  return (
+    <>
+      {cell.text}
+      <p className={styles.remark} data-testid={`${of.testIds}-place-cluster-unread`}>
+        {cluster.read === "not-found" ? (cell.tooltip ?? "") : `Not read. ${cell.tooltip ?? ""}`}
+      </p>
+      <Refusal messages={cluster.messages} permission={cluster.permission} of={of} />
+    </>
+  );
+}
+
+// The name of an owner in the metadata of the host, for `MetadataView`, for the kinds whose Cluster owns them: the
+// Cluster of the object, a link to its details when the view read it, and any other as text (SPEC-0004, P6, P32).
+export function clusterOwnerNameOf(cluster: ClusterPlace, door: Door): (owner: OwnerReference) => ReactNode {
+  return ({ apiVersion, kind, name }) =>
+    typeof cluster.read === "object" &&
+    kind === "Cluster" &&
+    name === cluster.name &&
+    apiVersion.startsWith("cluster.x-k8s.io/") ? (
+      <DoorButton door={door}>{name}</DoorButton>
+    ) : (
+      name
+    );
 }
 
 export function capitalized(words: string): string {
@@ -320,7 +389,7 @@ function NodeReferenceValue({
 // of the host, at the version of its contract, when the view read it; and otherwise its kind and its name as text, with
 // its group in its tooltip and why it opens nothing under it (SPEC-0004, P18; SPEC-0005, P5, P12). A KubeadmConfig
 // opens its node in the tree from every view (`NodeReferenceValue`).
-function ReferenceValue({
+function ObjectReferenceValue({
   reference,
   node,
   openNode,
@@ -406,6 +475,25 @@ function FlagRow({ flag, testId, of }: { flag: ReferenceSection["flag"]; testId:
   );
 }
 
+// The object of a reference, in the form that the view gives it: a KubeadmConfig, which every view opens at its node in
+// the tree, or any other object, with its test id.
+export interface ReferenceValueProps {
+  readonly reference: ObjectReference;
+  // The node of the object in the tree, where the caller is the tree and holds one.
+  readonly node: string | undefined;
+  readonly links: ReferenceLinks;
+  readonly testId: string;
+  readonly of: DetailsKind;
+}
+
+export function ReferenceValue({ reference, node, links, testId, of }: ReferenceValueProps): ReactElement {
+  return reference.form === "node" ? (
+    <NodeReferenceValue reference={reference} openNode={links.openNode} testId={testId} of={of} />
+  ) : (
+    <ObjectReferenceValue reference={reference} node={node} openNode={links.nodes?.open} testId={testId} of={of} />
+  );
+}
+
 // What the buttons of a reference open, which the caller gives: a node of the tree of the Cluster of the object, for a
 // KubeadmConfig, from every view; and in the tree alone the node of any object that it holds.
 export interface ReferenceLinks {
@@ -439,10 +527,8 @@ export function ReferenceSectionView({ title, id, section, node, links, of, afte
         <DrawerItem name="Object">
           {reference === undefined ? (
             <span data-testid={testId}>{noReference}</span>
-          ) : reference.form === "node" ? (
-            <NodeReferenceValue reference={reference} openNode={links.openNode} testId={testId} of={of} />
           ) : (
-            <ReferenceValue reference={reference} node={node} openNode={links.nodes?.open} testId={testId} of={of} />
+            <ReferenceValue reference={reference} node={node} links={links} testId={testId} of={of} />
           )}
         </DrawerItem>
       )}

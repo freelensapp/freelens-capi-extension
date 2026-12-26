@@ -16,14 +16,14 @@ import { activityCell, healthCell, statusCell as summaryCell } from "./cluster-c
 import { clusterLinkWords } from "./machine-cells";
 import { fieldsOf, labelOf, nameOf, namespaceOf, textOf } from "./objects";
 import { isKubeadmControlPlane } from "./references";
-import { noVersionWords, TOPOLOGY_OWNED, versionCellOf } from "./replica-cells";
+import { noVersionWords, setByAnswers, TOPOLOGY_OWNED, versionCellOf } from "./replica-cells";
 import { controlPlaneNodeUnit, replicaCounters, replicasOf } from "./tree-cells";
 import { CONTROL_PLANE_WORDS, MACHINE_POOL_WORDS, REPLICA_WORDS } from "./words";
 
 import type { ObjectStatus } from "../status/index";
 import type { ActivityCell, HealthCell, StatusCell } from "./cluster-cells";
 import type { ControlPlaneRow } from "./context";
-import type { ReplicasAnswer, ReplicaVersionCell } from "./replica-cells";
+import type { ObjectVersions, ReplicasAnswer, ReplicasSetBy, ReplicaVersionCell } from "./replica-cells";
 
 // A name that sorts after every name, for a control plane that no Cluster read names ("The list", Cluster).
 const LAST = "\uffff";
@@ -122,6 +122,27 @@ function topologyAnswerOf(row: ControlPlaneRow): ReplicasAnswer | "pending" | un
     : { text: REPLICA_WORDS.setByTopology, tooltip: [], target: "cluster" };
 }
 
+// Who sets the replicas of a control plane, for the row Desired of its details (P8): the answer above, its Cluster the
+// target when the topology sets the number, and no bounds of an autoscaler.
+export function replicasSetBy(row: ControlPlaneRow): ReplicasSetBy {
+  return setByAnswers(topologyAnswerOf(row));
+}
+
+// The versions of a control plane, which its cell and the rows of its details take (P8; "The details", 8).
+export function versionsOf(row: ControlPlaneRow): ObjectVersions {
+  const status = fieldsOf(row.object.status);
+  const word = controlPlaneNodeUnit(row);
+  const deprecated = textOf(status?.version) || undefined;
+
+  return {
+    wanted: fieldsOf(row.object.spec)?.version,
+    versions: status?.versions,
+    word,
+    noneWhy: noVersionWords(row.object, word),
+    ...(deprecated === undefined ? {} : { deprecated }),
+  };
+}
+
 // The Replicas of a control plane ("The list", Replicas; P8): the available of the desired, as `2/3`, and every counter
 // in the tooltip in the word of what it counts, Machines or replicas (SPEC-0028, P10), by the fields of its contract,
 // as the tree shows them; who sets the desired stands after it, on the first line, with why on the next. N/A alone,
@@ -171,16 +192,13 @@ export function replicasCell(row: ControlPlaneRow): ControlPlaneReplicasCell {
 export type ControlPlaneVersionCell = ReplicaVersionCell;
 
 export function versionCell(row: ControlPlaneRow): ControlPlaneVersionCell {
-  const status = fieldsOf(row.object.status);
-  const word = controlPlaneNodeUnit(row);
-  const written = { wanted: fieldsOf(row.object.spec)?.version, word, noneWhy: noVersionWords(row.object, word) };
-  const cell = versionCellOf({ ...written, versions: status?.versions });
-  const version = textOf(status?.version);
+  const written = versionsOf(row);
+  const cell = versionCellOf(written);
 
-  if (cell.reported.length > 0 || version === undefined || version === "") return cell;
+  if (cell.reported.length > 0 || written.deprecated === undefined) return cell;
   return {
-    ...versionCellOf({ ...written, versions: [{ version }] }),
-    tooltip: [cell.tooltip[0], `Reported (${MACHINE_POOL_WORDS.deprecated}): ${version}`],
+    ...versionCellOf({ ...written, versions: [{ version: written.deprecated }] }),
+    tooltip: [cell.tooltip[0], `Reported (${MACHINE_POOL_WORDS.deprecated}): ${written.deprecated}`],
   };
 }
 

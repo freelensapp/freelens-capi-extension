@@ -3,14 +3,21 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { templateFieldsOf, templateRows } from "../../common/views/replica-sections";
-import { ReplicasSectionView, TemplateRowsView, TemplateSectionView } from "./replica-sections";
+import {
+  ReplicasSectionView,
+  TemplateRowsView,
+  TemplateSectionView,
+  TopologyItem,
+  VersionsSectionView,
+} from "./replica-sections";
 
 import type { ReplicasSetBy } from "../../common/views/replica-cells";
 
 // What the components of the module of SPEC-0010, P2 give the kinds that no view of the repository draws yet, as their
 // specs take them: the answer to who sets the replicas of a MachineSet, its controller (SPEC-0009, P8), and the rows of
 // a template in the section of another title, as the classes of a ClusterClass have them (SPEC-0012, "The details", 6
-// and 7). What the module draws of a MachinePool is in `machine-pool-details.test.tsx`.
+// and 7); and the label of a version that comes from a deprecated field (SPEC-0028, P11), and the row Topology with the
+// test id of the caller (SPEC-0010, P1; SPEC-0011, P5). What the module draws of a MachinePool is in `machine-pool-details.test.tsx`.
 
 const seconds = (milliseconds: number) => `${milliseconds / 1000}s`;
 
@@ -64,6 +71,47 @@ describe("who sets the replicas (SPEC-0009, P8; SPEC-0010, P2)", () => {
       "Desired: 3 Machines, set by its MachineDeployment",
     ]);
     expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("the versions reported (SPEC-0010, P5; SPEC-0028, P11)", () => {
+  it("carry the label deprecated where they come from a deprecated field, and no label otherwise", () => {
+    render(
+      <VersionsSectionView
+        versions={{
+          wanted: { text: "v1.37.0", tooltip: undefined },
+          reported: [
+            { text: "v1.37.0: 2 Machines", pending: false },
+            { text: "v1.36.4", pending: false, deprecated: true },
+          ],
+          noneWhy: undefined,
+        }}
+        testIds="capi-control-plane"
+      />,
+    );
+
+    const lines = screen.getByTestId("capi-control-plane-version-reported").querySelector(".value")?.children ?? [];
+
+    expect([...lines].map((line) => line.textContent)).toEqual(["v1.37.0: 2 Machines", "v1.36.4deprecated"]);
+  });
+});
+
+describe("the row Topology (SPEC-0010, P1; SPEC-0011, P5)", () => {
+  it("takes the test id of the caller, with its words, and a tooltip where the row has one alone", () => {
+    render(
+      <>
+        <TopologyItem topology={{ text: "managed", tooltip: undefined }} testIds="with-none" />
+        <TopologyItem topology={{ text: "N/A, managed", tooltip: "no label" }} testIds="with-one" />
+      </>,
+    );
+
+    const none = screen.getByTestId("with-none-place-topology");
+    const one = screen.getByTestId("with-one-place-topology");
+
+    expect(none.querySelector("[data-drawer-item-name]")?.textContent).toBe("Topology");
+    expect(none.querySelector(".value")?.textContent).toBe("managed");
+    expect(none.querySelector("[hidden]")).toBeNull();
+    expect(one.querySelector("[hidden]")?.textContent).toBe("no label");
   });
 });
 

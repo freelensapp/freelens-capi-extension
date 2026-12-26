@@ -285,6 +285,7 @@ namespace or more of them than a page watches one by one (below), each needing
 | The control planes of the other providers that the Clusters name, rows of the page                 | the group of each provider      | the plural of each kind           |
 | The Clusters, which name the control planes                                                        | `cluster.x-k8s.io`              | `clusters`                        |
 | What the status of a control plane rests on beside its Cluster: its Machines and its health checks | `cluster.x-k8s.io`              | `machines`, `machinehealthchecks` |
+| The templates of the infrastructure machines that the KubeadmControlPlanes name                    | the group of each provider      | the plural of each kind           |
 
 Only the reference of a Cluster tells that an object of another provider is a
 control plane, so the page reads the kind of one when a Cluster that it read
@@ -297,10 +298,12 @@ when it has one, the pause of that Cluster is not read, and who sets the
 replicas reads "Not read." where the topology would tell. Without the
 KubeadmControlPlanes, or without the kind of another provider, the list holds
 none of them. Without the Machines, the rows keep what the control plane itself
-reports, and the activities that rest on the Machines read Unknown. The page
-says each such read over its list, with the message of the cluster and the
-permission; when no control plane could be listed, the first of the reads that
-could have given one is said in the place of the rows.
+reports, and the activities that rest on the Machines read Unknown. Without the
+templates every cell stays as it is, and the details of a KubeadmControlPlane
+name its template as text, with why. The page says each such read over its list,
+with the message of the cluster and the permission; when no control plane could
+be listed, the first of the reads that could have given one is said in the place
+of the rows.
 
 The list of the KubeadmControlPlanes returns each object whole, and with it, in
 clear, the kubeadm configuration of its spec, which can hold the content of
@@ -406,7 +409,10 @@ details and says why, and, without that of an infrastructure pool, the counters
 of a pool read in replicas, and their tooltip says why. The page of the control
 planes reads the definition of each kind of another provider that the Clusters
 name as their control plane the same way; without it, the list holds no control
-plane of that kind, and says why.
+plane of that kind, and says why. It reads the same way the definition of the
+kind of each template of the infrastructure machines that the
+KubeadmControlPlanes name; without it, every cell of the list stays as it is,
+and the details of a KubeadmControlPlane show the template as text and say why.
 A read refused in some namespaces leaves out what it could not read and says
 so, with the message of the cluster and the permission it
 takes; in the tree, the nodes of a kind that cannot be read say so, under a
@@ -437,10 +443,13 @@ Deployment that carries no label of a provider, and keeps of a Deployment none
 of its fields but those above, its spec, the template of its Pods and its
 annotations included; it never reads a Cluster at a version other than
 `v1beta2`, reads no field of the spec of a KubeadmControlPlane but its
-replicas, its version, the reference to the template of its Machines and the
-number of days before the expiry of their certificates at which it rolls them,
-`spec.rollout.before.certificatesExpiryDays`, and no field of the spec of a
-KubeadmConfig or of its template. Of the spec of a
+replicas, its version, the template of the names of its Machines, of its machine
+template the labels, the annotations, the reference to the template of the
+infrastructure machines, the readiness gates, the taints and the three limits of
+the deletion of a Machine, and the number of days before the expiry of their
+certificates at which it rolls them,
+`spec.rollout.before.certificatesExpiryDays`, never its kubeadm configuration,
+and no field of the spec of a KubeadmConfig or of its template. Of the spec of a
 KamajiControlPlane it reads its replicas and its version, whether it has a
 machine template, and the reference to the template of its Machines under it,
 as the tree reads it of any control plane, and whether it names a cluster of

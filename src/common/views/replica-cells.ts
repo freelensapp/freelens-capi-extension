@@ -125,20 +125,14 @@ export function topologyAnswer(
 }
 
 // Who sets the replicas of an object from the answers that its kind has: that of the topology, or none for an object
-// that no topology owns, then the others that the caller gives, in its order; with the bounds that the annotations of
-// the object give an autoscaler, each value as written.
-export function setByOf(
-  object: KubeObjectData,
+// that no topology owns, then the others that the caller gives, in its order; with the bounds of an autoscaler, for a
+// kind that shows them.
+export function setByAnswers(
   topology: ReplicasAnswer | "pending" | undefined,
   others: readonly ReplicasAnswer[] = [],
+  bounds: ReplicasSetBy["bounds"] = undefined,
 ): ReplicasSetBy {
   const answers = [...(topology === undefined || topology === "pending" ? [] : [topology]), ...others];
-  const min = annotationOf(object, AUTOSCALER_MIN);
-  const max = annotationOf(object, AUTOSCALER_MAX);
-  const bounds =
-    min === undefined && max === undefined
-      ? undefined
-      : { text: REPLICA_WORDS.autoscalerBounds(min, max), tooltip: REPLICA_WORDS.autoscalerBoundsNote };
 
   return {
     answers,
@@ -148,6 +142,22 @@ export function setByOf(
     search: [...answers.map((answer) => answer.text), ...(bounds === undefined ? [] : [bounds.text])],
     pending: topology === "pending",
   };
+}
+
+// The same, with the bounds that the annotations of the object give an autoscaler, each value as written.
+export function setByOf(
+  object: KubeObjectData,
+  topology: ReplicasAnswer | "pending" | undefined,
+  others: readonly ReplicasAnswer[] = [],
+): ReplicasSetBy {
+  const min = annotationOf(object, AUTOSCALER_MIN);
+  const max = annotationOf(object, AUTOSCALER_MAX);
+  const bounds =
+    min === undefined && max === undefined
+      ? undefined
+      : { text: REPLICA_WORDS.autoscalerBounds(min, max), tooltip: REPLICA_WORDS.autoscalerBoundsNote };
+
+  return setByAnswers(topology, others, bounds);
 }
 
 // Who sets the replicas of an object of a kind that has the answer of the topology alone, as a MachineDeployment.
@@ -251,6 +261,9 @@ export interface ObjectVersions {
   readonly versions: unknown;
   readonly word: CountersWord;
   readonly noneWhy: string;
+  // The one version that the deprecated `status.version` of a control plane holds, reported with the label "deprecated"
+  // only while `versions` holds none (SPEC-0028, P11; SPEC-0011, "The details", 8).
+  readonly deprecated?: unknown;
 }
 
 // Why no version is reported (SPEC-0009, "Notes and deviations"), told by Current, `status.replicas`: not written yet

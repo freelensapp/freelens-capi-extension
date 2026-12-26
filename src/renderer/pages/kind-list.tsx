@@ -326,11 +326,7 @@ export class KindListModel<Kind extends HostObject> {
   readonly #rows: { count: number };
 
   // The objects of the namespaces that the page has loaded: the rows of the list (SPEC-0004, P19).
-  readonly #items = computed(() =>
-    (this.store.items as readonly Kind[]).filter((object) =>
-      isLoaded(this.reads.state, this.key, object.getNs() ?? ""),
-    ),
-  );
+  readonly #items = computed(() => this.loadedOf<Kind>(this.store));
 
   constructor(store: PageStore) {
     this.store = store;
@@ -347,6 +343,17 @@ export class KindListModel<Kind extends HostObject> {
 
   get items(): Kind[] {
     return this.#items.get();
+  }
+
+  // The objects that a store of the page holds in the namespaces that the page has loaded, for its rows and for the
+  // objects that name another kind that it reads: past the budget of its watches a store holds the objects of every
+  // namespace, of those that the filter does not select too (SPEC-0004, P19). None for a kind with no store.
+  loadedOf<Loaded extends HostObject>(store: PageStore | undefined): Loaded[] {
+    if (store === undefined) return [];
+
+    const key = storeKey(store);
+
+    return (store.items as readonly Loaded[]).filter((object) => isLoaded(this.reads.state, key, object.getNs() ?? ""));
   }
 
   shows(count: number): void {

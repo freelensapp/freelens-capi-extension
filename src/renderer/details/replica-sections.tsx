@@ -14,12 +14,12 @@ import { Renderer } from "@freelensapp/extensions";
 import { Fragment } from "react";
 import { answerTexts } from "../../common/views/replica-cells";
 import styles from "./cluster-details.module.scss";
-import { Pending, TextButton } from "./cluster-details-v1beta2";
+import { Deprecated, Pending, TextButton } from "./cluster-details-v1beta2";
 
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import type { ReplicasAnswer, ReplicasSetBy } from "../../common/views/replica-cells";
-import type { CounterRow, TemplateRow, VersionRows } from "../../common/views/replica-sections";
+import type { CounterRow, TemplateRow, TopologyRow, VersionRows } from "../../common/views/replica-sections";
 import type { Opens } from "./cluster-details-v1beta2";
 
 const {
@@ -99,6 +99,16 @@ function SetBy({ setBy, targets, testIds }: { setBy: ReplicasSetBy; targets: Rep
   );
 }
 
+// The row Topology of the section Place of a kind that a topology may own, which every view shows: after the Cluster, or,
+// in the tree, after the rows of the place of the node (SPEC-0010, P1, P2; SPEC-0011, P5).
+export function TopologyItem({ topology, testIds }: { topology: TopologyRow; testIds: string }): ReactElement {
+  return (
+    <DrawerItem name="Topology" data-testid={`${testIds}-place-topology`}>
+      <Words text={topology.text} lines={topology.tooltip === undefined ? [] : [topology.tooltip]} />
+    </DrawerItem>
+  );
+}
+
 // Replicas: a row for each counter, with the word of what it counts and, in its tooltip, what the project counts in it
 // for this object, the spinner of the host in the place of both while the read that gives them is pending (SPEC-0010,
 // P4); who sets the replicas after the first, Desired.
@@ -162,9 +172,10 @@ export function VersionsSectionView({
         {reported.length === 0 ? (
           <Words text="N/A" lines={noneWhy === undefined ? [] : [noneWhy]} />
         ) : (
-          reported.map(({ text, pending }) => (
+          reported.map(({ text, pending, deprecated }) => (
             <div key={text}>
               {text}
+              {deprecated === true ? <Deprecated /> : null}
               {pending ? (
                 <>
                   {" "}

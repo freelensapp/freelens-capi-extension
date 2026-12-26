@@ -192,6 +192,18 @@ describe("the rows of the versions (SPEC-0010, The details, 7; P5)", () => {
     expect(versionText({ version: "v1.36.0", count: undefined }, "Machines")).toBe("v1.36.0");
   });
 
+  it("show the deprecated version alone, with its label and no count, only while no other is reported (SPEC-0028, P11)", () => {
+    const rows = (versions: unknown, deprecated: unknown) =>
+      versionRows({ wanted: "v1.37.0", versions, word: "pending", noneWhy: "why", deprecated });
+
+    expect(rows([], "v1.36.0")).toMatchObject({
+      reported: [{ text: "v1.36.0", pending: false, deprecated: true }],
+      noneWhy: undefined,
+    });
+    expect(rows([{ version: "v1.37.0" }], "v1.36.0").reported).toEqual([{ text: "v1.37.0", pending: false }]);
+    expect(rows(undefined, "")).toMatchObject({ reported: [], noneWhy: "why" });
+  });
+
   it("are compared by their text alone: a build metadata differs, and a version that does not parse is no error", () => {
     const reported = (...versions: string[]) => versions.map((version) => ({ version, count: 1 }));
 
@@ -215,6 +227,11 @@ describe("the row Topology (SPEC-0010, P1; SPEC-0009, The details, 3)", () => {
 
   it("says that none manages it, whatever the label of the name", () => {
     expect(topologyRow(false, "mp-0", label)).toEqual({ text: "Not managed by a topology", tooltip: undefined });
+  });
+
+  it("holds the words alone for a kind that a topology names by no label (SPEC-0011, The details, 3)", () => {
+    expect(topologyRow(true)).toEqual({ text: "managed by the topology of its Cluster", tooltip: undefined });
+    expect(topologyRow(false)).toEqual({ text: "Not managed by a topology", tooltip: undefined });
   });
 
   it("reads N/A with why for an object that a topology owns and that carries no name", () => {
@@ -321,12 +338,27 @@ describe("the rows of the template (SPEC-0010, P2)", () => {
     expect(noteOf("MachinePool")).toBeUndefined();
   });
 
+  it("say what follows the readiness gates of a KubeadmControlPlane, which adds its own, and of no other kind (SPEC-0011, The details, 10)", () => {
+    const gatesOf = (kind: TemplateKind, template: unknown = FULL) =>
+      rowsOf(kind, templateFieldsOf(template)).find(({ id }) => id === "readiness-gates");
+
+    expect(gatesOf("KubeadmControlPlane")?.note).toBe(
+      "The control plane adds its own to every Machine: four, and six when it manages etcd.",
+    );
+    for (const [kind] of KINDS) {
+      expect(gatesOf(kind)).toBeDefined();
+      expect(gatesOf(kind)?.note).toBeUndefined();
+    }
+    // The row stays hidden while the template sets none.
+    expect(gatesOf("KubeadmControlPlane", { spec: {} })).toBeUndefined();
+  });
+
   it("read the template of a control plane and the fields of a class by the same names, and never show the annotation that the extension holds back", () => {
     // The template of the control plane of `healthy`, with a limit of the deletion, which it leaves unset.
     const template = fieldsOf(fieldsOf(objectOf("healthy", "KubeadmControlPlane").spec)?.machineTemplate);
     const spec = { ...fieldsOf(template?.spec), deletion: { nodeDrainTimeoutSeconds: 60 } };
 
-    expect(textsOf(rowsOf("MachineSet", templateFieldsOf({ ...template, spec })))).toEqual({
+    expect(textsOf(rowsOf("KubeadmControlPlane", templateFieldsOf({ ...template, spec })))).toEqual({
       "Node drain": ["limit 60s"],
       "Node deletion": ["not set: a Machine takes 10s when it is created"],
       Labels: ["cluster.x-k8s.io/cluster-name=freelens-capi-healthy", "topology.cluster.x-k8s.io/owned="],
