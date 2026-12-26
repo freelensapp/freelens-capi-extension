@@ -4,21 +4,23 @@
  */
 
 // The refusals and the throttling that a session expects, and whether a response that Chromium reports as a failure is
-// one of them (SPEC-0004, P23, P29, "Notes and deviations"), the requests of the modules of Freelens dev that
-// Chromium refuses for lack of resources (SPEC-0005, "Notes and deviations"), and the watches of the frame of a cluster
-// that Chromium aborts as the network of the machine changes under a session that expects it (SPEC-0008, "With the real
-// project"), as pure data and functions, which their unit test checks with no app. The error collector of the sessions,
-// in `extension-helpers.ts`, leaves out of the errors what a step expects, and counts every other. Its name does not
-// match `*.tests.ts`, so Vitest does not collect it as a session.
+// one of them (SPEC-0004, P23, P29, "Notes and deviations"), a watch among them only by the field selector of a read of
+// the Events (SPEC-0017, "In Freelens", 4), the requests of the modules of Freelens dev that Chromium refuses for lack
+// of resources (SPEC-0005, "Notes and deviations"), and the watches of the frame of a cluster that Chromium aborts as
+// the network of the machine changes under a session that expects it (SPEC-0008, "With the real project"), as pure data
+// and functions, which their unit test checks with no app. The error collector of the sessions, in
+// `extension-helpers.ts`, leaves out of the errors what a step expects, and counts every other. Its name does not match
+// `*.tests.ts`, so Vitest does not collect it as a session.
 
 // The prefix under which a frame of a cluster sends the requests of the API of the cluster, on its own origin
 // (freelens:packages/core/src/common/vars.ts:16).
 export const API_KUBE_PREFIX = "/api-kube";
 
 /**
- * A refusal that a session expects: the 403 of a GET of the API of a cluster, a list or a get and never a watch, at
- * one path, sent by the frame of one cluster while that frame shows one page, as Playwright last saw its address, or
- * whatever page it shows when the expectation names none.
+ * A refusal that a session expects: the 403 of a GET of the API of a cluster, at one path, sent by the frame of one
+ * cluster while that frame shows one page, as Playwright last saw its address, or whatever page it shows when the
+ * expectation names none. It is that of a list or of a get, never of a watch, unless the expectation says `watch`; it is
+ * then that of the watch of its field selector alone.
  */
 export interface ExpectedRefusal {
   /** The host of the frame of the cluster, `<id>.renderer.freelens.app` with its port. */
@@ -32,6 +34,17 @@ export interface ExpectedRefusal {
    * the read of the providers carries the label of a provider (SPEC-0006, H15): a request without it is no such refusal.
    */
   readonly labelSelector?: string;
+  /**
+   * The field selector that the request carries, when the expectation names one, as the reads of the Events carry theirs
+   * (SPEC-0017, P2, P8): a request without it is no such refusal.
+   */
+  readonly fieldSelector?: string;
+  /**
+   * Whether the refusal is that of a watch, and of no list and no get, which an expectation of a watch of the Events by
+   * its field selector names (SPEC-0017, "In Freelens", 4); never a watch when it is not given. With no field selector
+   * such an expectation takes nothing, so that no other watch of the same path is ever left out.
+   */
+  readonly watch?: true;
 }
 
 /** A response that Chromium reported as a failure, as the error collector knows it when the message arrives. */
@@ -60,10 +73,7 @@ export function isExpectedRefusal(expected: readonly ExpectedRefusal[], response
   }
 
   const request = new URL(response.url);
-
-  if (request.searchParams.has("watch")) {
-    return false;
-  }
+  const watch = request.searchParams.has("watch");
 
   // The path in the API of the cluster, under its prefix; an address outside it has none.
   const path = request.pathname.startsWith(`${API_KUBE_PREFIX}/`)
@@ -75,7 +85,10 @@ export function isExpectedRefusal(expected: readonly ExpectedRefusal[], response
       refusal.frameHost === request.host &&
       refusal.path === path &&
       (refusal.page === undefined || refusal.page === response.page) &&
-      (refusal.labelSelector === undefined || request.searchParams.get("labelSelector") === refusal.labelSelector),
+      (refusal.labelSelector === undefined || request.searchParams.get("labelSelector") === refusal.labelSelector) &&
+      (refusal.fieldSelector === undefined || request.searchParams.get("fieldSelector") === refusal.fieldSelector) &&
+      // A watch only by its selector, and nothing else by an expectation of a watch (SPEC-0017, "In Freelens", 4).
+      (watch ? refusal.watch === true && refusal.fieldSelector !== undefined : refusal.watch !== true),
   );
 }
 
@@ -209,9 +222,12 @@ export function isExpectedNetworkChange(expected: readonly ExpectedNetworkChange
  * their object at one path twice, for those of its namespace, which the store of the events lists where the filter
  * selects it, and for those of the object alone, by a field selector
  * (freelens:packages/core/src/renderer/components/events/kube-event-details.tsx:103-106, 157-161 at v2.2.0): the
- * refusal of the one says nothing of the other.
+ * refusal of the one says nothing of the other. The details of the extension and the tree ask for theirs at that path
+ * too, each by a selector of its own (SPEC-0017, P2, P8), which `fieldSelector` names when it is a string; and `watch`
+ * waits for the refusal of a watch, which that of a list never answers.
  */
-export type AwaitedRefusal = string | { readonly path: string; readonly fieldSelector: true };
+export type AwaitedRefusal =
+  string | { readonly path: string; readonly fieldSelector: true | string; readonly watch?: true };
 
 // The request of a refusal left out, from its status and its address, as the error collector keeps them; none when the
 // address is not one.
@@ -233,10 +249,16 @@ export function refusalsNotSeen(awaited: readonly AwaitedRefusal[], leftOut: rea
   const seen = leftOut.flatMap((entry) => refusedRequest(entry) ?? []);
 
   return awaited.filter((refusal) => {
-    const { path, fieldSelector } = typeof refusal === "string" ? { path: refusal, fieldSelector: false } : refusal;
+    const { path, fieldSelector, watch } =
+      typeof refusal === "string" ? { path: refusal, fieldSelector: false, watch: undefined } : refusal;
 
     return !seen.some(
-      (request) => pathInCluster(request) === path && request.searchParams.has("fieldSelector") === fieldSelector,
+      (request) =>
+        pathInCluster(request) === path &&
+        (typeof fieldSelector === "string"
+          ? request.searchParams.get("fieldSelector") === fieldSelector
+          : request.searchParams.has("fieldSelector") === fieldSelector) &&
+        request.searchParams.has("watch") === (watch === true),
     );
   });
 }

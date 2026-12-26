@@ -33,6 +33,7 @@ on:
       - integration/__tests__/clusters-real.tests.ts
       - integration/__tests__/clusters-sveltos.tests.ts
       - integration/__tests__/definition-fields.ts
+      - integration/__tests__/events-page.ts
       - integration/__tests__/expected-refusals.ts
       - integration/__tests__/extension-cards.ts
       - integration/__tests__/extension-helpers.ts

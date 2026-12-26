@@ -230,6 +230,7 @@ pnpm test:integration:large # vitest, the session of the large management cluste
 pnpm test:integration:machines # vitest, the session of the Machines, against Freelens dev (its step of CI alone)
 pnpm test:integration:machine-pools # vitest, the session of the MachinePools, against Freelens dev (its step of CI alone)
 pnpm test:integration:cluster-classes # vitest, the session of the ClusterClasses, against Freelens dev (its step of CI alone)
+pnpm test:integration:events # vitest, the session of the events, against Freelens dev (its step of CI alone)
 
 # Test environment (docs/development/TESTING.md)
 pnpm e2e:cluster:up               # The real project: Cluster API and two workload clusters on kind; resumes
@@ -456,6 +457,9 @@ test/machine-pools-checks.test.ts # Unit tests of what the session of the Machin
                                  #   (SPEC-0010)
 test/cluster-classes-checks.test.ts # Unit tests of what the session of the ClusterClasses decides of what it reads
                                  #   (SPEC-0012)
+test/events-objects.test.ts      # Unit tests of the Events that the session of the events writes and of the rows that it
+                                 #   expects, against the rows of `events.ts` (SPEC-0017, "Tests")
+test/events-checks.test.ts       # Unit tests of what the session of the events decides of what it reads (SPEC-0017)
 test/session-order.test.ts       # Unit tests of the order that the configurations give the sessions: the overview
                                  #   first, in the real tier the session of the MachinePools last but one and that of
                                  #   the Machines last
@@ -2249,7 +2253,8 @@ logged by either process:
   checked against the message that the cluster gives the identity for the same
   request, read with an impersonation. A refusal that a case expects is left out
   of the errors when it arrives, a 403 of an address to which the renderer sent
-  GETs alone, never a watch, by its address, the frame of that cluster that sent
+  GETs alone, never a watch but that of the events by its field selector, by its
+  address, the frame of that cluster that sent
   it and the page that this frame shows, any page for the list of the
   definitions that the frame sends as it starts (`expectRefusals` of the session
   of the app, `isExpectedRefusal` of `expected-refusals.ts`); any other refusal,
@@ -2427,7 +2432,21 @@ logged by either process:
   With `TEST_PLANT_CLUSTER_CLASSES_GRANTED` cases 25 to 27 and 29 take their
   access with nothing refused, and case 28, which checks what is given, one that
   refuses the DevClusterTemplates, so that the first check of each fails with
-  its words.
+  its words. Case 30 (SPEC-0017, "Tests", "In Freelens, on the definitions", 4)
+  runs after case 27, before case 10, with `healthy` alone in the filter: in a
+  frame loaded again, with `list` and `watch` on the events refused there
+  (`EVENTS_ACCESSES` of `restricted-access.ts`), the section Events of the
+  details of a worker and the notice of the tree with the message of the cluster
+  and the permission, the other sections of the worker, its health and its
+  activity as with the full identity, every object of the tree "Not read", its
+  outline, health and activity as with the full identity, and no watch of the
+  events sent; then with `list` alone given, by a role of its own for that
+  namespace, both views saying that the events were read once and are not
+  followed, one watch sent by each and refused, and no second within the time in
+  which the host would ask again. It is the one case that expects the refusal of
+  a watch, by its field selector. With `TEST_PLANT_EVENTS_GRANTED` it takes its
+  accesses with nothing refused, so that its first check fails with its words,
+  and under `TEST_SCREENSHOTS_DIR` it takes two screenshots.
 - `controllers.tests.ts` is the session of the controllers (SPEC-0006, P21), on
   the cluster of the definitions with the namespaces of `healthy` and of
   `no-status` selected. It makes through the scripts, with `applyObjects`, in
@@ -2498,14 +2517,19 @@ logged by either process:
   the search; the check of "Safety"; and a large Cluster of 300 Machines that it
   makes and deletes (docs/development/TESTING.md, "The large Cluster of the
   session of the tree"), where the element of the tree keeps the focus while the
-  wheel unmounts rows. It writes through the scripts alone, with
-  `openDefinitions`, records the version that the answer to each write gives,
-  and undoes each write at the end of its part, also when a check failed. Its
-  planted runs are TEST_PLANT_WRITE, a write of the frame, which fails the check
-  of "Safety"; TEST_PLANT_COMPENSATION, an own `scrollTop` of the list that
-  drops what the page sets; TEST_PLANT_FOCUS, a press of the mouse that focuses
-  a name and a click that gives the element no focus; and TEST_PLANT_KEYS, keys
-  whose default is not prevented, which it records. Two more plant the page
+  wheel unmounts rows, and whose tree it opens without events and with 501
+  Warning events about its workers, for the count below the MachineSet, the two
+  pages of their list and the first rows drawn before it ends, with the times,
+  which it logs and does not judge (SPEC-0017, P8). It writes through the
+  scripts alone, with `openDefinitions`, records the version that the answer to
+  each write gives, and undoes each write at the end of its part, also when a
+  check failed. Its planted runs are TEST_PLANT_WRITE, a write of the frame,
+  which fails the check of "Safety"; TEST_PLANT_COMPENSATION, an own `scrollTop`
+  of the list that drops what the page sets; TEST_PLANT_FOCUS, a press of the
+  mouse that focuses a name and a click that gives the element no focus; and
+  TEST_PLANT_KEYS, keys whose default is not prevented, which it records.
+  TEST_PLANT_LARGE_WARNINGS writes a warning about each of 299 workers alone,
+  and the count of the MachineSet fails. Two more plant the page
   itself on the branch of the screenshots. Its check of "Safety" fails too when
   the renderer asked for something of `kamaji.clastix.io` or read a Secret, from
   the moment at which the frame first showed a tree, as that of the session of
@@ -2759,6 +2783,40 @@ logged by either process:
   whose label the end of the session removes, `TEST_PLANT_SECRET_READ`,
   `TEST_PLANT_V1BETA1_READ`, `TEST_PLANT_DEFINITION_READ`,
   `TEST_PLANT_TEMPLATE_READ` and `TEST_PLANT_MARKED_TEXT`.
+- `events.tests.ts` is the session of the events (SPEC-0017, "Tests", "In
+  Freelens, on the definitions"), which `pnpm test:integration` leaves out and
+  `pnpm test:integration:events` runs, through
+  `vitest.integration-events.config.ts`, in a step of its own of the workflow
+  after the restricted session, in the full scope alone. It uses no state of the
+  fixtures and none of their marks: it makes through the scripts, with
+  `applyObjects`, in `freelens-capi-events`, the objects of `healthy` from their
+  files, the MachinePool of `machine-pool-without-machines` and the
+  IPAddressClaim of `no-status`, whose Clusters are not there, reads back their
+  `uid`, and writes 42 Events there. It checks the section Events and the line
+  of the newest Warning in the details of each object, from the list of its kind
+  where there is one, from the tree, which holds neither of those two, and, for
+  the KubeadmControlPlaneTemplate, from the details of the control plane and of
+  the ClusterClass that name it, against rows written by hand and, but for the
+  KubeadmConfigs, which only the tree shows, against the section of the host,
+  with the button of an object of more than 20 events, both words of an object
+  with none, and the message of `FailedScaleUp`, which is never shown; the
+  column Events of the tree, with nothing of the Warnings about those two, the
+  counts below on expanded and collapsed rows and the search for "Warning"; the
+  open section and the cells that follow an Event patched, one added and one
+  deleted, with no load of the frame and no new list; one list and one watch for
+  the drawer of each object, over its list, over the page of the control planes
+  for the template and over the tree for a KubeadmConfig, and one of each for
+  the tree, each with its selector, a list that React's second run of an effect
+  aborted counting for none; and last "Safety": no write of the frame to any
+  group, no read of a Secret, no kind of Cluster API or of a provider at
+  `v1beta1`, and no request for the KubeadmConfigs from the lists and their
+  details. Its end, also when a step failed, deletes the namespace and checks
+  that it is gone. Its planted runs: `TEST_PLANT_WRITE` patches a label from the
+  frame and `TEST_PLANT_EVENTS_LIST` lists the Events of the namespace with no
+  selector while a drawer is open, each a case of its own;
+  `TEST_PLANT_EVENTS_ROW` expects a row with another count and
+  `TEST_PLANT_EVENTS_CELL` a Warning less in the tree, with no case of their
+  own. With `TEST_SCREENSHOTS_DIR` it takes four screenshots.
 - `clusters-kamaji.tests.ts` is the session of the two extensions together
   (SPEC-0028, P18), on the cluster of the definitions with the fixtures of
   `kamaji-healthy`, its namespace alone in the filter: it installs the Kamaji
@@ -3090,7 +3148,12 @@ kubeconfig of the scripts for that cluster alone:
   scripts; with `TEST_PLANT_NO_CLUSTER_FILTER` it opens the page with no
   parameter `cluster`, and the check of the filter fails on the Machines of the
   other Cluster; with `TEST_PLANT_FAILED_STAGE` a check fails with the worker
-  held at its first hook, and the case logs the wait of its end.
+  held at its first hook, and the case logs the wait of its end. A case after
+  that of the deletion, which writes nothing, opens the MachineSet that owns the
+  replacement at its node in the tree and waits, a minute at most, for its event
+  `SuccessfulCreate` that names the replacement, from `machineset-controller`
+  (SPEC-0017, "With the real project"); with `TEST_PLANT_REPLACEMENT_EVENT` it
+  looks for the name of a Machine that nothing created, and fails.
 
 The tests are deterministic, so nothing retries them: the config sets no
 `retry`, and the workflow runs each step once. In the full scope the step of the
@@ -3098,7 +3161,8 @@ tests has `timeout 1500`, the walk of the pass, in a step of its own after an
 apply of its own, `timeout 1500`, the session of the Machines, in another,
 `timeout 900`, the session of the MachinePools, in another, `timeout 600`, the
 session of the ClusterClasses, in another, `timeout 900`, the restricted
-session, in another, `timeout 1200`, and the
+session, in another, `timeout 1260`, the session of the events, in another,
+`timeout 600`, an estimate until a run in CI measures it, and the
 session of the large management cluster, in another, `timeout 2100`; the step of
 the tests leaves the walk and the restricted session out with `--exclude` and
 their files, since the 25 minutes of the marks of one apply do not hold either
@@ -3198,10 +3262,11 @@ of the ClusterClasses reports the errors that no check before its own had
 one case, or the end of the session, and not every case after it.
 
 The list of the host for a custom resource keys its columns by the names of
-the printer columns of the CRD, and at `v1beta2` the CRDs of MachineDeployment
+the printer columns of the CRD, and the details of the host for one object key
+their rows by them, and at `v1beta2` the CRDs of MachineDeployment
 and KubeadmControlPlane of Cluster API name two columns `Available`, their
 condition and their count of available replicas. React logs the repeated key
-as an error at every render of their lists in Freelens dev
+as an error at every render of their lists and of their details in Freelens dev
 (`Encountered two children with the same key`). The session decides each such
 error in the handler of its message, as it arrives, on the address of the
 frame that logged it, found by the host of the script that logged it, as
@@ -3209,16 +3274,22 @@ Playwright last saw it: Playwright follows the navigations of a frame in order
 with its console messages, so that is the address the frame had when it
 logged the error. The error is left out only when that address is the list of
 the host for a custom resource, `/crd/<group>/<plural>`, with no details panel
-open (no `kube-details` in it), and the key is one that the list gives two
-columns, as the host makes them from the CRD: the name, the namespace, the
-printer columns of the version it reads (the stored one when it is served,
-else the served one of the highest priority) without those of a priority
-above 0, and the age. `hostLists` reads those keys before it opens a list; for
+open (no `kube-details` in it), or has the details of an object of an API group
+open, over any page, and the key is one that this view gives two of its columns
+or rows, as the host makes them from the CRD (`keysRepeatedBy` of
+`integration/__tests__/definition-fields.ts`). For the list: the name, the
+namespace, the printer columns of the version it reads (the stored one when it
+is served, else the served one of the highest priority) without those of a
+priority above 0, and the age. For the details: the printer columns of the
+version of the object, whatever their priority, without the age. `hostLists`
+reads the CRD before it opens a list; for
 a list that the session finds open, such as one that Freelens restores when it
-opens the cluster, they are read when its first message arrives, and that
-decision waits for the read, which counts the error, with its reason, when it
-fails. Any other repeated key counts, those of the extension's own views
-included, and so does one that a details panel logs over a list. `errors()`
+opens the cluster, and for the details, it is read when the first message
+arrives, and that decision waits for the read, which counts the error, with its
+reason, when it fails. Any other repeated key counts, those of the extension's
+own views included, and so does one of a list under the details of another kind.
+The message names the key alone, so a section of the extension in the details of
+the host that repeats the same key goes unseen there. `errors()`
 and the teardown wait until no decision is pending, those that start meanwhile
 included.
 
@@ -3289,7 +3360,14 @@ of the pass share the case of the theme and the screenshot of the window,
 readers and its loop over the entries of the catalog. The sessions of the
 overview read `overview-expectations.ts`, which the unit tests of the functions
 of the overview read too, and the session of the large management cluster makes
-its set with `large-management-cluster.ts`. The session of the Machines, the
+its set with `large-management-cluster.ts`. The session of the events, the
+restricted session and that of the Machines on the real project share
+`events-page.ts`, which reads the section Events of the extension and of the
+host and records the requests for Events, those that failed with no answer told
+apart; the session of the events writes and expects what `events-objects.ts`
+gives, which makes the 501 warnings of the large Cluster too, and
+`events-checks.ts` decides, as pure functions, of the rows, of the cells of the
+tree and of the requests. The session of the Machines, the
 cases of the restricted session on the page of the Machines, the session of the
 Machines on the real project and the walk share `machines-page.ts`, the readers
 of the page of the Machines and of the details of a Machine: they open the page
@@ -3367,13 +3445,13 @@ with a warning when Freelens dev does not answer or the cluster is not
 reachable; in CI (`CI` set) the run fails instead, so that a mistake in the
 workflow does not turn into a silent skip. Beside them, `TEST_SCREENSHOTS_DIR`
 names a folder where the walk of the pass under its command, the session of the
-overview, the session of the controllers, the restricted session and the session
-of the two extensions together take the screenshots of the check of the themes,
-the session of the tree taking none since the walk takes its nine (SPEC-0007,
-P8), `TEST_THEME` and `TEST_THEME_VARIANT` the theme and the variant that the
-profile of the run names, which the sessions of the tree and of the overview
-check, and the variables of the planted runs of a session plant them; a
-variable counts only when it holds a value.
+overview, the session of the controllers, the restricted session, the session of
+the events and the session of the two extensions together take the screenshots
+of the check of the themes, the session of the tree taking none since the walk
+takes its nine (SPEC-0007, P8), `TEST_THEME` and `TEST_THEME_VARIANT` the theme
+and the variant that the profile of the run names, which the sessions of the
+tree, of the overview and of the events check, and the variables of the planted
+runs of a session plant them; a variable counts only when it holds a value.
 
 Run locally, the tests act on the profile of Freelens dev, `FreelensDev`, which
 is apart from that of an installed Freelens: they navigate its window, leave
@@ -3400,14 +3478,16 @@ minutes, and a local run applies the fixtures again before it, as the full scope
 of the workflow does; so do the sessions of the MachinePools,
 `pnpm test:integration:machine-pools`, and of the ClusterClasses,
 `pnpm test:integration:cluster-classes`, which the full scope runs after it on
-the same apply, in this order. The session of the tree writes to
-`healthy` and undoes it, and makes and deletes the large Cluster in
-`freelens-capi-tree-large`, through the scripts; the session of the Machines
-deletes the worker Machine of `deleting` and applies that set again, through
-the scripts, and the session of the Machines on the real project deletes a
-worker of `freelens-capi-md`, which its MachineDeployment replaces; the session
-of the MachinePools makes and deletes a MachinePool in a namespace of its own,
-and that of the MachinePools on the real project scales the pool of
+the same apply, in this order. The session of the events,
+`pnpm test:integration:events`, needs the cluster of the definitions and no
+fixtures, and makes and deletes `freelens-capi-events`, through the scripts. The
+session of the tree writes to `healthy` and undoes it, and makes and deletes the
+large Cluster in `freelens-capi-tree-large`, through the scripts; the session of
+the Machines deletes the worker Machine of `deleting` and applies that set
+again, through the scripts, and the session of the Machines on the real project
+deletes a worker of `freelens-capi-md`, which its MachineDeployment replaces;
+the session of the MachinePools makes and deletes a MachinePool in a namespace
+of its own, and that of the MachinePools on the real project scales the pool of
 `freelens-capi-mp` to 2 replicas and back to 1. The restricted session needs a
 folder outside every repository, readable by you alone, added once in
 "Kubeconfig Syncs" and named in `TEST_RESTRICTED_KUBECONFIG_FOLDER`, and skips
@@ -3421,9 +3501,9 @@ The session of the two extensions together needs what the session of the
 Clusters needs, and the network at its first run, for the package of the Kamaji
 extension, which the scripts keep in their cache; it uninstalls any installation
 of the Kamaji extension that the profile has, and leaves none. The sessions of
-the Clusters, of the tree, of the Machines, of the MachinePools and of the
-ClusterClasses and the restricted session fail at their start, saying so, when
-the profile holds the Kamaji extension.
+the Clusters, of the tree, of the Machines, of the MachinePools, of the
+ClusterClasses and of the events and the restricted session fail at their start,
+saying so, when the profile holds the Kamaji extension.
 
 ## Checking the Extension in Freelens Dev
 
@@ -3500,8 +3580,8 @@ lines, and never paste the full console into a PR, an issue or a report.
 React reports key problems as console errors ("Each child in a list should
 have a unique key", "Encountered two children with the same key"); they count
 as failures of the "no error in DevTools" check. The one exception is the list
-of the host for a custom resource whose CRD names two printer columns alike,
-as the integration tests describe.
+of the host, or its details, for a custom resource whose CRD names two printer
+columns alike, as the integration tests describe.
 
 The renderer's requests to Kubernetes go through Chromium, which logs every
 response that is not a success as a console error,

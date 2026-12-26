@@ -1703,11 +1703,13 @@ under "For human judgment".
   fraction of a pixel past the edge of what clips it reads what lies under
   that edge; that part, under 4 px, is empty, and not inside the window. Each of those points is read first against the part of the
   window where the element can show, the window cut by each ancestor that
-  clips what it holds: a point outside it is not inside the window,
+  clips it: a point outside it is not inside the window,
   whatever the page draws there, as where the `main` of the tab layout of
-  the host clips the page under the strip of the tabs and its margin; a
-  point inside it that the page draws with another element is covered by
-  that element, a notification at the top right of the window or anything
+  the host clips the page under the strip of the tabs and its margin. An
+  ancestor does not clip an element out of its flow, as that `main` does not
+  clip the drawer of the details, which reaches past its bottom, over the dock.
+  A point inside that part that the page draws with another element is covered
+  by that element, a notification at the top right of the window or anything
   fixed or sticky above it, which counts as outside the window too. What
   the page draws at a point is the first element of the stack there that
   draws something, read on its computed style and never on a class or a
@@ -1742,6 +1744,7 @@ under "For human judgment".
   | `overview-every-state-list.png`, `overview-demo-list.png`, `overview-holds-machine-list.png`                                            | The list of the Clusters that need a look from its toolbar, `.ItemListLayout > .header` of the overview                                           | The walk, to the top of the window               |
   | `restricted-clusters-restricted.png`                                                                                                    | The notice that the case waits for, `capi-notice-list-restricted`, the mark not counted                                                           | The restricted session, as little as it needs    |
   | `restricted-overview-definitions-refused.png`, `restricted-overview-inventory-refused.png`, `restricted-overview-providers-refused.png` | The part of the providers from its heading, `[data-testid="capi-overview-providers"] > h6`                                                        | The restricted session, to the top of the window |
+  | `restricted-events-refused.png`, `restricted-events-not-followed.png`                                                                   | The notice of the section Events of the details of a Machine, `capi-events-notice` (SPEC-0017)                                                    | The restricted session, as little as it needs    |
   | `kamaji-tenant-link.png`                                                                                                                | The row Tenant of the details, `capi-details-tenant`                                                                                              | The session of the two extensions                |
 
   The walk takes them from the catalog (`keep` of a screenshot), and the
@@ -5145,6 +5148,22 @@ control plane in both trees, the same in two runs and in two themes; and the pla
     node are never photographed over a tree that still reads its events;
   - no check compares the text of the column between two reads: on the clusters where the controllers of the project
     run, an event arrives, ages and goes while the walk reads.
+- Amended by SPEC-0017, in its third pull request, decided while implementing on 2026-12-26, under the delegation for
+  M2, and not by the maintainer:
+  - no entry of the catalog changes. The walk has the section, the line of the newest Warning and the column since the
+    first two pull requests. On the cluster of the definitions nothing writes an event in the namespaces of the
+    fixtures, so the walk photographs there the words of an empty section and None; the section and the column with
+    Warnings that are known beforehand are in the screenshots of the session of the events,
+    `integration/__tests__/events.tests.ts`, which the command of the pass does not run (SPEC-0017, "Notes and
+    deviations");
+  - the pass gains two screenshots, of its restricted session: the section Events of a worker whose events are refused,
+    and with their watch alone refused, `restricted-events-refused.png` and `restricted-events-not-followed.png`, each
+    with its notice in view (the table of P12);
+  - for P12, the read of what a screenshot keeps in view cuts an element by the ancestors that clip it alone, as CSS has
+    them: the host draws the drawer of the details inside the page and out of its flow, `position: absolute`, from the
+    top of the frame to its bottom, over the dock, and the `main` that holds it, which ends above the dock, does not
+    clip it. A run of the session of the events and of the restricted session in Freelens refused as "not inside the
+    window" the section Events and its notice, which the end of a drawer showed whole.
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

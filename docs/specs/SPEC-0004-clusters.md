@@ -3463,3 +3463,14 @@ No question is open.
   its definition alone, though no store of the page holds it, and its tooltip
   says that the page does not read it (SPEC-0015, P4, "Notes and deviations").
   Every other pool of that page follows P18.
+- Amended by SPEC-0017, in its third pull request, decided while implementing on
+  2026-12-26, under the delegation for M2, and not by the maintainer:
+  - for P23, the refusals that a case of the restricted session expects were
+    lists and gets, and never a watch. They can be a watch now, when the
+    expectation says so and names its field selector: case 30 expects that of
+    the events, by the `uid` of the worker in the details and by `type=Warning`
+    in the tree. A watch that no expectation names is an error, as before, and
+    an expectation of a list takes no watch (SPEC-0017, "In Freelens", 4);
+  - for P23, an access can give a kind in a namespace with `get` and `list` and
+    without `watch`, through a role of its own there. Until now an identity that
+    lists a kind and may not watch it was tried over the whole cluster alone.

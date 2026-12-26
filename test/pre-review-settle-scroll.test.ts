@@ -56,18 +56,37 @@ function windowOfDocument(): Page {
   return { frames: () => [frame], mouse: { move: async () => {} } } as unknown as Page;
 }
 
+// The ancestors that clip an element in Chromium when their overflow is not visible, the nearest first: of one that is
+// out of the flow, the one that its place is measured from and those that clip that one, a positioned one for
+// `absolute` and a transformed one for `absolute` and `fixed` alike.
+function clippersOf(element: Element): Element[] {
+  const clippers: Element[] = [];
+  let out = getComputedStyle(element).position;
+
+  for (let at = element.parentElement; at !== null; at = at.parentElement) {
+    const { position, transform } = getComputedStyle(at);
+    const measured =
+      transform.startsWith("translate") || (out === "absolute" && ["absolute", "fixed", "relative"].includes(position));
+
+    if (["absolute", "fixed"].includes(out) && !measured) continue;
+    out = position;
+    clippers.push(at);
+  }
+  return clippers;
+}
+
 // The stack of the elements at a point of the window, which jsdom does not tell, as Chromium gives it: the elements
-// whose box meets the square of one pixel from the point, [x, x + 1) by [y, y + 1), where no ancestor whose overflow is
-// not visible clips them, the last in the order of the document first, as Chromium draws a child and a later sibling over
-// what comes before them; nothing outside the window of jsdom, 1024 by 768. What the page draws there is the first of
-// them that draws something, which the read decides on their style.
+// whose box meets the square of one pixel from the point, [x, x + 1) by [y, y + 1), where none of the ancestors that
+// clip them (`clippersOf`) and whose overflow is not visible cuts them, the last in the order of the document first, as
+// Chromium draws a child and a later sibling over what comes before them; nothing outside the window of jsdom, 1024 by
+// 768. What the page draws there is the first of them that draws something, which the read decides on their style.
 function stackAt(x: number, y: number): Element[] {
   const meets = (element: Element) => {
     const box = element.getBoundingClientRect();
     let [left, top, right, bottom] = [box.left, box.top, box.right, box.bottom];
 
     if (box.width <= 0 || box.height <= 0) return false;
-    for (let at = element.parentElement; at !== null; at = at.parentElement) {
+    for (const at of clippersOf(element)) {
       const style = getComputedStyle(at);
 
       if (style.overflowX === "visible" && style.overflowY === "visible") continue;
@@ -277,6 +296,34 @@ function tabLayout(...inside: HTMLElement[]): HTMLElement {
   return layout;
 }
 
+// The drawer of the details over that page, from 480 to the right edge of the window and from its top to its bottom,
+// its content under a title of 54 px, over the dock, and the last section of the details from `top` to 8 px over that
+// bottom, which is 10 px under the end of `main`.
+function endOfTheDrawer(top: number): Record<"section" | "drawer" | "main", HTMLElement> & { selector: string } {
+  const drawer = painted(placed(document.createElement("div"), 480, 0, 544, 768));
+  const content = placed(document.createElement("div"), 480, 54, 544, 714);
+  const section = placed(document.createElement("div"), 504, top, 496, 760 - top);
+  const layout = tabLayout(drawer);
+  const dock = painted(placed(document.createElement("div"), 0, 750, 1024, 18));
+
+  // The drawer is drawn over the dock by its z-index in the host, and by the order of the document here.
+  dock.className = "Dock";
+  document.body.prepend(dock);
+  drawer.className = "Drawer right";
+  drawer.style.position = "absolute";
+  content.className = "drawer-content";
+  content.style.overflowY = "auto";
+  section.dataset.testid = "capi-details-section-events";
+  content.append(section);
+  drawer.append(content);
+  return {
+    selector: '[data-testid="capi-details-section-events"]',
+    section,
+    drawer,
+    main: layout.querySelector("main") as HTMLElement,
+  };
+}
+
 const SELECTED_ROW = '[data-testid="capi-tree"] [role="row"][aria-selected="true"]';
 
 // The details of a node over the tree as the walk of the fifth pull request photographed them, at the place that its
@@ -350,6 +397,34 @@ describe("the element that a screenshot keeps in view, read by what the page dra
       `the element that the screenshot shows is not inside the window: ${selector}`,
     ]);
   }, 10000);
+
+  // The drawer of the details of the extension, which the host draws inside the page and out of its flow, `position:
+  // absolute`, from the top of the frame to its bottom, over the dock under `main` (`drawer.scss`): what the case
+  // scrolled to the end of the drawer shows over the dock. A run of the session of the events refused such a page when
+  // the read cut the drawer by `main` (SPEC-0007, "Notes and deviations").
+  it("reads whole the end of the drawer of the details, which is out of the flow of the `main` that it reaches under", async () => {
+    const { selector } = endOfTheDrawer(600);
+
+    expect(await settle(windowOfDocument(), { keepScroll: selector })).toEqual([]);
+  }, 10000);
+
+  it("still says not inside the window what the drawer itself clips, and what an ancestor that its place is measured from clips", async () => {
+    const words = (selector: string) => [`the element that the screenshot shows is not inside the window: ${selector}`];
+    const { selector, section, drawer, main } = endOfTheDrawer(600);
+
+    // Its end under the bottom of the content of the drawer, which scrolls.
+    boxed(section, 660, 120);
+    expect(await settle(windowOfDocument(), { keepScroll: selector })).toEqual(words(selector));
+    boxed(section, 600, 160);
+    expect(await settle(windowOfDocument(), { keepScroll: selector })).toEqual([]);
+    main.style.position = "relative";
+    expect(await settle(windowOfDocument(), { keepScroll: selector })).toEqual(words(selector));
+    // The place of a fixed one is measured from the window, or from an ancestor that is transformed.
+    drawer.style.position = "fixed";
+    expect(await settle(windowOfDocument(), { keepScroll: selector })).toEqual([]);
+    main.style.transform = "translateX(0px)";
+    expect(await settle(windowOfDocument(), { keepScroll: selector })).toEqual(words(selector));
+  }, 20000);
 
   it("names an element fixed or sticky over the top of the element kept, by its test id", async () => {
     const heading = boxed(document.createElement("h6"), 120, 20);

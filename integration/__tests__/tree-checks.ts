@@ -9,9 +9,9 @@
 // cells of a row, the first rows that the page draws against the answers to its lists, the node that a key makes active
 // and the scroll that a move leaves, the first row in view and the scroll at which rows go above it, the rows of the
 // tree in the tree of accessibility of Chromium, and the requests of the frame that write, to the groups of the tree
-// and, for the walk of the pass before a milestone review, to any group (SPEC-0007, "Safety"). Each returns what
-// differs, empty when nothing does, so that a session reports every difference of a step at once. Its name does not
-// match `*.tests.ts`, so Vitest does not collect it as a session.
+// and to the Events and, for the walk of the pass before a milestone review, to any group (SPEC-0007, "Safety").
+// Each returns what differs, empty when nothing does, so that a session reports every difference of a step at once.
+// Its name does not match `*.tests.ts`, so Vitest does not collect it as a session.
 
 import { activityTones, outlineRows } from "./tree-expectations";
 import { outlineOfRows, outlineTextOf } from "./tree-outline";
@@ -128,13 +128,15 @@ function eventsWordOf(row: ReadRow): string {
   return parts.length === 4 && parts[1] === "ClusterClass" ? "N/A" : "None";
 }
 
-// What differs in the cells Events of the rows of a tree of the fixtures, where no controller runs and nothing writes
-// an event (step 1; SPEC-0017, P10): a cell that says another word than `eventsWordOf`, and any count of objects under
-// a row that have a Warning.
-export function eventsProblems(rows: readonly ReadRow[]): string[] {
+// What differs in the cells Events of the rows of a tree of the fixtures, where no controller runs and nothing writes an
+// event (step 1; SPEC-0017, P10): a cell that says another word than `eventsWordOf`, and any count of objects under a
+// row that have a Warning. With the events refused, which the tree says in a notice, every object that says None
+// otherwise says `Not read`, given as `none` (SPEC-0017, P12).
+export function eventsProblems(rows: readonly ReadRow[], none: "None" | "Not read" = "None"): string[] {
   return rows.flatMap((row) => {
     const text = outlineTextOf(row);
-    const expected = eventsWordOf(row);
+    const word = eventsWordOf(row);
+    const expected = word === "None" ? none : word;
 
     return [
       ...(row.events === expected
@@ -596,10 +598,17 @@ export interface Sent {
   readonly url: string;
 }
 
-// The requests to the groups that the tree reads that are not a GET, a list or a watch, as the check of "Safety" reads
-// them (SPEC-0005, "Safety"; SPEC-0004, "Notes and deviations").
+// The Events of the core group, in a namespace or over the whole cluster, or one of them by its name.
+const CORE_EVENTS = /\/api\/v1\/(?:namespaces\/[^/]+\/)?events(?:\/|$)/;
+
+// The requests to the groups that the tree reads, or to the Events of the core group, which it reads too, that are not a
+// GET, a list or a watch, as the check of "Safety" reads them (SPEC-0005, "Safety"; SPEC-0004, "Notes and deviations";
+// SPEC-0017, "Notes and deviations"). The rest of the core group is left to `writesOfAnyGroup`.
 export function writesOfTheFrame(requests: readonly Sent[]): Sent[] {
-  return requests.filter((request) => readsAGroupOfTheTree(request.url) && request.method !== "GET");
+  return requests.filter(
+    (request) =>
+      request.method !== "GET" && (readsAGroupOfTheTree(request.url) || CORE_EVENTS.test(pathOf(request.url))),
+  );
 }
 
 // The one request of the frames that is not a GET and is no write to a cluster: the route of the host for the metrics,

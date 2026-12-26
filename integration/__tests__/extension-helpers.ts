@@ -14,7 +14,14 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { promisify } from "node:util";
 import { chromium } from "playwright";
-import { PRINTER_FIELDS, printerFieldsOf } from "./definition-fields";
+import {
+  definitionOf,
+  hostViewAt,
+  keysRepeatedBy,
+  PRINTER_FIELDS,
+  printerFieldsOf,
+  repeatedKeyOf,
+} from "./definition-fields";
 import {
   API_KUBE_PREFIX,
   isExpectedNetworkChange,
@@ -30,7 +37,7 @@ import { isQuiet, requestLines, requestsBetween, waitingWatches } from "./reques
 
 import type { Browser, ConsoleMessage, Frame, Locator, Page, Request } from "playwright";
 
-import type { PrinterVersion } from "./definition-fields";
+import type { HostView, PrinterFields } from "./definition-fields";
 import type { ExpectedNetworkChange, ExpectedRefusal, ExpectedThrottling, FailedResponse } from "./expected-refusals";
 
 // The name of the extension and the address of a page of an extension, which the sessions import from here too.
@@ -80,28 +87,6 @@ const abortedProxyRequestPattern = /proxy_server\.go:\d+\] Error while proxying 
 const devFileRouteFailurePattern = /\[DEV-FILE-ROUTE\]: request for (\S+) failed: /;
 
 const badGatewayPattern = /^Failed to load resource: the server responded with a status of 502\b/;
-
-// The list of the host for a custom resource keys its columns by the names of
-// the printer columns of the CRD, and a CRD may give two columns one name: at
-// v1beta2, MachineDeployment and KubeadmControlPlane of Cluster API name both
-// their condition `Available` and their count of available replicas
-// `Available`. React logs the repeated key as an error in Freelens dev, at
-// every render of the list. Each such error is decided as it arrives, in the
-// handler of the message, on the address of the frame that logged it as
-// Playwright last saw it, which follows the navigations of the frame in order
-// with its messages: it is left out only when that frame shows the list of the
-// host for a custom resource, `/crd/<group>/<plural>`, with no details panel
-// open, and its key is one that the list gives two columns, as the host makes
-// its columns from the CRD. The keys of a list are read before the session
-// opens it; for a list that the session finds open, such as one that Freelens
-// restores, they are read when its first message arrives, and that decision
-// waits for them. Any other repeated key counts, those of the extension's own
-// views included, and so does one that a details panel or another page logs,
-// or one whose list could not be read.
-const repeatedKeyPattern = /^Encountered two children with the same key, `%s`\. .*:\$(\S+)$/;
-
-// The address of the list of the host for a custom resource.
-const hostListPattern = /^\/crd\/([^/]+)\/([^/]+)$/;
 
 /** The path of a URL, without its query, as the dev file route logs it. */
 const urlPath = (url: string) => (URL.canParse(url) ? new URL(url).pathname : url.replace(/[?#].*$/, ""));
@@ -399,10 +384,10 @@ function collectErrors(window: Page) {
       }
 
       const entry = `[renderer] ${text}${location}`;
-      const repeatedKey = repeatedKeyPattern.exec(text)?.[1];
+      const repeatedKey = repeatedKeyOf(text);
 
       if (repeatedKey) {
-        decideRepeatedKey(entry, repeatedKey, hostListShown(window, url));
+        decideRepeatedKey(entry, repeatedKey, hostViewShown(window, url));
 
         return;
       }
@@ -419,14 +404,30 @@ function collectErrors(window: Page) {
     }
   };
 
-  // A repeated key, on the list that its frame showed when it arrived: left
-  // out when that list gives the key two columns, at once when the keys of the
-  // list are known, after they are read otherwise.
-  const decideRepeatedKey = (entry: string, key: string, list: HostList | undefined) => {
-    const keys = list && knownRepeatedKeys.get(definitionOf(list));
+  // The list of the host for a custom resource keys its columns by the names of
+  // the printer columns of the CRD, and its details of one object their rows,
+  // and a CRD may give two columns one name: at v1beta2, MachineDeployment and
+  // KubeadmControlPlane of Cluster API name both their condition `Available`
+  // and their count of available replicas `Available`. React logs the repeated
+  // key as an error in Freelens dev, at every render of the list or of the
+  // details. Each such error is decided as it arrives, in the handler of the
+  // message, on the address of the frame that logged it as Playwright last saw
+  // it, which follows the navigations of the frame in order with its messages:
+  // it is left out only when that frame shows the details of the host for an
+  // object of an API group, `kube-details`, or, with none open, the list of the
+  // host for a custom resource, `/crd/<group>/<plural>`, and its key
+  // (`repeatedKeyOf`) is one that this view repeats, as the host makes it from
+  // the CRD (`keysRepeatedBy`). The CRD of a list is read before the session
+  // opens it; for a list that the session finds open, such as one that Freelens
+  // restores, and for the details, it is read when their first message arrives,
+  // and that decision waits for it. Any other repeated key counts, those of the
+  // extension's own views included, and so does one that another page logs, or
+  // one whose CRD could not be read.
+  const decideRepeatedKey = (entry: string, key: string, view: HostView | undefined) => {
+    const known = view && knownDefinitions.get(definitionOf(view));
 
-    if (!list || keys) {
-      if (!keys?.includes(key)) {
+    if (!view || known) {
+      if (!known || !keysRepeatedBy(known, view).includes(key)) {
         errorLogs.push(entry);
       }
 
@@ -436,15 +437,15 @@ function collectErrors(window: Page) {
     const index = errorLogs.push(entry) - 1;
 
     pending.push(
-      repeatedKeysOfList(list).then(
+      readDefinition(view).then(
         (read) => {
-          if (read.includes(key)) {
+          if (keysRepeatedBy(read, view).includes(key)) {
             errorLogs[index] = undefined;
           }
         },
         (error) => {
           errorLogs[index] =
-            `${entry} (not decided: the keys of its list could not be read: ${error instanceof Error ? error.message : error})`;
+            `${entry} (not decided: the definition that repeats it could not be read: ${error instanceof Error ? error.message : error})`;
         },
       ),
     );
@@ -1499,82 +1500,22 @@ async function selectHostNamespace(frame: Frame, namespace: string) {
   await filtered.waitFor(viewTimeout);
 }
 
-/**
- * The order of two versions of a CRD by the priority that Kubernetes gives
- * them, highest first: a version named as `v1`, `v1beta2` or `v1alpha3` before
- * any other, GA before beta before alpha, then the higher major and minor
- * version; any other name after them, by its code units.
- */
-function byVersionPriority(left: string, right: string): number {
-  const rank = (name: string) => {
-    const match = /^v(\d+)(?:(alpha|beta)(\d+))?$/.exec(name);
-
-    return match && [{ alpha: 0, beta: 1 }[match[2] ?? ""] ?? 2, Number(match[1]), Number(match[3] ?? 0)];
-  };
-  const [a, b] = [rank(left), rank(right)];
-
-  if (a && b) {
-    return b[0] - a[0] || b[1] - a[1] || b[2] - a[2];
-  }
-
-  if (a || b) {
-    return a ? -1 : 1;
-  }
-
-  return left < right ? -1 : left > right ? 1 : 0;
-}
-
-/** A list of the host for a custom resource, by the group and the plural of its address. */
-interface HostList {
-  group: string;
-  plural: string;
-}
-
-const definitionOf = (list: HostList) => `${list.plural}.${list.group}`;
-
 const execFileAsync = promisify(execFile);
 
-// The keys that the list of the host for each custom resource gives two
-// columns, by its definition: the reads that have started, so that a list is
-// read once, and those that are done, which the handler of a message reads
-// without waiting.
-const repeatedKeysOfLists = new Map<string, Promise<string[]>>();
-const knownRepeatedKeys = new Map<string, string[]>();
+// What the host makes its views from in each definition, by its name: the reads
+// that have started, so that a definition is read once, and those that are
+// done, which the handler of a message reads without waiting.
+const startedDefinitions = new Map<string, Promise<PrinterFields>>();
+const knownDefinitions = new Map<string, PrinterFields>();
 
 /**
- * The keys that the list of the host for a custom resource gives two columns
- * or more, as the host makes its columns from the CRD: the name, the namespace
- * of a namespaced resource, the printer columns of the version that it reads,
- * the stored one when it is served, else the served one of the highest
- * priority, without those of a priority above 0, which it shows in the
- * details, and without an age, and the age.
+ * What a view of the host is made from in its CRD, read on the kind cluster
+ * once, without blocking the session. A read that fails rejects, and the next
+ * one tries again.
  */
-function keysRepeatedBy(spec: { scope: string; versions: PrinterVersion[] }): string[] {
-  const stored = spec.versions.find((version) => version.storage);
-  const [served] = spec.versions
-    .filter((version) => version.served)
-    .sort((left, right) => byVersionPriority(left.name, right.name));
-  const version = stored?.served ? stored : (served ?? stored);
-  const keys = [
-    "name",
-    ...(spec.scope === "Namespaced" ? ["namespace"] : []),
-    ...(version?.additionalPrinterColumns ?? [])
-      .filter((column) => column.name.toLowerCase() !== "age" && !column.priority)
-      .map((column) => column.name),
-    "age",
-  ];
-
-  return [...new Set(keys.filter((key, index) => keys.indexOf(key) !== index))];
-}
-
-/**
- * The keys that a list of the host repeats, read from its CRD on the kind
- * cluster once, without blocking the session. A read that fails rejects, and
- * the next one tries again.
- */
-function repeatedKeysOfList(list: HostList): Promise<string[]> {
-  const definition = definitionOf(list);
-  const started = repeatedKeysOfLists.get(definition);
+function readDefinition(view: HostView): Promise<PrinterFields> {
+  const definition = definitionOf(view);
+  const started = startedDefinitions.get(definition);
 
   if (started) {
     return started;
@@ -1583,39 +1524,31 @@ function repeatedKeysOfList(list: HostList): Promise<string[]> {
   // The scope and, of each version, its name, whether it is served and stored, and its printer columns, and nothing
   // else of the definition: printed whole, with its schema, that of the TenantControlPlane of Kamaji is some 1.1 MB.
   const read = kubectl(["get", "customresourcedefinition", definition, "--output", PRINTER_FIELDS]).then((stdout) => {
-    const keys = keysRepeatedBy(printerFieldsOf(stdout));
+    const fields = printerFieldsOf(stdout);
 
-    knownRepeatedKeys.set(definition, keys);
+    knownDefinitions.set(definition, fields);
 
-    return keys;
+    return fields;
   });
 
-  read.catch(() => repeatedKeysOfLists.delete(definition));
-  repeatedKeysOfLists.set(definition, read);
+  read.catch(() => startedDefinitions.delete(definition));
+  startedDefinitions.set(definition, read);
 
   return read;
 }
 
 /**
- * The list of the host that the frame of a script shows, from the address of
+ * The view of the host that the frame of a script shows, from the address of
  * the frame as Playwright last saw it, which follows the navigations of the
- * frame in order with its console messages: the list for a custom resource,
- * `/crd/<group>/<plural>`, with no details panel open (no `kube-details` in
- * the address). The frame is found by the host of the script, each frame of
- * the app having a host of its own; nothing when none is found.
+ * frame in order with its console messages (`hostViewAt`). The frame is found
+ * by the host of the script, each frame of the app having a host of its own;
+ * nothing when none is found.
  */
-function hostListShown(window: Page, scriptUrl: string): HostList | undefined {
+function hostViewShown(window: Page, scriptUrl: string): HostView | undefined {
   const host = URL.canParse(scriptUrl) ? new URL(scriptUrl).host : undefined;
   const frame = window.frames().find((item) => URL.canParse(item.url()) && new URL(item.url()).host === host);
 
-  if (!frame) {
-    return undefined;
-  }
-
-  const address = new URL(frame.url());
-  const list = hostListPattern.exec(address.pathname);
-
-  return list && !address.searchParams.has("kube-details") ? { group: list[1], plural: list[2] } : undefined;
+  return frame && hostViewAt(frame.url());
 }
 
 /**
@@ -1643,11 +1576,12 @@ export async function extensionLoadedIn(frame: Frame) {
 /**
  * Opens the list that the host has of a custom resource, by its address,
  * with its namespace filter on `namespace`, and waits for a row whose name is
- * each name, in the cell of the name. The keys that the list repeats are read
- * before it opens, so that its messages are decided as they arrive.
+ * each name, in the cell of the name. The CRD that tells the keys that the list
+ * repeats is read before it opens, so that its messages are decided as they
+ * arrive.
  */
-export async function hostLists(frame: Frame, resource: HostList, namespace: string, names: readonly string[]) {
-  await repeatedKeysOfList(resource);
+export async function hostLists(frame: Frame, resource: HostView, namespace: string, names: readonly string[]) {
+  await readDefinition(resource);
   await navigateCluster(frame, `/crd/${resource.group}/${resource.plural}`);
   await selectHostNamespace(frame, namespace);
 

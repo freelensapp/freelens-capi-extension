@@ -2361,3 +2361,10 @@ in a light theme; the others ran after it ("The planted runs", above).
   leave to the other pages of M2, and is the last child of the root entry. It
   lists the providers and not the objects of a kind, so it is the one child that
   stands for no kind, beside the overview.
+- Amended by SPEC-0017, in its third pull request, decided while implementing on
+  2026-12-26, under the delegation for M2, and not by the maintainer:
+  - after the case that deletes a worker, the session of the Machines on the
+    real project reads, in the details of the node of the MachineSet that owns
+    the replacement, the event `SuccessfulCreate` that names it, from
+    `machineset-controller`. That case writes nothing, and the check of "Safety"
+    stays the last (SPEC-0017, "With the real project").

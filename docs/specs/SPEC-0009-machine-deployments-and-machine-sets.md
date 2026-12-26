@@ -3104,9 +3104,11 @@ for the review of the milestone:
   count of available replicas (api/core/v1beta2/machinedeployment_types.go:585,
   589). So Freelens dev writes `Encountered two children with the same key`
   three times for each MachineDeployment that they open, whatever the extension
-  registers. The sessions leave a repeated key out on a list of the host alone
-  (AGENTS.md, "Workflows"), so the one that opens this panel, in the seventh
-  pull request, has to expect it.
+  registers. The sessions left a repeated key out on a list of the host alone.
+  Since the session of the events (SPEC-0017), the first that opens this panel,
+  they leave it out in the details of the host too, for a key that the
+  definition repeats in the version of the object (AGENTS.md, "Workflows"), so
+  the session of the seventh pull request has nothing to add for it.
 - **What is not measured.** The table of the MachineSets in a drawer that is
   narrowed, where it scrolls in its box under its floor; and the widest of its
   marks, an activity of an unknown state with its time, which none of the

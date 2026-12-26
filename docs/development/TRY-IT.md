@@ -277,9 +277,12 @@ and writes nothing; what each part shows is in [DESIGN.md](DESIGN.md).
 3. **The details and the keys.** A click on a row, or Enter, opens the details
    of its object over the tree: where it sits and why, its status, its facts,
    for a DevMachine a link to the details of Freelens, and last the events about
-   it. Tab reaches the tree; Down and Up, Right and Left, Home, End, Page Up and
-   Page Down move through it and expand or collapse; Escape closes the details,
-   with the row of their object in view.
+   it: on a demo older than an hour they are often gone, and the deletion with
+   kubectl of a worker Machine of `freelens-capi-md`, which its
+   MachineDeployment replaces, brings new ones, about its MachineSet among
+   others. Tab reaches the tree; Down and Up, Right and Left, Home, End, Page Up
+   and Page Down move through it and expand or collapse; Escape closes the
+   details, with the row of their object in view.
 <!-- pre-review: cluster-tree demo-md -->
 4. **The search and the refresh.** The search keeps the rows whose words hold
    the words searched, with those above them, and says how many nodes match;

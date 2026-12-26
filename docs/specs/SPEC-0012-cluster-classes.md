@@ -3767,7 +3767,8 @@ milestone:
   that identity, checks it. The step of that session keeps its 1200 seconds: it
   took 842, 474 and 470 in the first three runs with these five, 60 of them in
   each a wait of a case that failed, and one and a half times the rest of the
-  slowest is 1173.
+  slowest is 1173. Amended by SPEC-0017, with its third pull request: it has
+  1260, with the time of case 30.
 - **The reference to a KubeadmControlPlaneTemplate** is asserted by no session
   of this pull request, neither as text nor as a button: the session of
   SPEC-0011 asserts the button ("In Freelens, on the definitions and the
@@ -3865,7 +3866,9 @@ third pull request of this spec:
 - **The limit of the job of the full scope** is 176 minutes: the limits of its
   seven steps, 145, three applies of the fixtures of 319 seconds, the slowest in
   CI, and 15 minutes for its setup and the start of Freelens dev. A unit case
-  adds them up from the workflow.
+  adds them up from the workflow. Amended by SPEC-0017, with its third pull
+  request: the session of the events is the eighth step, with a limit of 10
+  minutes, the restricted session has one minute more, and the job has 188.
 - **The order on the real project.** The session of the ClusterClasses writes
   nothing there, and runs before the two that write a state of the project, that
   of the MachinePools and that of the Machines, the last.

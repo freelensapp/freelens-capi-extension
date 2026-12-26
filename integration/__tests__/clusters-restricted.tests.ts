@@ -42,6 +42,11 @@
 //    there, the class of `healthy` Not counted with the message of the answer, never 0, and so that of `paused` until the
 //    filter selects its namespace alone, since a load that failed in one namespace holds back each of its own (SPEC-0004,
 //    P25); and its DevClusterTemplates, the template of its infrastructure as text with why;
+// 30. the events of the namespace of `healthy` (SPEC-0017, "In Freelens", 4): `list` and `watch` refused, then `list`
+//    alone given: the section Events of a Machine says that they could not be read, never that there are none, then that
+//    they were read and are not followed, over the words of a section with none, since nothing writes an event there; and
+//    the column Events of the tree says Not read under its notice, then None under that of the list that is not followed,
+//    with every other part of both as with the full identity, and one watch refused for each view, never asked again;
 // 10. the `Provider` objects of `clusterctl` refused, the other reads of the providers granted: the part of the
 //    providers of the overview alone says it, its row `infrastructure-docker` from its definitions (SPEC-0006, case
 //    10);
@@ -88,12 +93,14 @@
 // the version of its last list in each namespace, and a watch would start from it and be refused. Case 10 runs before
 // case 3, case 3 in a frame loaded again once its access refuses the list of the definitions, which the host makes as
 // the frame starts and keeps, cases 9, 18, 23, 28 and 11 after it, in that frame, which case 18 loads again with the same
-// refusal, and case 14 last. A new case of a page that refuses no definition goes before case 10, as 16, 17, 20 to 22 and
-// 25 to 27 do, or after case 15, as 19, 24 and 29 do; one that needs a frame that may not list the definitions, among
-// cases 9 to 11. With TEST_PLANT_MACHINES_GRANTED each of cases 16 to 19 takes its access with nothing refused, so that
-// its first check fails with its words, with TEST_PLANT_MACHINE_POOLS_GRANTED each of cases 20 to 24 does, so that its
-// first check of what a refusal shows fails so, and with TEST_PLANT_CLUSTER_CLASSES_GRANTED each of cases 25 to 27 and 29
-// does, while case 28, which refuses nothing that its page reads, takes its access without the DevClusterTemplates; with
+// refusal, and case 14 last. A new case of a page that refuses no definition goes before case 10, as 16, 17, 20 to 22,
+// 25 to 27 and 30 do, or after case 15, as 19, 24 and 29 do; one that needs a frame that may not list the definitions,
+// among cases 9 to 11. With TEST_PLANT_MACHINES_GRANTED each of cases 16 to 19 takes its access with nothing refused,
+// so that its first check fails with its words, with TEST_PLANT_MACHINE_POOLS_GRANTED each of cases 20 to 24 does, so
+// that its first check of what a refusal shows fails so, with TEST_PLANT_CLUSTER_CLASSES_GRANTED each of cases 25 to 27
+// and 29 does, while case 28, which refuses nothing that its page reads, takes its access without the
+// DevClusterTemplates, and with TEST_PLANT_EVENTS_GRANTED case 30 takes its accesses with nothing refused, so that its
+// first check, that of the notice of the section Events, fails with its words; with
 // TEST_PLANT_KUBEADM_CONFIG_READ case 18 lists the KubeadmConfigs of `healthy` from the frame while it shows the page of
 // the Machines, which its check of the requests sees. Case 17 opens the page with the filter of P2 by the Cluster of
 // `healthy` under its refusals, and case 19 the panel of a Machine in the details of the host, the two places of the
@@ -106,7 +113,8 @@
 // verification"; SPEC-0007, P8), and cases 1, 2, 10, 11, 12 and 14 those of the overview and of the details (SPEC-0006,
 // "Manual verification", and the notes of its fourth pull request), and cases 16 to 19 those of the page of the Machines
 // and of the details of a Machine (SPEC-0008), cases 20 to 24 those of the page of the MachinePools and of the details of a
-// pool (SPEC-0010), and cases 25 to 29 those of the page of the ClusterClasses and of the details of a class (SPEC-0012).
+// pool (SPEC-0010), cases 25 to 29 those of the page of the ClusterClasses and of the details of a class (SPEC-0012), and
+// case 30 those of the two notices of the section Events (SPEC-0017).
 //
 // The identity is a ServiceAccount in a namespace of its own, with a token from a TokenRequest, which the session
 // writes, with the API server and the authority of the kubeconfig of the scripts, into a kubeconfig file in the folder
@@ -114,11 +122,12 @@
 // step grants what it allows through roles that read alone, and waits until the cluster answers so for the identity.
 // The session writes only to the cluster of the definitions, through the scripts of the test environment, which check
 // the target before every request. A refusal that a case expects is left out of the errors when it arrives, by its
-// status and its address, the frame that sent it and the page that frame shows; any other refusal, and any other error,
-// fails the session; each case that leaves out refusals of its own checks that they arrived, but cases 10, 12, 13 and
-// 14, whose refusals are those of the read of the providers, left out for the whole session, and the list of the
-// namespaces, which a frame need not send again. Its end, also when a case failed, deletes the files, every object of
-// RBAC, the ServiceAccount and its namespace, and checks that they are gone. The token is never logged.
+// status and its address, the frame that sent it and the page that frame shows, a watch only by the field selector
+// of a read of the Events; any other refusal, and any other error, fails the session; each case that leaves out
+// refusals of its own checks that they arrived, but cases 10, 12, 13 and 14, whose refusals are those of the read of
+// the providers, left out for the whole session, and the list of the namespaces, which a frame need not send again. Its
+// end, also when a case failed, deletes the files, every object of RBAC, the ServiceAccount and its namespace, and
+// checks that they are gone. The token is never logged.
 
 import { existsSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
@@ -144,7 +153,9 @@ import {
   staleCauseOf,
   statusProblems,
 } from "./controllers-deployments";
-import { refusalsNotSeen } from "./expected-refusals";
+import { eventRequestProblems, selectorOf, WARNINGS_SELECTOR } from "./events-checks";
+import { endedUnanswered, readEventsSection, recordEventRequests } from "./events-page";
+import { refusalsNotSeen, selectedListsNotRefused } from "./expected-refusals";
 import {
   appReady,
   catalogLists,
@@ -181,6 +192,7 @@ import {
   machineDrawer,
   machineRows,
   openMachinesPage,
+  readSections,
   scrollerOf,
 } from "./machines-page";
 import { EXPECTED_PANELS, parsedGroup } from "./overview-expectations";
@@ -206,6 +218,7 @@ import {
   CONTROL_PLANE_DEFINITION,
   DEFINITIONS_PATH,
   EVENTS,
+  EVENTS_ACCESSES,
   extraObjects,
   grantedWhole,
   IDENTITY,
@@ -239,12 +252,14 @@ import {
   wrongAnswers,
 } from "./restricted-access";
 import { makeScreenshotsFolder, screenshotsFolder, settle as settleForShot, shoot } from "./theme-shots";
-import { EXPECTED_TREES, outlineRows, RESTRICTED_TREES, TENANT_NOT_ENABLED } from "./tree-expectations";
+import { eventsProblems, marksProblems } from "./tree-checks";
+import { EXPECTED_MARKS, EXPECTED_TREES, outlineRows, RESTRICTED_TREES, TENANT_NOT_ENABLED } from "./tree-expectations";
 import { outlineOfRows, outlineTextOf } from "./tree-outline";
 import {
   detailsOf,
   expandAll,
   openTree,
+  rowInView,
   rowOf,
   settledRows,
   TREE_PAGE,
@@ -257,6 +272,8 @@ import {
 import type { Frame, Locator } from "playwright";
 
 import type { DefinitionsSession } from "../../e2e/scripts/commands.mts";
+import type { EventRequest, ReadEventsSection } from "./events-page";
+import type { ExpectedRefusal } from "./expected-refusals";
 import type { AppSession, SentRequest } from "./extension-helpers";
 import type { Access, Kind, ObjectKey } from "./restricted-access";
 import type { DrawnRow } from "./tree-page";
@@ -530,6 +547,21 @@ const CLUSTERS_PERMISSION =
 const TEMPLATES_PERMISSION = "get, list and watch on devclustertemplates of infrastructure.cluster.x-k8s.io";
 const MACHINES_NOTE =
   "Until they can be read, the Clusters of those namespaces are evaluated without them, which the status model notes: their activities read Unknown where their Machines count, never Idle.";
+// What the section Events and the tree say of a refusal of the events (SPEC-0017, P6, P12), and the words of a section
+// with none about a Machine, one of the kinds about which the project writes events (E8).
+const EVENTS_READ_PERMISSION =
+  "Reading them takes list and watch on events of the core group, in that namespace or over the whole cluster.";
+const EVENTS_HELD_BACK =
+  "Until they can be read, the column Events reads Not read. The health, the activity and the counts of the tree do not rest on events.";
+const NO_EVENTS_OF_A_MACHINE =
+  "No events. The cluster keeps an event for a limited time, one hour unless its administrator set another, so an object that has not changed lately usually has none.";
+// The sections of the details of a worker of healthy, from its file: no certificates, no deletion, no gate of its own
+// and no taint (SPEC-0008, "The details").
+const WORKER_SECTIONS = ["status", "place", "node", "versions", "bootstrap", "infrastructure", "conditions"];
+// The time within which the host asks again for a watch that failed once, with room: it asks the cluster for its version
+// within 2 s, and starts the watch again within 2 s of the answer
+// (freelens:packages/core/src/renderer/k8s/watch-reconnect/create-watch-reconnect.ts:33-46 at v2.2.0).
+const ASKED_AGAIN_MILLISECONDS = 6000;
 const NOT_FOLLOWED_LINES = [
   "A change reaches it when the namespace filter changes or the page opens again.",
   "Freelens follows a list read over the whole cluster only for a user who may watch every resource of the core group over the whole cluster.",
@@ -694,10 +726,16 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
 
   // Leaves out, while a case runs, the refusals of the lists and of the gets that it expects from the frame of the
   // cluster of the identity, while that frame shows the page of the Clusters, or on any page for a refusal that comes
-  // as the frame starts.
-  function expectRefusals(paths: readonly string[], { anyPage = false, page = PAGE } = {}): () => void {
+  // as the frame starts. A refusal is a path, or what an expectation names beside it, as the watch of the events by its
+  // selector (SPEC-0017, "In Freelens", 4).
+  function expectRefusals(
+    refusals: readonly (string | Omit<ExpectedRefusal, "frameHost" | "page">)[],
+    { anyPage = false, page = PAGE } = {},
+  ): () => void {
     return opened().session.expectRefusals(
-      paths.map((path) => (anyPage ? { frameHost, path } : { frameHost, page, path })),
+      refusals
+        .map((refusal) => (typeof refusal === "string" ? { path: refusal } : refusal))
+        .map((refusal) => (anyPage ? { frameHost, ...refusal } : { frameHost, page, ...refusal })),
     );
   }
 
@@ -2408,6 +2446,216 @@ describe.skipIf(definitions === undefined)("the Clusters for a user who may read
         expect(await session.newErrors()).toEqual([]);
       } finally {
         stop();
+      }
+    },
+    stepTimeout,
+  );
+
+  it(
+    "case 30: the events refused in the namespace of healthy, then listed and not watched: the section Events of a worker and the column Events of the tree say each, with the message of the answer and the permission, never that there are none for a refusal, and every other part of both stays as with the full identity, with one watch refused for each view and never asked again (SPEC-0017, P6, P12, P13, P14)",
+    async () => {
+      const { session, frame } = opened();
+      const leftOutBefore = session.refusalsLeftOut().length;
+      const eventsOfHealthy = eventsPath(HEALTHY);
+      const expected = (EXPECTED_MACHINES.healthy ?? []).find((machine) => machine.role === "Worker");
+      const worker = expected?.name ?? "";
+      // The read of the events of the worker is known by its uid (SPEC-0017, P2).
+      const uid = cluster
+        .kubectl([
+          "get",
+          "machines.v1beta2.cluster.x-k8s.io",
+          worker,
+          "--namespace",
+          HEALTHY,
+          "--output",
+          "jsonpath={.metadata.uid}",
+        ])
+        .trim();
+      const ofWorker = selectorOf(uid);
+      // TEST_PLANT_EVENTS_GRANTED: nothing refused, so that the section shows no notice.
+      const accessOf = (access: Access) => (process.env.TEST_PLANT_EVENTS_GRANTED ? grantedWhole(access) : access);
+      const refused = accessOf(EVENTS_ACCESSES.refused);
+      const unwatched = accessOf(EVENTS_ACCESSES.unwatched);
+      const events = recordEventRequests(session.window);
+      const watches = (requests: readonly EventRequest[]) =>
+        requests.filter((request) => new URL(request.url).searchParams.has("watch"));
+      const leftOut = () => session.refusalsLeftOut().slice(leftOutBefore);
+
+      // Waits until every list of the events that the frame sent, one that failed with no answer apart, which no refusal
+      // follows, has been refused and left out, that of the selector among them, before the frame leaves the page on which
+      // the case expects them.
+      const untilListRefused = async (selector: string) => {
+        await expect
+          .poll(() => refusalsNotSeen([{ path: eventsOfHealthy, fieldSelector: selector }], leftOut()), viewTimeout)
+          .toEqual([]);
+        await expect
+          .poll(
+            () =>
+              selectedListsNotRefused(
+                eventsOfHealthy,
+                events
+                  .requests()
+                  .filter((request) => !endedUnanswered(request))
+                  .map((request) => request.url),
+                leftOut(),
+              ),
+            viewTimeout,
+          )
+          .toEqual([]);
+      };
+      // Checks the requests for the events that a view sent since it opened, once its watch has been refused and left
+      // out and the host would have asked for it again: one list, answered, and one watch, by its selector alone (E6).
+      const expectOneWatchRefused = async (selector: string, sentBefore: number) => {
+        const requests = () => events.requests().slice(sentBefore);
+
+        await expect
+          .poll(
+            () => refusalsNotSeen([{ path: eventsOfHealthy, fieldSelector: selector, watch: true }], leftOut()),
+            viewTimeout,
+          )
+          .toEqual([]);
+
+        const [watch] = watches(requests());
+
+        await until(
+          `the time within which the host would ask again for the watch of ${selector}`,
+          async () => Date.now() - watch.at > ASKED_AGAIN_MILLISECONDS,
+        );
+        expect(eventRequestProblems(requests(), { namespace: HEALTHY, fieldSelector: selector })).toEqual([]);
+      };
+      // The section Events of a view, once it shows a notice: that of a list refused as its read ends, and that of a
+      // watch refused after the list has been read, which the section shows first with no notice.
+      const sectionWithNotice = async (view: Locator): Promise<ReadEventsSection & { notice: string }> => {
+        let section = await readEventsSection(view);
+
+        await until(`the section Events of the Machine ${worker} to show the notice of a refusal`, async () => {
+          section = await readEventsSection(view);
+          return section.notice !== null;
+        });
+        return { ...section, notice: section.notice ?? "" };
+      };
+      // The other sections of the details of the worker, as with the full identity (P14): the same ones, with its health
+      // and its activity, and none that says a refusal of the events, which is that of the section Events alone.
+      const expectTheRestOfTheDetails = async (view: Locator) => {
+        const sections = await readSections(view);
+        const activities = await view
+          .getByTestId("capi-details-activity")
+          .evaluateAll((marks) => marks.map((mark) => mark.getAttribute("data-word")));
+
+        expect(Object.keys(sections)).toEqual(WORKER_SECTIONS);
+        expect((await view.getByTestId("capi-details-health").textContent())?.trim()).toBe(expected?.condition);
+        expect(activities).toEqual(expected?.activities);
+        expect(
+          Object.entries(sections).filter(([, text]) => /resource "events"|on events of the core group/.test(text)),
+          "the sections, but that of the events, that say a refusal of the events",
+        ).toEqual([]);
+      };
+      const stops = [
+        expectRefusals(refusedLists(refused, [HEALTHY]), { page: MACHINES_ADDRESS }),
+        expectRefusals(refusedLists(refused, [HEALTHY]), { page: TREE_PAGE }),
+        expectRefusals([{ path: eventsOfHealthy, fieldSelector: ofWorker, watch: true }], { page: MACHINES_ADDRESS }),
+        expectRefusals([{ path: eventsOfHealthy, fieldSelector: WARNINGS_SELECTOR, watch: true }], { page: TREE_PAGE }),
+      ];
+
+      try {
+        // List and watch refused. The section of a worker: the notice of the refusal, and never the words of a section
+        // with no event.
+        await startStep(refused, { reload: true });
+
+        let page = await openMachinesPage(frame);
+
+        await selectNamespaces(frame, [HEALTHY]);
+
+        let view = await machineDetailsOfHealthy(worker);
+        let section = await sectionWithNotice(view);
+
+        expect(section.notice).toContain("The events could not be read");
+        expect(section.notice).toContain(refusalMessage(eventsOfHealthy));
+        expect(section.notice).toContain(EVENTS_READ_PERMISSION);
+        expect(section).toMatchObject({ rows: [], empty: null, more: null, newestWarning: null });
+        await expectTheRestOfTheDetails(view);
+        await shot("events-refused");
+        await untilListRefused(ofWorker);
+        await closeMachineDetails();
+        await settleMachines(page);
+
+        // The tree: its rows and their states as with the full identity, each object Not read in the column Events, with
+        // the message of the answer in its tooltip, after the words of the cell, under the one notice of the events.
+        const refusedTree = await treeOfHealthy(EXPECTED_TREES.healthy);
+        let { rows } = refusedTree;
+        const notice = frame.getByTestId("capi-notice-kind-Event");
+
+        await notice.waitFor(viewTimeout);
+
+        const refusal = (await notice.textContent()) ?? "";
+
+        expect(refusal).toContain("The events could not all be read");
+        expect(refusal).toContain(refusalMessage(eventsOfHealthy));
+        expect(refusal).toContain(EVENTS_READ_PERMISSION);
+        expect(refusal).toContain(EVENTS_HELD_BACK);
+        expect(eventsProblems(rows, "Not read")).toEqual([]);
+        expect(marksProblems(rows, EXPECTED_MARKS.healthy)).toEqual([]);
+
+        const row = await rowInView(refusedTree.tree, rowWith(rows, `Cluster ${HEALTHY_CLUSTER}`).id);
+
+        expect(await tooltipLines(frame, session.window, row.getByTestId("capi-tree-events"))).toEqual([
+          "Not read",
+          refusalMessage(eventsOfHealthy),
+        ]);
+        await untilListRefused(WARNINGS_SELECTOR);
+        await leaveTree();
+        // A list that is refused starts no watch, in the section as in the tree. The overview of the workloads, the page
+        // of the host that the frame opens with, watches the events of the namespace `default`.
+        expect(
+          watches(events.requests())
+            .map((request) => request.url)
+            .filter((url) => new URL(url).pathname.endsWith(eventsOfHealthy)),
+        ).toEqual([]);
+
+        // List alone given: the events were read, and the cluster refuses their watch. No read of the host rests on a
+        // watch of the events, so the frame needs no load of its own.
+        await startStep(unwatched, { reload: false });
+        page = await openMachinesPage(frame);
+        await selectNamespaces(frame, [HEALTHY]);
+
+        let sentBefore = events.requests().length;
+
+        view = await machineDetailsOfHealthy(worker);
+        section = await sectionWithNotice(view);
+        expect(section.notice).toMatch(/Read at .+, not followed/);
+        expect(section.notice).toContain(refusalMessage(`${eventsOfHealthy}?watch=1`));
+        expect(section.notice).toContain(EVENTS_READ_PERMISSION);
+        expect(section).toMatchObject({ rows: [], more: null, newestWarning: null });
+        expect(section.empty).toBe(NO_EVENTS_OF_A_MACHINE);
+        await expectTheRestOfTheDetails(view);
+        await shot("events-not-followed");
+        await expectOneWatchRefused(ofWorker, sentBefore);
+        await closeMachineDetails();
+        await settleMachines(page);
+
+        // The tree: no object has a Warning, which the list told, and the notice says that nothing follows it.
+        sentBefore = events.requests().length;
+        rows = (await treeOfHealthy(EXPECTED_TREES.healthy)).rows;
+
+        const notFollowed = frame.getByTestId("capi-notice-events-not-followed");
+
+        await notFollowed.waitFor(viewTimeout);
+
+        const words = (await notFollowed.textContent()) ?? "";
+
+        expect(words).toMatch(/The events were read once, at .+, and are not followed/);
+        expect(words).toContain(refusalMessage(`${eventsOfHealthy}?watch=1`));
+        expect(words).toContain(EVENTS_READ_PERMISSION);
+        expect(words).toContain("Refresh the tree to read them again.");
+        expect(await notice.count()).toBe(0);
+        expect(eventsProblems(rows)).toEqual([]);
+        expect(marksProblems(rows, EXPECTED_MARKS.healthy)).toEqual([]);
+        await expectOneWatchRefused(WARNINGS_SELECTOR, sentBefore);
+        await leaveTree();
+        expect(await session.newErrors()).toEqual([]);
+      } finally {
+        events.stop();
+        for (const stop of stops) stop();
       }
     },
     stepTimeout,
