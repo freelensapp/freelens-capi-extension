@@ -1450,6 +1450,40 @@ export interface ReadmeVersions {
   upgradeFrom: string;
 }
 
+// The text of a README with the breaks of its lines, which come where the width ends, read as spaces.
+export function unwrapped(readme: string): string {
+  return readme.replace(/\s+/g, " ");
+}
+
+// The versions that the README of a captured set names, read back from its text: the set keeps those that wrote it when
+// the pins move (SPEC-0002, "Notes and deviations", the decision of 2026-12-25). `upgradeFrom` is there only for the
+// set of an upgrade, which alone names it. It throws when the text names no release or no Kubernetes.
+export function readmeVersions(
+  readme: string,
+): Pick<ReadmeVersions, "clusterApi" | "kubernetes"> & Partial<ReadmeVersions> {
+  const clusterApi = fixtureRelease(readme);
+  // From the release on, since what is before it says how the state is reached, which may name a Kubernetes too.
+  const origin = unwrapped(readme).split(`Cluster API \`${clusterApi}\``)[1];
+  const upgrade = /made at Kubernetes `(v[\d.]+)`, upgrading to `(v[\d.]+)`/.exec(origin);
+
+  if (upgrade) return { clusterApi, kubernetes: upgrade[2], upgradeFrom: upgrade[1] };
+
+  const at = /, at Kubernetes `(v[\d.]+)`|, which name Kubernetes `(v[\d.]+)`/.exec(origin);
+
+  ensure(at, "The README names no Kubernetes of its objects");
+  return { clusterApi, kubernetes: at[1] ?? at[2] };
+}
+
+// The release of Cluster API that the README of any set names, captured or written by hand: the one that wrote it, or
+// the one that it was written from (SPEC-0002, "Notes and deviations"). It throws when the text names none, or two.
+export function fixtureRelease(readme: string): string {
+  const releases = new Set([...unwrapped(readme).matchAll(/Cluster API `(v\d+\.\d+\.\d+)`/g)].map((match) => match[1]));
+
+  ensure(releases.size > 0, "The README names no release of Cluster API");
+  ensure(releases.size === 1, `The README names more than one release of Cluster API: ${[...releases].join(", ")}`);
+  return [...releases][0];
+}
+
 // What the machine of the capture told of itself in a set, and what the set says in its place: the kernel,
 // the boot and the swap of its Nodes, and the capacity of its machine templates. Empty for a set with
 // neither.

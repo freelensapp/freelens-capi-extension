@@ -13,8 +13,8 @@ This file is the single source of truth for scope and progress. Update it in
 every pull request that starts, completes or re-scopes a feature. Nothing
 moves out of the agreed scope without a decision recorded here.
 
-The extension is built for Freelens 2.2.0. It follows Cluster API `v1.14.4`,
-reviewed in [SPEC-0001](../specs/SPEC-0001-reconnaissance.md).
+The extension is built for Freelens 2.2.0. It follows Cluster API `v1.15.1`;
+[SPEC-0001](../specs/SPEC-0001-reconnaissance.md) reviewed `v1.14.4`.
 
 ## Releases
 
@@ -175,7 +175,8 @@ official package and tried there.
   today: `machine-pools`, and `machine-pool-without-machines`, which is
   written by hand from it. The others stay, as proof that the extension
   still reads what the release before wrote (SPEC-0002, "Notes and
-  deviations"). Why: SPEC-0009 to SPEC-0012 are built on the release that
+  deviations", which has a third, `topology-states`, that the count of that
+  day did not hold). Why: SPEC-0009 to SPEC-0012 are built on the release that
   they were written against, while health checks and drain rules, the
   subjects of SPEC-0013, are among what `v1.15` changes; at the end of M2
   the move would find five more specs built on a release about to be left;

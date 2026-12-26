@@ -3411,3 +3411,29 @@ milestone:
   `variable-names.ts` that this pull request brings, `definedVariableNamesOf`,
   for the row "Not set:", since it does not rest on the third pull request: with
   both merged, one reading of those names stays.
+
+Decided while implementing the move to Cluster API `v1.15.1` on 2026-12-26,
+under the delegation for M2, on what `test/fixture-coherence.ts` checks:
+
+- In a set whose README names `v1.15` or a later release, a MachineHealthCheck
+  counts as healthy each Machine whose `HealthCheckSucceeded` is `True` and that
+  is not being deleted, one on its way to unhealthy included, as the controller
+  of that release does, whatever its checks
+  (cluster-api-v1.15.1:core/reconcilers/machinehealthcheck/machinehealthcheck_targets.go:412-449).
+  The one of `v1.14.4` leaves that one out
+  (core/reconcilers/machinehealthcheck/machinehealthcheck_targets.go:385-418),
+  and so does the check of a set of that release. The rule goes by the release
+  of the set and not by the fields of the check: the quick start of `v1.15.1`
+  gives a check with `unhealthyExpressions` to a control plane
+  (cluster-api-v1.15.1:test/infrastructure/docker/templates/clusterclass-quick-start.yaml:18),
+  and one with the lists of conditions to a MachineDeployment
+  (cluster-api-v1.15.1:test/infrastructure/docker/templates/clusterclass-quick-start.yaml:43-52),
+  and the controller counts both in the same way. The expressions are not
+  evaluated.
+- A MachinePool that has the condition `MachinesUpToDate` has Machines, and the
+  condition is `True` when that of each Machine is.
+
+The DevMachinePool of `topology-states` (P15) has the status that the
+development provider of `v1.15.1` writes, since the definition of that release
+refuses `status.ready`; the rest of the set stays as `v1.14.4` writes it
+(SPEC-0002, "Notes and deviations").

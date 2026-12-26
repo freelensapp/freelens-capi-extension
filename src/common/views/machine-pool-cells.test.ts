@@ -144,7 +144,7 @@ const NOT_FOUND = "No DevMachinePool named pool in the namespace default, which 
 const DEFINITION_REFUSED = "Its definition could not be read: customresourcedefinitions is forbidden.";
 const notRead = (why: string): MachineKindAnswer => ({ answer: "not-known", cause: "not-read", why });
 
-const POOL_OF_WITH = "freelens-capi-machine-pools-mp-0-s48vb";
+const POOL_OF_WITH = "freelens-capi-machine-pools-mp-0-th24z";
 
 // A pool at 0 replicas with no Machine, to which the model gives Healthy and no note.
 function atZero(pool: MachinePoolObject): KubeObjectData {
@@ -704,7 +704,7 @@ describe("the Nodes cell (The list, Nodes; P4)", () => {
     withStatus(pool, { nodeRefs: Array.from({ length: count }, (_, index) => ({ kind: "Node", name: `n-${index}` })) });
 
   it("shows the number of the references, with their names in its tooltip", () => {
-    expect(nodesCell(pool)).toEqual({ text: "1", tooltip: ["freelens-capi-machine-pools-worker-c6khcq"], sort: 1 });
+    expect(nodesCell(pool)).toEqual({ text: "1", tooltip: ["freelens-capi-machine-pools-worker-bpnyd0"], sort: 1 });
   });
 
   it("shows 0 for a status with no reference, and N/A with not written yet for a pool with no status, sorted last", () => {
@@ -1093,8 +1093,8 @@ describe("the search (P13)", () => {
     });
 
     expect(lists.of(pool)).toEqual([
-      "freelens-capi-machine-pools-worker-c6khcq",
-      "docker:////freelens-capi-machine-pools-worker-c6khcq",
+      "freelens-capi-machine-pools-worker-bpnyd0",
+      "docker:////freelens-capi-machine-pools-worker-bpnyd0",
     ]);
     expect(lists.of(hosted(many as MachinePoolObject, "u-many", "1"))).toEqual([
       "node-a\nnode-b",
@@ -1115,7 +1115,7 @@ describe("the search (P13)", () => {
     const second = lists.of(changed);
 
     expect(second).not.toBe(first);
-    expect(second).toEqual(["another", "docker:////freelens-capi-machine-pools-worker-c6khcq"]);
+    expect(second).toEqual(["another", "docker:////freelens-capi-machine-pools-worker-bpnyd0"]);
     expect(lists.of(changed)).toBe(second);
   });
 

@@ -51,7 +51,7 @@
     overflow: hidden;
 
     // 8.5em, 123 px at 1280 px, holds the first 16 characters of a name; a name of a pool, such as
-    // `freelens-capi-machine-pools-mp-0-s48vb`, is longer, and is cut, whole in its tooltip. At its minimum, 5em, 70 px
+    // `freelens-capi-machine-pools-mp-0-th24z`, is longer, and is cut, whole in its tooltip. At its minimum, 5em, 70 px
     // at 1024 px, it shows 8. It takes three parts of the room of a wide window, 277 px at 1920 px.
     &.name {
       flex: 3 1 8.5em;

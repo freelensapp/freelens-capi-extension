@@ -730,3 +730,75 @@ fixtures, and the jobs of CI of the two tiers.
     and its removal. It says how many sets of those checked "do not read back
     as their files, or could not be removed", each counted once, and every
     failure under it.
+- Decided while implementing the move to Cluster API `v1.15.1` on 2026-12-26,
+  under the delegation for M2:
+  - The pins name `v1.15.1`, and `managementKubernetes` declares `v1.34` to
+    `v1.38`, the minor versions that the release supports for a management
+    cluster (cluster-api-v1.15.1:docs/book/src/reference/versions.md:276-289,
+    where `v1.32` and `v1.33` are for workload clusters only), amending the
+    entry above that has `v1.33` to `v1.37`; the rule of Renovate allows the
+    same range. The kind clusters and the workload clusters stay at `v1.37.0`.
+  - For the decision of the maintainer of 2026-12-25 above, on the release that
+    each set names: the scripts still write the versions of the pins in the
+    README of a capture, since those are the versions that write the set at that
+    moment. `readmeVersions` and `fixtureRelease` of `e2e/scripts/states.mts`,
+    and `kamajiReadmeVersions` of `e2e/scripts/kamaji.mts`, read them back, and
+    `test/environment.test.ts` compares the README of each captured set with the
+    text that the scripts write for the versions that it names, the Kubernetes
+    of the workload cluster included, since that pin can move by itself. The
+    test accepts the release of the pins or an earlier one, sets no lower bound,
+    and holds the list of the sets by release: `v1.15.1` for `machine-pools` and
+    `machine-pool-without-machines`, `v1.14.4` for every other.
+  - `machine-pools` was captured again on the real project at `v1.15.1`, with new
+    names, and the tests name the new ones. What that release writes otherwise in
+    it: `status.initialization.provisioned` in place of `status.ready` in the
+    DevMachinePool, and its condition `Paused`; the condition `MachinesUpToDate`
+    on the MachinePool; `status.version` and
+    `status.nodeInfo.runningInUserNamespace` on its Machines; and, from the
+    ClusterClass of its quick start, `unhealthyExpressions` in place of the
+    two lists of unhealthy conditions in the check of the control plane, there
+    and in its MachineHealthCheck. The check of the MachineDeployments of that
+    class keeps the two lists. The MachineHealthCheck of the control plane
+    counts its Machine as healthy while its Node is not ready and the time of
+    its check has not passed, so `currentHealthy` and `remediationsAllowed` are 1, where the
+    capture before had 0, and the Machine has `HealthCheckSucceeded` `True`
+    (cluster-api-v1.15.1:core/reconcilers/machinehealthcheck/machinehealthcheck_targets.go:412-449;
+    SPEC-0012, "Notes and deviations").
+  - `machine-pool-without-machines` was written again from that capture by the
+    method that its README gives, and its README names the release. Its
+    MachinePool has no `MachinesUpToDate`, which the controller removes from a
+    pool that has no Machines
+    (cluster-api-v1.15.1:core/reconcilers/machinepool/machinepool_controller_status.go:113-119).
+  - The sets that the definitions of `v1.15.1` refuse are three, and not the two
+    that the decision of the maintainer above counts: `topology-states`
+    (SPEC-0012, P15) had `status.ready` on its DevMachinePool too. It is written
+    by hand from no capture, and every other object of it fits those
+    definitions, so only the status of that DevMachinePool is written again, as
+    the development provider of `v1.15.1` writes it:
+    `status.initialization.provisioned` and the condition `Paused`. The rest of
+    the set stays as `v1.14.4` writes it, its README still names that release
+    and names the one object that is not of it, and the list of the sets by
+    release does not change. No real project has that pair, a MachinePool of
+    `v1.14.4` with a DevMachinePool of `v1.15.1`. The set is not written again
+    whole, since that means to read again every line of the sources that its
+    README names, and it would no longer show the messages of an upgrade as
+    `v1.14.4` writes them. A unit case holds that no DevMachinePool of a set has
+    `status.ready`. It holds that field alone: the definitions are not in the
+    repository, and `pnpm e2e:fixtures:check` is what asks them of every field.
+  - The Kubernetes that the README of a captured set names is that of the text
+    itself, so a unit case asks that some object of the set have it in
+    `spec.version` or in `status.version`, and the version before an upgrade
+    too, where the README names one. It does so for the tenant of a Kamaji set
+    as well.
+  - The first change of the words of a row of the fixtures (SPEC-0004, "Notes
+    and deviations", on step 1 of its session) is now that of `machine-pools`
+    and `machine-pool-without-machines`, about 28 minutes after the times of the
+    fixtures: the Machine of their control plane was created 115 seconds before
+    those times, and 77 in the capture before. `rolling-out` and `remediation`
+    follow, as before, after 28 minutes and 30 seconds. The window of 25 minutes
+    of that session stays.
+  - The six Docker kinds of the development provider, which `v1.15.1` no longer
+    has, had left the scripts before this move, as the entry above says. That
+    amends "Tests" above too, where the cleaning names `DockerMachineTemplate`,
+    and the entry on what the machine of the capture tells of itself; the entry
+    on the objects with no status no longer needs to except them.

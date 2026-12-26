@@ -339,17 +339,10 @@ describe("the pending changes of P4 and P5", () => {
   });
 
   describe("MachinesUpToDate of a MachinePool, which v1.15 alone writes", () => {
-    // The pool of machine-pools with the condition as v1.15 writes it
+    // The pool of machine-pools, captured at v1.15.1 with the condition `True`, with it as the case has it
     // (cluster-api-v1.15.1:core/reconcilers/machinepool/machinepool_controller_status.go:113-172).
     const upToDate = (status: string, reason: string, pool: KubeObjectData = machinePools.machinePool) =>
-      withAddedCondition(pool, {
-        type: "MachinesUpToDate",
-        status,
-        reason,
-        message: "",
-        lastTransitionTime: "2025-12-31T23:59:50Z",
-        observedGeneration: 1,
-      });
+      withCondition(pool, "MachinesUpToDate", { status, reason });
 
     it("weighs as the same condition of a MachineSet: False Activity, True Ok, Unknown Unknown", () => {
       expect(conditionOf(upToDate("False", "NotUpToDate"), "MachinesUpToDate")).toMatchObject({
