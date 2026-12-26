@@ -229,6 +229,7 @@ pnpm test:integration:real-project # vitest, the sessions of the real tier, agai
 pnpm test:integration:large # vitest, the session of the large management cluster, against Freelens dev (its step of CI alone)
 pnpm test:integration:machines # vitest, the session of the Machines, against Freelens dev (its step of CI alone)
 pnpm test:integration:machine-pools # vitest, the session of the MachinePools, against Freelens dev (its step of CI alone)
+pnpm test:integration:cluster-classes # vitest, the session of the ClusterClasses, against Freelens dev (its step of CI alone)
 
 # Test environment (docs/development/TESTING.md)
 pnpm e2e:cluster:up               # The real project: Cluster API and two workload clusters on kind; resumes
@@ -242,6 +243,7 @@ pnpm e2e:fixtures:capture:kamaji <state> # Captures a Kamaji state, or all, from
 pnpm e2e:fixtures:up <state>      # Applies the fixtures of a state, or of all, to the cluster of the definitions
 pnpm e2e:fixtures:down            # Removes the fixtures from the cluster of the definitions
 pnpm e2e:fixtures:check           # Applies each fixture set, reads it back and compares it with its files
+pnpm e2e:upgrade <step>           # A step of the upgrade of a workload cluster of its own on the real project, to follow in the app: start, defer, ask, resume, end
 pnpm demo:up                      # e2e:cluster:up, then how to open it in Freelens
 pnpm demo:down                    # Alias for e2e:cluster:down
 pnpm pre-review                   # The pass before a milestone review: Freelens dev in each theme, the walks, the report (SPEC-0007)
@@ -383,6 +385,8 @@ src/
                                  #   (P6), and the rows, the states and the words of the events of an object (events.ts;
                                  #   SPEC-0017, P3, P4, P6), each tested
 test/freelens-extensions.ts      # Runtime stub of @freelensapp/extensions for Vitest
+test/element-nesting.ts          # Setup of every file of unit tests: fails the case that draws an element where HTML
+                                 #   does not allow it, by what React writes in the console
 test/status-objects.ts           # The objects of the fixtures of SPEC-0002 that the unit tests of the model start from
 test/fixture-sets.ts             # The fixtures of SPEC-0002, read from their files for the unit tests of the views
 test/fixture-coherence.ts        # What the objects of one set say of each other, their counters, the words and the times
@@ -416,6 +420,8 @@ test/real-project-checks.test.ts # Unit tests of what the sessions of the real t
 test/machines-checks.test.ts     # Unit tests of what the session of the Machines decides of what it reads (SPEC-0008)
 test/machine-pools-checks.test.ts # Unit tests of what the session of the MachinePools decides of what it reads
                                  #   (SPEC-0010)
+test/cluster-classes-checks.test.ts # Unit tests of what the session of the ClusterClasses decides of what it reads
+                                 #   (SPEC-0012)
 test/session-order.test.ts       # Unit tests of the order that the configurations give the sessions: the overview
                                  #   first, in the real tier the session of the MachinePools last but one and that of
                                  #   the Machines last
@@ -423,6 +429,10 @@ test/machine-expectations.test.ts # Unit tests of what the sessions expect of th
                                  #   model, the cells and the sections of the details on the files of the sets (P9)
 test/machine-pool-expectations.test.ts # Unit tests of what the sessions expect of the MachinePools of the fixtures,
                                  #   against the files of the sets and the cells (SPEC-0010, P12)
+test/cluster-class-expectations.test.ts # Unit tests of what the sessions expect of the ClusterClasses and of the
+                                 #   topologies of the fixtures, against the files of the sets, the cells and the sections
+                                 #   of the details (SPEC-0012, P15)
+test/upgrade.test.ts             # Unit tests of the steps of `pnpm e2e:upgrade` (SPEC-0012, "Manual verification")
 test/large-cluster.test.ts       # Unit tests of the large Cluster of the session of the tree (SPEC-0005, P22)
 test/large-management-cluster.test.ts # Unit tests of the large management cluster of the session of the overview
                                  #   (SPEC-0006, P17)
@@ -1706,7 +1716,11 @@ part throws and shows the message until its `resetKey` changes, as the one of
 the host, and draws its children one commit late, as the host does, so an effect
 of the view around it that reads their elements runs before they are drawn. The
 boundary that the host puts around a registered component is the host's to test,
-and is not in the stub. The stores of the stub and `FakeStore` of
+and is not in the stub. A text with a tooltip, a badge, the badge of a
+namespace, the age of an object and a spinner are blocks, as in the host, which
+HTML allows in no paragraph: React writes such an error in the console alone, so
+`test/element-nesting.ts` fails the unit case that draws one, as the sessions in
+Freelens do. The stores of the stub and `FakeStore` of
 `test/host-stores.ts` have the `loadErrors` of the host: a test makes the read
 of a watch fail, fail again and work with `failReload`, `failReloadAgain` and
 `recoverReload`. The other host modules are not stubbed: `react`, `mobx` and
@@ -2228,6 +2242,30 @@ logged by either process:
   `TEST_PLANT_MACHINE_POOLS_GRANTED` each of the five takes its access with
   nothing refused, so that its first check of what a refusal shows fails with
   its words.
+  Cases 25 to 29 (SPEC-0012, "Tests", the restricted identity) open the page of
+  the ClusterClasses, with the readers of `cluster-classes-page.ts` and the
+  class of `healthy`. Cases 25 to 27, which refuse no definition, run after case
+  22, before case 10: the ClusterClasses refused in the namespace of `healthy`,
+  once, with the permission, Partial and then Restricted; the Clusters refused,
+  the cell Clusters Not counted with the message of the answer, never 0, in the
+  class of `paused` too, which the same load read, until the filter selects its
+  namespace alone (SPEC-0004, P25); and the DevClusterTemplates refused, the
+  reference to the template as text with why.
+  Case 28 runs after case 23, before case 11, in the frame that may not list the
+  definitions, with the DevClusterTemplates granted: the reference is a link,
+  which opens the details of the host at the version that the class names, and
+  the frame sends no request for a definition by its name while it shows the
+  page (SPEC-0012, P13). Case 29 runs after case 24, with the Deployments of the
+  session of the controllers standing: the read of the providers refused, no
+  mark in the rows and no notice over the list, and the details of the class
+  with the line of the refusal and the note that the availability of the
+  controller of `cluster-api` is not known. Case 14 also
+  opens the details of the class of `healthy`, whose section Clusters names the
+  namespace that the page read and never says every namespace (SPEC-0012, P4).
+  With `TEST_PLANT_CLUSTER_CLASSES_GRANTED` cases 25 to 27 and 29 take their
+  access with nothing refused, and case 28, which checks what is given, one that
+  refuses the DevClusterTemplates, so that the first check of each fails with
+  its words.
 - `controllers.tests.ts` is the session of the controllers (SPEC-0006, P21), on
   the cluster of the definitions with the namespaces of `healthy` and of
   `no-status` selected. It makes through the scripts, with `applyObjects`, in
@@ -2509,6 +2547,56 @@ logged by either process:
   planted runs are branches of that case: `TEST_PLANT_WRITE`, whose label the
   end of the session removes, `TEST_PLANT_SECRET_READ`, `TEST_PLANT_SCALE_READ`,
   `TEST_PLANT_V1BETA1_READ` and `TEST_PLANT_CONFIG_READ`.
+- `cluster-classes.tests.ts` is the session of the ClusterClasses and of the
+  managed topologies (SPEC-0012, "Tests", "In Freelens, on the definitions and
+  the fixtures"), which `pnpm test:integration` leaves out and
+  `pnpm test:integration:cluster-classes` runs, through
+  `vitest.integration-cluster-classes.config.ts`, in a step of its own of the
+  full scope alone, after the session of the MachinePools and on the apply of
+  the fixtures before that of the Machines: it fails at its start, saying so,
+  when the fixtures are older than 25 minutes, and when the profile holds the
+  Kamaji extension. With the namespaces of every state selected, it checks the
+  rows of the classes
+  of every set that holds one, cell by cell and in the default order, against
+  what `cluster-class-expectations.ts` writes by hand and against what the model
+  and the cells give the objects read back through the scripts (`modelClassRows`
+  of `cluster-classes-checks.ts`), the list scrolled to its end; the search by
+  the name of a Cluster, by "Degraded", and by the kind and the name of a
+  template; the details of the classes of `healthy`, `no-status` and `paused`
+  and of each class of SPEC-0012, P15; the page of the Clusters that the count
+  of a class opens, under its chip, removed by the mouse and by the keyboard,
+  and back; the templates of the class of `healthy`, the DevClusterTemplate,
+  which opens the details of the host, and the KubeadmConfigTemplate, which is
+  text (P8); the tables of the Variables and of the Patches of `topology-full`
+  cell by cell, and their boxes from the width at which the drawer opens, 725
+  px, down to their floors, which must be those measured in Freelens
+  (`TABLE_FLOORS`), and to 300 px, no line of Applies to cut at any of them and
+  nothing but the metadata of the host making the drawer scroll sideways, the
+  first width put back at the end (P16); the panel in the details of the host of
+  `topology-full`, and the same class from the tree of a Cluster of it, with the
+  sections equal but for what counts the Clusters (P7); the ClusterClass column
+  of the page of the Clusters,
+  and the search of that page by `ClusterUpgrading` under the chip of the class
+  of `upgrading`; the details of a class of a namespace that the filter does not
+  select, opened by their address (P14); the section Topology of the Clusters of
+  `healthy`, of `upgrading`, of `paused` and of the sets of P15, and that
+  `without-topology` has none; the Cluster of the class of `topology-failed`, a
+  button that opens its details; and the Cluster of `topology-shared-class`,
+  counted while its namespace is selected and not once the filter leaves it out
+  (P4). It finds a class by its namespace and its name, since several sets name
+  theirs `quick-start`. It writes nothing on the cluster. Its check of "Safety",
+  last: every request of the frame to the groups that the views read a GET, and
+  every object of the fixtures at the version that it had; from the moment at
+  which the frame first showed the page, no request for a Secret, none at
+  `v1beta1` and none for the definition of a template by its name; and none for
+  the templates of kubeadm in the windows in which the frame shows that page or
+  the details of the host of a class (`templateDefinitionRequests` and
+  `kubeadmTemplateRequests` of `cluster-classes-checks.ts`), and no text that
+  the sets mark as one that no view shows (`markedTextsOf`) in what its cases
+  read. Its six planted runs are branches of that case: `TEST_PLANT_WRITE`,
+  whose label the end of the session removes, `TEST_PLANT_SECRET_READ`,
+  `TEST_PLANT_V1BETA1_READ`, `TEST_PLANT_DEFINITION_READ`,
+  `TEST_PLANT_TEMPLATE_READ` and `TEST_PLANT_MARKED_TEXT`.
 - `clusters-kamaji.tests.ts` is the session of the two extensions together
   (SPEC-0028, P18), on the cluster of the definitions with the fixtures of
   `kamaji-healthy`, its namespace alone in the filter: it installs the Kamaji
@@ -2554,14 +2642,15 @@ logged by either process:
   registers no planted case (SPEC-0007, P8).
 - `pre-review.tests.ts` is the walk of the pass before a milestone review on the
   cluster of the definitions (SPEC-0007, P5 to P11), which the workflow runs in
-  its full scope alone, with the namespaces of the
-  fixtures of every state: it reads the theme of both frames, which it checks
+  its full scope alone, in a step of its own after an apply of the fixtures of
+  its own, with the namespaces of the fixtures of every state: it reads the
+  theme of both frames, which it checks
   when `TEST_THEME` and `TEST_THEME_VARIANT` name one, then, in a case for each
   place of its catalog, `e2e/scripts/pre-review-catalog.mts`, each with a limit,
-  the places, ten with the page and the details of the Machines of SPEC-0008 and
-  those of the MachinePools of SPEC-0010, sharing 15 minutes of the step, one at
-  a time, after a check of the window of the fixtures, opens each entry, waits
-  for its parts and runs on it
+  the places, twelve with the page and the details of the Machines of SPEC-0008,
+  of the MachinePools of SPEC-0010 and of the ClusterClasses of SPEC-0012,
+  sharing 1100 seconds of the step, one at a time, after a check of the window of
+  the fixtures, opens each entry, waits for its parts and runs on it
   the readers of `pre-review-walk.ts` and the functions of
   `e2e/scripts/pre-review-checks.mts` that judge them, each rule on the entries
   that the catalog gives it: no error and no failed request, no error view of
@@ -2592,8 +2681,15 @@ logged by either process:
   `machine-pool-states` (`WALKED_MACHINE_POOLS`), the panel in the details of
   the host of the pool of `machine-pools`, the pool that scales up as a node of
   the tree, and the page of the Machines under the chip of the pool of
-  `machine-pools`. It records every problem and fails the case at its end, and
-  checks last that the frames sent no request but a GET, to any
+  `machine-pools`. The entries of the ClusterClasses (`CLUSTER_CLASSES_ENTRIES`;
+  SPEC-0012, "The pass of SPEC-0007") are their page with every class, with a
+  search that matches nothing and with none; the details of the class of
+  `healthy`, of the classes of the sets of SPEC-0012, P15, of one that is not
+  found and of an address that names none; the panel in the details of the host
+  of a class; a class as a node of the tree; and the page of the Clusters under
+  the chip of a class, also with the namespace of the class not selected. It
+  records every problem and fails the case at its end, and checks last that the
+  frames sent no request but a GET, to any
   group, but `POST /api/metrics` (`writesOfAnyGroup` of `tree-checks.ts`), and
   that every object of the fixtures kept its version. It writes nothing. Under
   the command of the pass, `pnpm pre-review`, which names the file of its
@@ -2619,10 +2715,11 @@ logged by either process:
 The sessions of the real tier, `clusters-real.tests.ts`,
 `clusters-sveltos.tests.ts`, `cluster-tree-real.tests.ts`,
 `overview-real.tests.ts`, `pre-review-real.tests.ts`,
-`machine-pools-real.tests.ts` and `machines-real.tests.ts`, open the cluster of
-the real project instead, and run in the job of the real project of
-`test-environment.yaml`, on each release of the matrix, with
-`pnpm test:integration:real-project`; `pnpm test:integration` leaves them out.
+`cluster-classes-real.tests.ts`, `machine-pools-real.tests.ts` and
+`machines-real.tests.ts`, open the cluster of the real project instead, and run
+in the job of the real project of `test-environment.yaml`, on each release of
+the matrix, with `pnpm test:integration:real-project`; `pnpm test:integration`
+leaves them out.
 `vitest.integration-real-project.config.ts` runs `machine-pools-real.tests.ts`
 last but one and `machines-real.tests.ts` last, by a sequencer of its own, after
 the others in the order that Vitest gives them (`realProjectOrder` of
@@ -2707,6 +2804,8 @@ kubeconfig of the scripts for that cluster alone:
   of the MachinePools (SPEC-0010), their entry of the sidebar, the page in
   `default` and the details of the pool of `freelens-capi-mp`, found by its
   Cluster (the step `machinePoolOf`);
+  of the ClusterClasses (SPEC-0012), their entry of the sidebar, the page in
+  `default` and the details of `quick-start`;
   runs on each the checks of the walk that the catalog gives it, follows every
   reference of the details, and runs the keyboard path on one entry of each
   place but the sidebar and the overview, where P11 names no control of the
@@ -2725,6 +2824,19 @@ kubeconfig of the scripts for that cluster alone:
   `high-contrast` and a mark of Unknown that TRY-IT.md does not list among those
   of the demo; and the parts half of `MISSING_PART`, whose variable runs its
   keyboard half there.
+- `cluster-classes-real.tests.ts` compares the page of the ClusterClasses, the
+  details of `quick-start` and the section Topology of its two Clusters with
+  what the tools of the project read through the scripts (SPEC-0012, "With the
+  real project"): the row of the class with `kubectl get clusterclasses`; the
+  number of its Clusters with their class references, read with a jsonpath of
+  `spec.topology.classRef` alone; the names of its variables and of its patches
+  with a jsonpath of `name` alone, never the object whole; the version asked of
+  each Cluster with its row of `clusterctl describe cluster`; and each part of
+  the section, its versions and, while an upgrade is on, its stage, with the
+  version that its object asks and with its `status.versions`; each side
+  read again until they agree, five minutes at most. What it compares are
+  functions of `real-project-checks.ts`. It writes nothing, and checks last that
+  the frames sent no request but a GET, which `TEST_PLANT_WRITE` shows failing.
 - `machine-pools-real.tests.ts` compares the page of the MachinePools and the
   details of the pool of `freelens-capi-mp` with what the tools of the project
   read through the scripts (SPEC-0010, "With the real project"): its row with
@@ -2820,17 +2932,20 @@ kubeconfig of the scripts for that cluster alone:
 
 The tests are deterministic, so nothing retries them: the config sets no
 `retry`, and the workflow runs each step once. In the full scope the step of the
-tests has `timeout 1500`, the session of the Machines, in a step of its own,
+tests has `timeout 1500`, the walk of the pass, in a step of its own after an
+apply of its own, `timeout 1500`, the session of the Machines, in another,
 `timeout 900`, the session of the MachinePools, in another, `timeout 600`, the
-restricted session, in another, `timeout 1200`, and the
+session of the ClusterClasses, in another, `timeout 900`, the restricted
+session, in another, `timeout 1200`, and the
 session of the large management cluster, in another, `timeout 2100`; the step of
-the tests leaves the restricted session out with `--exclude` and its file, so
-that the places of the walk keep their 15 minutes within that step. In the short
-scope the apply of the fixtures has `timeout 180`, the step of the tests,
-without the walk, `timeout 840`, and the session of the Machines `timeout 420`,
-so that it ends inside the 25 minutes of the one apply. The job of the real
-project runs its sessions under `timeout 2400`. These limits are set from the
-durations of the runs (docs/development/TESTING.md, "Continuous
+the tests leaves the walk and the restricted session out with `--exclude` and
+their files, since the 25 minutes of the marks of one apply do not hold either
+of them beside the other sessions, with one and a half times what they take. In
+the short scope the apply of the fixtures has `timeout 180`, the step of the
+tests, without the walk, `timeout 840`, and the session of the Machines
+`timeout 420`, so that it ends inside the 25 minutes of the one apply. The job
+of the real project runs its sessions under `timeout 2400`. These limits are set
+from the durations of the runs (docs/development/TESTING.md, "Continuous
 integration"): a step that reaches its limit fails, as a case that reaches its
 own does, and loses the report of the sessions after it, which a run of one file
 gives again. A retry repeats the same failure, and every view of a session waits
@@ -2915,9 +3030,10 @@ when Chromium refuses modules of that load too, three loads in all
 leave out of the errors the refusals of the loads before and of the waits. A
 refusal of any other request, and one of a frame that rendered without another
 load, counts. Each load says in the log how much shared memory the machine of
-the tests had free at the least. Each case of the restricted session reports the
-errors that no check before its own had (`newErrors`), so an error fails one
-case, or the end of the session, and not every case after it.
+the tests had free at the least. Each case of the restricted session and of that
+of the ClusterClasses reports the errors that no check before its own had
+(`newErrors`), and a hook reads those that a failed case left, so an error fails
+one case, or the end of the session, and not every case after it.
 
 The list of the host for a custom resource keys its columns by the names of
 the printer columns of the CRD, and at `v1beta2` the CRDs of MachineDeployment
@@ -3017,14 +3133,19 @@ applies, read every row by scrolling the virtual list of the host, and read
 each section of the details by its test id, each control that opens something
 told by what it opens. What those readers do on the list of any kind, opening
 the page, the search of a row, the scroll of the virtual list and the wait for
-the details, is in `list-page.ts`, which `machine-pools-page.ts` calls too, the
-readers of the page of the MachinePools and of the details of a MachinePool that
-the session of the MachinePools, the cases of the restricted session on that
-page, the session of the MachinePools on the real project and the walk share.
-The session of the MachinePools decides with `machine-pools-checks.ts` and
-expects what `machine-pool-expectations.ts` writes by hand (SPEC-0010, P12). The
-session of the Machines decides with `machines-checks.ts`, which also gives it
-the rows that the model and the cells
+the details, is in `list-page.ts`, which takes the kind of the list, and which
+the readers of two pages more call: `machine-pools-page.ts`, of the page of the
+MachinePools and of the details of a MachinePool, and `cluster-classes-page.ts`,
+of the page of the ClusterClasses and of the details of a ClusterClass. The
+session of each page, the cases of the restricted session on it, its session on
+the real project and the walk share them. `cluster-topology-page.ts` reads the
+section Topology of the details of a Cluster. The session of the MachinePools
+decides with `machine-pools-checks.ts` and expects what
+`machine-pool-expectations.ts` writes by hand (SPEC-0010, P12), and that of the
+ClusterClasses with `cluster-classes-checks.ts` and what
+`cluster-class-expectations.ts` writes by hand (SPEC-0012, P15). The session of
+the Machines decides with `machines-checks.ts`, which also gives it the rows
+that the model and the cells
 of `src/common/views/` give the objects read back from the cluster
 (`modelRows`), and expects what `machine-expectations.ts` writes by
 hand: the names of the set of P9, the rows of the sets of `EXPECTED_MACHINES`,
@@ -3111,9 +3232,10 @@ the Clusters of the fixtures were created longer ago, and a local run applies
 them again first, `pnpm e2e:fixtures:up all`. The session of the Machines,
 `pnpm test:integration:machines`, needs the same, holds for the same 25
 minutes, and a local run applies the fixtures again before it, as the full scope
-of the workflow does; so does the session of the MachinePools,
-`pnpm test:integration:machine-pools`, which the full scope runs after it on the
-same apply. The session of the tree writes to
+of the workflow does; so do the sessions of the MachinePools,
+`pnpm test:integration:machine-pools`, and of the ClusterClasses,
+`pnpm test:integration:cluster-classes`, which the full scope runs after it on
+the same apply, in this order. The session of the tree writes to
 `healthy` and undoes it, and makes and deletes the large Cluster in
 `freelens-capi-tree-large`, through the scripts; the session of the Machines
 deletes the worker Machine of `deleting` and applies that set again, through
@@ -3134,9 +3256,9 @@ The session of the two extensions together needs what the session of the
 Clusters needs, and the network at its first run, for the package of the Kamaji
 extension, which the scripts keep in their cache; it uninstalls any installation
 of the Kamaji extension that the profile has, and leaves none. The sessions of
-the Clusters, of the tree, of the Machines and of the MachinePools and the
-restricted session fail at their start, saying so, when the profile holds the
-Kamaji extension.
+the Clusters, of the tree, of the Machines, of the MachinePools and of the
+ClusterClasses and the restricted session fail at their start, saying so, when
+the profile holds the Kamaji extension.
 
 ## Checking the Extension in Freelens Dev
 

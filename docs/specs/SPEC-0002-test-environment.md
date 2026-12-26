@@ -741,3 +741,11 @@ fixtures, and the jobs of CI of the two tiers.
   in nothing else, and the rule of `test/fixture-coherence.ts` on the counters of a
   MachinePool tells a pool that lists no provider ID, which has no deprecated
   counter, from one that lists some (SPEC-0010, "Notes and deviations").
+- Amended by SPEC-0012, "Manual verification", with its fifth pull request,
+  under the delegation for M2: the scripts gain the command
+  `pnpm e2e:upgrade <start|defer|ask|resume|end>`, on the real project alone,
+  after the checks that a capture makes and with the target checked before every
+  request. It makes one workload cluster more, `freelens-capi-upgrade`, in a
+  namespace of that name, which stays between its steps and which its last step
+  deletes; `down` deletes its containers with those of the other workload
+  clusters. It captures nothing and changes no fixture and no pin.

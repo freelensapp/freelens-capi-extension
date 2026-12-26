@@ -111,7 +111,7 @@ const CLUSTER_CLASS_VIEW: ViewKindWords = {
 };
 
 // What begins the test ids of the sections of a class; the Status and the Conditions keep those of every details, and the
-// view has the one that every kind gives its own, after the cells of its page.
+// view has the one that every kind gives its own, that of the drawer of its page with `-view` after it.
 const TEST_IDS = "capi-class-details";
 
 type Template = ClassTemplate | undefined;
@@ -278,7 +278,8 @@ function ClustersView({
   links: ClusterClassLinks;
 }) {
   const { state, why, count, health, label, versionsAsked, topology, where, namespaces } = clusters;
-  // A line that names the first three namespaces alone has every one in its tooltip (P4).
+  // A line that names the first three namespaces alone has every one in its tooltip (P4): the lines are blocks, since the
+  // host draws a text with a tooltip as one, which HTML allows in no paragraph.
   const said = (line: string) => (line === namespaces?.line ? <Words text={line} lines={[namespaces.every]} /> : line);
 
   return (
@@ -291,9 +292,9 @@ function ClustersView({
           <>
             {REPLICA_WORDS.notRead}
             {why.map((line, index) => (
-              <p key={`why-${index}`} className={styles.remark} data-testid={`${TEST_IDS}-clusters-why`}>
+              <div key={`why-${index}`} className={styles.remark} data-testid={`${TEST_IDS}-clusters-why`}>
                 {said(line)}
-              </p>
+              </div>
             ))}
           </>
         ) : state === "none" ? (
@@ -317,9 +318,9 @@ function ClustersView({
           </>
         )}
         {where.map((line, index) => (
-          <p key={`where-${index}`} className={styles.remark} data-testid={`${TEST_IDS}-counted-where`}>
+          <div key={`where-${index}`} className={styles.remark} data-testid={`${TEST_IDS}-counted-where`}>
             {said(line)}
-          </p>
+          </div>
         ))}
       </Row>
       {state !== "counted" ? null : (

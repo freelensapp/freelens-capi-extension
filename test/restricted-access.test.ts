@@ -14,6 +14,11 @@ import {
   allows,
   allowsDefinitions,
   allowsProviders,
+  CLASS_TEMPLATE_KINDS,
+  CLUSTER_CLASS_NAMESPACES,
+  CLUSTER_CLASSES_ACCESSES,
+  CLUSTER_CLASSES_PAGE_KINDS,
+  CLUSTER_TEMPLATE,
   CLUSTERS_PAGE_DEFINITIONS,
   CLUSTERS_PAGE_KINDS,
   CONTROL_PLANE_DEFINITION,
@@ -63,6 +68,7 @@ import {
   TREE_KINDS,
   wrongAnswers,
 } from "../integration/__tests__/restricted-access";
+import { providerTemplatesOf } from "../src/common/views/cluster-class-details";
 import { noteWords } from "../src/common/views/cluster-details";
 import { indexContext, machineRowOf, StatusMemo } from "../src/common/views/context";
 import { rowCells } from "../src/common/views/machine-cells";
@@ -178,7 +184,7 @@ describe("the cases of the restricted session", () => {
         .sort((one, other) => one - other);
 
     expect(numbered(true)).toEqual([14]);
-    expect(numbered(false).length).toBeGreaterThanOrEqual(24);
+    expect(numbered(false).length).toBeGreaterThanOrEqual(29);
     expect(numbered(false)).toEqual(numbered(false).map((_, place) => place + 1));
   });
 });
@@ -190,7 +196,7 @@ describe("the identity of the restricted session (P23)", () => {
         kindOfModel,
       ),
     );
-    expect(READ_KINDS).toEqual([...PAGE_KINDS, ...TREE_KINDS, ...PROVIDER_KINDS, EVENTS]);
+    expect(READ_KINDS).toEqual([...PAGE_KINDS, ...TREE_KINDS, ...PROVIDER_KINDS, ...CLASS_TEMPLATE_KINDS, EVENTS]);
     expect(PROVIDER_KINDS[0]).toEqual(INFRASTRUCTURE);
     expect(NAMESPACES[0]).toBe("default");
     expect(NAMESPACES).toContain(HEALTHY);
@@ -496,7 +502,7 @@ describe("the identity of the restricted session (P23)", () => {
       `/apis/cluster.x-k8s.io/v1beta2/namespaces/${PAUSED}/machines`,
     ]);
     expect(refusedLists(CLUSTERS_IN_PAUSED, "every")).toEqual([
-      ...[...PAGE_KINDS, ...TREE_KINDS, ...PROVIDER_KINDS].map(
+      ...[...PAGE_KINDS, ...TREE_KINDS, ...PROVIDER_KINDS, ...CLASS_TEMPLATE_KINDS].map(
         (each) => `/apis/${each.group}/${each.version}/${each.plural}`,
       ),
       "/api/v1/events",
@@ -1044,5 +1050,85 @@ describe("the model of the Machines of healthy under the accesses of case 17 (SP
         notes: ["Not read, so not given to the status model: its Cluster."],
       })),
     );
+  });
+});
+
+describe("the page of the ClusterClasses for the restricted identity (SPEC-0012, The reads, P13)", () => {
+  const { classesRefused, clustersRefused, templatesRefused, templatesGiven, templatesNotGiven, providersRefused } =
+    CLUSTER_CLASSES_ACCESSES;
+  const [HEALTHY, PAUSED] = CLUSTER_CLASS_NAMESPACES;
+  const pathOf = (plural: string, group = "cluster.x-k8s.io") =>
+    `/apis/${group}/v1beta2/namespaces/${HEALTHY}/${plural}`;
+  const refusedBy = (access: Access) => refusedLists(access, NAMESPACES, CLUSTER_CLASSES_PAGE_KINDS);
+
+  it("reads the ClusterClasses, the Clusters and the templates of the development provider that the classes of the fixtures name, each at the version of its reference, and never those of the kubeadm providers", () => {
+    const read = CLUSTER_CLASSES_PAGE_KINDS.map((each) => `${each.group}/${each.version}/${each.plural}`);
+    const named = new Set(
+      STATES.flatMap((state) => fixtureSet(state).filter((object) => object.kind === "ClusterClass"))
+        .flatMap((clusterClass) => providerTemplatesOf(clusterClass as unknown as KubeObjectData))
+        .map(({ apiVersion, kind }) => `${apiVersion}/${kind.toLowerCase()}s`),
+    );
+    const templates = read.filter((path) => path.startsWith("infrastructure."));
+
+    expect(read.filter((path) => !templates.includes(path)).sort()).toEqual([
+      "cluster.x-k8s.io/v1beta2/clusterclasses",
+      "cluster.x-k8s.io/v1beta2/clusters",
+    ]);
+    // The template that no definition of the cluster serves is of a group of its own, which the page asks nothing of.
+    expect([...named].filter((path) => path.startsWith("infrastructure.")).sort()).toEqual([...templates].sort());
+    expect([...named].filter((path) => !path.startsWith("infrastructure."))).toEqual([
+      "remediation.example.com/v1/rebootremediationtemplates",
+    ]);
+    expect(CLASS_TEMPLATE_KINDS[0]).toBe(CLUSTER_TEMPLATE);
+    // Every kind of the page is one that the identity is granted, or refused, by an access.
+    for (const each of CLUSTER_CLASSES_PAGE_KINDS) expect(READ_KINDS).toContainEqual(each);
+  });
+
+  it("refuses with the accesses of cases 25 to 29 what each case says, in the namespace of healthy alone, and grants no Secret", () => {
+    expect([HEALTHY, PAUSED]).toEqual(["freelens-capi-healthy", "freelens-capi-paused"]);
+    expect(refusedBy(classesRefused)).toEqual([pathOf("clusterclasses")]);
+    expect(refusedBy(clustersRefused)).toEqual([pathOf("clusters")]);
+    expect(refusedBy(templatesRefused)).toEqual([pathOf("devclustertemplates", "infrastructure.cluster.x-k8s.io")]);
+    // Case 28: a frame that may not list the definitions, with every template given, and, for its planted run, without
+    // the DevClusterTemplates; it may get by its name every definition that another view of that frame reads.
+    expect(refusedBy(templatesGiven)).toEqual([]);
+    expect(refusedBy(templatesNotGiven)).toEqual(refusedBy(templatesRefused));
+    for (const access of [templatesGiven, templatesNotGiven]) {
+      expect(refusedDefinitions(access)).toEqual([DEFINITIONS_PATH]);
+    }
+    // Case 29: nothing of the views, and the read of the providers refused over the whole cluster and in the namespaces.
+    expect(refusedBy(providersRefused)).toEqual([]);
+    for (const namespace of [undefined, HEALTHY, PAUSED]) {
+      expect(allowsProviders(providersRefused, DEPLOYMENTS, namespace)).toBe(false);
+    }
+    for (const [name, access] of Object.entries(CLUSTER_CLASSES_ACCESSES)) {
+      const resources = accessObjects(access)
+        .filter((object) => object.kind === "ClusterRole")
+        .flatMap((role) => (role.rules ?? []) as { resources?: string[]; verbs?: string[] }[]);
+
+      expect(
+        resources.flatMap((rule) => rule.resources ?? []).filter((each) => each === "secrets" || each === "*"),
+        name,
+      ).toEqual([]);
+      for (const rule of resources)
+        expect(["get", "list", "watch"], name).toEqual(expect.arrayContaining(rule.verbs ?? []));
+      expect(allowsDefinitions(access), name).toBe(access !== templatesGiven && access !== templatesNotGiven);
+    }
+  });
+
+  it("grants under the planted run each access with nothing refused, a frame that may not list the definitions kept so, and the read of the providers in the namespaces of the classes", () => {
+    for (const [name, access] of Object.entries(CLUSTER_CLASSES_ACCESSES)) {
+      const whole = grantedWhole(access, CLUSTER_CLASS_NAMESPACES);
+
+      expect(refusedLists(whole, NAMESPACES, READ_KINDS), name).toEqual([]);
+      expect(refusedDefinitions(whole), name).toEqual(allowsDefinitions(access) ? [] : [DEFINITIONS_PATH]);
+      for (const namespace of CLUSTER_CLASS_NAMESPACES) {
+        expect(allowsProviders(whole, DEPLOYMENTS, namespace), name).toBe(true);
+      }
+      expect(allowsProviders(whole, DEPLOYMENTS, undefined), name).toBe(false);
+    }
+    // With no namespaces given, that of healthy alone, as for the page of the Machines.
+    expect(allowsProviders(grantedWhole(providersRefused), DEPLOYMENTS, HEALTHY)).toBe(true);
+    expect(allowsProviders(grantedWhole(providersRefused), DEPLOYMENTS, PAUSED)).toBe(false);
   });
 });

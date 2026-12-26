@@ -35,6 +35,7 @@ import {
   openKindCluster,
   selectNamespaces,
 } from "./extension-helpers";
+import { LIST_HEAD } from "./list-search";
 import { countersOf, describedCluster, summaryOf, summedCounters } from "./real-project-checks";
 
 import type { Frame, Locator } from "playwright";
@@ -86,7 +87,7 @@ describe.skipIf(project === undefined)("the Clusters of the real project, agains
     const { frame } = opened();
 
     await openExtensionPage(frame, "clusters");
-    await frame.getByTestId("capi-clusters-page").locator(".TableHead").waitFor(viewTimeout);
+    await frame.getByTestId("capi-clusters-page").locator(LIST_HEAD).waitFor(viewTimeout);
     await navigateCluster(frame, `?details=${encodeURIComponent(`${NAMESPACE}/${name}`)}`);
 
     const drawer = frame.getByTestId("capi-cluster-details");

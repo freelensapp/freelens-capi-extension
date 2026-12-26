@@ -5,6 +5,25 @@ import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { observable, runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  EXPECTED_CLASS_DETAILS,
+  EXPECTED_FULL_TABLES,
+  SHARED_CLASS_STATE,
+  TABLE_FLOORS,
+  TOPOLOGY_STATES,
+} from "../../../integration/__tests__/cluster-class-expectations";
+import { classDetailsProblems, classTablesProblems } from "../../../integration/__tests__/cluster-classes-checks";
+import {
+  CLUSTER_CLASS_SECTIONS,
+  COUNTED_PARTS,
+  classSectionTestId,
+  readClassSections,
+  readClassTables,
+  readTableBoxes,
+} from "../../../integration/__tests__/cluster-classes-page";
+import { sharedSectionDifferences } from "../../../integration/__tests__/machines-checks";
+import { linesOfTooltip } from "../../../integration/__tests__/tree-page";
+import { locatorOf } from "../../../test/dom-locator";
 import { CAPTURE, fixtureSet } from "../../../test/fixture-sets";
 import { Common, host } from "../../../test/freelens-extensions";
 import { serve, TREE_APIS } from "../../../test/host-stores";
@@ -493,6 +512,33 @@ describe("the section Clusters (SPEC-0012, The details of a ClusterClass, 3)", (
     expect(tooltipsOf(line)).toBe(`a, b, c, ${SPACE}`);
   });
 
+  it("names them so among the reasons of Not read. too, where they hold no Cluster of the class and another is held back (P4, Partial)", () => {
+    const source = sourceWith(
+      (_, objects) => {
+        for (const { spec } of objects.filter(({ kind }) => kind === "Cluster"))
+          spec.topology.classRef.name = "another";
+      },
+      { loaded: ["a", "b", "c", SPACE, "z"] },
+    );
+    const key = source.kinds().find(({ kind }) => kind === "Cluster")?.key ?? "";
+    const reads = {
+      ...source.reads,
+      kinds: {
+        ...source.reads.kinds,
+        [key]: { ...source.reads.kinds[key], loadHold: { namespaces: ["z"], failures: [FORBIDDEN], at: CAPTURE } },
+      },
+    };
+
+    render(pageOf({ ...source, reads }));
+
+    const lines = screen.getAllByTestId(`${T}-clusters-why`);
+
+    expect(rows("clusters")).toHaveLength(1);
+    expect(rows("clusters")[0]).toMatch(/^Use it: Not read\./);
+    expect(lines.map(wordsOf)).toContain("counted in the namespaces a, b, c and 1 more");
+    expect(lines.map(tooltipsOf)).toContain(`a, b, c, ${SPACE}`);
+  });
+
   it("shows the spinner while the Clusters load, and Not read. with the answer of the cluster when they were not", () => {
     const { unmount } = page(undefined, { pending: ["clusters"] });
 
@@ -556,7 +602,7 @@ describe("the templates that a class names (SPEC-0012, P8, P13)", () => {
     expect(index.mock.calls).toHaveLength(renders);
   });
 
-  it("are text, never a link, for the two kinds of kubeadm, one with the words that it has no view yet", () => {
+  it("are text, never a link, for the two kinds of kubeadm, one with the words that it has no view yet, a line of its tooltip as the session reads it", async () => {
     page();
 
     const controlPlane = screen.getByTestId(`${T}-control-plane-template`);
@@ -565,7 +611,13 @@ describe("the templates that a class names (SPEC-0012, P8, P13)", () => {
     expect(targetsOf(controlPlane)).toEqual([]);
     expect(tooltipsOf(controlPlane)).toBe("controlplane.cluster.x-k8s.io/v1beta2");
     expect(targetsOf(bootstrap)).toEqual([]);
-    expect(tooltipsOf(bootstrap)).toBe("bootstrap.cluster.x-k8s.io/v1beta2This kind has no view yet.");
+
+    const tooltip = within(bootstrap).getByTestId(`${T}-template-text-tooltip`);
+
+    expect(await linesOfTooltip(locatorOf(tooltip))).toEqual([
+      "bootstrap.cluster.x-k8s.io/v1beta2",
+      "This kind has no view yet.",
+    ]);
   });
 
   it("open from their rows alone: a name in a message of the class is text on its page (P8)", () => {
@@ -852,9 +904,9 @@ describe("the tables of the Variables and of the Patches (SPEC-0012, P1, P16)", 
     expect(floorOf(patches)).toBe(
       name.smallest + columnOf(patches, "form").smallest + columnOf(patches, "enabled").smallest + appliesTo.smallest,
     );
-    // At 14 px to the em, as measured in Freelens, and narrower than the box of a table in the drawer as it opens, 661 px
-    // of its 725, where neither table scrolls.
-    expect([floorOf(variables) * 14, floorOf(patches) * 14]).toEqual([413, 574]);
+    // At 14 px to the em, as measured in Freelens and as the session reads them from the frame, and narrower than the box
+    // of a table in the drawer as it opens, 661 px of its 725, where neither table scrolls.
+    expect({ variables: floorOf(variables) * 14, patches: floorOf(patches) * 14 }).toEqual(TABLE_FLOORS);
     expect(Math.max(floorOf(variables), floorOf(patches)) * 14).toBeLessThan(661);
     expect(blockOf(text, "\n.tableBox")).toContain("overflow-x: auto");
   });
@@ -1290,4 +1342,157 @@ describe("the events of a ClusterClass (SPEC-0017, P1, P4, P7)", () => {
     expect(screen.queryByTestId("capi-events-newest-warning")).toBeNull();
     expect(host.builtStores).toHaveLength(built);
   });
+});
+
+describe("the details as the session of the ClusterClasses reads them (SPEC-0012, Tests)", () => {
+  it("have, under the test ids that they write, every section of a class in its order, each with its words", async () => {
+    const { container } = page(undefined, NO_REMEDIATION);
+    const read = await readClassSections(locatorOf(container));
+
+    expect(Object.keys(read)).toEqual(CLUSTER_CLASS_SECTIONS);
+    // The order of the page, by which the constant is written.
+    expect(
+      sections()
+        .filter((name) => name !== "metadata")
+        .map((name) => SECTIONS[name]),
+    ).toEqual(CLUSTER_CLASS_SECTIONS.map(classSectionTestId));
+    for (const [name, text] of Object.entries(read)) expect(text, name).not.toBe("");
+  });
+
+  it("have in the tree the sections of the page but for the parts that count the Clusters, and those parts differ", async () => {
+    const ofPage = await readClassSections(locatorOf(page(undefined, NO_REMEDIATION).container), COUNTED_PARTS);
+
+    cleanup();
+
+    const tree = inTree().container;
+    const ofTree = await readClassSections(locatorOf(tree), COUNTED_PARTS);
+    const { clusters: _ofPage, ...pageSections } = ofPage;
+    const { clusters: _ofTree, ...treeSections } = ofTree;
+
+    expect(sharedSectionDifferences(pageSections, treeSections)).toEqual([]);
+    for (const part of COUNTED_PARTS) expect(tree.querySelector(`[data-testid="${part}"]`), part).not.toBeNull();
+    expect(ofPage.workers).not.toContain("Used by");
+    expect((await readClassSections(locatorOf(tree))).workers).toContain("Used by");
+  });
+
+  it("have the two tables that the session expects of topology-full, cell by cell, with the apiVersion of each line", async () => {
+    const read = await readClassTables(locatorOf(page().container));
+
+    expect(classTablesProblems(read, EXPECTED_FULL_TABLES)).toEqual([]);
+    expect(read).toEqual(EXPECTED_FULL_TABLES);
+  });
+
+  it("have a box for each table, whose sizes and cuts the session reads from the layout", async () => {
+    // jsdom has no layout: the sizes are those that the case gives each element, by what it holds.
+    const sizes = new Map<Element, [client: number, scroll: number]>();
+    const size = (which: 0 | 1) =>
+      function (this: Element) {
+        return sizes.get(this)?.[which] ?? 0;
+      };
+
+    for (const [property, which] of [
+      ["clientWidth", 0],
+      ["scrollWidth", 1],
+    ] as const) {
+      const spy = vi.spyOn(Element.prototype, property, "get").mockImplementation(size(which));
+
+      onTestFinished(() => spy.mockRestore());
+    }
+
+    const rects = vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
+      return (sizes.has(this) ? [{}] : []) as unknown as DOMRectList;
+    });
+
+    onTestFinished(() => rects.mockRestore());
+
+    const rightEdges = new Map<Element, number>();
+    const bounds = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      return { left: 0, width: 0, right: rightEdges.get(this) ?? 0 } as DOMRect;
+    });
+
+    onTestFinished(() => bounds.mockRestore());
+
+    const { container } = page();
+    // The copy that the readers get has no size of its own, so they read the container as it is.
+    const view = {
+      locator: (selector: string) => ({
+        evaluateAll: async (read: (elements: Element[]) => unknown) => read([...container.querySelectorAll(selector)]),
+      }),
+    } as unknown as ReturnType<typeof locatorOf>;
+    const boxes = screen.getAllByTestId(`${T}-table-box`);
+    const patches = boxes[boxes.length - 1];
+    const line = patches.querySelectorAll<HTMLElement>(`[data-testid="${T}-applies-to"]`)[1];
+    const version = line.querySelector<HTMLElement>('[class*="patchVersion"]') as HTMLElement;
+    const cell = line.closest<HTMLElement>(".TableCell") as HTMLElement;
+    const name = patches.querySelector<HTMLElement>(`[data-testid="${T}-name"]`) as HTMLElement;
+    const table = patches.querySelector<HTMLElement>(".Table") as HTMLElement;
+
+    expect(version.textContent).toBe(" (bootstrap.cluster.x-k8s.io/v1beta2)");
+    for (const each of [cell, name]) each.style.overflowX = "hidden";
+    table.style.minWidth = `${TABLE_FLOORS.patches}px`;
+    // The apiVersion is inline: it has a box on its line, and no width of its own. Its line wraps in the cell.
+    sizes.set(patches, [661, 661]).set(version, [0, 0]).set(cell, [325, 325]);
+
+    const last = async () => (await readTableBoxes(view)).at(-1);
+
+    expect((await readTableBoxes(view)).map(({ label }) => label)).toEqual([
+      "Variables",
+      "Variables, Discovered",
+      "Patches",
+    ]);
+    expect(await last()).toEqual({
+      label: "Patches",
+      boxWidth: 661,
+      scrollWidth: 661,
+      floor: 574,
+      widths: { Name: 0, Form: 0, Enabled: 0, "Applies to": 0 },
+      drawerScrolls: false,
+      cut: [],
+      versionShown: true,
+    });
+
+    // A line that its cell cuts, the name of the patch cut too, no apiVersion on the line, in a drawer that scrolls to show
+    // a row of the metadata of the host, while the table reaches past it in the box that holds it.
+    const metadata = screen.getByTestId("capi-details-section-metadata").firstElementChild as HTMLElement;
+
+    sizes.delete(version);
+    sizes.set(cell, [308, 400]).set(name, [40, 70]).set(container, [300, 400]);
+    container.style.overflowX = "auto";
+    patches.style.overflowX = "auto";
+    rightEdges.set(metadata, 400).set(table, 574).set(patches, 301);
+    expect(await last()).toMatchObject({
+      cut: ["Name", "Applies to"],
+      versionShown: false,
+      drawerScrolls: false,
+    });
+
+    // What the view draws makes the drawer scroll: a part of it that is wider, or the table with a box that does not hold it.
+    rightEdges.set(patches, 302);
+    expect(await last()).toMatchObject({ drawerScrolls: true });
+    rightEdges.set(patches, 300);
+    patches.style.overflowX = "visible";
+    expect(await last()).toMatchObject({ drawerScrolls: true });
+  });
+
+  it.each(EXPECTED_CLASS_DETAILS)(
+    "say of $namespace/$name the words that the session expects, with the sections that it has",
+    async (expected) => {
+      // The class of topology-states that a Cluster of another namespace names is read with that namespace.
+      const objects = hostObjects([
+        ...fixtureSet(expected.state),
+        ...(expected.state === TOPOLOGY_STATES.state ? fixtureSet(SHARED_CLASS_STATE) : []),
+      ]);
+      const { container } = render(
+        <ClusterClassView
+          source={classSourceOf(objects)}
+          namespace={expected.namespace}
+          name={expected.name}
+          host={viewHostOfMocks()}
+          metadata={true}
+        />,
+      );
+
+      expect(classDetailsProblems(await readClassSections(locatorOf(container)), expected)).toEqual([]);
+    },
+  );
 });

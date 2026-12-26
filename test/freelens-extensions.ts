@@ -815,9 +815,10 @@ function tooltipOf(tooltip: React.ReactNode, testId: string | undefined) {
     : React.createElement("span", { hidden: true, "data-testid": testId && `${testId}-tooltip` }, tooltip);
 }
 
-// A component of the host that renders its label, or its children, and what a
-// test looks for in it: whether a click expands it, which the host does when
-// its content does not fit, and its tooltip.
+// A component of the host that renders its label, or its children, in a block,
+// whatever its tooltip is, and what a test looks for in it: whether a click
+// expands it, which the host does when its content does not fit, and its
+// tooltip.
 function Labelled(props: {
   label?: React.ReactNode;
   children?: React.ReactNode;
@@ -829,7 +830,7 @@ function Labelled(props: {
     React.Fragment,
     null,
     React.createElement(
-      "span",
+      "div",
       { "data-testid": props["data-testid"], "data-expandable": String(props.expandable ?? true) },
       props.label,
       props.children,
@@ -1205,7 +1206,7 @@ function Badge(props: {
     React.Fragment,
     null,
     React.createElement(
-      "span",
+      "div",
       {
         className: props.className,
         "data-tone": props["data-tone"],
@@ -1396,14 +1397,14 @@ export const Renderer = {
     ErrorBoundary,
     Icon,
     KubeObjectAge: (props: { object: { metadata?: { creationTimestamp?: string } } }) =>
-      React.createElement("span", { "data-testid": "host-age" }, props.object.metadata?.creationTimestamp),
+      React.createElement("div", { "data-testid": "host-age" }, props.object.metadata?.creationTimestamp),
     KubeObjectListLayout,
     KubeObjectMeta,
     LocaleDate: (props: { date: string | Date }) =>
       React.createElement("time", null, props.date instanceof Date ? props.date.toISOString() : props.date),
     MaybeLink,
     NamespaceSelectBadge: (props: { namespace: string }) =>
-      React.createElement("span", { "data-testid": "host-namespace" }, props.namespace),
+      React.createElement("div", { "data-testid": "host-namespace" }, props.namespace),
     // The namespace filter of the host, which a page puts in its header (SPEC-0006, P14; H4); a mock, so that a case
     // can make it throw.
     NamespaceSelectFilter: vi.fn((props: { id: string }) =>
@@ -1413,7 +1414,7 @@ export const Renderer = {
     ReactiveDuration: (props: { timestamp?: string }) =>
       React.createElement("span", { "data-testid": "host-duration" }, props.timestamp),
     Spinner: (props: { "data-testid"?: string; className?: string }) =>
-      React.createElement("span", {
+      React.createElement("div", {
         "data-testid": props["data-testid"] ?? "host-cell-spinner",
         className: props.className,
       }),

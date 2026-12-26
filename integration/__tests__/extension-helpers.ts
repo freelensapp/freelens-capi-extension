@@ -156,8 +156,8 @@ export interface AppSession {
    * The errors logged so far that no call of `newErrors` before this one gave, once the messages that arrived are
    * described and decided (`ReportedOnce` of `reported-errors.ts`): the check at the end of a case of a session whose
    * cases share one application, so that an error fails one check and not every check after it. An error of a case that
-   * failed before its check goes to the next check. It also works once the session stopped collecting, for the errors
-   * logged after the check of the last case that reached one.
+   * failed before its check goes to the next check, which a hook after each case can be. It also works once the session
+   * stopped collecting, for the errors logged after the check of the last case that reached one.
    */
   newErrors(): Promise<string[]>;
   /** The paths of the requests that the dev file route failed so far, in order, one entry per failure. */

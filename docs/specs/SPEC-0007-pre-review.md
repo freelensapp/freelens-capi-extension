@@ -5121,6 +5121,20 @@ control plane in both trees, the same in two runs and in two themes; and the pla
   entries took 290 seconds for them, 168 for the details of the nodes, and the most that these took is 209, above, and 40
   for the link of the section Events that the walk follows for each of its 25 entries since SPEC-0017. A unit case for
   each of the two walks holds its ends to one and a half times those seconds.
+- Amended by SPEC-0012, "The pass of SPEC-0007", with its fifth pull request, and decided while implementing it where
+  that section is silent, under the delegation for M2: the catalog gains the page of the ClusterClasses and the details
+  of a ClusterClass as places, their entries on the two clusters (`CLUSTER_CLASSES_ENTRIES`), and the page of the
+  Clusters under the chip of a class. The page, its entry of the sidebar and its panel leave `PENDING_VIEWS`. For P4 and
+  P6, the walk on the cluster of the definitions leaves the step of the tests of the integration workflow, in its full
+  scope, for a step of its own after an apply of the fixtures of its own, which this spec foresaw should a measure ask
+  for it: with the entries of the ClusterClasses beside those of the MachinePools, twelve places with 156 entries, one
+  and a half times what the entries take at the slowest rate is more than the 900 seconds that the places shared, and
+  the step of the tests cannot grow. The step of the walk has 1500 seconds, the window of the fixtures, and the places
+  share 1100 of them as the entry above says: the window counts from the start of the apply, 319 seconds at most in CI,
+  and the walk opens its first entry about 15 after its own start. Those of the demo, thirteen with 53 entries, keep
+  their 17 minutes, and the step of the sessions of the real tier its 40. The slowest of the first three full runs with
+  the 156 entries took 597 seconds for the places, and gives the seconds of an entry of ten of them, the page of the
+  ClusterClasses 6.9 and their details 1.3 (SPEC-0012, "Notes and deviations").
 
 The reviews of the milestones are recorded here, each with its date, its
 role, its commit, the verdict of the pass and that of the review (P17).

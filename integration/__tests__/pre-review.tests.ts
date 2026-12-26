@@ -72,22 +72,23 @@ const VIEWPORT = { width: 1280, height: 900 };
 // The minutes after the apply of the fixtures within which the marks of a state in flight hold (P6; R9).
 const WINDOW_MINUTES = 25;
 
-// The limits of the places fit the step of the tests of the integration workflow together (P4; F7), in its full scope,
-// the one that runs the walk. The step has 1500 seconds, which is also the window of the marks of the fixtures, so it
-// cannot grow. It took 931 of them in CI before the Machines of SPEC-0008, 206 of them the places of the walk, and 890
-// on a workstation with the cases and the entries of the Machines, 243 of them the places and 311 the cases of the
-// restricted session. The places share 15 minutes, ten places and 137 entries since the sets `rollout-states`, the three
-// of a control plane, the six of a managed topology and `machine-pool-states` added their details and their trees, two
-// entries each (SPEC-0009, P14; SPEC-0011, P16; SPEC-0012, P15; SPEC-0010, P12), and the page of the MachinePools and its
-// details came (SPEC-0010, "The pass of SPEC-0007"). Each has a share by the seconds that its entries take, after those of
-// the places before it, whose rest it has too (`placeEnds`): the end of a place is at least one and a half times what the
-// entries up to it took at the rate of the slowest of four full runs in CI of 26 December 2026. The one of them that
-// opened the MachinePools took 489 seconds for the places and 968 for the step (SPEC-0010, "Notes and deviations").
-// With 900 seconds for the places, the sessions before and after the walk must end within 600, which those of the step no longer did together, 725 in CI before the cases 16 to 19 of the
-// restricted session: that session, the longest of them, runs in a step of its own of the workflow, which leaves it out
-// of this one, and the session of the Machines in another (SPEC-0008, "Notes and deviations";
-// docs/development/TESTING.md, "Continuous integration").
-const PLACES_SECONDS = 15 * 60;
+// The limits of the places fit the step of the walk of the integration workflow together (P4; F7), a step of its own in
+// its full scope, after an apply of the fixtures of its own, whose 1500 seconds are also the window of the marks of the
+// fixtures, so that it cannot grow. The walk ran in the step of the tests, with 900 seconds for its places, and the
+// sessions beside it had to end within the 600 left: with the entries of the ClusterClasses (SPEC-0012, "The pass of
+// SPEC-0007") 900 are less than one and a half times what its entries take, so the walk moved, as the restricted session
+// and that of the Machines did before it, and the limit of that step stayed (SPEC-0012, "Pull requests"; SPEC-0008, "Notes
+// and deviations"; docs/development/TESTING.md, "Continuous integration").
+//
+// The places share 1100 seconds. The window counts from the apply, whose slowest in CI took 319 seconds, and the walk
+// opened its first entry about 15 after its session began: so the last place ends inside the window, also when the places
+// take every second that they have, and the step keeps 400 seconds for the start of the walk, for its last check and for
+// its end. Each place has a share by the seconds that its entries take, after those of the places before it, whose rest it
+// has too (`placeEnds`): the end of a place is at least one and a half times what the entries up to it take at the seconds
+// of `DEFINITIONS_ENTRY_SECONDS`, measured in the full runs in CI of 26 December 2026, which a unit case holds. The first
+// three with the places of the ClusterClasses took 597, 362 and 359 seconds for the places (SPEC-0012, "Notes and
+// deviations").
+const PLACES_SECONDS = 1100;
 
 // The seconds that the last entry of the walk may still take once its place stops opening entries: the longest wait of
 // the readers of an entry is a minute, and the first run opened and checked an entry in 6 seconds at most.

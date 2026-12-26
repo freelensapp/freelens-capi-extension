@@ -4104,3 +4104,15 @@ spec says of 2.0.0 stays a fact of the host, as probed then.
     `v2.1.0` it left the parameter there with an empty value
     (freelens:get-details-url.injectable.ts:24-30): the page reads the value, so
     it takes the two the same way.
+- Amended by SPEC-0012, as its "Changes to the approved specs" says, which holds
+  the whole of each change:
+  - for P17 and P20, the details of the node of a ClusterClass show the sections
+    of SPEC-0012, P7 in the place of the two rows of names; the links from them
+    keep the rules of the tree, and no button there opens a page;
+  - for P8, the templates that only a class names stay out of the tree, and the
+    details of the class show them (SPEC-0012, P8);
+  - for the entry of this section on the names of the variables and of the
+    patches, `variable-names.ts` reads the names of the status of a class and of
+    the overrides of a topology too, and of a variable and of a patch the members
+    that are a boolean, a word of a closed set or a name alone, by the closed
+    list of SPEC-0012, P1, which the check of Safety holds.

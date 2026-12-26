@@ -4,7 +4,7 @@
 // the list shows the rows that hold its name, and no other. The rows are read from a document of jsdom.
 
 import { afterEach, describe, expect, it } from "vitest";
-import { listedRows, searchProblems, waitForRow, writeSearch } from "../integration/__tests__/list-search";
+import { LIST_HEAD, listedRows, searchProblems, waitForRow, writeSearch } from "../integration/__tests__/list-search";
 import { locatorOf } from "./dom-locator";
 
 import type { ListedRow, SearchInput } from "../integration/__tests__/list-search";
@@ -156,6 +156,22 @@ describe("the wait for the row that a search was written for", () => {
   });
 });
 
+describe("the head of a list as a session waits for it", () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it("is that of the list alone, with the tables of the details open over it", () => {
+    document.body.innerHTML = `
+      <div data-testid="capi-cluster-classes-page">
+        <div class="ItemListLayout"><div class="VirtualList"><div class="TableHead">Name</div></div></div>
+        <div class="Drawer"><div class="TableHead">Variable</div><div class="TableHead">Patch</div></div>
+      </div>`;
+
+    expect([...document.querySelectorAll(LIST_HEAD)].map((head) => head.textContent)).toEqual(["Name"]);
+  });
+});
+
 describe("the rows of a list as a session reads them", () => {
   afterEach(() => {
     document.body.replaceChildren();
@@ -174,10 +190,12 @@ describe("the rows of a list as a session reads them", () => {
       </div>
       <div class="TableRow"><div class="TableCell">cluster-api</div></div>
       <div class="TableRow"><div class="TableCell"><button data-capi-machine="b/one-x">one-x</button></div></div>
-      <div class="TableRow"><div class="TableCell"><button data-capi-machine-pool="b/one-p">one-p</button></div></div>`;
+      <div class="TableRow"><div class="TableCell"><button data-capi-machine-pool="b/one-p">one-p</button></div></div>
+      <div class="TableRow"><div class="TableCell"><button data-capi-cluster-class="b/one-c">one-c</button></div></div>`;
 
     expect(await listedRows(list, "data-capi-cluster")).toEqual([{ address: "b/one", cells: ["one", "c/class", ""] }]);
     expect(await listedRows(list, "data-capi-machine")).toEqual([{ address: "b/one-x", cells: ["one-x"] }]);
     expect(await listedRows(list, "data-capi-machine-pool")).toEqual([{ address: "b/one-p", cells: ["one-p"] }]);
+    expect(await listedRows(list, "data-capi-cluster-class")).toEqual([{ address: "b/one-c", cells: ["one-c"] }]);
   });
 });

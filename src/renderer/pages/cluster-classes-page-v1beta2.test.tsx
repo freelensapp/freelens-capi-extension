@@ -4,7 +4,24 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { observable, runInAction } from "mobx";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { CAPTURE, fixtureSetWithClass, ofKind } from "../../../test/fixture-sets";
+import {
+  CLUSTER_CLASSES_ORDER,
+  EXPECTED_CLUSTER_CLASSES,
+  TOPOLOGY_STATES,
+} from "../../../integration/__tests__/cluster-class-expectations";
+import { classRowProblems } from "../../../integration/__tests__/cluster-classes-checks";
+import {
+  CLUSTER_CLASS_COLUMNS,
+  CLUSTER_CLASS_LIST,
+  classSectionTestId,
+  clusterClassDetailsOf,
+  clusterClassDrawer,
+  clusterClassRow,
+  clusterClassRows,
+} from "../../../integration/__tests__/cluster-classes-page";
+import { listedRows } from "../../../integration/__tests__/list-search";
+import { locatorOf } from "../../../test/dom-locator";
+import { CAPTURE, fixtureSet, fixtureSetWithClass, ofKind } from "../../../test/fixture-sets";
 import { host, Renderer } from "../../../test/freelens-extensions";
 import { APIS, DEFINITIONS, definition, FakeStore, hostObject, serve, TREE_APIS } from "../../../test/host-stores";
 import { withoutProvidersRead } from "../../../test/provider-sources";
@@ -14,6 +31,8 @@ import { heldProvidersRead } from "../reads/providers-read";
 import { ClusterClassesPage, ClusterClassPageSource, COLUMNS, TABLE_ID } from "./cluster-classes-page-v1beta2";
 
 import type { Renderer as Extensions } from "@freelensapp/extensions";
+
+import type { Frame, Locator } from "playwright";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { StubApi } from "../../../test/freelens-extensions";
@@ -1839,5 +1858,142 @@ describe("the read of the providers on the page (SPEC-0006, P20)", () => {
     expect(screen.getAllByTestId("capi-details-providers-held").map((line) => line.textContent)).toEqual([
       "The Deployments of the providers could not be read.deployments.apps is forbiddenReading them takes list and watch on deployments of apps.",
     ]);
+  });
+});
+
+describe("the page as the session of the ClusterClasses reads it (SPEC-0012, Tests)", () => {
+  const pageLocator = () => locatorOf(document.body).getByTestId(`${CLUSTER_CLASS_LIST.pageTestId}-page`);
+
+  // The class of every set that the session reads, with the Clusters of every set, in the namespaces of all of them.
+  async function everySet() {
+    const states = [...Object.keys(EXPECTED_CLUSTER_CLASSES), "topology-shared-class"];
+    const namespaces = [
+      ...new Set(states.flatMap((state) => fixtureSet(state).map(({ metadata }) => metadata.namespace ?? ""))),
+    ];
+    const stores = serving();
+
+    hold(stores, states);
+    select(namespaces);
+    render(pageOf());
+    await loadEvery(namespaces);
+  }
+
+  it("has, under the test ids and the attribute that it writes, the row of every class of the fixtures, each as the session expects it, in the default order", async () => {
+    await everySet();
+
+    const rows = await clusterClassRows(pageLocator());
+
+    const { items, sortingCallbacks } = lastLayout();
+    // The order that the host draws, by what the callback of the default column gives it, which it compares as text.
+    const inOrder = items
+      .map((item) => ({ by: String(sortingCallbacks.name(item)), address: `${item.getNs()}/${item.getName()}` }))
+      .sort((one, other) => (one.by < other.by ? -1 : 1))
+      .map(({ address }) => address);
+
+    expect(rows.map((row) => `${row.namespace}/${row.name}`).sort()).toEqual([...CLUSTER_CLASSES_ORDER].sort());
+    expect(inOrder).toEqual(CLUSTER_CLASSES_ORDER);
+    for (const [state, expected] of Object.entries(EXPECTED_CLUSTER_CLASSES)) {
+      const namespace = fixtureSet(state)[0].metadata.namespace;
+
+      for (const each of expected) {
+        const read = rows.find((row) => row.namespace === namespace && row.name === each.name);
+
+        if (read === undefined) throw new Error(`No row of ${namespace}/${each.name}`);
+        expect(classRowProblems(read, each), `${namespace}/${each.name}`).toEqual([]);
+      }
+    }
+    expect(CLUSTER_CLASS_COLUMNS).toEqual(COLUMNS.map(({ title: { props } }) => props.children));
+  });
+
+  it("gives the session, of the rows that the search of the namespace of a class keeps, one with its address, and each with the namespace in a cell, as the wait of the session ends", async () => {
+    await everySet();
+
+    const props = lastLayout();
+    const rows = await listedRows(pageLocator(), CLUSTER_CLASS_LIST.nameAttribute);
+    const addressOf = (item: HostObject) => `${item.getNs()}/${item.getName()}`;
+
+    expect(rows).toHaveLength(CLUSTER_CLASSES_ORDER.length);
+    for (const { address } of rows) {
+      const namespace = address.slice(0, address.indexOf("/"));
+      // The host keeps the rows of the objects one of whose words, those of the filters of the page, holds the text.
+      const kept = props.items
+        .filter((item) =>
+          props.searchFilters.flatMap((filter) => filter(item)).some((word) => `${word}`.includes(namespace)),
+        )
+        .map(addressOf);
+      const listed = rows.filter((row) => kept.includes(row.address));
+
+      expect(kept, address).toContain(address);
+      for (const row of listed)
+        expect(row.cells.join("\n"), `${row.address}, kept by ${namespace}`).toContain(namespace);
+    }
+  });
+
+  it("gives the row of a class by its address among those of the same name, once the search keeps it", async () => {
+    await everySet();
+
+    // The document as the frame of the session, whose search the list of the stub does not filter by.
+    const writes: string[] = [];
+    const wanted = `${HEALTHY}/quick-start`;
+
+    for (const row of screen.getAllByTestId("host-row")) {
+      if (row.querySelector(`[data-capi-cluster-class="${wanted}"]`) === null) row.remove();
+    }
+
+    const page = pageLocator();
+    const searched = {
+      ...page,
+      locator: (selector: string) =>
+        selector.startsWith("input")
+          ? ({
+              fill: async (text: string) => writes.push(text),
+              inputValue: async () => writes.at(-1) ?? "",
+            } as unknown as Locator)
+          : page.locator(selector),
+    } as unknown as Locator;
+    const row = await clusterClassRow(searched, HEALTHY, "quick-start");
+
+    expect(await row.locator("[data-capi-cluster-class]").count()).toBe(1);
+    expect(writes).toEqual([HEALTHY]);
+  });
+
+  it("reads Not counted in each namespace of a load that one of them refused, and counts again once a load without it ends well (SPEC-0004, P25)", async () => {
+    const paused = "freelens-capi-paused";
+    const stores = serving();
+    const counts = async () =>
+      (await clusterClassRows(pageLocator())).map(
+        ({ namespace, clusters, clustersIsButton }) => `${namespace} ${clusters} ${clustersIsButton}`,
+      );
+
+    hold(stores, ["healthy", "paused"]);
+    select([HEALTHY, paused]);
+    render(pageOf());
+    stores.clusters?.failures.push(refusal("clusters", HEALTHY));
+    await loadEvery([HEALTHY, paused]);
+    expect(await counts()).toEqual([`${HEALTHY} Not counted false`, `${paused} Not counted false`]);
+
+    act(() => select([paused]));
+    await loadEvery([paused]);
+    expect(await counts()).toEqual([`${paused} 1 true`]);
+  });
+
+  it("opens the drawer that the session finds, with the view of the details of its class", async () => {
+    await opened({ details: FULL });
+
+    const frame = locatorOf(document.body) as unknown as Frame;
+    const drawer = clusterClassDrawer(frame);
+
+    expect(await drawer.count()).toBe(1);
+    expect(await drawer.getByTestId("capi-cluster-class-details-view").count()).toBe(1);
+    expect(await drawer.getByTestId("capi-cluster-class-details-close").count()).toBe(1);
+    expect(title()).toBe(`ClusterClass: ${TOPOLOGY_STATES.classes.full}`);
+
+    // The wait of the session for the details, on the drawer that its list names, since the cells of the page have
+    // another prefix (`drawerTestId` of `list-page.ts`). The class of the title is the host's, which the stub leaves out.
+    screen.getByTestId("host-drawer-title").classList.add("drawer-title-text");
+
+    const view = await clusterClassDetailsOf(frame, TOPOLOGY_STATES.classes.full);
+
+    expect(await view.getByTestId(classSectionTestId("clusters")).count()).toBe(1);
   });
 });

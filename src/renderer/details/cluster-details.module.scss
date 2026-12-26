@@ -95,6 +95,12 @@
   margin: 0.25em 0 0;
 }
 
+// A remark that is a block, since it may hold a tooltip, with the margin that the host gives the paragraphs of a row
+// (freelens:packages/core/src/renderer/components/drawer/drawer-item.scss:40-46), as the other remarks have.
+div.remark:not(:last-child) {
+  margin-bottom: var(--margin);
+}
+
 .state {
   padding: 1em;
   line-height: 1.4;

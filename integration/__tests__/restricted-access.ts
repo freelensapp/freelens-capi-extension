@@ -10,14 +10,14 @@
 // name does not match `*.tests.ts`, so Vitest does not collect it as a session.
 //
 // What an identity may read is said as an access: in `default` and in the namespaces of the fixtures, every kind that
-// the page of the Clusters, the tree of a Cluster, the page of the Machines (SPEC-0008) and that of the MachinePools
-// (SPEC-0010) read, and the events, which the details of an object read in its namespace (SPEC-0017, P2), but those that
-// the access refuses there, or every such kind over the whole cluster; the definitions, listed, or read by their names
-// alone; the kinds of the read of the providers, which every view makes over the whole cluster (SPEC-0006, P3, P20),
-// granted apart, over the whole cluster or in some namespaces, and by default nowhere but what the start page of the
-// host reads; and in every access, the namespaces over the whole cluster, as the frame of a cluster lists them, and
-// what the start page of the host reads in `default`, so that no other read of the session is refused. Every role
-// grants `get`, `list` and `watch` alone.
+// the page of the Clusters, the tree of a Cluster, the page of the Machines (SPEC-0008), that of the MachinePools
+// (SPEC-0010) and that of the ClusterClasses (SPEC-0012) read, and the events, which the details of an object read in its
+// namespace (SPEC-0017, P2), but those that the access refuses there, or every such kind over the whole cluster; the
+// definitions, listed, or read by their names alone; the kinds of the read of the providers, which every view makes over
+// the whole cluster (SPEC-0006, P3, P20), granted apart, over the whole cluster or in some namespaces, and by default
+// nowhere but what the start page of the host reads; and in every access, the namespaces over the whole cluster, as the
+// frame of a cluster lists them, and what the start page of the host reads in `default`, so that no other read of the
+// session is refused. Every role grants `get`, `list` and `watch` alone.
 
 import { IDENTITY_NAMESPACE } from "../../e2e/scripts/commands.mts";
 import { printedObjects } from "../../e2e/scripts/fixtures.mts";
@@ -133,6 +133,15 @@ export const PROVIDER_KINDS: readonly Kind[] = [
   KAMAJI_CONTROL_PLANE,
 ];
 
+// The templates of the development provider that the ClusterClasses of the fixtures name beside those of the
+// infrastructure machines, which the page of the ClusterClasses reads at the version of each reference and no other view
+// does (SPEC-0012, P13).
+export const CLUSTER_TEMPLATE: Kind = { group: DEVELOPMENT, version: "v1beta2", plural: "devclustertemplates" };
+export const CLASS_TEMPLATE_KINDS: readonly Kind[] = [
+  CLUSTER_TEMPLATE,
+  { group: DEVELOPMENT, version: "v1beta2", plural: "devmachinepooltemplates" },
+];
+
 // The events of the core group, which the details of an object list and watch in its namespace (SPEC-0017, P2), and
 // which the details of the host, open over a page, list too: those of each namespace of the filter, for their store,
 // and those of their object alone, by a field selector, in its namespace
@@ -140,7 +149,13 @@ export const PROVIDER_KINDS: readonly Kind[] = [
 export const EVENTS: Kind = { group: "", version: "v1", plural: "events" };
 
 // Every kind that an access grants or refuses.
-export const READ_KINDS: readonly Kind[] = [...PAGE_KINDS, ...TREE_KINDS, ...PROVIDER_KINDS, EVENTS];
+export const READ_KINDS: readonly Kind[] = [
+  ...PAGE_KINDS,
+  ...TREE_KINDS,
+  ...PROVIDER_KINDS,
+  ...CLASS_TEMPLATE_KINDS,
+  EVENTS,
+];
 
 // What the start page of the host reads in the namespace that the filter selects for a cluster opened for the first
 // time, `default`: the overview of the workloads, for a user who may not list the Nodes
@@ -227,6 +242,16 @@ export const MACHINE_POOLS_PAGE_KINDS: readonly Kind[] = [
   INFRASTRUCTURE_POOL,
 ];
 export const MACHINE_POOLS_PAGE_DEFINITIONS: readonly string[] = [MACHINE_POOL_DEFINITION];
+
+// What the page of the ClusterClasses reads (SPEC-0012, "The reads", P13): the ClusterClasses, the Clusters that use them
+// and the templates of the development provider that the classes of the fixtures name. Never the two templates of the
+// kubeadm providers, nor a definition by its name: the versions of the references tell the page which API of the host
+// lists each kind. Its cases leave out the refusals of these alone, as those of the page of the Machines do.
+export const CLUSTER_CLASSES_PAGE_KINDS: readonly Kind[] = [
+  ...PAGE_KINDS.filter((kind) => ["clusters", "clusterclasses"].includes(kind.plural)),
+  ...PROVIDER_KINDS.filter((kind) => kind.plural === "devmachinetemplates"),
+  ...CLASS_TEMPLATE_KINDS,
+];
 
 // The path of the list of the definitions, which the host makes as the frame of a cluster starts.
 export const DEFINITIONS_PATH = "/apis/apiextensions.k8s.io/v1/customresourcedefinitions";
@@ -401,12 +426,50 @@ export const MACHINE_POOLS_ACCESSES: Readonly<
   providersRefused: { scope: "namespaces", refused: [], definitions: "list" },
 };
 
-// An access of a case of the page of the Machines or of that of the MachinePools with nothing that the case counts on
-// refused: no kind, the definitions listed when it lists them and every one that a view reads by its name otherwise, so
-// that a frame that may not list them stays so, and the read of the providers granted in the namespaces that the case
-// reads, that of `healthy` unless they are given. With TEST_PLANT_MACHINES_GRANTED each case of the first page takes it
-// in the place of its own, and with TEST_PLANT_MACHINE_POOLS_GRANTED each case of the second, so that its first check
-// of what a refusal shows fails with its words: the planted run of the checks of those cases.
+// The namespaces of the cases of the page of the ClusterClasses: that of `healthy`, where each case refuses what it names,
+// and that of `paused`, whose class stands beside it (SPEC-0012, "Tests", the restricted identity).
+export const CLUSTER_CLASS_NAMESPACES: readonly string[] = statesOf(["healthy", "paused"]).map(
+  (state) => state.namespace,
+);
+
+// The accesses of the cases of the page of the ClusterClasses, each refusing one thing in the namespace of `healthy`:
+// case 25, the ClusterClasses; case 26, the Clusters; case 27, the DevClusterTemplates; case 28, in the frame that may
+// not list the definitions, nothing of what the page reads, or, for its planted run, the DevClusterTemplates; and case
+// 29, nothing of the views, the read of the providers refused as in every case that grants it nothing.
+export const CLUSTER_CLASSES_ACCESSES: Readonly<
+  Record<
+    | "classesRefused"
+    | "clustersRefused"
+    | "templatesRefused"
+    | "templatesGiven"
+    | "templatesNotGiven"
+    | "providersRefused",
+    Access
+  >
+> = {
+  classesRefused: { scope: "namespaces", refused: refusedInHealthy(["clusterclasses"]), definitions: "list" },
+  clustersRefused: { scope: "namespaces", refused: refusedInHealthy(["clusters"]), definitions: "list" },
+  templatesRefused: {
+    scope: "namespaces",
+    refused: refusedInHealthy([CLUSTER_TEMPLATE.plural]),
+    definitions: "list",
+  },
+  templatesGiven: { scope: "namespaces", refused: [], definitions: [...NAMED_DEFINITIONS] },
+  templatesNotGiven: {
+    scope: "namespaces",
+    refused: refusedInHealthy([CLUSTER_TEMPLATE.plural]),
+    definitions: [...NAMED_DEFINITIONS],
+  },
+  providersRefused: { scope: "namespaces", refused: [], definitions: "list" },
+};
+
+// An access of a case of the page of the Machines, of that of the MachinePools or of that of the ClusterClasses with
+// nothing that the case counts on refused: no kind, the definitions listed when it lists them and every one that a view
+// reads by its name otherwise, so that a frame that may not list them stays so, and the read of the providers granted in
+// the namespaces that the case reads, that of `healthy` unless they are given. With TEST_PLANT_MACHINES_GRANTED each case
+// of the first page takes it in the place of its own, with TEST_PLANT_MACHINE_POOLS_GRANTED each case of the second, and
+// with TEST_PLANT_CLUSTER_CLASSES_GRANTED each case of the third that refuses something, so that its first check of what a
+// refusal shows fails with its words: the planted run of the checks of those cases.
 export function grantedWhole(access: Access, namespaces: readonly string[] = [HEALTHY_NAMESPACE]): Access {
   return {
     scope: "namespaces",

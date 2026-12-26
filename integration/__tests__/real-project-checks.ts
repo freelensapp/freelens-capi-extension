@@ -8,7 +8,10 @@
 // which their unit test checks with no cluster: the row of a Cluster that `clusterctl describe cluster` prints, the
 // counters that the details of the extension show, the row that those counters give, summed as the project sums them
 // (SPEC-0001, R4.21, R4.22), the lists of the Clusters that the page of the Sveltos extension sends without a watch,
-// the tree that the tool prints of a Cluster with every row of an object shown, against the tree of the extension, and
+// the tree that the tool prints of a Cluster with every row of an object shown, against the tree of the extension,
+// the ClusterClass that `kubectl get clusterclasses` prints, with its Clusters, the names of its variables and of its
+// patches and the parts of the topologies, against the page of the ClusterClasses and the details of a class and of a
+// Cluster (SPEC-0012, "With the real project", `cluster-classes-real.tests.ts`), and
 // the Machines that `kubectl get machines --output wide` prints, against the list and the details of the Machines, with
 // the time of the certificates of a control plane Machine (SPEC-0008, "With the real project",
 // `machines-real.tests.ts`), and a MachinePool as kubectl reads it with a jsonpath, against its row, its Machines, its
@@ -459,6 +462,305 @@ export function upgradePlanRows(output: string): PlannedProvider[] {
   return rows;
 }
 
+// The ClusterClasses and the topologies (SPEC-0012, "With the real project")
+
+// The table that kubectl prints, each cell read by the column that the header names. kubectl aligns its columns, at
+// least three spaces apart, and a title or a cell may hold a single space, such as `NODE NAME` or the OS image, so a
+// column starts where its title starts in the header and ends where the next one starts, whatever the widths; a cell
+// that kubectl leaves empty has no mark in its place. A header that lacks a column of the definition at `v1beta2`, as
+// that of another version would, is refused with the header; no header, as for a namespace with no object, whose words
+// kubectl writes on its standard error, gives no row. Every field but the name may be empty.
+function kubectlTable<Field extends string>(
+  output: string,
+  titled: Readonly<Record<Field, string>>,
+): ({ readonly name: string } & Readonly<Record<Field, string | undefined>>)[] {
+  const lines = output.replaceAll(COLORS, "").split("\n");
+  const header = lines.findIndex((line) => /^NAME\s/.test(line));
+
+  if (header === -1) return [];
+
+  const titles = [...lines[header].matchAll(/\S+(?: \S+)*/g)].map((found) => ({
+    title: found[0],
+    start: found.index,
+  }));
+  const startOf = (title: string): number => {
+    const found = titles.findIndex((each) => each.title === title);
+
+    if (found === -1) throw new Error(`The table of kubectl has no column ${title}: ${lines[header]}`);
+    return found;
+  };
+  const columns = (Object.entries(titled) as [Field, string][]).map(
+    ([field, title]) => [field, startOf(title)] as const,
+  );
+  const name = startOf("NAME");
+  const cell = (line: string, column: number): string | undefined => {
+    const text = line.slice(titles[column].start, titles[column + 1]?.start).trim();
+
+    return text === "" || text === "<none>" || text === "<nil>" ? undefined : text;
+  };
+
+  return lines.slice(header + 1).flatMap((line) => {
+    const named = cell(line, name);
+
+    return named === undefined
+      ? []
+      : [
+          {
+            name: named,
+            ...(Object.fromEntries(columns.map(([field, column]) => [field, cell(line, column)])) as Record<
+              Field,
+              string | undefined
+            >),
+          },
+        ];
+  });
+}
+
+// A row of the table that `kubectl get clusterclasses.v1beta2.cluster.x-k8s.io` prints in a namespace: the status of
+// `VariablesReady` and the age (api/core/v1beta2/clusterclass_types.go:72-74). A cell whose path finds nothing in the
+// object is undefined.
+export interface PrintedClusterClass {
+  readonly name: string;
+  readonly variablesReady: string | undefined;
+  readonly age: string | undefined;
+}
+
+// The ClusterClasses of the table that kubectl prints.
+export function printedClusterClasses(output: string): PrintedClusterClass[] {
+  return kubectlTable(output, { variablesReady: "VARIABLES READY", age: "AGE" });
+}
+
+const AGE_UNITS: Readonly<Record<string, number>> = {
+  s: 1,
+  m: 60,
+  h: 60 * 60,
+  d: 24 * 60 * 60,
+  y: 365.2425 * 24 * 60 * 60,
+};
+
+// The ages, in seconds, that a text such as `45s`, `9m12s`, `3h` or `2d5h` may stand for, from the first up to the
+// second, which it no longer holds: kubectl and the list both cut an age at a unit that grows with it, so that the text
+// says an interval and no instant. An age between two hours and eight has its minutes, but for a whole hour, where they
+// are not written; the interval of `3h` is an hour long all the same, the longest that the text may stand for. Undefined
+// for a text that is no age.
+export function ageBounds(text: string): readonly [number, number] | undefined {
+  const written = text.trim();
+
+  if (!/^(?:\d+[smhdy])+$/.test(written)) return undefined;
+
+  const parts = [...written.matchAll(/(\d+)([smhdy])/g)].map(([, count, unit]) => ({
+    seconds: Number(count) * AGE_UNITS[unit],
+    unit: AGE_UNITS[unit],
+  }));
+  const from = parts.reduce((sum, { seconds }) => sum + seconds, 0);
+
+  return [from, from + parts[parts.length - 1].unit];
+}
+
+// What the row of a ClusterClass shows of what kubectl prints of it.
+export interface ListedClusterClass {
+  readonly name: string;
+  readonly health: string;
+  readonly age: string;
+}
+
+// The words of the Condition that the status of `VariablesReady` may give: another condition of a class that is an issue
+// leaves True as Degraded, and no status is Unknown (SPEC-0003, "The rule of each kind", ClusterClass).
+function wordsOfVariablesReady(status: string | undefined): readonly string[] {
+  if (status === "True") return ["Healthy", "Degraded"];
+  return status === "False" ? ["Unhealthy"] : ["Unknown"];
+}
+
+// What differs between a ClusterClass that kubectl prints and its row, empty when they agree: the Condition against its
+// Variables Ready, and the two ages, which agree when one age may stand behind both texts.
+export function clusterClassDifferences(printed: PrintedClusterClass, listed: ListedClusterClass): string[] {
+  const differences: string[] = [];
+  const words = wordsOfVariablesReady(printed.variablesReady);
+  const [kubectl, view] = [ageBounds(printed.age ?? ""), ageBounds(listed.age)];
+
+  if (printed.name !== listed.name) {
+    differences.push(`the row is of ${listed.name}, and kubectl prints ${printed.name}`);
+  }
+  if (!words.includes(listed.health)) {
+    differences.push(
+      `the Condition of ${printed.name} is ${listed.health}, and kubectl prints Variables Ready ${printed.variablesReady ?? "with no value"}`,
+    );
+  }
+  if (kubectl === undefined || view === undefined || kubectl[0] >= view[1] || view[0] >= kubectl[1]) {
+    differences.push(`the Age of ${printed.name} is "${listed.age}", and kubectl prints "${printed.age ?? ""}"`);
+  }
+  return differences;
+}
+
+// The jsonpath of the class references of every Cluster, `spec.topology.classRef` alone with the address of the Cluster:
+// a line of four fields for each, the last two empty for a Cluster with no topology and the namespace empty for one that
+// names a class of its own (api/core/v1beta2/cluster_types.go, `ClusterClassRef`).
+export const CLASS_REFERENCES_PATH =
+  '{range .items[*]}{.metadata.namespace}{"|"}{.metadata.name}{"|"}{.spec.topology.classRef.namespace}{"|"}{.spec.topology.classRef.name}{"\\n"}{end}';
+
+// The Clusters that use a class, each as `<namespace>/<name>`, from the lines of `CLASS_REFERENCES_PATH`: the class of a
+// reference with no namespace is one of the namespace of its Cluster (SPEC-0012, P4). A line of another shape is
+// refused.
+export function clustersOfClass(output: string, namespace: string, name: string): string[] {
+  return output
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .flatMap((line) => {
+      const fields = line.trim().split("|");
+
+      if (fields.length !== 4 || fields[0] === "" || fields[1] === "") {
+        throw new Error(`"${line}" is not the class reference of a Cluster`);
+      }
+
+      const [clusterNamespace, cluster, classNamespace, className] = fields;
+
+      return className === name && (classNamespace || clusterNamespace) === namespace
+        ? [`${clusterNamespace}/${cluster}`]
+        : [];
+    });
+}
+
+// The names of a jsonpath that writes one on each line, in their order.
+export function printedNames(output: string): string[] {
+  return output
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+}
+
+// What differs between the names that kubectl prints and those of a table of the details, empty when they agree: a name
+// that is on one side alone, then the order. No name at all on the side of kubectl is a difference too, since the class
+// of the real project has variables and patches, and a jsonpath that finds nothing prints nothing.
+export function namesDifferences(what: string, printed: readonly string[], shown: readonly string[]): string[] {
+  if (printed.length === 0) return [`kubectl prints no name of the ${what}`];
+
+  const missing = printed.filter((name) => !shown.includes(name));
+  const more = shown.filter((name) => !printed.includes(name));
+
+  if (missing.length > 0 || more.length > 0) {
+    return [
+      ...missing.map((name) => `the table of the ${what} lacks ${name}`),
+      ...more.map((name) => `the table of the ${what} shows ${name}, which kubectl does not print`),
+    ];
+  }
+  return printed.join("\n") === shown.join("\n")
+    ? []
+    : [`the table of the ${what} reads ${shown.join(", ")}, and kubectl prints ${printed.join(", ")}`];
+}
+
+// The version on the row of a Cluster in what `clusterctl describe cluster` prints, that of its topology (R4.25);
+// undefined when the table has no row of that Cluster or its row has no version.
+export function describedVersion(output: string, namespace: string, name: string): string | undefined {
+  return describedTree(output).find(
+    ({ object }) => object?.kind === "Cluster" && object.namespace === namespace && object.name === name,
+  )?.object?.version;
+}
+
+// An object behind a part of a topology, as kubectl reads it: its kind, the name under which the section shows it, that
+// of the object for the control plane and that of its entry for the workers, `spec.version` or that of its template, and
+// the versions of `status.versions`, empty before the project writes them.
+export interface PrintedPart {
+  readonly kind: string;
+  readonly name: string;
+  readonly version: string;
+  readonly reported: readonly string[];
+}
+
+// The jsonpath of one or more objects of a part, a line for each: the path of its name, the path of its version, and the
+// versions of its status.
+export function partPath(name: string, version: string): string {
+  return `{range .items[*]}{${name}}{"|"}{${version}}{"|"}{range .status.versions[*]}{.version}{" "}{end}{"\\n"}{end}`;
+}
+
+// The parts of the lines of `partPath`, of a kind. A line with no name or no version is refused: each object of a
+// topology has both.
+export function printedParts(kind: string, output: string): PrintedPart[] {
+  return output
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => {
+      const fields = line.trim().split("|");
+      const [name, version, reported] = fields;
+
+      if (fields.length !== 3 || !name || !version) throw new Error(`"${line}" is not a part of the kind ${kind}`);
+      return { kind, name, version, reported: reported.split(" ").filter((each) => each !== "") };
+    });
+}
+
+// A part as the table Parts shows it: its cell Versions, the version asked alone or "wanted <a>, reported <b>: <n>, <c>:
+// <n>", and its stage, undefined while no upgrade is on (SPEC-0012, P11, P12).
+export interface ShownPart {
+  readonly kind: string;
+  readonly name: string;
+  readonly versions: string;
+  readonly stage?: string | undefined;
+}
+
+// The versions of a cell of the table Parts, those reported without the count of each; undefined when the cell shows
+// only the version asked, which says that no other one is reported.
+export function shownVersions(text: string): { wanted: string; reported: readonly string[] | undefined } {
+  const both = /^wanted (\S+), reported (.+)$/.exec(text.trim());
+
+  return both === null
+    ? { wanted: text.trim(), reported: undefined }
+    : { wanted: both[1], reported: both[2].split(", ").map((each) => each.replace(/: \d+$/, "")) };
+}
+
+// The words of the stages that a part may be at (SPEC-0012, P12), by the version that it asks, that of the Cluster, and
+// whether it reports another one than it asks. An entry of the workers is in progress when, and only when, it does; the
+// control plane by its own activity, whatever it reports, which this comparison does not read.
+function stagesOf(part: PrintedPart, asked: string, differs: boolean): readonly string[] {
+  const workers = part.kind === "MachineDeployment" || part.kind === "MachinePool";
+
+  if (workers && differs) return ["in progress"];
+  return [
+    ...(part.version === asked ? ["done"] : ["not yet", `at the step ${part.version}`]),
+    ...(workers ? [] : ["in progress"]),
+  ];
+}
+
+// What differs between the parts that kubectl reads of a topology and those of the section, empty when they agree, each
+// by its kind and its name: the version asked, those reported, and the stage while an upgrade is on.
+export function partsDifferences(
+  asked: string,
+  printed: readonly PrintedPart[],
+  shown: readonly ShownPart[],
+): string[] {
+  const keyOf = ({ kind, name }: { kind: string; name: string }) => `${kind} ${name}`;
+  const parts = new Map(shown.map((part) => [keyOf(part), part]));
+  const known = new Set(printed.map(keyOf));
+  const differences = shown
+    .filter((part) => !known.has(keyOf(part)))
+    .map((part) => `the section shows the part ${keyOf(part)}, which kubectl does not read`);
+
+  for (const part of printed) {
+    const found = parts.get(keyOf(part));
+
+    if (found === undefined) {
+      differences.push(`the section lacks the part ${keyOf(part)}`);
+      continue;
+    }
+
+    const { wanted, reported } = shownVersions(found.versions);
+    const differs = part.reported.some((version) => version !== part.version);
+
+    if (wanted !== part.version) {
+      differences.push(`the part ${keyOf(part)} asks ${wanted}, and its object ${part.version}`);
+    }
+    if (differs ? reported?.join(", ") !== part.reported.join(", ") : reported !== undefined) {
+      differences.push(
+        `the part ${keyOf(part)} shows "${found.versions}", and its object reports ${part.reported.join(", ") || "none"}`,
+      );
+    }
+    if (found.stage !== undefined && !stagesOf(part, asked, differs).includes(found.stage)) {
+      differences.push(
+        `the stage of the part ${keyOf(part)} is "${found.stage}", and its object asks ${part.version} of ${asked} and reports ${part.reported.join(", ") || "none"}`,
+      );
+    }
+  }
+  return differences;
+}
+
 // The Machines (SPEC-0008, "With the real project")
 
 // A row of the table that `kubectl get machines.v1beta2.cluster.x-k8s.io --output wide` prints in a namespace: a cell
@@ -502,52 +804,10 @@ const WIDE_COLUMNS: Readonly<Record<Exclude<keyof WideMachine, "name">, string>>
   version: "VERSION",
 };
 
-// The Machines of the table that kubectl prints, each cell read by the column that the header names. kubectl aligns
-// its columns, at least three spaces apart, and a title or a cell may hold a single space, such as `NODE NAME` or the
-// OS image, so a column starts where its title starts in the header and ends where the next one starts, whatever the
-// widths; a cell that kubectl leaves empty has no mark in its place. A header that lacks a column of the definition at
-// `v1beta2`, as that of another version would, is refused with the header; no header, as for a namespace with no
-// Machine, whose words kubectl writes on its standard error, gives no Machine.
+// The Machines of the table that kubectl prints, each cell by its column (`kubectlTable`); no Machine for a namespace with
+// none.
 export function wideMachines(output: string): WideMachine[] {
-  const lines = output.replaceAll(COLORS, "").split("\n");
-  const header = lines.findIndex((line) => /^NAME\s/.test(line));
-
-  if (header === -1) return [];
-
-  const titles = [...lines[header].matchAll(/\S+(?: \S+)*/g)].map((found) => ({
-    title: found[0],
-    start: found.index,
-  }));
-  const startOf = (title: string): number => {
-    const found = titles.findIndex((each) => each.title === title);
-
-    if (found === -1) throw new Error(`The table of kubectl has no column ${title}: ${lines[header]}`);
-    return found;
-  };
-  const columns = (Object.entries(WIDE_COLUMNS) as [Exclude<keyof WideMachine, "name">, string][]).map(
-    ([field, title]) => [field, startOf(title)] as const,
-  );
-  const name = startOf("NAME");
-  const cell = (line: string, column: number): string | undefined => {
-    const text = line.slice(titles[column].start, titles[column + 1]?.start).trim();
-
-    return text === "" || text === "<none>" || text === "<nil>" ? undefined : text;
-  };
-  const machines: WideMachine[] = [];
-
-  for (const line of lines.slice(header + 1)) {
-    const named = cell(line, name);
-
-    if (named === undefined) continue;
-    machines.push({
-      name: named,
-      ...(Object.fromEntries(columns.map(([field, column]) => [field, cell(line, column)])) as Omit<
-        WideMachine,
-        "name"
-      >),
-    });
-  }
-  return machines;
+  return kubectlTable(output, WIDE_COLUMNS);
 }
 
 // A row of the list of the Machines, as the session reads it: the name, the Cluster, the Node, N/A with none, and the
