@@ -15,6 +15,7 @@ import { statusOf } from "../status/index";
 import { buildTree, evaluateTree, indexTree } from "./cluster-tree";
 import {
   clusterContextOf,
+  clusterObjectsOf,
   clusterPartsOf,
   clusterRowOf,
   contextVersions,
@@ -444,6 +445,70 @@ describe("the objects of a namespace that a store has not loaded (P19)", () => {
     expect(context.clusterClass).toBeUndefined();
     expect(inputs.clusterClass).toBe("pending");
     expect(pending).toBe(true);
+  });
+});
+
+describe("the class among the parts of a Cluster (SPEC-0012, P11)", () => {
+  const OWN = "freelens-capi-topology-shared-class";
+  const SHARED = "freelens-capi-topology-states";
+  const objects = fixtureSetWithClass("topology-shared-class");
+  const [cluster] = ofKind<ClusterObject>(objects, "Cluster");
+
+  function indexOf(reads: ReadsState, change: Partial<ContextObjects> = {}): ContextIndex {
+    return indexContext({ ...objectsOf(objects, reads), ...change });
+  }
+
+  function classOf(index: ContextIndex, of = cluster) {
+    return clusterPartsOf(index, of, CAPTURE, new StatusMemo()).clusterClass;
+  }
+
+  function named(name: string): ClusterObject {
+    return {
+      ...cluster,
+      spec: { ...cluster.spec, topology: { ...cluster.spec.topology, classRef: { name } } },
+    } as never;
+  }
+
+  it("is the class that the topology names, with its status, in the namespace that it names", () => {
+    const found = classOf(indexOf(readsOf([OWN, SHARED])));
+
+    expect(found).toMatchObject({
+      object: { kind: "ClusterClass", metadata: { name: "topology-full", namespace: SHARED } },
+      status: { health: { health: "Healthy" } },
+      pending: false,
+    });
+  });
+
+  it("is why it is not given: not found, outside the namespaces read, still loading, held back or not served", () => {
+    const both = [OWN, SHARED];
+
+    expect(classOf(indexOf(readsOf(both)), named("topology-full"))).toEqual({ unread: "not-found" });
+    expect(classOf(indexOf(readsOf([OWN])))).toBe("not-read");
+    expect(classOf(indexOf(readsOf([OWN], { filter: both })))).toBe("pending");
+    expect(
+      classOf(
+        indexOf(readsOf(both, { failures: { [KEYS.clusterClasses]: [{ refused: true, message: "forbidden" }] } })),
+      ),
+    ).toEqual({ unread: "kind-not-read" });
+    expect(classOf(indexOf(readsOf(both), { clusterClasses: { key: undefined, items: [] } }))).toEqual({
+      unread: "not-served",
+    });
+  });
+
+  it("is none for a Cluster with no topology", () => {
+    const { topology: _, ...spec } = cluster.spec;
+
+    expect(classOf(indexOf(readsOf([OWN, SHARED])), { ...cluster, spec })).toBeUndefined();
+  });
+
+  it("is the one that the overview gives, with one result of the model", () => {
+    const index = indexOf(readsOf([OWN, SHARED]));
+    const memo = new StatusMemo();
+    const given = clusterPartsOf(index, cluster, CAPTURE, memo).clusterClass as { status: unknown };
+    const overview = clusterObjectsOf(index, cluster, CAPTURE, memo).clusterClass as { status: unknown };
+
+    expect(overview).toEqual(given);
+    expect(overview.status).toBe(given.status);
   });
 });
 

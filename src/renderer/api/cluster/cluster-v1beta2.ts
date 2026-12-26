@@ -70,7 +70,8 @@ export interface ClusterClassRef {
   namespace?: string;
 }
 
-// The control plane of a topology (api/core/v1beta2/cluster_types.go:620-855). This view reads its replicas alone.
+// The control plane of a topology (api/core/v1beta2/cluster_types.go:620-855). The details of a Cluster read its
+// replicas and the names of its overrides, never what an override holds (SPEC-0012, P1, P11).
 export interface ControlPlaneTopology {
   metadata?: ObjectMeta;
   replicas?: number;
@@ -248,7 +249,8 @@ export interface ClusterV1Beta1DeprecatedStatus {
 }
 
 // The counters of the control plane and of the workers, which the Cluster sums from its parts
-// (api/core/v1beta2/cluster_types.go:1534-1619). The upgrade plans are left to SPEC-0012.
+// (api/core/v1beta2/cluster_types.go:1534-1619). The upgrade plans, which the section Topology of the
+// details of a Cluster reads as plain data, are not typed here (SPEC-0012, P12).
 export interface ClusterControlPlaneStatus {
   desiredReplicas?: number;
   replicas?: number;

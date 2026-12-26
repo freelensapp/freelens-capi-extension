@@ -44,11 +44,12 @@ the headline of the message of its `Available` condition, whole in the tooltip.
 A click on a row, or Enter on its name, opens the details of the Cluster: its
 health, the condition it rests on and what sets its tone, its activities, its
 control plane and its workers part by part, its infrastructure, its topology,
-its network, its conditions, each with its weight, and the events about it. The
-same details, but for the events, which Freelens lists there itself, show in the
-details that Freelens opens for a Cluster, after its metadata. A read that the
-cluster refuses or that fails is said as such, with the permission it takes,
-never as an empty list.
+with how far each part has gone while an upgrade is on, its network, its
+conditions, each with its weight, and the events about it. The same details, but
+for the events, which Freelens lists there itself, show in the details that
+Freelens opens for a Cluster, after its metadata. A read that the cluster
+refuses or that fails is said as such, with the permission it takes, never as an
+empty list.
 
 The row Tree of the details opens the tree of the Cluster, "Cluster Tree":
 every object that makes the Cluster, those of its providers included, one row

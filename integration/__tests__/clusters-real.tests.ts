@@ -15,8 +15,8 @@
 //    date Machines of the row (SPEC-0001, R4.22);
 // 2. `freelens-capi-mp` reads Degraded, with `ControlPlaneMachinesReady` among its issues, while the row of its Cluster
 //    gives its `Available` as `True` (SPEC-0001, H1);
-// 3. the topology of both Clusters: the class `quick-start`, the version of the pins, and a MachineDeployment for one
-//    and a MachinePool for the other.
+// 3. the topology of both Clusters: the class `quick-start`, the version of the pins, and its parts, the control plane
+//    first, then a MachineDeployment for one and a MachinePool for the other.
 //
 // The objects of the real project change as its controllers write them, so the comparisons of 1 and the waits of 2 read
 // both sides again until they agree, five minutes at most each; the topology of 3 is read once. The session reads the
@@ -103,17 +103,6 @@ describe.skipIf(project === undefined)("the Clusters of the real project, agains
     return countersOf(
       (await counters.count()) === 0 ? "" : ((await counters.first().locator(".value").textContent()) ?? ""),
     );
-  }
-
-  // The value of a row of a section of the details, by its name, as the host lays a row of a drawer out.
-  function valueOf(section: Locator, name: string): Promise<string | null> {
-    return section.evaluate((element, wanted) => {
-      const item = [...element.querySelectorAll(".DrawerItem")].find(
-        (each) => each.querySelector(":scope > .name")?.textContent?.trim() === wanted,
-      );
-
-      return item?.querySelector(":scope > .value")?.textContent?.trim() ?? null;
-    }, name);
   }
 
   beforeAll(async () => {
@@ -234,19 +223,20 @@ describe.skipIf(project === undefined)("the Clusters of the real project, agains
         const topology = drawer.getByTestId("capi-details-section-topology");
 
         await topology.waitFor(viewTimeout);
-        expect((await topology.getByTestId("capi-details-class").locator(".value").textContent())?.trim(), name).toBe(
+        // The row Class holds the health of the class after its button, and the row of the version what the class allows
+        // under it.
+        expect((await topology.getByTestId("capi-details-class").getByRole("button").textContent())?.trim(), name).toBe(
           "quick-start",
         );
-        expect(await valueOf(topology, "Version"), name).toBe(real.kubernetesVersion);
+        expect((await topology.getByTestId("capi-details-topology-version-asked").textContent())?.trim(), name).toBe(
+          real.kubernetesVersion,
+        );
 
         const parts = await topology
-          .getByTestId("capi-details-topology-part")
-          .evaluateAll((items) => items.map((item) => item.querySelector(":scope > .name")?.textContent?.trim() ?? ""));
+          .getByTestId("capi-details-topology-part-kind")
+          .evaluateAll((kinds) => kinds.map((kind) => kind.textContent?.trim() ?? ""));
 
-        expect(
-          parts.map((each) => each.split(" ")[0]),
-          name,
-        ).toEqual([part]);
+        expect(parts, name).toEqual(["KubeadmControlPlane", part]);
         await opened().frame.page().keyboard.press("Escape");
       }
       expect(await opened().session.errors()).toEqual([]);

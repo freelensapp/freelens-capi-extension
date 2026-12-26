@@ -624,6 +624,48 @@ variable (SPEC-0006, P4, P16).
   object holds no start of the Node stage, the tooltip of its limit says what
   each release of Cluster API counts it from, and the words beside the limit do
   not (SPEC-0008, P6).
+- The Topology section of the details of a Cluster shows, in this order:
+  "Class", with the health of the class after its name, "Not found in
+  <namespace>, which the view read", or "Not read." with why; "Reconciled", Yes,
+  No or Unknown; "Version asked", with "allowed by the class:" and the versions
+  that the class lists, "(asked)" after the one asked, a word and no weight or
+  color; the rows of the upgrade, while one is on; "Parts"; "Variables", with
+  "Not set:" before the names that the class defines and the Cluster does not
+  set; and "Pending hooks", "none" when no hook waits, which stand among the
+  rows of the upgrade while one is on. A `TopologyReconciled` that is not True
+  keeps its reason as written, in the tone of its weight, so that an upgrade in
+  flight does not read as a failure (SPEC-0012, P11).
+- A row of the parts of a topology says "not set by the topology" in the place
+  of a number of replicas that the topology leaves unset, the control plane has
+  N/A in the place of its class, with "The control plane of a topology names no
+  class: a ClusterClass defines one control plane." in its tooltip, and a part
+  whose object is not among those that the view read says "no object yet", or
+  "Not read." with why where its kind was not read. Its version is the one that
+  its object asks, N/A where it asks none, and, where the object reports
+  another, both, as "wanted v1.37.0, reported v1.36.4: 2, v1.37.0: 1", the
+  number beside each version reported, and none beside one that the project
+  wrote with no number; what the number counts, and why no version is reported,
+  are in the tooltip. Under the name, each only where it holds:
+  "pinned at <version>"; the marks "defer-upgrade" and "hold-upgrade-sequence",
+  with the whole key of the annotation and what it asks in their tooltip; "held
+  by <entry>", never on a part whose object asks the version asked of it, nor on
+  one that pins its version; and "overrides:" with the names (SPEC-0012, P11).
+- While an upgrade of a topology is on: "Upgrade", with the activity Upgrading
+  as the model gives it, the Unknown of the model when it left the upgrade
+  unread, with "Whether a Cluster is upgrading is read from its condition
+  TopologyReconciled, which does not say it here: the row Reconciled shows what
+  is there." in its tooltip, or "Not reported as upgrading"; "Still to apply",
+  the versions of the two plans, "none" for an empty one; "Step", "control plane
+  at <version>", and "Concurrency", each only where the Cluster carries its
+  annotation; and, in the parts, the column "Stage", with one of five states:
+  "no object yet"; "done", "in progress" and "not yet", the words of a stage of
+  a deletion; and "at the step <version>"; or "Not read." with why, for a part
+  whose kind was not read, which has no stage. None has a tone: the health and
+  the activities of the object, in the column "State" beside it, have theirs,
+  and that column has N/A for a part with no object that the view read.
+  The tooltip of "not yet" on a part of the workers that pins no version says
+  how many parts of a kind the controller upgrades at once, and never that this
+  is why the part waits, which the view does not know (SPEC-0012, P12).
 - A readiness gate of a Machine shows its type, the condition of that type in
   the weight of SPEC-0003, or "not written yet", and "polarity" with its
   polarity as written; the gates that a KubeadmControlPlane sets on its
@@ -1504,10 +1546,12 @@ Template of its details (SPEC-0010, P2).
 
 The details of a ClusterClass and of a Cluster show the names of the variables
 and of the patches, never their values, which can carry the fields of
-SPEC-0001, A3 and whatever a user writes there. One function of
-`src/common/views/` reads the variables and the patches, for their names alone,
-and no other module of a view reads them, which the check of Safety asserts
-(SPEC-0005, P20).
+SPEC-0001, A3 and whatever a user writes there, and those of a Cluster the names
+of the variables that a part of its topology overrides. One module of
+`src/common/views/`, `variable-names.ts`, reads the variables, the overrides and
+the patches, for their names alone, the names that the status of a class holds
+among them, and no other module of a view reads them, which the check of Safety
+asserts (SPEC-0005, P20; SPEC-0012, P1).
 
 The section Events never shows the message of an event whose reason is
 `FailedInitialization` or `FailedScaleUp`, whoever wrote it: with these reasons

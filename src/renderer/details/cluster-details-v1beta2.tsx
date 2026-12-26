@@ -50,6 +50,7 @@ import {
   UNREAD_WORDS,
   weightTone,
 } from "../../common/views/cluster-details";
+import { topologySectionOf } from "../../common/views/cluster-topology";
 import { CLUSTERS_PERMISSION, clusterViewOf } from "../../common/views/cluster-view";
 import { clusterPartsOf, StatusMemo } from "../../common/views/context";
 import { detailsAddressOf } from "../../common/views/details-address";
@@ -57,6 +58,7 @@ import { nameOf, namespaceOf, versionOf } from "../../common/views/objects";
 import { providersLines } from "../../common/views/providers";
 import { TIME } from "../../common/views/read-state";
 import { TENANT_KIND, tenantWords } from "../../common/views/tenant";
+import { REPLICA_WORDS, TOPOLOGY_WORDS } from "../../common/views/words";
 import { Breakable } from "../components/breakable";
 import { Duration, Instant, MarkNote, MarkView, ReadOnce } from "../components/marks";
 import { CLUSTER_VIEW_KINDS, ClusterNamespaceRead } from "../reads/cluster-namespace-read";
@@ -65,7 +67,7 @@ import { providersObjects } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
 import { ObjectEvents } from "./events-section";
 
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import type { ClusterObject, KubeObjectData, ObjectStatus } from "../../common/status/index";
 import type { ShownAnnotations } from "../../common/views/annotations";
@@ -88,10 +90,18 @@ import type {
   StatusSection,
   SubjectTarget,
   ToneSource,
-  TopologySection,
   VersionCount,
   WorkersSection,
 } from "../../common/views/cluster-details";
+import type {
+  NotRead,
+  PendingHooks,
+  TopologyClass,
+  TopologyPart,
+  TopologySection,
+  TopologyUpgrade,
+  UpgradeHeadline,
+} from "../../common/views/cluster-topology";
 import type { ClusterViewState, Holds } from "../../common/views/cluster-view";
 import type { ClusterParts } from "../../common/views/context";
 import type { OwnerAddress } from "../../common/views/owner-address";
@@ -390,6 +400,23 @@ export function HealthMark({ cell, testId }: { cell: HealthCell; testId: string 
   return <MarkView mark={cell.mark} data-testid={testId} />;
 }
 
+// Each cause of the freshness of a health, on a line: the mark stale, the cause in words, since when and for how long.
+function StaleCauses({ cell, testId }: { cell: HealthCell; testId: string }) {
+  return (
+    <>
+      {cell.stale.map((cause) => (
+        <div key={cause.cause} data-testid={testId}>
+          <MarkView mark={{ word: "stale", tone: "vague" }} />
+          {` ${cause.cause}`}
+          {cause.detail === undefined ? "" : `, ${cause.detail}`}
+          <Since since={cause.since} lasting />
+          <ReadOnce at={cause.readOnce} />
+        </div>
+      ))}
+    </>
+  );
+}
+
 export function ActivityMarks({ cell, testId }: { cell: ActivityCell; testId: string }) {
   return (
     <Marks>
@@ -675,15 +702,7 @@ function StatusView({
       </DrawerItem>
       {details.pending || (health.stale.length === 0 && status.reads.length === 0) ? null : (
         <DrawerItem name="Freshness" data-testid="capi-details-freshness">
-          {health.stale.map((cause) => (
-            <div key={cause.cause} data-testid="capi-details-stale">
-              <MarkView mark={{ word: "stale", tone: "vague" }} />
-              {` ${cause.cause}`}
-              {cause.detail === undefined ? "" : `, ${cause.detail}`}
-              <Since since={cause.since} lasting />
-              <ReadOnce at={cause.readOnce} />
-            </div>
-          ))}
+          <StaleCauses cell={health} testId="capi-details-stale" />
           {status.reads.map((view) => (
             <ReadFailureLines key={view.descriptor.kind} view={view} />
           ))}
@@ -1236,57 +1255,378 @@ function InfrastructureView({
   );
 }
 
-function Replicas({ count }: { count: number | undefined }) {
-  return count === undefined ? (
-    <WithTooltip tooltip="The topology does not set it" expandable={false}>
-      N/A
-    </WithTooltip>
-  ) : (
-    <>{String(count)}</>
+// The class of the topology after its name (SPEC-0012, P11): its health, with each cause of its freshness in words; or
+// why the view shows none.
+function ClassState({ read }: { read: TopologyClass["read"] }) {
+  switch (read.state) {
+    case "found":
+      return (
+        <>
+          <span className={styles.label}>
+            <HealthMark cell={read.health} testId="capi-details-topology-class-health" />
+          </span>
+          <StaleCauses cell={read.health} testId="capi-details-topology-class-stale" />
+        </>
+      );
+    case "pending":
+      return (
+        <span className={styles.label}>
+          <Pending />
+        </span>
+      );
+    case "not-found":
+      return <div data-testid="capi-details-topology-class-unread">{read.words}</div>;
+    case "not-read":
+      return (
+        <div data-testid="capi-details-topology-class-unread">
+          {`${REPLICA_WORDS.notRead} ${read.why}`}
+          {read.messages.map((message, index) => (
+            <p key={`message-${index}`} className={styles.message}>
+              {message}
+            </p>
+          ))}
+        </div>
+      );
+  }
+}
+
+// A text with its tooltip that takes the lines that it needs: the host cuts such a text at the end of its line.
+function WholeText({
+  children,
+  tooltip,
+  testId,
+}: {
+  children: string;
+  tooltip: string | ReactElement;
+  testId?: string;
+}) {
+  return (
+    <div className={styles.whole}>
+      <WithTooltip tooltip={tooltip} expandable={false} data-testid={testId}>
+        {children}
+      </WithTooltip>
+    </div>
   );
 }
 
-function TopologyView({ section, openNode }: { section: TopologySection; openNode: (node: string) => void }) {
+// The lines of a tooltip.
+function tooltipLines(lines: readonly string[]): ReactElement {
+  return (
+    <>
+      {lines.map((line, index) => (
+        <div key={`line-${index}`}>{line}</div>
+      ))}
+    </>
+  );
+}
+
+// "Not read." with why, and the message of each answer in the tooltip, in a cell of the table of the parts.
+function NotReadCell({ read, testId }: { read: NotRead; testId: string }) {
+  const text = `${REPLICA_WORDS.notRead} ${read.why}`;
+
+  return read.messages.length === 0 ? (
+    <span data-testid={testId}>{text}</span>
+  ) : (
+    <WholeText tooltip={tooltipLines(read.messages)} testId={testId}>
+      {text}
+    </WholeText>
+  );
+}
+
+// The headline of an upgrade (SPEC-0012, P12): the activity of the model, its Unknown with why, or that the model
+// reports none, since the view derives none.
+function UpgradeHeadlineView({ headline }: { headline: UpgradeHeadline }) {
+  switch (headline.state) {
+    case "pending":
+      return <Pending />;
+    case "not-reported":
+      return <>{TOPOLOGY_WORDS.notReported}</>;
+    case "upgrading":
+      return (
+        <>
+          <MarkView mark={headline.mark} data-testid="capi-details-topology-upgrade-mark" />
+          <Since since={headline.since} />
+        </>
+      );
+    case "unknown":
+      return (
+        <MarkView
+          mark={headline.mark}
+          tooltip={headline.mark.why === undefined ? undefined : <>{headline.mark.why}</>}
+          data-testid="capi-details-topology-upgrade-mark"
+        />
+      );
+  }
+}
+
+// The hooks that the Cluster waits to call (SPEC-0004, "The details", 5): among the rows of the upgrade while one is
+// on, and at the end of the section otherwise (SPEC-0012, P12).
+function PendingHooksRow({ hooks }: { hooks: PendingHooks }) {
+  return (
+    <DrawerItem name="Pending hooks" data-testid="capi-details-hooks">
+      {hooks === undefined
+        ? "The annotation of the pending hooks holds no list"
+        : hooks.length === 0
+          ? TOPOLOGY_WORDS.none
+          : hooks.map((hook) => (hook.known ? hook.name : `${hook.name} (unknown)`)).join(", ")}
+    </DrawerItem>
+  );
+}
+
+// The rows of an upgrade that is on (SPEC-0012, P12).
+function UpgradeRows({ upgrade, hooks }: { upgrade: TopologyUpgrade; hooks: PendingHooks }) {
+  const planOf = (versions: readonly string[]) => (versions.length === 0 ? TOPOLOGY_WORDS.none : versions.join(", "));
+
+  return (
+    <>
+      <DrawerItem name="Upgrade" data-testid="capi-details-topology-upgrade">
+        <UpgradeHeadlineView headline={upgrade.headline} />
+      </DrawerItem>
+      <DrawerItem name="Still to apply" data-testid="capi-details-topology-plan">
+        <WholeText tooltip={TOPOLOGY_WORDS.planNote} testId="capi-details-topology-plan-control-plane">
+          {`Control plane: ${planOf(upgrade.controlPlanePlan)}`}
+        </WholeText>
+        <WholeText tooltip={TOPOLOGY_WORDS.planNote} testId="capi-details-topology-plan-workers">
+          {`Workers: ${planOf(upgrade.workersPlan)}`}
+        </WholeText>
+      </DrawerItem>
+      {upgrade.step === undefined ? null : (
+        <DrawerItem name="Step" data-testid="capi-details-topology-step">
+          {TOPOLOGY_WORDS.stepAt(upgrade.step)}
+        </DrawerItem>
+      )}
+      {upgrade.concurrency === undefined ? null : (
+        <DrawerItem name="Concurrency" data-testid="capi-details-topology-concurrency">
+          <WholeText tooltip={TOPOLOGY_WORDS.concurrencyNote}>{upgrade.concurrency}</WholeText>
+        </DrawerItem>
+      )}
+      <PendingHooksRow hooks={hooks} />
+    </>
+  );
+}
+
+// The name of a part, when the view found its object, as the link that the control plane of the details has: a button to
+// its node in the tree, or, for a control plane of a provider, the details of the host.
+function TopologyObjectName({ part, openNode }: { part: TopologyPart; openNode: (node: string) => void }) {
+  const { node, selfLink } = part.object.state === "found" ? part.object : { node: undefined, selfLink: undefined };
+
+  if (node !== undefined) {
+    return (
+      <TextButton onOpen={() => openNode(node)} opens={`node:${node}`}>
+        {part.name}
+      </TextButton>
+    );
+  }
+  if (selfLink !== undefined) {
+    return (
+      <MaybeLink to={Navigation.getDetailsUrl(selfLink)} onClick={(event) => event.stopPropagation()}>
+        {part.name}
+      </MaybeLink>
+    );
+  }
+  return <>{part.name}</>;
+}
+
+// The kind and the name of a part, and under them what the topology writes on its entry (SPEC-0012, P11): words in the
+// color of the text, with no tone.
+function TopologyPartName({ part, openNode }: { part: TopologyPart; openNode: (node: string) => void }) {
+  return (
+    <div className={styles.partLines}>
+      <div data-testid="capi-details-topology-part-kind">{part.kind ?? "Control plane"}</div>
+      {part.name === undefined ? null : (
+        <div data-testid="capi-details-topology-part-name">
+          <TopologyObjectName part={part} openNode={openNode} />
+        </div>
+      )}
+      {part.pinned === undefined ? null : (
+        <div data-testid="capi-details-topology-part-pinned">{TOPOLOGY_WORDS.pinnedAt(part.pinned)}</div>
+      )}
+      {part.marks.map((mark) => (
+        <WholeText key={mark.word} tooltip={mark.tooltip} testId="capi-details-topology-part-mark">
+          {mark.word}
+        </WholeText>
+      ))}
+      {part.heldBy === undefined ? null : (
+        <div data-testid="capi-details-topology-part-held">{TOPOLOGY_WORDS.heldBy(part.heldBy)}</div>
+      )}
+      {part.overrideNames.length === 0 ? null : (
+        <div data-testid="capi-details-topology-part-overrides">
+          {`${TOPOLOGY_WORDS.overriding}: ${part.overrideNames.join(", ")}`}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// The versions of a part, or why it shows none (SPEC-0012, P11).
+function TopologyPartVersions({ part }: { part: TopologyPart }) {
+  const testId = "capi-details-topology-part-versions";
+
+  switch (part.object.state) {
+    case "pending":
+      return <Pending />;
+    case "no-object":
+      return <span data-testid={testId}>{TOPOLOGY_WORDS.noObject}</span>;
+    case "not-read":
+      return <NotReadCell read={part.object} testId={testId} />;
+    case "found":
+      return part.versions === undefined ? null : (
+        <WholeText tooltip={tooltipLines(part.versions.tooltip)} testId={testId}>
+          {part.versions.text}
+        </WholeText>
+      );
+  }
+}
+
+// The stage of a part while an upgrade is on, a word with no tone (SPEC-0012, P12): a part whose kind was not read has
+// none, and says so.
+function TopologyPartStage({ part }: { part: TopologyPart }) {
+  const testId = "capi-details-topology-part-stage";
+
+  if (part.object.state === "not-read") return <NotReadCell read={part.object} testId={testId} />;
+  if (part.stage === undefined) return <Pending />;
+  return part.stage.tooltip === undefined ? (
+    <span data-testid={testId}>{part.stage.words}</span>
+  ) : (
+    <WholeText tooltip={part.stage.tooltip} testId={testId}>
+      {part.stage.words}
+    </WholeText>
+  );
+}
+
+// The marks of the object of a part, as the model gives them (SPEC-0012, P12); N/A with no object, whose other cells say
+// why.
+function TopologyPartState({ part }: { part: TopologyPart }) {
+  const { object } = part;
+
+  if (object.state === "pending" || (object.state === "found" && object.pending)) return <Pending />;
+  if (object.state !== "found") return <span data-testid="capi-details-topology-part-no-state">N/A</span>;
+  return (
+    <Marks>
+      <HealthMark cell={object.health} testId="capi-details-topology-part-health" />
+      <ActivityMarks cell={object.activity} testId="capi-details-topology-part-activity" />
+    </Marks>
+  );
+}
+
+// The parts of a topology (SPEC-0012, P11, P12), the control plane first, with the columns of the upgrade while one is
+// on.
+function TopologyPartsTable({
+  parts,
+  upgrading,
+  openNode,
+}: {
+  parts: readonly TopologyPart[];
+  upgrading: boolean;
+  openNode: (node: string) => void;
+}) {
+  return (
+    <>
+      <p className={styles.caption}>Parts</p>
+      <Table className={styles.topologyParts} scrollable={false} data-testid="capi-details-topology-parts">
+        <TableHead flat sticky={false}>
+          <TableCell className={styles.topologyPart}>Part</TableCell>
+          <TableCell className={styles.partClass}>Class</TableCell>
+          <TableCell className={styles.partReplicas}>Replicas</TableCell>
+          <TableCell className={styles.partVersions}>Versions</TableCell>
+          {upgrading ? <TableCell className={styles.partStage}>Stage</TableCell> : null}
+          {upgrading ? <TableCell className={styles.partState}>State</TableCell> : null}
+        </TableHead>
+        {parts.map((part) => (
+          <TableRow
+            key={part.role === "control-plane" ? part.role : `${part.kind}/${part.name}`}
+            data-testid="capi-details-topology-part"
+          >
+            <TableCell className={styles.topologyPart}>
+              <TopologyPartName part={part} openNode={openNode} />
+            </TableCell>
+            <TableCell className={styles.partClass} data-testid="capi-details-topology-part-class">
+              {part.className ??
+                (part.role === "control-plane" ? (
+                  <WithTooltip tooltip={TOPOLOGY_WORDS.noClassNote} expandable={false}>
+                    N/A
+                  </WithTooltip>
+                ) : (
+                  "N/A"
+                ))}
+            </TableCell>
+            <TableCell className={styles.partReplicas} data-testid="capi-details-topology-part-replicas">
+              {part.replicas === undefined ? REPLICA_WORDS.notSetByTopology : String(part.replicas)}
+            </TableCell>
+            <TableCell className={styles.partVersions}>
+              <TopologyPartVersions part={part} />
+            </TableCell>
+            {upgrading ? (
+              <TableCell className={styles.partStage}>
+                <TopologyPartStage part={part} />
+              </TableCell>
+            ) : null}
+            {upgrading ? (
+              <TableCell className={styles.partState}>
+                <TopologyPartState part={part} />
+              </TableCell>
+            ) : null}
+          </TableRow>
+        ))}
+      </Table>
+    </>
+  );
+}
+
+// The section Topology (SPEC-0012, P11, P12): the class, whether the topology is reconciled, the version asked, the
+// upgrade while one is on, the table of the parts, the names of the variables and the pending hooks.
+export function TopologyView({
+  section,
+  openNode,
+  links,
+}: {
+  section: TopologySection;
+  openNode: (node: string) => void;
+  links: MessageLinks;
+}) {
+  const { topologyClass, reconciled, version, upgrade, variableNames, hooks } = section;
+  const unsetNames = section.unsetNames ?? [];
+
   return (
     <div data-testid="capi-details-section-topology">
       <DrawerTitle>Topology</DrawerTitle>
       <DrawerItem name="Class" data-testid="capi-details-class">
-        <TextButton onOpen={() => openNode(section.classNode)} opens={`node:${section.classNode}`}>
-          {section.classNamespace === undefined ? section.className : `${section.classNamespace}/${section.className}`}
+        <TextButton onOpen={() => openNode(topologyClass.node)} opens={`node:${topologyClass.node}`}>
+          {topologyClass.namespace === undefined
+            ? topologyClass.name
+            : `${topologyClass.namespace}/${topologyClass.name}`}
         </TextButton>
+        <ClassState read={topologyClass.read} />
       </DrawerItem>
-      {section.version === undefined ? null : <DrawerItem name="Version">{section.version}</DrawerItem>}
-      <DrawerItem name="Control plane replicas">
-        <Replicas count={section.controlPlaneReplicas} />
+      <DrawerItem name="Reconciled" data-testid="capi-details-topology-reconciled">
+        <AnswerView answer={reconciled.answer} tone={reconciled.tone} />
+        {/* A Yes says its own instant. */}
+        {reconciled.answer.answer === "Yes" ? null : <Since since={reconciled.since} />}
+        <Lines lines={reconciled.lines} links={links} />
       </DrawerItem>
-      {section.parts.map((part) => (
-        <DrawerItem
-          key={`${part.kind}/${part.name}`}
-          name={`${part.kind} ${part.name}`}
-          data-testid="capi-details-topology-part"
-        >
-          {`Class ${part.className}, replicas `}
-          <Replicas count={part.replicas} />
-        </DrawerItem>
-      ))}
-      {section.variableNames.length === 0 ? null : (
+      <DrawerItem name="Version asked" data-testid="capi-details-topology-version">
+        <span data-testid="capi-details-topology-version-asked">{version.version ?? "N/A"}</span>
+        {version.allowed === undefined ? null : (
+          <div data-testid="capi-details-topology-allowed">
+            {`${TOPOLOGY_WORDS.allowed} ${version.allowed
+              .map((entry) => (entry.asked ? `${entry.version} ${TOPOLOGY_WORDS.asked}` : entry.version))
+              .join(", ")}`}
+          </div>
+        )}
+      </DrawerItem>
+      {upgrade === undefined ? null : <UpgradeRows upgrade={upgrade} hooks={hooks} />}
+      <TopologyPartsTable parts={section.parts} upgrading={upgrade !== undefined} openNode={openNode} />
+      {variableNames.length === 0 && unsetNames.length === 0 ? null : (
         <DrawerItem name="Variables" data-testid="capi-details-variables">
-          {section.variableNames.join(", ")}
+          {variableNames.length === 0 ? null : <div>{variableNames.join(", ")}</div>}
+          {unsetNames.length === 0 ? null : (
+            <WholeText tooltip={TOPOLOGY_WORDS.notSetNote} testId="capi-details-topology-unset">
+              {`${TOPOLOGY_WORDS.notSet} ${unsetNames.join(", ")}`}
+            </WholeText>
+          )}
         </DrawerItem>
       )}
-      <DrawerItem name="Pending hooks" data-testid="capi-details-hooks">
-        {section.hooks === undefined
-          ? "The annotation of the pending hooks holds no list"
-          : section.hooks.items.length === 0
-            ? "None"
-            : section.hooks.items.map((item, index) => (
-                <React.Fragment key={item.name}>
-                  {index === 0 ? "" : ", "}
-                  {item.name}
-                  {item.known ? "" : " (unknown)"}
-                </React.Fragment>
-              ))}
-      </DrawerItem>
+      {upgrade === undefined ? <PendingHooksRow hooks={hooks} /> : null}
     </div>
   );
 }
@@ -1448,8 +1788,9 @@ export function ViewState({ namespace, name, view, of = CLUSTER_VIEW }: ViewStat
 
 // The statuses of the Cluster and of each of its parts, for the time that they name.
 function statusesOf(parts: ClusterParts): ObjectStatus[] {
-  const single = [parts.controlPlane, parts.infrastructure].flatMap((part) =>
-    part === undefined || typeof part === "string" ? [] : [part.status],
+  // The class of the topology, whose marks change in time as those of the parts (SPEC-0012, P11).
+  const single = [parts.controlPlane, parts.infrastructure, parts.clusterClass].flatMap((part) =>
+    part === undefined || typeof part === "string" || "unread" in part ? [] : [part.status],
   );
   const lists = [
     parts.machineDeployments,
@@ -1515,6 +1856,7 @@ const ClusterContent = observer(({ source, namespace, name, cluster, host, metad
     .items.filter((item) => namespaceOf(item) === namespace)
     .flatMap((item) => nameOf(item) ?? []);
   const details = clusterDetailsOf(parts, index, failures, readClusters);
+  const topology = topologySectionOf(details, parts, index);
   // A node of the tree of this Cluster, with its details (SPEC-0005, P5).
   const openNode = (node: string) => host.openTree(namespace, name, node);
   // The Machines and the MachinePools on their pages, from the details of the page and of the panel; the details of the
@@ -1575,9 +1917,9 @@ const ClusterContent = observer(({ source, namespace, name, cluster, host, metad
           <InfrastructureView section={details.infrastructure} openNode={openNode} />
         </Section>
       )}
-      {details.topology === undefined ? null : (
+      {topology === undefined ? null : (
         <Section resetKey={resetKey}>
-          <TopologyView section={details.topology} openNode={openNode} />
+          <TopologyView section={topology} openNode={openNode} links={links} />
         </Section>
       )}
       {details.network === undefined ? null : (

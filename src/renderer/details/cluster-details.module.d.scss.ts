@@ -19,5 +19,15 @@ declare const classNames: {
   readonly health: "health";
   readonly activity: "activity";
   readonly replicas: "replicas";
+  readonly whole: "whole";
+  readonly caption: "caption";
+  readonly topologyParts: "topologyParts";
+  readonly topologyPart: "topologyPart";
+  readonly partClass: "partClass";
+  readonly partReplicas: "partReplicas";
+  readonly partVersions: "partVersions";
+  readonly partStage: "partStage";
+  readonly partState: "partState";
+  readonly partLines: "partLines";
 };
 export = classNames;

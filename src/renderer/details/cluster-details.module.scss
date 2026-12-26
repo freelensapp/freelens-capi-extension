@@ -166,3 +166,79 @@
     flex: 0 0 5.5em;
   }
 }
+
+// A text with its tooltip that takes the lines that it needs: the host keeps such a text on one line and cuts it, with
+// a rule of three classes (freelens:badge.module.scss, `.badge:not(.scrollable):not(.isExpanded)`, at v2.2.0), which
+// the class written three times and the element outweigh in whichever order the two load.
+.whole.whole.whole > div {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+// The name of a table of a section, in the color that the host gives the name of a row.
+.caption {
+  margin: 0.5em 0 0;
+  color: var(--drawerItemNameColor);
+}
+
+// The table of the parts of a topology (SPEC-0012, P11, P12): a row takes as many lines as it needs, and no cell is cut.
+// The widths, in em of the font of the table as above, share the 47em that the details open with between six columns
+// while an upgrade is on; they wait for their own measure in the running app.
+.topologyParts {
+  margin: 0.25em 0 0.5em;
+
+  // The host breaks the words of a cell anywhere and centers its content (table-cell.scss, at v2.2.0).
+  :global(.TableCell) {
+    align-items: flex-start;
+    word-break: normal;
+    overflow-wrap: anywhere;
+  }
+
+  // 11em holds `KubeadmControlPlane` but for its padding, the longest kind of a part.
+  :global(.TableCell).topologyPart {
+    flex: 1 1 11em;
+    min-width: 7em;
+  }
+
+  // 7em holds the class `default-worker` of a line, or of two, broken at its hyphen.
+  :global(.TableCell).partClass {
+    flex: 0 1 7em;
+    min-width: 4.5em;
+  }
+
+  // 5.5em holds the title of the column, "Replicas".
+  :global(.TableCell).partReplicas {
+    flex: 0 0 5.5em;
+  }
+
+  // 8em holds a version reported with its number, "v1.36.4: 2,", on a line.
+  :global(.TableCell).partVersions {
+    flex: 1 1 8em;
+    min-width: 6em;
+  }
+
+  // 6.5em holds "in progress".
+  :global(.TableCell).partStage {
+    flex: 0 0 6.5em;
+  }
+
+  // 8.5em holds "Unhealthy" in its badge.
+  :global(.TableCell).partState {
+    flex: 0 0 8.5em;
+
+    // A mark that the column does not hold, an activity with its state and its time, takes a second line in place of
+    // the ellipsis of a mark of a row.
+    .marks > *,
+    .marks .marks > * {
+      white-space: normal;
+    }
+  }
+}
+
+.partLines {
+  min-width: 0;
+
+  button {
+    text-align: start;
+  }
+}

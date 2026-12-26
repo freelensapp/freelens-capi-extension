@@ -3,7 +3,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { CAPTURE, fixtureSet, ofKind, STATES } from "../../../test/fixture-sets";
+import { CAPTURE, fixtureSet, fixtureSetWithClass, ofKind, STATES } from "../../../test/fixture-sets";
 import { Common, host, Renderer } from "../../../test/freelens-extensions";
 import {
   APIS,
@@ -23,17 +23,19 @@ import { parseConditionMessage } from "../../common/parsers/condition-message";
 import { conditionsOf } from "../../common/status/index";
 import { clusterPartsOf, indexContext, StatusMemo } from "../../common/views/context";
 import { reduceReads } from "../../common/views/read-state";
+import { TOPOLOGY_WORDS } from "../../common/views/words";
 import { MACHINE_DEPLOYMENTS_PAGE, MACHINE_POOLS_PAGE, MACHINES_PAGE } from "../pages/page-ids";
 import { publishPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
-import { ClusterPanel, ClusterView, IssuesRow } from "./cluster-details-v1beta2";
+import { ClusterPanel, ClusterView, IssuesRow, TopologyView } from "./cluster-details-v1beta2";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { HostObject } from "../../../test/host-stores";
 import type { SourceOptions } from "../../../test/view-sources";
 import type { MessageLine } from "../../common/parsers/condition-message";
 import type { ClusterObject, KubeObjectData } from "../../common/status/index";
+import type { TopologyPart, TopologySection } from "../../common/views/cluster-topology";
 import type { ReadEvent } from "../../common/views/read-state";
 import type { Cluster } from "../api/cluster/cluster-v1beta2";
 import type { ClusterSource } from "../reads/cluster-source";
@@ -49,8 +51,10 @@ import type { ViewHost } from "./cluster-details-v1beta2";
 // links to the tree as the spec says, and the tree, which keeps its nodes. And those of SPEC-0009 (P5, P10) and of
 // SPEC-0010 for them ("The page and its sidebar entry", P14): the doors of the workers to the pages of the
 // MachineDeployments and of the MachinePools with the filter by the Cluster, after the link to the Machines, while a
-// reference to one pool keeps its node of the tree. And those of SPEC-0017 for these details (P1, P7): the section
-// Events last, where the details have it; its cases are in `events-section.test.tsx`.
+// reference to one pool keeps its node of the tree. And those of SPEC-0012 (P11, P12): the section Topology, over the
+// fixtures and from sections made by hand, with the rows of an upgrade that come and go with it. And those of SPEC-0017
+// for these details (P1, P7): the section Events last, where the details have it; its cases are in
+// `events-section.test.tsx`.
 
 const SECTIONS = [
   "metadata",
@@ -1501,6 +1505,7 @@ describe("what the details of a Cluster never show (SPEC-0005, P20)", () => {
     viewOf(sourceOf(objects), clusterOf(objects));
 
     expect(names.length).toBeGreaterThan(0);
+    // The class of the set defines no name that the Cluster does not set.
     expect(valueOf(screen.getByTestId("capi-details-variables"))).toBe(names.join(", "));
     for (const variable of cluster.spec.topology.variables ?? []) {
       expect(document.body.textContent).not.toContain(JSON.stringify(variable.value));
@@ -1508,8 +1513,642 @@ describe("what the details of a Cluster never show (SPEC-0005, P20)", () => {
   });
 });
 
+describe("the section Topology (SPEC-0012, P11, P12)", () => {
+  // The Cluster of a set, with its class when that is in the set of another namespace.
+  function objectsWithClass(state: string): HostObject[] {
+    return hostObjects(fixtureSetWithClass(state));
+  }
+
+  function textsOf(testId: string, root: HTMLElement = document.body): (string | null)[] {
+    return within(root)
+      .queryAllByTestId(testId)
+      .map((element) => element.textContent);
+  }
+
+  // The names of the rows of the section, in their order, with "Parts" for the table.
+  function rowsOf(section: HTMLElement): string[] {
+    return [
+      ...section.querySelectorAll('[data-drawer-item-name], [data-testid="capi-details-topology-parts"]'),
+    ].flatMap((element) =>
+      element.getAttribute("data-testid") === "capi-details-topology-parts" ? "Parts" : (element.textContent ?? ""),
+    );
+  }
+
+  function columns(): (string | null)[] {
+    const table = screen.getByTestId("capi-details-topology-parts");
+
+    return [...(table.querySelector(".TableHead")?.children ?? [])].map((cell) => cell.textContent);
+  }
+
+  // The text of each part, by a cell of it: undefined for a part that has no such cell.
+  function eachPart(testId: string): (string | null | undefined)[] {
+    return screen
+      .getAllByTestId("capi-details-topology-part")
+      .map((part) => within(part).queryByTestId(testId)?.textContent);
+  }
+
+  const HEALTHY = {
+    mark: { word: "Healthy", tone: "ok" },
+    none: undefined,
+    stale: [],
+    poolsUnknown: 0,
+    sort: 0,
+  } as const;
+  const FOUND = {
+    state: "found",
+    node: "cluster.x-k8s.io/MachineDeployment/one-md-0",
+    selfLink: undefined,
+    pending: false,
+    health: HEALTHY,
+    activity: { marks: [{ word: "Idle", tone: "vague" }], sort: 0 },
+  } as const;
+
+  function partOf(change: Partial<TopologyPart> = {}): TopologyPart {
+    return {
+      role: "workers",
+      kind: "MachineDeployment",
+      name: "md-0",
+      className: "default-worker",
+      replicas: 2,
+      object: FOUND,
+      versions: { text: "v1.37.0", tooltip: ["Wanted: v1.37.0", "Reported: v1.37.0: 2 Machines"] },
+      pinned: undefined,
+      marks: [],
+      heldBy: undefined,
+      overrideNames: [],
+      stage: undefined,
+      ...change,
+    };
+  }
+
+  const UPGRADE: NonNullable<TopologySection["upgrade"]> = {
+    headline: { state: "not-reported" },
+    controlPlanePlan: [],
+    workersPlan: [],
+    step: undefined,
+    concurrency: undefined,
+  };
+
+  // A section made by hand, for a state that no fixture holds.
+  function viewSection(change: Partial<TopologySection> = {}, openNode: (node: string) => void = () => undefined) {
+    const section: TopologySection = {
+      topologyClass: {
+        name: "quick-start",
+        namespace: undefined,
+        node: "cluster.x-k8s.io/ClusterClass/quick-start",
+        read: { state: "found", health: HEALTHY },
+      },
+      reconciled: { answer: { answer: "Yes", since: undefined }, tone: "ok", since: undefined, lines: [] },
+      version: { version: "v1.37.0", allowed: undefined },
+      upgrade: undefined,
+      parts: [partOf()],
+      variableNames: [],
+      unsetNames: undefined,
+      hooks: [],
+      ...change,
+    };
+
+    return render(
+      <TopologyView
+        section={section}
+        openNode={openNode}
+        links={{ target: () => ({ form: "text" }), openCluster: () => undefined, openNode }}
+      />,
+    );
+  }
+
+  const withRead = (read: TopologySection["topologyClass"]["read"]) => ({
+    topologyClass: { name: "one", namespace: "classes", node: "cluster.x-k8s.io/ClusterClass/classes/one", read },
+  });
+
+  const TOPOLOGIES = STATES.filter((state) =>
+    fixtureSet(state).some((object) => object.kind === "Cluster" && (object as Fields).spec.topology !== undefined),
+  );
+
+  it.each(TOPOLOGIES)("shows the topology of %s, the control plane first, then the entries in their order", (state) => {
+    const objects = objectsWithClass(state);
+    const { topology } = (clusterOf(objects) as unknown as Fields).spec;
+    const entries = (kind: string, list: { name: string }[] = []) => list.map(({ name }) => [kind, name]);
+
+    viewOf(sourceOf(objects), clusterOf(objects));
+
+    const kinds = eachPart("capi-details-topology-part-kind");
+    const names = eachPart("capi-details-topology-part-name");
+
+    expect(kinds.map((kind, index) => [kind, names[index]])).toEqual([
+      ["KubeadmControlPlane", (clusterOf(objects) as unknown as Fields).spec.controlPlaneRef.name],
+      ...entries("MachineDeployment", topology.workers?.machineDeployments),
+      ...entries("MachinePool", topology.workers?.machinePools),
+    ]);
+    expect(valueOf(screen.getByTestId("capi-details-topology-version"))).toMatch(new RegExp(`^${topology.version}`));
+    expect(document.querySelector(".ErrorBoundary")).toBeNull();
+    expect(Common.logger.error).not.toHaveBeenCalled();
+  });
+
+  it("shows the rows of a topology with no upgrade in their order, and a table with neither stage nor state", () => {
+    const objects = objectsWithClass("topology-shared-class");
+
+    viewOf(sourceOf(objects), clusterOf(objects));
+
+    expect(rowsOf(screen.getByTestId("capi-details-section-topology"))).toEqual([
+      "Class",
+      "Reconciled",
+      "Version asked",
+      "Parts",
+      "Variables",
+      "Pending hooks",
+    ]);
+    expect(columns()).toEqual(["Part", "Class", "Replicas", "Versions"]);
+    expect(textsOf("capi-details-topology-part-stage")).toEqual([]);
+    expect(textsOf("capi-details-topology-part-health")).toEqual([]);
+    expect(screen.getByTestId("capi-details-topology-allowed").textContent).toBe(
+      "allowed by the class: v1.35.2, v1.36.4, v1.37.0 (asked)",
+    );
+    expect(valueOf(screen.getByTestId("capi-details-topology-reconciled"))).toMatch(/^Yes since [^s]+$/);
+
+    const variables = screen.getByTestId("capi-details-variables");
+    const unset = screen.getByTestId("capi-details-topology-unset");
+
+    expect(valueOf(variables)).toMatch(/^registryMirror, nodeProfile, controlPlanePort, nodeBannerNot set:/);
+    expect(unset.textContent).toBe("Not set: maintenance, auditLevel");
+    expect(tooltipOf(unset)).toBe(TOPOLOGY_WORDS.notSetNote);
+  });
+
+  it("shows an upgrade in its rows, with the pending hooks among them, and the stage and the marks of each part", () => {
+    const objects = objectsWithClass("topology-states");
+
+    viewOf(sourceOf(objects), clusterOf(objects));
+
+    const section = screen.getByTestId("capi-details-section-topology");
+
+    expect(rowsOf(section)).toEqual([
+      "Class",
+      "Reconciled",
+      "Version asked",
+      "Upgrade",
+      "Still to apply",
+      "Step",
+      "Concurrency",
+      "Pending hooks",
+      "Parts",
+      "Variables",
+    ]);
+    expect(columns()).toEqual(["Part", "Class", "Replicas", "Versions", "Stage", "State"]);
+
+    const upgrade = screen.getByTestId("capi-details-topology-upgrade");
+
+    expect(screen.getByTestId("capi-details-topology-upgrade-mark").getAttribute("data-word")).toBe("Upgrading");
+    expect(within(upgrade).getByTestId("capi-details-since").textContent).toMatch(/^ since \d{4}-/);
+    for (const [part, text] of [
+      ["control-plane", "Control plane: v1.37.0"],
+      ["workers", "Workers: v1.36.4, v1.37.0"],
+    ]) {
+      const plan = screen.getByTestId(`capi-details-topology-plan-${part}`);
+
+      expect(plan.textContent).toBe(text);
+      expect(tooltipOf(plan)).toBe(TOPOLOGY_WORDS.planNote);
+    }
+    expect(valueOf(screen.getByTestId("capi-details-topology-step"))).toBe("control plane at v1.36.4");
+    expect(valueOf(screen.getByTestId("capi-details-topology-concurrency"))).toBe(`2${TOPOLOGY_WORDS.concurrencyNote}`);
+    expect(valueOf(screen.getByTestId("capi-details-hooks"))).toBe("AfterClusterUpgrade, AfterWorkersUpgrade");
+
+    expect(eachPart("capi-details-topology-part-versions")).toEqual([
+      "v1.36.4",
+      "wanted v1.36.4, reported v1.35.2: 1, v1.36.4: 1",
+      "v1.35.2",
+      "wanted v1.36.4, reported v1.35.2: 1, v1.36.4: 1",
+    ]);
+    expect(eachPart("capi-details-topology-part-stage")).toEqual([
+      "at the step v1.36.4",
+      "in progress",
+      "not yet",
+      "in progress",
+    ]);
+    expect(eachPart("capi-details-topology-part-health")).toEqual(["Healthy", "Degraded", "Healthy", "Healthy"]);
+    expect(
+      screen.getAllByTestId("capi-details-topology-part").map((part) =>
+        within(part)
+          .getAllByTestId("capi-details-topology-part-activity")
+          .map((mark) => mark.getAttribute("data-word")),
+      ),
+    ).toEqual([["Idle"], ["Provisioning", "Rolling out", "Scaling down"], ["Idle"], ["Scaling down", "Unknown"]]);
+
+    // The tooltips of a row: its versions, its stage and its mark, in the words of the model of the section.
+    const [, deployment, deferred] = screen.getAllByTestId("capi-details-topology-part");
+    const mark = within(deferred).getByTestId("capi-details-topology-part-mark");
+
+    expect(tooltipOf(within(deployment).getByTestId("capi-details-topology-part-versions"))).toBe(
+      "Wanted: v1.36.4Reported: v1.35.2: 1 Machine, v1.36.4: 1 Machine",
+    );
+    expect(tooltipOf(within(deployment).getByTestId("capi-details-topology-part-stage"))).toBe(
+      TOPOLOGY_WORDS.inProgressNote.MachineDeployment,
+    );
+    expect(tooltipOf(within(deferred).getByTestId("capi-details-topology-part-stage"))).toBe(TOPOLOGY_WORDS.notYetNote);
+    expect(mark.textContent).toBe("defer-upgrade");
+    expect(tooltipOf(mark)).toBe(TOPOLOGY_WORDS.deferUpgradeNote);
+    // The states of a stage and the marks of an entry are words with no tone ("The theme").
+    for (const element of [mark, ...screen.getAllByTestId("capi-details-topology-part-stage")]) {
+      expect(element.getAttribute("data-tone")).toBeNull();
+      expect(element.querySelector("[data-tone]")).toBeNull();
+    }
+  });
+
+  it("names what an entry overrides, and shows no value of a variable, of the Cluster or of an entry (P1)", () => {
+    const objects = objectsWithClass("topology-states");
+
+    expect(JSON.stringify(clusterOf(objects))).toContain("never-shown-");
+    viewOf(sourceOf(objects), clusterOf(objects));
+
+    expect(eachPart("capi-details-topology-part-overrides")).toEqual([
+      undefined,
+      "overrides: registryMirror",
+      undefined,
+      undefined,
+    ]);
+    expect(screen.getByTestId("capi-details-section-topology").outerHTML).not.toContain("never-shown-");
+  });
+
+  it("says which entry holds an entry after it, under its name", () => {
+    const objects = objectsWithClass("topology-deferred");
+
+    viewOf(sourceOf(objects), clusterOf(objects));
+
+    expect(eachPart("capi-details-topology-part-mark")).toEqual([
+      undefined,
+      undefined,
+      "hold-upgrade-sequence",
+      undefined,
+    ]);
+    expect(eachPart("capi-details-topology-part-held")).toEqual([undefined, undefined, undefined, "held by md-1"]);
+    expect(screen.getByTestId("capi-details-topology-upgrade-mark").getAttribute("data-state")).toBe("Blocked");
+  });
+
+  it("brings the rows of an upgrade, with the stage and the state, when the Cluster changes, and takes them away again", () => {
+    const planned = variantOf("healthy", (cluster) => {
+      cluster.metadata.resourceVersion = "2";
+      cluster.status.workers = { ...cluster.status.workers, upgradePlan: [{ version: "v1.38.0" }] };
+    });
+    const objects = objectsOfStates(["healthy"]);
+    const at = (shown: readonly HostObject[]) => (
+      <ClusterView
+        source={sourceOf(shown)}
+        namespace="freelens-capi-healthy"
+        name="freelens-capi-healthy"
+        host={viewHostOfMocks()}
+        metadata={false}
+      />
+    );
+    const { rerender } = render(at(objects));
+
+    expect(screen.queryByTestId("capi-details-topology-upgrade")).toBeNull();
+    expect(columns()).toHaveLength(4);
+
+    rerender(at(planned));
+    // The view derives no activity: the model gives none for this Cluster (P12).
+    expect(valueOf(screen.getByTestId("capi-details-topology-upgrade"))).toBe("Not reported as upgrading");
+    expect(screen.getByTestId("capi-details-topology-plan-control-plane").textContent).toBe("Control plane: none");
+    expect(screen.getByTestId("capi-details-topology-plan-workers").textContent).toBe("Workers: v1.38.0");
+    expect(screen.queryByTestId("capi-details-topology-step")).toBeNull();
+    expect(screen.queryByTestId("capi-details-topology-concurrency")).toBeNull();
+    expect(columns()).toHaveLength(6);
+    expect(eachPart("capi-details-topology-part-stage")).toEqual(["done", "done"]);
+
+    rerender(at(objects));
+    expect(screen.queryByTestId("capi-details-topology-upgrade")).toBeNull();
+    expect(columns()).toHaveLength(4);
+  });
+
+  it.each([
+    ["ClusterUpgrading", "info", "upgrading"],
+    ["ReconcileFailed", "error", "topology-failed"],
+  ])(
+    "gives a topology that is not reconciled the tone of its weight, with its instant and its message (%s)",
+    (reason, tone, state) => {
+      const objects = objectsWithClass(state);
+
+      viewOf(sourceOf(objects), clusterOf(objects));
+
+      const row = screen.getByTestId("capi-details-topology-reconciled");
+
+      expect(within(row).getByTestId("capi-details-answer").textContent).toBe("No");
+      expect(within(row).getByTestId("capi-details-answer").getAttribute("data-tone")).toBe(tone);
+      expect(valueOf(row)).toMatch(new RegExp(`^No \\(${reason}\\) since \\d{4}-`));
+      expect(within(row).getAllByTestId("capi-details-line").length).toBeGreaterThan(0);
+    },
+  );
+
+  it("marks a class whose generation its controller has not observed as stale, with why, beside its health", () => {
+    const objects = objectsWithClass("topology-failed");
+
+    viewOf(sourceOf(objects), clusterOf(objects));
+
+    const row = screen.getByTestId("capi-details-class");
+
+    expect(within(row).getByTestId("capi-details-topology-class-health").getAttribute("data-word")).toBe("Healthy");
+    expect(within(row).getByTestId("capi-details-topology-class-stale").textContent).toBe(
+      "stale Older generation, generation 2, observed 1",
+    );
+    // The marks are no control: the row keeps the one button of the class.
+    expect(within(row).getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("evaluates the model again when the status of the class changes in time", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    vi.setSystemTime(CAPTURE);
+
+    // A class that is being deleted, whose activity turns after its threshold, in a Cluster where nothing else does.
+    const objects = hostObjects(
+      fixtureSet("healthy").map((object) => {
+        if (object.kind !== "ClusterClass") return object;
+
+        const copy = structuredClone(object) as unknown as Fields;
+
+        copy.metadata.deletionTimestamp = new Date(CAPTURE - 1000).toISOString();
+        copy.metadata.finalizers = ["example.test/hold"];
+        return copy as unknown as KubeObject;
+      }),
+    );
+    const source = sourceOf(objects);
+    const index = vi.spyOn(source, "index");
+
+    viewOf(source, clusterOf(objects));
+    expect(screen.getByTestId("capi-details-topology-class-health").textContent).toBe("N/A");
+    index.mockClear();
+    act(() => {
+      vi.advanceTimersByTime(14 * 60_000);
+    });
+    expect(index).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(index).toHaveBeenCalled();
+  });
+
+  it("says that the class is not found, is loading or could not be read, and why, and keeps its button", () => {
+    const unread = () => screen.getByTestId("capi-details-topology-class-unread");
+    const button = () => within(screen.getByTestId("capi-details-class")).getByRole("button");
+
+    viewSection(withRead({ state: "not-found", words: TOPOLOGY_WORDS.classNotFound("classes") }));
+    expect(unread().textContent).toBe("Not found in classes, which the view read");
+    expect(button().textContent).toBe("classes/one");
+    cleanup();
+
+    viewSection(withRead({ state: "pending" }));
+    expect(within(screen.getByTestId("capi-details-class")).getByTestId("capi-details-spinner")).toBeDefined();
+    expect(screen.queryByTestId("capi-details-topology-class-health")).toBeNull();
+    expect(button().textContent).toBe("classes/one");
+    cleanup();
+
+    viewSection(withRead({ state: "not-read", why: "The reason.", messages: ["forbidden", "timed out"] }));
+    expect([...unread().childNodes].map((node) => node.textContent)).toEqual([
+      "Not read. The reason.",
+      "forbidden",
+      "timed out",
+    ]);
+    expect(button().textContent).toBe("classes/one");
+  });
+
+  it("says that the class is in a namespace that the details do not read", () => {
+    const objects = objectsOfStates(["topology-shared-class"]);
+
+    viewOf(sourceOf(objects), clusterOf(objects));
+
+    expect(screen.getByTestId("capi-details-topology-class-unread").textContent).toBe(
+      `Not read. ${TOPOLOGY_WORDS.classOutside("freelens-capi-topology-states")}`,
+    );
+    expect(screen.queryByTestId("capi-details-topology-allowed")).toBeNull();
+    expect(screen.queryByTestId("capi-details-topology-unset")).toBeNull();
+  });
+
+  it("shows an Unknown as written with its reason, its instant and its message, and one that is not written alone", () => {
+    const since = { state: "written", text: "2025-12-31T23:59:00.000Z" } as const;
+    const line = { text: "waiting", bullet: false, subject: undefined, children: [] };
+    const row = () => screen.getByTestId("capi-details-topology-reconciled");
+
+    viewSection({
+      reconciled: {
+        answer: { answer: "Unknown", reason: "NotAReason", written: true },
+        tone: "vague",
+        since,
+        lines: [line],
+      },
+    });
+    expect(within(row()).getByTestId("capi-details-answer").textContent).toBe("Unknown");
+    expect(within(row()).getByTestId("capi-details-since").textContent).toMatch(/^ since \d{4}-/);
+    expect(within(row()).getAllByRole("listitem")).toHaveLength(1);
+    cleanup();
+
+    viewSection({
+      reconciled: {
+        answer: { answer: "Unknown", reason: undefined, written: false },
+        tone: undefined,
+        since: undefined,
+        lines: [],
+      },
+    });
+    expect(valueOf(row())).toBe("UnknownThis Cluster reports none yet");
+    expect(within(row()).queryByTestId("capi-details-since")).toBeNull();
+    cleanup();
+
+    // A Yes says its instant once.
+    viewSection({ reconciled: { answer: { answer: "Yes", since }, tone: "ok", since, lines: [] } });
+    expect(within(row()).getAllByTestId("capi-details-since")).toHaveLength(1);
+  });
+
+  it("shows each headline of an upgrade: the Unknown with why, none reported, and the spinner", () => {
+    const upgrade = () => screen.getByTestId("capi-details-topology-upgrade");
+
+    viewSection({
+      upgrade: {
+        ...UPGRADE,
+        headline: {
+          state: "unknown",
+          mark: { word: "Unknown", tone: "vague", why: TOPOLOGY_WORDS.upgradeUnreadNote },
+        },
+      },
+    });
+    expect(screen.getByTestId("capi-details-topology-upgrade-mark").getAttribute("data-word")).toBe("Unknown");
+    expect(tooltipOf(screen.getByTestId("capi-details-topology-upgrade-mark"))).toBe(TOPOLOGY_WORDS.upgradeUnreadNote);
+    cleanup();
+
+    viewSection({ upgrade: UPGRADE });
+    expect(valueOf(upgrade())).toBe("Not reported as upgrading");
+    cleanup();
+
+    viewSection({ upgrade: { ...UPGRADE, headline: { state: "pending" } } });
+    expect(within(upgrade()).getByTestId("capi-details-spinner")).toBeDefined();
+    expect(upgrade().textContent).not.toContain("Not reported");
+  });
+
+  it("says that a part has no object yet, or could not be read and why, in its versions, and in its stage while an upgrade is on", () => {
+    const noObject = partOf({ object: { state: "no-object" }, versions: undefined });
+    const notRead = partOf({
+      name: "md-1",
+      object: { state: "not-read", why: "The reason.", messages: ["forbidden"] },
+      versions: undefined,
+    });
+
+    viewSection({ parts: [noObject, notRead] });
+    expect(eachPart("capi-details-topology-part-versions")).toEqual(["no object yet", "Not read. The reason."]);
+    expect(tooltipOf(screen.getAllByTestId("capi-details-topology-part-versions")[1])).toBe("forbidden");
+    expect(within(screen.getByTestId("capi-details-topology-parts")).queryAllByRole("button")).toEqual([]);
+    expect(eachPart("capi-details-topology-part-name")).toEqual(["md-0", "md-1"]);
+    cleanup();
+
+    viewSection({
+      upgrade: UPGRADE,
+      parts: [{ ...noObject, stage: { state: "no-object", words: "no object yet", tooltip: undefined } }, notRead],
+    });
+    expect(eachPart("capi-details-topology-part-stage")).toEqual(["no object yet", "Not read. The reason."]);
+    expect(tooltipOf(screen.getAllByTestId("capi-details-topology-part-stage")[1])).toBe("forbidden");
+    expect(eachPart("capi-details-topology-part-no-state")).toEqual(["N/A", "N/A"]);
+    expect(textsOf("capi-details-topology-part-health")).toEqual([]);
+    expect(within(screen.getByTestId("capi-details-topology-parts")).queryAllByTestId("capi-details-spinner")).toEqual(
+      [],
+    );
+  });
+
+  it("waits with the spinner in the cells of an object that loads, and in the marks alone of one whose inputs load", () => {
+    const spinners = () =>
+      [...screen.getByTestId("capi-details-topology-part").children].map(
+        (cell) => within(cell as HTMLElement).queryAllByTestId("capi-details-spinner").length,
+      );
+
+    viewSection({ upgrade: UPGRADE, parts: [partOf({ object: { state: "pending" }, versions: undefined })] });
+    expect(spinners()).toEqual([0, 0, 0, 1, 1, 1]);
+    cleanup();
+
+    viewSection({
+      upgrade: UPGRADE,
+      parts: [
+        partOf({
+          object: { ...FOUND, pending: true },
+          stage: { state: "done", words: "done", tooltip: undefined },
+        }),
+      ],
+    });
+    expect(spinners()).toEqual([0, 0, 0, 0, 0, 1]);
+    expect(textsOf("capi-details-topology-part-stage")).toEqual(["done"]);
+  });
+
+  it("shows a control plane that the Cluster does not name yet, and says why a control plane has no class", () => {
+    viewSection({
+      version: { version: undefined, allowed: undefined },
+      parts: [
+        partOf({
+          role: "control-plane",
+          kind: undefined,
+          name: undefined,
+          className: undefined,
+          replicas: undefined,
+          object: { state: "no-object" },
+          versions: undefined,
+        }),
+      ],
+    });
+
+    expect(textsOf("capi-details-topology-part-kind")).toEqual(["Control plane"]);
+    expect(textsOf("capi-details-topology-part-name")).toEqual([]);
+    expect(textsOf("capi-details-topology-part-class")).toEqual([`N/A${TOPOLOGY_WORDS.noClassNote}`]);
+    expect(textsOf("capi-details-topology-part-replicas")).toEqual(["not set by the topology"]);
+    expect(valueOf(screen.getByTestId("capi-details-topology-version"))).toBe("N/A");
+  });
+
+  it("says the version that an entry pins, and shows the names of the class that are not set also with none set", () => {
+    viewSection({ parts: [partOf({ pinned: "v1.36.4" })], unsetNames: ["auditLevel"] });
+
+    expect(textsOf("capi-details-topology-part-pinned")).toEqual(["pinned at v1.36.4"]);
+    expect(valueOf(screen.getByTestId("capi-details-variables"))).toBe(
+      `Not set: auditLevel${TOPOLOGY_WORDS.notSetNote}`,
+    );
+    cleanup();
+
+    viewSection({ unsetNames: [] });
+    expect(screen.queryByTestId("capi-details-variables")).toBeNull();
+  });
+
+  it("says that the annotation of the pending hooks holds no list", () => {
+    viewSection({ hooks: undefined });
+
+    expect(valueOf(screen.getByTestId("capi-details-hooks"))).toBe("The annotation of the pending hooks holds no list");
+  });
+
+  it("opens the details of the host by the name of a control plane of a provider, and no node of the tree", () => {
+    const openNode = vi.fn();
+    const selfLink = "/apis/controlplane.cluster.x-k8s.io/v1alpha2/namespaces/one/kamajicontrolplanes/one";
+    const object = { ...FOUND, node: undefined, selfLink };
+
+    viewSection(
+      { parts: [partOf({ role: "control-plane", kind: "KamajiControlPlane", name: "one", object })] },
+      openNode,
+    );
+
+    const name = within(screen.getByTestId("capi-details-topology-part-name"));
+    const link = name.getByRole("link");
+
+    expect(link.textContent).toBe("one");
+    expect(link.getAttribute("href")).toBe(`?kube-details=${encodeURIComponent(selfLink)}`);
+    expect(name.queryByRole("button")).toBeNull();
+    fireEvent.click(link);
+    expect(openNode).not.toHaveBeenCalled();
+  });
+
+  it("opens the tree at the node of each part, by the name of its object and not of its entry", () => {
+    const doors = viewHostOfMocks();
+    const cluster = "freelens-capi-topology-states";
+    const objects = objectsWithClass("topology-states");
+
+    viewOf(sourceOf(objects), clusterOf(objects), { doors });
+
+    const names = screen.getAllByTestId("capi-details-topology-part-name");
+    const nodes = [
+      `controlplane.cluster.x-k8s.io/KubeadmControlPlane/${cluster}-7wq2k`,
+      `cluster.x-k8s.io/MachineDeployment/${cluster}-md-0-rz8kw`,
+      `cluster.x-k8s.io/MachineDeployment/${cluster}-md-1-jd5hr`,
+      `cluster.x-k8s.io/MachinePool/${cluster}-mp-0-h2sgt`,
+    ];
+
+    expect(names).toHaveLength(nodes.length);
+    for (const [index, node] of nodes.entries()) {
+      const button = within(names[index]).getByRole("button");
+
+      expect(button.getAttribute("data-capi-opens")).toBe(`node:${node}`);
+      fireEvent.click(button);
+      expect(doors.openTree).toHaveBeenLastCalledWith(cluster, cluster, node);
+    }
+    expect(doors.openMachinePool).not.toHaveBeenCalled();
+    expect(doors.openList).not.toHaveBeenCalled();
+    expect(host.navigate).not.toHaveBeenCalled();
+    expect(host.showDetails).not.toHaveBeenCalled();
+  });
+
+  it("is the same over the page, in the panel of the host and in the root of the tree", () => {
+    const objects = objectsWithClass("topology-states");
+    const cluster = clusterOf(objects);
+    const shown = () => screen.getByTestId("capi-details-section-topology").outerHTML;
+
+    viewOf(sourceOf(objects), cluster);
+
+    const page = shown();
+
+    cleanup();
+    viewOf(sourceOf(objects), cluster, { metadata: false, inTree: true });
+    expect(shown()).toBe(page);
+    cleanup();
+
+    const unpublish = publishPageSource(sourceOf(objects));
+
+    try {
+      render(<ClusterPanel object={cluster as unknown as Cluster} {...viewHostOfMocks()} />);
+      expect(shown()).toBe(page);
+    } finally {
+      unpublish();
+    }
+  });
+});
+
 describe("the topology, the network and the conditions (SPEC-0004, The details, 5 to 7)", () => {
-  it("show the class, the version, the replicas, each part of the topology and the pending hooks, an unknown one kept", () => {
+  it("show the class, the version asked, the replicas and the class of each part of the topology, and the pending hooks, an unknown one kept", () => {
     const objects = variantOf("upgrading", (cluster) => {
       cluster.metadata.annotations = {
         ...cluster.metadata.annotations,
@@ -1521,16 +2160,19 @@ describe("the topology, the network and the conditions (SPEC-0004, The details, 
     viewOf(sourceOf(objects), clusterOf(objects));
 
     const topology = screen.getByTestId("capi-details-section-topology");
-    const part = screen.getByTestId("capi-details-topology-part");
+    const [controlPlane, part, ...others] = screen.getAllByTestId("capi-details-topology-part");
 
-    expect(valueOf(screen.getByTestId("capi-details-class"))).toBe("quick-start");
-    expect(valueOf(item("Version", topology))).toBe("v1.37.0");
-    expect(valueOf(item("Control plane replicas", topology))).toBe("1");
+    expect(within(screen.getByTestId("capi-details-class")).getByRole("button").textContent).toBe("quick-start");
+    expect(valueOf(item("Version asked", topology))).toBe("v1.37.0");
     expect(valueOf(screen.getByTestId("capi-details-hooks"))).toBe(
       "AfterClusterUpgrade, NotAHookOfThisRelease (unknown)",
     );
-    expect(valueOf(part)).toBe("Class default-worker, replicas N/AThe topology does not set it");
-    expect(part.querySelector("[data-drawer-item-name]")?.textContent).toBe("MachineDeployment md-0");
+    expect(within(controlPlane).getByTestId("capi-details-topology-part-replicas").textContent).toBe("1");
+    expect(within(part).getByTestId("capi-details-topology-part-kind").textContent).toBe("MachineDeployment");
+    expect(within(part).getByTestId("capi-details-topology-part-name").textContent).toBe("md-0");
+    expect(within(part).getByTestId("capi-details-topology-part-class").textContent).toBe("default-worker");
+    expect(within(part).getByTestId("capi-details-topology-part-replicas").textContent).toBe("not set by the topology");
+    expect(others).toEqual([]);
   });
 
   it("show no pending hook when the annotation is not there", () => {
@@ -1538,7 +2180,7 @@ describe("the topology, the network and the conditions (SPEC-0004, The details, 
 
     viewOf(sourceOf(objects), clusterOf(objects));
 
-    expect(valueOf(screen.getByTestId("capi-details-hooks"))).toBe("None");
+    expect(valueOf(screen.getByTestId("capi-details-hooks"))).toBe("none");
   });
 
   it("show the class with its namespace when it is not that of the Cluster", () => {
@@ -1548,7 +2190,9 @@ describe("the topology, the network and the conditions (SPEC-0004, The details, 
 
     viewOf(sourceOf(objects), clusterOf(objects));
 
-    expect(valueOf(screen.getByTestId("capi-details-class"))).toBe("classes/quick-start");
+    expect(within(screen.getByTestId("capi-details-class")).getByRole("button").textContent).toBe(
+      "classes/quick-start",
+    );
   });
 
   it("show the network, each row hidden when unset", () => {

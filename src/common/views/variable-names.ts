@@ -10,6 +10,8 @@
 // `src/renderer/read-only.test.ts` asserts; the names come from `spec.topology` of a Cluster
 // (api/core/v1beta2/cluster_types.go:586, 1332) and from `spec` of a ClusterClass
 // (api/core/v1beta2/clusterclass_types.go:128, 137, 890, 1298).
+// SPEC-0012, P1 adds the names of its status, which hold what an external patch discovers, and those of the overrides of
+// the control plane and of the workers of a topology (api/core/v1beta2/cluster_types.go:1347-1378).
 
 import { fieldsOf, groupOf, listOf, textOf } from "./objects";
 
@@ -46,4 +48,51 @@ export function variableNamesOf(object: KubeObjectData): VariableNames {
     default:
       return NONE;
   }
+}
+
+function isOfClusterApi(object: KubeObjectData, kind: string): boolean {
+  return groupOf(textOf(object.apiVersion) ?? "") === "cluster.x-k8s.io" && textOf(object.kind) === kind;
+}
+
+// The names of the variables of a ClusterClass, those of its spec and then those that its status alone holds, each once
+// (SPEC-0012, P1): the names that a Cluster can set.
+export function definedVariableNamesOf(clusterClass: KubeObjectData): readonly string[] {
+  if (!isOfClusterApi(clusterClass, "ClusterClass")) return [];
+  return namesOf([
+    ...listOf(fieldsOf(clusterClass.spec)?.variables),
+    ...listOf(fieldsOf(clusterClass.status)?.variables),
+  ]);
+}
+
+// The names of the overrides of the parts of a topology (SPEC-0012, P1): those of the control plane, and those of each
+// entry of the workers, by the name of the entry, in the two lists of its topology.
+export interface OverrideNames {
+  readonly controlPlane: readonly string[];
+  readonly machineDeployments: ReadonlyMap<string, readonly string[]>;
+  readonly machinePools: ReadonlyMap<string, readonly string[]>;
+}
+
+function namesOverriddenBy(part: unknown): string[] {
+  return namesOf(fieldsOf(fieldsOf(part)?.variables)?.overrides);
+}
+
+function overridesByEntry(entries: unknown): ReadonlyMap<string, readonly string[]> {
+  return new Map(
+    listOf(entries).flatMap((entry): [string, readonly string[]][] => {
+      const name = textOf(fieldsOf(entry)?.name);
+
+      return name === undefined || name === "" ? [] : [[name, namesOverriddenBy(entry)]];
+    }),
+  );
+}
+
+export function overrideNamesOf(cluster: KubeObjectData): OverrideNames {
+  const topology = isOfClusterApi(cluster, "Cluster") ? fieldsOf(fieldsOf(cluster.spec)?.topology) : undefined;
+  const workers = fieldsOf(topology?.workers);
+
+  return {
+    controlPlane: namesOverriddenBy(topology?.controlPlane),
+    machineDeployments: overridesByEntry(workers?.machineDeployments),
+    machinePools: overridesByEntry(workers?.machinePools),
+  };
 }
