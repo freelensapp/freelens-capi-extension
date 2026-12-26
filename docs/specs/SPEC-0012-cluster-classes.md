@@ -3324,3 +3324,90 @@ deviations"). The error boundary of a section is the one of the host, with a
 string as its key, and the session with the real project runs on 2.2.0
 (SPEC-0001 and SPEC-0002, "Notes and deviations"). The other sentences of this
 spec stay as approved.
+
+The fourth pull request brings the Topology section of the details of a Cluster
+with its stages (P11, P12), the names of the overrides of a topology (P1) and
+the words of the section in DESIGN.md. Decided while implementing, and not by
+the maintainer, under the delegation for M2, each for the review of the
+milestone:
+
+- **The section is a module of its own.** `src/common/views/cluster-topology.ts`
+  makes it from the details of the Cluster, its parts and the reads of the view,
+  and its cases, which "Tests" lists under `cluster-details.test.ts`, are in
+  `src/common/views/cluster-topology.test.ts`: one file for both would be too
+  long to follow. The class of the Cluster is a part of `ClusterParts`, by the
+  function that the overview reads it with.
+- **The health and the activities of a part show while an upgrade is on.** P11
+  lists the cells of a row without them, and P12 adds them "beside the state" of
+  the stage: they are one column, State, which comes and goes with the column
+  Stage. The sections of the control plane and of the workers show them always.
+- **The marks of an entry are the names of the annotations without their
+  prefix**, `defer-upgrade` and `hold-upgrade-sequence`, as P11 writes them; the
+  tooltip has the whole key.
+- **An object that asks no version** turns no upgrade on, since it asks no other
+  version than the one asked of it; while an upgrade is on for another reason,
+  its stage is "not yet", by the last of the five tests of P12, but for a
+  control plane to which the model gives the activity Upgrading, which is in
+  progress. Its version reads N/A.
+- **A kind that the cluster does not serve** reads "Not read." with why, and not
+  "no object yet", which P12 keeps for a kind that was read.
+- **The number beside a version of a MachinePool counts "replicas"** in its
+  tooltip: whether they are Machines is known from the infrastructure pool
+  (SPEC-0010, P4), a kind that the details of a Cluster do not read, and this
+  spec adds no read to them.
+- **The headline is the Unknown of the model only when `TopologyReconciled` is
+  what the model could not read.** An Unknown among the activities of the
+  Cluster that has another cause, as a MachineDeployment whose activities could
+  not be read, says nothing of the upgrade, which then reads "Not reported as
+  upgrading". P12 gives the headline "the Unknown of the model with its note",
+  and the model has no note for that condition: the one that its mark can hold
+  is of another cause, a control plane read through its contract that writes
+  none of the conditions of its activities. So the view writes the tooltip,
+  that whether a Cluster is upgrading is read from `TopologyReconciled`, which
+  does not say it here, and that the row Reconciled shows what is there.
+- **A Cluster that is being deleted reads "Not reported as upgrading"** while a
+  plan or a version keeps the rows of an upgrade, also with
+  `TopologyReconciled` missing: the model reads no upgrade of it and gives no
+  Unknown (SPEC-0003, D3), and the view makes no mark of its own.
+- **The `version` of an entry turns no upgrade on by itself.** P11 takes it as
+  the version asked of the part "so that both releases read right", which does
+  not hold at `v1.15.1`: the field is in the API and in the webhook, behind the
+  gate `ClusterTopologyWorkerVersionPinning`, off unless set, and the topology
+  controller still computes the version of each part of the workers from
+  `spec.topology.version`
+  (cluster-api-v1.15.1:exp/topology/desiredstate/desired_state.go:1118, 1456;
+  docs/book/src/reference/releases/migrations/v1.14-to-v1.15.md:29, "not yet
+  completed"). An object that stays at the version of the topology, over the one
+  that its entry pins, would read as an upgrade that never ends. The row says
+  "pinned at <version>" beside the version that the object asks, and, while an
+  upgrade is on for another reason, its stage compares the two. To read again
+  with the release whose controller takes the field.
+- **An entry that pins its version is never "held by" another, and its "not
+  yet" has no tooltip**: the project puts such an entry outside the upgrade
+  sequence of the Cluster (cluster-api-v1.15.1:core/webhooks/admission/cluster.go,
+  `validateWorkerVersion`), so neither the entry before it nor the count of the
+  parts that upgrade at once is why its object does not ask the version that it
+  pins.
+- **The name of a control plane of a provider opens the details of the host**,
+  the link that its reference has in the section of the control plane of the same
+  details (SPEC-0004, P13). P11 describes the link of today as the one to the
+  node in the tree, which is that of a KubeadmControlPlane alone.
+- **A class outside the namespaces that the view reads** says "Not read." with
+  "This view does not read the ClusterClasses of the namespace <namespace>.",
+  since the words that the other references have for it name the namespace of
+  the Cluster. The health of a class that was read waits for the read of the
+  controllers.
+- **Why a part was not read is text in its cell**, after "Not read.", in the
+  columns Versions and Stage; the message of each answer that refused it is in
+  the tooltip.
+- **The tooltip of the versions says why none is reported**, in the words of the
+  Version cells of the lists (SPEC-0010, P5), which P11 does not name.
+- **The table has its name, "Parts", on a line over it**, in the color of the
+  name of a row, and not as a title of the drawer, which names a section. No
+  text of the table is cut: a row takes the lines that it needs.
+- **"none" for no pending hook**, as "Words" has it, where the row read "None",
+  with an upgrade on or not.
+- **The names of the status of a class** are read by a function of
+  `variable-names.ts` that this pull request brings, `definedVariableNamesOf`,
+  for the row "Not set:", since it does not rest on the third pull request: with
+  both merged, one reading of those names stays.

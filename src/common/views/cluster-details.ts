@@ -15,7 +15,7 @@
 //   (SPEC-0028, P17), its counters, versions, whether it is initialized (P27) and its endpoint.
 // - Workers: their counters and versions, and one row for each part that the Cluster sums (P17).
 // - Infrastructure: its object, whether it is provisioned (P27), and the failure domains.
-// - Topology, Network and Conditions.
+// - Network and Conditions. The Topology, between the Infrastructure and the Network, is `cluster-topology.ts`.
 //
 // A reference to an object of Cluster API of the Cluster opens the tree of the Cluster at its node, with its details,
 // the details of the extension that SPEC-0005 gives every object of a Cluster (SPEC-0005, P3, P5): as the maintainer
@@ -32,7 +32,6 @@
 // many of each the view read, for the door to the page of the kind, by the rule that its filter by the Cluster follows
 // (`cluster-filter.ts`), while a reference to one of them keeps opening its node in the tree (SPEC-0010, P14).
 
-import { PENDING_HOOKS_ANNOTATION, parseListAnnotation } from "../parsers/list-annotation";
 import {
   activityCell,
   compareVersions,
@@ -47,10 +46,9 @@ import { inputStateOf } from "./context";
 import { roleOf } from "./machine-cells";
 import { countOf, fieldsOf, listOf, metadataOf, nameOf, namespaceOf, textOf } from "./objects";
 import { namespaceRead } from "./read-state";
-import { classReferenceOf, contractReferenceOf, isClusterApiKind, targetReadOf } from "./references";
+import { contractReferenceOf, isClusterApiKind, targetReadOf } from "./references";
 import { isKamajiControlPlane, tenantRowOf } from "./tenant";
 import { addressOf } from "./tree-address";
-import { variableNamesOf } from "./variable-names";
 import { MACHINE_WORDS } from "./words";
 
 import type { ConditionMessage, MessageLine } from "../parsers/condition-message";
@@ -754,28 +752,6 @@ export interface InfrastructureSection {
   readonly failureDomains: readonly { readonly name: string; readonly controlPlane: boolean | undefined }[];
 }
 
-// The topology (SPEC-0001, R2.96, R2.102, R3.22): its class, its version, the replicas it sets, each part it makes,
-// and the lifecycle hooks still pending.
-export interface TopologyPart {
-  readonly kind: "MachineDeployment" | "MachinePool";
-  readonly name: string;
-  readonly className: string;
-  readonly replicas: number | undefined;
-}
-
-export interface TopologySection {
-  readonly className: string;
-  readonly classNamespace: string | undefined;
-  // The node of the class in the tree of the Cluster, which its name opens (SPEC-0005, P5).
-  readonly classNode: string;
-  // The names of the variables that the topology sets, never their values (SPEC-0005, P20).
-  readonly variableNames: readonly string[];
-  readonly version: string | undefined;
-  readonly controlPlaneReplicas: number | undefined;
-  readonly parts: readonly TopologyPart[];
-  readonly hooks: { readonly state: "read"; readonly items: readonly { name: string; known: boolean }[] } | undefined;
-}
-
 export interface NetworkSection {
   readonly apiServerPort: number | undefined;
   readonly pods: readonly string[];
@@ -802,7 +778,6 @@ export interface ClusterDetails {
   readonly controlPlane: ControlPlaneSection | undefined;
   readonly workers: WorkersSection | undefined;
   readonly infrastructure: InfrastructureSection | undefined;
-  readonly topology: TopologySection | undefined;
   readonly network: NetworkSection | undefined;
   readonly conditions: readonly ConditionView[] | undefined;
 }
@@ -924,48 +899,6 @@ function infrastructureSection(
   return { reference, provisioned: provisionedOf(cluster), failureDomains };
 }
 
-function topologyPartsOf(workers: unknown, field: "machineDeployments" | "machinePools"): TopologyPart[] {
-  const kind = field === "machineDeployments" ? "MachineDeployment" : "MachinePool";
-
-  return listOf(fieldsOf(workers)?.[field]).flatMap((entry) => {
-    const part = fieldsOf(entry);
-    const name = textOf(part?.name);
-
-    return name === undefined
-      ? []
-      : [{ kind, name, className: textOf(part?.class) ?? "", replicas: countOf(part?.replicas) }];
-  });
-}
-
-function topologySection(cluster: ClusterObject): TopologySection | undefined {
-  const topology = fieldsOf(fieldsOf(cluster.spec)?.topology);
-  const reference = classReferenceOf(cluster);
-
-  if (topology === undefined || reference === undefined) return undefined;
-
-  const annotations = fieldsOf(metadataOf(cluster)?.annotations);
-  const hooks = parseListAnnotation(
-    PENDING_HOOKS_ANNOTATION,
-    annotations !== undefined && Object.hasOwn(annotations, PENDING_HOOKS_ANNOTATION)
-      ? annotations[PENDING_HOOKS_ANNOTATION]
-      : undefined,
-  );
-  const workers = topology.workers;
-
-  const classNamespace = reference.elsewhere ? reference.namespace : undefined;
-
-  return {
-    className: reference.name,
-    classNamespace,
-    classNode: addressOf("cluster.x-k8s.io", "ClusterClass", reference.name, classNamespace),
-    variableNames: variableNamesOf(cluster).variableNames,
-    version: textOf(topology.version),
-    controlPlaneReplicas: countOf(fieldsOf(topology.controlPlane)?.replicas),
-    parts: [...topologyPartsOf(workers, "machineDeployments"), ...topologyPartsOf(workers, "machinePools")],
-    hooks: hooks.state === "read" ? { state: "read", items: hooks.items } : undefined,
-  };
-}
-
 function cidrBlocksOf(ranges: unknown): string[] {
   return listOf(fieldsOf(ranges)?.cidrBlocks).flatMap((block) => {
     const text = textOf(block);
@@ -1042,7 +975,6 @@ export function clusterDetailsOf(
     controlPlane: controlPlaneSection(cluster, parts, index, row.conditions, machinesLinks.controlPlane),
     workers: workersSection(cluster, parts, machinesLinks.workers, listDoorsOf(index, cluster)),
     infrastructure: infrastructureSection(cluster, parts, index),
-    topology: topologySection(cluster),
     network: networkSection(cluster),
     conditions: conditionViews(row.conditions),
   };

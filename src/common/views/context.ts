@@ -1221,6 +1221,9 @@ export interface ClusterParts {
   readonly workerMachines: readonly MachinePart[] | InputState;
   // The infrastructure cluster that its reference names; undefined with no reference.
   readonly infrastructure: Part | InputState | undefined;
+  // The ClusterClass that its topology names, as the overview reads it, or why it is not given; undefined with none
+  // (SPEC-0012, P11).
+  readonly clusterClass: Referenced | undefined;
 }
 
 // The label of the control plane Machines, and that of the Machines of a MachinePool (SPEC-0001, R3.7;
@@ -1371,6 +1374,7 @@ export function clusterPartsOf(
     machineSets: owned ? each(ownedSetsOf(builder, base)) : "pending",
     workerMachines: owned ? each(clusterMachinesOf(builder, base, "workers")) : "pending",
     infrastructure: single(infrastructureOf(builder, base)),
+    clusterClass: classPartOf(index, cluster, builder, base),
   };
 }
 
@@ -1464,7 +1468,7 @@ export function clusterObjectsOf(
       index.objects.infrastructures,
       parts.infrastructure,
     ),
-    clusterClass: classPartOf(index, cluster, builder, base),
+    clusterClass: parts.clusterClass,
   };
 
   if (options.machines === false) {

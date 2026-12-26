@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fixtureSet, ofKind } from "../../../test/fixture-sets";
-import { variableNamesOf } from "./variable-names";
+import { definedVariableNamesOf, overrideNamesOf, variableNamesOf } from "./variable-names";
 
 import type { KubeObjectData } from "../status/index";
 
@@ -59,5 +59,88 @@ describe("the names of the variables and of the patches (P20)", () => {
       variableNames: [],
       patchNames: [],
     });
+  });
+});
+
+// The names that SPEC-0012 adds (P1): the union of the variables of a class, and the overrides of the parts of a
+// topology, from the class and the Cluster of `topology-states`, whose set plants `never-shown-` in what each holds.
+const TOPOLOGY = fixtureSet("topology-states") as unknown as KubeObjectData[];
+const [TOPOLOGY_CLUSTER] = ofKind<KubeObjectData>(TOPOLOGY as never, "Cluster");
+const FULL = ofKind<KubeObjectData>(TOPOLOGY as never, "ClusterClass").find(
+  ({ metadata }) => metadata.name === "topology-full",
+) as KubeObjectData;
+
+type Changed = KubeObjectData & { spec: any; status: any };
+
+describe("the names of the variables that a class defines (SPEC-0012, P1)", () => {
+  it("are those of its spec, then those that its status alone holds, each once", () => {
+    expect(definedVariableNamesOf(FULL)).toEqual([
+      "registryMirror",
+      "nodeProfile",
+      "controlPlanePort",
+      "nodeBanner",
+      "maintenance",
+      "auditLevel",
+    ]);
+  });
+
+  it("are those of the one of the two that holds any, without an entry with no name", () => {
+    const clusterClass = structuredClone(FULL) as Changed;
+
+    clusterClass.status.variables = [{ name: "fromStatus" }, { name: "" }, {}];
+    delete clusterClass.spec.variables;
+    expect(definedVariableNamesOf(clusterClass)).toEqual(["fromStatus"]);
+    clusterClass.spec.variables = [{ name: "fromSpec" }];
+    delete clusterClass.status;
+    expect(definedVariableNamesOf(clusterClass)).toEqual(["fromSpec"]);
+  });
+
+  it("hold nothing that the class says of a variable", () => {
+    expect(JSON.stringify(FULL)).toContain("never-shown-");
+    expect(JSON.stringify(definedVariableNamesOf(FULL))).not.toContain("never-shown-");
+  });
+
+  it("are none for another kind, or for a kind of the same name in another group", () => {
+    const { spec, status } = FULL as Changed;
+
+    expect(definedVariableNamesOf({ ...TOPOLOGY_CLUSTER, spec, status } as KubeObjectData)).toEqual([]);
+    expect(definedVariableNamesOf({ ...FULL, apiVersion: "cluster.example.test/v1" })).toEqual([]);
+  });
+});
+
+describe("the names of the overrides of the parts of a topology (SPEC-0012, P1)", () => {
+  const cluster = structuredClone(TOPOLOGY_CLUSTER) as Changed;
+  const { topology } = cluster.spec;
+
+  topology.controlPlane.variables = { overrides: [{ name: "nodeBanner", value: "never-shown-planted" }] };
+  topology.workers.machinePools[0].variables = {
+    overrides: [{ name: "nodeProfile", value: "never-shown-planted" }, { name: "nodeProfile" }, {}],
+  };
+  topology.workers.machineDeployments.push({ variables: { overrides: [{ name: "ofNoEntry" }] } });
+
+  it("are those of the control plane and of each entry of the two lists, by the name of the entry", () => {
+    expect(overrideNamesOf(cluster)).toEqual({
+      controlPlane: ["nodeBanner"],
+      machineDeployments: new Map([
+        ["md-0", ["registryMirror"]],
+        ["md-1", []],
+      ]),
+      machinePools: new Map([["mp-0", ["nodeProfile"]]]),
+    });
+  });
+
+  it("hold nothing that an override holds", () => {
+    const { controlPlane, machineDeployments, machinePools } = overrideNamesOf(cluster);
+
+    expect(JSON.stringify(cluster)).toContain("never-shown-override-value");
+    expect(JSON.stringify([controlPlane, [...machineDeployments], [...machinePools]])).not.toContain("never-shown-");
+  });
+
+  it("are none for a Cluster with no topology, for another kind and for another group", () => {
+    const none = { controlPlane: [], machineDeployments: new Map(), machinePools: new Map() };
+
+    expect(overrideNamesOf({ ...cluster, spec: {} } as KubeObjectData)).toEqual(none);
+    expect(overrideNamesOf({ ...cluster, kind: "ClusterClass" })).toEqual(none);
+    expect(overrideNamesOf({ ...cluster, apiVersion: "cluster.example.test/v1" })).toEqual(none);
   });
 });
