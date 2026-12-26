@@ -22,6 +22,7 @@ import {
   CONTROL_PLANES_PAGE,
   MACHINE_DEPLOYMENTS_PAGE,
   MACHINE_POOLS_PAGE,
+  MACHINE_SETS_PAGE,
   MACHINES_PAGE,
   TREE_PAGE,
 } from "./page-ids";
@@ -46,6 +47,9 @@ export function viewDoors(extension: Renderer.LensExtension): ViewHost {
     // The details of a MachineDeployment on the page of the MachineDeployments (SPEC-0009, P4, P11).
     openMachineDeployment: (namespace, name) =>
       void extension.navigate(MACHINE_DEPLOYMENTS_PAGE, { details: detailsAddressOf(namespace, name) }),
+    // Those of a MachineSet on the page of the MachineSets (SPEC-0009, P11).
+    openMachineSet: (namespace, name) =>
+      void extension.navigate(MACHINE_SETS_PAGE, { details: detailsAddressOf(namespace, name) }),
     // The details of a control plane on the page of the control planes, whose parameter names the kind too (SPEC-0011,
     // P7, P11).
     openControlPlane: (controlPlane) =>

@@ -76,8 +76,8 @@ function ActivityRow({ activity, links }: { activity: NodeActivity; links: Messa
           <Lines lines={activity.stage.lines} links={links} />
         </div>
       )}
-      {/* What the view says of the activity, and the message of its condition, for a KubeadmControlPlane (SPEC-0011,
-          "The details", 2). */}
+      {/* What the view says of the activity, and the message of its condition, for a KubeadmControlPlane and for a
+          MachineDeployment (SPEC-0011 and SPEC-0009, "The details", 2). */}
       {activity.remark === undefined ? null : (
         <p className={styles.remark} data-testid="capi-details-activity-remark">
           {activity.remark}
@@ -157,8 +157,8 @@ export function NodeStatusView({
   providers: ProvidersOfNode;
   // The reads of its kind that failed, for a view with no notice of its own above it.
   reads?: readonly ReadFailureView[];
-  // The test id of the section: that of a node of the tree, or that of the Status of the details of a Machine or of a
-  // MachinePool.
+  // The test id of the section: that of a node of the tree, or that of the Status of the details of a Machine, of a
+  // MachinePool or of a MachineDeployment.
   testId?: string;
   // How the name of a Machine among the issues is drawn, a button that opens it for a MachinePool (SPEC-0010, P9); with
   // none, the name is text.

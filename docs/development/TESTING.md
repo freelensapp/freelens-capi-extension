@@ -1191,10 +1191,10 @@ outside the window. P12 lists those screenshots.
   page of the MachinePools is among the places opened on every state, and it,
   its entry of the sidebar and its panel are no longer listed as pending. The
   pages of the MachineDeployments, of the MachineSets, of the control planes and
-  of the ClusterClasses, each with its entry of the sidebar, and the panel of the
-  ClusterClasses in the details of the host still are, until the pull requests of
-  their sessions (SPEC-0009, "Pull requests", 7; SPEC-0011, "Pull requests", 9;
-  SPEC-0012, "Pull requests", 5).
+  of the ClusterClasses, each with its entry of the sidebar, and the panels of
+  the MachineDeployments and of the ClusterClasses in the details of the host
+  still are, until the pull requests of their sessions (SPEC-0009, "Pull
+  requests", 7; SPEC-0011, "Pull requests", 9; SPEC-0012, "Pull requests", 5).
 - **The checks**, `e2e/scripts/pre-review-checks.mts`, are functions with no
   effect that judge what a reader read (P9 to P11): failed requests, parts, a
   link in a link, empty cells and rows, raw runs of digits, a value cut with no

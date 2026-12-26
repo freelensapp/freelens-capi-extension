@@ -4,12 +4,14 @@ import { describe, expect, it } from "vitest";
 
 // The cases of SPEC-0004, "Tests", "Unit", `styles.test.ts`: the stylesheets of the view author no color, only the
 // tokens of the theme and `transparent` (P21; kit, `docs/design.md`, "Theme"); the columns of state keep their room in
-// a narrow window while those of the domain give theirs, the class and the version first and the name last (P7); and
-// no cell of the list holds more than one line (kit, `docs/design.md`, "Lists"; P12). And those of SPEC-0005, "Tests",
+// a narrow window while those of the domain give theirs, the class and the version first and the name last (P7); and no
+// cell of the list holds more than one line (kit, `docs/design.md`, "Lists"; P12). And those of SPEC-0005, "Tests",
 // "Unit", `styles.test.ts` (P9, P18), for the stylesheet of the tree of a Cluster: one line in every cell, cut with an
 // ellipsis by the element that holds its content; the columns of state that keep their room and those of the domain
 // that give theirs, Replicas and Version first and the name last; the indentation in the spacing of the host; the
-// outline of the active row; and the chain of flexible boxes down to the virtual list, each of which may shrink.
+// outline of the active row; and the chain of flexible boxes down to the virtual list, each of which may shrink. And,
+// for the table of the MachineSets in the details of a MachineDeployment (SPEC-0009, P9), the widths of its columns:
+// their sum fits the drawer as it opens, and the widest mark of each column of state fits it whole.
 
 const RENDERER = join(process.cwd(), "src", "renderer");
 
@@ -294,6 +296,64 @@ describe("the table of the parts in the details (SPEC-0004, P17)", () => {
 
   it("wraps a name that its column does not hold, in the place of a cut", () => {
     expect(declarationsOf(table, "> div")).toBe("white-space: normal; word-break: normal; overflow-wrap: anywhere;");
+  });
+});
+
+describe("the table of the MachineSets of a rollout in the details (SPEC-0009, P9)", () => {
+  const sets = blockOf(readFileSync(join(RENDERER, "details", "cluster-details.module.scss"), "utf8"), ".table.sets");
+  const view = readFileSync(join(RENDERER, "details", "machine-deployment-details.tsx"), "utf8");
+  // The classes of the cells of its head, one for each column, in the order in which the view draws them.
+  const head = /styles\.sets[\s\S]*?<TableHead[^>]*>([\s\S]*?)<\/TableHead>/.exec(view)?.[1] ?? "";
+  const drawn = [...head.matchAll(/className=\{styles\.(\w+)\}/g)].map((match) => match[1]);
+  // The table is in the small font of the host, 12 px, and a cell has a padding of 0.3em on each side.
+  const FONT = 12;
+  const PADDING = 2 * 0.3 * FONT;
+  const columns = new Map<string, { shrink: number; width: number }>();
+
+  for (const [, names, body] of sets.matchAll(/((?::global\(\.TableCell\)\.\w+\s*,?\s*)+)\{([^{}]*)/g)) {
+    const flex = /flex: [\d.]+ ([\d.]+) ([\d.]+)em;/.exec(body);
+
+    if (flex === null) continue;
+    for (const [, name] of names.matchAll(/\)\.(\w+)/g)) {
+      columns.set(name, { shrink: Number(flex[1]), width: Number(flex[2]) * FONT });
+    }
+  }
+
+  // Its box has 661 px of the 725 of the drawer as it opens, as measured in Freelens 2.2.0 (SPEC-0012, "Notes and
+  // deviations").
+  it("does not scroll in the details as they open: its floor is what its columns take, none of which shrinks", () => {
+    const floor = Number(/^\s*min-width: ([\d.]+)em;/.exec(sets)?.[1]) * FONT;
+
+    expect(drawn).toEqual(["revision", "partName", "replicas", "version", "activity", "health", "machines"]);
+    expect([...columns.keys()].sort()).toEqual([...drawn].sort());
+    for (const [name, { shrink }] of columns) expect(shrink, name).toBe(0);
+    expect(sets).toContain("font-size: var(--font-size-small);");
+    expect(sets).toMatch(/:global\(\.TableCell\) \{\s*padding-right: 0\.3em;\s*padding-left: 0\.3em;/);
+    expect([...columns.values()].reduce((sum, { width }) => sum + width, 0)).toBeCloseTo(floor);
+    expect(floor).toBe(618);
+    expect(floor).toBeLessThan(661);
+  });
+
+  // In pixels, in that font: what a mark was measured to take in Freelens, its word with 14.8 px of its own (SPEC-0011,
+  // "Notes and deviations"), and a word that a line does not break, by the widths of its letters.
+  it.each([
+    ["activity", "the mark Remediating Blocked 2m59s, as measured", 167.3],
+    ["activity", "the mark Scaling down Unknown 7h59m, the widest", 179.1],
+    ["health", "the mark Unhealthy, as measured", 67.8],
+    ["revision", "10 Current", 55.9],
+    ["replicas", "the title Replicas", 45.3],
+    ["version", "v1.37.10", 45.9],
+    ["machines", "1 Unhealthy, of the counts", 65.1],
+  ])("holds whole, in the column %s, %s", (name, _what, width) => {
+    expect((columns.get(name)?.width ?? 0) - PADDING).toBeGreaterThanOrEqual(width);
+  });
+
+  it("wraps the revision, the version and the counts of the Machines that their columns do not hold, as the name", () => {
+    const cells = ["revision", "version", "machines"].map((name) => `:global(.TableCell).${name}`).join(",\n  ");
+    const wraps = "white-space: normal; word-break: normal; overflow-wrap: anywhere;";
+
+    expect(declarationsOf(sets, cells)).toBe(`${wraps} > div`);
+    expect(declarationsOf(sets, "> div")).toBe(wraps);
   });
 });
 

@@ -29,7 +29,7 @@ import { MACHINE_DEPLOYMENTS_PAGE, MACHINE_POOLS_PAGE, MACHINE_SETS_PAGE, MACHIN
 import { publishPageSource } from "../reads/cluster-source";
 import { heldProvidersRead } from "../reads/providers-read";
 import styles from "./cluster-details.module.scss";
-import { ClusterPanel, ClusterView, IssuesRow, Lines, TopologyView } from "./cluster-details-v1beta2";
+import { ClusterPanel, ClusterView, IssuesRow, Lines, SubjectName, TopologyView } from "./cluster-details-v1beta2";
 
 import type { KubeObject } from "../../../e2e/scripts/fixtures.mts";
 import type { HostObject } from "../../../test/host-stores";
@@ -1247,6 +1247,74 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
     expect(host.showDetails).not.toHaveBeenCalled();
   });
 
+  it("show a MachineSet named in a message as a button that opens its details on the page of its kind where the view gives the way to them, and as text where it gives none (SPEC-0009, P11)", () => {
+    const openMachineSet = vi.fn();
+    const lines = [
+      {
+        text: "MachineSet md-0-abc: waiting",
+        bullet: true,
+        subject: { kind: "MachineSet", names: ["md-0-abc"], length: "MachineSet md-0-abc".length },
+        children: [],
+      },
+    ] satisfies Parameters<typeof Lines>[0]["lines"];
+    const links = {
+      target: () => ({ form: "machine-set", namespace: "ns", name: "md-0-abc" }) as const,
+      openCluster: vi.fn(),
+      openNode: vi.fn(),
+    };
+    const { rerender } = render(<Lines lines={lines} links={{ ...links, openMachineSet }} />);
+    const name = screen.getByRole("button", { name: "md-0-abc" });
+
+    expect(name.getAttribute("data-capi-opens")).toBe("machine-set:ns/md-0-abc");
+    fireEvent.click(name);
+    expect(openMachineSet.mock.calls).toEqual([["ns", "md-0-abc"]]);
+
+    rerender(<Lines lines={lines} links={links} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByTestId("capi-details-line").textContent).toBe("* MachineSet md-0-abc: waiting");
+  });
+
+  it("show the MachineSet of a row that gives the name with its chances to break, and what its button opens, with both, and its name so written as text where the view gives no way to it (SPEC-0009, P11; SPEC-0011, Keyboard and focus)", () => {
+    const openMachineSet = vi.fn();
+    const links = {
+      target: () => ({ form: "machine-set", namespace: "ns", name: "md-0-abc" }) as const,
+      openCluster: vi.fn(),
+      openNode: vi.fn(),
+    };
+    const named = (
+      <>
+        md-0-
+        <wbr />
+        abc
+      </>
+    );
+    const { container, rerender } = render(
+      <SubjectName
+        kind="MachineSet"
+        name="md-0-abc"
+        links={{ ...links, openMachineSet }}
+        label="Open the details of md-0-abc"
+      >
+        {named}
+      </SubjectName>,
+    );
+    const button = screen.getByRole("button", { name: "Open the details of md-0-abc" });
+
+    expect(button.textContent).toBe("md-0-abc");
+    expect(button.querySelector("wbr")).not.toBeNull();
+    fireEvent.click(button);
+    expect(openMachineSet.mock.calls).toEqual([["ns", "md-0-abc"]]);
+
+    rerender(
+      <SubjectName kind="MachineSet" name="md-0-abc" links={links}>
+        {named}
+      </SubjectName>,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(container.textContent).toBe("md-0-abc");
+    expect(container.querySelector("wbr")).not.toBeNull();
+  });
+
   it("open the page of the tree from the row Tree, before the Status, in the details and in the panel", () => {
     const doors = viewHostOfMocks();
     const objects = objectsOfStates(["healthy"]);
@@ -1385,6 +1453,53 @@ describe("the references between the objects of a Cluster (P18, P32; SPEC-0005, 
     rerender(<Lines lines={lines} links={links} />);
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByTestId("capi-details-line").textContent).toBe("* ExampleControlPlane blue: waiting");
+  });
+
+  it("show the control plane of a row that gives the name with its chances to break, and what its button opens, with both, and its name so written as text where the view gives no way to it (SPEC-0011, P11, Keyboard and focus)", () => {
+    const controlPlane = {
+      group: "controlplane.dev.example",
+      kind: "ExampleControlPlane",
+      namespace: "team-a",
+      name: "a-blue",
+    };
+    const openControlPlane = vi.fn<ViewHost["openControlPlane"]>();
+    const links = {
+      target: () => ({ form: "control-plane" as const, ...controlPlane }),
+      openCluster: vi.fn(),
+      openNode: vi.fn(),
+    };
+    const named = (
+      <>
+        a-
+        <wbr />
+        blue
+      </>
+    );
+    const { container, rerender } = render(
+      <SubjectName
+        kind="ExampleControlPlane"
+        name="a-blue"
+        links={{ ...links, openControlPlane }}
+        label="Open the details of a-blue"
+      >
+        {named}
+      </SubjectName>,
+    );
+    const button = screen.getByRole("button", { name: "Open the details of a-blue" });
+
+    expect(button.textContent).toBe("a-blue");
+    expect(button.querySelector("wbr")).not.toBeNull();
+    fireEvent.click(button);
+    expect(openControlPlane.mock.calls).toEqual([[controlPlane]]);
+
+    rerender(
+      <SubjectName kind="ExampleControlPlane" name="a-blue" links={links}>
+        {named}
+      </SubjectName>,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(container.textContent).toBe("a-blue");
+    expect(container.querySelector("wbr")).not.toBeNull();
   });
 
   it("show a Cluster named in a message as a button that opens its details only when the view read it", () => {
@@ -2703,6 +2818,7 @@ describe("the panel in the details of the host (P16, P31)", () => {
     ["Machines", "machines", "SPEC-0008, P7"],
     ["MachinePools", "machinePools", "SPEC-0010, The reads"],
     ["ClusterClasses", "clusterClasses", "SPEC-0012, P14"],
+    ["MachineDeployments", "machineDeployments", "SPEC-0009, P13"],
   ])(
     "reads with stores of its own when the page that is mounted published the reads of a list of %s, its member %s, which hold no context of a Cluster (%s)",
     async (_kind, member) => {
